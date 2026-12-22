@@ -2,8 +2,9 @@
 //! subgroup size for Book1_B", 3 by default; measured 2026-11-16). OK makes the QC workbook and the chart
 //! (`Project::plot_qc_xbar_r`); rules in `docs/spec/graphing.md`, "QC (X bar R) chart".
 
+use crate::buttons::PushButton as _;
+use argos_core::{ColumnId, Project};
 use eframe::egui;
-use sheaf_core::{ColumnId, Project};
 
 pub enum QcOutcome {
     Open,
@@ -36,14 +37,14 @@ impl QcDialog {
                 ui.label(format!("Please specify subgroup size for {}", self.name));
                 ui.add(
                     egui::DragValue::new(&mut self.size)
-                        .range(sheaf_calc::qc::MIN_GROUP..=sheaf_calc::qc::MAX_GROUP)
+                        .range(argos_calc::qc::MIN_GROUP..=argos_calc::qc::MAX_GROUP)
                         .speed(0.1),
                 );
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         outcome = QcOutcome::Make { column: self.column, size: self.size };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = QcOutcome::Closed;
                     }
                 });

@@ -4,7 +4,7 @@
 graphs of 2, 3 and 4 variables were measured. They use the usual landscape page with the grid 8 % from the left
 and 5 % from the top, cells 87/n % with no gap. Tick labels sit on every outer side except in the diagonal cells
 (Show Tick and Label: All), and the bottom row and left column carry the names as axis titles. Symbols are
-blue squares of size 9, and the tick step is a quarter of the range to two significant digits. Sheaf's square
+blue squares of size 9, and the tick step is a quarter of the range to two significant digits. Argos's square
 matrix now does the same.
 **Size:** S. **Follows:** T114. **Spec:** graphing 35.
 

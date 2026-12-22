@@ -4,7 +4,7 @@ use crate::link::transport::Endpoint;
 use std::time::Duration;
 
 fn scratch(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-win-private-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-win-private-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

@@ -8,13 +8,13 @@
 //!
 //! As Origin: one sheet named after the file and a Y column of the values, with no X column, long name, units or
 //! comment (the header's wavelength calibration is not applied). Origin refuses a file of several rows or frames;
-//! Sheaf reads it as one column per row of each frame, named `Frame f Row r`.
+//! Argos reads it as one column per row of each frame, named `Frame f Row r`.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The header's size, and the most values read.
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn rows_and_frames_give_a_column_each() {
-        // Origin refuses this 2 x 2, 2-frame file; Sheaf gives Frame 1 Row 1 ... Frame 2 Row 2.
+        // Origin refuses this 2 x 2, 2-frame file; Argos gives Frame 1 Row 1 ... Frame 2 Row 2.
         let d: Vec<u8> = [1i16, 2, 3, 4, 5, 6, 7, -8].iter().flat_map(|v| v.to_le_bytes()).collect();
         let r = read_spe(&file(2, 2, 2, 2, &d), "c.spe").unwrap();
         let names: Vec<&str> = r.workbook.sheets[0].columns.iter().map(|c| c.long_name.as_str()).collect();

@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 47). HANDOFF C (Origin 2026b "distribution
 analysis with arbitrary censoring"): Statistics > Survival Analysis > Distribution Analysis (Arbitrary Censoring)... and
-`sheaf analyze lifedist-interval` fit a Weibull, lognormal, exponential or normal distribution by maximum likelihood to
+`argos analyze lifedist-interval` fit a Weibull, lognormal, exponential or normal distribution by maximum likelihood to
 start/end columns holding exact, right-, left- and interval-censored failures, with counts, the fit and a CDF and
 survival graph. Not measured in Origin.
 **Size:** S. **Spec:** statistics 47.

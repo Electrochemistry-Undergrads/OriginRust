@@ -5,13 +5,13 @@ Move to Layer, multi-Y templates and the Multiple Y Axes dialog are implemented.
 21.13–21.17 records layer visibility, the New Layer (Axes) dialog, icon switches and Layer
 Management Add. Auto Offset Overlapped Axes works for the five linked full-frame presets
 (21.15). Origin 2016 leaves the unlinked Bottom-X Left-Y axis positions at zero with either
-offset setting, so Sheaf keeps that preset's control disabled. User Defined now supports
+offset setting, so Argos keeps that preset's control disabled. User Defined now supports
 edge selection, an optional parent and independent or straight X and Y links (21.15).
 Paired opposite axes draw tick labels and titles, with separate automatic offsets on each
 edge of the same frame. Custom Formula scale links accept independent From and To expressions
 for X and Y in the New Layer (Axes) dialog (21.15). Origin 2016 returned 12–64 over parent
-X limits of 2–14 for `X1+10` and `X2+50`. Sheaf resolves each linked interval from the
-current parent, preserves formulas in Sheaf files and OPJ companions, and warns on bare
+X limits of 2–14 for `X1+10` and `X2+50`. Argos resolves each linked interval from the
+current parent, preserves formulas in Argos files and OPJ companions, and warns on bare
 OPJ export. Layer Management Add offers a separate nonlinear Custom Formula scale for
 independent Cartesian axes (21.17). Direct and inverse expressions govern drawing and
 coordinate reading, with tick values in data units. Origin 2016 EMFs measured that behavior
@@ -47,7 +47,7 @@ existing entry toggles whole-layer isolation/show-all and derives its check mark
 from visibility. Individual plot/axis/display choices and geometry remain intact;
 hidden targets become visible, invalid/single-layer requests are no-ops, and each
 change is one Undo. Origin's published guide establishes the basic reversible
-contract; active-hidden/derived-check rules are explicit Sheaf choices, not fresh
+contract; active-hidden/derived-check rules are explicit Argos choices, not fresh
 2016 measurements. No new model/renderer/IO contracts or following-active mode.
 Three new UI regressions cover all three targets, rendering/geometry, settings,
 Undo/Redo, hidden targets and invalid/no-op history. Formatting, strict workspace/all-target Clippy and all 4,363 tests pass (eight existing ignored), including all six layer-visibility UI regressions, on integrated T118/T58 RGB/T60 viewport source. Inventory283, eight Python tooling tests and frozen 911 source/fixture/asset files pass. Fresh baseline/isolated/restored desktop captures and PNG/SVG exports were inspected; restored export pixels match exactly, and all own builders/apps/helpers are terminal. Remaining T61 claims and controls stay open.
@@ -57,7 +57,7 @@ Preset Open Dialog follow-up (`codex/t61-add-layer-dialog`, merged 2026-11-19 by
 open New Layer (Axes) with the existing nine kinds and Activate New Layer. The official layadd
 contract supports these controls; no new live Native measurement is claimed. Existing layer
 helpers, links, geometry, history and saves are reused. Input graph/parent capture and
-revision/generation rejection are explicit Sheaf policies. Later 21.15 follow-ups enabled
+revision/generation rejection are explicit Argos policies. Later 21.15 follow-ups enabled
 User Defined, automatic overlap offsets and custom endpoint links.
 
 Layer Management Add follow-up (2026-11-22, graphing 21.17): the nine presets can be applied to
@@ -90,13 +90,13 @@ open; reassign them if not supported by the reference version. Capture a PNG per
 - `crates/core/src/graph.rs`: `Graph.layers`, `Layer.link`, compatible axis-offset field if needed;
   pure add/delete helpers with link/index repair. A parent must precede its child.
 - `crates/core/src/template.rs`: build multi-Y templates on `Template::DoubleY`; expose shared
-  names in `sheaf_ops::args` for CLI/MCP (`3ys-y-yy`, `3ys-y-y-y`, `4ys-y-yyy`, `4ys-yy-yy`).
+  names in `argos_ops::args` for CLI/MCP (`3ys-y-yy`, `3ys-y-y-y`, `4ys-y-yyy`, `4ys-yy-yy`).
 - `crates/plot`: axis placement, margins and hit-testing for displaced scales.
 - `crates/app/src/actions.rs`, `toolbar.rs` (`Bar::Graph`), `menus.rs`, `graph_view.rs`: history,
   active layer, four Add Layer buttons, inset, layer icon settings, Layer Properties and selection.
   Use existing Plot Details/Layer Contents for per-plot assignment where appropriate.
 - `crates/io/src/opj/write`: ordinary layer writing; preserve unsupported offsets in companion
-  and warn per ADR 0008. Preserve compatible `.sheaf` defaults.
+  and warn per ADR 0008. Preserve compatible `.argos` defaults.
 
 ## Steps
 

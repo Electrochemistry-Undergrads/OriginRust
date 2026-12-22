@@ -25,7 +25,7 @@ describes seven quantities across rows of an input range. The [Statistics on Row
 guide](https://docs.originlab.com/origin-help/statistics-on-rows/) excludes missing
 values. T87's accepted 2016 fixture establishes a non-destructive column data range.
 Intersecting each contributor's saved range with the requested row span is explicit
-Sheaf policy under those contracts, not a fresh Native2016 rowstats measurement.
+Argos policy under those contracts, not a fresh Native2016 rowstats measurement.
 No Native COM retry or repair is attempted.
 
 ## Where and behavior

@@ -1,10 +1,11 @@
-//! File > Import > Data Connector... (T625; Origin 2019b's data connectors, Sheaf's own window): the link of an
+//! File > Import > Data Connector... (T625; Origin 2019b's data connectors, Argos's own window): the link of an
 //! imported workbook to its source file. It shows the file, the importer, the data subset the link reads (rows and
-//! columns, sheets, pages; `sheaf_io::describe_subset`) and its Auto Refresh, and offers Change Subset..., Refresh
+//! columns, sheets, pages; `argos_io::describe_subset`) and its Auto Refresh, and offers Change Subset..., Refresh
 //! Now, Auto Refresh... and Disconnect (the book keeps its data and forgets the file).
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::{Project, WindowId};
 use eframe::egui;
-use sheaf_core::{Project, WindowId};
 
 pub enum ConnectorOutcome {
     Open,
@@ -49,7 +50,7 @@ impl DataConnectorDialog {
                     ui.end_row();
                     ui.label("Data subset");
                     ui.vertical(|ui| {
-                        for line in sheaf_io::describe_subset(&source) {
+                        for line in argos_io::describe_subset(&source) {
                             ui.label(line);
                         }
                     });
@@ -73,22 +74,23 @@ impl DataConnectorDialog {
                 ui.horizontal(|ui| {
                     let changeable = Self::subset_changeable(&source.importer);
                     let change =
-                        ui.add_enabled(changeable, egui::Button::new("Change Subset...")).on_disabled_hover_text(
+                        ui.add_enabled(changeable, push(egui::Button::new("Change Subset..."))).on_disabled_hover_text(
                             "Only text, CH Instruments, Excel and PDF sources reopen their settings",
                         );
                     if change.clicked() {
                         outcome = ConnectorOutcome::ChangeSubset;
                     }
-                    if ui.button("Refresh Now").clicked() {
+                    if ui.push_button("Refresh Now").clicked() {
                         outcome = ConnectorOutcome::RefreshNow;
                     }
-                    if ui.button("Auto Refresh...").clicked() {
+                    if ui.push_button("Auto Refresh...").clicked() {
                         outcome = ConnectorOutcome::AutoRefresh;
                     }
-                    if ui.button("Disconnect").on_hover_text("Keep the data and forget the source file").clicked() {
+                    if ui.push_button("Disconnect").on_hover_text("Keep the data and forget the source file").clicked()
+                    {
                         outcome = ConnectorOutcome::Disconnect;
                     }
-                    if ui.button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = ConnectorOutcome::Closed;
                     }
                 });

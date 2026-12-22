@@ -1,11 +1,11 @@
-//! `sheaf merge-graphs`: Graph > Merge Graph Windows without a window (graphing spec 15.11).
+//! `argos merge-graphs`: Graph > Merge Graph Windows without a window (graphing spec 15.11).
 
 use crate::commands::{load_project, save_project};
 use anyhow::{Context, Result, bail};
-use sheaf_core::WindowId;
-use sheaf_core::merge::{MergeOptions, MergeTextScale};
-use sheaf_ops::args::MergeGraphsArgs;
-use sheaf_ops::render::ExportSettings;
+use argos_core::WindowId;
+use argos_core::merge::{MergeOptions, MergeTextScale};
+use argos_ops::args::MergeGraphsArgs;
+use argos_ops::render::ExportSettings;
 
 /// The text size choice of `--text-scale`: `auto`, `keep` or a factor.
 pub(crate) fn text_scale(text: &str) -> Result<MergeTextScale> {
@@ -30,7 +30,7 @@ pub(crate) fn merge_graphs(a: MergeGraphsArgs) -> Result<()> {
     let sources: Vec<WindowId> = if a.all_graphs {
         project.graphs().map(|g| g.id).collect()
     } else {
-        a.graph.iter().map(|n| sheaf_ops::pick::pick_graph(&project, Some(n))).collect::<Result<_>>()?
+        a.graph.iter().map(|n| argos_ops::pick::pick_graph(&project, Some(n))).collect::<Result<_>>()?
     };
     let mut opts = MergeOptions {
         sources,
@@ -66,7 +66,7 @@ pub(crate) fn merge_graphs(a: MergeGraphsArgs) -> Result<()> {
     println!("merged {} graphs into {} ({} layers)", opts.sources.len(), g.name, g.layers.len());
     if let Some(out) = &a.output {
         let settings = ExportSettings { dpi: a.dpi, ..ExportSettings::default() };
-        sheaf_ops::render::write_graph(&project, id, out, &settings)?;
+        argos_ops::render::write_graph(&project, id, out, &settings)?;
         println!("wrote {}", out.display());
     }
     if let Some(path) = &a.save {

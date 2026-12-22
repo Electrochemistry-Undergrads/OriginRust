@@ -19,7 +19,7 @@ between compared groups labelled with asterisks or p-values, optionally only for
   toolbar customizes asterisk bracket labels. [W:Origin 2027 product page]
 - Older free app "Paired Comparison Plot": marks "Letters on Top", "Asterisk with Bracket" or "P-Value with
   Bracket"; "Exclude n.s. in Group". [W:app/paired-comparison-plot]
-- Not documented (Sheaf's choices, unmeasured): star thresholds (`*` p < 0.05, `**` < 0.01, `***` < 0.001,
+- Not documented (Argos's choices, unmeasured): star thresholds (`*` p < 0.05, `**` < 0.01, `***` < 0.001,
   `****` < 0.0001, `ns` otherwise — the common convention), default plot type (bar of means + SD),
   bracket stacking (shortest spans lowest, each new level 6 % of the data range above the tallest element
   beneath it), default "significant only" (on), Two-Way ANOVA and one-sample t-test (left).
@@ -32,7 +32,7 @@ between compared groups labelled with asterisks or p-values, optionally only for
   type (layer-level, linked to the report's group order); `crates/plot` bracket drawing (lines + label,
   stacking); app: a "Multiple Comparisons Plot" button/context entry on the ANOVA/t-test report sheet and
   a small options dialog (plot type, error bar, label style asterisks/p-values, significant only,
-  threshold); CLI `sheaf analyze anova ... --comparison-plot OUT.png` or a `sheaf plot` option; MCP.
+  threshold); CLI `argos analyze anova ... --comparison-plot OUT.png` or an `argos plot` option; MCP.
 - `docs/spec/statistics.md` / graphing.md section.
 
 ## Done when

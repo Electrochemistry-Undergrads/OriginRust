@@ -1,21 +1,21 @@
 //! Worksheet Properties reuses numeric colour drafts without changing category/application rules.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::cellformat::{CategoryColors, CellFormat, FormatTarget};
+use argos_core::Color;
+use argos_core::cellformat::{CategoryColors, CellFormat, FormatTarget};
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     h.key_press(egui::Key::F4);
     settle(h);
     assert!(h.state().worksheet_fonts.is_some());
 }
 
-fn category(h: &mut Harness<'static, SheafApp>, current: &str, next: &str) {
+fn category(h: &mut Harness<'static, ArgosApp>, current: &str, next: &str) {
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(current)).click();
     settle(h);
     if h.query_by_role_and_label(egui::accesskit::Role::Button, next).is_none() {
@@ -26,20 +26,20 @@ fn category(h: &mut Harness<'static, SheafApp>, current: &str, next: &str) {
     settle(h);
 }
 
-fn tab(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn tab(h: &mut Harness<'static, ArgosApp>, name: &str) {
     h.get(By::new().role(egui::accesskit::Role::Window).label("Worksheet Properties")).get_by_label(name).click();
     settle(h);
 }
 
-fn custom(h: &mut Harness<'static, SheafApp>, prefix: &str) {
+fn custom(h: &mut Harness<'static, ArgosApp>, prefix: &str) {
     click(h, &format!("{prefix}: RGB / HSL..."));
 }
 
-fn value(h: &Harness<'static, SheafApp>, prefix: &str, name: &str) -> Option<String> {
+fn value(h: &Harness<'static, ArgosApp>, prefix: &str, name: &str) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).accesskit_node().value()
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, prefix: &str, name: &str, text: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, prefix: &str, name: &str, text: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -51,13 +51,13 @@ fn channel(h: &mut Harness<'static, SheafApp>, prefix: &str, name: &str, text: &
     settle(h);
 }
 
-fn hsl(h: &mut Harness<'static, SheafApp>, prefix: &str, values: [&str; 3]) {
+fn hsl(h: &mut Harness<'static, ArgosApp>, prefix: &str, values: [&str; 3]) {
     for (name, text) in ["Hue", "Saturation", "Luminance"].into_iter().zip(values) {
         channel(h, prefix, name, text);
     }
 }
 
-fn choose(h: &mut Harness<'static, SheafApp>, prefix: &str, values: [&str; 3]) {
+fn choose(h: &mut Harness<'static, ArgosApp>, prefix: &str, values: [&str; 3]) {
     custom(h, prefix);
     hsl(h, prefix, values);
     click(h, &format!("Use {prefix}"));
@@ -76,7 +76,7 @@ fn properties_hsl_all_nine_categories_apply_independently_preserve_manual_format
     });
     settle(&mut h);
     let before = project(&h).clone();
-    let before_png = sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
+    let before_png = argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
     let mut expected = before.clone();
     open(&mut h);
     let mut current = "Data";
@@ -128,21 +128,21 @@ fn properties_hsl_all_nine_categories_apply_independently_preserve_manual_format
     click(&mut h, "Cancel");
     assert_eq!(h.state().doc.revision(), revision);
     let dir = save_dir("properties-hsl-categories");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = dir.join(format!("properties-hsl.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let back = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let back = argos_io::open_project(&path).unwrap();
         assert_eq!(&back.project.workbooks().next().unwrap().sheets[0], sheet(&h));
     }
-    let svg = sheaf_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
+    let svg = argos_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
     assert!(String::from_utf8_lossy(&svg).contains("#00AA00"));
     std::fs::write(dir.join("properties-hsl.svg"), svg).unwrap();
-    std::fs::write(dir.join("properties-hsl.png"), sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap())
+    std::fs::write(dir.join("properties-hsl.png"), argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap())
         .unwrap();
     assert_eq!(project(&h), &expected);
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
-    assert_eq!(sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
+    assert_eq!(argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
     println!("PROPERTIES_HSL_ARTIFACTS={}", dir.display());
 }
 

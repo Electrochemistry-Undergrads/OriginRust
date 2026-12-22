@@ -2,8 +2,8 @@
 
 **Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `cond-format`: Worksheet >
 Conditional Formatting > Highlight Min Max (row/column-wise, Origin's default colours), Highlight Top
-Bottom (N items / N %), Remove; live, cached per document revision, saved in `.sheaf` (and the
-`.opj.sheaf` companion), kept through duplicate/append/row and column edits. Left: nothing in
+Bottom (N items / N %), Remove; live, cached per document revision, saved in `.argos` (and the
+`.opj.argos` companion), kept through duplicate/append/row and column edits. Left: nothing in
 the submenu (Heatmap is done as T120, Pareto and Outliers as T121, the Format Manager and renaming rules as T122, Conditional Highlight as T123); Origin details unmeasured
 (gui-look.md "Conditional formatting").
 **Size:** M. **Source:** `origin-2026-2027-gaps.md` (Worksheets: Conditional highlight of extrema,
@@ -13,7 +13,7 @@ Origin 2025b), with Origin's older Highlight Top Bottom in the same frame.
 
 Worksheet > Conditional Formatting colours cells by rule, live as values change: the minimum and
 maximum of each row or each column of a range, and the top/bottom N items or N %. Rules are kept
-per sheet, saved in `.sheaf`, and can be removed.
+per sheet, saved in `.argos`, and can be removed.
 
 ## Origin facts (docs, not measured)
 
@@ -30,7 +30,7 @@ per sheet, saved in `.sheaf`, and can be removed.
   [W:x-function/ref/wcolorbycr]
 - Highlight Top Bottom (`wcolortb`): Top N Items, Top N%, Bottom N Items, Bottom N%, on the
   selected columns. Default N and colours not read. [W:origin-help/conditional-format]
-- Not stated: whether colours update live, how ties and missing values count, saving. Sheaf's
+- Not stated: whether colours update live, how ties and missing values count, saving. Argos's
   choices go in the worksheet spec, labelled unmeasured.
 
 ## Where

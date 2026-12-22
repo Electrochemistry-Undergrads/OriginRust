@@ -1,6 +1,6 @@
-//! Chord diagram (T402, Origin 2021's Chord Diagram, graphing spec 14.34; Sheaf's look, not measured): the flows
+//! Chord diagram (T402, Origin 2021's Chord Diagram, graphing spec 14.34; Argos's look, not measured): the flows
 //! of the plot's source and target columns ([`SankeyStyle`]), weighted by its Y column or counted, laid out by
-//! `sheaf_calc::chord`.
+//! `argos_calc::chord`.
 //!
 //! - The circle is centred in the layer's frame; the ring of arcs is 0.03 of the frame's shorter side wide, its
 //!   outer edge at 0.43 of that side from the centre, or less (down to 0.25) to leave room in the frame for the
@@ -26,9 +26,9 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Item, Stroke, line_to, move_to, push_num};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_calc::chord::{Chord, layout};
-use sheaf_core::graph::{Font, Layer, SankeyStyle};
-use sheaf_core::{Color, Project};
+use argos_calc::chord::{Chord, layout};
+use argos_core::graph::{Font, Layer, SankeyStyle};
+use argos_core::{Color, Project};
 
 const LABEL_SCALE: f64 = 0.8;
 const INNER: f64 = 0.40;
@@ -119,7 +119,7 @@ fn curve_to(d: &mut String, c: (f64, f64), p: (f64, f64)) {
 /// A ribbon from its part of the source's arc to its part of the target's on the circle of `r0` round `c`, its
 /// sides curving through the centre. With a `head` above 0 (T600) the target end is an arrow tip: the sides stop
 /// `head` short of the circle and meet on it at the middle of the target part.
-fn ribbon_path(c: (f64, f64), r0: f64, rb: &sheaf_calc::chord::Ribbon, head: f64) -> String {
+fn ribbon_path(c: (f64, f64), r0: f64, rb: &argos_calc::chord::Ribbon, head: f64) -> String {
     let mut d = String::new();
     let p = at(c, r0, rb.from.0);
     move_to(&mut d, p.0, p.1);
@@ -275,8 +275,8 @@ pub(crate) fn draw_chord(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
 
 #[cfg(test)]
 mod tests {
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn the_svg_has_a_ribbon_per_flow_an_arc_per_name_and_the_names() {
@@ -366,7 +366,7 @@ mod tests {
         // T600: the tip is on the circle at the middle of the target part; the sides stop short of it.
         use std::f64::consts::PI;
         let rb =
-            sheaf_calc::chord::Ribbon { source: 0, target: 1, value: 1.0, from: (PI, 1.5 * PI), to: (0.0, PI / 2.0) };
+            argos_calc::chord::Ribbon { source: 0, target: 1, value: 1.0, from: (PI, 1.5 * PI), to: (0.0, PI / 2.0) };
         let point = |x: f64, y: f64| {
             let mut s = String::new();
             crate::scene::push_num(&mut s, x);

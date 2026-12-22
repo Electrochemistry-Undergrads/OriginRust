@@ -1,5 +1,5 @@
 // Made by tools/power-rate-ref.py (scipy). Do not edit.
-use sheaf_calc::RateTest;
+use argos_calc::RateTest;
 pub struct Case {
     pub test: RateTest,
     pub a: f64,

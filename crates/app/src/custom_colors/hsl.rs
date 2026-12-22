@@ -1,5 +1,5 @@
 //! Eight-bit HSL chooser coordinates, separate from saved RGB colours.
-use sheaf_core::Color;
+use argos_core::Color;
 
 fn byte(value: f64) -> u8 {
     (value * 255.0).round().clamp(0.0, 255.0) as u8

@@ -1,19 +1,19 @@
 //! Simulate Curve without a window: the values of a built-in fit function at X values from a range or from a
-//! column, as a new sheet. The numbers come from the Simulate Curve tool of `sheaf-core`
+//! column, as a new sheet. The numbers come from the Simulate Curve tool of `argos-core`
 //! (`analysis::Tool::SimulateCurve`), so the command line, the MCP server and the app agree. The choices that
 //! Origin has not been measured on are listed in `docs/spec/fitting.md`, section 13.
 
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Result, anyhow, bail};
+use argos_core::analysis::{Report, Request, RowRange, SimulateCurveSpec, SimulateSpacing, SimulateX, Tool};
+use argos_core::column::{ColumnData, Designation};
+use argos_core::{ColumnId, Project, WindowId};
+use argos_fit::{library, simulate as sim};
 use serde::{Deserialize, Serialize};
-use sheaf_core::analysis::{Report, Request, RowRange, SimulateCurveSpec, SimulateSpacing, SimulateX, Tool};
-use sheaf_core::column::{ColumnData, Designation};
-use sheaf_core::{ColumnId, Project, WindowId};
-use sheaf_fit::{library, simulate as sim};
 
 /// What to simulate. The defaults are those of Origin's Simulate Curve window: Gauss at its starting values,
 /// and for each function the X range Origin shows (Gauss -1 to 5; 1 to 10 for a function Origin was not
-/// measured on), 200 points, linear spacing (`sheaf_fit::simulate::default_range`).
+/// measured on), 200 points, linear spacing (`argos_fit::simulate::default_range`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SimulateSpec {

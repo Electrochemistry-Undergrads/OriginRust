@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-15 (branch `merge-graphs`, Claude Windows). Origin 2016 measured (graphing
 15.7c, 15.7d; probes `tools/origin-ref/merge-graph-*.lines.txt`, `fit-page-to-layers.lines.txt`):
-Merge Graph Windows (core `merge.rs`, dialog, `sheaf merge-graphs`), Layer Management (Arrange,
+Merge Graph Windows (core `merge.rs`, dialog, `argos merge-graphs`), Layer Management (Arrange,
 Size/Position, Link; core `layer_manage.rs`), Fit Page to Layers (dialog and Format item). Fit Layer to
 Graph did nothing measurable in Origin and is tagged `N`.
 See T61 for Layer Management Add.
@@ -26,7 +26,7 @@ for separate storage and rendering for the expanded rectangle.
 **Layer Management Display borders (2026-11-22).** Border Fill Color and Border Color draw a
 separate rectangle using the four Border Dimensions outsets. Selected layers retain mixed
 values until edited. Apply updates the preview, and OK commits one undo step. Graphing 15.7d
-records the export geometry and `.sheaf` / companion storage.
+records the export geometry and `.argos` / companion storage.
 
 Folder-source follow-up (`codex/t60-merge-folder-choices`, 2026-11-16): All in Active Folder
 and All in Active Folder (Recursive) use the captured Explorer folder. Fresh Native folder
@@ -55,7 +55,7 @@ existing core merge runs only on a disposable project clone, including source re
 original project, IDs, dirty flag and undo/redo history remain untouched until existing OK.
 Changing a draft or source clears the old image; Auto redraws it, while manual mode waits for
 Preview. Validation errors replace the image, and stale folder trees require reopening.
-Auto starts off; exact geometry, timing, initial state and invalidation are explicit Sheaf
+Auto starts off; exact geometry, timing, initial state and invalidation are explicit Argos
 policies, with no fresh live Origin measurement. Remaining filters, labels, Common Scale and
 extra-layer controls stay separate. Fmt, strict workspace/all-target Clippy, all 4,367 tests (eight ignored), all 19 merge
 regressions, inventory283 and eight Python tests pass with frozen source/goldens and four test
@@ -66,7 +66,7 @@ pilots are excluded; published merge assertions are preserved.
 Source-choice follow-up (2026-11-21). Active Page, All in Active Folder (Open)
 and All in Active Folder (Include Embedded) use the measured Origin 2016
 command scopes in graphing 15.7c. Preview and OK share the source resolution.
-Include Embedded resolves Sheaf's existing graph-sheet and cell references.
+Include Embedded resolves Argos's existing graph-sheet and cell references.
 
 Panel label follow-up (2026-11-22). Add Label offers A, a and Custom with
 four corner positions. The shared Preview and OK operation adds one editable
@@ -78,7 +78,7 @@ Custom enumeration follow-up (2026-11-22). `%(u$)` and `%(v$)` give upper
 and lowercase letters in source order. `%(p$)` inserts a literal hash. The
 three codes can be combined with `$(i)` and padded numbers. Origin 2016 was
 checked with literal `labelcustom` arguments, and the PNG showed the
-combined labels on the right layers. In Sheaf, `I, II, III` and `i, ii, iii`
+combined labels on the right layers. In Argos, `I, II, III` and `i, ii, iii`
 are available in Label Text for Roman numbering in source order. Graphing
 15.7c records the Origin 2016 script controls. Source Graph Name adds a static,
 editable label containing the short name of each selected graph.
@@ -93,7 +93,7 @@ and Link Source Graphs left them independent. A full grid or Rearrange Layout
 off produced no extra layers. The interactive dialog result remains unmeasured.
 [Origin merge command](https://docs.originlab.com/x-function/ref/merge_graph/)
 
-Sheaf fills the unused cells of the rearranged grid, using its ordinary
+Argos fills the unused cells of the rearranged grid, using its ordinary
 empty Line layer with automatic axes and the selected text scale. The layers
 remain independent and take no source labels. Preview and OK share the layout,
 and Undo removes the merged graph and its empty layers in one step.
@@ -105,14 +105,14 @@ largest panel in the preceding track. A reversed axis has the same size,
 and a logarithmic axis uses the difference of its original numeric endpoints.
 Origin 2016 uses `resizewidthbyscale` and `resizeheightbysale`. The measured
 rectangles and interactions with aspect, linked layers and empty tracks are
-in graphing 15.7c. The Sheaf controls apply to both previews and OK.
+in graphing 15.7c. The Argos controls apply to both previews and OK.
 
 **Source grouping (2026-11-22).** When Treat Each Source Graph as a Unit is
 off, each unlinked layer gets a cell and linked layers follow their original
 parent. Origin 2016's `groupgraph:=0` matched that arrangement even with the linked right Y
 layer later in the source layer list. One panel label still belongs to each
 source graph. The automatic grid, Common Scale and Add Extra Layer(s) for Grid
-follow the resulting panel count. Sheaf refuses grids with too few cells to
+follow the resulting panel count. Argos refuses grids with too few cells to
 prevent overlap. The measured grouped behavior and geometry are in graphing 15.7c.
 
 **Layer Management Common Scale (2026-11-22).** Arrange supports width by X
@@ -125,24 +125,24 @@ unverified. See graphing 15.7d.
 **Layer Management empty grid cells (2026-11-22).** The Arrange tab can fill
 vacant cells with independent blank layers. Counts follow the selection and
 linked groups, and Common Scale supplies the cell frames when enabled. The
-preview supports Apply and Undo before OK creates one history entry. Sheaf
+preview supports Apply and Undo before OK creates one history entry. Argos
 starts with the option off. Origin's documented control and the comparison
 with the 2016 dialog are recorded in graphing 15.7d.
 
 **Layer Management Axes (2026-11-22).** Selected Cartesian layers can change their X and Y scale
 types, primary edges, ticks, titles, tick labels and formulas, and mirrored lines and ticks. Apply
 preserves mixed settings until edited and keeps straight scale links in force. Graphing 15.7d
-records the Origin 2016 controls, documented multiple-layer behavior and Sheaf's mirrored-edge limits.
+records the Origin 2016 controls, documented multiple-layer behavior and Argos's mirrored-edge limits.
 
 **Layer Management Drawing Order (2026-11-23).** The Display tab selects page-wide
 Draw Composite or Draw Layer by Layer. The working preview, Undo and saved
 project share the choice. Graphing 15.7d records the opaque and transparent inset
-exports in Origin 2016 and Sheaf's legacy default.
+exports in Origin 2016 and Argos's legacy default.
 
 **Layer Management Scale Elements (2026-11-23).** Display sets Scale with
 Layer Frame or Fixed Factor on selected layers. The scene and hit geometry use
 the resolved factor, and saved styles retain the original sizes. Graphing
-15.7d records the Origin 2016 frame and EMF measurements and the Sheaf fit.
+15.7d records the Origin 2016 frame and EMF measurements and the Argos fit.
 
 **Layer Management opposite-axis styling (2026-11-23).** Axes sets the
 facing edge's tick direction, title and label visibility, and numeric label
@@ -170,7 +170,7 @@ UI tests (five new), inventory 63 and whitespace checks.
 controls are disabled for zoom detail layers and selections containing them. Apply also
 refuses a cached custom draft for those selections. Zoom rectangles continue to determine
 detail limits; ordinary selected layers retain endpoint editing. This guards the existing
-Sheaf range precedence and adds no native measurement (graphing 15.7d).
+Argos range precedence and adds no native measurement (graphing 15.7d).
 Scoped validation passes: formatting, strict App/all-target Clippy, all 36 Layer Management
 UI tests (one new), inventory 52 and whitespace checks. The new regression checks disabled
 controls, atomic rejection, unaffected ordinary-layer edits, zoom geometry and full Undo.
@@ -203,7 +203,7 @@ Graph fills the page inside margins; Fit Page to Layers fits the page to its lay
 Origin 2016 merge/window controls, defaults, layout/scaling, linked source layers, source
 retention and fit margins are recorded in graphing 15.7c/15.7d. Folder membership and named
 recursive traversal have fresh controls; reverse-arrival ordering remains unmeasured.
-The spec distinguishes measured fixtures from Sheaf policies, including shared-X and the
+The spec distinguishes measured fixtures from Argos policies, including shared-X and the
 existing project/manual-list order. Remaining management controls need measurements before
 being enabled.
 
@@ -213,10 +213,10 @@ being enabled.
   implement column-built panels. New `core/merge.rs` may deep-copy source layers and use layouts.
 - `crates/core/src/graph.rs`: layer frames and `LayerLink { parent, x, y }`. Remap links to the
   copied parent's index; retain the invariant that parents precede children.
-- New `crates/app/src/dialogs/merge_graphs.rs`, `layer_management.rs`; small `sheaf_plot` preview.
+- New `crates/app/src/dialogs/merge_graphs.rs`, `layer_management.rs`; small `argos_plot` preview.
 - `crates/ops`, `cli`, `mcp`: share the core merge operation; proposed CLI:
-  `sheaf merge-graphs PROJECT --graph A --graph B --rows 2 --cols 1 -o out.png`.
-- `.sheaf` can already store layers; `.opj` writes layers and companion-held links (ADR 0008/0009).
+  `argos merge-graphs PROJECT --graph A --graph B --rows 2 --cols 1 -o out.png`.
+- `.argos` can already store layers; `.opj` writes layers and companion-held links (ADR 0008/0009).
 
 ## Steps
 
@@ -234,7 +234,7 @@ being enabled.
 ## Done when
 
 Three finished graphs become a vertical shared-X figure through GUI and CLI; layers can be
-arranged/resized/linked. Exports, undo and `.sheaf`/`.opj` companions retain content and geometry.
+arranged/resized/linked. Exports, undo and `.argos`/`.opj` companions retain content and geometry.
 All seven locations are implemented or reassigned with reasons; task-workflow checks pass.
 
 ## Don't

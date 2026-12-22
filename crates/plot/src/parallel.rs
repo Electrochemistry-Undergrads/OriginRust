@@ -3,7 +3,7 @@
 //!
 //! Origin documents the two plot types, the axis dialog's "Rescale Each Axis Independently" (each axis its own
 //! range; cleared, one range from the variable with the greatest range), the axis title `%(?Y)` and the Plot
-//! Details Parallel tab (Width, Transparency). The rest is Sheaf's own and unmeasured, named below and listed in
+//! Details Parallel tab (Width, Transparency). The rest is Argos's own and unmeasured, named below and listed in
 //! the spec:
 //!
 //! - Axes: the layer's X and Y axes are not drawn. Axis `i` of `n` stands at `(i + 0.5) / n` of the frame width and
@@ -29,8 +29,8 @@ use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis};
-use sheaf_core::graph::{Axis, Layer, LegendPosition, ParallelStyle, PlotKind, ScaleKind, opacity_for};
-use sheaf_core::{Color, Project};
+use argos_core::graph::{Axis, Layer, LegendPosition, ParallelStyle, PlotKind, ScaleKind, opacity_for};
+use argos_core::{Color, Project};
 
 /// Length of the line sample of a group in the legend, in font sizes.
 const SAMPLE_EM: f64 = 2.2;

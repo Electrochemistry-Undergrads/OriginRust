@@ -355,7 +355,7 @@ impl ThreeWayAnova {
     /// The rule reproduces the numbers of Origin's balanced run (all seven effects, four sample sizes): the
     /// noncentrality is `df1 * F * N / n` with `n` the number of data, `df2 = N - rank` (rank: parameters of the
     /// full model), and the "actual" size of an effect is `n` times the number of factors in it (24 for A, B and
-    /// C, 48 for the two-factor effects, 72 for A*B*C; one design measured, so Sheaf's reading of that rule).
+    /// C, 48 for the two-factor effects, 72 for A*B*C; one design measured, so Argos's reading of that rule).
     pub fn power(&self, alpha: f64, hypothetical: &[f64]) -> Vec<EffectPower> {
         let n = self.y.len() as f64;
         let mut out = Vec::new();

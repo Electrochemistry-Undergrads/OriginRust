@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+use argos_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
 
 /// Runs a one-way ANOVA of the sample's `up` and `down` columns (a Tukey comparison, one pair) and shows its
 /// report sheet. Returns the workbook.
-fn anova_report(h: &mut Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn anova_report(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
     let book = project(h).workbooks().next().unwrap().id;
     let cols: Vec<_> =
         ["B", "C"].iter().map(|n| project(h).workbook(book).unwrap().sheet().column_by_name(n).unwrap().id).collect();
@@ -68,7 +68,7 @@ fn the_statistics_menu_entry_needs_a_report_sheet() {
 /// one graph with one mark per column and a dashed line at the hypothesized mean, in one undo step.
 #[test]
 fn a_one_sample_report_offers_the_significance_plot() {
-    use sheaf_core::analysis::{TTestKind, TTestSpec};
+    use argos_core::analysis::{TTestKind, TTestSpec};
     let mut h = start(vec![data_file("significance-plot")]);
     let book = project(&h).workbooks().next().unwrap().id;
     let cols: Vec<_> =
@@ -101,14 +101,14 @@ fn a_one_sample_report_offers_the_significance_plot() {
     assert_eq!(g.long_name, "Significance Plot");
     let l = &g.layers[0];
     assert_eq!(l.brackets.iter().map(|b| (b.group_a, b.group_b)).collect::<Vec<_>>(), [(0, 0), (1, 1)]);
-    assert_eq!(l.plots.last().unwrap().line.dash, sheaf_core::graph::Dash::Dash);
+    assert_eq!(l.plots.last().unwrap().line.dash, argos_core::graph::Dash::Dash);
     assert_eq!(h.state().doc.undo_label(), Some("Significance plot"));
 }
 
 /// A two-way ANOVA report offers its plot with a Factor choice (T520): the groups are the chosen factor's levels.
 #[test]
 fn a_two_way_report_plots_the_chosen_factor() {
-    use sheaf_core::analysis::TwoWayAnovaSpec;
+    use argos_core::analysis::TwoWayAnovaSpec;
     let mut h = start(vec![data_file("comparison-two-way")]);
     let book = project(&h).workbooks().next().unwrap().id;
     let mut ids = Vec::new();
@@ -119,7 +119,7 @@ fn a_two_way_report_plots_the_chosen_factor() {
             let fb: Vec<String> = (0..12).map(|i| ["x", "y", "z"][(i / 2) % 3].to_string()).collect();
             let y: Vec<f64> =
                 (0..12).map(|i| 3.0 + 2.0 * (i / 6) as f64 + ((i / 2) % 3) as f64 + 0.1 * (i % 2) as f64).collect();
-            use sheaf_core::{ColumnData, Designation};
+            use argos_core::{ColumnData, Designation};
             for (data, name) in
                 [(ColumnData::text(fa), "Dose"), (ColumnData::text(fb), "Strain"), (ColumnData::numeric(y), "Y")]
             {
@@ -127,7 +127,7 @@ fn a_two_way_report_plots_the_chosen_factor() {
                 p.column_mut(id).unwrap().long_name = name.to_string();
                 ids.push(id);
             }
-            Ok::<(), sheaf_core::project::ProjectError>(())
+            Ok::<(), argos_core::project::ProjectError>(())
         })
         .unwrap();
     let spec = TwoWayAnovaSpec { interaction: false, ..Default::default() };

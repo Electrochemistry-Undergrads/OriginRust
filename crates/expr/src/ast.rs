@@ -288,7 +288,7 @@ impl Expr {
     /// [`Host`](crate::Host).
     ///
     /// ```
-    /// let e = sheaf_expr::Expr::parse("sin(col(A)) + i/10").unwrap();
+    /// let e = argos_expr::Expr::parse("sin(col(A)) + i/10").unwrap();
     /// assert_eq!(e.variables(), ["i"]);
     /// ```
     pub fn parse(src: &str) -> Result<Expr, ExprError> {

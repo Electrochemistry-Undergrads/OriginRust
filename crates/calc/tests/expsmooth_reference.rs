@@ -1,11 +1,11 @@
 //! Exponential smoothing against numpy and scipy, made by `tools/expsmooth-ref.py` (T374; none of these numbers come
-//! from Origin). At fixed constants everything agrees to 1e-10 relative; with fitted constants Sheaf's SSE must be no
+//! from Origin). At fixed constants everything agrees to 1e-10 relative; with fitted constants Argos's SSE must be no
 //! more than 1e-7 (relative) above scipy's best.
 
 #[path = "fixtures/expsmooth_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::expsmooth::{SmoothModel, smooth};
+use argos_calc::expsmooth::{SmoothModel, smooth};
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-10 * b.abs().max(1.0), "{what}: {a} vs {b}");

@@ -3,14 +3,15 @@
 
 use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
+use crate::buttons::{PushButton as _, push};
+use argos_core::template::Template;
+use argos_io::ascii::{AsciiOptions, Delimiter, Thousands, parse_widths};
+use argos_io::batch::{ImportMode, PlaceOptions};
+use argos_io::chi::ChiOptions;
+use argos_io::themes::{self, AsciiSettings, ChiSettings};
+use argos_io::{ImportKind, Imported, IoError};
 use eframe::egui::{self, Color32, DragValue, RichText};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use sheaf_core::template::Template;
-use sheaf_io::ascii::{AsciiOptions, Delimiter, Thousands, parse_widths};
-use sheaf_io::batch::{ImportMode, PlaceOptions};
-use sheaf_io::chi::ChiOptions;
-use sheaf_io::themes::{self, AsciiSettings, ChiSettings};
-use sheaf_io::{ImportKind, Imported, IoError};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -57,7 +58,7 @@ pub struct ImportDialog {
     theme_warning: Option<String>,
     /// Re-Import... by changing options (T98): OK replaces the data of this book with the first file's instead of
     /// importing.
-    pub reimport_into: Option<sheaf_core::WindowId>,
+    pub reimport_into: Option<argos_core::WindowId>,
 }
 
 /// The nodes of the tree at the left: "Import Options" and its groups.
@@ -102,11 +103,11 @@ impl ImportPage {
 struct DetectionCache {
     file: PathBuf,
     options: AsciiOptions,
-    detected: Option<sheaf_io::ascii::Detected>,
+    detected: Option<argos_io::ascii::Detected>,
 }
 
 /// Runs detection on the first part of a file only, cut at a line end.
-fn detect_in_prefix(path: &Path, options: &AsciiOptions) -> Option<sheaf_io::ascii::Detected> {
+fn detect_in_prefix(path: &Path, options: &AsciiOptions) -> Option<argos_io::ascii::Detected> {
     let mut bytes = Vec::new();
     std::fs::File::open(path).ok()?.take(DETECT_BYTES).read_to_end(&mut bytes).ok()?;
     if bytes.len() as u64 == DETECT_BYTES {
@@ -121,8 +122,8 @@ fn detect_in_prefix(path: &Path, options: &AsciiOptions) -> Option<sheaf_io::asc
             bytes.truncate(e.valid_up_to());
         }
     }
-    let text = sheaf_io::decode_text(&bytes, path).ok()?;
-    Some(sheaf_io::ascii::detect(&text, options))
+    let text = argos_io::decode_text(&bytes, path).ok()?;
+    Some(argos_io::ascii::detect(&text, options))
 }
 
 /// The files that were read, and how they go into the project. Files that could not be read are
@@ -271,14 +272,14 @@ impl ImportDialog {
     }
 
     pub(super) fn read_unfiltered(&self, index: usize) -> Result<Imported, String> {
-        sheaf_io::import_file(&self.files[index], self.kind, &self.chi, &self.ascii_for_file(index))
+        argos_io::import_file(&self.files[index], self.kind, &self.chi, &self.ascii_for_file(index))
             .map_err(|e| e.to_string())
     }
 
     pub(super) fn read(&self, index: usize) -> Result<Imported, String> {
         let mut imported = self.read_unfiltered(index)?;
         let selection = self.columns.selection_for_sheets(&self.files[index], 0..imported.workbook.sheets.len());
-        sheaf_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
+        argos_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
         Ok(imported)
     }
 
@@ -325,10 +326,11 @@ impl ImportDialog {
                     ui.add_space(6.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // Origin's impASC window has OK and Cancel only (no Apply); the layout runs right to left.
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             outcome = ImportOutcome::Cancelled;
                         }
-                        if ui.add_enabled(self.columns.can_import(&self.files), egui::Button::new("OK")).clicked() {
+                        if ui.add_enabled(self.columns.can_import(&self.files), push(egui::Button::new("OK"))).clicked()
+                        {
                             outcome = self.confirm();
                         }
                         if self.files.len() > 1 {
@@ -439,7 +441,7 @@ impl ImportDialog {
                     self.current = i;
                 }
                 response.context_menu(|ui| {
-                    if ui.button("Remove from the list").clicked() {
+                    if ui.push_button("Remove from the list").clicked() {
                         remove = Some(i);
                         ui.close();
                     }
@@ -449,7 +451,7 @@ impl ImportDialog {
                 self.files.remove(i);
                 self.preview = None;
             }
-            if ui.small_button("Add files...").clicked()
+            if ui.small_push_button("Add files...").clicked()
                 && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
             {
                 self.files.extend(more);
@@ -459,7 +461,7 @@ impl ImportDialog {
 
     /// The detected settings of the current file, recomputed only when the file or the options
     /// have changed since the last call.
-    pub(super) fn detected(&mut self) -> Option<sheaf_io::ascii::Detected> {
+    pub(super) fn detected(&mut self) -> Option<argos_io::ascii::Detected> {
         let options = self.ascii_for_file(self.current);
         let file = self.files.get(self.current)?;
         let fresh = matches!(&self.detection, Some(c) if c.file == *file && c.options == options);
@@ -533,7 +535,7 @@ impl ImportDialog {
                 egui::ComboBox::from_id_salt("import-add-sparklines")
                     .selected_text(self.ascii.sparklines.label())
                     .show_ui(ui, |ui| {
-                        use sheaf_io::ascii::AddSparklines;
+                        use argos_io::ascii::AddSparklines;
                         for s in [AddSparklines::No, AddSparklines::Yes, AddSparklines::Auto] {
                             ui.selectable_value(&mut self.ascii.sparklines, s, s.label());
                         }
@@ -813,7 +815,7 @@ impl ImportDialog {
                 egui::ComboBox::from_id_salt("ascii_non_numeric").selected_text(o.non_numeric.label()).show_ui(
                     ui,
                     |ui| {
-                        for n in sheaf_io::ascii::NonNumeric::ALL {
+                        for n in argos_io::ascii::NonNumeric::ALL {
                             ui.selectable_value(&mut o.non_numeric, n, n.label());
                         }
                     },
@@ -824,10 +826,10 @@ impl ImportDialog {
                 ui.checkbox(&mut o.remove_leading_zeros, "Remove leading zeros (007 is read as 7)");
                 ui.end_row();
                 ui.label("Dates and times");
-                let mut as_text = o.dates == sheaf_io::ascii::DateImport::AsText;
+                let mut as_text = o.dates == argos_io::ascii::DateImport::AsText;
                 if ui.checkbox(&mut as_text, "Keep as text").changed() {
                     o.dates =
-                        if as_text { sheaf_io::ascii::DateImport::AsText } else { sheaf_io::ascii::DateImport::Detect };
+                        if as_text { argos_io::ascii::DateImport::AsText } else { argos_io::ascii::DateImport::Detect };
                 }
                 ui.end_row();
             }
@@ -976,8 +978,8 @@ pub(super) fn header_line_rows(ui: &mut egui::Ui, o: HeaderLines<'_>, detected: 
 pub(super) fn selection_rows(
     ui: &mut egui::Ui,
     skip_rows: &mut usize,
-    rows: &mut sheaf_io::ascii::ImportSelection,
-    columns: &mut sheaf_io::ascii::ImportSelection,
+    rows: &mut argos_io::ascii::ImportSelection,
+    columns: &mut argos_io::ascii::ImportSelection,
 ) {
     ui.label("Skip data rows");
     ui.add(DragValue::new(skip_rows).range(0..=usize::MAX));
@@ -1134,8 +1136,8 @@ mod tests {
 
     #[test]
     fn except_first_preview_detection_and_import_use_the_same_options() {
-        use sheaf_io::ascii::ImportSelection;
-        let dir = std::env::temp_dir().join(format!("sheaf-import-except-first-{}", std::process::id()));
+        use argos_io::ascii::ImportSelection;
+        let dir = std::env::temp_dir().join(format!("argos-import-except-first-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let files: Vec<_> = ["first.csv", "second.csv"].iter().map(|n| dir.join(n)).collect();
         for file in &files {
@@ -1156,7 +1158,7 @@ mod tests {
 
     #[test]
     fn detection_reads_a_bounded_prefix_once_per_file_and_options() {
-        let dir = std::env::temp_dir().join(format!("sheaf-import-detect-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-import-detect-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("big.csv");
         let mut text = String::from(
@@ -1189,7 +1191,7 @@ mod tests {
 
     #[test]
     fn detection_works_when_the_prefix_has_no_line_end() {
-        let dir = std::env::temp_dir().join(format!("sheaf-import-oneline-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-import-oneline-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("oneline.csv");
         // Seven-byte pieces, so the cut at the prefix size lands inside the first character.

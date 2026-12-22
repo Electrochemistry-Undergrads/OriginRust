@@ -12,8 +12,8 @@
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Scene, Stroke, TextItem};
 use crate::vector::{Seg, flatten, item_segs};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 use std::collections::HashMap;
 
 /// Logical units (0.01 mm) per point.
@@ -268,8 +268,8 @@ impl Emf<'_> {
     }
 
     fn header(&mut self, w: i32, h: i32) {
-        // "Sheaf", "Figure" as the application and picture names, UTF-16, double-NUL ended.
-        let desc: Vec<u16> = "Sheaf\0Figure\0\0".encode_utf16().collect();
+        // "Argos", "Figure" as the application and picture names, UTF-16, double-NUL ended.
+        let desc: Vec<u16> = "Argos\0Figure\0\0".encode_utf16().collect();
         let mut p: Vec<u8> = Vec::new();
         p.extend(le_i(&[0, 0, w - 1, h - 1])); // rclBounds, device units, inclusive
         p.extend(le_i(&[0, 0, w, h])); // rclFrame, 0.01 mm

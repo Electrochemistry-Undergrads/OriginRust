@@ -1,27 +1,27 @@
-//! `sheaf-mcp`: the MCP server. Protocol messages go to stdout, one per line; logs go to stderr.
+//! `argos-mcp`: the MCP server. Protocol messages go to stdout, one per line; logs go to stderr.
 
-use sheaf_mcp::Server;
-use sheaf_mcp::link::frame::{self, Line, REQUEST_CAP};
-use sheaf_mcp::proxy::{self, ProxyConfig};
-use sheaf_mcp::roots::Roots;
+use argos_mcp::Server;
+use argos_mcp::link::frame::{self, Line, REQUEST_CAP};
+use argos_mcp::proxy::{self, ProxyConfig};
+use argos_mcp::roots::Roots;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const HELP: &str = "sheaf-mcp: Model Context Protocol server for Sheaf, over stdin and stdout.
+const HELP: &str = "argos-mcp: Model Context Protocol server for Argos, over stdin and stdout.
 
-Usage: sheaf-mcp [--attach] [--root DIR]...
+Usage: argos-mcp [--attach] [--root DIR]...
 
 Options:
-  --attach     Do not open a project of its own: drive the project open in the Sheaf
+  --attach     Do not open a project of its own: drive the project open in the Argos
                app, which must have Tools > AI Assistants (MCP) turned on.
   --root DIR   A folder the server may read and write (repeatable). Without one,
                tools that read or write files refuse.
   --version    Print the version.
   --help       Print this text.
 
-Add it to Claude Code with:  claude mcp add sheaf -- sheaf-mcp --root ~/Data
-To drive the open app instead:  claude mcp add sheaf -- sheaf-mcp --attach --root ~/Data";
+Add it to Claude Code with:  claude mcp add argos -- argos-mcp --root ~/Data
+To drive the open app instead:  claude mcp add argos -- argos-mcp --attach --root ~/Data";
 
 fn main() -> ExitCode {
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -34,21 +34,21 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "--version" | "-V" => {
-                println!("sheaf-mcp {}", env!("CARGO_PKG_VERSION"));
+                println!("argos-mcp {}", env!("CARGO_PKG_VERSION"));
                 return ExitCode::SUCCESS;
             }
             "--attach" => attach = true,
             "--root" => match args.next() {
                 Some(d) => roots.push(PathBuf::from(d)),
                 None => {
-                    eprintln!("sheaf-mcp: --root needs a folder");
+                    eprintln!("argos-mcp: --root needs a folder");
                     return ExitCode::from(2);
                 }
             },
             other => match other.strip_prefix("--root=") {
                 Some(d) => roots.push(PathBuf::from(d)),
                 None => {
-                    eprintln!("sheaf-mcp: unknown argument '{other}' (see --help)");
+                    eprintln!("argos-mcp: unknown argument '{other}' (see --help)");
                     return ExitCode::from(2);
                 }
             },
@@ -57,12 +57,12 @@ fn main() -> ExitCode {
     let roots = match Roots::new(&roots) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("sheaf-mcp: {e}");
+            eprintln!("argos-mcp: {e}");
             return ExitCode::from(2);
         }
     };
     if roots.is_empty() {
-        eprintln!("sheaf-mcp: no --root given; tools that read or write files will refuse");
+        eprintln!("argos-mcp: no --root given; tools that read or write files will refuse");
     }
     if attach {
         let stdout = std::io::stdout();
@@ -79,7 +79,7 @@ fn main() -> ExitCode {
         let reply = match frame::read_line(&mut input, REQUEST_CAP, &mut || true) {
             Ok(Line::Eof) => return ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("sheaf-mcp: reading stdin failed: {e}");
+                eprintln!("argos-mcp: reading stdin failed: {e}");
                 return ExitCode::SUCCESS;
             }
             Ok(Line::TooLong) => Some(

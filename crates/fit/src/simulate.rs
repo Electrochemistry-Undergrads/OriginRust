@@ -68,7 +68,7 @@ pub const ORIGIN_POINTS: usize = 200;
 
 /// Origin 2016's Simulate Curve window: the parameter values and X range it shows for each function
 /// of its "Origin Basic Functions" category (measured 2026-11-15, fitting.md 13.1). Parameters are in
-/// the function's order. dHyperbl is not in Sheaf's library.
+/// the function's order. dHyperbl is not in Argos's library.
 const ORIGIN_SAMPLES: &[(&str, &[f64], f64, f64)] = &[
     ("Allometric1", &[1.0, -0.5], 2.0, 3.0),
     ("Beta", &[0.0, 8.0, 1.0, 15.0, 3.0, 4.0], -1.0, 20.0),
@@ -99,14 +99,14 @@ fn origin_sample(function: &FitFunction) -> Option<&'static (&'static str, &'sta
 }
 
 /// The X range a simulation of `function` starts from: Origin's for the functions it was measured on
-/// (Gauss -1 to 5, ExpDec1 -10 to 0, ...), otherwise Sheaf's 1 to 10 (valid for logarithmic spacing
+/// (Gauss -1 to 5, ExpDec1 -10 to 0, ...), otherwise Argos's 1 to 10 (valid for logarithmic spacing
 /// too); always [`ORIGIN_POINTS`] points.
 pub fn default_range(function: &FitFunction) -> (f64, f64, usize) {
     origin_sample(function).map_or((1.0, 10.0, ORIGIN_POINTS), |&(_, _, from, to)| (from, to, ORIGIN_POINTS))
 }
 
 /// Starting values that replace the default 1 where 1 makes the function degenerate (a division by
-/// zero, a logarithm of zero, an overflow): `(function, parameter, value)`. Sheaf's own choice.
+/// zero, a logarithm of zero, an overflow): `(function, parameter, value)`. Argos's own choice.
 const START_OVERRIDES: &[(&str, &str, f64)] = &[
     ("Beta", "w2", 2.0),
     ("Beta", "w3", 2.0),

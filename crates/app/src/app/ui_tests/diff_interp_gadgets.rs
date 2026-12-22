@@ -5,7 +5,7 @@ use super::*;
 use crate::gadget::{DiffInterp, GadgetKind, InterpKind};
 
 /// X = 0, 0.5 ... 20 and `y = x^2 / scale`, the data Origin's gadgets were measured on (axis set to -2 .. 22).
-fn squares(tag: &str, scale: f64) -> Harness<'static, SheafApp> {
+fn squares(tag: &str, scale: f64) -> Harness<'static, ArgosApp> {
     let mut text = String::from("x,y\n");
     for k in 0..=40 {
         let x = f64::from(k) * 0.5;
@@ -14,7 +14,7 @@ fn squares(tag: &str, scale: f64) -> Harness<'static, SheafApp> {
     start(vec![csv_file(&format!("di-{tag}"), tag, &text)])
 }
 
-fn open(h: &mut Harness<'static, SheafApp>, action: fn(WindowId) -> Action) -> WindowId {
+fn open(h: &mut Harness<'static, ArgosApp>, action: fn(WindowId) -> Action) -> WindowId {
     let ctx = h.ctx.clone();
     let graph = project(h).graphs().next().unwrap().id;
     h.state_mut().apply(action(graph), &ctx);

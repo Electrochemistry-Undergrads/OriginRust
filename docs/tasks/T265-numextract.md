@@ -16,9 +16,9 @@ a test.
 
 ## Tests
 
-- `tests::numextract_and_numbreak_follow_origins_reference` (sheaf-expr).
+- `tests::numextract_and_numbreak_follow_origins_reference` (argos-expr).
 
 ## Choices
 
-- OriginLab's NumBreak page says 0 when nothing changes but shows -1 for one example; Sheaf gives 0.
+- OriginLab's NumBreak page says 0 when nothing changes but shows -1 for one example; Argos gives 0.
 - NumExtract returns text, as the page's syntax says; `value()` makes it a number.

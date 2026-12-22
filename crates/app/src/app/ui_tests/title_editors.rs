@@ -1,11 +1,11 @@
 //! Existing graph-title and legend text use the shared selection editor.
 use super::*;
 
-fn open_title(h: &mut Harness<'static, SheafApp>, vertical: bool) {
+fn open_title(h: &mut Harness<'static, ArgosApp>, vertical: bool) {
     menu_path(h, &["Format", "Axis Titles", if vertical { "Y Axis Title..." } else { "X Axis Title..." }]);
 }
 
-fn open_legend(h: &mut Harness<'static, SheafApp>) {
+fn open_legend(h: &mut Harness<'static, ArgosApp>) {
     let at = on(h, 0, ObjectKind::Legend);
     right_click_at(h, at);
     click(h, "Edit Text...");
@@ -22,13 +22,13 @@ fn title_editor_formats_whole_automatic_legend_names_and_preserves_its_symbols()
     click(&mut h, "OK");
     let raw = graph(&h).layers[0].legend.text.as_ref().unwrap();
     assert!(raw.contains(r"\l(1)") && raw.contains(r"\l(2)"));
-    let scene = sheaf_plot::graph_scene(project(&h), graph(&h).id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), graph(&h).id).unwrap();
     let layer =
         scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == ObjectKind::Legend)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == ObjectKind::Legend).unwrap();
     let texts: Vec<_> = layer.overlay[object.items.clone()]
         .iter()
-        .filter_map(|item| if let sheaf_plot::scene::Item::Text(t) = item { Some(t) } else { None })
+        .filter_map(|item| if let argos_plot::scene::Item::Text(t) = item { Some(t) } else { None })
         .collect();
     for name in ["up", "down"] {
         assert!(texts.iter().any(|t| t.text == name && t.bold), "{name}: {texts:?}");
@@ -156,13 +156,13 @@ fn title_editor_legend_keeps_symbols_substitutions_undo_and_project_roundtrips()
     assert_eq!(expected.text.as_deref(), Some(r"\l(1) %(1) cm\+(-1)"));
     assert_eq!(h.state().doc.undo_label(), Some("Edit legend text"));
     let directory = save_dir("title-editor-roundtrip");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("formatted.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         assert_eq!(reopened.project.graphs().next().unwrap().layers[0].legend, expected);
         assert_eq!(reopened.project.graphs().next().unwrap().layers[0].x_axis.title, graph(&h).layers[0].x_axis.title);
-        if extension == "sheaf" {
+        if extension == "argos" {
             println!("Title editor screenshot fixture: {}", path.display());
         }
     }
@@ -201,16 +201,16 @@ fn title_editor_axis_api_retains_raw_metadata_and_histogram_default_titles() {
         p.column_mut(b).unwrap().long_name = r"\g(m)A".into();
     });
     assert_eq!(
-        sheaf_plot::axis_title(project(&h), gid, 0, false).unwrap(),
+        argos_plot::axis_title(project(&h), gid, 0, false).unwrap(),
         project(&h).column(a).unwrap().axis_title()
     );
-    assert_eq!(sheaf_plot::axis_title(project(&h), gid, 0, true).unwrap(), project(&h).column(b).unwrap().axis_title());
+    assert_eq!(argos_plot::axis_title(project(&h), gid, 0, true).unwrap(), project(&h).column(b).unwrap().axis_title());
     h.state_mut().doc.apply("Histogram", |p| {
-        p.graph_mut(gid).unwrap().layers[0].plots[0].kind = sheaf_core::graph::PlotKind::Histogram
+        p.graph_mut(gid).unwrap().layers[0].plots[0].kind = argos_core::graph::PlotKind::Histogram
     });
-    assert_eq!(sheaf_plot::axis_title(project(&h), gid, 0, true).unwrap(), "Count");
+    assert_eq!(argos_plot::axis_title(project(&h), gid, 0, true).unwrap(), "Count");
     assert_eq!(
-        sheaf_plot::axis_title(project(&h), gid, 0, false).unwrap(),
+        argos_plot::axis_title(project(&h), gid, 0, false).unwrap(),
         project(&h).column(b).unwrap().axis_title()
     );
 }
@@ -225,7 +225,7 @@ fn title_editor_named_metadata_keeps_drafts_styles_history_and_saved_exports() {
             p.column_mut(column).unwrap().params.insert("RunNo".into(), value.into());
         }
         let layer = &mut p.graph_mut(gid).unwrap().layers[0];
-        for (plot, color) in layer.plots.iter_mut().zip([sheaf_core::Color::RED, sheaf_core::Color::BLUE]) {
+        for (plot, color) in layer.plots.iter_mut().zip([argos_core::Color::RED, argos_core::Color::BLUE]) {
             plot.line.color = color;
             plot.symbol.color = color;
         }
@@ -234,13 +234,13 @@ fn title_editor_named_metadata_keeps_drafts_styles_history_and_saved_exports() {
     });
     settle(&mut h);
     for (kind, raw, expected, color) in [
-        (ObjectKind::XTitle, r#"%(?X,@(Time: @LD"RunNo"))"#, "Time: Time sweep", sheaf_core::Color::RED),
-        (ObjectKind::YTitle, r#"%(2,@(Run @LD"RunNo"))"#, "Run scan-29", sheaf_core::Color::BLUE),
+        (ObjectKind::XTitle, r#"%(?X,@(Time: @LD"RunNo"))"#, "Time: Time sweep", argos_core::Color::RED),
+        (ObjectKind::YTitle, r#"%(2,@(Run @LD"RunNo"))"#, "Run scan-29", argos_core::Color::BLUE),
         (
             ObjectKind::Legend,
             "\\l(1) %(1,@LD\"RunNo\")\n\\l(2) %(2,@LD\"RunNo\")",
             "scan-17scan-29",
-            sheaf_core::Color::BLACK,
+            argos_core::Color::BLACK,
         ),
     ] {
         let before = project(&h).clone();
@@ -263,12 +263,12 @@ fn title_editor_named_metadata_keeps_drafts_styles_history_and_saved_exports() {
             _ => layer.legend.text.as_ref().unwrap(),
         };
         assert!(stored.contains(r#"@LD"RunNo""#) && !stored.contains("scan-"), "raw metadata stays editable");
-        let scene = sheaf_plot::graph_scene(project(&h), gid).unwrap();
+        let scene = argos_plot::graph_scene(project(&h), gid).unwrap();
         let source = &scene.layers[0];
         let object = source.objects.iter().find(|o| o.kind == kind).unwrap();
         let items: Vec<_> = source.overlay[object.items.clone()]
             .iter()
-            .filter_map(|item| if let sheaf_plot::scene::Item::Text(text) = item { Some(text) } else { None })
+            .filter_map(|item| if let argos_plot::scene::Item::Text(text) = item { Some(text) } else { None })
             .collect();
         assert_eq!(items.iter().map(|item| item.text.as_str()).collect::<String>(), expected);
         assert!(!items.is_empty() && items.iter().all(|item| item.bold && item.color == color));
@@ -282,16 +282,16 @@ fn title_editor_named_metadata_keeps_drafts_styles_history_and_saved_exports() {
         assert_eq!(project(&h), &applied);
     }
     let directory = save_dir("title-editor-named-metadata");
-    let path = directory.join("named.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let reopened = sheaf_io::open_project(&path).unwrap();
+    let path = directory.join("named.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap();
     assert_eq!(&reopened.project, project(&h));
-    let svg = sheaf_plot::render_svg(&reopened.project, gid).unwrap();
+    let svg = argos_plot::render_svg(&reopened.project, gid).unwrap();
     for expected in ["Time: Time sweep", "Run scan-29", "scan-17"] {
         assert!(svg.contains(expected), "{expected}");
     }
     std::fs::write(directory.join("named.svg"), svg).unwrap();
-    std::fs::write(directory.join("named.png"), sheaf_plot::render_png(&reopened.project, gid, 144.0).unwrap())
+    std::fs::write(directory.join("named.png"), argos_plot::render_png(&reopened.project, gid, 144.0).unwrap())
         .unwrap();
     println!("Named metadata UI export: {}", path.display());
 }

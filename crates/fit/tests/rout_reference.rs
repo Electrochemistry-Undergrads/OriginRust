@@ -4,8 +4,8 @@
 #[path = "fixtures/rout_reference.rs"]
 mod fixtures;
 
-use sheaf_fit::nlsf::{FitFunction, FitOptions};
-use sheaf_fit::rout::rout;
+use argos_fit::nlsf::{FitFunction, FitOptions};
+use argos_fit::rout::rout;
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-6 * b.abs().max(1.0), "{what}: {a} vs {b}");

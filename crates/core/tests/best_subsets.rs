@@ -1,8 +1,8 @@
 //! Best subset selection on worksheet columns (T347).
 
-use sheaf_core::analysis::RowRange;
-use sheaf_core::fitting::BestSubsetRequest;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::analysis::RowRange;
+use argos_core::fitting::BestSubsetRequest;
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn every_subset_goes_to_a_new_sheet_with_the_preferred_ones_marked() {

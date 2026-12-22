@@ -7,7 +7,7 @@ against the metadata of Origin's 12 SIE samples. From Origin 2016's importer lis
 
 ## What it does
 
-`sheaf_io::sie` reads SIE blocks, the XML metadata stream, channels with base inheritance and transforms, and runs the
+`argos_io::sie` reads SIE blocks, the XML metadata stream, channels with base inheritance and transforms, and runs the
 file's decoder programs (read, loop, set with expressions, sample) over each data block; the workbook is Origin's: a
 sheet per test, a column per channel dimension with label, units and parameter rows.
 

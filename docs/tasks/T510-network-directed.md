@@ -6,7 +6,7 @@ Origin 2021b's network plot was not measured.
 
 ## What it does
 
-A network plot can draw its edges as arrows from source to target (`sheaf plot -t network --directed`, saved with the
+A network plot can draw its edges as arrows from source to target (`argos plot -t network --directed`, saved with the
 plot as `SankeyStyle::directed`); pairs linked both ways get two arrows side by side.
 
 ## Tests

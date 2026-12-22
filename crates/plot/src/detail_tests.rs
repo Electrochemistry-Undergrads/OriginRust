@@ -3,12 +3,12 @@
 //! gradient and border, the X and Y axes switches, and the page border.
 
 use super::*;
-use sheaf_core::graph::{
+use argos_core::graph::{
     BorderStyle, FillPattern, Gradient, GradientDirection, LabelForm, LabelPosition, LayerDrawingOrder, LineStyle,
     PlotKind,
 };
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project(template: Template) -> (Project, WindowId) {
     let mut p = Project::new();
@@ -20,11 +20,11 @@ fn project(template: Template) -> (Project, WindowId) {
     (p, g)
 }
 
-fn plot_mut(p: &mut Project, g: WindowId) -> &mut sheaf_core::graph::Plot {
+fn plot_mut(p: &mut Project, g: WindowId) -> &mut argos_core::graph::Plot {
     &mut p.graph_mut(g).unwrap().layers[0].plots[0]
 }
 
-fn layer_mut(p: &mut Project, g: WindowId) -> &mut sheaf_core::graph::Layer {
+fn layer_mut(p: &mut Project, g: WindowId) -> &mut argos_core::graph::Layer {
     &mut p.graph_mut(g).unwrap().layers[0]
 }
 
@@ -451,7 +451,7 @@ fn a_legend_goes_behind_the_data_or_over_the_labels() {
     // T152: the legend's Push to back of data and Bring to the front.
     let (mut p, g) = project(Template::LineSymbol);
     let font = layer_mut(&mut p, g).new_label_font();
-    layer_mut(&mut p, g).labels.push(sheaf_core::graph::TextLabel::new("note", 0.5, 0.5, font));
+    layer_mut(&mut p, g).labels.push(argos_core::graph::TextLabel::new("note", 0.5, 0.5, font));
     let legend_of = |s: &scene::Scene| {
         s.layers[0].objects.iter().find(|o| o.kind == scene::ObjectKind::Legend).cloned().expect("a legend")
     };
@@ -491,7 +491,7 @@ fn an_axis_title_brought_to_the_front_is_drawn_last() {
     // T153: an axis title's Bring to the front.
     let (mut p, g) = project(Template::LineSymbol);
     let font = layer_mut(&mut p, g).new_label_font();
-    layer_mut(&mut p, g).labels.push(sheaf_core::graph::TextLabel::new("note", 0.5, 0.5, font));
+    layer_mut(&mut p, g).labels.push(argos_core::graph::TextLabel::new("note", 0.5, 0.5, font));
     let of = |s: &scene::Scene, k: scene::ObjectKind| {
         s.layers[0].objects.iter().find(|o| o.kind == k).cloned().expect("the object")
     };

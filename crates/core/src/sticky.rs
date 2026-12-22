@@ -1,8 +1,8 @@
-//! Sticky Notes (T421; Origin 2027's Sticky Notes, Sheaf's own design): a coloured note pinned to a graph window,
+//! Sticky Notes (T421; Origin 2027's Sticky Notes, Argos's own design): a coloured note pinned to a graph window,
 //! a workbook or one sheet of a workbook. It shows as a strip at the top of the window (the sheet's note while that
 //! sheet is shown) that can be collapsed to a one-line indicator, and Find in Project finds its text.
 //!
-//! Sheaf's choices (Origin 2027 not measured here, Origin 2016 has none): one note per graph, workbook and sheet;
+//! Argos's choices (Origin 2027 not measured here, Origin 2016 has none): one note per graph, workbook and sheet;
 //! five colours; a new note is yellow and open; the note follows its sheet when sheets are moved, as it is stored
 //! on the sheet.
 

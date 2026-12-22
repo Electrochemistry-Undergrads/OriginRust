@@ -1,4 +1,4 @@
-//! UpSet plot counts (T403, Origin 2027's UpSet plot; Sheaf's own rules, not measured): rows of membership flags,
+//! UpSet plot counts (T403, Origin 2027's UpSet plot; Argos's own rules, not measured): rows of membership flags,
 //! one flag per set, become the size of each set and the size of each intersection.
 //!
 //! - An intersection is an exact pattern of membership: a row in sets A and B only counts for "A and B", not for

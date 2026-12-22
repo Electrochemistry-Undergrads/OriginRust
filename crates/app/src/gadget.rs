@@ -5,17 +5,17 @@
 //! the result to a sheet ("New Output", the analysis tool Integrate with the same rows) and closes
 //! the gadget.
 //!
-//! Sheaf starts the gadget at once on the active plot over the middle half of the X axis, where
+//! Argos starts the gadget at once on the active plot over the middle half of the X axis, where
 //! Origin first shows a settings dialog; the settings are in the right-click menu instead.
 //!
 //! The Rise Time gadget (T138, Gadgets > Rise Time) uses the same range (opening at 20 % to 70 % of the
 //! axis): it draws the 10 % and 90 % levels between the curve's state levels (its low and high plateaus)
 //! inside the range, marks where the curve crosses them and shows the rise time (or fall time) and the rise
-//! range (`sheaf_calc::risetime`).
+//! range (`argos_calc::risetime`).
 //!
 //! The Intersect gadget (T139, Gadgets > Intersect) marks where its plot crosses the
 //! layer's other plots inside its rectangle (X and Y ends, opening over the middle 60 % of both axes) and writes each point's X and Y beside it
-//! (`sheaf_calc::curves::intersections`).
+//! (`argos_calc::curves::intersections`).
 //!
 //! The Quick Peaks gadget (T140, Gadgets > Quick Peaks, measured) builds a 2nd derivative baseline (8
 //! anchors, lines) on the curve inside the range, finds the local maxima (5 points, both directions)
@@ -28,7 +28,7 @@
 //! fit curve to the source sheet and the report to the Results Log.
 //!
 //! The FFT gadget (T142, Gadgets > FFT, measured) opens over X 0 to 10 (not a part of the axis) and takes the rows
-//! strictly inside the range at their mean X step; their one-sided amplitude spectrum (`sheaf_calc::fft::fft_spectrum`,
+//! strictly inside the range at their mean X step; their one-sided amplitude spectrum (`argos_calc::fft::fft_spectrum`,
 //! Analysis > FFT's defaults) is shown in a floating FFTPREVIEW window with Origin's options Rescale, Log Scale and
 //! Keep DC Offset. The range itself shows no label.
 //!
@@ -39,10 +39,10 @@
 
 use crate::actions::Action;
 use crate::menus::{self, MenuContext};
+use argos_calc::integrate::{AreaType, IntegrateOptions, IntegrateResult, integrate};
+use argos_core::{Project, WindowId};
+use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke};
-use sheaf_calc::integrate::{AreaType, IntegrateOptions, IntegrateResult, integrate};
-use sheaf_core::{Project, WindowId};
-use sheaf_plot::LayerGeometry;
 
 /// Which gadget the range belongs to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,8 +101,8 @@ impl InterpKind {
         }
     }
 
-    fn method(self) -> sheaf_calc::interp::InterpMethod {
-        use sheaf_calc::interp::InterpMethod as M;
+    fn method(self) -> argos_calc::interp::InterpMethod {
+        use argos_calc::interp::InterpMethod as M;
         match self {
             InterpKind::Linear => M::Linear,
             InterpKind::CubicSpline => M::CubicSpline,
@@ -161,7 +161,7 @@ impl Integrator {
     /// The 2D Integrate gadget's numbers for its rectangle (T198), `None` without a field or cells.
     pub fn volume(&self, project: &Project, graph: WindowId) -> Option<Volume> {
         let layer = project.graph(graph)?.layers.get(self.layer)?;
-        let (cells, area) = sheaf_plot::field_cells(project, layer)?;
+        let (cells, area) = argos_plot::field_cells(project, layer)?;
         volume_in(&cells, area, (self.x0, self.x1), (self.y0, self.y1), self.circle, self.end_point_baseline)
     }
 }
@@ -175,7 +175,7 @@ pub const INTERPOLATE_SHEET: &str = "Result";
 /// commented `Linear interp of "Y"`, in the Result sheet of the workbook Interpolate (made the first time; a later
 /// output adds a pair numbered 2, 3 ..., which Origin was not asked). Returns the workbook.
 pub fn write_interpolation(p: &mut Project, plot: &str, method: InterpKind, curve: &[(f64, f64)]) -> WindowId {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let existing = p.workbooks().find(|b| b.long_name == INTERPOLATE_BOOK).map(|b| b.id);
     let book = match existing {
         Some(book) => book,
@@ -213,7 +213,7 @@ pub fn write_interpolation(p: &mut Project, plot: &str, method: InterpKind, curv
 /// Adds a row with the rectangle and its [`Volume`] to the workbook named [`VOLUME_BOOK`], made with
 /// [`VOLUME_COLUMNS`] the first time (T198). Returns the workbook.
 pub fn write_volume(p: &mut Project, rect: [f64; 4], v: &Volume) -> WindowId {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let existing = p.workbooks().find(|b| b.long_name == VOLUME_BOOK).map(|b| b.id);
     let book = match existing {
         Some(book) => book,
@@ -233,7 +233,7 @@ pub fn write_volume(p: &mut Project, rect: [f64; 4], v: &Volume) -> WindowId {
     let row = [
         rect[0], rect[1], rect[2], rect[3], v.volume, v.n as f64, v.mean, v.sd, v.min, v.max, v.sum, v.fwhm_x, v.fwhm_y,
     ];
-    let ids: Vec<sheaf_core::ColumnId> = p
+    let ids: Vec<argos_core::ColumnId> = p
         .workbook(book)
         .and_then(|b| b.sheets.first())
         .map(|s| s.columns.iter().map(|c| c.id).collect())
@@ -477,13 +477,13 @@ fn fft_preview(ctx: &egui::Context, graph: WindowId, spectrum: Option<&(Vec<f64>
                 ground.bottom() - ((v - ya) / (yb - ya)) as f32 * ground.height()
             };
             let font = egui::FontId::proportional(10.0);
-            let step = sheaf_plot::ticks::nice_step(p.x_axis.1 / 5.0);
+            let step = argos_plot::ticks::nice_step(p.x_axis.1 / 5.0);
             let mut t = 0.0;
             while t <= p.x_axis.1 {
                 painter.text(
                     Pos2::new(px(t), ground.bottom() + 2.0),
                     egui::Align2::CENTER_TOP,
-                    sheaf_core::format::format_general(t, 4),
+                    argos_core::format::format_general(t, 4),
                     font.clone(),
                     Color32::BLACK,
                 );
@@ -494,19 +494,19 @@ fn fft_preview(ctx: &egui::Context, graph: WindowId, spectrum: Option<&(Vec<f64>
                     painter.text(
                         Pos2::new(ground.left() - 3.0, py(10f64.powi(k))),
                         egui::Align2::RIGHT_CENTER,
-                        sheaf_core::format::format_general(10f64.powi(k), 4),
+                        argos_core::format::format_general(10f64.powi(k), 4),
                         font.clone(),
                         Color32::BLACK,
                     );
                 }
             } else {
-                let ystep = sheaf_plot::ticks::nice_step(p.y_axis.1 / 4.0);
+                let ystep = argos_plot::ticks::nice_step(p.y_axis.1 / 4.0);
                 let mut t = 0.0;
                 while t <= p.y_axis.1 {
                     painter.text(
                         Pos2::new(ground.left() - 3.0, py(t)),
                         egui::Align2::RIGHT_CENTER,
-                        sheaf_core::format::format_general(t, 4),
+                        argos_core::format::format_general(t, 4),
                         font.clone(),
                         Color32::BLACK,
                     );
@@ -628,7 +628,7 @@ pub struct SigmoidFit {
     pub derived: Vec<(String, f64)>,
     pub reduced_chi_sqr: f64,
     pub adj_r_squared: f64,
-    pub func: sheaf_fit::nlsf::FitFunction,
+    pub func: argos_fit::nlsf::FitFunction,
 }
 
 impl SigmoidFit {
@@ -762,7 +762,7 @@ pub const QUICK_PEAKS_COLUMNS: [&str; 8] =
 /// Appends the peaks of one plot to the Quick Peaks Result sheet (the workbook is made the first time),
 /// numbering them "Peak 1", "Peak 2", ... within each output. Returns the workbook.
 pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> WindowId {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let existing = p.workbooks().find(|b| b.long_name == QUICK_PEAKS_BOOK).map(|b| b.id);
     let book = match existing {
         Some(book) => book,
@@ -787,7 +787,7 @@ pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> Wi
             book
         }
     };
-    let ids: Vec<sheaf_core::ColumnId> = p
+    let ids: Vec<argos_core::ColumnId> = p
         .workbook(book)
         .and_then(|b| b.sheets.first())
         .map(|s| s.columns.iter().map(|c| c.id).collect())
@@ -818,13 +818,13 @@ pub fn write_quick_peaks(p: &mut Project, plot: &str, peaks: &[QuickPeak]) -> Wi
 /// from one end of the range to the other.
 pub fn write_sigmoid_curve(
     p: &mut Project,
-    source: sheaf_core::ColumnId,
+    source: argos_core::ColumnId,
     plot: &str,
     fit: &SigmoidFit,
     from: f64,
     to: f64,
 ) {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let Some((book, sheet)) = p.locate(source).and_then(|(b, s, _)| {
         let i = b.sheets.iter().position(|w| std::ptr::eq(w, s))?;
         Some((b.id, i))
@@ -919,13 +919,13 @@ fn deriv_preview(ctx: &egui::Context, graph: WindowId, g: &Integrator, x: &[f64]
                 let py = |yv: f64| ground.bottom() - ((yv - ya) / (yb - ya)) as f32 * ground.height();
                 let line: Vec<Pos2> = pts.iter().map(|p| Pos2::new(px(p.0), py(p.1))).collect();
                 painter.add(egui::Shape::line(line, Stroke::new(1.0_f32, Color32::BLACK)));
-                let ystep = sheaf_plot::ticks::nice_step((yb - ya) / 4.0);
+                let ystep = argos_plot::ticks::nice_step((yb - ya) / 4.0);
                 let mut t = (ya / ystep).ceil() * ystep;
                 while t <= yb {
                     painter.text(
                         Pos2::new(ground.right() + 3.0, py(t)),
                         egui::Align2::LEFT_CENTER,
-                        sheaf_core::format::format_general(t, 4),
+                        argos_core::format::format_general(t, 4),
                         font.clone(),
                         Color32::BLACK,
                     );
@@ -939,13 +939,13 @@ fn deriv_preview(ctx: &egui::Context, graph: WindowId, g: &Integrator, x: &[f64]
                     Color32::BLACK,
                 );
                 if i == 1 {
-                    let xstep = sheaf_plot::ticks::nice_step((x1 - x0) / 6.0);
+                    let xstep = argos_plot::ticks::nice_step((x1 - x0) / 6.0);
                     let mut t = (x0 / xstep).ceil() * xstep;
                     while t <= x1 {
                         painter.text(
                             Pos2::new(px(t), ground.bottom() + 2.0),
                             egui::Align2::CENTER_TOP,
-                            sheaf_core::format::format_general(t, 4),
+                            argos_core::format::format_general(t, 4),
                             font.clone(),
                             Color32::BLACK,
                         );
@@ -1014,8 +1014,8 @@ fn gadget_samples(
     let p = project.graph(graph)?.layers.get(layer)?.plots.get(plot)?;
     let (x, y) = plot_xy(project, graph, layer, plot)?;
     let filters = project.plot_row_filters(p);
-    let (start, end) = sheaf_core::stack::row_range(p, x.len().min(y.len()));
-    let masked = |id: Option<sheaf_core::ColumnId>, r: usize| {
+    let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
+    let masked = |id: Option<argos_core::ColumnId>, r: usize| {
         id.and_then(|id| project.column(id)).and_then(|c| c.active_mask()).is_some_and(|m| m.contains(&r))
     };
     let keep: Vec<usize> = (start..end)
@@ -1051,7 +1051,7 @@ pub fn rows_strictly_in(x: &[f64], x0: f64, x1: f64) -> Option<(usize, usize)> {
 impl Integrator {
     /// Intersect gadget: where the gadget's plot crosses each other visible plot of numbers of its layer,
     /// with X inside the range, sorted by X.
-    pub fn crossings(&self, project: &Project, graph: WindowId) -> Vec<sheaf_calc::curves::Intersection> {
+    pub fn crossings(&self, project: &Project, graph: WindowId) -> Vec<argos_calc::curves::Intersection> {
         let Some((ax, ay)) = gadget_xy(project, graph, self.layer, self.plot) else { return Vec::new() };
         let count = project.graph(graph).and_then(|g| g.layers.get(self.layer)).map_or(0, |l| l.plots.len());
         let visible = |i: usize| {
@@ -1063,10 +1063,10 @@ impl Integrator {
         };
         let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
         let (ylo, yhi) = (self.y0.min(self.y1), self.y0.max(self.y1));
-        let mut out: Vec<sheaf_calc::curves::Intersection> = (0..count)
+        let mut out: Vec<argos_calc::curves::Intersection> = (0..count)
             .filter(|&i| i != self.plot && visible(i))
             .filter_map(|i| gadget_xy(project, graph, self.layer, i))
-            .flat_map(|(bx, by)| sheaf_calc::curves::intersections(&ax, &ay, &bx, &by, false))
+            .flat_map(|(bx, by)| argos_calc::curves::intersections(&ax, &ay, &bx, &by, false))
             .filter(|p| p.x >= lo && p.x <= hi && p.y >= ylo && p.y <= yhi)
             .collect();
         out.sort_by(|a, b| a.x.total_cmp(&b.x));
@@ -1089,9 +1089,9 @@ impl Integrator {
             return None;
         }
         let function = self.sigmoid_function();
-        let func = sheaf_fit::library::get(function)?;
-        let report = sheaf_fit::nlsf::fit(&func, xs, ys, &Default::default()).ok()?;
-        let derived = sheaf_fit::library::derived_values(function, &report.params);
+        let func = argos_fit::library::get(function)?;
+        let report = argos_fit::nlsf::fit(&func, xs, ys, &Default::default()).ok()?;
+        let derived = argos_fit::library::derived_values(function, &report.params);
         let params: Vec<f64> = report.params.iter().map(|p| p.value).collect();
         params.iter().all(|v| v.is_finite()).then(|| SigmoidFit {
             function,
@@ -1115,13 +1115,13 @@ impl Integrator {
         if xs.len() < 2 {
             return Vec::new();
         }
-        let opts = sheaf_calc::differentiate::DiffOptions {
+        let opts = argos_calc::differentiate::DiffOptions {
             order: self.di.order.clamp(1, 9),
             smooth: self.di.smooth,
             poly: self.di.poly,
             npts: self.di.window,
         };
-        let d = sheaf_calc::differentiate::differentiate(xs, ys, &opts);
+        let d = argos_calc::differentiate::differentiate(xs, ys, &opts);
         xs.iter().copied().zip(d).collect()
     }
 
@@ -1142,13 +1142,13 @@ impl Integrator {
             return Vec::new();
         }
         let (xs, ys): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
-        let opts = sheaf_calc::interp::InterpOptions {
+        let opts = argos_calc::interp::InterpOptions {
             method: self.di.method.method(),
-            boundary: sheaf_calc::interp::SplineBoundary::Natural,
+            boundary: argos_calc::interp::SplineBoundary::Natural,
             ..Default::default()
         };
         let (lo, hi) = (self.x0.min(self.x1), self.x0.max(self.x1));
-        let (gx, gy) = sheaf_calc::interp::interp1xy(&xs, &ys, self.di.npts, Some(lo), Some(hi), &opts);
+        let (gx, gy) = argos_calc::interp::interp1xy(&xs, &ys, self.di.npts, Some(lo), Some(hi), &opts);
         gx.into_iter().zip(gy).collect()
     }
 
@@ -1183,7 +1183,7 @@ impl Integrator {
     /// own layer reads it as `cursor_x` (snapped), each other layer at the X under that place on its axis.
     pub fn cursor_rows(&self, project: &Project, graph: WindowId) -> Vec<CursorRow> {
         let Some(g) = project.graph(graph) else { return Vec::new() };
-        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        let geoms = argos_plot::layout_geometry(project, graph).ok().unwrap_or_default();
         let page = geoms.get(self.layer).map(|gm| gm.data_to_page(self.cursor_x(), 0.0).0);
         let mut rows = Vec::new();
         for (k, l) in g.layers.iter().enumerate() {
@@ -1254,7 +1254,7 @@ impl Integrator {
         if !(interval > 0.0 && interval.is_finite()) {
             return None;
         }
-        let r = sheaf_calc::fft::fft_spectrum(ys, &sheaf_calc::fft::FftOptions { interval, ..Default::default() });
+        let r = argos_calc::fft::fft_spectrum(ys, &argos_calc::fft::FftOptions { interval, ..Default::default() });
         Some((r.frequency, r.amplitude))
     }
 
@@ -1263,15 +1263,15 @@ impl Integrator {
     /// range, the peaks are local maxima (5 points) of both directions whose height above the baseline
     /// is at least 20 % of the largest, and every peak is integrated above the baseline.
     pub fn quick_peaks(&self, x: &[f64], y: &[f64]) -> Option<QuickPeaksFound> {
-        use sheaf_calc::peakchain::{ChainBaseline, ChainOptions, FindOptions, LimitMode, analyze_peaks};
+        use argos_calc::peakchain::{ChainBaseline, ChainOptions, FindOptions, LimitMode, analyze_peaks};
         let (a, b) = rows_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
         let opts = ChainOptions {
             baseline: ChainBaseline::SecondDerivative {
                 points: QUICK_PEAKS_ANCHORS,
-                method: sheaf_calc::interp::InterpMethod::Linear,
+                method: argos_calc::interp::InterpMethod::Linear,
             },
-            find: FindOptions { direction: sheaf_calc::peaks::PeakDirection::Both, ..FindOptions::default() },
+            find: FindOptions { direction: argos_calc::peaks::PeakDirection::Both, ..FindOptions::default() },
             limits: LimitMode::Baseline,
         };
         let r = analyze_peaks(xs, ys, &opts).ok()?;
@@ -1293,9 +1293,9 @@ impl Integrator {
     }
 
     /// The rise or fall time over the range (Rise Time gadget).
-    pub fn rise(&self, x: &[f64], y: &[f64]) -> Option<sheaf_calc::risetime::RiseTime> {
+    pub fn rise(&self, x: &[f64], y: &[f64]) -> Option<argos_calc::risetime::RiseTime> {
         let (a, b) = rows_in(x, self.x0, self.x1)?;
-        sheaf_calc::risetime::rise_time(x, y, (a - 1, b - 1), RISE_LEVELS.0, RISE_LEVELS.1)
+        argos_calc::risetime::rise_time(x, y, (a - 1, b - 1), RISE_LEVELS.0, RISE_LEVELS.1)
     }
 
     /// The integration over the range, as the analysis tool computes it.
@@ -1325,7 +1325,7 @@ impl Integrator {
         geom: &LayerGeometry,
         fit: f32,
         to_screen: &dyn Fn((f64, f64)) -> Pos2,
-        placement: sheaf_core::stack::Place,
+        placement: argos_core::stack::Place,
         c: &MenuContext,
         actions: &mut Vec<Action>,
     ) -> Option<Rect> {
@@ -1392,7 +1392,7 @@ impl Integrator {
                     format!(
                         "Mean
 {}",
-                        sheaf_core::format::format_general(st.mean, 6)
+                        argos_core::format::format_general(st.mean, 6)
                     ),
                     egui::FontId::proportional(12.0),
                     Color32::BLACK,
@@ -1451,7 +1451,7 @@ impl Integrator {
             painter.text(
                 tip + egui::vec2(0.0, -9.0),
                 egui::Align2::CENTER_BOTTOM,
-                sheaf_core::format::format_general(px, 4),
+                argos_core::format::format_general(px, 4),
                 egui::FontId::proportional(9.0),
                 Color32::from_rgb(120, 20, 20),
             );
@@ -1459,7 +1459,7 @@ impl Integrator {
         for p in &crossings {
             let at = to_screen(geom.data_to_page(placement.x(p.x), placement.y(p.y)));
             painter.circle_stroke(at, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(200, 30, 30)));
-            let g = |v: f64| sheaf_core::format::format_general(v, 4);
+            let g = |v: f64| argos_core::format::format_general(v, 4);
             painter.text(
                 at + egui::vec2(6.0, -6.0),
                 egui::Align2::LEFT_BOTTOM,
@@ -1544,14 +1544,14 @@ impl Integrator {
         painter.line_segment([range.left_top(), range.left_bottom()], edge);
         painter.line_segment([range.right_top(), range.right_bottom()], edge);
         let text = match (self.kind, &result, &rise) {
-            (GadgetKind::Integrate, Some(r), _) => format!("Area = {}", sheaf_core::format::format_general(r.area, 6)),
+            (GadgetKind::Integrate, Some(r), _) => format!("Area = {}", argos_core::format::format_general(r.area, 6)),
             (GadgetKind::Integrate, None, _) => "Area: too few points".to_string(),
             (GadgetKind::RiseTime, _, Some(r)) => format!(
                 "{}={}
 Rise Range={}",
                 if r.rising { "Rise Time" } else { "Fall Time" },
-                sheaf_core::format::format_general(r.time, 6),
-                sheaf_core::format::format_general(r.level_hi - r.level_lo, 6)
+                argos_core::format::format_general(r.time, 6),
+                argos_core::format::format_general(r.level_hi - r.level_lo, 6)
             ),
             (GadgetKind::RiseTime, _, None) => "Rise Time: no step in the range".to_string(),
             (GadgetKind::Cluster, _, _) => {
@@ -1586,15 +1586,15 @@ Rise Range={}",
                 match (curve.first(), curve.last()) {
                     (Some(l), Some(r)) => format!(
                         "Y at Left = {}\nY at Right = {}",
-                        sheaf_core::format::format_general(l.1, 5),
-                        sheaf_core::format::format_general(r.1, 5)
+                        argos_core::format::format_general(l.1, 5),
+                        argos_core::format::format_general(r.1, 5)
                     ),
                     _ => "Interpolate: too few points in the range".to_string(),
                 }
             }
             (GadgetKind::Integrate2d, _, _) => {
                 let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
-                let volume = layer.and_then(|l| sheaf_plot::field_cells(project, l)).and_then(|(cells, area)| {
+                let volume = layer.and_then(|l| argos_plot::field_cells(project, l)).and_then(|(cells, area)| {
                     volume_in(
                         &cells,
                         area,
@@ -1616,7 +1616,7 @@ Rise Range={}",
                 }
                 match volume {
                     Some(v) => {
-                        let g = |v: f64| sheaf_core::format::format_general(v, 5);
+                        let g = |v: f64| argos_core::format::format_general(v, 5);
                         format!(
                             "Volume = {}\nN = {}, Mean = {}, SD = {}\nMin = {}, Max = {}, Sum = {}\nFWHM X = {}, FWHM Y = {}",
                             g(v.volume),
@@ -1634,12 +1634,12 @@ Rise Range={}",
                 }
             }
             (GadgetKind::VerticalCursor, _, _) => {
-                format!("x = {}", sheaf_core::format::format_general(self.cursor_x(), 6))
+                format!("x = {}", argos_core::format::format_general(self.cursor_x(), 6))
             }
             // Origin's default quantities: N, Mean and SD, six significant digits (measured).
             (GadgetKind::Statistics, _, _) => match &stats {
                 Some(s) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
+                    let g = |v: f64| argos_core::format::format_general(v, 6);
                     format!(
                         "N = {} Mean = {}
 SD = {}",
@@ -1652,7 +1652,7 @@ SD = {}",
             },
             (GadgetKind::QuickFit, _, _) => match &line {
                 Some(l) => {
-                    let g = |v: f64| sheaf_core::format::format_general(v, 6);
+                    let g = |v: f64| argos_core::format::format_general(v, 6);
                     format!(
                         "Intercept = {}, Slope = {}
 X Intercept = {}",
@@ -1802,8 +1802,8 @@ struct CursorUi {
 }
 
 /// The colour a plot's curve is drawn in (its line colour for line kinds, else its symbol colour).
-fn plot_color32(p: &sheaf_core::Plot) -> Color32 {
-    use sheaf_core::graph::PlotKind;
+fn plot_color32(p: &argos_core::Plot) -> Color32 {
+    use argos_core::graph::PlotKind;
     let c = match p.kind {
         PlotKind::Line | PlotKind::LineSymbol | PlotKind::Area | PlotKind::StackedArea | PlotKind::Stacked100Area => {
             p.line.color
@@ -1827,7 +1827,7 @@ impl Integrator {
         geom: &LayerGeometry,
         fit: f32,
         to_screen: &dyn Fn((f64, f64)) -> Pos2,
-        placement: sheaf_core::stack::Place,
+        placement: argos_core::stack::Place,
         c: &MenuContext,
         actions: &mut Vec<Action>,
     ) -> Option<Rect> {
@@ -1876,14 +1876,14 @@ impl Integrator {
         painter.text(
             Pos2::new(xc, bottom + 14.0),
             egui::Align2::CENTER_CENTER,
-            sheaf_core::format::format_general(self.cursor_x(), 7),
+            argos_core::format::format_general(self.cursor_x(), 7),
             egui::FontId::proportional(11.0),
             Color32::WHITE,
         );
 
         // The Y of every plot at the cursor, in the plot's colour, just right of the line.
         let rows = self.cursor_rows(project, graph);
-        let geoms = sheaf_plot::layout_geometry(project, graph).ok().unwrap_or_default();
+        let geoms = argos_plot::layout_geometry(project, graph).ok().unwrap_or_default();
         if !ui_state.hide_labels {
             for r in rows.iter().filter(|r| !ui_state.off.contains(&(r.layer, r.plot))) {
                 let (Some(gm), Some(plot)) =
@@ -1891,7 +1891,7 @@ impl Integrator {
                 else {
                     continue;
                 };
-                let pl = sheaf_plot::stack_places(project, graph, r.layer)
+                let pl = argos_plot::stack_places(project, graph, r.layer)
                     .ok()
                     .and_then(|p| p.get(r.plot).copied())
                     .unwrap_or_default();
@@ -1899,7 +1899,7 @@ impl Integrator {
                 painter.text(
                     Pos2::new(xc + 2.0, at.y),
                     egui::Align2::LEFT_CENTER,
-                    sheaf_core::format::format_general(r.y, 7),
+                    argos_core::format::format_general(r.y, 7),
                     egui::FontId::proportional(13.0),
                     plot_color32(plot),
                 );
@@ -1912,7 +1912,7 @@ impl Integrator {
         egui::Window::new(title).id(state_id.with("window")).collapsible(true).resizable(false).show(ui.ctx(), |w| {
             w.horizontal(|w| {
                 w.label("X =");
-                let shown = sheaf_core::format::format_general(self.cursor_x(), 14);
+                let shown = argos_core::format::format_general(self.cursor_x(), 14);
                 if !ui_state.editing {
                     ui_state.text = shown;
                 }
@@ -1941,8 +1941,8 @@ impl Integrator {
                 }
                 w.end_row();
                 for r in &rows {
-                    w.label(sheaf_core::format::format_general(r.x, 7));
-                    w.label(sheaf_core::format::format_general(r.y, 7));
+                    w.label(argos_core::format::format_general(r.x, 7));
+                    w.label(argos_core::format::format_general(r.y, 7));
                     w.label(&r.name);
                     let star = if r.layer == self.layer && r.plot == self.plot { "*" } else { "" };
                     w.label(format!("{star}{gname}"));

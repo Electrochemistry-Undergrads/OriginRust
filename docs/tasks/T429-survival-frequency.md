@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 49). T394's "Left" (Origin 2026b's frequency
 input for life data): Statistics > Survival Analysis > Kaplan-Meier Estimator... and Cox Proportional Hazards... take
-"Last column: frequency (count) of each row", and `sheaf analyze kaplan-meier` and `cox` take `--frequency`; a row
+"Last column: frequency (count) of each row", and `argos analyze kaplan-meier` and `cox` take `--frequency`; a row
 counts as often as its frequency, as in the life-data tools. Not measured in Origin.
 **Size:** S. **Spec:** statistics 49.
 

@@ -1,12 +1,12 @@
 //! The discrete wavelet tools of `Project::analyze` (Analysis > Signal Processing > Wavelet: Decompose,
 //! Reconstruction, Denoise, Smooth; T96, analysis-tools.md 19). The numbers come from
-//! `sheaf_calc::wavelet`; this file reads the inputs and names the result columns as Origin does
+//! `argos_calc::wavelet`; this file reads the inputs and names the result columns as Origin does
 //! (`DWT_CA1`, `DWT_CD1`, `IDWT_Result1`, `Denoised Y1`, `WT Smooth Y1`, with Origin's comments).
 //! The columns go in the result sheet, as for the other signal tools.
 
 use super::*;
-use sheaf_calc::wavelet as wt;
-use sheaf_calc::{CwtWavelet, Wavelet, WaveletExtension};
+use argos_calc::wavelet as wt;
+use argos_calc::{CwtWavelet, Wavelet, WaveletExtension};
 
 /// What [`Tool::WaveletDecompose`] does (Origin's `dwt`, measured; 19.2): one level of the transform
 /// of each input, the approximation and the detail coefficients in two new columns.
@@ -272,7 +272,7 @@ pub(super) fn run_cwt(
     };
     for inp in inputs {
         let y = signal_values(inp.ys(), &inp.short)?;
-        let coefficients = sheaf_calc::cwt::cwt(&y, &scales, spec.wavelet, spec.param)
+        let coefficients = argos_calc::cwt::cwt(&y, &scales, spec.wavelet, spec.param)
             .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
         for c in coefficients {
             out.push(y_column(String::new(), format!("cwt of {}, {scales_short}", inp.short), c));
@@ -456,7 +456,7 @@ mod tests {
         assert!(rs.columns.iter().all(|c| c.numeric().unwrap().len() == 40 && c.comments == "cwt of B, S"));
         assert!(rs.columns.iter().all(|c| c.long_name.is_empty() && c.designation == Designation::Y));
         let want =
-            sheaf_calc::cwt::cwt(p.column(y).unwrap().numeric().unwrap(), &[1.0, 2.0, 4.0], CwtWavelet::MexHat, 5.0)
+            argos_calc::cwt::cwt(p.column(y).unwrap().numeric().unwrap(), &[1.0, 2.0, 4.0], CwtWavelet::MexHat, 5.0)
                 .unwrap();
         assert_eq!(rs.columns[1].numeric().unwrap(), want[1].as_slice());
     }

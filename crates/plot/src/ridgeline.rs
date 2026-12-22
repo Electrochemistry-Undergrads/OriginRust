@@ -3,8 +3,8 @@
 //! drawn over the farther ones.
 //!
 //! Origin documents the display types, the bandwidth rules (shared with the violin plot in
-//! `sheaf_calc::kde`), quantile lines and the rug settings; the look (height, overlap, fill,
-//! evaluation grid) is not documented. Every choice below that Origin does not give is Sheaf's own
+//! `argos_calc::kde`), quantile lines and the rug settings; the look (height, overlap, fill,
+//! evaluation grid) is not documented. Every choice below that Origin does not give is Argos's own
 //! and unmeasured: they are named `RIDGE_*` and listed in the spec.
 
 use crate::LayerGeometry;
@@ -12,13 +12,13 @@ use crate::data::PlotData;
 use crate::fill::fill_polygon;
 use crate::plots::{symbol_item, symbol_path};
 use crate::scene::{Item, Stroke, line_to, move_to};
-use sheaf_calc::kde::{bandwidth, density_at, refined_grid};
-use sheaf_calc::stats::quantile_origin;
-use sheaf_core::graph::{FillStyle, RidgeDisplay, RidgelineStyle, ScaleKind};
+use argos_calc::kde::{bandwidth, density_at, refined_grid};
+use argos_calc::stats::quantile_origin;
+use argos_core::graph::{FillStyle, RidgeDisplay, RidgelineStyle, ScaleKind};
 
 /// Points of the even grid the density curve starts from, evenly from `min - 3 h` to `max + 3 h`. Where its
 /// step is wider than a quarter bandwidth (a few far values and a narrow kernel) the grid is refined near the
-/// data like the violin's (`sheaf_calc::kde::refined_grid`), so the curve is smooth and its peak is the true one.
+/// data like the violin's (`argos_calc::kde::refined_grid`), so the curve is smooth and its peak is the true one.
 pub(crate) const RIDGE_GRID_POINTS: usize = 200;
 /// On a scale that cannot place the curve's natural end (`min - 3 h` of a log axis can be <= 0) the curve starts
 /// or ends this fraction of the way from the scale's limit to the data end (log: at `min / 10`).
@@ -63,7 +63,7 @@ impl RidgeData {
         pos: f64,
         label: String,
         style: &RidgelineStyle,
-        hist: &sheaf_core::graph::HistogramStyle,
+        hist: &argos_core::graph::HistogramStyle,
         x_scale: ScaleKind,
     ) -> RidgeData {
         let mut v: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
@@ -160,7 +160,7 @@ fn grid_ends(values: &[f64], h: f64, scale: ScaleKind) -> Option<(f64, f64)> {
     let (dlo, dhi) = match scale {
         ScaleKind::Linear => (f64::NEG_INFINITY, f64::INFINITY),
         ScaleKind::Log10 | ScaleKind::Ln | ScaleKind::Log2 | ScaleKind::Reciprocal => (0.0, f64::INFINITY),
-        ScaleKind::OffsetReciprocal => (-sheaf_core::scales::RECIPROCAL_OFFSET, f64::INFINITY),
+        ScaleKind::OffsetReciprocal => (-argos_core::scales::RECIPROCAL_OFFSET, f64::INFINITY),
         _ => (0.0, 100.0),
     };
     let mut a = lo - RIDGE_REACH * h;

@@ -1,7 +1,7 @@
 //! Prints the structure of an Origin project file: workbooks, sheets and columns with
 //! short name, long name, units, comments, role, type, row count and the first values.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_dump -- <file.opj> [--values N] [--summary] [--cells] [--all-rows LIMIT] [--graphs]`
+//! Usage: `cargo run -p argos-io --example opj_dump -- <file.opj> [--values N] [--summary] [--cells] [--all-rows LIMIT] [--graphs]`
 //!
 //! With `--cells` it prints instead a tab-separated listing in the same format that
 //! `tools/origin-ref/opj-dump-cells.ps1` writes for Origin itself, so the two can be compared
@@ -21,8 +21,8 @@
 //! column with at most LIMIT used rows is listed instead of the sample. Numbers print with the shortest text that
 //! reads back as the same double.
 
-use sheaf_core::column::ColumnData;
-use sheaf_io::opj::read_opj;
+use argos_core::column::ColumnData;
+use argos_io::opj::read_opj;
 use std::path::Path;
 
 fn main() {
@@ -126,7 +126,7 @@ fn main() {
     }
 }
 
-fn print_folders(folders: &[sheaf_io::opj::OpjFolder], depth: usize) {
+fn print_folders(folders: &[argos_io::opj::OpjFolder], depth: usize) {
     for f in folders {
         println!("{}{}/  windows [{}]", "  ".repeat(depth), f.name, f.windows.join(", "));
         print_folders(&f.folders, depth + 1);
@@ -161,7 +161,7 @@ fn escape(s: &str) -> String {
     out
 }
 
-fn print_cells(imp: &sheaf_io::opj::OpjImport, all_rows: usize) {
+fn print_cells(imp: &argos_io::opj::OpjImport, all_rows: usize) {
     for w in &imp.workbooks {
         println!("BOOK\t{}\t{}", escape(&w.name), escape(&w.long_name));
         for s in &w.sheets {
@@ -203,7 +203,7 @@ fn print_cells(imp: &sheaf_io::opj::OpjImport, all_rows: usize) {
 }
 
 /// One line per graph, layer and plot, for checking the graph reader against Origin.
-fn print_graphs(imp: &sheaf_io::opj::OpjImport) {
+fn print_graphs(imp: &argos_io::opj::OpjImport) {
     for g in &imp.graphs {
         println!("GRAPH {} page {:.1} x {:.1} pt", g.name, g.page.width_pt, g.page.height_pt);
         for (i, l) in g.layers.iter().enumerate() {

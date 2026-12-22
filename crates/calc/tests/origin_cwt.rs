@@ -8,7 +8,7 @@
 #[path = "fixtures/cwt_origin.rs"]
 mod data;
 
-use sheaf_calc::cwt::{CwtError, CwtWavelet, cwt};
+use argos_calc::cwt::{CwtError, CwtWavelet, cwt};
 
 const TOL: f64 = 1e-12;
 

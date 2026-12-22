@@ -6,7 +6,7 @@ list (IgorPro, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::igor` reads Igor binary waves (versions 1, 2, 3 and 5, either byte order) and the waves of packed
+`argos_io::igor` reads Igor binary waves (versions 1, 2, 3 and 5, either byte order) and the waves of packed
 experiments as Origin 2016's IgorPro filter laid out hand-made files: one sheet Sheet1, a Y column per
 one-dimensional wave named after it, values as stored, the wave's X scaling as the sampling interval.
 

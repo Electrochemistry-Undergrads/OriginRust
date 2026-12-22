@@ -3,7 +3,7 @@
 Summary: this file records how the numerical analysis tools of Origin behave, as measured by
 running Origin on inputs we generated (LabTalk scripts in `tools/origin-ref/`, run through COM) and,
 for option lists and defaults, from the plain-text X-Function definitions. The Rust implementation
-is `crates/calc` (package `sheaf-calc`); its tests in `crates/calc/tests/` hold the Origin numbers
+is `crates/calc` (package `argos-calc`); its tests in `crates/calc/tests/` hold the Origin numbers
 as constants. Everything below is written in our own words. "Observed" means the rule was fitted
 to numbers returned by Origin in this project (and the tests check it); "inferred" means we chose a
 rule that fits the observations but other rules might too; "unknown" is open.
@@ -44,8 +44,8 @@ Algorithm (observed unless marked):
   missing value lowers it (10 rows with one gap give 9); with a row range `i2` is the range's last row
   whatever its gaps (rows 3..8 give 8 with a gap at row 5, at row 8 or at rows 4 and 5; measured T710,
   `re-workspace/scratch/t707`).
-* One valid point: `integ1` fails (Sheaf: no result). No valid point at all: Origin reports every output as
-  0 (area, `x1`, `i1`, ...); Sheaf gives no result there too.
+* One valid point: `integ1` fails (Argos: no result). No valid point at all: Origin reports every output as
+  0 (area, `x1`, `i1`, ...); Argos gives no result there too.
 * `y0`, `x0`: the point of largest magnitude `|y|` (after the baseline), with its sign; a tie (a flat
   top, or equal positive and negative extremes) goes to the first row.
 * `dx`, the width at half height. Level `lev = y0 / 2`. The direction of the peak is the sign of
@@ -93,7 +93,7 @@ and last `npts/2` points) are the derivative of the fit times `order!` (twice th
 and 4 with windows 9 and 11 on polynomials whose derivatives are known (T697,
 `re-workspace/scratch/t697`). The default `npts` is 20, a window of 21 points (measured, T697: no
 `npts`, 20 and 21 give the same column, 19 does not). An order above `poly` is an error in Origin (the
-command fails and writes nothing); Sheaf gives a missing column.
+command fails and writes nothing); Argos gives a missing column.
 
 ## 3. Smooth (`smooth`)
 
@@ -170,8 +170,8 @@ acts like the next odd number (observed for 6 with averaging and Savitzky-Golay;
      other points is always three points. `repeat`, `periodic` and `extrap` pad as for the other methods; `reflect` here
      mirrors around the end point, `y[-1] = y[1]` (unlike adjacent averaging and Savitzky-Golay, where `y[-1] = y[0]`).
      Orders 1 to 50 and every boundary were checked.
-  Sheaf: `SmoothMethod::Lowess/Loess { span: LocalSpan }`, `Binomial { order }`; dialog fields Span (Lowess, Loess) and
-  Order (Binomial); `sheaf analyze smooth --method lowess|loess|binomial --span S --order N`.
+  Argos: `SmoothMethod::Lowess/Loess { span: LocalSpan }`, `Binomial { order }`; dialog fields Span (Lowess, Loess) and
+  Order (Binomial); `argos analyze smooth --method lowess|loess|binomial --span S --order N`.
 
 ## 4. Normalize (`normalize`)
 
@@ -192,7 +192,7 @@ reference or in a column is refused), and the new column takes the reference's u
 12, variable `cell`) divides by one reference cell (measured: A / B[2] = A / 4); an empty, masked or zero cell is refused. The
 reference is read as analysis reads data (masked cells and filter-hidden rows left out). Both are
 in the Normalize window (Method: "Match a statistic of a reference column", "Divide by a reference
-cell", with the reference column, Statistic or Row) and `sheaf analyze normalize --method ref|cell
+cell", with the reference column, Statistic or Row) and `argos analyze normalize --method ref|cell
 --ref COLUMN [--stat min|max|mean|median|sum] [--row N]` (same sheet); the statistic starts on min, as
 Origin's `type`. They do not take part in
 Recalculate Auto/Manual.
@@ -206,7 +206,7 @@ designation of its source (the column from A is an X column) and the comment "<m
 name>": method 0 "Divided by 1" (the value), 1 "Normalize to [0, 1]", 2 "Transfer to N(0, 1)", 3 to 10
 "Divided by Max", "Min", "Mean", "Median", "SD", "Norm", "Mode", "Sum"; methods 11 and 12 failed in the
 script. A constant column under [0, 1] gives an empty column; a column without a mode gives an empty
-one. Origin's single-curve `normalize` also appends its column at the end, named "Normalized Y1". Sheaf's
+one. Origin's single-curve `normalize` also appends its column at the end, named "Normalized Y1". Argos's
 Normalize Columns (and the graph's Normalize) writes as `rnormalize` does (`normalize_method_text`,
 `next_normalized_index` in `crates/core/src/analysis.rs`); the reference and cell methods still write
 beside their source.
@@ -224,7 +224,7 @@ data it continues the end segment.
 (then Y2, ... after the highest number already there), comment "Linear interp of B" (methods 0 to 3:
 "Linear", "Spline", "B-Spline", "Akima spline"), and no X column: the even grid is the column's
 sampling interval (`wks.col3.xinit` 0, `xinc` 0.5 for 9 points over 0..4). `interp1` (onto the
-values of a column) writes the same Y column at the end, with no sampling interval. Sheaf writes the
+values of a column) writes the same Y column at the end, with no sampling interval. Argos writes the
 same since T302 (`interp_method_text`, `next_label_index` in `crates/core/src/analysis.rs`); before,
 it wrote X and Y to a new sheet.
 
@@ -275,7 +275,7 @@ x = 0..10, impulses, polynomials, random numbers; scripts `interp-bspline.labtal
   and unsorted X, repeated X, missing values, 5 to 200 points) to 6e-15. A factor of 0 (constant
   Y) gives the interpolating spline. With 4 points any factor gives the interpolating cubic, so
   nothing there is measurable. Not measured: equal `h_d` at every lag (impossible for distinct X
-  seen so far; Sheaf then uses `a` = mean of `g`), an Origin fit whose knot search stops early.
+  seen so far; Argos then uses `a` = mean of `g`), an Origin fit whose knot search stops early.
 * (observed) Outside the data range with the default option Origin continues with the straight
   line through the two nearest data points (not the end slope of the curve), whatever `sf` is.
   `miss` and `repeat` work as for the other methods.
@@ -285,7 +285,7 @@ x = 0..10, impulses, polynomials, random numbers; scripts `interp-bspline.labtal
   computed on the unmerged rows (measured, data set `dupx` of probe 3). Fewer than four different
   X values give no result.
 * Our implementation (`InterpMethod::BSpline`): `smoothing` above 0 is the Dierckx smoothing spline
-  inside the data; 0 computes Origin's factor (`sheaf_calc::automatic_smoothing`, the rule above) and
+  inside the data; 0 computes Origin's factor (`argos_calc::automatic_smoothing`, the rule above) and
   fits with it; both continue outside the data with Origin's straight line. At least four different
   X values. A negative or missing factor is refused. Tests: `crates/calc/tests/origin_bspline.rs`
   and `origin_bspline_auto.rs` (16 Origin data sets at 15 positions each, 1e-10).
@@ -313,7 +313,7 @@ the ripple minima of a positive curve are not negative peaks. Height filter with
 with `|y| >= v`. With no `value` the threshold is 20 % of the largest `|y|` of the data, measured (T699,
 `re-workspace/scratch/t699`): peaks of 1 and 3 and a dip of -10 keep only the 3 and the dip, and with `dir:=p` only
 the 3, so a deep dip raises the threshold for the positive peaks too. A given `value:=0` filters nothing: every peak
-stays (Sheaf: a typed height of 0 in the CLI `--min-height`, the MCP `min_height` and the window's Height field
+stays (Argos: a typed height of 0 in the CLI `--min-height`, the MCP `min_height` and the window's Height field
 keeps every peak; leaving it out gives the 20 % threshold). Number filter: the `value`
 largest `|y|`, reported in row order. If no peak exists Origin stops the script with an error; our
 function returns an empty result. The other search methods and smoothing before the search are
@@ -346,7 +346,7 @@ oright` and the `_x`, `_y` outputs of each). Runs of 2026-11-13 (scripts `pkfind
 * `method` `win` (with `option`, `height`, `width`), `first`, `second` and `residue` ("residual after 1st derivative")
   were run on the same curves and give peak lists unlike the local maximum method (on the ripple curve `first` finds 30,
   `second` 40 and `residue` exactly the four gaussians; on the clean curve `first` finds 15 including shoulders, `win`
-  7); their rules were not worked out, Sheaf's Peak Analyzer methods (section 11) are not calibrated against them.
+  7); their rules were not worked out, Argos's Peak Analyzer methods (section 11) are not calibrated against them.
   An explicit `option:=r height:=10 width:=5` call returned an error for both curves.
 * (observed 2026-11-14, `re-workspace/scratch/pkm`, probes 1 and 2: 15 data sets, 360 calls; rules still not found,
   these facts narrow them down) `npts` changes nothing for `first`, `second`, `residue` and `win` (1, 2, 3 and 5 give
@@ -362,9 +362,9 @@ oright` and the `_x`, `_y` outputs of each). Runs of 2026-11-13 (scripts `pkfind
   of a Savitzky-Golay derivative (windows 3 to 41, orders 1 to 5, five edge modes, three picking rules) and of a
   slope or span derivative with half window `floor(N/10)` (three edge rules, five picking rules). Origin's own
   `smooth` (FFT, adjacent averaging, Savitzky-Golay defaults) does not give these rows either.
-Sheaf: `PeakOptions { smooth_points, foot_height, max_half_width }`, `PeakResult { left, right }`; the Find Peaks
+Argos: `PeakOptions { smooth_points, foot_height, max_half_width }`, `PeakResult { left, right }`; the Find Peaks
 window has Smoothing points, Foot height and a limit for the distance of the feet; the result sheet has Left foot and
-Right foot columns (X values). `sheaf analyze peaks` keeps its own smoothing of the peak chain.
+Right foot columns (X values). `argos analyze peaks` keeps its own smoothing of the peak chain.
 
 ## 8. Descriptive statistics (`stats`, `colstats`)
 
@@ -383,26 +383,26 @@ the two neighbours) and rounded to the nearest whole position otherwise (`.25` g
 Median: the usual one. The `stats` X-function returns mean, sd, n, min, max, sum, missing for the same
 numbers (checked for two columns).
 
-Sheaf's Statistics on Columns (`Tool::Statistics(StatisticsSpec)`, window Statistics > Descriptive
-Statistics > Statistics on Columns, `sheaf analyze stats [--all] [--add iqr,variance,skewness,kurtosis,cv,limits]
+Argos's Statistics on Columns (`Tool::Statistics(StatisticsSpec)`, window Statistics > Descriptive
+Statistics > Statistics on Columns, `argos analyze stats [--all] [--add iqr,variance,skewness,kurtosis,cv,limits]
 [--level 0.95]`) writes one row per column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median,
 Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
 are the lower and upper confidence limits of the mean at a chosen level (default 95 %), which are
 `mean -/+ t(1 - (1 - level)/2, n - 1) SEM`, the interval of the one-sample t-test (`ttest1` intervals were
 checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by default was not measured
-(its `DescStats` window cannot be driven from a script); the default stays the eleven columns Sheaf always
+(its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
 had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
 
 **Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
-box (numbers from 0 to 100 separated by spaces, commas or semicolons), `sheaf analyze stats --percentiles
+box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
 5,97.5` and the MCP `statistics` option `percentiles` add one column per value, headed `P5`, `P97.5`, ... in
 the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
-quartile rule above applied to p = value / 100 (`sheaf_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
+quartile rule above applied to p = value / 100 (`argos_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
 Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
 names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offers custom percentiles only in that
 window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
 `quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
-value), so the rule for other p stays Sheaf's until the window is measured by hand.
+value), so the rule for other p stays Argos's until the window is measured by hand.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 
@@ -448,14 +448,14 @@ Observed (Origin, scripts `curvemath-suite1..3.lines.txt`; the Rust test is
   - With "common range only": the X of a missing value does not enter the output grid, but the missing value
     counts as 0 in the interpolation of its neighbours (data 10, 20, missing, 40 at X 1..4: at X 2.5 Origin
     interpolates 10 between 20 and 0; a missing reference Y likewise).
-  - Sheaf joins the neighbours over every gap in both modes (X 3 gives 27, X 6 extrapolates the last valid
+  - Argos joins the neighbours over every gap in both modes (X 3 gives 27, X 6 extrapolates the last valid
     segment; with common range X 2.5 uses 25) and refuses a reference with fewer than two valid points. Origin's
-    rules turn gaps into zeros, which Sheaf does not copy: without common range too, a missing reference Y inside
+    rules turn gaps into zeros, which Argos does not copy: without common range too, a missing reference Y inside
     the curve counts as 0 for the segments on either side (reference 1, 2, --, 4, 5 at X 1..5: X 2.5 gives 25 - 1
     and X 3.5 gives 35 - 2) besides leaving the hole at its own X, while a missing first reference point is simply
     dropped (reference --, 2, 3 at X 1..3: X 0, 0.5 and 1 follow the line through 2 and 3, so X 1 gives 9).
 
-Sheaf: `sheaf_calc::curve_math_ref`, `curve_math_const` and `CurveOp` (add, subtract, multiply,
+Argos: `argos_calc::curve_math_ref`, `curve_math_const` and `CurveOp` (add, subtract, multiply,
 divide, power; non-finite results become missing values). The project operation is
 `Tool::CurveMath(CurveMathSpec)` of `Project::analyze` (ADR 0005), one undo step named "Subtract
 reference" or "Curve math". The reference is any numeric column of the project (another sheet or
@@ -468,8 +468,8 @@ an X column and a Y column per input. The reference needs at least two valid poi
 common range and division by the constant 0 are refused and change nothing. Origin's power
 operator is included; the owner asked only for the four basic ones.
 
-Command line: `sheaf analyze subtract-ref FILE --y B --ref COLUMN [--ref-file F] [--ref-book B]
-[--ref-sheet S] [--common]` and `sheaf analyze math --op add|subtract|multiply|divide|power
+Command line: `argos analyze subtract-ref FILE --y B --ref COLUMN [--ref-file F] [--ref-book B]
+[--ref-sheet S] [--common]` and `argos analyze math --op add|subtract|multiply|divide|power
 (--value N | --ref COLUMN ...)`. The reference column is searched in the same sheet unless a file,
 book or sheet is named; a file named with `--ref-file` is added to the project as a workbook (and
 so appears in `--save`). Window: Analysis > Subtract Reference Data... and Simple Math..., with a
@@ -494,10 +494,10 @@ Observed (Origin, `re-workspace/scratch/vmath/vmath.out.txt`; the Rust test is
 - The result has one row per data row (a longer operand adds nothing).
 - Division by the constant 0 is refused (the X-Function fails and nothing changes).
 
-Sheaf: `sheaf_calc::column_math`, `Tool::ColumnMath(ColumnMathSpec)` (undo step "Column math").
+Argos: `argos_calc::column_math`, `Tool::ColumnMath(ColumnMathSpec)` (undo step "Column math").
 The window starts on Add with the constant 10 and its Output on the input columns themselves
 (Existing columns), as Origin; new columns beside the input or a new sheet can be chosen instead.
-Command line: `sheaf analyze column-math FILE --y B [--op ...] (--value N | --ref COLUMN)`, results
+Command line: `argos analyze column-math FILE --y B [--op ...] (--value N | --ref COLUMN)`, results
 beside the input. Not compared: a missing value in the data raised to the power 0.
 
 ## 10. Integrating several ranges at once (`integ1` per range)
@@ -505,12 +505,12 @@ beside the input. Not compared: a missing value in the data raised to the power 
 Origin's Integrate reports for one curve and one range: `area`, `x0`/`y0` (position and signed
 height of the largest-magnitude point after the baseline), `dx` (width at half height, measured as
 in section 1), the first and last point of the range (`x1`, `x2`, `i1`, `i2`). It does not report
-a separate absolute area; that comes from running it with `type:=abs`. Sheaf's range table is
+a separate absolute area; that comes from running it with `type:=abs`. Argos's range table is
 those same numbers per range, with the absolute area added, so it reuses the checked numerics of
 section 1 for every row (there is no new Origin fixture: each row is one `integ1` run on the range's
 rows).
 
-Sheaf: `Tool::IntegrateRanges(IntegrateRangesSpec)`. Input: a list of ranges, each an X interval
+Argos: `Tool::IntegrateRanges(IntegrateRangesSpec)`. Input: a list of ranges, each an X interval
 (the first unbroken run of rows inside it, as for the row choice of ADR 0005) or a row range, and
 the end-point-baseline switch, which is applied to each range separately (the line through that
 range's own first and last point). The request's own row range is applied first: X intervals are
@@ -527,7 +527,7 @@ Typical uses: the anodic and cathodic peak of a cyclic voltammogram (one row ran
 the charge of each cycle. Not done: choosing the ranges by dragging on a graph, anchor-point
 baselines per peak, and splitting a curve into peaks automatically (Origin's Peak Analyzer).
 
-Command line: `sheaf analyze integrate FILE --ranges 0.2:0.5,0.6:0.9 [--row-ranges 1:200,201:400]
+Command line: `argos analyze integrate FILE --ranges 0.2:0.5,0.6:0.9 [--row-ranges 1:200,201:400]
 [--baseline]`; `--absolute` and `--no-cumulative` do not apply and are refused with a message.
 Window: Analysis > Integrate Ranges... (a list of X intervals with Add range and Remove).
 On a graph (T353) the menu item does not open the window: the Data Reader goes on and an "Integrate
@@ -537,14 +537,14 @@ Last takes the last limit back, a tick subtracts the line through each range's e
 Integrate Ranges over those rows (one undo step, "Integrate ranges"; the `Integrate<n>` sheet as from the
 window).
 
-## 11. Peak chain (Sheaf's Peak Analyzer)
+## 11. Peak chain (Argos's Peak Analyzer)
 
 Origin's Peak Analyzer is a wizard with the goals create baseline, subtract baseline, find peaks,
-integrate peaks and fit peaks. Sheaf runs the same goals in one tool, `Tool::PeakChain`
+integrate peaks and fit peaks. Argos runs the same goals in one tool, `Tool::PeakChain`
 (`crates/calc/src/peakchain.rs`, `crates/fit/src/multipeak.rs`, the glue in `crates/core/src/analysis.rs`).
 What was measured in Origin: the local-maximum search (section 7) and `integ1` (section 1), used here
 as the reference for the area, centre, height and half-height width of each peak. The wizard itself
-was not driven, so the rules for baselines, limits and the other search methods below are Sheaf's own
+was not driven, so the rules for baselines, limits and the other search methods below are Argos's own
 choices, written to behave like the wizard's defaults; they are marked "own".
 
 Steps, in order:
@@ -597,12 +597,12 @@ error and changes nothing. One undo step named "Analyze peaks".
 
 Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
 `tools/origin-ref/peaks-integ.lines.txt`): generated data (401 points, slope 0.01, one separate peak,
-two overlapping peaks, a small ripple). Sheaf found three peaks and its limits; Origin's `integ1` then
+two overlapping peaks, a small ripple). Argos found three peaks and its limits; Origin's `integ1` then
 integrated the corrected curve over exactly those rows. Agreement: peak position and height exactly,
-area within 2e-4 absolute (Sheaf also integrates the sliver up to the interpolated baseline crossing,
+area within 2e-4 absolute (Argos also integrates the sliver up to the interpolated baseline crossing,
 below 1.1e-4 here), width at half height within 1e-9 where Origin's half-height crossing lies inside
 the rows. For the second peak the valley side never reaches half height inside its limits; Origin
-extends the width beyond the rows and Sheaf stops at the limit, so that width is not compared. Not
+extends the width beyond the rows and Argos stops at the limit, so that width is not compared. Not
 checked against Origin: the choice of limits itself, the automatic baseline, the derivative methods,
 and the multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and
 CLI tests, not against Origin's Peak Analyzer fit).
@@ -611,7 +611,7 @@ Not done: anchor points chosen on a graph, a second-derivative-zero baseline, th
 interactive preview, separate widths or shapes per peak, constraints, and fitting inside a row range
 other than the request's range.
 
-Command line: `sheaf analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
+Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
 [--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors] [--baseline-points N]
 [--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
 [--fit-shapes F1,F2,...]
@@ -671,23 +671,23 @@ AreaIntgP is the share of the area of the whole baseline-corrected curve (4.2045
 the peaks. The Auto integration window of a lone Gaussian exp(-(x-10)^2/(2 s^2)) on the same X ran from
 10 - d to 10 + d with d = 1.75, 3.75 and 8 for s = 0.5, 1 and 2 (3.5 s, 3.75 s and 4 s; no rule found yet).
 
-Sheaf (2026-11-13): the Peak Analyzer window shows Origin's page tree for the goal, Prev and Next, and the
+Argos (2026-11-13): the Peak Analyzer window shows Origin's page tree for the goal, Prev and Next, and the
 pages Goal (Integrate, Find and Fit Peaks; Create and Subtract Baseline greyed), Baseline Mode (Constant with
-Minimum by default, Maximum, Mean, Median or Custom; User Defined with Sheaf's anchors; None (Y=0); Straight
+Minimum by default, Maximum, Mean, Median or Custom; User Defined with Argos's anchors; None (Y=0); Straight
 Line through the end points; the other modes greyed), Baseline Treatment (greyed: the baseline is always
 measured from, never subtracted from the data), Find Peaks, Integrate Peaks and Fit Peaks; OK is Finish.
 Center, Row, Height and FWHM match Origin to 1e-9 on the data above, Area % follows Origin's definition,
-and the limit between two peaks (the valley, 6.8) matches; the outer limits do not (Sheaf integrates to
+and the limit between two peaks (the valley, 6.8) matches; the outer limits do not (Argos integrates to
 where the corrected curve meets the baseline or the end of the data: 0 and 20 here, Origin 0.3 and 14.15).
 
 ### 11.2 Voigt peaks (measured 2026-11-15)
 
-The Fit Peaks page (`sheaf analyze peaks --fit voigt`) offers Origin's `Voigt` besides Gauss and
-Lorentz: a Gauss of FWHM `wG` convolved with a Lorentz of FWHM `wL`, area `A`. Sheaf evaluates it
-exactly through the Faddeeva function (`sheaf_fit::library::voigt`; scipy's `wofz` gives the same
+The Fit Peaks page (`argos analyze peaks --fit voigt`) offers Origin's `Voigt` besides Gauss and
+Lorentz: a Gauss of FWHM `wG` convolved with a Lorentz of FWHM `wL`, area `A`. Argos evaluates it
+exactly through the Faddeeva function (`argos_fit::library::voigt`; scipy's `wofz` gives the same
 digits). Origin's function record (`VOIGT5.FDF`, `docs/spec/data/fit-functions.json`) gives the
 parameter order `y0 xc A wG wL` and the derived FWHM `0.5346 wL + sqrt(0.2166 wL^2 + wG^2)`, which
-Sheaf reports as the peak's FWHM; the height is the value at the centre. A peak starts at the found
+Argos reports as the peak's FWHM; the height is the value at the centre. A peak starts at the found
 centre with `wG = wL` (as Origin's initialisation, which gave `wG = wL = 1.421` on the probe below)
 chosen so that the start has the found FWHM and height; `wL` is bounded below by 0 (a Gauss) and `wG`
 by 1e-4 of its start.
@@ -700,16 +700,16 @@ Measured in Origin 2016 (`re-workspace/scratch/t04v/v1` and `v2`, `tools/origin-
 - `nlbegin func:=Voigt; nlfit` on 201 points made by `nlf_Voigt` plus a fixed ripple (x = 0 to 10,
   kept as `crates/fit/tests/data/origin_voigt_probe.tsv`) gave y0 0.199772863732606, xc
   4.99999967995525, A 4.00225088185448, wG 1.19892425718239, wL 0.801615491802901, reduced
-  chi-square 7.8673486183435684e-05 in 8 iterations. Sheaf's multi-peak fit of the same points with
+  chi-square 7.8673486183435684e-05 in 8 iterations. Argos's multi-peak fit of the same points with
   one Voigt peak agrees to 6e-6 relative (xc to 2.3e-9) and the reduced chi-square to 2e-7, the size of
-  the difference between Origin's approximate and Sheaf's exact function. The standard errors of xc
+  the difference between Origin's approximate and Argos's exact function. The standard errors of xc
   and A are 3.4e-4 and 5.3e-3 relative apart (Origin's derivatives of its approximate function would
   explain it; not measured further). Test: `crates/fit/tests/multipeak_voigt.rs`.
 
-**A function per peak** (Sheaf's own layout; Origin's Fit Control window, where the Pro version sets a
+**A function per peak** (Argos's own layout; Origin's Fit Control window, where the Pro version sets a
 function per peak, was not opened): the Fit Peaks page's "Function per peak" list (Add Peak Function,
 one entry per peak in the order found, "Same as above" or Gauss, Lorentz, Voigt) and
-`sheaf analyze peaks --fit F --fit-shapes F1,F2,...` give peak *k* its own function; peaks beyond the
+`argos analyze peaks --fit F --fit-shapes F1,F2,...` give peak *k* its own function; peaks beyond the
 list take the Function (`--fit`). Each peak keeps its own parameters (`xc1 w1 A1 xc2 A2 wG2 wL2` for a
 Gauss and a Voigt), the note names them in order ("Gauss+Voigt fit of 2 peaks") and the fitted
 column's comment says the same. `--fit-shapes` needs `--fit`.
@@ -728,7 +728,7 @@ picked. **Fit** fits with the picked centres as starting points and adds a resul
 graph; **Open NLFit** opens the NLFit dialog initialised from them. No baseline treatment; Use Peak
 Marker fits existing peak markers.
 
-Sheaf (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres), choices
+Argos (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres), choices
 **unmeasured**:
 
 - From a graph the active data plot is the input; from a worksheet with one Y column selected, a
@@ -755,12 +755,12 @@ Sheaf (`crates/app/src/dialogs/multipeak.rs`, the chain of 11 with given centres
 ### 11.4 Peak Analyzer themes and batch peak analysis (T169, 2026-11-19, not measured)
 
 Origin keeps Peak Analyzer settings as dialog themes and its Peaks and Baseline menu has Batch Peak
-Analysis Using Theme... (11.1). Neither window was measured; Sheaf's are its own (**unmeasured**):
+Analysis Using Theme... (11.1). Neither window was measured; Argos's are its own (**unmeasured**):
 
 - **Save as Theme** (the Peak Analyzer window, below Prev/Next): a Theme name and Save as Theme store
   the window's current settings (the `PeakChainSpec` that OK would run: goal, baseline, peak search,
   integration and fit) as a named theme in `peak-themes.json` in the settings folder
-  (`sheaf_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
+  (`argos_io::peak_themes`). Names are trimmed and white space collapsed; a theme of the same name
   (letter case ignored) is replaced in its place. A theme this version cannot read is kept in the file
   and hides no other. Loading a theme back into the window is not offered yet.
 - **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes
@@ -803,22 +803,22 @@ try candidate rules):
   candidate. The threshold is about 2.5 % of the largest |second derivative| at 401 points but about 1.3 % at
   201 and 3.3 % at 801 points, although the page shows the same Auto values, so the exact test is not known.
 
-Sheaf (`sheaf_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`): the
+Argos (`argos_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`): the
 candidates are the rows where |second derivative| (central differences) is at most 2.6 % of its largest value,
 runs of one row left out. This gives Origin's anchors for the straight-baseline and the one-peak cases above and
 for the curve without a peak; on the curved baseline three anchors are 1 to 4 rows away, and at 201 and 801
 points a few rows away. Those anchors lie on flat baseline, so the baseline hardly changes. The Peak Analyzer's
 Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
-Find 8, or Sheaf's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
+Find 8, or Argos's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
 Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
 to Spectrum, anchor editing and XPS are greyed (Asymmetric Least Squares and Use
 Existing Dataset: 11.6; End Points Weighted: 11.7). User Defined in
-the peak goals uses the same anchors with straight lines. Command line: `sheaf analyze peaks FILE --baseline-goal
+the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks FILE --baseline-goal
 create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
-### 11.5a Piecewise peak fitting (T352, Sheaf's own)
+### 11.5a Piecewise peak fitting (T352, Argos's own)
 
-Origin's Piecewise Peak Fitting is a 2025b Pro app (not run). Sheaf: `PeakChainSpec::regions`, X
+Origin's Piecewise Peak Fitting is a 2025b Pro app (not run). Argos: `PeakChainSpec::regions`, X
 intervals; the Peak Analyzer's Baseline Mode page has "Regions (X from:to, ...)" for the peak goals, the
 command line `analyze peaks ... --regions 2:8,10:15`. Each region is the first unbroken run of rows whose
 X lies inside it (as the X-range row choice), and runs the whole chain on its own: baseline (each region's
@@ -839,13 +839,13 @@ Asymmetric Factor [0-1], Threshold, Smoothing Factor and Number of Iterations, g
 (0.001 for positive peaks, smoothing 2 to 9, 10 iterations) but no defaults, and gives the method of Eilers
 and Boelens (2005).
 
-Sheaf (`sheaf_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
+Argos (`argos_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
 `sum w_i (y_i - z_i)^2 + 10^s sum (z_i+1 - 2 z_i + z_i-1)^2` (a banded Cholesky solve). The first pass
 weighs every point 1; after each pass the points on the peak side (above the baseline when the factor is
 below 0.5, below it otherwise) whose distance is more than Threshold times the largest such distance get
 the small weight (the factor, or 1 - factor for negative peaks) and the others the large one; Number of
 Iterations passes in all, no other stopping rule. Points that are not numbers get weight 0; the X spacing
-is not used. Defaults (Sheaf's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
+is not used. Defaults (Argos's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
 Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.017 high with
 smoothing 5 and 0.008 with 6.
 
@@ -857,11 +857,11 @@ finding method of User Defined in the baseline goals, as in Origin. Command line
 [--als-asymmetric F --als-threshold T --als-smoothing S --als-iterations N]`; a dataset is given there as
 `--anchors X1:Y1,...`.
 
-### 11.6a Anchor points picked on the graph (T351, Sheaf's own)
+### 11.6a Anchor points picked on the graph (T351, Argos's own)
 
 Origin's User Defined baseline lets the user modify and add anchor points on the graph after they are found
-(Origin's help; not measured, it needs the GUI). Sheaf adds a fourth anchor-finding method on the Baseline Mode
-page, "Pick on the graph (Sheaf's own)": Pick on Graph turns on the Data Reader of a graph that plots the
+(Origin's help; not measured, it needs the GUI). Argos adds a fourth anchor-finding method on the Baseline Mode
+page, "Pick on the graph (Argos's own)": Pick on Graph turns on the Data Reader of a graph that plots the
 input (the first input column); a double-click on one of its data points (outside the window) or Enter adds that
 point as an anchor (a second point at the same X is left out); Remove Last, Clear and Stop Picking work on the
 list, and the reader goes off when the picking stops or the window closes. The anchors, sorted by X, are joined as
@@ -954,19 +954,19 @@ two outliers, a step, ripple amplitudes 0.001..0.03 and frequencies 11, 20, 50, 
   kept row it follows the line through the two outermost kept rows on smooth data, but not on rippled
   data (W12: slope 0.0096 left of row 7, where rows 7 and 8 give 0.094); that rule was not found either.
 
-Sheaf (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
+Argos (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
 Mode "End Points Weighted" with End Points(%) 12, all goals; command line `--baseline end-points-weighted
 --end-points 12`): the rule above with T = 0.0011 x the data range, the smoothing fraction fixed at 0.06
 as Origin's (the page has no box for it). It reproduces Origin's rows on smooth curves, outliers, steps,
 rescaled and offset data (`crates/calc/tests/origin_epw.rs`); on some curves Origin's right stretch
-starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Sheaf's own
+starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Argos's own
 choice where Origin was not matched: when fewer than five rows pass, T is raised by half its start value
 until five do (rippled and noisy data then keep pairs at the ripple's tops and bottoms as Origin does,
 but not always the same ones; on the small ripple WA1 the start T already passes two pairs more than
 Origin's), flat data keep every candidate row, and the lines continue through the two outermost kept
 rows at both ends. Scored against all 73 probed cases (`final.py`, the same rule): 54 rows differ, 42 on
 rippled or noisy data, 4 at the right stretch's first row, 2 with smoothing 0 and 6 with the median
-method (the last two are settings Sheaf does not offer).
+method (the last two are settings Argos does not offer).
 
 ### 11.8 Integrate Peaks output and limits, measured (T333)
 
@@ -983,7 +983,7 @@ Next to Find Peaks, Finish.
   constant line), "Peak Centers of B" and "Base Markers of B" (the limits)).
 - Figures at 401 rows: peak 1 area 1.55686, AreaIntgP 37.03 %, row 121, limits 0.3 .. 7.8, FWHM 1.22938,
   centre 6, height 1.06; peak 2 area 1.95099, 46.40 %, row 281, 7.8 .. 16.15, FWHM 1.75301, centre 14,
-  height 0.74. The AreaIntgP of the two add to 83.4 %: the share of the whole corrected curve, as Sheaf
+  height 0.74. The AreaIntgP of the two add to 83.4 %: the share of the whole corrected curve, as Argos
   already computes (`origin_peakchain` test).
 - Limits: the valley between the peaks (7.8, 7.8 and 7.825 at 201, 401 and 801 rows) and the right limit
   of the last peak (16.2, 16.15, 16.15) are where the data have a local minimum walking out from the
@@ -996,10 +996,10 @@ Next to Find Peaks, Finish.
   5.55 .. 9.7, 9.7 .. 9.8, 9.8 .. 11.85 (constant baseline 0.046037). So the left limit of the first peak
   runs through the flat rippled stretch to 0.65 while the right limit of the last stops at a ripple
   minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
-- Sheaf's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
-  centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Sheaf walks until the corrected
+- Argos's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
+  centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Argos walks until the corrected
   curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951.
-- Sheaf writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
+- Argos writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
   `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
   Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an
   empty long name), Integrated_Curve_Data1 with an X and a Y column per peak (comments "Peak1 of B"; the
@@ -1007,18 +1007,18 @@ Next to Find Peaks, Finish.
   curve from 0 to the peak's area, as Origin's), and Plot_Data1 (Baseline, Peak Centers and Base Markers
   of B, the last two with the data's Y at the centre and at each limit, Origin's 1.26 and 0.2795 at the
   valley 7.8). Each source column gets its own three sheets (Origin's analyzer takes one at a time); no
-  baseline column goes beside the data. Sheaf's choices where Origin was not measured: units from the
+  baseline column goes beside the data. Argos's choices where Origin was not measured: units from the
   data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
-  constant one is two points at the first and last X, as Sheaf), a limit between rows interpolated on the
+  constant one is two points at the first and last X, as Argos), a limit between rows interpolated on the
   data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
 
-## 12. Data manipulation tools and Median Filter (Sheaf's own rules, not measured, except 12.1 to 12.3)
+## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 
 Analysis > Data Manipulation has Subtract Straight Line, Reduce Duplicate X Data (12.1), Reduce to Evenly Spaced X and Curve
 Translate X; Analysis > Mathematics has Median Filter. Nothing in this section was run in Origin:
 there was no Origin on the machine where it was written. What is known comes from Origin's public
 documentation (paraphrased: what each item is for) and from two earlier measurements that the
-tools reuse. Everything else is Sheaf's choice, listed under "Not measured" so that the Windows
+tools reuse. Everything else is Argos's choice, listed under "Not measured" so that the Windows
 machine (`tools/origin-ref`) can settle it. The numerics are in `crates/calc/src/manip.rs`, the
 tools in `crates/core/src/analysis/manip.rs`.
 
@@ -1028,7 +1028,7 @@ Measured earlier and reused:
   with the `miss` option), observed in section 5. These tools return missing values outside the
   data; they do not use the end-segment continuation that section 5 also observed.
 - Subtracting a reference curve (`subtract_ref`, section 9) was measured. The two-point line
-  subtraction of Subtract Straight Line (`calc::subtract_line`, section 6) is Sheaf's own and was
+  subtraction of Subtract Straight Line (`calc::subtract_line`, section 6) is Argos's own and was
   not compared with Origin; only its interpolation arithmetic is covered by section 5.
 - The percentile filter's boundary rule (section 3): with boundary `none` the window shrinks
   symmetrically and the first and last point keep their value; `repeat` and `reflect` fill the
@@ -1036,7 +1036,7 @@ Measured earlier and reused:
   put back. The median filter copies this on the assumption that Origin's median filter behaves like
   the percentile filter at 50 % (see "Not measured").
 
-Rules in Sheaf (`Tool::SubtractLine`, `ReduceX`, `Translate`, `MedianFilter` of `Project::analyze`;
+Rules in Argos (`Tool::SubtractLine`, `ReduceX`, `Translate`, `MedianFilter` of `Project::analyze`;
 each is one undo step named "Subtract straight line", "Reduce to evenly spaced X", "Translate X",
 "Translate Y" and "Median filter"; all four can be run with Recalculate Auto or Manual, section 9's
 link mechanism):
@@ -1054,7 +1054,7 @@ link mechanism):
 - Reduce to Evenly Spaced X: Origin's `reduce_ex`, measured (12.2).
 - Curve Translate X: adds a constant to X, or moves the point at X = `at` to X = `to` (shift
   `to - at`); the result is a new sheet with the shifted X and the unchanged Y. Curve Translate Y
-  (Sheaf's own item, next to X): adds a constant to Y, or shifts so that the curve's value at X = `at`
+  (Argos's own item, next to X): adds a constant to Y, or shifts so that the curve's value at X = `at`
   (between data points by straight lines) becomes `to`; the result is a new Y column behind each
   input named "<name> shifted". A point outside the X range is refused.
 - Median Filter: Origin's percentile filter at 50 % (12.3). The window has `2 (npts / 2) + 1`
@@ -1077,9 +1077,9 @@ Not measured (to be measured in Origin; nothing here may be quoted as Origin's b
 3. Reduce to Evenly Spaced X: measured, see 12.2.
 4. Curve Translate: whether Origin moves data in place or writes a copy, how its "move a point to
    a value" mode reads a Y at an X between data points, and whether it works on the graph
-   interactively. Curve Translate Y is not an Origin item as far as we know; its numbers are Sheaf's.
+   interactively. Curve Translate Y is not an Origin item as far as we know; its numbers are Argos's.
 5. Median Filter: measured, see 12.3 (missing values follow the smoothing rule measured in
-   section 3; the default window of 5 is Sheaf's, Origin has no median item for curves).
+   section 3; the default window of 5 is Argos's, Origin has no median item for curves).
 6. The Recalculate behaviour of these items in Origin (which of None, Manual, Auto they offer),
    the long names, units and comments of the output columns, and the row-range handling.
 
@@ -1093,7 +1093,7 @@ Analysis > Data Manipulation > Reduce Duplicate X Data is Origin's X-Function `r
 - Neighbours whose X values differ by no more than `tol` times the X range form one group, as a
   chain: 0, 0.3, 0.6, 0.9 with `tol` 0.035 of a range of 10 (limit 0.35) are one group although 0.9
   is 0.9 from the first. The default `tol` groups X values 1e-8 apart in a range of 1 and not 9e-8
-  apart; Sheaf uses 1e-8. The comparison is plain floating point (10.3 - 10.1 is just above 0.2 and
+  apart; Argos uses 1e-8. The comparison is plain floating point (10.3 - 10.1 is just above 0.2 and
   does not group at a limit of 0.2).
 - A group's X is its lower middle X after sorting (the median of an odd group, the lower of the two
   middle values of an even one); a point alone keeps its own Y.
@@ -1104,7 +1104,7 @@ Analysis > Data Manipulation > Reduce Duplicate X Data is Origin's X-Function `r
   with Mean of B" (the method's word: Mean, Median, Min, Max, Sum, SD, SE, RMS). `xcount:=<new>` adds
   `DupX1` (the X of each group of two or more points) and `DupXCount1` (its count), no comments.
 
-Sheaf (`Tool::ReduceDup`, undo step "Reduce duplicate X data", `calc::reduce_duplicates`) copies
+Argos (`Tool::ReduceDup`, undo step "Reduce duplicate X data", `calc::reduce_duplicates`) copies
 all of this; since T321 the columns go to the end of the input sheet as in Origin, numbered on after the
 `ReduceDupX<n>` columns already there (before, they went to a new sheet named "ReduceDup"). The window offers the method, the tolerance and "Output
 the duplicate X values and their counts". Recalculate works as for the other tools of this section.
@@ -1132,20 +1132,20 @@ Average)), Even Sampling Interval Tolerance (5 %), Plot FFT for Preview, and Out
 - The output columns are named `ReduceEXX1` and `ReduceEXY1`; the Y comment is "Y Mean(X Average)
   Stats Reduction of B" or "Y First(X First) Stats Reduction of B".
 
-Sheaf (`calc::reduce_evenly`, `Tool::ReduceX`) copies these rules, names and comments, with three
+Argos (`calc::reduce_evenly`, `Tool::ReduceX`) copies these rules, names and comments, with three
 differences: Random Y is not offered; the columns go to a new sheet (as for every curve result of this
 section) and always include X, where Origin's default writes only a Y column with an implicit even X;
 in a run whose steps are uneven but within the tolerance, Origin's X of the short last run is not the
-rule above (0, 1.03, ... 10 every 3 gave 10.103 for the run 9, 10; Sheaf gives 10).
-Command line: `sheaf analyze reduce-x FILE --y B [--every N | --step DX | --intervals N | --frequency F]
+rule above (0, 1.03, ... 10 every 3 gave 10.103 for the run 9, 10; Argos gives 10).
+Command line: `argos analyze reduce-x FILE --y B [--every N | --step DX | --intervals N | --frequency F]
 [--method mean|first] [--x-min X] [--x-max X] [--tolerance PCT]`.
 
-Command line: `sheaf analyze reduce-dup FILE --y B [--method mean|median|min|max|sum|sd|se|rms]
+Command line: `argos analyze reduce-dup FILE --y B [--method mean|median|min|max|sum|sd|se|rms]
 [--tol T] [--count]`; window `--show analysis:reduce-dup`.
 
-Command line: `sheaf analyze subtract-line FILE --y B --x1 X --x2 X [--y1 V] [--y2 V]`,
-`sheaf analyze reduce-x` (12.2), `sheaf analyze translate FILE --y B [--axis x|y] (--by D | --at X --to V)`
-and `sheaf analyze median-filter FILE --y B [--points N] [--edge shrink|repeat|reflect]`. Windows:
+Command line: `argos analyze subtract-line FILE --y B --x1 X --x2 X [--y1 V] [--y2 V]`,
+`argos analyze reduce-x` (12.2), `argos analyze translate FILE --y B [--axis x|y] (--by D | --at X --to V)`
+and `argos analyze median-filter FILE --y B [--points N] [--edge shrink|repeat|reflect]`. Windows:
 `--show analysis:subtract-line`, `reduce-x`, `translate-x`, `translate-y`, `median-filter`.
 
 ### 12.3 Median Filter (measured in Origin)
@@ -1163,11 +1163,11 @@ outliers, windows 1, 4, 5, 7 and 8, boundaries none, reflect and repeat; the she
 - `reflect` is not symmetric: before the start the data are mirrored without the first point
   (`y[-1] = y[1]`, `y[-2] = y[2]`), past the end with the last point repeated (`y[n] = y[n-1]`). The
   second row of the probe tells the two rules apart at the start (the mirror with `y[-1] = y[0]` gives
-  7.8108 where Origin gives 7.0353) and the next-to-last row at the end. Sheaf's Smooth followed the
+  7.8108 where Origin gives 7.0353) and the next-to-last row at the end. Argos's Smooth followed the
   symmetric rule for the percentile filter too, and was corrected; its averaging and Savitzky-Golay
   reflection, measured in section 3, is unchanged.
 
-Sheaf's Median Filter (`calc::median_filter`) and Smooth's percentile filter reproduce all eight
+Argos's Median Filter (`calc::median_filter`) and Smooth's percentile filter reproduce all eight
 Origin columns exactly (a median is one of the values): `crates/calc/tests/origin_median.rs`.
 
 ## 13. Convolution and Correlation (`conv`, `corr1`)
@@ -1180,7 +1180,7 @@ column for an autocorrelation), `interval`, `type` (Linear or Circular), `norm` 
 Observed (Origin, `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; Rust tests
 `convolution_matches_origin_conv` and `correlation_matches_origin_corr1` in
 `crates/calc/src/signal.rs`, 1e-12). Origin computes by FFT, so its numbers carry noise of about
-1e-15 (`2.4999999999999996`, values like `2e-16` where the exact result is 0); Sheaf sums directly.
+1e-15 (`2.4999999999999996`, values like `2e-16` where the exact result is 0); Argos sums directly.
 
 - Convolution, linear: the full convolution of the signal (n points) and the response (m), n + m - 1
   values. X is `k * interval`, k from 0. With `<auto>` the interval is the X step of the signal's
@@ -1191,7 +1191,7 @@ Observed (Origin, `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`;
 - Normalize: the response is divided by its Euclidean norm (1 / sqrt(1.3125) = 0.8729 for
   1, 0.5, 0.25).
 - Wrap response: no difference found with a three-point response, linear or circular; not
-  offered in Sheaf.
+  offered in Argos.
 - Correlation, linear: both padded with zeros to N = max(n, m); lags -(N-1) to N-1 (2N - 1 values,
   so a leading 0 when the lengths differ), value `sum_j a[j + k] b[j]`; lag 0 is the dot product.
   The X is the lag times the interval, 1 by default (the X spacing of the sheet is not used).
@@ -1201,22 +1201,22 @@ Observed (Origin, `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`;
 - Normalize (correlation): divided by sqrt(sum a^2 * sum b^2).
 - Decimation (`decimate`) is section 13.4.
 
-Sheaf: `sheaf_calc::convolve`, `correlate`; `Tool::Convolution(ConvolutionSpec)` and
+Argos: `argos_calc::convolve`, `correlate`; `Tool::Convolution(ConvolutionSpec)` and
 `Tool::SignalCorrelation(SignalCorrelationSpec)`. The results go to a new sheet `Convolution<n>`
 or `Correlation<n>` with an X (the input's X name and unit, or "Lag") and a Y column per input.
-Trailing missing values are dropped (in Sheaf they are the padding of a shorter column). A missing value inside
+Trailing missing values are dropped (in Argos they are the padding of a shorter column). A missing value inside
 a signal or response (measured in Origin 2016 on 2026-12-08, T673, `re-workspace/scratch/t673` p2 and p3, cells set
 with `cell(r,c) = NANUM`): **Convolution reads it as 0** (1, --, 3, --, 5 with 1, 0.5, 0.25 gives 1, 0.5, 3.25,
 1.5, 5.75, 2.5, 1.25; the same for a missing first value or one in the response, and circular too), **Correlation
 leaves it out** (the same signal correlates as 1, 3, 5: five lags, -2 to 2; three circular values; also in the
 second signal and with Normalize). Hilbert Transform and Deconvolution (section 20) read it as 0 too (probe p4:
 the same values as with a 0 there; Origin's analytic-signal column keeps the gap), as Coherence already did. Origin
-also counts a missing value set in a column's last cell (0 for `conv`), which Sheaf cannot tell from padding. IFFT
+also counts a missing value set in a column's last cell (0 for `conv`), which Argos cannot tell from padding. IFFT
 and STFT refuse missing values, as Origin 2016's `ifft1` (a missing real or imaginary part; T674) and `stft` (T676,
 `re-workspace/scratch/t676`) give no result. The windows list
 every numeric Y column of the project, the inputs included, as the response or second signal.
-Command line: `sheaf analyze convolution FILE --y B --response C [--circular] [--normalize]
-[--interval D]` and `sheaf analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
+Command line: `argos analyze convolution FILE --y B --response C [--circular] [--normalize]
+[--interval D]` and `argos analyze signal-correlation FILE --y B --with C [--circular] [--normalize]
 [--interval D]`.
 
 ### 13.1 Hilbert Transform (`hilbert`)
@@ -1227,8 +1227,8 @@ report sheet `rd` (a new sheet of the input book). Observed (`re-workspace/scrat
 eight and seven points; Rust test `hilbert_matches_origin`, 1e-12): the transform is the standard
 discrete one, the imaginary part of the analytic signal made by FFT (positive frequencies doubled,
 negative removed, zero and, for an even length, the middle frequency kept); the analytic signal is a
-complex column whose real part is the input. Sheaf writes the transform only, in a new column beside
-each input (no complex columns); `Tool::Hilbert`, `sheaf analyze hilbert FILE --y B`.
+complex column whose real part is the input. Argos writes the transform only, in a new column beside
+each input (no complex columns); `Tool::Hilbert`, `argos analyze hilbert FILE --y B`.
 
 ### 13.2 Envelope (`envelope`)
 
@@ -1268,11 +1268,11 @@ input). Observed (`re-workspace/scratch/envelope/p1..p11.out.txt`, 12 to 30 poin
   `Lower Envelope of "Name"` with the long name of the input in quotes, or the short name without
   quotes when it has no long name (p5, p6). No units.
 
-Sheaf: `sheaf_calc::envelope` (`extreme_points`, `natural_spline`), `Tool::Envelope(EnvelopeSpec)`, the
+Argos: `argos_calc::envelope` (`extreme_points`, `natural_spline`), `Tool::Envelope(EnvelopeSpec)`, the
 curves of each input (X and Y of each envelope) in a new sheet named `Envelope...`; the Envelope
-window has Type, Method (fixed) and the points on each side. Command line: `sheaf analyze envelope
+window has Type, Method (fixed) and the points on each side. Command line: `argos analyze envelope
 FILE --y B [--type upper|lower|both] [--npts N]`. Not measured or not built: other methods (Origin has
-only the spline one in this version), repeated X values at two extremes (refused by Sheaf, not
+only the spline one in this version), repeated X values at two extremes (refused by Argos, not
 tried in Origin), the default workbook name of a call without `rd`, non-numeric input, several input columns (each
 pair is named Envelope X 1/Y 1 again) and row ranges.
 
@@ -1309,14 +1309,14 @@ Rust tests in `calc/coherence.rs`, all to 1e-9, in practice 1e-15):
 - Refused: `winlen` above `fftlen`, `winlen` of 1, `overlap` of `winlen` or more, a negative overlap.
   `winlen` of 2, overlap 0 and overlap `winlen - 1` work.
 
-Sheaf: `sheaf_calc::coherence`, `Tool::Coherence(CoherenceSpec)`: each input column against a second
+Argos: `argos_calc::coherence`, `Tool::Coherence(CoherenceSpec)`: each input column against a second
 column (chosen in the window; may be an input), the frequency and the coherence in a new sheet. The
-second column is cut to the same rows as the input range. Command line: `sheaf analyze coherence
+second column is cut to the same rows as the input range. Command line: `argos analyze coherence
 FILE --y B --with C [--fft-len N] [--win-len N] [--overlap N] [--window rectangle|welch|triangular|
 bartlett|hanning|hamming|blackman|gaussian|kaiser] [--alpha A] [--beta B] [--interval D]`.
 
 Not measured or not built: the Origin result graph, the output into existing columns, the
-interval taken from X (Sheaf follows what Origin does, 1), other detrending, and the phase or the
+interval taken from X (Argos follows what Origin does, 1), other detrending, and the phase or the
 cross spectrum.
 ### 13.4 Decimation (`decimate`)
 
@@ -1361,28 +1361,28 @@ fixture; earlier `re-workspace/scratch/signal/sig1.out.txt` and `sig2.out.txt`; 
   at 0.25, 33/31 at 0.1 (31/961 = 1/31 at step 1 and above); it depends on `d` times the step (`d = 2`
   at 0.25 gives the same values as `d = 1` at 0.5 at every other row). Above 0.5 (0.501, 0.51, up to
   2, `d` 1 to 3) the result is the triangle exactly. The moving average has no such case. The
-  oscillating kernel is not worked out, so Sheaf refuses FIR there (an error, no values) instead of
+  oscillating kernel is not worked out, so Argos refuses FIR there (an error, no values) instead of
   returning the triangle; the dialog and command line show the same message.
 - Missing values (T673, measured 2026-12-08, `re-workspace/scratch/t673` p2 and p3; `cell(r,c) = NANUM` makes
   a missing cell, `col(B)[r] = NANUM` does not): a row whose X or Y is missing is left out, the other rows are
   decimated and filtered as above, and a missing row is put back into the result at each left-out row's own
   index, the rows after it moving down. 60 points with rows 5 and 9 missing, factor 2: 31 rows, rows 5 and 9 of
   the result missing, the rest every 2nd of the 58 others (1, 21, 51, 71, --, 101, ...). An index past the end of
-  the result is reached with rows of 0: row 50 missing gives 30 values, 19 rows of 0 and a missing row 50. Sheaf
+  the result is reached with rows of 0: row 50 missing gives 30 values, 19 rows of 0 and a missing row 50. Argos
   copies this (`decimate_skipping_missing`), except that a missing value in the last rows is taken as the padding
   of a shorter column and dropped.
 - Not measured: `plot`.
 
-Sheaf: `sheaf_calc::decimate` (`DecimateOptions`, `DecimateFilter`, `DecimateError`),
+Argos: `argos_calc::decimate` (`DecimateOptions`, `DecimateFilter`, `DecimateError`),
 `Tool::Decimate(DecimateSpec)`. The result goes to a new sheet `Decimate<n>` with the kept X (the
 input's X name with "Decimated " in front, same unit) and Y per input; the Y comment says which point
 and filter. Origin's refusals are reported as errors with the same limits. Window: Analysis > Signal
-Processing > Decimation... (Resample Factor, Filter Type, Order). Command line: `sheaf analyze
+Processing > Decimation... (Resample Factor, Filter Type, Order). Command line: `argos analyze
 decimate FILE --y B [--factor D] [--filter none|ave|fir] [--order N]`.
 
 ## 14. Level crossing (`levelcrossing`)
 
-Origin has the `levelcrossing` X-Function (Data Manipulation) but no menu item for it; Sheaf puts it
+Origin has the `levelcrossing` X-Function (Data Manipulation) but no menu item for it; Argos puts it
 under Analysis > Mathematics > Level Crossing. Inputs (from its X-Function file): the curve `iy`,
 `level` (0), `type` (Any, Left, Right: the row given for a crossing between two rows), `pts` (1: both
 crossings of a pair closer than this many rows are dropped) and the outputs: X of each crossing
@@ -1407,22 +1407,22 @@ Observed (Origin, `re-workspace/scratch/levelx/lx.out.txt` and `re-workspace/scr
   missing row), and on a tie the one with the smaller X (0.5 between X 0 and 1 is row 1; 9 between
   X 10 and 8 is row 2).
 - `pts`: with indices 2, 4, 8, 9 and `pts` 3 all four were dropped; with 1, 2, 3, 4, 7 and `pts` 2
-  only 7 was left. Sheaf takes the crossings in pairs in order (first with second, third with
+  only 7 was left. Argos takes the crossings in pairs in order (first with second, third with
   fourth); a sliding comparison would fit these two cases as well.
-- No crossing: empty outputs (Origin still wrote the level once into `yval`; Sheaf writes nothing).
+- No crossing: empty outputs (Origin still wrote the level once into `yval`; Argos writes nothing).
 - Default output (no output columns named): only the X values, in a new column at the end of the input
   sheet with long name `CrossingX1` (then `CrossingX2`, ... for later runs on that sheet), the comment
   `X values of Y= 1.5 Level Crossing of B` (the level as typed: 1, 0.25, -3) and no units. The column
   is added even when the curve never reaches the level. Origin writes the direction, index and Y values
   only into columns that the script names.
 
-Sheaf: `sheaf_calc::level_crossings`, `Tool::LevelCrossing(LevelCrossingSpec)`; the `CrossingX<n>`
+Argos: `argos_calc::level_crossings`, `Tool::LevelCrossing(LevelCrossingSpec)`; the `CrossingX<n>`
 column as Origin, beside its input (ADR 0005) instead of at the end of the sheet. The switch "Also output
 directions, X indices and Y crossing values" (`details`) adds `Directions<n>`, `X Indices<n>` (rows of
-the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these names are Sheaf's, from
+the sheet) and `Y Crossing Values<n>` (with the input's units) beside it; these names are Argos's, from
 the labels of Origin's outputs. With a row range the index counts rows within the range, from 1 (measured T711,
 `re-workspace/scratch/t708`: rows 4..9 of x 0..9, y 0 2 0 2 ... at level 1 give 3.5 .. 7.5 with indices 1..5,
-2..6 with Right); Sheaf numbers them the same way. Command line: `sheaf analyze level-crossing FILE --y B [--level L] [--row any|left|right]
+2..6 with Right); Argos numbers them the same way. Command line: `argos analyze level-crossing FILE --y B [--level L] [--row any|left|right]
 [--min-gap N] [--details]`.
 
 ## 15. FFT (`fft1`)
@@ -1432,7 +1432,7 @@ Analysis > Signal Processing > FFT > FFT. Options (from the X-Function file): `i
 Amplitude, Power; Amplitude by default), `norma` (normalize, off), `shift` (on), `unwrap` (on),
 `factor` (-1 Electrical Engineering, +1 Science), `st` (auto, one-sided, two-sided), `norm` (MSA,
 SSA, TISA) and the report sheet. Origin's result sheet has Frequency, Complex, Real, Imaginary,
-Magnitude, Amplitude, Phase, Power and dB; Sheaf writes the same without the complex column.
+Magnitude, Amplitude, Phase, Power and dB; Argos writes the same without the complex column.
 
 Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 points; Rust tests in
 `crates/calc/src/fft.rs`, relative 1e-9):
@@ -1455,13 +1455,13 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
   Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`.
 - `<Auto>` interval: called from LabTalk with a column (`col(B)`, a range `[Book]Sheet!B`) Origin
   used 1 although the sheet has an X column with step 0.5; an XY range `(1,2)` is read as real and
-  imaginary parts, not as X and Y. Sheaf's Auto takes the mean X step of the input's X column (1
+  imaginary parts, not as X and Y. Argos's Auto takes the mean X step of the input's X column (1
   without one), as Convolution's measured `<auto>` does; the dialog's own behaviour is not measured.
 
-Sheaf: `sheaf_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
+Argos: `argos_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
 per input (Amplitude in the input's unit, Phase in degrees). Trailing missing values are dropped, a
 missing value inside is refused, as Origin 2016's `fft1` refuses it (no output; T673, 2026-12-08). Command line:
-`sheaf analyze fft FILE --y B [--interval D]
+`argos analyze fft FILE --y B [--interval D]
 [--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided] [--no-shift]
 [--no-unwrap] [--science] [--power msa|ssa|tisa]`. Not built: complex input, IFFT, 2D FFT, the
 graphs Origin makes with the result.
@@ -1481,19 +1481,19 @@ test `inverse_fft_matches_origin`):
 - Shift on (the default) treats the input as shifted the way FFT writes it and puts it back in FFT
   order first; on an unshifted spectrum this gives a rotated (complex) result, as Origin's does.
 - Only the real part given: the imaginary part is 0.
-- The default window gave the same numbers as Rectangle; windows are not offered in Sheaf's IFFT.
+- The default window gave the same numbers as Rectangle; windows are not offered in Argos's IFFT.
 - Unwrap: a step of exactly -180 degrees gains 360 (0, 180, 0 became 0, 180, 360) but +180 is kept;
-  Sheaf's FFT uses the same rule. A portability regression (2026-11-14) showed Linux
+  Argos's FFT uses the same rule. A portability regression (2026-11-14) showed Linux
   returning -179.99999999999997 for a half-turn. The shared unwrap routine reduces steps
   modulo 360 and treats values within `8 * f64::EPSILON * 180` degrees of a half-turn as
   the positive tie. This is a floating-point guard, not an altered Origin fixture: the
   existing FFT/IFFT expectations stay unchanged, and adjacent representable values plus
   genuinely distinct nearby steps are regression-tested.
 
-Sheaf: `sheaf_calc::ifft_spectrum`, `Tool::Ifft(IfftSpec)`; the input columns are real parts, the
+Argos: `argos_calc::ifft_spectrum`, `Tool::Ifft(IfftSpec)`; the input columns are real parts, the
 imaginary part a chosen column read row by row (the window suggests the column right after the
 input, as in an FFT result sheet). Auto takes the X step of the input (the frequency step of an FFT
-result). Command line: `sheaf analyze ifft FILE --y Real [--imaginary Imag] [--interval D]
+result). Command line: `argos analyze ifft FILE --y Real [--imaginary Imag] [--interval D]
 [--no-shift] [--no-unwrap] [--science]`.
 
 ### 15.2 FFT Filters (`fft_filters`)
@@ -1528,8 +1528,8 @@ high pass, band pass and band block). Observed (`re-workspace/scratch/fftfilt/ff
   missing: 31 points, interval 31 / 30, the result the same as for the 31 rows alone), and the left-out row is
   missing in the result, at its own row. Origin's X output is then evenly spaced from the first to the last X.
 
-Sheaf: `sheaf_calc::fft_filter`, `Tool::FftFilter(FftFilterSpec)`, a new column beside each input
-(or a new sheet or existing columns, the Output node). Command line: `sheaf analyze fft-filter FILE
+Argos: `argos_calc::fft_filter`, `Tool::FftFilter(FftFilterSpec)`, a new column beside each input
+(or a new sheet or existing columns, the Output node). Command line: `argos analyze fft-filter FILE
 --y B [--type low-pass|high-pass|band-pass|band-block|threshold|parabolic] [--cutoff F] [--freq1 F
 --freq2 F] [--threshold T] [--pass F --stop F] [--no-offset] [--interval D]`.
 
@@ -1560,7 +1560,7 @@ Origin's printed numbers):
   cleaning (a constant Y column becomes one point), and for the B-spline with fewer than four
   points. Cubic Spline with two points is the line, with three it is the natural spline. A
   non-integer `npts` (5.7) is cut to 5.
-- A constant-X (vertical) curve fails in Origin too (measured 2026-11-21, T326); Sheaf merges it to one
+- A constant-X (vertical) curve fails in Origin too (measured 2026-11-21, T326); Argos merges it to one
   point and refuses it.
 - The tolerance compares each point with the previous one, so a run can chain beyond it (measured 2026-12-08,
   T675, `re-workspace/scratch/t675`: X 0, 5e-8, 1e-7, 1.5e-7 in a range of 9 merge to one point). The merged
@@ -1573,10 +1573,10 @@ Origin's printed numbers):
   `InterpolatedY1` (Y, comment "Linear trace interp of B"; "Spline" and "B-Spline" for the other
   methods) at the end of the input sheet; each run goes on with 2, 3, ...
 
-Sheaf: `sheaf_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: since T326 the X and Y of each
+Argos: `argos_calc::trace_interp`, `Tool::TraceInterp(TraceInterpSpec)`: since T326 the X and Y of each
 input go to the end of the input sheet as in Origin (names and comments as above); "New sheet" in the
 window's Output still writes them to a sheet of their own. Command line:
-`sheaf analyze trace-interp FILE --y B [--method linear|spline|bspline] [--points N]`.
+`argos analyze trace-interp FILE --y B [--method linear|spline|bspline] [--points N]`.
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
@@ -1584,8 +1584,8 @@ Nothing in this section was measured in Origin: no Origin was available, and nei
 reference script in `tools/origin-ref/` yet. The facts below are from Origin's help pages and the File
 Exchange page of the FIR app, quoted as paraphrase [W:x-function/ref/dfilterpro,
 W:x-function/ref/dfilterapply, W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm,
-W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Sheaf's choice, labelled
-"Sheaf's choice, unmeasured". The numbers of the designs and the outputs are checked against
+W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Argos's choice, labelled
+"Argos's choice, unmeasured". The numbers of the designs and the outputs are checked against
 `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1), not
 against Origin.
 
@@ -1623,50 +1623,50 @@ Origin facts (docs, not measured):
   filtering is a direct form or an SOS cascade, how Fs is computed from the X column, unevenly spaced
   X, missing values.
 
-Sheaf (`sheaf_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt`):
+Argos (`argos_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `sosfilt`, `sosfiltfilt`):
 
 - Methods, responses and options as above with Origin's defaults (Butterworth, low pass, order 10, ripple
   1 dB, attenuation 80 dB, Hz, no forward-backward filtering). Bessel is not built, as Origin lists no
   Bessel filter. The order is limited to 200.
-- Sheaf's choice, unmeasured: the frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
+- Argos's choice, unmeasured: the frequency pre-warping `tan(pi f / Fs)` (scipy's design chain: analog
   prototype, `lp2lp`/`lp2hp`/`lp2bp`/`lp2bs`, bilinear transform; zeros, poles and gain, numerator and
   denominator, agree with scipy to 1e-11 for all four methods and responses).
-- Sheaf's choice, unmeasured: what the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
+- Argos's choice, unmeasured: what the cutoff frequency (Fc, `wn`) is depends on the method, as in scipy.
   Butterworth: the frequency where the gain is down by 3 dB. Chebyshev I and elliptic: the passband edge,
   where the gain is down by the passband ripple `rp` (the gain at the edge is `10^(-rp/20)`). Chebyshev II:
   the stopband edge, where the gain is down by the stopband attenuation `rs` (so with `rs` 80 dB the gain at
   Fc is already -80 dB, and the passband is narrower than a Butterworth filter with the same Fc). The dialog
   says so under the frequencies; the column comment prints "Fc" whatever the method. Origin does not say.
-- Sheaf's choice, unmeasured: the passband gain follows scipy. Butterworth, Chebyshev II, and odd order
+- Argos's choice, unmeasured: the passband gain follows scipy. Butterworth, Chebyshev II, and odd order
   Chebyshev I and elliptic low pass filters have gain 1 at DC; an even order Chebyshev I or elliptic low
   pass filter has gain `10^(-rp/20)` at DC (0.891 for `rp` = 1 dB), not 1. The passband gain of Chebyshev I and
   elliptic filters ripples between `10^(-rp/20)` and 1. Nothing rescales the output to unit gain. Origin's
   convention is not documented and not measured.
-- Sheaf's choice, unmeasured: designs of any order up to 200 keep a finite, non-zero gain: the gain is the
+- Argos's choice, unmeasured: designs of any order up to 200 keep a finite, non-zero gain: the gain is the
   real part of a ratio of products of the zeros and poles, taken with a scaled running product so that it
   does not overflow where the products pass 1e308 (order 100 band pass at 0.3 to 0.6 of Nyquist; checked
   against scipy up to orders 190). A design whose gain would be 0, infinite or NaN is an error ("the filter
   design gave values that are not finite"; a low pass at 0.95 of Nyquist of order 181 or more
   is one, where scipy raises an OverflowError). The checks are in `high_order_iir_designs_match_scipy`.
-- Sheaf's choice, unmeasured: the minimum order and the natural frequencies follow scipy's `buttord`,
+- Argos's choice, unmeasured: the minimum order and the natural frequencies follow scipy's `buttord`,
   `cheb1ord`, `cheb2ord` and `ellipord` (order equal to scipy's on the test cases; the cutoffs of a band
-  stop filter agree to 1e-4 only, because scipy moves the pass edges with `fminbound` and Sheaf with a
+  stop filter agree to 1e-4 only, because scipy moves the pass edges with `fminbound` and Argos with a
   golden section search). The passband ripple and stopband attenuation are the specification of the
   minimum order; for a fixed order only Chebyshev I (`rp`), Chebyshev II (`rs`) and elliptic (both) use
-  them. Sheaf's default Minimum is off (the X-Function default is the fixed order 10).
-- Sheaf's choice, unmeasured: automatic frequencies are a quarter of the Nyquist frequency (low and
+  them. Argos's default Minimum is off (the X-Function default is the fixed order 10).
+- Argos's choice, unmeasured: automatic frequencies are a quarter of the Nyquist frequency (low and
   high pass cutoff, band pass and band stop Fc1) and three quarters (Fc2); for the minimum order low
   pass `0.2`/`0.3`, high pass `0.3`/`0.2`, band pass `0.3`, `0.5` against `0.2`, `0.6` and band stop
   `0.2`, `0.6` against `0.3`, `0.5` (pass/stop, fractions of the Nyquist frequency).
-- Sheaf's choice, unmeasured: Fs is `1 / (mean X step)` (the same step as the FFT filters, 1 without
+- Argos's choice, unmeasured: Fs is `1 / (mean X step)` (the same step as the FFT filters, 1 without
   an X column); unevenly spaced X is not checked. Frequencies at or above Nyquist, band edges out of
   order, a stopband attenuation not above the ripple, and an order outside 1 to 200 are errors.
-- Sheaf's choice, unmeasured: one-way filtering is `sosfilt` with zero initial state (a signal that
+- Argos's choice, unmeasured: one-way filtering is `sosfilt` with zero initial state (a signal that
   starts away from zero shows the start-up transient of the filter); forward-backward filtering is
   `sosfiltfilt` (odd extension of `3 * ntaps` points at both ends, the step response as initial
   state), which needs more than `3 * ntaps` points (`ntaps = 2 * sections + 1`, an error otherwise).
   The two agree with scipy's `sosfilt` and `sosfiltfilt` on the cases of the test (1e-9 of the range).
-- Sheaf's choice, unmeasured: the second-order sections are paired by the pole closest to the unit
+- Argos's choice, unmeasured: the second-order sections are paired by the pole closest to the unit
   circle last, each with the nearest zeros, the gain in the first section. This is not scipy's `zpk2sos`
   pairing, so the sections are compared through their response and their output.
 - Not built: the state space output, the SOS / ZPK / coefficient worksheets, `dfilterapply`, `dfilterfcf`,
@@ -1674,12 +1674,12 @@ Sheaf (`sheaf_calc::iir`: `IirSpec`, `IirFilter`, `iir_filter`, `iir_order`, `so
 - Missing values: as the other signal tools, trailing blanks are dropped and a blank inside the signal is
   an error.
 
-Sheaf: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
+Argos: `Tool::IirFilter(IirSpec)`; a new column beside each input (or a new sheet or the existing
 columns, the Output node) named "<name> IIR filtered", the unit of the input, the comment "Butterworth
 low pass IIR filter of B (order 4, Fc 50 Hz, forward-backward)". The tool can follow its input
 (Recalculate Auto and Manual, `LinkTool::IirFilter`) and a project saved as `.opj` names such a result in
 the save warnings, as for Smooth. Window: Analysis > Signal Processing > IIR Filter... (X-Function name
-`dfilter`). Command line: `sheaf analyze iir-filter FILE --y B [--type low-pass|high-pass|band-pass|band-stop]
+`dfilter`). Command line: `argos analyze iir-filter FILE --y B [--type low-pass|high-pass|band-pass|band-stop]
 [--method butterworth|chebyshev1|chebyshev2|elliptic] [--order N | --minimum] [--unit hz|normalized] [--fs HZ]
 [--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F --stop2 F] [--ripple DB] [--attenuation DB]
 [--forward-backward]` (alias `iir`; MCP `iir_filter`).
@@ -1706,11 +1706,11 @@ page on docs.originlab.com was found):
   delay compensation of the one-way output, edge handling, whether Hamming or Hanning is the default.
   The option names mirror MATLAB's `firls`, `fir1` and `kaiserord`; nothing documents the formulas.
 
-Sheaf (`sheaf_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`, `window`):
+Argos (`argos_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`, `window`):
 
-- Sheaf's choice, unmeasured: the filter has `order + 1` coefficients (as `fir1`); high pass and band stop
+- Argos's choice, unmeasured: the filter has `order + 1` coefficients (as `fir1`); high pass and band stop
   need an even order (an error otherwise); the order is limited to 1000.
-- Sheaf's choice, unmeasured: the Window method is `scipy.signal.firwin` (ideal response times the
+- Argos's choice, unmeasured: the Window method is `scipy.signal.firwin` (ideal response times the
   symmetric window); the Least Squares method is `scipy.signal.firls` with a constant desired gain in
   each band (1 in the passbands, 0 in the stopbands), the pass weight in the passbands and the stop weight
   in the stopbands, the transition bands left out, generalized to an even number of coefficients
@@ -1722,28 +1722,28 @@ Sheaf (`sheaf_calc::fir`: `FirSpec`, `FirFilter`, `firwin`, `firls`, `kaiserord`
 - A window whose parameter overflows (Kaiser beta of a few hundred, Chebyshev attenuation of thousands of dB,
   a Tukey fraction that is not a number) is an error ("the filter design gave values that are not finite")
   with Scale Passband on or off; before, the unscaled design wrote an empty column.
-- Sheaf's choice, unmeasured: the minimum order is `kaiserord` with the ripple `A = -20 log10(min(dp, ds))`
+- Argos's choice, unmeasured: the minimum order is `kaiserord` with the ripple `A = -20 log10(min(dp, ds))`
   of the smaller of the passband deviation `dp = (10^(rp/20) - 1) / (10^(rp/20) + 1)` and the stopband
   deviation `ds = 10^(-rs/20)` (the linear unit takes both as deviations), the transition width the
   smaller gap between a pass and a stop frequency, the cutoffs half way between them; below 8 dB the
   formula is refused. The window of that design is the selected one, with Kaiser's beta from the
   attenuation when Kaiser is selected.
-- Sheaf's choice, unmeasured: window parameters default as MATLAB's (Chebyshev 100 dB, Gaussian alpha 2.5,
+- Argos's choice, unmeasured: window parameters default as MATLAB's (Chebyshev 100 dB, Gaussian alpha 2.5,
   Tukey 0.5, Taylor 30 dB with 4 bands), Kaiser beta 5; the default method is Window with Hamming and order
   20, Scale Passband on (low pass and band stop at 0 Hz, high pass at Nyquist, band pass at the centre),
   ripple 1 dB, attenuation 60 dB, Fs from the X column as for the IIR filter, automatic cutoffs a quarter
   (three quarters) of the Nyquist frequency, automatic pass and stop frequencies as for the IIR minimum order.
-- Sheaf's choice, unmeasured: one-way output is aligned with the input (the delay of `order / 2` points,
+- Argos's choice, unmeasured: one-way output is aligned with the input (the delay of `order / 2` points,
   rounded down, removed; the ends extended by an odd reflection of `order` points; an error if the signal
   has `order` points or fewer); forward-backward output is `scipy.signal.filtfilt` of the coefficients (odd
   extension of `3 * (order + 1)` points, so more points than that). Both agree with numpy and scipy to 1e-10.
 - Not built: a window given as data, the coefficient output, the previews. Missing values as for the IIR filter.
 
-Sheaf: `Tool::FirFilter(FirSpec)`, a new column beside each input named "<name> FIR filtered" with the
+Argos: `Tool::FirFilter(FirSpec)`, a new column beside each input named "<name> FIR filtered" with the
 comment "Hamming window low pass FIR filter of B (order 100, Fc 50 Hz)" (Least Squares: "least squares ...
 (order 80, pass 50 Hz, stop 100 Hz)"); Recalculate and `.opj` warnings as the IIR filter. Window:
-Analysis > Signal Processing > FIR Filter..., placed under IIR Filter (Sheaf's choice: Origin ships the
-filter as an app, so its menu place is not known). Command line: `sheaf analyze fir-filter FILE --y B
+Analysis > Signal Processing > FIR Filter..., placed under IIR Filter (Argos's choice: Origin ships the
+filter as an app, so its menu place is not known). Command line: `argos analyze fir-filter FILE --y B
 [--type ...] [--method least-squares|window] [--order N | --minimum] [--window NAME] [--window-param P]
 [--no-scale] [--unit hz|normalized] [--fs HZ] [--cutoff F] [--cutoff2 F] [--pass F --pass2 F --stop F
 --stop2 F] [--pass-weight W] [--stop-weight W] [--magnitude-unit db|linear] [--ripple R] [--attenuation A]
@@ -1770,9 +1770,9 @@ Analysis > Mathematics > XYZ Surface Area... gives the area of the surface throu
 - Too few or degenerate points (two points; four collinear points in XY): no result, the output variable is left unset (the `area` argument keeps its previous value) and the call returns false; the message was not read.
 - Not measured: the window (title, controls: the input range selector, the Output field), whether the result also goes to the Results Log or a sheet when run from the menu, the number of decimals shown, the diagonal choice on cocircular points, tolerance for nearly duplicate points, missing values in the input, the maximum point count, and a Z column not designated Z.
 
-**Built (T91).** `sheaf_calc::xyzarea` (Delaunay by Bowyer-Watson, checked against the convex hull area; `tests/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `sheaf analyze xyz-area`.
+**Built (T91).** `argos_calc::xyzarea` (Delaunay by Bowyer-Watson, checked against the convex hull area; `tests/origin_xyzarea.rs` reproduces the seven measured areas to 1e-12), tool `Tool::XyzArea`, window and `argos analyze xyz-area`.
 
-**Sheaf's choice** until the window is measured: Analysis > Mathematics > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`sheaf-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `sheaf analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
+**Argos's choice** until the window is measured: Analysis > Mathematics > XYZ Surface Area... uses the XYZ columns of the active sheet (X, Y, Z designations as the surface fits do, fitting.md 14), runs the Delaunay triangulation (`argos-calc`, new module, one triangulation also usable by the gridding work that other packages plan) and writes a small results sheet or log line with the area, the number of points used and of triangles, and the number of merged duplicates; `argos analyze xyz-area` prints the number; rows with a missing X, Y or Z are skipped and counted.
 
 ## 19. Wavelets (`dwt`, `idwt`, `wtdenoise`, `wtsmooth`, `cwt`; T96)
 
@@ -1841,10 +1841,10 @@ periodic, custom, level 1, 50. Output: two new columns, `Denoised X1` (a copy of
   and 100; not explained.
 - **Periodic depth guard (2026-12-01).** A fresh Origin 2016 DB2 call with 600
   points, level 7 and custom threshold 50 returned false after its input assignments
-  succeeded. Sheaf conservatively requires one further dyadic split in its padded
+  succeeded. Argos conservatively requires one further dyadic split in its padded
   working length: the allowed level is also bounded by
   `trailing_zeros(padded_length) - 1`. This retains that refusal while allowing the
-  existing level-7 behavior for 4096 points. The latter is a Sheaf compatibility case;
+  existing level-7 behavior for 4096 points. The latter is an Argos compatibility case;
   Origin's complete acceptance rule above the previously measured 128-point inputs
   remains unestablished. Follow-up activation failed before the neighboring cases ran.
   The partial probe's numeric outputs do not extend the accepted fixture coverage.
@@ -1852,12 +1852,12 @@ periodic, custom, level 1, 50. Output: two new columns, `Denoised X1` (a copy of
   `T = thrd/100 * max |d|`, the maximum taken over all those levels; coefficients with `|d| >= T` stay unchanged, the others
   become 0; the approximation is never touched.** Equal to 1e-15 to the model (decompose `level` times as in 19.2, threshold, rebuild as in 19.3) in the cases of the fixture
 (128 noisy points, levels 1 to 4, `thrd` 0, 25, 50, 100, five wavelets, periodic); `thrd = 0` returns the input. At exactly 100%
-only the maximum coefficient stays (`>=`): three of the four levels kept it, level 3 did not (rounding of `100/100 * max`); Sheaf
+only the maximum coefficient stays (`>=`): three of the four levels kept it, level 3 did not (rounding of `100/100 * max`); Argos
 keeps `>=` and accepts that difference.
 - **`sqtwolog` ignores `thrd`.** Origin's [documented denoise algorithm](https://docs.originlab.com/origin-help/wtdenoise-algorithm/)
   specifies `T = sqrt(2 log10(N_cd))`, where `N_cd` is the total number of detail
   coefficients in the levels being thresholded. No noise estimate or amplitude factor enters.
-  This formula replaces the earlier fitted constant and logarithmic approximation in Sheaf.
+  This formula replaces the earlier fitted constant and logarithmic approximation in Argos.
   For periodic level 1 with 128 working points, `N_cd = 64` and `T = 1.9006209...`.
   It lies inside all archived DB2 level-1 brackets for input lengths 64 through 2048,
   including the narrower 128-point bracket 1.861 to 1.908. It also reproduces every
@@ -1879,7 +1879,7 @@ keeps `>=` and accepts that difference.
   filter calculation. The former model wrapped at 16 points and could differ by up to 0.94.
   The archived 128-point noisy-signal outputs retain their agreement. The short fixtures
   establish the zero region between the original ends; they do not distinguish 128 from
-  other sufficiently long padding lengths. Sheaf reuses Smooth's measured block size.
+  other sufficiently long padding lengths. Argos reuses Smooth's measured block size.
   Other short lengths, wavelets and deeper periodic boundaries need further Origin coverage.
   Short Zero-padded denoise retains the existing unpadded decomposition pending measurements.
 
@@ -1915,7 +1915,7 @@ documented smoothing algorithm. With 100 input points, the 128-point working sig
 six levels and 137 details. At cutoff 50, zeroing 68 details produces the measured
 result with the finest-level details cleared. The 128-point cases give seven
 levels and 140 details, with three zeroed at cutoff 0, 70 at cutoff 50 and 140
-at cutoff 100. Sheaf now matches all six complete outputs. Additional Zero-padded
+at cutoff 100. Argos now matches all six complete outputs. Additional Zero-padded
 wavelets and lengths need reference checks.
 
 ### 19.6 Continuous Wavelet (`cwt`)
@@ -1952,7 +1952,7 @@ samples, signals of 1, 2, 3, 17, 30, 31 samples, Morlet wave numbers 5 to 20, DG
   call does not write, so it is not measured. The earlier note that the coefficients differ was wrong.
 - Columns come in the order of the scale column; the sheet has `n` rows and one column per scale, no X column.
 
-Sheaf: `sheaf_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `sheaf analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
+Argos: `argos_calc::cwt::cwt`, `Tool::ContinuousWavelet`, `argos analyze cwt --with <scale column> --wavelet morlet|dgauss|mexhat --param N`.
 Differences kept: the short names are A, B, ... (Origin's first column is named `Coefficient`), the coefficient matrix, the image
 plot and the pseudo-frequency are not made, and the scale column must be a Y column of the project.
 
@@ -1979,7 +1979,7 @@ is the inventory's (greyed-items.md).
 With a cell set missing (`cell(r,c) = NANUM`; `re-workspace/scratch/t678` p1 and p2, 16 values, row 6 missing):
 Decompose (`dwt`) and Reconstruct (`idwt`, a missing approximation coefficient) read it as 0, the same result as with a
 0 there. Denoise (`wtdenoise`) and Smooth (`wtsmooth`) leave the row out, work on the 15 others (the same values as
-for those 15 rows alone) and keep the row missing in the X and Y of the result. Sheaf does the same (it refused
+for those 15 rows alone) and keep the row missing in the X and Y of the result. Argos does the same (it refused
 missing values before); a missing detail coefficient in Reconstruct is read as 0 like the approximation one (not
 measured separately). Continuous Wavelet refuses them, as Origin 2016's `cwt` gives no result for a missing
 value in the signal or in the scales (`re-workspace/scratch/t679`).
@@ -1997,14 +1997,14 @@ wavelets and lengths beyond the six DB2 fixtures in 19.5.
 
 Origin 2016 has Analysis > Signal Processing > Deconvolution... and STFT.... Neither could be run
 (Origin's COM class was unregistered), so this follows Origin's documented definitions. The numbers
-below are Sheaf's choices, checked against numpy, not against Origin.
+below are Argos's choices, checked against numpy, not against Origin.
 
 ### 20.1 Deconvolution
 
 - **Inputs:** the signal columns and one Response column (any numeric Y column of the project, the
   signal itself included), as Convolution (section 13). Trailing missing values are dropped; a missing
   value inside is refused.
-- **Method** (`sheaf_calc::deconvolve`; measured in T292, 2026-11-21): the signal's spectrum divided by
+- **Method** (`argos_calc::deconvolve`; measured in T292, 2026-11-21): the signal's spectrum divided by
   the response's.
   - **Linear** (the default, Origin's `circular:=linear`): signal and response padded with zeros to
     `2N - 1` points; the first `N - m + 1` values are kept. Deconvolving a linear convolution
@@ -2022,13 +2022,13 @@ below are Sheaf's choices, checked against numpy, not against Origin.
   there instead.)
 - **Output:** a new sheet "Deconvolution" with X (0, interval, 2 interval, ...) and Y for each input. As
   Origin 2016, the Y column has no Long Name and the Comments "deconvolution of B, C".
-- **Command line:** `sheaf analyze deconvolution <file> --y <col> --response <col> [--normalize]
+- **Command line:** `argos analyze deconvolution <file> --y <col> --response <col> [--normalize]
   [--circular] [--interval d]`. MCP reaches it through the analyze bridge.
 
 ### 20.2 STFT
 
 - **Method:** segments of Window Length points start every Window Length - Overlap points while
-  they fit in the signal; a remainder at the end is left out (`sheaf_calc::stft`).
+  they fit in the signal; a remainder at the end is left out (`argos_calc::stft`).
   - Each segment is multiplied by the window. The windows are FFT's (section 15), symmetric over the
     segment's points.
   - The segment is padded with zeros to FFT Length and transformed.
@@ -2039,20 +2039,20 @@ below are Sheaf's choices, checked against numpy, not against Origin.
 - **Defaults (Origin 2016's, T292):** Hanning window, Window Length 256, FFT Length 256, Overlap 128,
   dB, and the sampling interval from the input's X (Auto).
 - **Measured in Origin 2016 (T292).** `stft` on 1024 samples of a unit sine of period 16 gave a 129 x 7
-  matrix (frequencies 0..0.5 by segment centres 127.5..895.5) whose amplitudes are exactly Sheaf's
+  matrix (frequencies 0..0.5 by segment centres 127.5..895.5) whose amplitudes are exactly Argos's
   (peak 0.99999653, the DC bin 3.0042e-6 and the Nyquist bin 1.1841e-7 not doubled: the symmetric
   Hanning with `sum(w)` = 127.5), and dB = 20 log10 of them. `correct:=none` gives `2|X| / N` instead
   (not offered). Origin pads a short window with zeros on both sides (the amplitudes are the same).
 - **Refused:** a window under 2 points, an overlap not less than the window, an FFT length under the
   window, a signal shorter than the window, and more than 2000 segments.
 - **Output:** Origin writes a matrix (rows the frequencies, columns the segments) and an image plot;
-  Sheaf still writes a new sheet "STFT" (a frequency column and a column per segment), with the same
+  Argos still writes a new sheet "STFT" (a frequency column and a column per segment), with the same
   numbers.
   - The X column is "Frequency", 0 to the Nyquist frequency in `fft_len / 2 + 1` rows.
   - Then there is one Y column per segment. Its long name is "<input> at <X name> = t", where t is
     the segment's centre: its first X value plus `(start + (window_len - 1) / 2)` samples, times the
     interval. Its comment is "STFT amplitude of <short>" (or "STFT dB of ...").
-- **Command line:** `sheaf analyze stft <file> --y <col> [--window hanning] [--window-len 64]
+- **Command line:** `argos analyze stft <file> --y <col> [--window hanning] [--window-len 64]
   [--fft-len 64] [--overlap 32] [--output amplitude|db] [--interval d]`.
 
 ### 20.3 Not measured
@@ -2061,11 +2061,11 @@ Not checked: Origin's dialog controls and defaults for both tools, its deconvolu
 wrap-around rules, its STFT window list, scaling, time axis and matrix layout, and missing values.
 Measure with `tools/origin-ref/` once Origin's COM class is registered again.
 
-## 21. CV Charge (T296, Sheaf's own; the owner's cyclic voltammetry work)
+## 21. CV Charge (T296, Argos's own; the owner's cyclic voltammetry work)
 
 Origin 2016 has no cyclic voltammetry tool: the charge of a CV peak is an `integ1` over chosen rows,
-divided by the scan rate by hand. Sheaf's Analysis > Mathematics > CV Charge... (CLI `sheaf analyze
-cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`sheaf_calc::cv_charge`,
+divided by the scan rate by hand. Argos's Analysis > Mathematics > CV Charge... (CLI `argos analyze
+cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`argos_calc::cv_charge`,
 `Tool::CvCharge`):
 
 - **Input:** X the potential, Y the current, over the chosen rows (choose the rows of a peak for a peak
@@ -2091,13 +2091,13 @@ cv-charge FILE --y COL --scan-rate V [--baseline]`) does both in one step (`shea
   either side of a turn give each sweep its own line through its ends). The results sheet is the same; one
   undo step ("CV charge"). From a workbook the typed window stays.
 
-## 22. Fourier Self-Deconvolution (T341, Sheaf's own)
+## 22. Fourier Self-Deconvolution (T341, Argos's own)
 
 Origin added FSD for peak detection in 2018b; Origin 2016 has none and OriginLab's pages do not
 describe Origin's settings, so this follows the method of Kauppinen, Moffatt, Mantsch and Cameron
 (Appl. Spectrosc. 35, 271, 1981). Analysis > Peaks and Baseline > Fourier Self-Deconvolution... (CLI
-`sheaf analyze fsd FILE --fwhm W [--k K] [--apodization boxcar|triangle|triangle-squared]`;
-`sheaf_calc::fourier_self_deconvolution`, `Tool::Fsd(FsdOptions)`):
+`argos analyze fsd FILE --fwhm W [--k K] [--apodization boxcar|triangle|triangle-squared]`;
+`argos_calc::fourier_self_deconvolution`, `Tool::Fsd(FsdOptions)`):
 
 - **Input:** evenly spaced X (otherwise refused: use Reduce to Evenly Spaced X or Interpolate first),
   at least 8 points, no missing values.
@@ -2121,10 +2121,10 @@ describe Origin's settings, so this follows the method of Kauppinen, Moffatt, Ma
   corrected data as before. Two Lorentzians of FWHM 2, 1.0 apart, are one peak without it and two with
   FWHM 2, K 3. Uneven X is refused with the column named.
 
-## 23. Operation tree (T443, 2026-11-25; Origin 2027's operations in Object Manager, Sheaf's own, not measured)
+## 23. Operation tree (T443, 2026-11-25; Origin 2027's operations in Object Manager, Argos's own, not measured)
 
 Origin 2027 groups a workbook's analysis operations with their result sheets in Object Manager. Origin 2016 has no
-operation tree. In Sheaf the operations are the analyses that follow their input (Recalculate Auto or Manual, the
+operation tree. In Argos the operations are the analyses that follow their input (Recalculate Auto or Manual, the
 analysis links of the tools listed at the top of `analysis_link.rs`).
 
 - **Where:** View > Object Manager with a workbook active (with a graph active it is the layers and plots, as

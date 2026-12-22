@@ -1,4 +1,4 @@
-//! Graph windows of a written project: the model of `sheaf_core::graph` turned into the blocks of
+//! Graph windows of a written project: the model of `argos_core::graph` turned into the blocks of
 //! `glayout.rs` (spec section 13.9). Everything of the model that the file cannot hold is named in
 //! a warning.
 
@@ -11,12 +11,12 @@ use super::{SetInfo, Writer, fail};
 use crate::error::IoError;
 use crate::opj::graph::PALETTE;
 use crate::opj::strings::encode_cp1252;
-use sheaf_core::Project;
-use sheaf_core::autorange;
-use sheaf_core::color::Color;
-use sheaf_core::graph::*;
-use sheaf_core::ids::ColumnId;
-use sheaf_core::stack::{Place, places};
+use argos_core::Project;
+use argos_core::autorange;
+use argos_core::color::Color;
+use argos_core::graph::*;
+use argos_core::ids::ColumnId;
+use argos_core::stack::{Place, places};
 use std::collections::HashMap;
 
 const MAX_PAGE_UNITS: f64 = u16::MAX as f64;
@@ -57,10 +57,10 @@ fn nearest_position(c: Color) -> u8 {
 }
 
 /// Round numbers for an axis: `(from, to, step)` around `lo..hi`. With [`AutoRange::Nice`] these are the
-/// limits Origin's own automatic range gives (`margin_pct` is the Rescale Margin; see `sheaf_core::autorange`).
+/// limits Origin's own automatic range gives (`margin_pct` is the Rescale Margin; see `argos_core::autorange`).
 pub(crate) fn nice_range(lo: f64, hi: f64, log: bool, mode: AutoRange, margin_pct: f64) -> (f64, f64, f64) {
     if log {
-        // Constant data too (`hi == lo`), so that the stored range is the one Sheaf draws (T692).
+        // Constant data too (`hi == lo`), so that the stored range is the one Argos draws (T692).
         if mode == AutoRange::Nice && lo > 0.0 && hi >= lo {
             let r = autorange::log_range(lo, hi, margin_pct);
             let step = match r.ticks {
@@ -302,7 +302,7 @@ impl Writer {
         }
         if style.legend_translation != LegendTranslation::default() {
             notes.push(
-                "the page's legend translation mode and custom format are kept in the .opj.sheaf companion".into(),
+                "the page's legend translation mode and custom format are kept in the .opj.argos companion".into(),
             );
         }
         let spec = WindowSpec {
@@ -374,7 +374,7 @@ impl Writer {
         if layer.link.as_ref().is_some_and(|link| {
             matches!(link.x, ScaleLink::Custom { .. }) || matches!(link.y, ScaleLink::Custom { .. })
         }) {
-            notes.push("axis link formulas were not written (the .opj.sheaf companion keeps them)".into());
+            notes.push("axis link formulas were not written (the .opj.argos companion keeps them)".into());
         }
         if !layer.element_scale.is_default() {
             notes.push("layer management element scaling was not written (the companion file keeps it)".into());
@@ -387,7 +387,7 @@ impl Writer {
             notes.push("the Display tab of a layer (data hidden, not clipped, grid on top) was not written".into());
         }
         if layer.display.hidden {
-            notes.push("hidden layer visibility was not written; Origin shows the layer (the .opj.sheaf companion keeps it hidden)".into());
+            notes.push("hidden layer visibility was not written; Origin shows the layer (the .opj.argos companion keeps it hidden)".into());
         }
         if layer.xy_ratio.is_some() {
             notes.push(
@@ -427,7 +427,7 @@ impl Writer {
                 notes.push("Skip Points (symbols, drop lines, error bars and labels on every n-th point only) was not written; the companion file keeps it".into());
             }
             if p.line.sort_x
-                && matches!(p.kind, sheaf_core::graph::PlotKind::Line | sheaf_core::graph::PlotKind::LineSymbol)
+                && matches!(p.kind, argos_core::graph::PlotKind::Line | argos_core::graph::PlotKind::LineSymbol)
             {
                 notes.push("Sort X for line connection (the line joins the points in increasing X order) was not written; the companion file keeps it".into());
             }
@@ -444,8 +444,8 @@ impl Writer {
             }
             let drops = &p.decor.drop;
             if [&drops.horizontal, &drops.vertical].iter().any(|d| {
-                d.on && (d.target != sheaf_core::graph::DropTarget::Axis
-                    || d.color_mode != sheaf_core::graph::DropColorMode::Auto)
+                d.on && (d.target != argos_core::graph::DropTarget::Axis
+                    || d.color_mode != argos_core::graph::DropColorMode::Auto)
             }) {
                 notes.push("drop lines to the next data plot and the Y Value: Plus-Minus colour (lollipop plots) were not written; the companion file keeps them".into());
             }
@@ -629,7 +629,7 @@ impl Writer {
         }
         let writes_legend = layer.legend.visible && !entries.is_empty();
         if layer.legend.text_color_follows_plot && !writes_legend {
-            notes.push("the hidden or empty legend's text color mode is kept in the .opj.sheaf companion".into());
+            notes.push("the hidden or empty legend's text color mode is kept in the .opj.argos companion".into());
         }
         if writes_legend {
             // The legend's own text when it has one (its `\l(n)` and `%(n)` count the plots the
@@ -650,7 +650,7 @@ impl Writer {
                             )
                         });
                         notes.push(
-                            "the stock multi-Y legend's current rows were written (the .opj.sheaf companion keeps automatic membership and spacing)"
+                            "the stock multi-Y legend's current rows were written (the .opj.argos companion keeps automatic membership and spacing)"
                                 .into(),
                         );
                         layer
@@ -688,7 +688,7 @@ impl Writer {
             let (cx, cy) = match layer.legend.position {
                 LegendPosition::Automatic => {
                     // The rectangle is positioned for Origin; the companion retains the dynamic
-                    // anchor for later Sheaf text/column changes rather than importing a centre.
+                    // anchor for later Argos text/column changes rather than importing a centre.
                     notes.push("the automatic legend anchor was written as a fixed position".into());
                     let (x, y) = Legend::AUTOMATIC_ANCHOR;
                     (frame_pt.left + x * frame_pt.width + w / 2.0, frame_pt.top + y * frame_pt.height + h / 2.0)
@@ -1104,7 +1104,7 @@ impl Writer {
         if lossy {
             self.notes.lossy_texts += 1;
         }
-        if font.family != sheaf_core::template::DEFAULT_FONT {
+        if font.family != argos_core::template::DEFAULT_FONT {
             notes.push(format!("the font '{}' of a text was not written; Origin's default font is used", font.family));
         }
         let rect = [
@@ -1120,7 +1120,7 @@ impl Writer {
         let color = if legend.is_some_and(|legend| legend.text_color_follows_plot) {
             if font.color != Color::BLACK {
                 notes.push(
-                    "the fixed legend text colour is kept in the .opj.sheaf companion while text follows the plots"
+                    "the fixed legend text colour is kept in the .opj.argos companion while text follows the plots"
                         .into(),
                 );
             }
@@ -1238,8 +1238,8 @@ fn data_ranges(project: &Project, layer: &Layer, plots: &[(&Plot, Place)]) -> (O
 /// A frame that lies inside the page. Origin loads a frame with no width, a negative corner or a
 /// size beyond the page but draws a blank picture, so such a frame is replaced and named in a warning.
 /// The page place of a frame given as fractions of `parent` (a page frame).
-fn within(parent: sheaf_core::graph::Frame, f: sheaf_core::graph::Frame) -> sheaf_core::graph::Frame {
-    sheaf_core::graph::Frame {
+fn within(parent: argos_core::graph::Frame, f: argos_core::graph::Frame) -> argos_core::graph::Frame {
+    argos_core::graph::Frame {
         left: parent.left + f.left * parent.width,
         top: parent.top + f.top * parent.height,
         width: f.width * parent.width,
@@ -1255,25 +1255,25 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     let layer = &graph.layers[index];
     if !layer.shapes.is_empty() {
         let count = |k| layer.shapes.iter().filter(|s| s.kind == k).count();
-        let names: Vec<String> = sheaf_core::shape::ShapeKind::ALL
+        let names: Vec<String> = argos_core::shape::ShapeKind::ALL
             .iter()
-            .chain([sheaf_core::shape::ShapeKind::Image].iter())
+            .chain([argos_core::shape::ShapeKind::Image].iter())
             .filter(|k| count(**k) > 0)
             .map(|k| {
                 let noun =
-                    if *k == sheaf_core::shape::ShapeKind::Ellipse { "ellipse" } else { &k.name().to_lowercase() };
+                    if *k == argos_core::shape::ShapeKind::Ellipse { "ellipse" } else { &k.name().to_lowercase() };
                 format!("{} {noun}", count(*k))
             })
             .collect();
         notes.push(format!(
-            "layer {} has drawn objects ({}) that an Origin project file written here cannot hold; they were not written (the .opj.sheaf companion keeps them)",
+            "layer {} has drawn objects ({}) that an Origin project file written here cannot hold; they were not written (the .opj.argos companion keeps them)",
             index + 1,
             names.join(", ")
         ));
     }
     if !layer.slopes.is_empty() {
         notes.push(format!(
-            "layer {} has {} slope annotation{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            "layer {} has {} slope annotation{} that an Origin project file written here cannot hold; {} not written (the .opj.argos companion keeps {})",
             index + 1,
             layer.slopes.len(),
             if layer.slopes.len() == 1 { "" } else { "s" },
@@ -1284,7 +1284,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     if !layer.straight_lines.is_empty() {
         let n = layer.straight_lines.len();
         notes.push(format!(
-            "layer {} has {n} straight line{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            "layer {} has {n} straight line{} that an Origin project file written here cannot hold; {} not written (the .opj.argos companion keeps {})",
             index + 1,
             if n == 1 { "" } else { "s" },
             if n == 1 { "it was" } else { "they were" },
@@ -1294,7 +1294,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     if !layer.scales.is_empty() {
         let n = layer.scales.len();
         notes.push(format!(
-            "layer {} has {n} colour or bubble scale{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            "layer {} has {n} colour or bubble scale{} that an Origin project file written here cannot hold; {} not written (the .opj.argos companion keeps {})",
             index + 1,
             if n == 1 { "" } else { "s" },
             if n == 1 { "it was" } else { "they were" },
@@ -1304,7 +1304,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     if !layer.brackets.is_empty() {
         let n = layer.brackets.len();
         notes.push(format!(
-            "layer {} has {n} significance bracket{} that an Origin project file written here cannot hold; {} not written (the .opj.sheaf companion keeps {})",
+            "layer {} has {n} significance bracket{} that an Origin project file written here cannot hold; {} not written (the .opj.argos companion keeps {})",
             index + 1,
             if n == 1 { "" } else { "s" },
             if n == 1 { "it was" } else { "they were" },
@@ -1322,20 +1322,20 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
                 .into(),
         );
     }
-    if layer.waterfall_color != sheaf_core::graph::WaterfallColor::None {
+    if layer.waterfall_color != argos_core::graph::WaterfallColor::None {
         notes.push(
-            "the waterfall colour mapping (Y or Z) was not written: the curves went out in their plot colours without a colour scale (the .opj.sheaf companion keeps the mapping)"
+            "the waterfall colour mapping (Y or Z) was not written: the curves went out in their plot colours without a colour scale (the .opj.argos companion keeps the mapping)"
                 .into(),
         );
     }
     if layer.stack == Stack::Cumulative {
         notes.push(
-            "a cumulative stack was written as plain curves (the cumulative offset mode is not written; the .opj.sheaf companion keeps it)"
+            "a cumulative stack was written as plain curves (the cumulative offset mode is not written; the .opj.argos companion keeps it)"
                 .into(),
         );
     }
     if layer.plot_offsets.iter().any(|o| o.x_multiplier != 1.0 || o.y_multiplier != 1.0) {
-        notes.push("plot X/Y multipliers were not written; Origin shows the source values with offsets only (the .opj.sheaf companion keeps the multipliers)".into());
+        notes.push("plot X/Y multipliers were not written; Origin shows the source values with offsets only (the .opj.argos companion keeps the multipliers)".into());
     }
     if layer.coords.polar().is_some_and(|p| p.radar) {
         notes.push(
@@ -1361,38 +1361,38 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     }
     if layer.y_axis.offset_pct != 0.0 {
         notes.push(
-            "the position of a Y axis away from the frame (3Ys/4Ys, Multiple Y Axes) was not written; the axis              reopens at the frame (the .opj.sheaf companion keeps the offset)"
+            "the position of a Y axis away from the frame (3Ys/4Ys, Multiple Y Axes) was not written; the axis              reopens at the frame (the .opj.argos companion keeps the offset)"
                 .into(),
         );
     }
     if layer.x_axis.offset_pct != 0.0 {
         notes.push(
-            "the position of an X axis away from the frame (Scatter Central) was not written; the axis reopens at the frame (the .opj.sheaf companion keeps the offset)"
+            "the position of an X axis away from the frame (Scatter Central) was not written; the axis reopens at the frame (the .opj.argos companion keeps the offset)"
                 .into(),
         );
     }
     for (name, axis) in [("X", &layer.x_axis), ("Y", &layer.y_axis)] {
         if axis.scale == ScaleKind::CustomFormula {
             notes.push(format!(
-                "the {name} Custom Formula scale was written as Linear (the .opj.sheaf companion keeps the formulas)"
+                "the {name} Custom Formula scale was written as Linear (the .opj.argos companion keeps the formulas)"
             ));
         }
         if !axis.opposite_style.is_default() {
-            notes.push(format!("the opposite {name} axis style was not written (the .opj.sheaf companion keeps it)"));
+            notes.push(format!("the opposite {name} axis style was not written (the .opj.argos companion keeps it)"));
         }
         if axis.opposite_offset_pct.is_some() {
             notes.push(format!(
-                "the paired {name} axis' tick labels, title and offset were not written (the .opj.sheaf companion keeps them)"
+                "the paired {name} axis' tick labels, title and offset were not written (the .opj.argos companion keeps them)"
             ));
         }
         if axis.arrow_begin || axis.arrow_end {
             notes.push(format!(
-                "the arrows at the ends of the {name} axis line were not written (the .opj.sheaf companion keeps them)"
+                "the arrows at the ends of the {name} axis line were not written (the .opj.argos companion keeps them)"
             ));
         }
         if axis.at_position.is_some() {
             notes.push(format!(
-                "the {name} axis' position at a value of the other axis (At Position =) was not written; the axis reopens at the frame (the .opj.sheaf companion keeps it)"
+                "the {name} axis' position at a value of the other axis (At Position =) was not written; the axis reopens at the frame (the .opj.argos companion keeps it)"
             ));
         }
     }
@@ -1439,7 +1439,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
     }
 }
 
-/// A waterfall as offsets: Sheaf draws member k moved right and up by k times the given percentages
+/// A waterfall as offsets: Argos draws member k moved right and up by k times the given percentages
 /// of the front frame, which spans the axes of the unmoved data. Origin has no such shift, so the
 /// same positions are written as per-curve offsets in axis units (graphing spec 13.6); the axis
 /// range written then covers the moved curves.
@@ -1472,8 +1472,8 @@ fn waterfall_places(
     places.copy_from_slice(&shifted);
 }
 
-fn sane_frame(f: sheaf_core::graph::Frame, notes: &mut Vec<String>) -> sheaf_core::graph::Frame {
-    use sheaf_core::graph::Frame;
+fn sane_frame(f: argos_core::graph::Frame, notes: &mut Vec<String>) -> argos_core::graph::Frame {
+    use argos_core::graph::Frame;
     let ok = [f.left, f.top, f.width, f.height].iter().all(|v| v.is_finite())
         && f.left >= 0.0
         && f.top >= 0.0
@@ -1494,11 +1494,11 @@ fn axis_scale(axis: &Axis, data: Option<(f64, f64)>, notes: &mut Vec<String>) ->
     let log = axis.scale == ScaleKind::Log10;
     let other = !matches!(axis.scale, ScaleKind::Linear | ScaleKind::Log10);
     let (dlo, dhi) = data.unwrap_or(if log { (1.0, 10.0) } else { (0.0, 1.0) });
-    let (alo, ahi, astep) = match sheaf_core::scales::auto_range(axis.scale, dlo, dhi, axis.rescale_margin_pct) {
+    let (alo, ahi, astep) = match argos_core::scales::auto_range(axis.scale, dlo, dhi, axis.rescale_margin_pct) {
         Some(r) if axis.scale.accepts(dlo) && axis.scale.accepts(dhi) => (r.from, r.to, r.inc),
         Some(_) => {
             let (a, b) = if axis.scale.is_percent() { (10.0, 90.0) } else { (1.0, 10.0) };
-            sheaf_core::scales::auto_range(axis.scale, a, b, axis.rescale_margin_pct)
+            argos_core::scales::auto_range(axis.scale, a, b, axis.rescale_margin_pct)
                 .map_or((a, b, 1.0), |r| (r.from, r.to, r.inc))
         }
         None => nice_range(dlo, dhi, log, axis.auto_range, axis.rescale_margin_pct),
@@ -1587,7 +1587,7 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
     if axis.opposite_ticks && !axis.show_opposite {
         notes.push("ticks on the opposite side without its axis line were not written".into());
     }
-    if axis.tick_font.bold || axis.tick_font.italic || axis.tick_font.family != sheaf_core::template::DEFAULT_FONT {
+    if axis.tick_font.bold || axis.tick_font.italic || axis.tick_font.family != argos_core::template::DEFAULT_FONT {
         notes.push("the font family, bold and italic of tick labels were not written".into());
     }
     if axis.major_grid.is_some() || axis.minor_grid.is_some() {

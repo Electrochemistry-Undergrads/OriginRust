@@ -2,9 +2,9 @@
 
 **Status:** done 2026-11-20 (Claude Windows "claude:3"), not measured (Origin unusable on this computer).
 Origin's `normalize` methods `ref` (scale each column so that its min, max, mean, median or sum equals
-the reference column's; OriginLab prints no formula, Sheaf uses `y * stat(ref) / stat(y)`) and `cell`
+the reference column's; OriginLab prints no formula, Argos uses `y * stat(ref) / stat(y)`) and `cell`
 (divide by one reference cell): `Tool::NormalizeRef` in core (`calc::NormalizeMethod::MatchStat`,
-`calc::ref_stat`), the Normalize window's two new methods, and `sheaf analyze normalize --method
+`calc::ref_stat`), the Normalize window's two new methods, and `argos analyze normalize --method
 ref|cell --ref COLUMN [--stat ...] [--row N]`.
 **Size:** M. **Source:** feature-parity "Normalize" (P0) gap.
 **Spec:** `docs/spec/analysis-tools.md` 4.

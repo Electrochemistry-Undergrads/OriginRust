@@ -19,7 +19,7 @@ order, depth and gap options.
   into roughly equal areas). Order: Categorical Order, Alphabetical, by Size, by a column (Squarified
   variants only by size). Depth 1..N or Infinite. Gap between rectangles. Optional separate Layout and
   Order per level (not the first). [W:origin-help/pd-layout-tab-treemap]
-- Not documented (Sheaf's choices, unmeasured): default layout (Squarified), default order, depth
+- Not documented (Argos's choices, unmeasured): default layout (Squarified), default order, depth
   (Infinite), gap size, colouring (one palette colour per top-level category, lighter shades for
   deeper levels), labels (leaf name and value inside when it fits, hidden otherwise), borders,
   non-positive/missing values (skipped).

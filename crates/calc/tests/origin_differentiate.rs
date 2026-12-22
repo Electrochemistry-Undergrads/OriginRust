@@ -4,7 +4,7 @@
 //! Inputs are the closed-form columns of the script. Tolerance: relative 1e-10 (the smoothing
 //! derivatives solve a small least-squares system, the plain ones agree to rounding).
 
-use sheaf_calc::{DiffOptions, differentiate};
+use argos_calc::{DiffOptions, differentiate};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

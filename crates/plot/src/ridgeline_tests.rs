@@ -4,10 +4,10 @@
 use super::*;
 use crate::data::Dim;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_calc::kde::density_at;
-use sheaf_core::graph::{PlotKind, RidgeBandwidth, RidgeDisplay, ScaleKind};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation};
+use argos_calc::kde::density_at;
+use argos_core::graph::{PlotKind, RidgeBandwidth, RidgeDisplay, ScaleKind};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation};
 
 fn ridges(cols: &[Vec<f64>]) -> (Project, WindowId, Vec<ColumnId>) {
     let mut p = Project::new();
@@ -25,7 +25,7 @@ fn ridges(cols: &[Vec<f64>]) -> (Project, WindowId, Vec<ColumnId>) {
     (p, g, ys)
 }
 
-fn set(p: &mut Project, g: WindowId, f: impl Fn(&mut sheaf_core::graph::RidgelineStyle)) {
+fn set(p: &mut Project, g: WindowId, f: impl Fn(&mut argos_core::graph::RidgelineStyle)) {
     for pl in &mut p.graph_mut(g).unwrap().layers[0].plots {
         f(&mut pl.ridge);
     }
@@ -67,7 +67,7 @@ fn the_bandwidth_rules_follow_origins_formulas() {
     // Quartiles by Origin's rule: 3 and 8, IQR 5; A = min(SD, IQR / 1.349) = SD.
     assert!(5.0 / 1.349 > sd);
     let n15 = 10f64.powf(-0.2);
-    let style = |b| sheaf_core::graph::RidgelineStyle { bandwidth: b, ..Default::default() };
+    let style = |b| argos_core::graph::RidgelineStyle { bandwidth: b, ..Default::default() };
     let h = |b| data_ridge(&v, &style(b)).bandwidth.unwrap();
     assert!((h(RidgeBandwidth::Scott) - 0.9 * sd * n15).abs() < 1e-12);
     assert!((h(RidgeBandwidth::Silverman) - 1.059 * sd * n15).abs() < 1e-12);
@@ -84,12 +84,12 @@ fn the_bandwidth_rules_follow_origins_formulas() {
     assert!((h_of(&w, RidgeBandwidth::Silverman) - 1.059 * a * n15).abs() < 1e-12);
 }
 
-fn data_ridge(v: &[f64], s: &sheaf_core::graph::RidgelineStyle) -> crate::ridgeline::RidgeData {
+fn data_ridge(v: &[f64], s: &argos_core::graph::RidgelineStyle) -> crate::ridgeline::RidgeData {
     crate::ridgeline::RidgeData::new(v, 1.0, "x".into(), s, &Default::default(), ScaleKind::Linear)
 }
 
 fn h_of(v: &[f64], b: RidgeBandwidth) -> f64 {
-    data_ridge(v, &sheaf_core::graph::RidgelineStyle { bandwidth: b, ..Default::default() }).bandwidth.unwrap()
+    data_ridge(v, &argos_core::graph::RidgelineStyle { bandwidth: b, ..Default::default() }).bandwidth.unwrap()
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn the_curve_is_the_shared_kde_on_200_points_three_bandwidths_past_the_data() {
     for (x, d) in r.grid.iter().zip(&r.density) {
         assert!((d - density_at(&col, h, *x)).abs() < 1e-15);
     }
-    let h2 = sheaf_calc::kde::bandwidth(&col, sheaf_calc::kde::Bandwidth::Scott).unwrap();
+    let h2 = argos_calc::kde::bandwidth(&col, argos_calc::kde::Bandwidth::Scott).unwrap();
     assert_eq!(h, h2);
 }
 
@@ -151,7 +151,7 @@ fn quantile_lines_rise_from_the_baseline_to_the_curve() {
     let a = areas(&items);
     let unit = a[0][0].1 - a[1][0].1; // page height of one baseline spacing (ridge 2 drawn first)
     let r1 = l.plots[0].ridge.as_ref().unwrap();
-    let q = sheaf_calc::stats::quantile_origin(&r1.values, 0.5);
+    let q = argos_calc::stats::quantile_origin(&r1.values, 0.5);
     let want = density_at(&r1.values, r1.bandwidth.unwrap(), q) * r1.scale * unit.abs();
     let lines: Vec<Vec<(f64, f64)>> = items
         .iter()
@@ -269,7 +269,7 @@ fn outlier_column() -> Vec<f64> {
 #[test]
 fn a_narrow_kernel_and_a_far_outlier_still_give_a_smooth_curve_with_the_true_peak() {
     let col = outlier_column();
-    let style = sheaf_core::graph::RidgelineStyle::default();
+    let style = argos_core::graph::RidgelineStyle::default();
     let r = data_ridge(&col, &style);
     let h = r.bandwidth.unwrap();
     assert!(h < 0.5 && 1000.0 / 199.0 > 10.0 * h, "the even grid would be far too coarse: {h}");
@@ -286,7 +286,7 @@ fn a_narrow_kernel_and_a_far_outlier_still_give_a_smooth_curve_with_the_true_pea
     let mut s = style.clone();
     s.quantile_lines = true;
     for q in 0..=100 {
-        let x = sheaf_calc::stats::quantile_origin(&col, q as f64 / 100.0);
+        let x = argos_calc::stats::quantile_origin(&col, q as f64 / 100.0);
         let drawn = r.density_at_x(&s, x);
         let i = r.grid.partition_point(|&g| g <= x).clamp(1, r.grid.len() - 1);
         let (x0, x1) = (r.grid[i - 1], r.grid[i]);

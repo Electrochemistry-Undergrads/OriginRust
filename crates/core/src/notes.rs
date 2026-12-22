@@ -1,10 +1,10 @@
 //! Cell notes: a plain-text note attached to one data cell of a worksheet (Origin 2022 "Add Notes
 //! to individual Worksheet Cells"). A note belongs to a column (by its stable id) and a data row
-//! index, so it stays on its value through sorting, row inserts and deletes; Sheaf's rules for
+//! index, so it stays on its value through sorting, row inserts and deletes; Argos's rules for
 //! those are its own choices and unmeasured, see docs/spec/gui-look.md "Cell notes (T36)".
 //!
 //! Notes are kept in a vector sorted by (column, row), so the saved form is deterministic and a
-//! lookup is a binary search. A note may sit on an empty cell (Sheaf's choice; it follows that
+//! lookup is a binary search. A note may sit on an empty cell (Argos's choice; it follows that
 //! row position like any other). Empty text is never stored.
 
 use crate::ids::ColumnId;

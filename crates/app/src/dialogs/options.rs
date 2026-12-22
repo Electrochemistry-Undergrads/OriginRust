@@ -1,10 +1,11 @@
-//! Tools > Options... (T134): the home of Sheaf's application settings, in tabs as Origin's Options
+//! Tools > Options... (T134): the home of Argos's application settings, in tabs as Origin's Options
 //! window (which has ten). Open/Close holds the autosave switch and interval (the same settings as
-//! Tools > Autosave...); File Locations lists the folders Sheaf keeps its files in. Built from Origin's
+//! Tools > Autosave...); File Locations lists the folders Argos keeps its files in. Built from Origin's
 //! documented behaviour, not measured; rules in `docs/spec/gui-look.md`, "Options".
 
+use crate::buttons::PushButton as _;
+use argos_io::recovery::{AutosaveSettings, MAX_MINUTES, MIN_MINUTES};
 use eframe::egui;
-use sheaf_io::recovery::{AutosaveSettings, MAX_MINUTES, MIN_MINUTES};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,10 +83,10 @@ impl OptionsDialog {
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = OptionsOutcome::Done(self.autosave.clamped());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = OptionsOutcome::Cancelled;
                     }
                 });

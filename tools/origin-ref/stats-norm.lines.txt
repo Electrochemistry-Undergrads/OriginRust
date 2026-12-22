@@ -6,11 +6,11 @@ wks.addcol(); col(D) = data(1, 40, 1); col(D) = 5 + 3*sin(1.7*col(D)) + 2*cos(0.
 wks.addcol(); col(E) = data(1, 5, 1); col(E) = col(E)^2;
 int rc = run.LoadOC(%WORK%stats-ref.c, 16);
 ?rc
-double r0 = sheaf_norm(0, 6);
-double r1 = sheaf_norm(1, 32);
-double r2 = sheaf_norm(2, 58);
-double r3 = sheaf_norm(3, 84);
-double r4 = sheaf_norm(4, 110);
+double r0 = argos_norm(0, 6);
+double r1 = argos_norm(1, 32);
+double r2 = argos_norm(2, 58);
+double r3 = argos_norm(3, 84);
+double r4 = argos_norm(4, 110);
 #[Book1]Sheet1
 double s, d, p;
 swtest irng:=col(A) stat:=s df:=d prob:=p;

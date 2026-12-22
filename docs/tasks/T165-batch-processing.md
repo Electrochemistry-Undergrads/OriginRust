@@ -14,4 +14,4 @@ analysis template on files and can collect a summary sheet.
 ## Left
 
 - Measure Origin's Batch Processing dialog; saved import filters; MCP access. (The summary sheet,
-  dataset identifier and deleting intermediate books: T233; the CLI `sheaf batch`: T235.)
+  dataset identifier and deleting intermediate books: T233; the CLI `argos batch`: T235.)

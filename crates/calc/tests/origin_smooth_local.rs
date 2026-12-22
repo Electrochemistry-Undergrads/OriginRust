@@ -5,7 +5,7 @@
 //! y = sin(x) + 0.3 cos(3x) + 0.02 x^2; row 20 missing in the copy used for the last columns), run with
 //! `run-labtalk-data.ps1`. Tolerance: relative 1e-10. What the runs showed is in `docs/spec/analysis-tools.md`, section 3.
 
-use sheaf_calc::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth_xy};
+use argos_calc::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth_xy};
 
 fn close(name: &str, got: f64, want: f64) {
     let ok = (got - want).abs() <= 1e-10 * want.abs().max(1.0);

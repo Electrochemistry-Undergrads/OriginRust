@@ -50,7 +50,7 @@ impl MergePanelLabel {
         font.size_pt *= factor;
         let width = self.width_pt * factor / w;
         // Origin leaves a gap of 2% of the layer size on each side of the label.
-        // A Sheaf text label starts at the left edge and vertical middle of the first line.
+        // An Argos text label starts at the left edge and vertical middle of the first line.
         let inner_y = 0.02 + 0.5 * font.size_pt / h;
         let (x, y) = match position {
             MergeLabelPosition::TopLeftOutside => (-0.02 - width, -inner_y),
@@ -70,7 +70,7 @@ pub enum MergeTextScale {
     Auto,
     /// Origin's "Fixed Factor": every merged layer's text is multiplied by this factor.
     Fixed(f64),
-    /// Keep every point size (a Sheaf choice; also what Origin's factor 1 gives).
+    /// Keep every point size (an Argos choice; also what Origin's factor 1 gives).
     Keep,
 }
 
@@ -127,7 +127,7 @@ pub struct MergeOptions {
     /// "Link Source Graphs": the layers of the second and later sources follow the first merged
     /// layer in position (Origin's "% of linked layer"); their scales stay their own.
     pub link: bool,
-    /// Sheaf's addition to `link`: the linked layers also share the first layer's X scale (one to
+    /// Argos's addition to `link`: the linked layers also share the first layer's X scale (one to
     /// one), so a vertical stack has one X axis. Implies `link`.
     pub share_x: bool,
     /// "Show Axes Frame": a panel that touches the panel below it (no vertical gap) shows no X tick

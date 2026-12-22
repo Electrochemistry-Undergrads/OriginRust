@@ -1,9 +1,9 @@
 # T363: Autocorrelation
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 34). HANDOFF C (Origin 2024b Pro Time Series
-Analysis app, "inspect autocorrelation"): Statistics > Autocorrelation... and `sheaf analyze acf` compute the ACF with
+Analysis app, "inspect autocorrelation"): Statistics > Autocorrelation... and `argos analyze acf` compute the ACF with
 Bartlett bounds, the PACF (Durbin-Levinson) with `+-z/sqrt n` bounds and the Ljung-Box Q and probability per lag,
-write one row per lag and draw the ACF and PACF graphs. Not in Origin 2016, so the layout is Sheaf's own.
+write one row per lag and draw the ACF and PACF graphs. Not in Origin 2016, so the layout is Argos's own.
 **Size:** S. **Spec:** statistics 34.
 
 ## Left

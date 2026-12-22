@@ -1,7 +1,7 @@
 # T107: Vector XYAM and Vector XYXY
 
 **Status:** both vector plot kinds landed 2026-11-16 (graphing.md 30). The archived Origin
-2016 captures show right-pointing legend arrows for both kinds. Sheaf now draws those
+2016 captures show right-pointing legend arrows for both kinds. Argos now draws those
 samples using the plot's arrow style. Plot Details > Vector now edits shaft color and width and
 head length, angle and Closed/Open style for both kinds. XYAM also has the position, multiplier
 and angle units. Origin's exact initial multiplier rule remains open. Formatting, strict
@@ -11,7 +11,7 @@ Desktop captures verified the default Vector tab and the Head and Open settings.
 The saved graph matched the expected edits and the worksheet data matched byte for byte.
 
 The Vector tab's worksheet column selectors added 2026-11-18 bind Angle and Magnitude
-for XYAM and X End and Y End for XYXY. Graphing 30 records the archived controls and Sheaf's
+for XYAM and X End and Y End for XYXY. Graphing 30 records the archived controls and Argos's
 worksheet scope. Formatting, strict workspace Clippy, Nextest (4,544 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 Desktop checks selected and saved both vector column pairs. The saved graph records
@@ -47,5 +47,5 @@ axis ranges.
 
 ## Done when
 
-Both items are enabled and draw as measured (fixtures), saved in `.sheaf`, fmt/clippy/tests pass,
+Both items are enabled and draw as measured (fixtures), saved in `.argos`, fmt/clippy/tests pass,
 inventory and spec updated.

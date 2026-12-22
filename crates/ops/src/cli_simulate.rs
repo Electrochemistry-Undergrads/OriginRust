@@ -2,7 +2,7 @@
 use crate::args::SimulateArgs;
 use crate::simulate::SimulateSpec;
 
-/// `sheaf simulate-surface` arguments as the shared specification.
+/// `argos simulate-surface` arguments as the shared specification.
 pub fn simulate_surface_spec(a: &crate::args::SimulateSurfaceArgs) -> crate::simulate_surface::SimulateSurfaceOps {
     crate::simulate_surface::SimulateSurfaceOps {
         function: a.function.clone(),

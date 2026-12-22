@@ -1,6 +1,6 @@
 //! Statistics > Design of Experiments: Two-Level Factorial Design and Factorial Effects as tools of
 //! `Project::analyze` (T380; the base of Origin 2027's two-level split-plot designs, not in Origin 2016, so the layout
-//! is Sheaf's own). The numerics are in `sheaf_calc::doe`; `docs/spec/statistics.md` section 45 says what is computed
+//! is Argos's own). The numerics are in `argos_calc::doe`; `docs/spec/statistics.md` section 45 says what is computed
 //! and written.
 
 use super::dist::{GraphPlot, Output, XyGraph};

@@ -2,15 +2,15 @@
 //!
 //! The inputs and the counts are in `fixtures/mpl_hexbin.rs`, made by `tools/hexbin-ref.py` with
 //! `Axes.hexbin(gridsize=(nx, ny), extent=data range, mincnt=1)`, which the script also checks against a
-//! numpy brute force over the same lattice. matplotlib's lattice is Sheaf's with `nx + 1` centres in an even
+//! numpy brute force over the same lattice. matplotlib's lattice is Argos's with `nx + 1` centres in an even
 //! row and a row spacing of `yrange / (2 ny)`, so the cases set Bins(nx + 1) along X and the frame aspect
 //! that derives exactly that row spacing.
 
 #[path = "fixtures/mpl_hexbin.rs"]
 mod fixtures;
 
+use argos_calc::hexbin::{HexAxisSetup, HexSetup, HexStep, hexbin};
 use fixtures::*;
-use sheaf_calc::hexbin::{HexAxisSetup, HexSetup, HexStep, hexbin};
 
 fn setup(c: &Case) -> HexSetup {
     HexSetup {

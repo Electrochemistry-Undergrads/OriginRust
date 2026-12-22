@@ -29,11 +29,11 @@ label, place or key. No new features.
 7. **Context menus:** legend menu lacks Bring to front / Push to back of data; page menu shows
    Full Screen without its Ctrl+Shift+J text; layer-icon menu lists plots as `1 name` where Origin
    shows `1 g1 [Book1]Sheet1! "Conc"(X), "Signal"(Y) [1*:10*]`, and lacks the hint line "Double click
-   to open Plot Setup". Keep Sheaf's extra Move to Left/Right Y Axis (needed for double-Y).
+   to open Plot Setup". Keep Argos's extra Move to Left/Right Y Axis (needed for double-Y).
 8. **Column header menu** reads "Statistics on Columns..." and adds Recalculate / Add New Columns;
    check against ui-command-map and fix the label.
-9. **Main title:** `name* - Sheaf`. Origin: `<App> - <path> *`, and `- [Window *]` when a child is
-   maximised. Keep "Sheaf" as the app name (clean room), copy the pattern.
+9. **Main title:** `name* - Argos`. Origin: `<App> - <path> *`, and `- [Window *]` when a child is
+   maximised. Keep "Argos" as the app name (clean room), copy the pattern.
 10. **Status bar reference** reads `[Book]Sheet!`; Origin `1: [Book]Sheet!col[r1:r2]`.
 
 ## Keep (deliberate, do not change)
@@ -66,11 +66,11 @@ Each item fixed or listed as "kept, because ..." here; a UI test per new key bin
    page menu shows Ctrl+Shift+J; layer-icon plots read `g1 [Book]Sheet! "X"(X), "Y"(Y) [1*:N*]` and the
    hint line "Double click to open Plot Setup" was added. Move to Left/Right Y Axis kept.
    Unverified against Origin: the "g1" group number (always 1 here) and whether the column names in
-   the plot line are long names or short names (Sheaf uses the long name when set).
+   the plot line are long names or short names (Argos uses the long name when set).
 8. Kept: the header menu reads "Statistics on Columns..." as the Statistics menu does; the spec's
    "Statistics on Column" comes from a decoded resource string, not a screenshot. Recalculate and Add New
    Columns stay (Origin's Column menu has them). Not measured in Origin.
-9. Done: title `Sheaf - <path or UNTITLED> *`, plus ` - [Window *]` while a child is maximised.
+9. Done: title `Argos - <path or UNTITLED> *`, plus ` - [Window *]` while a child is maximised.
 10. Done: status reference `1: [Book]Sheet!A:B[r1:r2]` (graph `1: [Graph]1!`). The meaning of the leading
     "1:" is assumed.
 
@@ -93,7 +93,7 @@ OK. Reset clears only the column, and Escape closes the flyout before the dialog
 and four UI regressions cover name lookup, duplicate picking, Reset, Escape and unchanged history.
 Origin's separate project-wide Column Browser was captured; the later follow-up below enables
 Select Columns for Go To.
-Sheet row capacity is still Sheaf's data length plus 30 spare rows, rather than a persisted Origin
+Sheet row capacity is still Argos's data length plus 30 spare rows, rather than a persisted Origin
 allocation. Six new UI regressions, a new unequal-column parser fixture and the expanded existing
 parser regression cover this follow-up.
 
@@ -109,10 +109,10 @@ limitations are recorded in gui-look section 5. `--show find` / `--show replace`
 
 Selected-range follow-up (2026-11-15): eleven successful Origin GUI cases establish the checked
 range option for blocks, whole columns and rows, its retention across restricted hits and its
-removal after an unchecked search collapses the range. Sheaf snapshots the opening scope for
+removal after an unchecked search collapses the range. Argos snapshots the opening scope for
 both data modes, forward/backward/wildcard searches and both replacement paths, including
 clearing numeric nonmatches. Four UI regressions and one matching fixture cover this addition.
-The visual difference (Sheaf selects each hit while retaining the saved scope; Origin retains
+The visual difference (Argos selects each hit while retaining the saved scope; Origin retains
 the rectangle) and the remaining gaps are recorded in gui-look section 5.
 
 Column Browser follow-up (2026-11-15): eight isolated Origin GUI probes establish scope labels,

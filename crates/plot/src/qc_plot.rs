@@ -5,7 +5,7 @@
 use crate::data::PlotData;
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 
 /// The width of a range bar in X units (one per subgroup; measured 0.8).
 const BAR_WIDTH: f64 = 0.8;

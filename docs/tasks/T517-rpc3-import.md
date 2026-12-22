@@ -8,7 +8,8 @@ tests write files to the documented layout.
 
 ## Left
 
-- Checking against real RPC III files; double and 32-bit integer data; writing RPC III; the DMD and Ivium connectors.
+- Checking against real RPC III files; double and 32-bit integer data; writing RPC III; the DMD connector (Ivium is
+  done, T741).
 
 ## Tests
 

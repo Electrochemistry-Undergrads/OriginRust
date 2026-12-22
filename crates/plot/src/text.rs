@@ -4,8 +4,8 @@
 use crate::fonts::TextMeasurer;
 use crate::markup::{self, Accent, Run, Segment};
 use crate::scene::{Anchor, Item, Stroke, TextItem, line_to, move_to, push_num};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 
 /// Ascent used for vertical placement, as a fraction of the font size.
 pub const ASCENT: f64 = 0.72;

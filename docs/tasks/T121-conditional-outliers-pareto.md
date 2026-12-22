@@ -22,7 +22,7 @@ colours the most or least frequent items of the range.
 ## Steps
 
 1. Core: `Rule::Outliers` and `Rule::Pareto` in `crates/core/src/condformat.rs` (new module), quartiles
-   by Origin's box-chart rule (`sheaf_calc::stats::quantile_origin`); tests.
+   by Origin's box-chart rule (`argos_calc::stats::quantile_origin`); tests.
 2. App: windows in `dialogs/cond_format.rs`, menu items enabled, UI tests.
 3. XLSX snapshot colours, spec subsections, inventory, index.
 

@@ -1,4 +1,4 @@
-//! Column > Flash Fill (T430; Origin 2026's Flash Fill and Smart Formula, Sheaf's own rules): the cells typed in a
+//! Column > Flash Fill (T430; Origin 2026's Flash Fill and Smart Formula, Argos's own rules): the cells typed in a
 //! column are examples of what it should hold; Flash Fill finds one rule that builds every example from the other
 //! cells of its row, and fills the column's other rows by it, either as values or as a column formula that follows
 //! its sources.
@@ -21,7 +21,7 @@
 
 use crate::ids::ColumnId;
 use crate::project::{Project, ProjectError};
-use sheaf_expr::{token, tokens};
+use argos_expr::{token, tokens};
 
 /// How a piece's text is cased.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

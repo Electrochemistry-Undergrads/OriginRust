@@ -1,9 +1,9 @@
 # T27: Print, Print Preview, Page Setup
 
-**Status:** Windows graph printing merged (2026-11-14): Page Setup model and window, Print, Print Preview, headless print check, graphing 19. Native macOS graph print panel merged (graphing 19.7). Workbook printing merged 2026-11-15 (graphing 19.8): the active sheet prints as a table through the same EMF/PDF path, pure tested page breaking, Print Preview with page navigation, headless 3-page check; Origin's workbook Print dialog was measured (ranges, Selection, Options...), its printed layout was not (unmeasured, Sheaf's own layout). Left: Origin's Print Preview window and worksheet Options..., column/row range and selection printing, CLI workbook printing. (Brief written 2026-11-14 from T18's "Print" row and parity row "Print, Print Preview,
+**Status:** Windows graph printing merged (2026-11-14): Page Setup model and window, Print, Print Preview, headless print check, graphing 19. Native macOS graph print panel merged (graphing 19.7). Workbook printing merged 2026-11-15 (graphing 19.8): the active sheet prints as a table through the same EMF/PDF path, pure tested page breaking, Print Preview with page navigation, headless 3-page check; Origin's workbook Print dialog was measured (ranges, Selection, Options...), its printed layout was not (unmeasured, Argos's own layout). Left: Origin's Print Preview window and worksheet Options..., column/row range and selection printing, CLI workbook printing. (Brief written 2026-11-14 from T18's "Print" row and parity row "Print, Print Preview,
 Page Setup", P1).
 CLI graph printing added on macOS without Origin (`cli-print`, 2026-11-14):
-`sheaf print PROJECT [--graph NAME] --output FILE.pdf` writes a vector PDF on the saved paper size,
+`argos print PROJECT [--graph NAME] --output FILE.pdf` writes a vector PDF on the saved paper size,
 with the graph scaled and centred by `PageSetup::place`; without `--output`, macOS/Linux submit
 that PDF through `lp` to the default or `--printer NAME` destination. Windows supports PDF output
 only. The native macOS graph print panel is added in `mac-print-panel` (2026-11-15), using
@@ -35,7 +35,7 @@ workbook prints its active sheet as a table. Both work without any file export s
 
 ## Where
 
-- Rendering exists: `sheaf_plot::render_emf` and `render_pdf` (`crates/plot/src/lib.rs`), and the
+- Rendering exists: `argos_plot::render_emf` and `render_pdf` (`crates/plot/src/lib.rs`), and the
   clipboard's EMF path `crates/app/src/winclip.rs` (`put_bitmap_and_emf`), which already talks to Win32.
 - Windows: a new `crates/app/src/winprint.rs` (cfg windows): `PrintDlgW`/`PrintDlgExW` for the printer
   and copies, `StartDocW`/`StartPage`, `PlayEnhMetaFile` of the page's EMF scaled into the printable
@@ -46,14 +46,14 @@ workbook prints its active sheet as a table. Both work without any file export s
   `objc2`, or `lpr` with `-o` options as a first step); Linux: `lp` with the PDF.
 - Preview: the existing page renderer in the graph window, with the paper outline, margins and the
   scaled page drawn on it (an egui window; no new renderer).
-- Page Setup: settings stored on the project (paper, orientation, margins), saved in `.sheaf` and the
-  `.opj.sheaf` companion; look for where the page tab settings live in `crates/core/src/graph.rs`.
+- Page Setup: settings stored on the project (paper, orientation, margins), saved in `.argos` and the
+  `.opj.argos` companion; look for where the page tab settings live in `crates/core/src/graph.rs`.
 - Menus: `crates/app/src/menus.rs` `file_menu` (`grey_keyed("&Print...", ctrl(Key::P))`,
   `grey("Print Pre&view")`, `grey("Page Setup...")`) and the View menu's `Print View`.
 - Workbooks: render the visible sheet as a table into the same EMF/PDF path (later step; may split into
   its own brief if large).
-- CLI: `sheaf print PROJECT [--graph NAME] [--printer NAME | --output FILE.pdf]` uses saved Page Setup
-  (graphing.md 19.6). `sheaf plot ... -o x.pdf` exports at graph-page size instead.
+- CLI: `argos print PROJECT [--graph NAME] [--printer NAME | --output FILE.pdf]` uses saved Page Setup
+  (graphing.md 19.6). `argos plot ... -o x.pdf` exports at graph-page size instead.
 
 ## Steps
 

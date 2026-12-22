@@ -6,7 +6,7 @@ list (NI TDM, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::tdms` reads National Instruments `.tdms` files (version 4712 and 4713, little or big endian, contiguous or
+`argos_io::tdms` reads National Instruments `.tdms` files (version 4712 and 4713, little or big endian, contiguous or
 interleaved raw data, segments that repeat or keep the object list) with Origin 2016's `impNITDM` layout: a sheet per
 group, a column per channel (name as long name, `unit_string` as units, `description` as comment, the first column
 X), the file's `name` property as the book's long name.

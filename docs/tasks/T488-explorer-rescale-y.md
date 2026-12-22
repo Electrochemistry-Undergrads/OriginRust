@@ -1,7 +1,7 @@
 # T488: Time Series Explorer Rescale Y
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "Time Series Explorer"). Left item of T416/T453 (claude:work's,
-unclaimed); Origin 2024b's Time Series Explorer, Sheaf's own design.
+unclaimed); Origin 2024b's Time Series Explorer, Argos's own design.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Time Series Explorer": a detail Y axis per interval remains.
 
 ## What it does

@@ -5,7 +5,7 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use sheaf_calc::{RocOptions, roc};
+use argos_calc::{RocOptions, roc};
 
 fn check(
     case: &str,

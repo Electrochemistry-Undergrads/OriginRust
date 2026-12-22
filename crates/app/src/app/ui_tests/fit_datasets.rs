@@ -1,10 +1,10 @@
 //! Analysis > Fitting > Compare Datasets... and Nonlinear Implicit Curve Fit...: the menu items are enabled, the
-//! windows run the tools of `sheaf-core` and each OK is one undo step (fitting.md 17 and 18).
+//! windows run the tools of `argos-core` and each OK is one undo step (fitting.md 17 and 18).
 
 use super::*;
 
 fn circle_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("circle.csv");

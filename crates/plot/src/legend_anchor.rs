@@ -3,7 +3,7 @@ use crate::Rect;
 use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::scene::Item;
-use sheaf_core::graph::LegendPosition;
+use argos_core::graph::LegendPosition;
 
 pub(crate) fn place(
     out: &mut Vec<Item>,

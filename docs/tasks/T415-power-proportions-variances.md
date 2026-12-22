@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 12.1). HANDOFF feature-parity row "Survival,
 power, ROC" ("no power tools for proportions or variances"): Statistics > Power and Sample Size gains One-Proportion
-Test, Two-Proportion Test, One-Sample Variance Test and Two-Sample Variance Test, and `sheaf analyze power --test
+Test, Two-Proportion Test, One-Sample Variance Test and Two-Sample Variance Test, and `argos analyze power --test
 one-proportion|two-proportions|one-variance|two-variances` gives powers for sample sizes or sample sizes for powers,
 for the tests of statistics 21. Not measured in Origin.
 **Size:** S. **Spec:** statistics 12.1.

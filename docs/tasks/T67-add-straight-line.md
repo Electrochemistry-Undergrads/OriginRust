@@ -42,7 +42,7 @@ project, drawn in every export, selectable and deletable.
 - App: the Graph menu item opens a dialog (`dialogs/straight_line.rs`), OK adds one in one undo step;
   a selected line can be deleted with Delete and opened by double click.
 - `.opj`: the writer leaves it out with a warning (ADR 0008); the companion keeps it.
-- CLI: `sheaf plot ... --vline X[,LABEL-LOCATION]` and `--hline Y` in the style of `--slope`.
+- CLI: `argos plot ... --vline X[,LABEL-LOCATION]` and `--hline Y` in the style of `--slope`.
 
 ## Steps
 

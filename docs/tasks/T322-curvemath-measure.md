@@ -4,7 +4,7 @@
 intersect" and "Polygon area" (P1, "not measured"; most was measured on 2026-11-13, analysis-curve-math 4).
 Measured again in Origin 2016 (`re-workspace/scratch/t322`, local): `intersect` adds "Intersection X1"
 (X) and "Intersection Y1" (Y) at the end of the input sheet, without comments, and a second run adds X2
-and Y2; `polyarea` writes no column, only a number. Sheaf's Intersect now writes its columns there for
+and Y2; `polyarea` writes no column, only a number. Argos's Intersect now writes its columns there for
 the default output, numbered on across runs. Fixed on the way: when a linked result is run again
 (Auto/Manual recalculation, Apply), a numbered label such as `Intersection X1`, `Normalized1` or
 `Interpolated Y1` keeps its number instead of taking the next one (`same_numbered_label` in

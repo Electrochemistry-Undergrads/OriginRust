@@ -5,9 +5,10 @@
 //! edit any clicked curve. A changed document revision cancels the draft.
 
 use super::graph_props::{color_button, dash_ui};
+use crate::buttons::PushButton as _;
+use argos_core::graph::{TrendKind, Trendline};
+use argos_core::{Color, Document, WindowId};
 use eframe::egui;
-use sheaf_core::graph::{TrendKind, Trendline};
-use sheaf_core::{Color, Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -49,7 +50,7 @@ pub struct TrendlineDialog {
     auto_color: bool,
     color: Color,
     width_pt: f64,
-    dash: sheaf_core::graph::Dash,
+    dash: argos_core::graph::Dash,
     label_offset_pt: (f64, f64),
 }
 
@@ -197,11 +198,11 @@ impl TrendlineDialog {
                     dash_ui(ui, "trendline_dash", &mut self.dash);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         self.apply(doc);
                         outcome = Outcome::Done;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });

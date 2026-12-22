@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", statistics 48). T515's "Left" (residual plots): Life Data
 Regression writes the standardized and Cox-Snell residuals of each case with its censoring flag ("Standardized and
-Cox-Snell residuals", `sheaf analyze lifereg --residuals`). Not measured in Origin.
+Cox-Snell residuals", `argos analyze lifereg --residuals`). Not measured in Origin.
 **Size:** S. **Spec:** statistics 48.
 
 ## Left

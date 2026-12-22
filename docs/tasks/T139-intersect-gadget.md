@@ -2,9 +2,9 @@
 
 **Status:** done 2026-11-18 (Claude Windows "t30-origin", graphing "Intersect gadget"); measured in part
 2026-12-07: Origin's settings dialog (ROI Box, Options, Output To), its default rectangle and output sheet name
-were read and Sheaf's rectangle ROI and label size follow them. Left: the crossing values, touching points,
+were read and Argos's rectangle ROI and label size follow them. Left: the crossing values, touching points,
 stacked plots and the result sheet's cells (Origin's COM server stopped starting during the run), the settings
-dialog and `[Intersect]Result` output in Sheaf.
+dialog and `[Intersect]Result` output in Argos.
 **Size:** S. **Source:** greyed inventory package B9 (Gadgets > Intersect...).
 **Spec:** `docs/spec/graphing.md` ("Intersect gadget").
 

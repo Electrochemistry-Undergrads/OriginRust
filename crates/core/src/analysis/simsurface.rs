@@ -1,12 +1,12 @@
 //! Simulate Surface (Analysis > Fitting > Simulate Surface): the XYZ data of one of the 22 surface fit functions
 //! on a grid, with optional noise, as X, Y and Z columns on a new sheet. The numbers come from
-//! `sheaf_fit::simsurface`, which uses the evaluator of the surface fits; what Origin does and what is Sheaf's own
+//! `argos_fit::simsurface`, which uses the evaluator of the surface fits; what Origin does and what is Argos's own
 //! choice (the random sequence, the sheet instead of a new workbook, no Recalculate) is in `docs/spec/fitting.md`,
 //! section 16.
 
 use super::dist::Output;
 use super::*;
-use sheaf_fit::simsurface as sim;
+use argos_fit::simsurface as sim;
 
 /// What [`Tool::SimulateSurface`] does. The tool reads no data: the request's `columns` only name the workbook
 /// that gets the new sheet.
@@ -49,7 +49,7 @@ impl Default for SimulateSurfaceSpec {
     }
 }
 
-fn option(e: sheaf_fit::FitError) -> AnalysisError {
+fn option(e: argos_fit::FitError) -> AnalysisError {
     AnalysisError::BadOption(e.to_string())
 }
 
@@ -61,12 +61,12 @@ pub(super) fn run(spec: &SimulateSurfaceSpec) -> Result<Output, AnalysisError> {
     let (gx, gy, mut gz) = sim::simulate_surface(&function, &params, &xs, &ys).map_err(option)?;
     sim::add_noise(&mut gz, spec.noise, spec.seed).map_err(option)?;
     let mut notes = vec![
-        format!("{}: z = {}", sample.origin_name, sheaf_fit::surface::formula(sample.library_name).unwrap_or("")),
-        format!("Parameters: {}", sheaf_fit::simulate::describe_params(&function, &params)),
+        format!("{}: z = {}", sample.origin_name, argos_fit::surface::formula(sample.library_name).unwrap_or("")),
+        format!("Parameters: {}", argos_fit::simulate::describe_params(&function, &params)),
         format!("{} by {} points", xs.len(), ys.len()),
     ];
     if spec.noise > 0.0 {
-        notes.push(format!("Noise {}% of the mean of Z (Sheaf's seeded generator, seed {})", spec.noise, spec.seed));
+        notes.push(format!("Noise {}% of the mean of Z (Argos's seeded generator, seed {})", spec.noise, spec.seed));
     }
     let column = |designation, long_name: &str, data: Vec<f64>| SheetColumn {
         designation,

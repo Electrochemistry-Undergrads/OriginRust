@@ -3,10 +3,10 @@
 use crate::read::ReadSettings;
 use crate::session::{is_project, load_project};
 use anyhow::{Result, anyhow};
+use argos_core::Project;
+use argos_core::project::Window;
+use argos_io::batch::{BatchLayout, BatchOptions};
 use serde::{Deserialize, Serialize};
-use sheaf_core::Project;
-use sheaf_core::project::Window;
-use sheaf_io::batch::{BatchLayout, BatchOptions};
 use std::path::PathBuf;
 
 /// Where each file goes.
@@ -102,7 +102,7 @@ pub fn import_files(project: &mut Project, req: &ImportRequest) -> Result<Import
             report.notes.push(format!("imported {count} workbook(s) from {}", arg.display()));
             continue;
         }
-        let found = sheaf_io::batch::expand_inputs(arg).map_err(|e| anyhow!(e))?;
+        let found = argos_io::batch::expand_inputs(arg).map_err(|e| anyhow!(e))?;
         if found.len() > 1 {
             report.notes.push(format!("{} matches {} files", arg.display(), found.len()));
         }
@@ -118,9 +118,9 @@ pub fn import_files(project: &mut Project, req: &ImportRequest) -> Result<Import
         book_name: req.book_name.clone().unwrap_or_default(),
         file_name_in_comments: req.file_name_comments,
         partial_except_first: req.partial_except_first,
-        pdf: sheaf_io::pdf_tables::PdfOptions { pages: req.read.pages.trim().to_string() },
+        pdf: argos_io::pdf_tables::PdfOptions { pages: req.read.pages.trim().to_string() },
     };
-    let result = sheaf_io::batch::import_batch_with_excel(project, &data_files, &opts, &req.read.excel_options());
+    let result = argos_io::batch::import_batch_with_excel(project, &data_files, &opts, &req.read.excel_options());
     let mut plotted = std::collections::HashSet::new();
     for item in &result.items {
         let name = project.workbook(item.book).map(|b| b.name.clone()).unwrap_or_default();

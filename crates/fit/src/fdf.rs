@@ -3,7 +3,7 @@
 //! [`parse_fdf`] reads the text of a file into an [`FdfFunction`]; [`FdfFunction::to_fit_function`]
 //! turns it into a [`FitFunction`] that [`crate::nlsf::fit`] can use. The formula section of a
 //! file is written in a C-like dialect. It is translated to the expression language of
-//! `sheaf-expr`: comments are dropped, temporaries (`double t = ...;`) are substituted,
+//! `argos-expr`: comments are dropped, temporaries (`double t = ...;`) are substituted,
 //! `if / else if / else` blocks that assign the dependent variable become conditional
 //! expressions, `log` becomes `ln` in a formula (Origin C) but `log10` in a derived parameter (LabTalk), and `PI` and `NANUM` are
 //! mapped to `pi` and `na()`. Functions whose body calls a native routine, uses a loop or leaves
@@ -12,7 +12,11 @@
 //! The starting-value code (`Parameters Initialization`) is Origin C and is not executed. Only
 //! the numeric `Initial Values` of a file are used.
 
-use sheaf_expr::Expr;
+mod edit;
+
+pub use edit::{FdfEdit, edit_fdf};
+
+use argos_expr::Expr;
 
 use crate::nlsf::{FitFunction, Model, ParamSpec};
 use crate::report::FitError;
@@ -758,9 +762,9 @@ Lower Bounds=--(X,Off),--(X,Off),0.0(X,ON)\r\nUpper Bounds=--,--,--\r\nInitial V
     }
 }
 
-/// Turns a formula of Sheaf's expression language into the C-like dialect of an `.FDF` file: `ln(` is
-/// written `log(` (Origin C's natural log) and `log(` (base 10 in Sheaf) is written `log10(`, so that
-/// [`parse_fdf`] reads the same function back.
+/// Turns a formula of Argos's expression language into the C-like dialect of an `.FDF` file: `ln(` is
+/// written `log(` (Origin C's natural log), `log(` (base 10 in Argos) `log10(` and `na()` `NANUM`, so that
+/// [`parse_fdf`] reads the same function back. Function names become small letters.
 fn to_fdf_formula(formula: &str) -> String {
     let chars: Vec<char> = formula.chars().collect();
     let mut out = String::new();
@@ -773,11 +777,22 @@ fn to_fdf_formula(formula: &str) -> String {
                 i += 1;
             }
             let id: String = chars[start..i].iter().collect();
-            let is_call = chars[i..].iter().find(|c| !c.is_whitespace()) == Some(&'(');
-            match (is_call, id.as_str()) {
-                (true, "ln") => out.push_str("log"),
-                (true, "log") => out.push_str("log10"),
-                _ => out.push_str(&id),
+            let rest: String = chars[i..].iter().collect();
+            if !rest.trim_start().starts_with('(') {
+                out.push_str(&id);
+                continue;
+            }
+            // Function names have no case here, but they have in Origin C.
+            let low = id.to_ascii_lowercase();
+            let empty_call = rest.trim_start()[1..].trim_start().strip_prefix(')');
+            match (low.as_str(), empty_call) {
+                ("ln", _) => out.push_str("log"),
+                ("log", _) => out.push_str("log10"),
+                ("na", Some(after)) => {
+                    out.push_str("NANUM");
+                    i = chars.len() - after.chars().count();
+                }
+                _ => out.push_str(&low),
             }
         } else {
             out.push(c);
@@ -870,5 +885,15 @@ mod write_tests {
         // ln and log keep their meaning through Origin C's log and log10.
         assert_eq!(f.formula.as_deref(), Some("y0 + A*exp(-x/t) + ln(x) - log10(x)"));
         assert!(f.to_fit_function().is_ok());
+    }
+
+    #[test]
+    fn function_names_in_capitals_and_missing_values_are_written_as_origin_reads_them() {
+        assert_eq!(to_fdf_formula("a*LOG(x) + Ln (x) + EXP(-x)"), "a*log10(x) + log (x) + exp(-x)");
+        assert_eq!(to_fdf_formula("x < 0 ? na( ) : LOG*x"), "x < 0 ? NANUM : LOG*x");
+        let text = write_fdf("T", "", &[("a".to_string(), 1.0)], "x < 0 ? NA() : a*LOG(x)");
+        let f = parse_fdf(&text).unwrap().to_fit_function().unwrap();
+        assert!(f.eval(&[3.0], -1.0).is_nan());
+        assert!((f.eval(&[3.0], 100.0) - 6.0).abs() < 1e-12);
     }
 }

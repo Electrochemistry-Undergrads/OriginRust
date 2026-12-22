@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_core::graph::{Frame, Page, PlotKind};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::graph::{Frame, Page, PlotKind};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 /// A Hexbin graph of the points, on a `w` x `h` inch page.
 fn hex(x: &[f64], y: &[f64], page: (f64, f64)) -> (Project, WindowId) {
@@ -31,7 +31,7 @@ fn numbers(d: &str) -> Vec<(f64, f64)> {
     n.as_chunks::<2>().0.iter().map(|c| (c[0], c[1])).collect()
 }
 
-fn hexagons(p: &Project, g: WindowId) -> Vec<(Vec<(f64, f64)>, sheaf_core::Color)> {
+fn hexagons(p: &Project, g: WindowId) -> Vec<(Vec<(f64, f64)>, argos_core::Color)> {
     layout::build_scene(p, g, &FixedMetrics).unwrap().layers[0]
         .plots
         .iter()
@@ -75,14 +75,14 @@ fn colours_follow_the_count_over_the_largest_count() {
     y.push(10.0);
     let (mut p, g) = hex(&x, &y, (4.0, 4.0));
     for pl in &mut p.graph_mut(g).unwrap().layers[0].plots {
-        pl.hexbin.x.by = sheaf_core::graph::HexbinBy::Bins(5);
+        pl.hexbin.x.by = argos_core::graph::HexbinBy::Bins(5);
     }
     let hs = hexagons(&p, g);
     assert_eq!(hs.len(), 2, "empty bins are not drawn");
     let colors: Vec<_> = hs.iter().map(|h| h.1).collect();
     assert!(colors.contains(&plots::map_color(1.0)), "the fullest bin is the top of the ramp");
     assert!(colors.contains(&plots::map_color(0.1)), "one of ten");
-    assert_eq!(plots::map_color(1.0), sheaf_core::Color::rgb(255, 0, 0));
+    assert_eq!(plots::map_color(1.0), argos_core::Color::rgb(255, 0, 0));
 }
 
 #[test]
@@ -168,7 +168,7 @@ impl Lcg {
 
 fn set_bins(p: &mut Project, g: WindowId, n: u32) {
     for pl in &mut p.graph_mut(g).unwrap().layers[0].plots {
-        pl.hexbin.x.by = sheaf_core::graph::HexbinBy::Bins(n);
+        pl.hexbin.x.by = argos_core::graph::HexbinBy::Bins(n);
     }
 }
 
@@ -220,7 +220,7 @@ fn on_a_log_axis_no_bin_is_dropped_and_the_hexagons_stay_in_the_domain() {
     x.extend([0.0, -3.0, -0.5]);
     let y: Vec<f64> = (0..x.len()).map(|i| ((i * 29) % 83) as f64).collect();
     let (mut p, g) = hex(&x, &y, (4.0, 4.0));
-    p.graph_mut(g).unwrap().layers[0].x_axis.scale = sheaf_core::graph::ScaleKind::Log10;
+    p.graph_mut(g).unwrap().layers[0].x_axis.scale = argos_core::graph::ScaleKind::Log10;
     set_bins(&mut p, g, 20);
     let drawn = assert_inside_clip(&p, g);
     let gr = p.graph(g).unwrap();
@@ -253,7 +253,7 @@ fn several_hexbin_plots_share_one_colour_scale() {
     let (mut p, g) = hex(&x, &y, (4.0, 4.0));
     set_bins(&mut p, g, 20);
     let mut second = p.graph(g).unwrap().layers[0].plots[0].clone();
-    second.hexbin.x.by = sheaf_core::graph::HexbinBy::Bins(3);
+    second.hexbin.x.by = argos_core::graph::HexbinBy::Bins(3);
     p.graph_mut(g).unwrap().layers[0].plots.push(second);
     let gr = p.graph(g).unwrap();
     let d = data::collect_graph(&p, gr);

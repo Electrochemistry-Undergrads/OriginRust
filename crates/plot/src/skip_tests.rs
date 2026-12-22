@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{LabelForm, Plot, PlotKind};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{LabelForm, Plot, PlotKind};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const HORIZONTAL: Color = Color::rgb(11, 22, 33);
 const VERTICAL: Color = Color::rgb(44, 55, 66);

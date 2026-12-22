@@ -6,8 +6,8 @@
 #[path = "fixtures/turnbull_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::lifedata::Obs;
-use sheaf_calc::turnbull::turnbull;
+use argos_calc::lifedata::Obs;
+use argos_calc::turnbull::turnbull;
 
 #[test]
 fn turnbull_matches_numpy_and_scipy() {

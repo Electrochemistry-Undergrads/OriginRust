@@ -1,6 +1,6 @@
 # T481: Large operators with limits in LaTeX graph text
 
-**Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "LaTeX math in graph text"). Rest of T436/T480; Sheaf's own layout
+**Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "LaTeX math in graph text"). Rest of T436/T480; Argos's own layout
 (Origin 2016 has no LaTeX).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Built-in equation rendering": limits remain.
 

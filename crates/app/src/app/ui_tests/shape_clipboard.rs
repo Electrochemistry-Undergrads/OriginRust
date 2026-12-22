@@ -1,9 +1,9 @@
 //! A drawn object's right-click Cut and Copy and the page's Paste at the clicked point (T125,
 //! graphing 17.8).
 use super::*;
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::shape::{Shape, ShapeKind};
 
-fn context(h: &mut Harness<'static, SheafApp>, point: (f64, f64), action: &str) {
+fn context(h: &mut Harness<'static, ArgosApp>, point: (f64, f64), action: &str) {
     let at = frame_point(h, point.0, point.1);
     right_click_at(h, at);
     assert!(entry_enabled(h, action), "{action} is live");
@@ -17,7 +17,7 @@ fn copy_then_paste_puts_a_same_size_copy_at_the_clicked_point_and_cut_removes_th
     let mut h = start(vec![data_file("shape-clip")]);
     let id = graph(&h).id;
     let mut rect = Shape::new(ShapeKind::Rectangle, (0.2, 0.3), (0.4, 0.5));
-    rect.fill = Some(sheaf_core::Color::rgba(220, 20, 20, 255));
+    rect.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
     h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes = vec![rect.clone()]);
     settle(&mut h);
     // Nothing copied yet: the page menu has no Paste.
@@ -61,9 +61,9 @@ fn a_text_label_is_cut_and_pasted_with_its_anchor_at_the_clicked_point() {
     h.state_mut().doc.apply("Labels", |p| {
         let l = &mut p.graph_mut(graph).unwrap().layers[0];
         let font = l.new_label_font();
-        l.labels.push(sheaf_core::graph::TextLabel::new("note", 0.3, 0.3, font));
+        l.labels.push(argos_core::graph::TextLabel::new("note", 0.3, 0.3, font));
     });
-    let texts = |h: &Harness<'static, SheafApp>| -> Vec<(String, f64, f64)> {
+    let texts = |h: &Harness<'static, ArgosApp>| -> Vec<(String, f64, f64)> {
         project(h).graph(graph).unwrap().layers[0].labels.iter().map(|l| (l.text.clone(), l.x, l.y)).collect()
     };
     let n = texts(&h).len();
@@ -89,7 +89,7 @@ fn an_axis_title_is_copied_as_a_text_label_and_cut_deletes_the_title() {
     let mut h = start(vec![data_file("title-clip")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let shown = sheaf_plot::axis_title(project(&h), graph, 0, true).unwrap();
+    let shown = argos_plot::axis_title(project(&h), graph, 0, true).unwrap();
     assert!(!shown.is_empty());
     h.state_mut().apply(Action::CopyTitle { graph, layer: 0, y: true, cut: true }, &ctx);
     settle(&mut h);
@@ -111,7 +111,7 @@ fn an_axis_title_is_copied_as_a_text_label_and_cut_deletes_the_title() {
 #[test]
 fn the_graph_edit_menu_and_ctrl_c_v_copy_and_paste_the_selected_object() {
     // T149: Edit > Cut, Copy, Paste and Clear on a graph, and Ctrl+C / Ctrl+V.
-    use sheaf_plot::scene::ObjectKind;
+    use argos_plot::scene::ObjectKind;
     crate::shape_clip::clear();
     let mut h = start(vec![data_file("graph-edit-clip")]);
     let id = graph(&h).id;
@@ -152,7 +152,7 @@ fn the_graph_edit_menu_and_ctrl_c_v_copy_and_paste_the_selected_object() {
 #[test]
 fn format_object_properties_opens_the_selected_objects_window() {
     // T150: Format > Object Properties... on a graph.
-    use sheaf_plot::scene::ObjectKind;
+    use argos_plot::scene::ObjectKind;
     let mut h = start(vec![data_file("object-props")]);
     let id = graph(&h).id;
     let rect = Shape::new(ShapeKind::Rectangle, (0.2, 0.3), (0.4, 0.5));
@@ -201,7 +201,7 @@ fn the_plot_menus_probability_and_qq_plot_open_their_windows() {
 #[test]
 fn the_3d_scatter_and_trajectory_items_make_xyz_graphs() {
     // T155: Plot > 3D Symbol/Bar/Vector > 3D Scatter and 3D Trajectory.
-    use sheaf_core::template::Template;
+    use argos_core::template::Template;
     let plot = menus::bar(menus::WindowKind::Workbook).iter().find(|m| m.name() == "Plot").unwrap();
     let mut found = Vec::new();
     menus::walk(&plot.entries, &mut |i| {
@@ -240,7 +240,7 @@ fn the_legend_is_copied_as_a_label_that_draws_its_symbols_and_cut_hides_it() {
     let mut h = start(vec![data_file("legend-clip")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let text = sheaf_plot::legend_text(project(&h), graph, 0).unwrap();
+    let text = argos_plot::legend_text(project(&h), graph, 0).unwrap();
     assert!(text.contains(r"\l(1)"), "{text}");
     h.state_mut().apply(Action::CopyLegend { graph, layer: 0, cut: true }, &ctx);
     settle(&mut h);
@@ -256,9 +256,9 @@ fn the_legend_is_copied_as_a_label_that_draws_its_symbols_and_cut_hides_it() {
     assert_eq!(pasted.text, text);
     assert_eq!(pasted.font, l.legend.font);
     // The pasted label draws the plot's line sample, as the legend did.
-    let scene = sheaf_plot::graph_scene(project(&h), graph).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), graph).unwrap();
     let k = l.labels.len() - 1;
     let obj = scene.layers[0].objects.iter().find(|o| o.kind == ObjectKind::Label(k)).expect("drawn");
     let items = &scene.layers[0].overlay[obj.items.clone()];
-    assert!(items.iter().any(|i| matches!(i, sheaf_plot::scene::Item::Path { fill: None, .. })), "a line sample");
+    assert!(items.iter().any(|i| matches!(i, argos_plot::scene::Item::Path { fill: None, .. })), "a line sample");
 }

@@ -1,6 +1,7 @@
 //! Axis settings that can be shared across the selected preview layers.
+use crate::buttons::{PushButton as _, push};
+use argos_core::graph::{Axis, AxisSide, Coords, Graph, OppositeAxisStyle, ScaleKind, ScaleLink, TickDirection};
 use eframe::egui;
-use sheaf_core::graph::{Axis, AxisSide, Coords, Graph, OppositeAxisStyle, ScaleKind, ScaleLink, TickDirection};
 
 const TICK_DIRECTIONS: [(TickDirection, &str); 4] = [
     (TickDirection::Both, "In & Out"),
@@ -62,7 +63,7 @@ impl AxesDraft {
         }
         let changes = std::array::from_fn(|i| self.draft[i].changes_from(&self.original[i]));
         let changed = changes != <[AxisSettings; 2]>::default();
-        ui.add_enabled(changed, egui::Button::new("Apply")).clicked().then_some(changes)
+        ui.add_enabled(changed, push(egui::Button::new("Apply"))).clicked().then_some(changes)
     }
 }
 
@@ -236,7 +237,7 @@ fn formula_control(ui: &mut egui::Ui, name: String, value: &mut Option<String>) 
         if ui.add(edit).labelled_by(label.id).changed() {
             *value = Some(formula);
         }
-        if value.is_none() && ui.small_button("Clear").clicked() {
+        if value.is_none() && ui.small_push_button("Clear").clicked() {
             *value = Some(String::new());
         }
     });

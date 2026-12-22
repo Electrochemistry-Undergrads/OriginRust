@@ -1,9 +1,9 @@
-# T235: `sheaf batch` (Batch Processing without a window)
+# T235: `argos batch` (Batch Processing without a window)
 
-**Status:** done 2026-11-20 (Claude Windows "claude:3"). `sheaf batch FILES... -t TEMPLATE` runs a saved
-workbook or analysis template (`.sheafbooktemplate`) on data files as File > Batch Processing... does
+**Status:** done 2026-11-20 (Claude Windows "claude:3"). `argos batch FILES... -t TEMPLATE` runs a saved
+workbook or analysis template (`.argosbooktemplate`) on data files as File > Batch Processing... does
 (T165), with the summary of T233 (`--summary SHEET`, `--identifier NAME`, `--delete-books`), and saves
-the project (`-o`, `.sheaf` or `.opj`, `--append`) and/or writes the summary as delimited text
+the project (`-o`, `.argos` or `.opj`, `--append`) and/or writes the summary as delimited text
 (`--summary-csv`). The run is `Project::batch_process`, which the window now uses too.
 **Size:** S. **Source:** T165 and T233 "Left" (CLI access).
 **Spec:** `docs/spec/workbook-model.md` 13p.

@@ -11,9 +11,9 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
-use sheaf_calc::trend::{self, TrendKind};
-use sheaf_core::Color;
-use sheaf_core::graph::{Font, Layer, LineStyle, Trendline};
+use argos_calc::trend::{self, TrendKind};
+use argos_core::Color;
+use argos_core::graph::{Font, Layer, LineStyle, Trendline};
 
 /// Number of places a fitted curve is evaluated at.
 const SAMPLES: usize = 200;

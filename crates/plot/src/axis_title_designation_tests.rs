@@ -1,7 +1,7 @@
 //! X/Y-designated plot references choose metadata independently of the title axis (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn designated_titles() -> (Project, WindowId) {
     let (mut p, g) =

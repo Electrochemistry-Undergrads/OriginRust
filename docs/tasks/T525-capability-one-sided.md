@@ -1,7 +1,7 @@
 # T525: One-sided lower confidence bounds of the capability indices
 
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 36). T523's "Left" (Origin 2027 Quality apps):
-Statistics > Process Capability... ("Lower bounds only") and `sheaf analyze capability --one-sided` give one-sided lower
+Statistics > Process Capability... ("Lower bounds only") and `argos analyze capability --one-sided` give one-sided lower
 confidence bounds of Pp, Ppk, Cp, Cpk and Cpm instead of two-sided intervals. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.
 

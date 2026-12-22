@@ -1,10 +1,10 @@
 //! Limits, ticks and labels of the scales other than linear and log10 (ln, log2, the reciprocals
 //! and the percent scales). The rules were measured in Origin (graphing spec section 3.4); the
-//! limits of an automatic axis come from `sheaf_core::scales::auto_range`.
+//! limits of an automatic axis come from `argos_core::scales::auto_range`.
 
 use crate::ticks::{ResolvedAxis, clean, decimal, linear_labels, linear_major, linear_minor, scientific};
-use sheaf_core::graph::{AutoRange, Axis, ScaleKind, TickFormat};
-use sheaf_core::scales::{self, ScaleRange};
+use argos_core::graph::{AutoRange, Axis, ScaleKind, TickFormat};
+use argos_core::scales::{self, ScaleRange};
 
 /// Resolves an axis of any scale but linear and log10.
 pub(crate) fn resolve_other(axis: &Axis, data: Option<(f64, f64)>) -> ResolvedAxis {
@@ -288,7 +288,7 @@ mod tests {
     fn a_probit_axis_ignores_its_increment_as_origin_does() {
         // Origin 2016: data 0.5..80 gives 0.135..84.13 % with inc 3, labelled 2..6 at every whole
         // probit; inc 1 and inc 2 draw the same axis.
-        let auto = sheaf_core::scales::auto_range(ScaleKind::Probit, 0.5, 80.0, 8.0).unwrap();
+        let auto = argos_core::scales::auto_range(ScaleKind::Probit, 0.5, 80.0, 8.0).unwrap();
         assert_eq!(auto.inc, 3.0);
         for step in [None, Some(1.0), Some(2.0), Some(3.0)] {
             let mut a = axis_of(ScaleKind::Probit);

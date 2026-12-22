@@ -1,7 +1,7 @@
 # T513: Exponential smoothing with an automatic model
 
 **Status:** done 2026-11-28 (Claude Windows "claude:gmail", statistics 42). T374/T427's "Left": Statistics >
-Exponential Smoothing Forecast... ("Choose the model by AIC") and `sheaf analyze forecast --model auto` fit every model
+Exponential Smoothing Forecast... ("Choose the model by AIC") and `argos analyze forecast --model auto` fit every model
 the series allows (simple, Holt, damped Holt, additive, damped additive and multiplicative Holt-Winters with the period)
 and keep the smallest AIC. Not measured in Origin.
 **Size:** S. **Spec:** statistics 42.

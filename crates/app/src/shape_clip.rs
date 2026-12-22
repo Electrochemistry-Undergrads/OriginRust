@@ -5,7 +5,7 @@
 //! A text label is pasted with its anchor (the top-left corner of a table) at the clicked point; its
 //! font keeps its size. The rest below is about drawn objects.
 //!
-//! Sheaf's rules (Origin 2016's Paste is documented as using the clicked location; the rest is not
+//! Argos's rules (Origin 2016's Paste is documented as using the clicked location; the rest is not
 //! measured):
 //!
 //! - The snapshot is the object with its size in page points, so a copy keeps its physical size in
@@ -16,8 +16,8 @@
 //!   clicked layer (layer 1 on the bare page), with the endpoints in the same order (an arrow keeps
 //!   its direction). The copy goes in front of the layer's other drawn objects.
 
-use sheaf_core::graph::{Graph, TextLabel};
-use sheaf_core::shape::Shape;
+use argos_core::graph::{Graph, TextLabel};
+use argos_core::shape::Shape;
 use std::cell::RefCell;
 
 /// A copied object.
@@ -121,7 +121,7 @@ pub fn placed(graph: &Graph, layer: usize, page: (f64, f64)) -> Option<Pasted> {
 /// A picture object (T216) for a PNG of `width_px` x `height_px` with its top left corner at the page
 /// point `page`: 96 pixels to the inch (0.75 point a pixel), made smaller, keeping its proportions,
 /// to fit two thirds of the page. `None` when the layer is not there.
-pub fn picture_at(graph: &Graph, layer: usize, page: (f64, f64), picture: sheaf_core::shape::Picture) -> Option<Shape> {
+pub fn picture_at(graph: &Graph, layer: usize, page: (f64, f64), picture: argos_core::shape::Picture) -> Option<Shape> {
     let (fx, fy, fw, fh) = frame_pt(graph, layer)?;
     let (mut w, mut h) = (f64::from(picture.width_px.max(1)) * 0.75, f64::from(picture.height_px.max(1)) * 0.75);
     let k = (graph.page.width_pt * 2.0 / 3.0 / w).min(graph.page.height_pt * 2.0 / 3.0 / h).min(1.0);
@@ -140,10 +140,10 @@ pub fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::graph::Frame;
-    use sheaf_core::ids::WindowId;
-    use sheaf_core::shape::ShapeKind;
-    use sheaf_core::template::Template;
+    use argos_core::graph::Frame;
+    use argos_core::ids::WindowId;
+    use argos_core::shape::ShapeKind;
+    use argos_core::template::Template;
 
     #[test]
     fn a_copy_keeps_its_size_in_points_and_its_direction_in_another_frame() {

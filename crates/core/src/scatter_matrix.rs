@@ -13,7 +13,7 @@
 //! Measured in Origin 2016 (T313, graphing 35) and copied for a square matrix: the usual landscape page, the grid
 //! 8 % from the left and 5 % from the top with cells 87 / n % in size; tick labels on every outer side except in the
 //! diagonal cells; the names as axis titles along the bottom and the left; blue squares of size 9; a tick step of a
-//! quarter of the range to two significant digits. Sheaf's own choices: the triangular layouts, the automatic axis
+//! quarter of the range to two significant digits. Argos's own choices: the triangular layouts, the automatic axis
 //! limits (Origin's rule was not found), inward ticks and a closed frame in every cell, tick labels and names
 //! shrinking with the number of variables.
 
@@ -76,7 +76,7 @@ impl MatrixDisplay {
     }
 }
 
-/// Origin's Show in Diagonal Cells (the two Sheaf has; Origin also offers a box chart and distribution curves).
+/// Origin's Show in Diagonal Cells (the two Argos has; Origin also offers a box chart and distribution curves).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MatrixDiagonal {

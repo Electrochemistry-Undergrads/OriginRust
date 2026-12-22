@@ -3,7 +3,7 @@
 **Status:** merged 2026-11-15: calc module with fixtures (`crates/calc/tests/origin_vartest.rs`), core sheets in Origin's report layout, four dialogs, menu, CLI (`analyze vartest | proptest`, `--pooled`), spec section 21 (statistics.md), parity row (partial). Leftovers done on branch `vartest2` (2026-11-15): the two-sample proportion test measured in 20 dialog runs (unpooled and pooled z, all tails, negative and nonzero test difference, small samples, all successes, Fisher's exact test as its own report section, the warning rule), the two-sample variance dialog with intervals and one-sided tails, the significant conclusion sentences of the variance tests, and the Power Analysis group of both proportion dialogs (actual and hypothetical power, implemented in calc, core, dialogs and CLI). Left: Raw and Indexed input forms of the proportion tests, power with a pooled test and unequal sizes beyond the measured runs, flat and missing-value cases in the variance dialogs, the plots of the variance dialogs. **Size:** M. **Branch:** `vartest`.
 **Model:** Sonnet (Haiku to run the suites).
 
-**Goal:** Origin's Statistics > Hypothesis Testing has eight entries; Sheaf has the three t-tests. Add
+**Goal:** Origin's Statistics > Hypothesis Testing has eight entries; Argos has the three t-tests. Add
 One-Sample Test for Variance, Two-Sample Test for Variance, One-Sample Test for Proportion and Two-Sample
 Test for Proportions, measured against Origin. Closes the feature-parity row "Variance and proportion
 tests" (`vartest`, P2). (Two-Sample t-Test on Rows is the eighth entry; separate.)
@@ -58,8 +58,8 @@ Open the dialogs through the menu (`tools/origin-ref/origin-dialog.ps1
 - app: `crates/app/src/menus.rs` "&Hypothesis Testing" submenu (four `item(...)` lines after the t-tests,
   Origin's order and labels from the menu); `crates/app/src/dialogs/analysis.rs` `AnalysisKind` (new
   variants, title, id string, description, tool building, options UI beside `AnalysisKind::TTest`).
-- CLI: `crates/cli/src/args.rs` and `crates/cli/src/analyze.rs` beside `ttest` (`sheaf analyze vartest`,
-  `sheaf analyze proptest`). Note that T25 is moving the CLI's command work into a shared `sheaf-ops`
+- CLI: `crates/cli/src/args.rs` and `crates/cli/src/analyze.rs` beside `ttest` (`argos analyze vartest`,
+  `argos analyze proptest`). Note that T25 is moving the CLI's command work into a shared `argos-ops`
   crate (branch `mcp-server`); start after it is merged, or put the work where it went.
 - spec: a new section of `docs/spec/statistics.md` with every measurement; `docs/spec/feature-parity.md`
   row "Variance and proportion tests".

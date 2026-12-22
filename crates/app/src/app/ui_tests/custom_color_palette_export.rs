@@ -1,11 +1,11 @@
 //! Export through the actual colour picker, checking file bytes and unchanged document/preferences.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
 const VALUES: [Color; 3] = [Color::rgb(17, 131, 213), Color::RED, Color::rgb(9, 45, 87)];
 const PAL: &[u8] = b"JASC-PAL\r\n0100\r\n3\r\n17 131 213\r\n255 0 0\r\n9 45 87\r\n";
 
-fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, SheafApp>, PathBuf) {
+fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, ArgosApp>, PathBuf) {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -20,7 +20,7 @@ fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, SheafApp>, PathBuf) 
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Graph1 - sample");
@@ -30,12 +30,12 @@ fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, SheafApp>, PathBuf) 
     (h, dir)
 }
 
-fn open_color(h: &mut Harness<'static, SheafApp>) {
+fn open_color(h: &mut Harness<'static, ArgosApp>) {
     click(h, "Format toolbar: Font Color");
     click(h, "Font Color: Custom RGB...");
 }
 
-fn path(h: &mut Harness<'static, SheafApp>, file: &Path) {
+fn path(h: &mut Harness<'static, ArgosApp>, file: &Path) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Graph font color: Export file").click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -60,7 +60,7 @@ fn exporting_preserves_colour_order_and_changes_only_the_chosen_palette_file() {
     let dirty = h.state().doc.dirty;
     let undo = h.state().doc.undo_label().map(str::to_owned);
     let id = graph(&h).id;
-    let svg = sheaf_plot::render_svg(&before, id).unwrap();
+    let svg = argos_plot::render_svg(&before, id).unwrap();
     let output = dir.join("generated-export.pal");
     std::fs::write(&output, b"previous file content").unwrap();
     open_color(&mut h);
@@ -78,7 +78,7 @@ fn exporting_preserves_colour_order_and_changes_only_the_chosen_palette_file() {
     assert_eq!(h.state().doc.revision(), revision);
     assert_eq!(h.state().doc.dirty, dirty);
     assert_eq!(h.state().doc.undo_label(), undo.as_deref());
-    assert_eq!(sheaf_plot::render_svg(project(&h), id).unwrap(), svg);
+    assert_eq!(argos_plot::render_svg(project(&h), id).unwrap(), svg);
     assert_eq!(std::fs::read(&settings).unwrap(), settings_bytes);
     assert_eq!(std::fs::metadata(&settings).unwrap().modified().unwrap(), settings_time);
     no_temporary_files(&dir);

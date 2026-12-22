@@ -165,7 +165,7 @@ pub struct DistFit {
     /// Approximate p-value of `A2`; only for the normal and the lognormal family (the formula of D'Agostino
     /// and Stephens for estimated mean and standard deviation; A2 is computed with the sample standard
     /// deviation, divisor `n - 1`, as Origin does, so it equals the p-value of the Normality Test), NaN for
-    /// the others (Origin shows table bounds there that Sheaf does not have).
+    /// the others (Origin shows table bounds there that Argos does not have).
     pub ad_p: f64,
 }
 
@@ -520,7 +520,7 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     };
     // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
     // (measured: it equals the plain D when that is the larger side, and is smaller when the distance is at the
-    // bottom of a step). Its p is a table value with the bounds `>0.15` and `<=0.01`; Sheaf has the Dallal and
+    // bottom of a step). Its p is a table value with the bounds `>0.15` and `<=0.01`; Argos has the Dallal and
     // Wilkinson approximation for the normal and lognormal only.
     let d_mod = x
         .iter()

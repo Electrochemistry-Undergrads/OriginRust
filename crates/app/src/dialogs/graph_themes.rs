@@ -1,9 +1,10 @@
 //! Graph themes (T102): an axis's Save Format as Theme... and Tools > Theme Organizer (F7), as Origin
 //! 2016's windows (measured; `docs/spec/graphing.md`, "Graph themes"). The files are
-//! `sheaf_io::graph_themes`.
+//! `argos_io::graph_themes`.
 
+use crate::buttons::{PushButton as _, push};
+use argos_io::graph_themes::ThemeEntry;
 use eframe::egui::{self, RichText};
-use sheaf_io::graph_themes::ThemeEntry;
 
 pub enum SaveThemeOutcome {
     Open,
@@ -49,11 +50,11 @@ impl SaveThemeDialog {
                     ui.label(RichText::new(e).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome =
                             SaveThemeOutcome::Save { name: self.name.clone(), description: self.description.clone() };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = SaveThemeOutcome::Closed;
                     }
                 });
@@ -115,13 +116,13 @@ impl ThemeOrganizer {
                 ui.horizontal(|ui| {
                     ui.label("Apply Theme to: Current Graph");
                     let can = self.graph && self.selected.is_some();
-                    if ui.add_enabled(can, egui::Button::new("Apply Now")).clicked() {
+                    if ui.add_enabled(can, push(egui::Button::new("Apply Now"))).clicked() {
                         outcome = OrganizerOutcome::Apply(self.selected.clone().unwrap_or_default());
                     }
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Delete")).clicked() {
+                    if ui.add_enabled(self.selected.is_some(), push(egui::Button::new("Delete"))).clicked() {
                         outcome = OrganizerOutcome::Delete(self.selected.clone().unwrap_or_default());
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = OrganizerOutcome::Closed;
                     }
                 });

@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-25 (Claude Windows "claude:work", `docs/spec/import-pdf.md`). File > Import > PDF Tables...
 reads the text of PDFs into workbooks, one sheet per page that has text, laid out as a table: lines by baseline,
-cells by gaps, columns as bands of overlapping cells, numbers where a column holds only numbers. Sheaf's own small PDF
+cells by gaps, columns as bands of overlapping cells, numbers where a column holds only numbers. Argos's own small PDF
 reader handles objects found by their headers (including object streams), Flate streams, the page tree and the text
 operators, with ToUnicode maps or simple encodings. Dropped and re-imported PDFs go the same way. No new crates
 (flate2 was in the lockfile through zip; tests write PDFs with pdf-writer).

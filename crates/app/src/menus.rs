@@ -6,8 +6,8 @@
 //! section A, and the pictures behind it). It is the single source: the bar that is drawn, the
 //! keyboard shortcuts and the tests all read these tables.
 //!
-//! An item either has a [`Cmd`], a command Sheaf has, or none. Items without a command are
-//! drawn greyed with the tooltip "Not available in Sheaf yet", so that a user who knows Origin
+//! An item either has a [`Cmd`], a command Argos has, or none. Items without a command are
+//! drawn greyed with the tooltip "Not available in Argos yet", so that a user who knows Origin
 //! sees where the command lives. A command that exists but cannot run right now (no column
 //! selected, wrong window type) is greyed too, with a tooltip that says what is missing.
 //!
@@ -27,23 +27,23 @@ use crate::gadget::GadgetOp;
 use crate::mru::{self, MruMenu};
 use crate::panels::PanelId;
 use crate::recent::{self, RecentKind};
+use argos_core::clipboard::CopyPart;
+use argos_core::data_range::RangeEnd;
+use argos_core::fill_pattern::QuickFill;
+use argos_core::format_clip::{AxisPart, GraphPart, LegendPart};
+use argos_core::graph::{LockPosition, PageGrid, PlotKind, Stack};
+use argos_core::sheetops::{MaskOp, MoveTo};
+use argos_core::template::Template;
+use argos_core::{ColumnId, Designation, WindowId};
 use eframe::egui::{
     self, Color32, Key, KeyboardShortcut, Modifiers, Stroke, TextStyle,
     text::{LayoutJob, TextFormat},
 };
-use sheaf_core::clipboard::CopyPart;
-use sheaf_core::data_range::RangeEnd;
-use sheaf_core::fill_pattern::QuickFill;
-use sheaf_core::format_clip::{AxisPart, GraphPart, LegendPart};
-use sheaf_core::graph::{LockPosition, PageGrid, PlotKind, Stack};
-use sheaf_core::sheetops::{MaskOp, MoveTo};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Designation, WindowId};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-/// Tooltip of an item that Sheaf does not have.
-pub const NOT_YET: &str = "Not available in Sheaf yet";
+/// Tooltip of an item that Argos does not have.
+pub const NOT_YET: &str = "Not available in Argos yet";
 const NEED_BOOK: &str = "Activate a workbook window first";
 const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
 pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
@@ -155,7 +155,7 @@ pub enum ProjectGraphsExport {
     MultiPagePdf,
 }
 
-/// A command of Sheaf that a menu item runs. It is turned into an [`Action`] with the state of
+/// A command of Argos that a menu item runs. It is turned into an [`Action`] with the state of
 /// the program by [`resolve`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
@@ -263,7 +263,7 @@ pub enum Cmd {
     LayoutAddText,
     /// Layout > Add Rectangle / Ellipse / Line / Arrow (T237 slices 11 and 12): the object and
     /// whether it has an arrowhead.
-    LayoutAddShape(sheaf_core::layout_page::LayoutShape, bool),
+    LayoutAddShape(argos_core::layout_page::LayoutShape, bool),
     /// Layout > Export Page as Image... (T237 slice 3).
     LayoutExport,
     /// Format > Layout Page... [F2] (T237 slices 4 and 6).
@@ -296,7 +296,7 @@ pub enum Cmd {
     },
     /// Plot > Contour/Heat Map > Color Fill, B/W Lines + Labels, Heat Map: of the active matrix, or of
     /// three selected worksheet columns X, Y and Z (T192).
-    PlotField(sheaf_core::template::FieldTemplate),
+    PlotField(argos_core::template::FieldTemplate),
     /// The graph Edit menu's Cut, Copy, Paste and Clear on the selected object (T149).
     GraphClipboard(GraphClip),
     /// A drawn object's right-click Cut and Copy, and the page's Paste at a page point (T125).
@@ -352,7 +352,7 @@ pub enum Cmd {
     /// Edit > Go to... (Ctrl+G, in a workbook; in a graph the same keys export).
     GoToCell,
     /// Statistics > Power and Sample Size > one of the tests.
-    Power(sheaf_core::analysis::PowerKind),
+    Power(argos_core::analysis::PowerKind),
     /// Statistics > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
@@ -388,7 +388,7 @@ pub enum Cmd {
     /// Graph > Next Dataset (true) / Previous Dataset (T450): step a browser or an explorer.
     BrowseStep(bool),
     /// View > View Windows (T100).
-    ViewWindows(sheaf_core::project::ViewWindows),
+    ViewWindows(argos_core::project::ViewWindows),
     /// An axis's Save Format as Theme... (T102).
     SaveAxisTheme {
         layer: usize,
@@ -438,7 +438,7 @@ pub enum Cmd {
     /// Edit > Paste Transpose and the data cell's Paste Transpose (T86).
     PasteTranspose,
     /// Edit > Set As Begin / Set As End and the data cell's items (T87).
-    SetRangeEnd(sheaf_core::data_range::RangeEnd),
+    SetRangeEnd(argos_core::data_range::RangeEnd),
     /// Edit > Reset to Full Range on a workbook (T87).
     ResetFullRange,
     /// Column > Hide/Unhide Columns > Hide Selected.
@@ -571,7 +571,7 @@ pub enum Cmd {
     Analyze(AnalysisKind),
     /// Mathematics > Linear, Spline or B-Spline Interpolation: the Interpolate window with that
     /// method chosen.
-    InterpolateWith(sheaf_core::analysis::InterpMethod),
+    InterpolateWith(argos_core::analysis::InterpMethod),
     /// Mathematics > Interpolate/Extrapolate Y from X: Interpolate at the X values of a column.
     InterpolateFromColumn,
     Fit(FitKind),
@@ -606,7 +606,7 @@ pub enum Cmd {
     /// A change made from a graph's right-click menus.
     GraphEdit(GraphOp),
     /// Graph > New Layer(Axes) or a Graph toolbar button: a layer of this kind next to the active layer.
-    AddLayer(sheaf_core::layers::NewLayerKind),
+    AddLayer(argos_core::layers::NewLayerKind),
     AddLayerDialog,
     /// Rescale to Show All on the active layer (Ctrl+R).
     Rescale,
@@ -615,7 +615,7 @@ pub enum Cmd {
     /// Graph > Offset Grouped Data in Layer: the active layer's stack mode. A Constant step or an
     /// Auto gap already stored on the layer is kept; a layer that is not in that mode starts from
     /// the value Plot Details' Stack tab offers.
-    SetStack(sheaf_core::graph::Stack),
+    SetStack(argos_core::graph::Stack),
     /// Graph > Legend > Reconstruct Legend on the active layer (Ctrl+L).
     ReconstructLegend,
     /// Graph > Legend > Update Legend on the active layer.
@@ -682,7 +682,7 @@ pub enum Cmd {
     /// The Tools-bar Scale Out tool.
     ScaleOut,
     /// View > Print View, Page View, Window View, Draft View.
-    SetViewMode(sheaf_core::project::ViewMode),
+    SetViewMode(argos_core::project::ViewMode),
     /// View > Show > Layer Icons.
     ToggleLayerIcons,
     ToggleActiveLayerIndicator,
@@ -695,7 +695,7 @@ pub enum Cmd {
     ToggleLayerFrame,
     ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
-    LockPosition(sheaf_core::graph::LockPosition),
+    LockPosition(argos_core::graph::LockPosition),
     /// The layer icon menu's Set Active Layer By Layer Icon Only (T183).
     ToggleActivateByIconOnly,
     /// The layer icon menu's Double click to open Plot Setup (T183).
@@ -726,7 +726,7 @@ pub enum Cmd {
         slope: usize,
     },
     /// A drawing tool of the Tools toolbar.
-    ShapeTool(sheaf_core::shape::ShapeKind),
+    ShapeTool(argos_core::shape::ShapeKind),
     /// Properties of a drawn object.
     EditShape {
         layer: usize,
@@ -775,14 +775,14 @@ pub enum Cmd {
     /// Edit > Copy Page: the graph as a picture on the clipboard.
     CopyPage,
     /// Copy Format of the whole graph (Edit menu, page menu): what the clipboard takes (T72).
-    CopyGraphFormat(sheaf_core::format_clip::GraphPart),
+    CopyGraphFormat(argos_core::format_clip::GraphPart),
     /// Edit > Copy Format: the graph format, or the format of the selected axis (T72).
-    EditCopyFormat(sheaf_core::format_clip::GraphPart),
+    EditCopyFormat(argos_core::format_clip::GraphPart),
     /// Copy Format of one axis.
     CopyAxisFormat {
         layer: usize,
         y: bool,
-        part: sheaf_core::format_clip::AxisPart,
+        part: argos_core::format_clip::AxisPart,
     },
     /// Paste Format of the page menu: every group the graph format holds, at once.
     PasteGraphFormat,
@@ -790,12 +790,12 @@ pub enum Cmd {
     PasteAxisFormat {
         layer: usize,
         y: bool,
-        part: sheaf_core::format_clip::AxisPart,
+        part: argos_core::format_clip::AxisPart,
     },
     /// The page's Paste Format To of an axis format onto several axes (T174).
     PasteAxesFormat {
-        targets: sheaf_core::format_clip::AxisTargets,
-        part: sheaf_core::format_clip::AxisPart,
+        targets: argos_core::format_clip::AxisTargets,
+        part: argos_core::format_clip::AxisPart,
     },
     CopyLegendStyles {
         layer: usize,
@@ -806,12 +806,12 @@ pub enum Cmd {
     /// A legend's Copy Format > Dimensions or All (T179).
     CopyLegendFormat {
         layer: usize,
-        part: sheaf_core::format_clip::LegendPart,
+        part: argos_core::format_clip::LegendPart,
     },
     /// A legend's Paste Format To > Dimensions or All (T179).
     PasteLegendFormat {
         layer: usize,
-        part: sheaf_core::format_clip::LegendPart,
+        part: argos_core::format_clip::LegendPart,
     },
     /// Edit > Paste Format...: the Apply Formats window.
     PasteFormatDialog,
@@ -851,7 +851,7 @@ pub enum Cmd {
     ToggleStatusBar,
     /// View > Formula Bar (T448).
     ToggleFormulaBar,
-    /// Tools > AI Assistants (MCP): a tick item for the endpoint of `sheaf-mcp --attach`.
+    /// Tools > AI Assistants (MCP): a tick item for the endpoint of `argos-mcp --attach`.
     ToggleAiLink,
     /// File > Close: close (hide) the active window, as its title bar's close button does.
     CloseWindow,
@@ -907,7 +907,7 @@ pub struct Item {
     /// The text with `&` before the Alt letter (`&&` is a literal ampersand).
     pub label: String,
     pub keys: Option<KeyboardShortcut>,
-    /// `None`: Sheaf does not have the command.
+    /// `None`: Argos does not have the command.
     pub cmd: Option<Cmd>,
 }
 
@@ -957,7 +957,7 @@ pub struct MenuContext<'a> {
     pub folders: Vec<(Vec<usize>, String)>,
     pub folder: Vec<usize>,
     /// View > View Windows: the project's choice, ticked in the menu.
-    pub view_windows: sheaf_core::project::ViewWindows,
+    pub view_windows: argos_core::project::ViewWindows,
     /// A top-level menu to hold open (`--show menu:Plot`, for pictures of the menus); `File>Recent
     /// Projects` holds that submenu of File open too.
     pub open: Option<&'a str>,
@@ -969,7 +969,7 @@ pub struct MenuContext<'a> {
     pub recent_graphs: &'a [PathBuf],
     /// The Most Recently Used command keys per menu (list name to keys) and the recent exports.
     pub recent_commands: &'a std::collections::BTreeMap<String, Vec<String>>,
-    pub recent_exports: &'a [sheaf_io::recent::ExportEntry],
+    pub recent_exports: &'a [argos_io::recent::ExportEntry],
     /// The saved user graph templates (Plot > User Templates), and whether there is a template
     /// folder at all (File > Save Template As and Manage are greyed without one).
     pub user_templates: &'a [String],
@@ -989,7 +989,7 @@ pub struct MenuContext<'a> {
     /// visible plot of numbers. `None` when the graph has no such plot.
     pub curve: Option<(WindowId, ColumnId)>,
     /// On a graph: the kind of the selected object (the Edit menu's Cut, Copy and Clear act on it).
-    pub graph_pick: Option<sheaf_plot::scene::ObjectKind>,
+    pub graph_pick: Option<argos_plot::scene::ObjectKind>,
     /// A drawn object or a text label is on the graph clipboard (the Edit menu's Paste, T149).
     pub graph_paste: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
@@ -998,7 +998,7 @@ pub struct MenuContext<'a> {
     pub layer_curves: Vec<ColumnId>,
     /// The stack mode of the active layer of the active graph (the tick of Graph > Offset Grouped
     /// Data in Layer); `None` without a graph.
-    pub stack: Option<sheaf_core::graph::Stack>,
+    pub stack: Option<argos_core::graph::Stack>,
     /// True when the active layer has a plot that Cumulative stacking applies to (line, scatter, line + symbol).
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
@@ -1014,7 +1014,7 @@ pub struct MenuContext<'a> {
     /// A selected object is in a group (T162).
     pub can_ungroup: bool,
     /// The view mode of the active graph (the tick of View > Print View, Page View, Window View, Draft View).
-    pub view_mode: sheaf_core::project::ViewMode,
+    pub view_mode: argos_core::project::ViewMode,
     /// The active graph shows its layer icons (the tick of View > Show > Layer Icons).
     pub layer_icons: bool,
     /// Whether View > Show > Active Layer Indicator is checked for this graph.
@@ -1029,7 +1029,7 @@ pub struct MenuContext<'a> {
     pub show_frame: Option<bool>,
     pub show_data_info: bool,
     /// The active graph's Lock Position (the tick of Data > Lock Position, T186).
-    pub lock_position: sheaf_core::graph::LockPosition,
+    pub lock_position: argos_core::graph::LockPosition,
     /// The active sheet shows Page Break Preview Lines (the tick of the View menu's item, T185).
     pub page_breaks: bool,
     /// The active graph's page switches of the layer icon menu (T183), for their ticks.
@@ -1123,10 +1123,10 @@ fn base(kind: WindowKind) -> Vec<Menu> {
                     item("Add &Graph...", Cmd::LayoutAddGraph),
                     item("Add &Worksheet...", Cmd::LayoutAddSheet),
                     item("Add &Text...", Cmd::LayoutAddText),
-                    item("Add &Rectangle", Cmd::LayoutAddShape(sheaf_core::layout_page::LayoutShape::Rectangle, false)),
-                    item("Add &Ellipse", Cmd::LayoutAddShape(sheaf_core::layout_page::LayoutShape::Ellipse, false)),
-                    item("Add &Line", Cmd::LayoutAddShape(sheaf_core::layout_page::LayoutShape::HLine, false)),
-                    item("Add &Arrow", Cmd::LayoutAddShape(sheaf_core::layout_page::LayoutShape::HLine, true)),
+                    item("Add &Rectangle", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::Rectangle, false)),
+                    item("Add &Ellipse", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::Ellipse, false)),
+                    item("Add &Line", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::HLine, false)),
+                    item("Add &Arrow", Cmd::LayoutAddShape(argos_core::layout_page::LayoutShape::HLine, true)),
                     sep(),
                     item("&Export Page as Image...", Cmd::LayoutExport),
                 ],
@@ -1182,7 +1182,7 @@ fn base(kind: WindowKind) -> Vec<Menu> {
 /// The heat map and contour items of Plot > Contour/Heat Map: from the active matrix window, or
 /// from three selected worksheet columns X, Y and Z (T192).
 fn field_plot_items() -> Vec<Entry> {
-    use sheaf_core::template::FieldTemplate;
+    use argos_core::template::FieldTemplate;
     vec![
         item("Color Fill", Cmd::PlotField(FieldTemplate::ContourFill)),
         item("B/W Lines + Labels", Cmd::PlotField(FieldTemplate::ContourLines)),
@@ -1285,7 +1285,7 @@ fn plain_key(key: Key) -> KeyboardShortcut {
 pub static NO_COMMANDS: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
 
 /// The Most Recently Used item at the end of the Plot, Worksheet, Analysis and Statistics menus
-/// (a submenu in Origin's Plot menu; Sheaf uses one in all four, Sheaf's choice).
+/// (a submenu in Origin's Plot menu; Argos uses one in all four, Argos's choice).
 fn mru_submenu(label: &str, menu: MruMenu) -> Entry {
     sub(label, vec![Entry::Mru(menu)])
 }
@@ -1436,7 +1436,7 @@ fn file_menu(kind: WindowKind) -> Vec<Entry> {
 fn edit_menu(kind: WindowKind) -> Vec<Entry> {
     let mut v = vec![
         keyed("&Undo", ctrl(Key::Z), Cmd::Undo),
-        // Origin has no Redo; Sheaf keeps its own, with its own key.
+        // Origin has no Redo; Argos keeps its own, with its own key.
         keyed("&Redo", ctrl_shift(Key::Z), Cmd::Redo),
         item("Und&o AI Changes", Cmd::UndoAiChanges),
         sep(),
@@ -1450,7 +1450,7 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
                 keyed("Copy full precision", ctrl_alt(Key::C), Cmd::Copy(CopyKind::FullPrecision)),
                 keyed("Copy including label rows", ctrl_shift(Key::C), Cmd::Copy(CopyKind::WithLabels)),
                 keyed("Copy formula", ctrl(Key::J), Cmd::Copy(CopyKind::Part(CopyPart::Formula))),
-                // Origin lists Ctrl+Shift+J here too; Sheaf keeps that key for View > Full Screen.
+                // Origin lists Ctrl+Shift+J here too; Argos keeps that key for View > Full Screen.
                 item("Copy label rows", Cmd::Copy(CopyKind::Part(CopyPart::LabelRows))),
                 keyed(
                     "Copy formula and label rows",
@@ -1528,7 +1528,7 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
     }
     v.push(sub(
         "View Windows",
-        sheaf_core::project::ViewWindows::ALL.iter().map(|m| item(m.name(), Cmd::ViewWindows(*m))).collect(),
+        argos_core::project::ViewWindows::ALL.iter().map(|m| item(m.name(), Cmd::ViewWindows(*m))).collect(),
     ));
     v.push(sep());
     v.push(keyed("Results Log", alt(Key::Num2), Cmd::Panel(PanelId::Results)));
@@ -1542,12 +1542,12 @@ fn view_menu(kind: WindowKind) -> Vec<Entry> {
             v.push(grey("Actively Update Plots"));
             v.push(item(
                 "Page Break Preview Lines",
-                Cmd::Sheet(SheetOp::ToggleView(sheaf_core::sheet_view::ViewSwitch::PageBreaks)),
+                Cmd::Sheet(SheetOp::ToggleView(argos_core::sheet_view::ViewSwitch::PageBreaks)),
             ));
         }
         WindowKind::Graph => {
             v.push(sep());
-            use sheaf_core::project::ViewMode as VM;
+            use argos_core::project::ViewMode as VM;
             v.push(keyed("Print View", ctrl(Key::Num2), Cmd::SetViewMode(VM::Print)));
             v.push(keyed("Page View", ctrl(Key::Num1), Cmd::SetViewMode(VM::Page)));
             v.push(item("Window View", Cmd::SetViewMode(VM::Window)));
@@ -1847,7 +1847,7 @@ fn plot_menu() -> Vec<Entry> {
         ),
         sep(),
         item("System Templates...", Cmd::SystemTemplates),
-        // Sheaf's own graph style is the one template that has no Origin counterpart.
+        // Argos's own graph style is the one template that has no Origin counterpart.
         sub(
             "&User Templates",
             vec![
@@ -1921,7 +1921,7 @@ fn mask_menu() -> Entry {
         item("Swap", Cmd::Mask(MaskOp::Swap)),
         item("Change Color", Cmd::MaskColor),
         item("Disable Masking", Cmd::ToggleMasking),
-        // Origin has this switch on its Mask toolbar (`@MP`); Sheaf puts it here.
+        // Origin has this switch on its Mask toolbar (`@MP`); Argos puts it here.
         item("Hide Masked Points", Cmd::ToggleHideMasked),
     ];
     sub("Mask", entries)
@@ -2022,7 +2022,7 @@ fn worksheet_menu() -> Vec<Entry> {
         ),
         sep(),
         grey("Worksheet Script..."),
-        // Sheaf's "keep only the rows matching a condition" is Origin's worksheet query.
+        // Argos's "keep only the rows matching a condition" is Origin's worksheet query.
         item("Worksheet &Query...", Cmd::FilterRows),
         mru_submenu("Most Recently Used Items", MruMenu::Worksheet),
     ]
@@ -2038,20 +2038,20 @@ fn analysis_menu() -> Vec<Entry> {
                 sep(),
                 item("Differentiate...", Cmd::Analyze(AnalysisKind::Differentiate)),
                 item("Integrate...", Cmd::Analyze(AnalysisKind::Integrate)),
-                // Sheaf's own: integrate several ranges in one go.
+                // Argos's own: integrate several ranges in one go.
                 item("Integrate Ranges...", Cmd::Analyze(AnalysisKind::IntegrateRanges)),
-                // Sheaf's own (T296): the charge of each sweep of a cyclic voltammogram.
+                // Argos's own (T296): the charge of each sweep of a cyclic voltammogram.
                 item("CV Charge...", Cmd::Analyze(AnalysisKind::CvCharge)),
                 sep(),
                 item("Interpolate/Extrapolate...", Cmd::Analyze(AnalysisKind::Interpolate)),
                 item("Interpolate/Extrapolate Y from X...", Cmd::InterpolateFromColumn),
                 item("Trace Interpolation...", Cmd::Analyze(AnalysisKind::TraceInterp)),
-                item("Linear Interpolation...", Cmd::InterpolateWith(sheaf_core::analysis::InterpMethod::Linear)),
-                item("Spline Interpolation...", Cmd::InterpolateWith(sheaf_core::analysis::InterpMethod::CubicSpline)),
-                item("B-Spline Interpolation...", Cmd::InterpolateWith(sheaf_core::analysis::InterpMethod::BSpline)),
+                item("Linear Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::Linear)),
+                item("Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::CubicSpline)),
+                item("B-Spline Interpolation...", Cmd::InterpolateWith(argos_core::analysis::InterpMethod::BSpline)),
                 sep(),
                 item("Intersect...", Cmd::Analyze(AnalysisKind::Intersect)),
-                // Sheaf's own: Origin has the levelcrossing X-Function but no menu item for it.
+                // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
                 item("Average Multiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
@@ -2070,7 +2070,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Reduce Duplicate X Data...", Cmd::Analyze(AnalysisKind::ReduceDup)),
                 item("Reduce to Evenly Spaced X...", Cmd::Analyze(AnalysisKind::ReduceX)),
                 item("Curve Translate X...", Cmd::Analyze(AnalysisKind::TranslateX)),
-                // Sheaf's own: the same window along Y.
+                // Argos's own: the same window along Y.
                 item("Curve Translate Y...", Cmd::Analyze(AnalysisKind::TranslateY)),
             ],
         ),
@@ -2244,14 +2244,14 @@ fn statistics_menu() -> Vec<Entry> {
         sub(
             "&Power and Sample Size",
             vec![
-                item("One-Sample t-Test...", Cmd::Power(sheaf_core::analysis::PowerKind::OneSampleT)),
-                item("Two-Sample t-Test...", Cmd::Power(sheaf_core::analysis::PowerKind::TwoSampleT)),
-                item("Paired Sample t-Test...", Cmd::Power(sheaf_core::analysis::PowerKind::PairedT)),
-                item("One-Way ANOVA...", Cmd::Power(sheaf_core::analysis::PowerKind::Anova)),
-                item("One-Proportion Test...", Cmd::Power(sheaf_core::analysis::PowerKind::OneProportion)),
-                item("Two-Proportion Test...", Cmd::Power(sheaf_core::analysis::PowerKind::TwoProportions)),
-                item("One-Sample Variance Test...", Cmd::Power(sheaf_core::analysis::PowerKind::OneVariance)),
-                item("Two-Sample Variance Test...", Cmd::Power(sheaf_core::analysis::PowerKind::TwoVariances)),
+                item("One-Sample t-Test...", Cmd::Power(argos_core::analysis::PowerKind::OneSampleT)),
+                item("Two-Sample t-Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoSampleT)),
+                item("Paired Sample t-Test...", Cmd::Power(argos_core::analysis::PowerKind::PairedT)),
+                item("One-Way ANOVA...", Cmd::Power(argos_core::analysis::PowerKind::Anova)),
+                item("One-Proportion Test...", Cmd::Power(argos_core::analysis::PowerKind::OneProportion)),
+                item("Two-Proportion Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoProportions)),
+                item("One-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::OneVariance)),
+                item("Two-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoVariances)),
             ],
         ),
         sep(),
@@ -2331,7 +2331,7 @@ fn image_menu() -> Vec<Entry> {
 
 fn graph_menu() -> Vec<Entry> {
     vec![
-        // Layer Contents is Origin's own window; Plot Setup opens Sheaf's Plots tab (add and remove plots).
+        // Layer Contents is Origin's own window; Plot Setup opens Argos's Plots tab (add and remove plots).
         keyed("Layer Contents...", plain_key(Key::F12), Cmd::LayerContents(None)),
         item("Plot Setup...", Cmd::PlotSetup(None)),
         // Origin opens Layer Contents with the plot type chosen (T63 group J).
@@ -2362,7 +2362,7 @@ fn graph_menu() -> Vec<Entry> {
         sub(
             "&Legend",
             vec![
-                // Origin opens the legend's settings by double click; Sheaf also offers them here.
+                // Origin opens the legend's settings by double click; Argos also offers them here.
                 item("Edit Legend Text...", Cmd::EditLegendText { layer: None }),
                 item("Legend Properties...", Cmd::GraphProps(PropsTab::Legend)),
                 keyed("Reconstruct Legend", ctrl(Key::L), Cmd::ReconstructLegend),
@@ -2399,7 +2399,7 @@ fn data_menu() -> Vec<Entry> {
         keyed("Clear Data Markers", ctrl_alt(Key::N), Cmd::DataMarkers(MarkerOp::Clear)),
         sep(),
         {
-            use sheaf_core::data_markers::{MarkerShow, MarkerSize};
+            use argos_core::data_markers::{MarkerShow, MarkerSize};
             let show = |label, s| item(label, Cmd::DataMarkers(MarkerOp::Show(s)));
             let size = |label, s| item(label, Cmd::DataMarkers(MarkerOp::Size(s)));
             sub(
@@ -2585,7 +2585,7 @@ pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
         .iter()
         .enumerate()
         .map(|(i, name)| {
-            if sheaf_fit::library::get(name).is_none() {
+            if argos_fit::library::get(name).is_none() {
                 return grey(name);
             }
             let label = if *name == current { format!("\u{2713} {name}") } else { (*name).to_string() };
@@ -2617,7 +2617,7 @@ pub fn sigmoid_gadget_menu(current: &str) -> Vec<Entry> {
 
 fn tools_menu() -> Vec<Entry> {
     vec![
-        // Origin shows Ctrl+U here; Sheaf leaves it to Underline in worksheets and text (gui-look "Options").
+        // Origin shows Ctrl+U here; Argos leaves it to Underline in worksheets and text (gui-look "Options").
         item("&Options...", Cmd::Options),
         item("&Autosave...", Cmd::Autosave),
         item("AI Assistants (&MCP)", Cmd::ToggleAiLink),
@@ -2761,7 +2761,7 @@ fn help_menu() -> Vec<Entry> {
 //
 // The lists of Origin's context menus (`docs/spec/gui-look.md`, section 3), drawn with the same
 // code as the menu bar so that greyed items, tooltips and shortcut texts look the same. Origin
-// shows a short form with a chevron; Sheaf shows the long form (a deliberate difference, as for
+// shows a short form with a chevron; Argos shows the long form (a deliberate difference, as for
 // the menu bar).
 
 fn copy_entries() -> Vec<Entry> {
@@ -2975,8 +2975,8 @@ pub fn row_menu(first: Option<(ColumnId, usize)>) -> Vec<Entry> {
 
 /// The menu of a sheet tab (it acts on the sheet whose tab was clicked, which becomes the
 /// active one first).
-pub fn sheet_tab_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
-    let names = sheaf_core::sheet_tab::SheetLabel::ALL
+pub fn sheet_tab_menu(sheet: &argos_core::Worksheet) -> Vec<Entry> {
+    let names = argos_core::sheet_tab::SheetLabel::ALL
         .iter()
         .map(|l| {
             let tick = if *l == sheet.tab_label { "\u{2713} " } else { "" };
@@ -3001,7 +3001,7 @@ pub fn sheet_tab_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
         item("Activate This Sheet in All Books in Folder", Cmd::Sheet(SheetOp::ActivateInFolder)),
     ];
     if !sheet.view.column_header || !sheet.view.row_header {
-        use sheaf_core::sheet_view::ViewSwitch as V;
+        use argos_core::sheet_view::ViewSwitch as V;
         menu.push(sub("View", vec![sheet_view_entry(sheet, V::ColumnHeader), sheet_view_entry(sheet, V::RowHeader)]));
     }
     menu
@@ -3108,7 +3108,7 @@ pub fn graph_plot_menu(
     v
 }
 
-/// A Copy Format submenu of a graph: an item per choice; `None` is a choice Sheaf has not measured
+/// A Copy Format submenu of a graph: an item per choice; `None` is a choice Argos has not measured
 /// and keeps greyed. A "-" label is a separator.
 fn graph_copy_format_menu(edit: bool, choices: &[(&str, Option<GraphPart>)]) -> Entry {
     sub(
@@ -3291,7 +3291,7 @@ pub fn graph_scale_menu(layer: usize, scale: usize) -> Vec<Entry> {
 /// Add Color Scale and Add Bubble Scale are enabled when the layer has a plot of that mapping.
 /// The text-color toggle is available for ordinary legends.
 pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follows_plot: Option<bool>) -> Vec<Entry> {
-    use sheaf_core::layer_scale::LayerScaleKind;
+    use argos_core::layer_scale::LayerScaleKind;
     let add = |label: &str, can: bool, kind| {
         if can { item(label, Cmd::GraphEdit(GraphOp::AddScale { layer, kind })) } else { grey(label) }
     };
@@ -3354,7 +3354,7 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
 
 /// Graph > New Layer(Axes): the nine kinds and the preset facade of the `layadd` window.
 fn new_layer_menu() -> Entry {
-    use sheaf_core::layers::NewLayerKind;
+    use argos_core::layers::NewLayerKind;
     let mut entries: Vec<Entry> =
         NewLayerKind::ALL.iter().map(|&kind| item(kind.menu_label(), Cmd::AddLayer(kind))).collect();
     entries.push(sep());
@@ -3412,14 +3412,14 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
 
 /// Paste Format of the page menu: it acts at once for a graph format; for an axis format Origin
 /// shows Paste Format To with Bottom Axes, All X Axes, All Axes and All; the first three paste the
-/// axis groups onto those axes of every layer (T174, Sheaf's meanings), All stays greyed (Origin's
-/// target is unmeasured and Sheaf cannot tell it from All Axes); with nothing copied it is greyed.
+/// axis groups onto those axes of every layer (T174, Argos's meanings), All stays greyed (Origin's
+/// target is unmeasured and Argos cannot tell it from All Axes); with nothing copied it is greyed.
 fn page_paste_format_entry() -> Entry {
     use crate::format_clip_ui::{ClipKind, kind};
     match kind() {
         Some(ClipKind::Graph) => item("Paste Format", Cmd::PasteGraphFormat),
         Some(ClipKind::Axis) => {
-            use sheaf_core::format_clip::AxisTargets;
+            use argos_core::format_clip::AxisTargets;
             let to = |label: &str, targets: AxisTargets| {
                 sub(label, axis_paste_groups(|part| Cmd::PasteAxesFormat { targets, part }))
             };
@@ -3480,8 +3480,8 @@ pub fn layer_icon_menu(layer: usize, layers: usize, plots: &[String], active: Op
 
 /// The menu of the corner above the row numbers: the switches of Origin 2016's corner View submenu
 /// (T92), ticked when on.
-pub fn corner_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
-    use sheaf_core::sheet_view::ViewSwitch as V;
+pub fn corner_menu(sheet: &argos_core::Worksheet) -> Vec<Entry> {
+    use argos_core::sheet_view::ViewSwitch as V;
     let switch = |s| sheet_view_entry(sheet, s);
     vec![
         switch(V::LongName),
@@ -3506,7 +3506,7 @@ pub fn corner_menu(sheet: &sheaf_core::Worksheet) -> Vec<Entry> {
     ]
 }
 
-fn sheet_view_entry(sheet: &sheaf_core::Worksheet, switch: sheaf_core::sheet_view::ViewSwitch) -> Entry {
+fn sheet_view_entry(sheet: &argos_core::Worksheet, switch: argos_core::sheet_view::ViewSwitch) -> Entry {
     let tick = if sheet.shows_view_switch(switch) { "\u{2713} " } else { "" };
     item(&format!("{tick}{}", switch.name()), Cmd::Sheet(SheetOp::ToggleView(switch)))
 }
@@ -3546,7 +3546,7 @@ pub(crate) fn walk<'a>(entries: &'a [Entry], f: &mut dyn FnMut(&'a Item)) {
     }
 }
 
-/// Commands that Sheaf has but no menu names (because a kind of analysis or fit was added
+/// Commands that Argos has but no menu names (because a kind of analysis or fit was added
 /// after the table was written) are put at the end of Analysis > Data Manipulation and under
 /// Fitting, so that they are never lost from the menus. A test makes sure the table itself
 /// does name all of them.
@@ -3789,7 +3789,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             Action::ObjectProperties { graph }
         }
         Cmd::GraphClipboard(op) => {
-            use sheaf_plot::scene::ObjectKind as K;
+            use argos_plot::scene::ObjectKind as K;
             let graph = c.graph.ok_or(NEED_GRAPH)?;
             let ok = match op {
                 GraphClip::Cut | GraphClip::Copy => {
@@ -4334,7 +4334,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::ZAxis => Action::Axis3d { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer, dim: 2 },
         Cmd::NewColorScale => Action::GraphEdit {
             graph: c.graph.ok_or(NEED_GRAPH)?,
-            op: GraphOp::AddScale { layer: c.layer, kind: sheaf_core::layer_scale::LayerScaleKind::Color },
+            op: GraphOp::AddScale { layer: c.layer, kind: argos_core::layer_scale::LayerScaleKind::Color },
         },
         Cmd::AddStraightLine => Action::AddStraightLine { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::EditStraightLine { layer, line } => {
@@ -4517,7 +4517,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
     })
 }
 
-/// The keyboard shortcuts of all commands that Sheaf has, in all bars (so that, for example,
+/// The keyboard shortcuts of all commands that Argos has, in all bars (so that, for example,
 /// Undo still works when no window is open and the bar has no Edit menu), the more specific
 /// key combinations first.
 pub fn shortcuts() -> Vec<(KeyboardShortcut, Cmd)> {
@@ -4770,7 +4770,7 @@ fn show_entries(
                 }
                 if matches!(
                     it.cmd,
-                    Some(Cmd::Sheet(SheetOp::ToggleView(sheaf_core::sheet_view::ViewSwitch::PageBreaks)))
+                    Some(Cmd::Sheet(SheetOp::ToggleView(argos_core::sheet_view::ViewSwitch::PageBreaks)))
                 ) && c.page_breaks
                 {
                     tick(ui, &response);
@@ -4859,7 +4859,7 @@ fn show_recent(ui: &mut egui::Ui, kind: RecentKind, c: &MenuContext, actions: &m
 
 /// The Most Recently Used commands of a menu: numbered, newest first, each looked up again in the
 /// bar and resolved against the current selection (greyed with the reason when it cannot run now).
-/// An empty list shows a greyed "(none)". Sheaf's choice, docs/spec/recent-lists.md 2.
+/// An empty list shows a greyed "(none)". Argos's choice, docs/spec/recent-lists.md 2.
 fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec<Action>) {
     let keys = c.recent_commands.get(&menu.list_name()).map_or(&[][..], Vec::as_slice);
     let entries: Vec<(&String, &Item)> =
@@ -4892,7 +4892,7 @@ fn show_mru(ui: &mut egui::Ui, menu: MruMenu, c: &MenuContext, actions: &mut Vec
 }
 
 /// The entries of Recent Exports: the files exports wrote, numbered like the other recent lists,
-/// the full path as the tooltip; a click opens the export again on the same window (Sheaf's choice).
+/// the full path as the tooltip; a click opens the export again on the same window (Argos's choice).
 fn show_exports(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Action>) {
     if c.recent_exports.is_empty() {
         ui.add_enabled(false, egui::Button::new(label_job(ui, "(none)", true)));
@@ -4933,7 +4933,7 @@ fn show_user_templates(ui: &mut egui::Ui, c: &MenuContext, actions: &mut Vec<Act
     }
 }
 
-/// The longest folder text an entry shows; longer folders are cut from the left (Sheaf's choice).
+/// The longest folder text an entry shows; longer folders are cut from the left (Argos's choice).
 /// Origin 2016 shortens a recent entry to 80 characters (recent-files.md 2).
 const RECENT_ENTRY_CHARS: usize = 80;
 
@@ -5012,7 +5012,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Sheaf..."]);
+        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Argos..."]);
         let update = entries.iter().find_map(|e| match e {
             Entry::Item(i) if plain(&i.label) == "Check for Updates..." => Some(i),
             _ => None,
@@ -5093,7 +5093,7 @@ mod tests {
 
     #[test]
     fn the_horizontal_bar_items_of_the_plot_menu_are_live_and_make_the_right_graph() {
-        use sheaf_core::graph::PlotKind;
+        use argos_core::graph::PlotKind;
         let mut items: Vec<(String, Cmd)> = Vec::new();
         for m in bar(WindowKind::Workbook) {
             walk(&m.entries, &mut |i| {
@@ -5111,7 +5111,7 @@ mod tests {
                 items.iter().any(|(l, c)| l.replace('&', "") == label && *c == Cmd::Plot(t)),
                 "{label} is a live item"
             );
-            let g = t.new_graph(sheaf_core::WindowId(0), "");
+            let g = t.new_graph(argos_core::WindowId(0), "");
             assert_eq!(g.layers[0].default_kind, kind);
         }
     }

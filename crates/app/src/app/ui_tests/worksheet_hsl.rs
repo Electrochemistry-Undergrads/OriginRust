@@ -1,21 +1,21 @@
 //! Worksheet-only HSL drafts keep the captured target and exact RGB seed.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn custom(h: &mut Harness<'static, SheafApp>, fill: bool) {
+fn custom(h: &mut Harness<'static, ArgosApp>, fill: bool) {
     let name = if fill { "Fill Color" } else { "Font Color" };
     click(h, &format!("Format toolbar: {name}"));
     click(h, &format!("{name}: Custom..."));
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
     click(h, &format!("Worksheet color: {label}"));
     ctrl(h, egui::Key::A);
     h.event(egui::Event::Text(value.into()));
@@ -170,7 +170,7 @@ fn worksheet_hsl_wells_store_rgb_and_keep_cancel_save_and_one_step_history() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Book1 - sample.csv");
@@ -199,10 +199,10 @@ fn worksheet_hsl_wells_store_rgb_and_keep_cancel_save_and_one_step_history() {
     let b = expected.column_by_name("B").unwrap().id;
     assert_eq!(expected.cell_format_at(b, 1).fill, Some(Color::rgb(0, 0, 170)));
     assert_eq!(expected.columns, before.workbooks().next().unwrap().sheets[0].columns);
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let path = data.parent().unwrap().join(format!("hsl-colors.{ext}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let back = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let back = argos_io::open_project(&path).unwrap();
         assert_eq!(back.project.workbooks().next().unwrap().sheets[0], expected);
     }
     let applied = project(&h).clone();

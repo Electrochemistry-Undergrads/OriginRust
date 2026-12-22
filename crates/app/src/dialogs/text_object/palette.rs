@@ -1,7 +1,8 @@
 //! Published Classic colours and opaque RGB text escapes (graphing 7.2-7.3).
+use crate::buttons::{PushButton as _, push};
 use crate::custom_colors::hsl;
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 
 mod html;
 
@@ -196,14 +197,14 @@ impl Picker {
     pub fn show(&mut self, ui: &mut egui::Ui) -> Option<TextColor> {
         let mut selected = None;
         for color in TextColor::BASIC {
-            if ui.button(color.label()).clicked() {
+            if ui.push_button(color.label()).clicked() {
                 self.seed(color.channels());
                 selected = Some(color);
             }
         }
         egui::containers::menu::SubMenuButton::new("More Classic colors").ui(ui, |ui| {
             for color in TextColor::EXTRA {
-                if ui.button(color.label()).clicked() {
+                if ui.push_button(color.label()).clicked() {
                     self.seed(color.channels());
                     selected = Some(color);
                     ui.close();
@@ -285,7 +286,7 @@ impl Picker {
                     });
                 }
                 crate::custom_colors::add_button(ui, rgb.map(|[r, g, b]| Color::rgb(r, g, b)), "Text color");
-                if ui.add_enabled(rgb.is_some(), egui::Button::new("Apply color")).clicked() {
+                if ui.add_enabled(rgb.is_some(), push(egui::Button::new("Apply color"))).clicked() {
                     selected = rgb.map(TextColor::Rgb);
                     ui.close();
                 }
@@ -302,7 +303,7 @@ mod tests {
     fn custom_rgb_matches_the_renderer_at_channel_carries_and_boundaries() {
         for rgb in [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [17, 34, 51]] {
             let raw = format!("{}sample)", TextColor::Rgb(rgb).prefix());
-            let runs = sheaf_plot::markup::parse(&raw);
+            let runs = argos_plot::markup::parse(&raw);
             assert_eq!(runs.len(), 1, "{raw}");
             assert_eq!(runs[0].text, "sample");
             assert_eq!(runs[0].color, Some(Color::rgb(rgb[0], rgb[1], rgb[2])), "{raw}");

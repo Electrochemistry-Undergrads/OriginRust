@@ -1,7 +1,7 @@
 # T631: A marker on cell-formula cells
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13u "Formula marker"). Left item of T630;
-Sheaf's own look (Origin 2016 has no cell formulas).
+Argos's own look (Origin 2016 has no cell formulas).
 **Size:** S.
 
 ## What it does

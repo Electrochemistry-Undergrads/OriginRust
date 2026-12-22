@@ -4,7 +4,7 @@
 //! (run with `run-labtalk-data.ps1`). Inputs are closed-form columns of different lengths.
 //! Tolerance: relative 1e-11 (skewness and kurtosis of tiny samples: 1e-9).
 
-use sheaf_calc::{quantile_origin, stats};
+use argos_calc::{quantile_origin, stats};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

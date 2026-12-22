@@ -1,7 +1,7 @@
 //! Plot > System Templates... (T104, graphing.md 24).
 
 use super::*;
-use sheaf_core::template::Template;
+use argos_core::template::Template;
 
 #[test]
 fn system_templates_plot_the_selected_columns_with_the_picked_template() {
@@ -21,5 +21,5 @@ fn system_templates_plot_the_selected_columns_with_the_picked_template() {
     assert_eq!(project(&h).graphs().count(), before + 1);
     let g = project(&h).graphs().last().unwrap();
     assert_eq!(g.layers[0].plots[0].y, c);
-    assert_eq!(g.layers[0].plots[0].kind, sheaf_core::graph::PlotKind::Scatter);
+    assert_eq!(g.layers[0].plots[0].kind, argos_core::graph::PlotKind::Scatter);
 }

@@ -1,19 +1,19 @@
 //! Adding and deleting layers from the menus, the toolbar and the layer icon (T61).
 use super::*;
-use sheaf_core::layers::NewLayerKind;
+use argos_core::layers::NewLayerKind;
 
-fn setup(tag: &str) -> (Harness<'static, SheafApp>, WindowId) {
+fn setup(tag: &str) -> (Harness<'static, ArgosApp>, WindowId) {
     let mut h = start(vec![data_file(&format!("layers-{tag}"))]);
     show_window(&mut h, "Graph1 - sample");
     let id = project(&h).graphs().next().unwrap().id;
     (h, id)
 }
 
-fn layers(h: &Harness<'static, SheafApp>) -> usize {
+fn layers(h: &Harness<'static, ArgosApp>) -> usize {
     project(h).graphs().next().unwrap().layers.len()
 }
 
-fn edit(h: &mut Harness<'static, SheafApp>, graph: WindowId, op: GraphOp) {
+fn edit(h: &mut Harness<'static, ArgosApp>, graph: WindowId, op: GraphOp) {
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphEdit { graph, op }, &ctx);
     settle(h);
@@ -125,7 +125,7 @@ fn format_layer_properties_opens_plot_details_on_the_active_layer() {
 fn a_plot_moves_to_another_layer_in_one_undo_step() {
     let (mut h, id) = setup("move-plot");
     edit(&mut h, id, GraphOp::AddLayer { layer: 0, kind: NewLayerKind::RightY });
-    let count = |h: &Harness<'static, SheafApp>| {
+    let count = |h: &Harness<'static, ArgosApp>| {
         let g = project(h).graphs().next().unwrap();
         (g.layers[0].plots.len(), g.layers[1].plots.len())
     };
@@ -144,7 +144,7 @@ fn an_axis_offset_survives_save_and_reload_of_the_graph() {
     edit(&mut h, id, GraphOp::AddLayer { layer: 0, kind: NewLayerKind::RightY });
     let mut g = project(&h).graph(id).unwrap().clone();
     g.layers[1].y_axis.offset_pct = 12.0;
-    let back: sheaf_core::graph::Graph = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
+    let back: argos_core::graph::Graph = serde_json::from_str(&serde_json::to_string(&g).unwrap()).unwrap();
     assert_eq!(back.layers[1].y_axis.offset_pct, 12.0);
     assert_eq!(back.layers[0].y_axis.offset_pct, 0.0);
 }

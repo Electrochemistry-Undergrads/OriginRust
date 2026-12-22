@@ -4,7 +4,7 @@
 //!
 //! One file per kind, `import-themes/<kind>.json` (see [`Kind`] and [`default_dir`]). A [`ThemeStore`]
 //! holds the `<last used>` settings and the named themes. The settings are kept as JSON values, so a
-//! theme written by a newer Sheaf (more fields) still loads, a theme from an older one (fewer fields)
+//! theme written by a newer Argos (more fields) still loads, a theme from an older one (fewer fields)
 //! is filled from the defaults, and one theme that cannot be read does not hide the others. Changes go
 //! through [`update`], which takes a lock, re-reads the file, applies the change and writes the file
 //! again, so two instances never wipe each other's themes.
@@ -28,7 +28,7 @@ pub const DEFAULT_LABEL: &str = "<default>";
 pub const LAST_USED_LABEL: &str = "<last used>";
 /// The name of the folder, inside the settings folder, that holds the files.
 pub const FOLDER_NAME: &str = "import-themes";
-/// The most characters a theme name keeps (Sheaf's choice, not measured in Origin).
+/// The most characters a theme name keeps (Argos's choice, not measured in Origin).
 pub const MAX_NAME_CHARS: usize = 60;
 
 /// The folder of the theme files: `import-themes` in the folder of the autosave settings
@@ -67,7 +67,7 @@ impl Kind {
 }
 
 /// The settings of one import window, as the theme stores them. Every field has a default, so a
-/// theme from an older Sheaf loads.
+/// theme from an older Argos loads.
 pub trait Settings: Serialize + DeserializeOwned + Default + Clone {
     /// The store these settings belong to.
     const KIND: Kind;
@@ -194,7 +194,7 @@ pub enum ThemeError {
     /// `<last used>` was asked for before any import has been confirmed.
     #[error("no <last used> import settings are saved yet")]
     NoLastUsed,
-    /// The theme exists but its settings cannot be read (for example written by a newer Sheaf).
+    /// The theme exists but its settings cannot be read (for example written by a newer Argos).
     #[error("the import theme '{name}' cannot be read")]
     Unreadable { name: String },
 }
@@ -320,7 +320,7 @@ impl ThemeStore {
     }
 }
 
-/// The layout version this Sheaf writes.
+/// The layout version this Argos writes.
 const VERSION: u64 = 1;
 
 /// Reads the bytes of a theme file; `None` when they are not a JSON object or when `themes` is
@@ -348,7 +348,7 @@ fn parse(bytes: &[u8]) -> Option<ThemeStore> {
     Some(store)
 }
 
-/// Whether the file says it was written by a newer layout than this Sheaf writes.
+/// Whether the file says it was written by a newer layout than this Argos writes.
 fn is_newer_layout(bytes: &[u8]) -> bool {
     serde_json::from_slice::<Value>(bytes)
         .ok()

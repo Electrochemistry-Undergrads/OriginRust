@@ -20,8 +20,8 @@ Matrices, contour and heatmaps belong to session `originrust-3a`: do not start t
 5. Bubble and colour-mapped symbols (size/colour from a column).
 6. Pie; polar; ternary; radar (later).
 
-Per type: add to PlotKind and Template, draw it, menu item live, CLI `sheaf plot -t <name>`, golden
-image (`crates/plot/tests/golden`; see LESSONS on `SHEAF_UPDATE_GOLDEN`), `.opj` write or a save
+Per type: add to PlotKind and Template, draw it, menu item live, CLI `argos plot -t <name>`, golden
+image (`crates/plot/tests/golden`; see LESSONS on `ARGOS_UPDATE_GOLDEN`), `.opj` write or a save
 warning. Compare the look with Origin via `tools/origin-ref/` export (`expGraph` with an explicit
 folder: LESSONS "Origin writes to the owner's user folder...").
 

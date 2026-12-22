@@ -6,7 +6,7 @@ list (BRUKER OPUS, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::opus` reads Bruker OPUS files (recognised by their first bytes) as Origin 2016's BRUKER OPUS filter laid
+`argos_io::opus` reads Bruker OPUS files (recognised by their first bytes) as Origin 2016's BRUKER OPUS filter laid
 out hand-made files: one sheet named after the file and per spectrum an X column from FXV to LXV with DXU's unit name
 and a Y column named after the data type, with DYU's unit name, the channel as comment and CSF applied.
 

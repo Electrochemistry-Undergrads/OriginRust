@@ -15,13 +15,13 @@
 //! data status blocks) an X column from FXV to LXV in NPT even steps with DXU's unit name, and a Y column whose long
 //! name is the data type ("Absorbance Spectrum"), units DYU's name ("Absorbance Units") and comment the channel
 //! ("Ratio Data"), multiplied by CSF. Origin keeps every float of a padded block and leaves stray tabs after some
-//! unit names; Sheaf reads NPT values and trims the names.
+//! unit names; Argos reads NPT values and trims the names.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most points read per spectrum, and the most directory entries.

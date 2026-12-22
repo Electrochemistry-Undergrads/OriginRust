@@ -1,4 +1,4 @@
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 fn setup() -> (Document, WindowId, Vec<ColumnId>) {
     let mut project = Project::new();

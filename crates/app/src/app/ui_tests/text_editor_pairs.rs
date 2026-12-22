@@ -1,6 +1,6 @@
 use super::*;
 
-fn field(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -24,22 +24,22 @@ fn paired_scripts_keep_unicode_selection_drafts_preview_and_one_undo() {
     type_into_text_window(&mut h, "Z", false);
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, r"μA\=(2,3+)Z");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "2" && r.scale < 1.0 && r.rise < 0.0));
     assert!(runs.iter().any(|r| r.text == "3+" && r.scale < 1.0 && r.rise > 0.0));
     assert!(runs.iter().any(|r| r.text == "Z" && r.scale == 1.0 && r.rise == 0.0));
-    let scene = sheaf_plot::graph_scene(project(&h), graph(&h).id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), graph(&h).id).unwrap();
     let layer = &scene.layers[0];
     let object = layer.objects.iter().find(|o| o.kind == ObjectKind::Label(0)).unwrap();
     let placed: Vec<_> = layer.overlay[object.items.clone()]
         .iter()
-        .filter_map(|item| if let sheaf_plot::scene::Item::Text(t) = item { Some(t) } else { None })
+        .filter_map(|item| if let argos_plot::scene::Item::Text(t) = item { Some(t) } else { None })
         .collect();
     let lower = placed.iter().find(|t| t.text == "2").unwrap();
     let upper = placed.iter().find(|t| t.text == "3+").unwrap();
     assert!((lower.x - upper.x).abs() < 1e-6 && lower.y > upper.y);
-    let file = save_dir("editor-pair-label").join("pair-label.sheaf");
-    sheaf_io::save::save_project(project(&h), &file).unwrap();
+    let file = save_dir("editor-pair-label").join("pair-label.argos");
+    argos_io::save::save_project(project(&h), &file).unwrap();
     ctrl(&mut h, egui::Key::Z);
     assert_eq!(project(&h), &before);
 }
@@ -56,7 +56,7 @@ fn caret_pairs_preserve_literal_commas_and_continue_typing_after_the_column() {
     type_into_text_window(&mut h, "P", false);
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, r"\=(a\v(,)b,c\v(,)d)P");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "a,bc,dP");
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "a,bc,dP");
 }
 
 #[test]
@@ -70,11 +70,11 @@ fn paired_insertion_keeps_selected_styles_color_and_font_markup() {
     click(&mut h, "Insert scripts");
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, r"\=(\b(\c14(\f:Arial(2))),\i(3))");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "2"
         && r.bold
         && r.family.as_deref() == Some("Arial")
-        && r.color == Some(sheaf_core::Color::rgb(0, 0, 160))
+        && r.color == Some(argos_core::Color::rgb(0, 0, 160))
         && r.rise < 0.0));
     assert!(runs.iter().any(|r| r.text == "3" && r.italic && r.rise > 0.0));
 }
@@ -135,8 +135,8 @@ fn paired_titles_and_legend_keep_base_fonts_references_and_project_roundtrips() 
     assert!(raw.contains(r"\l(1)") && raw.contains("%(1)") && raw.contains(r"\l(2)") && raw.contains("%(2)"));
     assert!(raw.ends_with(r" cm\=(2,3)"));
     let dir = save_dir("editor-pair-save");
-    std::fs::write(dir.join("pair.svg"), sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap()).unwrap();
-    for extension in ["sheaf", "opj"] {
+    std::fs::write(dir.join("pair.svg"), argos_plot::render_svg(project(&h), graph(&h).id).unwrap()).unwrap();
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("pair.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

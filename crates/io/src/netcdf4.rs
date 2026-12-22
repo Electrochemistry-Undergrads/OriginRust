@@ -18,10 +18,10 @@
 use crate::error::IoError;
 use crate::hdf5::format::{Dataset, File, Values};
 use crate::netcdf::NetcdfImport;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 
 const NOT_A_VARIABLE: &str = "This is a netCDF dimension but not a netCDF variable";
 

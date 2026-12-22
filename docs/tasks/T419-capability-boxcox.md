@@ -1,7 +1,7 @@
 # T419: Process capability with a Box-Cox transformation and Cpm
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 36). T365's "Left" (Origin 2027 Quality apps,
-nonnormal capability): Statistics > Process Capability... and `sheaf analyze capability` gain a Box-Cox model (lambda
+nonnormal capability): Statistics > Process Capability... and `argos analyze capability` gain a Box-Cox model (lambda
 by maximum likelihood or given; values and limits transformed, then the normal within and overall indices) and the
 Cpm index for a target (normal and Box-Cox models). Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.

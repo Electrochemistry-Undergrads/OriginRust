@@ -1,7 +1,7 @@
 //! Named user label rows share the scalar title/legend decoder (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn parameter_project() -> (Project, WindowId) {
     let (mut project, graph) =

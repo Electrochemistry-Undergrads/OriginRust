@@ -13,7 +13,7 @@ a colour map over the plane, with the points on top.
 
 1. Measure Origin 2016's dialog and plot with tools/origin-ref if automation works; otherwise build
    from Origin's documented behaviour and mark the section unmeasured (as T113 to T115).
-2. Build it: the 2D density in `sheaf-calc` (bandwidth per axis from `kde::bandwidth`), a plot kind
+2. Build it: the 2D density in `argos-calc` (bandwidth per axis from `kde::bandwidth`), a plot kind
    drawing the density grid with the shared colour map, a template and the menu item.
 3. Tests, a graphing.md section, greyed inventory recount.
 

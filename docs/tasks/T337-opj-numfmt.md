@@ -7,7 +7,7 @@ record's `0x1E` holds the display (high nibble: Decimal, Scientific, Engineering
 the digits (places + 3, `0x80 | n` significant, 0 default); the column becomes Numeric (type word 0x6001,
 8-byte cells). The reader now sets `Column::format` from these bytes and the writer writes X and Y columns
 of numbers with a numeric display that way (others keep the warning); Origin read every tested display back
-from a file Sheaf wrote.
+from a file Argos wrote.
 **Size:** S. **Spec:** `docs/spec/opj-format.md` 4.3.
 
 ## Tests

@@ -1,13 +1,13 @@
 //! Format > Snap Objects to Grid (T750, graphing 22.16).
 
 use super::*;
-use sheaf_core::graph::{PageGrid, TextLabel, TrendKind, Trendline};
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::straight_line::StraightLine;
+use argos_core::graph::{PageGrid, TextLabel, TrendKind, Trendline};
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::straight_line::StraightLine;
 
 type Pt = (f64, f64);
-type App = Harness<'static, SheafApp>;
+type App = Harness<'static, ArgosApp>;
 
 /// The distance between two object grid lines, in page points.
 fn step(h: &App) -> Pt {
@@ -20,10 +20,10 @@ fn corner(h: &App, layer: usize, kind: ObjectKind) -> Pt {
     let id = graph(h).id;
     if let ObjectKind::Shape(i) = kind {
         let s = &graph(h).layers[layer].shapes[i];
-        let f = sheaf_plot::layout_geometry(project(h), id).unwrap()[layer].frame;
+        let f = argos_plot::layout_geometry(project(h), id).unwrap()[layer].frame;
         return (f.x + s.x1.min(s.x2) * f.w, f.y + s.y1.min(s.y2) * f.h);
     }
-    let scene = sheaf_plot::graph_scene(project(h), id).unwrap();
+    let scene = argos_plot::graph_scene(project(h), id).unwrap();
     let objects = scene.layers.iter().flat_map(|l| &l.objects).filter(|o| o.layer == layer && o.kind == kind);
     let b = objects.map(|o| o.bounds).next().unwrap_or_else(|| panic!("{kind:?} is not drawn"));
     (b.x, b.y)
@@ -78,7 +78,7 @@ fn check(h: &mut App, layer: usize, kind: ObjectKind, by: Pt) {
 
 fn filled(kind: ShapeKind, a: Pt, b: Pt) -> Shape {
     let mut s = Shape::new(kind, a, b);
-    s.fill = Some(sheaf_core::Color::rgb(220, 20, 20));
+    s.fill = Some(argos_core::Color::rgb(220, 20, 20));
     s
 }
 
@@ -120,19 +120,19 @@ fn the_switch_is_ticked_undone_and_saved_per_graph() {
     let other = h.state_mut().doc.apply("Second graph", |p| p.add_graph(Template::Line));
     show_window(&mut h, "Graph1 - sample");
     assert!(!h.state().menu_context().snap_objects);
-    let picture = sheaf_plot::graph_scene(project(&h), first).unwrap();
+    let picture = argos_plot::graph_scene(project(&h), first).unwrap();
     snap(&mut h);
     assert!(h.state().menu_context().snap_objects);
     assert_eq!(h.state().doc.undo_label(), Some("Snap Objects to Grid"));
     assert!(!project(&h).graph(other).unwrap().page.style.snap_objects, "the other graph keeps its own");
     assert_eq!(graph(&h).page.style.grid, PageGrid::Off, "the grid itself is a separate switch");
-    assert_eq!(sheaf_plot::graph_scene(project(&h), first).unwrap(), picture, "nothing on the page changes");
+    assert_eq!(argos_plot::graph_scene(project(&h), first).unwrap(), picture, "nothing on the page changes");
 
     let dir = save_dir("snap-switch");
-    let path = dir.join("snap.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
+    let path = dir.join("snap.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
     let read =
-        |path: &Path, id| sheaf_io::open_project(path).unwrap().project.graph(id).unwrap().page.style.snap_objects;
+        |path: &Path, id| argos_io::open_project(path).unwrap().project.graph(id).unwrap().page.style.snap_objects;
     assert!(read(&path, first) && !read(&path, other));
 
     // An .opj has no known place for it: the companion beside it keeps the switch, a bare .opj loses it.
@@ -143,11 +143,11 @@ fn the_switch_is_ticked_undone_and_saved_per_graph() {
     h.state_mut().message = None;
     settle(&mut h);
     let snaps = |path: &Path| {
-        let p = sheaf_io::open_project(path).unwrap().project;
+        let p = argos_io::open_project(path).unwrap().project;
         p.graphs().map(|g| g.page.style.snap_objects).collect::<Vec<_>>()
     };
     assert_eq!(snaps(&dir.join("snap.opj")).iter().filter(|on| **on).count(), 1);
-    std::fs::remove_file(dir.join("snap.opj.sheaf")).unwrap();
+    std::fs::remove_file(dir.join("snap.opj.argos")).unwrap();
     assert!(snaps(&dir.join("snap.opj")).iter().all(|on| !on));
 
     menu(&mut h, "Edit", "Undo");
@@ -199,7 +199,7 @@ fn a_shape_dragged_by_a_handle_puts_that_corner_on_the_grid() {
     snap(&mut h);
     let id = graph(&h).id;
     let step = step(&h);
-    let f = sheaf_plot::layout_geometry(project(&h), id).unwrap()[0].frame;
+    let f = argos_plot::layout_geometry(project(&h), id).unwrap()[0].frame;
     let page = |x: f64, y: f64| (f.x + x * f.w, f.y + y * f.h);
     // The rectangle's (x1, y2) handle, and the arrow's head.
     for (shape, handle) in [(0, (false, true)), (1, (true, true))] {
@@ -230,7 +230,7 @@ fn a_resize_that_would_snap_a_shape_flat_is_refused() {
     let mut h = setup("flat");
     let id = graph(&h).id;
     let step = step(&h);
-    let f = sheaf_plot::layout_geometry(project(&h), id).unwrap()[0].frame;
+    let f = argos_plot::layout_geometry(project(&h), id).unwrap()[0].frame;
     // From a grid point to a little less than one interval away.
     let grid = ((f.x / step.0).ceil() + 3.0, (f.y / step.1).ceil() + 3.0);
     let at = move |i: f64| (((grid.0 + i) * step.0 - f.x) / f.w, ((grid.1 + i) * step.1 - f.y) / f.h);

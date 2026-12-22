@@ -1,9 +1,9 @@
 //! Drop lines to the next data plot and the Plus-Minus colour (T33, lollipop plot).
 
 use super::*;
-use sheaf_core::graph::{DropColorMode, DropTarget, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{DropColorMode, DropTarget, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const NAN: f64 = f64::NAN;
 
@@ -99,7 +99,7 @@ fn the_exchanged_lollipop_runs_along_the_value_axis() {
     let layer = &p.graph(g).unwrap().layers[0];
     // X and Y are traded: the Y columns are plotted along X.
     assert!(layer.plots.iter().all(|pl| ys.contains(&pl.x.unwrap())));
-    assert_eq!(layer.default_kind, sheaf_core::graph::PlotKind::Scatter);
+    assert_eq!(layer.default_kind, argos_core::graph::PlotKind::Scatter);
     let segs = segments(&p, g);
     assert_eq!(segs.len(), 9, "{segs:?}");
     // Sideways: both ends of a segment are at the same height (the row's X value).

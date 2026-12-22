@@ -2,9 +2,9 @@
 
 **Status:** done 2026-11-21 (Claude Windows "claude:3"). feature-parity "Interpolate onto given X, trace"
 (P1). Measured in Origin 2016 (`re-workspace/scratch/t326`, local): `interp1trace` fails on a vertical
-curve, as Sheaf's refusal does; it writes `InterpolatedX1` (X) and `InterpolatedY1` (Y, comment
+curve, as Argos's refusal does; it writes `InterpolatedX1` (X) and `InterpolatedY1` (Y, comment
 "Linear trace interp of B", "Spline" or "B-Spline" for the other methods) at the end of the input
-sheet, and later runs go on with 2, 3. Sheaf's Trace Interpolation now does the same for the default
+sheet, and later runs go on with 2, 3. Argos's Trace Interpolation now does the same for the default
 output; "New sheet" in the window still makes a sheet of its own (with the same names).
 **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 16.
 

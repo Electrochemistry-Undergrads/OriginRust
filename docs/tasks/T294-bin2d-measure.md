@@ -3,12 +3,12 @@
 **Status:** done 2026-11-21 (Claude Windows "claude:fe4b", matrices 7f). Origin's `impBin2D` window has
 Number of Columns (128), Byte Length (2), Signed/Unsigned (Unsigned), Big-Endian, Header Bytes, Transpose
 after import and Output (the active matrix sheet). The rows come from the file size, rounded up, and a row
-the file ends inside is all zeros. Sheaf's options window, reader and target now follow it.
+the file ends inside is all zeros. Argos's options window, reader and target now follow it.
 **Size:** S. **Follows:** T199. **Spec:** matrices 7f.
 
 ## Left
 
-- With a workbook active Origin writes into its worksheet; Sheaf makes a new matrix book.
+- With a workbook active Origin writes into its worksheet; Argos makes a new matrix book.
 - Origin's binary import filters and templates, Results Log Output, several frames from one file.
 
 ## Tests

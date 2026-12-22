@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::graph::{PlotKind, TreemapLayout, TreemapOrder};
+use argos_core::graph::{PlotKind, TreemapLayout, TreemapOrder};
 
 /// Continent, country and population: three levels of columns, two of them text.
 fn treemap_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -15,7 +15,7 @@ fn treemap_file(tag: &str) -> PathBuf {
     path
 }
 
-fn make_treemap(h: &mut Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn make_treemap(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
     show_window(h, "Book1 - sample.csv");
     let before = project(h).graphs().count();
     menu_path(h, &["Plot"]);
@@ -40,7 +40,7 @@ fn the_categorical_submenu_makes_a_treemap_of_the_text_columns_and_the_value_col
 fn plot_details_has_a_layout_tab_with_undo() {
     let mut h = start(vec![treemap_file("treemap-details")]);
     let id = make_treemap(&mut h);
-    let style = |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].treemap.clone();
+    let style = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].treemap.clone();
     let before = style(&h);
     assert_eq!(
         (before.layout, before.order, before.depth, before.gap_pt),

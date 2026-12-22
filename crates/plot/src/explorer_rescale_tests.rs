@@ -1,6 +1,6 @@
 //! Time Series Explorer with Rescale Y (T488): the detail layer's Y axis fits the interval shown.
 
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn rescale_y_fits_the_detail_axis_to_the_interval() {

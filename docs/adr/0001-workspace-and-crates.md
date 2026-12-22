@@ -4,17 +4,17 @@ Status: accepted (2026-11-11)
 
 ## Decision
 
-The application's working name is **Sheaf** (a bundle of sheets). It does not use "Origin" or any
+The application's working name is **Argos** (a bundle of sheets). It does not use "Origin" or any
 OriginLab trademark. The repository is one Cargo workspace:
 
 | Crate | Folder | Depends on | Purpose |
 |---|---|---|---|
-| `sheaf-core` | `crates/core` | serde | Document model: project, workbooks, columns, graph model, figure templates, undo history. No file formats, no drawing, no GUI. |
-| `sheaf-calc` | `crates/calc` | numeric crates only | Numerics on plain slices of numbers: integration, smoothing, fitting, statistics. Does not know about workbooks. |
-| `sheaf-io` | `crates/io` | core | Importers (CHI, delimited text), exporters, the project file, later the Origin project reader. |
-| `sheaf-plot` | `crates/plot` | core | Turns a graph plus data into SVG, PNG and PDF. No GUI dependency. |
-| `sheaf-cli` | `crates/cli` | core, calc, io, plot | The `sheaf` command-line program: everything without a window. Also the test harness for rendering. |
-| `sheaf-app` | `crates/app` | all of the above, egui | The desktop application. |
+| `argos-core` | `crates/core` | serde | Document model: project, workbooks, columns, graph model, figure templates, undo history. No file formats, no drawing, no GUI. |
+| `argos-calc` | `crates/calc` | numeric crates only | Numerics on plain slices of numbers: integration, smoothing, fitting, statistics. Does not know about workbooks. |
+| `argos-io` | `crates/io` | core | Importers (CHI, delimited text), exporters, the project file, later the Origin project reader. |
+| `argos-plot` | `crates/plot` | core | Turns a graph plus data into SVG, PNG and PDF. No GUI dependency. |
+| `argos-cli` | `crates/cli` | core, calc, io, plot | The `argos` command-line program: everything without a window. Also the test harness for rendering. |
+| `argos-app` | `crates/app` | all of the above, egui | The desktop application. |
 
 ## Reasons
 

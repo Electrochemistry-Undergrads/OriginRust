@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn enter_name(h: &mut Harness<'static, SheafApp>, field: &str, value: &str) {
+fn enter_name(h: &mut Harness<'static, ArgosApp>, field: &str, value: &str) {
     h.query(By::new().role(egui::accesskit::Role::TextInput).label(field)).expect(field).click();
     settle(h);
     type_into_text_window(h, value, false);
@@ -17,7 +17,7 @@ fn duplicate_with_new_columns_makes_a_copy_per_ticked_column() {
     // A graph of B only.
     let book = h.state().books.keys().next().copied().unwrap();
     h.state_mut()
-        .apply(Action::PlotColumns { book, columns: vec![b], template: sheaf_core::template::Template::Line }, &ctx);
+        .apply(Action::PlotColumns { book, columns: vec![b], template: argos_core::template::Template::Line }, &ctx);
     settle(&mut h);
     let graph = project(&h)
         .graphs()
@@ -61,7 +61,7 @@ fn duplicate_with_new_sheets_uses_the_remapped_plot_names_and_keeps_short_names_
     h.state_mut().doc.apply("Batch sheet fixture", |p| {
         p.graph_mut(original).unwrap().name = "runcomparison".to_string();
         for (index, sheet_name, column_name) in [(1, "RunTwo", "Second signal"), (2, "RunThree", "Third signal")] {
-            p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new(sheet_name));
+            p.workbook_mut(book).unwrap().sheets.push(argos_core::worksheet::Worksheet::new(sheet_name));
             for designation in [Designation::X, Designation::Y, Designation::Y] {
                 p.add_column(book, index, designation, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
             }
@@ -99,7 +99,7 @@ fn duplicate_with_new_sheets_uses_the_remapped_plot_names_and_keeps_short_names_
 
 #[test]
 fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
-    use sheaf_core::graph::LabelForm;
+    use argos_core::graph::LabelForm;
     let input = data_file("batch-auxiliary-columns");
     let mut h = start(vec![input.clone()]);
     let book = project(&h).workbooks().next().unwrap().id;
@@ -116,7 +116,7 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
                 ColumnData::text(["OldA", "OldB", "OldC", "OldD"].map(String::from).to_vec()),
             )
             .unwrap();
-        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::worksheet::Worksheet::new("MappedRun"));
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::worksheet::Worksheet::new("MappedRun"));
         for (designation, values) in [
             (Designation::X, vec![1.0, 2.0, 3.0, 4.0]),
             (Designation::Y, vec![2.5, 4.5, 6.5, 8.5]),
@@ -136,8 +136,8 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
         p.workbook_mut(book).unwrap().sheets[1].columns[2].long_name = "NewIntensity".into();
         let layer = &mut p.graph_mut(original).unwrap().layers[0];
         layer.scales = vec![
-            sheaf_core::layer_scale::LayerScale::new(sheaf_core::layer_scale::LayerScaleKind::Color),
-            sheaf_core::layer_scale::LayerScale::new(sheaf_core::layer_scale::LayerScaleKind::Bubble),
+            argos_core::layer_scale::LayerScale::new(argos_core::layer_scale::LayerScaleKind::Color),
+            argos_core::layer_scale::LayerScale::new(argos_core::layer_scale::LayerScaleKind::Bubble),
         ];
         layer.plots.truncate(1);
         let plot = &mut layer.plots[0];
@@ -150,7 +150,7 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
     });
     settle(&mut h);
     let before = serde_json::to_value(project(&h)).unwrap();
-    let original_svg = sheaf_plot::render_svg(project(&h), original).unwrap();
+    let original_svg = argos_plot::render_svg(project(&h), original).unwrap();
     assert!(original_svg.contains("OldA") && original_svg.contains("OldIntensity") && !original_svg.contains("NewA"));
     let source = project(&h).graph(original).unwrap().clone();
     let source_book = project(&h).workbook(book).unwrap().clone();
@@ -169,7 +169,7 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
     assert_eq!(project(&h).graph(original).unwrap(), &source);
     assert_eq!(project(&h).workbook(book).unwrap(), &source_book);
     assert_eq!(h.state().doc.undo_label(), Some("Duplicate (batch plotting)"));
-    let svg = sheaf_plot::render_svg(project(&h), copy_id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), copy_id).unwrap();
     for label in ["NewA", "NewB", "NewC", "NewD"] {
         assert!(svg.contains(label), "target data label {label} reaches the export");
     }
@@ -181,12 +181,12 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
         .unwrap_or_else(|| input.parent().unwrap().to_path_buf())
         .join("t99-column-remap-ui");
     std::fs::create_dir_all(&out).unwrap();
-    let saved = out.join("batch-mapped.sheaf");
-    sheaf_io::project_file::save(project(&h), &saved).unwrap();
-    let loaded = sheaf_io::project_file::load(&saved).unwrap();
-    assert_eq!(sheaf_plot::render_svg(&loaded, copy_id).unwrap(), svg);
-    let png = sheaf_plot::render_png(project(&h), copy_id, 120.0).unwrap();
-    assert_eq!(sheaf_plot::render_png(&loaded, copy_id, 120.0).unwrap(), png);
+    let saved = out.join("batch-mapped.argos");
+    argos_io::project_file::save(project(&h), &saved).unwrap();
+    let loaded = argos_io::project_file::load(&saved).unwrap();
+    assert_eq!(argos_plot::render_svg(&loaded, copy_id).unwrap(), svg);
+    let png = argos_plot::render_png(project(&h), copy_id, 120.0).unwrap();
+    assert_eq!(argos_plot::render_png(&loaded, copy_id, 120.0).unwrap(), png);
     std::fs::write(out.join("batch-mapped.png"), &png).unwrap();
     std::fs::write(out.join("batch-mapped.svg"), &svg).unwrap();
     std::fs::write(out.join("source.svg"), &original_svg).unwrap();
@@ -198,9 +198,9 @@ fn batch_sheet_copy_uses_target_colour_size_and_labels_with_one_undo_step() {
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);
     assert_eq!(serde_json::to_value(project(&h)).unwrap(), before, "Undo restores the complete project");
-    assert_eq!(sheaf_plot::render_svg(project(&h), original).unwrap(), original_svg);
+    assert_eq!(argos_plot::render_svg(project(&h), original).unwrap(), original_svg);
     h.state_mut().apply(Action::Redo, &ctx);
     settle(&mut h);
     assert_eq!(serde_json::to_value(project(&h)).unwrap(), after);
-    assert_eq!(sheaf_plot::render_svg(project(&h), copy_id).unwrap(), svg);
+    assert_eq!(argos_plot::render_svg(project(&h), copy_id).unwrap(), svg);
 }

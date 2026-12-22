@@ -53,7 +53,7 @@ fn show_x_column_with_clear_inserts_an_x_column_left_of_the_column() {
     let (_, sheet, _) = project(&h).locate(b).unwrap();
     let at = sheet.column_index(b).unwrap();
     let x = &sheet.columns[at - 1];
-    assert_eq!(x.designation, sheaf_core::Designation::X);
+    assert_eq!(x.designation, argos_core::Designation::X);
     assert_eq!((x.long_name.as_str(), x.units.as_str()), ("Time", "s"));
     let rows = sheet.columns[at].data.len();
     assert_eq!(x.numeric().unwrap(), (0..rows).map(|i| 10.0 + 2.0 * i as f64).collect::<Vec<_>>());

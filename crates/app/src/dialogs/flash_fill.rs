@@ -1,10 +1,11 @@
 //! Column > Flash Fill... (T430): the rule Flash Fill found for the column from its typed examples, a preview of
 //! the first rows, and Fill Values (static texts) or Keep Formula (a column formula that follows its sources).
-//! Rules in `sheaf_core::flash_fill`.
+//! Rules in `argos_core::flash_fill`.
 
+use crate::buttons::PushButton as _;
+use argos_core::ColumnId;
+use argos_core::flash_fill::FlashFill;
 use eframe::egui;
-use sheaf_core::ColumnId;
-use sheaf_core::flash_fill::FlashFill;
 
 /// Rows the preview shows.
 const PREVIEW_ROWS: usize = 8;
@@ -24,9 +25,9 @@ pub struct FlashFillDialog {
 }
 
 impl FlashFillDialog {
-    pub fn new(project: &sheaf_core::Project, column: ColumnId, fill: FlashFill) -> Self {
+    pub fn new(project: &argos_core::Project, column: ColumnId, fill: FlashFill) -> Self {
         let text = |id: ColumnId, r: usize| {
-            project.column(id).and_then(|c| sheaf_core::indexed::level_text(c, r)).unwrap_or_default()
+            project.column(id).and_then(|c| argos_core::indexed::level_text(c, r)).unwrap_or_default()
         };
         let preview = fill
             .values
@@ -68,15 +69,15 @@ impl FlashFillDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Fill Values").clicked() {
+                    if ui.push_button("Fill Values").clicked() {
                         outcome = FlashOutcome::Fill { column: self.column, fill: Box::new(self.fill.clone()) };
                     }
                     if let Some(f) = &self.fill.formula
-                        && ui.button("Keep Formula").clicked()
+                        && ui.push_button("Keep Formula").clicked()
                     {
                         outcome = FlashOutcome::Formula { column: self.column, formula: f.clone() };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = FlashOutcome::Closed;
                     }
                 });

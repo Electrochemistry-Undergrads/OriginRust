@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Sheaf installer, updater and uninstaller for macOS and Linux. Windows uses install.ps1.
+# Argos installer, updater and uninstaller for macOS and Linux. Windows uses install.ps1.
 #
-#   bash install.sh                install Sheaf, or update and repair it, then start it
+#   bash install.sh                install Argos, or update and repair it, then start it
 #   bash install.sh --update       fetch the branch and rebuild if there are new commits
 #   bash install.sh --status       show what is installed
-#   bash install.sh --uninstall    remove Sheaf (keeps your files and Sheaf's settings)
+#   bash install.sh --uninstall    remove Argos (keeps your files and Argos's settings)
 #   bash install.sh --help         all options
 #
 # How it works, the folders it uses and what must stay stable: installer/README.md.
@@ -16,9 +16,9 @@ set -euo pipefail
 
 DEFAULT_REPO="https://github.com/Electrochemistry-Undergrads/OriginRust.git"
 DEFAULT_BRANCH="main"
-# What is built and installed. Keep in step with install.ps1. The desktop app (sheaf-app) is added per platform.
-PACKAGES=(sheaf-cli sheaf-mcp sheaf-launcher)
-BINARIES=(sheaf sheaf-mcp sheaf-launcher)
+# What is built and installed. Keep in step with install.ps1. The desktop app (argos-app) is added per platform.
+PACKAGES=(argos-cli argos-mcp argos-launcher)
+BINARIES=(argos argos-mcp argos-launcher)
 # A lock older than this (minutes) belongs to an update that died. The launcher uses the same limit.
 LOCK_STALE_MINUTES=360
 
@@ -26,18 +26,18 @@ usage() {
   cat <<'EOF'
 Usage: install.sh [options]
 
-  (no options)          install Sheaf, or update and repair it, then start it
+  (no options)          install Argos, or update and repair it, then start it
   --update              fetch the branch; rebuild and reinstall if there are new commits
   --background          with --update: no questions, output to logs/update.log (used by the launcher)
   --status              show what is installed
-  --uninstall           remove Sheaf (keeps your files, Sheaf's settings, Git and Rust)
+  --uninstall           remove Argos (keeps your files, Argos's settings, Git and Rust)
   --branch NAME         follow another branch of the repository (saved)
   --repo URL            download from another repository URL (saved)
-  --auto-update on|off  check for updates when Sheaf starts (saved)
+  --auto-update on|off  check for updates when Argos starts (saved)
   --force               rebuild even when the installed version is current
   --yes                 install missing tools and answer yes without asking
-  --no-launch           do not start Sheaf at the end
-  --no-path             do not link sheaf and sheaf-mcp into ~/.local/bin
+  --no-launch           do not start Argos at the end
+  --no-path             do not link argos and argos-mcp into ~/.local/bin
   --home DIR            install folder (default: see installer/README.md)
 EOF
 }
@@ -151,45 +151,45 @@ set_paths() {
   case "$(uname -s)" in
     Darwin) platform=mac ;;
     Linux) platform=linux ;;
-    *) die "This installer is for macOS and Linux. On Windows, run installer\\install.ps1 (or double-click 'Install Sheaf.cmd')." ;;
+    *) die "This installer is for macOS and Linux. On Windows, run installer\\install.ps1 (or double-click 'Install Argos.cmd')." ;;
   esac
   [[ -n ${HOME:-} ]] || die "HOME is not set."
 
   if [[ $platform == mac ]]; then
-    default_home="$HOME/Library/Application Support/Sheaf/Installation"
+    default_home="$HOME/Library/Application Support/Argos/Installation"
   else
     local data="${XDG_DATA_HOME:-}"
     [[ $data == /* ]] || data="$HOME/.local/share"
-    default_home="$data/sheaf/installation"
+    default_home="$data/argos/installation"
   fi
   # The launcher runs HOME/install.sh with no --home, so a copy inside an install folder uses that folder.
   local own_dir
   own_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd)" || own_dir=""
-  if [[ -z $opt_home && -z ${SHEAF_HOME:-} && -n $own_dir && -d $own_dir/state && -d $own_dir/source ]]; then
+  if [[ -z $opt_home && -z ${ARGOS_HOME:-} && -n $own_dir && -d $own_dir/state && -d $own_dir/source ]]; then
     opt_home="$own_dir"
   fi
-  sheaf_home="${opt_home:-${SHEAF_HOME:-$default_home}}"
-  [[ $sheaf_home == /* ]] || sheaf_home="$PWD/$sheaf_home"
-  sheaf_home="${sheaf_home%/}"
+  argos_home="${opt_home:-${ARGOS_HOME:-$default_home}}"
+  [[ $argos_home == /* ]] || argos_home="$PWD/$argos_home"
+  argos_home="${argos_home%/}"
 
-  src="$sheaf_home/source"
-  state="$sheaf_home/state"
-  logfile="$sheaf_home/logs/update.log"
-  lockdir="$sheaf_home/update.lock"
-  settings="$sheaf_home/settings.conf"
+  src="$argos_home/source"
+  state="$argos_home/state"
+  logfile="$argos_home/logs/update.log"
+  lockdir="$argos_home/update.lock"
+  settings="$argos_home/settings.conf"
 
   if [[ $platform == mac ]]; then
-    if [[ -n ${SHEAF_APP_DIR:-} ]]; then
-      bundle="${SHEAF_APP_DIR%/}/Sheaf.app"
+    if [[ -n ${ARGOS_APP_DIR:-} ]]; then
+      bundle="${ARGOS_APP_DIR%/}/Argos.app"
     elif [[ -s $state/app-bundle ]]; then
       bundle="$(cat "$state/app-bundle")"
     else
-      bundle="$HOME/Applications/Sheaf.app"
+      bundle="$HOME/Applications/Argos.app"
     fi
     bindir="$bundle/Contents/MacOS"
   else
     bundle=""
-    bindir="$sheaf_home/bin"
+    bindir="$argos_home/bin"
   fi
 
   # Tools installed by rustup, and Homebrew's, are not on the short PATH that apps started from the Finder get.
@@ -205,9 +205,9 @@ set_paths() {
 write_default_settings() {
   [[ -f $settings ]] && return 0
   cat >"$settings" <<'EOF'
-# Sheaf installer settings, read by the launcher and by updates. Comments go on their own lines.
+# Argos installer settings, read by the launcher and by updates. Comments go on their own lines.
 
-# Check for updates when Sheaf starts: on or off.
+# Check for updates when Argos starts: on or off.
 auto_update = on
 # Hours between update checks; 0 checks at every start.
 check_hours = 1
@@ -269,7 +269,7 @@ acquire_lock() {
       exit 0
     fi
     if ((waited == 0)); then
-      say "Another install or update of Sheaf is running. Waiting for it to finish..."
+      say "Another install or update of Argos is running. Waiting for it to finish..."
     elif ((waited >= 1800)); then
       die "Another install or update has been running for 30 minutes. See $logfile, or try again later."
     fi
@@ -325,7 +325,7 @@ wait_for_command_line_tools() {
   done
 }
 
-# Checks the tools Sheaf needs to download and build. Interactive runs list what is missing and offer to
+# Checks the tools Argos needs to download and build. Interactive runs list what is missing and offer to
 # install it; background runs only update Rust when it is too old. $1 is the Rust version the source needs
 # (empty before the source is downloaded).
 ensure_tools() {
@@ -343,7 +343,7 @@ ensure_tools() {
       have "$tool" || hint+=("$tool")
     done
     if ((${#hint[@]})); then
-      die "Sheaf needs ${hint[*]}. Install them first, for example:
+      die "Argos needs ${hint[*]}. Install them first, for example:
     sudo apt install git curl build-essential pkg-config      (Debian, Ubuntu)
     sudo dnf install git curl gcc pkgconf-pkg-config          (Fedora)"
     fi
@@ -355,7 +355,7 @@ ensure_tools() {
 
   if ((${#missing[@]})); then
     ((background)) && die "Missing: ${missing[*]}. Run the installer from a terminal to install them."
-    step "Sheaf needs some tools to build"
+    step "Argos needs some tools to build"
     local item
     for item in "${missing[@]}"; do
       say "  - $item"
@@ -381,12 +381,12 @@ ensure_tools() {
     have_version="$(rust_version)"
     if ! version_at_least "$have_version" "$need_rust"; then
       if have rustup; then
-        step "Updating Rust ($have_version is older than the $need_rust Sheaf needs)"
+        step "Updating Rust ($have_version is older than the $need_rust Argos needs)"
         rustup update stable || die "Updating Rust failed."
         have_version="$(rust_version)"
       fi
       version_at_least "$have_version" "$need_rust" ||
-        die "Sheaf needs Rust $need_rust or newer, and this computer has $have_version. Update it (rustup update), or install Rust from https://rustup.rs."
+        die "Argos needs Rust $need_rust or newer, and this computer has $have_version. Update it (rustup update), or install Rust from https://rustup.rs."
     fi
   fi
 }
@@ -400,17 +400,17 @@ sync_source() {
     if [[ -e $src ]]; then
       mv "$src" "$src.broken-$(date +%Y%m%d%H%M%S)"
     fi
-    step "Downloading Sheaf ($branch)"
-    ((background)) || say "If Git asks you to sign in to GitHub, use the account that can open the Sheaf repository."
+    step "Downloading Argos ($branch)"
+    ((background)) || say "If Git asks you to sign in to GitHub, use the account that can open the Argos repository."
     git clone --quiet --depth 1 --branch "$branch" "$repo" "$src" ||
-      die "Could not download Sheaf from $repo (branch $branch). Check the internet connection and that your GitHub account can open the repository."
+      die "Could not download Argos from $repo (branch $branch). Check the internet connection and that your GitHub account can open the repository."
   else
-    step "Checking for a new version of Sheaf ($branch)"
+    step "Checking for a new version of Argos ($branch)"
     if [[ -n $opt_repo ]]; then
       git -C "$src" remote set-url origin "$opt_repo"
     fi
     git -C "$src" fetch --quiet --depth 1 origin "$branch" ||
-      die "Could not reach the Sheaf repository. Check the internet connection; if GitHub needs you to sign in again, run: \"$sheaf_home/install.sh\" --update"
+      die "Could not reach the Argos repository. Check the internet connection; if GitHub needs you to sign in again, run: \"$argos_home/install.sh\" --update"
     git -C "$src" checkout --quiet --force -B "$branch" FETCH_HEAD
     git -C "$src" clean -fdq
   fi
@@ -421,11 +421,11 @@ programs_present() {
   for b in "${BINARIES[@]}"; do
     [[ -x $bindir/$b ]] || return 1
   done
-  [[ $platform != mac || -x $bindir/sheaf-app ]]
+  [[ $platform != mac || -x $bindir/argos-app ]]
 }
 
 stage1() {
-  mkdir -p "$sheaf_home" "$state" "$sheaf_home/logs"
+  mkdir -p "$argos_home" "$state" "$argos_home/logs"
   if ((background)); then
     if [[ -f $logfile ]] && (($(wc -c <"$logfile") > 1048576)); then
       tail -n 2000 "$logfile" >"$logfile.tmp" && mv -f "$logfile.tmp" "$logfile"
@@ -438,7 +438,7 @@ stage1() {
   write_default_settings
   if [[ -n $opt_auto ]]; then
     set_setting auto_update "$opt_auto"
-    say "Update checks when Sheaf starts: $opt_auto."
+    say "Update checks when Argos starts: $opt_auto."
     if [[ $action == install && -f $state/installed.txt ]] && ! ((other_options)); then
       return 0
     fi
@@ -451,10 +451,10 @@ stage1() {
   repo="${opt_repo:-$DEFAULT_REPO}"
 
   if [[ $action == update && ! -d $src/.git ]] && ! ((background)); then
-    say "Sheaf is not installed in $sheaf_home yet; installing it."
+    say "Argos is not installed in $argos_home yet; installing it."
   fi
   if [[ $action == update && ! -d $src/.git ]] && ((background)); then
-    die "Sheaf is not installed in $sheaf_home."
+    die "Argos is not installed in $argos_home."
   fi
 
   acquire_lock
@@ -467,7 +467,7 @@ stage1() {
   commit="$(git -C "$src" rev-parse HEAD)"
   if ((background)) && ! ((force)); then
     if [[ $commit == "$(installed_value commit)" ]] && programs_present; then
-      say "Sheaf is up to date (${commit:0:7})."
+      say "Argos is up to date (${commit:0:7})."
       return 0
     fi
     failed="$(cat "$state/failed-commit" 2>/dev/null || true)"
@@ -479,7 +479,7 @@ stage1() {
 
   local next="$src/installer/install.sh"
   [[ -f $next ]] || die "The downloaded source has no installer/install.sh."
-  local forward=(--stage2 --home "$sheaf_home")
+  local forward=(--stage2 --home "$argos_home")
   ((assume_yes)) && forward+=(--yes)
   bash "$next" ${original_args[@]+"${original_args[@]}"} "${forward[@]}"
 }
@@ -501,7 +501,7 @@ build_programs() {
   ((background)) || say "The first build takes 5 to 20 minutes; later updates are faster."
   # One cargo run for everything, so shared crates are built once with one set of features.
   app_built=1
-  if (cd "$src" && cargo "${args[@]}" -p sheaf-app); then
+  if (cd "$src" && cargo "${args[@]}" -p argos-app); then
     return 0
   fi
   [[ $platform == linux ]] || return 1
@@ -529,7 +529,7 @@ install_programs() {
     put_program "$CARGO_TARGET_DIR/release/$b" "$bindir/$b"
   done
   if ((app_built)); then
-    put_program "$CARGO_TARGET_DIR/release/sheaf-app" "$bindir/sheaf-app"
+    put_program "$CARGO_TARGET_DIR/release/argos-app" "$bindir/argos-app"
   fi
 }
 
@@ -544,20 +544,20 @@ xml_escape() {
 setup_mac_bundle() {
   local version="$1" env_block=""
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-  cp -f "$src/crates/app/assets/icon/Sheaf.icns" "$bundle/Contents/Resources/Sheaf.icns"
-  if [[ $sheaf_home != "$default_home" ]]; then
-    env_block="  <key>LSEnvironment</key><dict><key>SHEAF_HOME</key><string>$(xml_escape "$sheaf_home")</string></dict>"
+  cp -f "$src/crates/app/assets/icon/Argos.icns" "$bundle/Contents/Resources/Argos.icns"
+  if [[ $argos_home != "$default_home" ]]; then
+    env_block="  <key>LSEnvironment</key><dict><key>ARGOS_HOME</key><string>$(xml_escape "$argos_home")</string></dict>"
   fi
   cat >"$bundle/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Sheaf</string>
-  <key>CFBundleDisplayName</key><string>Sheaf</string>
-  <key>CFBundleIdentifier</key><string>com.electrochemistry-undergrads.sheaf</string>
-  <key>CFBundleExecutable</key><string>sheaf-launcher</string>
-  <key>CFBundleIconFile</key><string>Sheaf</string>
+  <key>CFBundleName</key><string>Argos</string>
+  <key>CFBundleDisplayName</key><string>Argos</string>
+  <key>CFBundleIdentifier</key><string>com.electrochemistry-undergrads.argos</string>
+  <key>CFBundleExecutable</key><string>argos-launcher</string>
+  <key>CFBundleIconFile</key><string>Argos</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>
   <key>CFBundleVersion</key><string>${version}</string>
@@ -571,7 +571,7 @@ ${env_block}
 PLIST
   # A local ad-hoc signature, so macOS treats the bundle as one signed whole again after the files changed.
   if have codesign; then
-    codesign --force --deep --sign - "$bundle" >/dev/null 2>&1 || warn "codesign failed; Sheaf still runs."
+    codesign --force --deep --sign - "$bundle" >/dev/null 2>&1 || warn "codesign failed; Argos still runs."
   fi
   # Tell Launch Services (Spotlight, Launchpad, the Dock) about the bundle and its icon now.
   local lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -598,20 +598,20 @@ setup_linux_menu() {
   [[ $data == /* ]] || data="$HOME/.local/share"
   local apps="$data/applications" icons="$data/icons/hicolor/256x256/apps"
   mkdir -p "$apps" "$icons"
-  cp -f "$src/crates/app/assets/icon/sheaf-256.png" "$icons/sheaf.png"
-  cat >"$apps/sheaf.desktop.tmp" <<EOF
+  cp -f "$src/crates/app/assets/icon/argos-256.png" "$icons/argos.png"
+  cat >"$apps/argos.desktop.tmp" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Sheaf
+Name=Argos
 GenericName=Data Analysis and Graphing
 Comment=Scientific data analysis and graphing
-Exec=$(desktop_quote "$bindir/sheaf-launcher") %F
-Icon=sheaf
+Exec=$(desktop_quote "$bindir/argos-launcher") %F
+Icon=argos
 Terminal=false
 Categories=Science;Education;DataVisualization;
-StartupWMClass=sheaf
+StartupWMClass=argos
 EOF
-  mv -f "$apps/sheaf.desktop.tmp" "$apps/sheaf.desktop"
+  mv -f "$apps/argos.desktop.tmp" "$apps/argos.desktop"
   if have update-desktop-database; then
     update-desktop-database "$apps" >/dev/null 2>&1 || true
   fi
@@ -620,7 +620,7 @@ EOF
 link_command_line() {
   local links="$HOME/.local/bin" b
   mkdir -p "$links"
-  for b in sheaf sheaf-mcp; do
+  for b in argos argos-mcp; do
     ln -sfn "$bindir/$b" "$links/$b"
   done
   case ":$PATH:" in
@@ -630,7 +630,7 @@ link_command_line() {
 }
 
 notify_updated() {
-  local title="Sheaf was updated" body="Restart Sheaf to use the new version."
+  local title="Argos was updated" body="Restart Argos to use the new version."
   if [[ $platform == mac ]]; then
     /usr/bin/osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run' \
       "$title" "$body" >/dev/null 2>&1 || true
@@ -641,26 +641,26 @@ notify_updated() {
 
 print_summary() {
   local version="$1" commit="$2"
-  step "Sheaf $version (${commit:0:7}) is installed"
+  step "Argos $version (${commit:0:7}) is installed"
   if [[ $platform == mac ]]; then
-    say "Open it from Applications, Launchpad or Spotlight (Cmd+Space, type Sheaf)."
+    say "Open it from Applications, Launchpad or Spotlight (Cmd+Space, type Argos)."
     say "Drag it to the Dock to keep it there."
   elif ((app_installed)); then
-    say "Open it from your applications menu (Sheaf)."
+    say "Open it from your applications menu (Argos)."
   else
     say "The desktop app could not be built on this computer; the command-line programs are installed."
   fi
-  say "Sheaf checks for updates when it starts and installs them in the background."
+  say "Argos checks for updates when it starts and installs them in the background."
   say ""
-  say "  Update now:     \"$sheaf_home/install.sh\" --update"
-  say "  Uninstall:      \"$sheaf_home/install.sh\" --uninstall"
+  say "  Update now:     \"$argos_home/install.sh\" --update"
+  say "  Uninstall:      \"$argos_home/install.sh\" --uninstall"
   if ((link_path)); then
-    say "  Command line:   sheaf, sheaf-mcp (in ~/.local/bin)"
+    say "  Command line:   argos, argos-mcp (in ~/.local/bin)"
   fi
-  say "  AI assistants:  claude mcp add sheaf -- \"$bindir/sheaf-mcp\" --root /path/to/your/data"
+  say "  AI assistants:  claude mcp add argos -- \"$bindir/argos-mcp\" --root /path/to/your/data"
   if ((link_path && ${path_hint:-0})); then
     say ""
-    say "$HOME/.local/bin is not on your PATH. To use the sheaf command, add this line to ~/.zprofile or ~/.profile:"
+    say "$HOME/.local/bin is not on your PATH. To use the argos command, add this line to ~/.zprofile or ~/.profile:"
     say "  export PATH=\"\$HOME/.local/bin:\$PATH\""
   fi
 }
@@ -678,18 +678,18 @@ stage2() {
   app_built=0
   app_installed=0
   if ((force)) || [[ $commit != "$installed" ]] || ! programs_present; then
-    step "Building Sheaf ${version} (${commit:0:7})"
+    step "Building Argos ${version} (${commit:0:7})"
     if ! build_programs; then
       echo "$commit" >"$state/failed-commit"
-      die "The build failed, so Sheaf keeps the version it had. The messages above say why."
+      die "The build failed, so Argos keeps the version it had. The messages above say why."
     fi
     step "Installing"
     install_programs
   else
-    say "Sheaf is up to date (${commit:0:7})."
+    say "Argos is up to date (${commit:0:7})."
   fi
   rm -f "$state/failed-commit"
-  [[ -x $bindir/sheaf-app ]] && app_installed=1
+  [[ -x $bindir/argos-app ]] && app_installed=1
 
   if [[ $platform == mac ]]; then
     setup_mac_bundle "$version"
@@ -699,9 +699,9 @@ stage2() {
   if ((link_path)); then
     link_command_line
   fi
-  cp -f "${BASH_SOURCE[0]}" "$sheaf_home/install.sh.new"
-  chmod 755 "$sheaf_home/install.sh.new"
-  mv -f "$sheaf_home/install.sh.new" "$sheaf_home/install.sh"
+  cp -f "${BASH_SOURCE[0]}" "$argos_home/install.sh.new"
+  chmod 755 "$argos_home/install.sh.new"
+  mv -f "$argos_home/install.sh.new" "$argos_home/install.sh"
   {
     echo "commit=$commit"
     echo "branch=$branch"
@@ -722,7 +722,7 @@ stage2() {
     if [[ $platform == mac ]]; then
       open "$bundle" || true
     elif ((app_installed)); then
-      SHEAF_NO_UPDATE_CHECK=1 nohup "$bindir/sheaf-launcher" >/dev/null 2>&1 &
+      ARGOS_NO_UPDATE_CHECK=1 nohup "$bindir/argos-launcher" >/dev/null 2>&1 &
     fi
   fi
 }
@@ -731,10 +731,10 @@ stage2() {
 
 show_status() {
   if [[ ! -f $state/installed.txt ]]; then
-    say "Sheaf is not installed in $sheaf_home."
+    say "Argos is not installed in $argos_home."
     return 0
   fi
-  say "Install folder:  $sheaf_home"
+  say "Install folder:  $argos_home"
   say "Programs:        $bindir"
   say "Version:         $(installed_value version), commit $(installed_value commit | cut -c1-7) on $(installed_value branch)"
   say "                 $(installed_value subject)"
@@ -764,25 +764,25 @@ show_status() {
 
 uninstall() {
   # Never remove a folder that does not look like an installation.
-  case "$sheaf_home" in
-    "" | / | "$HOME" | "$HOME/") die "Refusing to remove '$sheaf_home'." ;;
+  case "$argos_home" in
+    "" | / | "$HOME" | "$HOME/") die "Refusing to remove '$argos_home'." ;;
     *) ;;
   esac
   if [[ ! -d $src && ! -f $settings && ! -d $state ]]; then
-    die "Sheaf is not installed in $sheaf_home."
+    die "Argos is not installed in $argos_home."
   fi
-  confirm "Remove Sheaf from this computer?" || die "Cancelled."
+  confirm "Remove Argos from this computer?" || die "Cancelled."
   acquire_lock
 
   local b link
-  for b in sheaf sheaf-mcp; do
+  for b in argos argos-mcp; do
     link="$HOME/.local/bin/$b"
     if [[ -L $link && "$(readlink "$link")" == "$bindir/$b" ]]; then
       rm -f "$link"
     fi
   done
   if [[ $platform == mac ]]; then
-    if [[ -f $bundle/Contents/MacOS/sheaf-launcher || -f $bundle/Contents/MacOS/sheaf-app ]]; then
+    if [[ -f $bundle/Contents/MacOS/argos-launcher || -f $bundle/Contents/MacOS/argos-app ]]; then
       local lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
       if [[ -x $lsregister ]]; then
         "$lsregister" -u "$bundle" >/dev/null 2>&1 || true
@@ -793,18 +793,18 @@ uninstall() {
   else
     local data="${XDG_DATA_HOME:-}"
     [[ $data == /* ]] || data="$HOME/.local/share"
-    if grep -qF "$bindir/sheaf-launcher" "$data/applications/sheaf.desktop" 2>/dev/null; then
-      rm -f "$data/applications/sheaf.desktop" "$data/icons/hicolor/256x256/apps/sheaf.png"
+    if grep -qF "$bindir/argos-launcher" "$data/applications/argos.desktop" 2>/dev/null; then
+      rm -f "$data/applications/argos.desktop" "$data/icons/hicolor/256x256/apps/argos.png"
       if have update-desktop-database; then
         update-desktop-database "$data/applications" >/dev/null 2>&1 || true
       fi
     fi
   fi
   cd /
-  rm -rf "$sheaf_home"
+  rm -rf "$argos_home"
   have_lock=0
-  say "Removed $sheaf_home"
-  say "Sheaf is uninstalled. Your projects and data, Sheaf's own settings and recovery files, Git and Rust are kept."
+  say "Removed $argos_home"
+  say "Argos is uninstalled. Your projects and data, Argos's own settings and recovery files, Git and Rust are kept."
 }
 
 # ---------------------------------------------------------------------------------------------- main
@@ -818,7 +818,7 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   if [[ $(id -u) == 0 ]] && ! ((stage2)); then
-    warn "Running as root installs Sheaf for the root user only. Run the installer as yourself, without sudo."
+    warn "Running as root installs Argos for the root user only. Run the installer as yourself, without sudo."
   fi
   case "$action" in
     status) show_status ;;

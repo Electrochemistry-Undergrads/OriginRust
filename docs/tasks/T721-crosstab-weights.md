@@ -7,5 +7,5 @@ Measured with `crosstab ... freq:=` (`re-workspace/scratch/crosstab-weights`, lo
 ## Result
 
 Origin rounds each cell to the nearest whole number but rounds the totals and N separately from the raw sums, so its
-totals can contradict its cells; a row of zero weights gives a table with a missing Pearson statistic. Sheaf keeps
+totals can contradict its cells; a row of zero weights gives a table with a missing Pearson statistic. Argos keeps
 consistent totals from the rounded cells and refuses a zero row; the differences are recorded.

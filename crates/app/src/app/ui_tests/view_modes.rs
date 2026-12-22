@@ -1,12 +1,12 @@
 use super::*;
-use sheaf_core::graph::PageGrid;
-use sheaf_core::project::ViewMode;
+use argos_core::graph::PageGrid;
+use argos_core::project::ViewMode;
 
-fn mode(h: &Harness<'static, SheafApp>) -> ViewMode {
+fn mode(h: &Harness<'static, ArgosApp>) -> ViewMode {
     h.state().doc.project().view_mode(*h.state().graphs.keys().next().expect("a graph"))
 }
 
-fn page_and_content(h: &Harness<'static, SheafApp>) -> (egui::Rect, egui::Rect) {
+fn page_and_content(h: &Harness<'static, ArgosApp>) -> (egui::Rect, egui::Rect) {
     graph_ui(h).page_and_content().expect("the graph was drawn")
 }
 
@@ -60,7 +60,7 @@ fn a_view_mode_is_not_an_undo_step_and_is_saved_with_the_project() {
     menu_path(&mut h, &["View", "Window View"]);
     assert_eq!(h.state().doc.undo_label().map(str::to_string), undo_before);
     let json = serde_json::to_string(h.state().doc.project()).unwrap();
-    let back: sheaf_core::Project = serde_json::from_str(&json).unwrap();
+    let back: argos_core::Project = serde_json::from_str(&json).unwrap();
     let id = *h.state().graphs.keys().next().unwrap();
     assert_eq!(back.view_mode(id), ViewMode::Window);
 }
@@ -90,7 +90,7 @@ fn master_items_on_screen_needs_a_master_page() {
 
 #[test]
 fn master_items_on_screen_is_independent_of_output_and_saved_per_graph() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
 
     let mut h = start(vec![data_file("view-master-items")]);
     let first = graph(&h).id;
@@ -106,13 +106,13 @@ fn master_items_on_screen_is_independent_of_output_and_saved_per_graph() {
         (master, other)
     });
     show_window(&mut h, "Graph1 - sample");
-    let output = sheaf_plot::render_svg(project(&h), first).unwrap();
+    let output = argos_plot::render_svg(project(&h), first).unwrap();
     assert!(output.contains("Shared annotation"));
     assert_eq!(h.state().menu_context().master_items_on_screen, Some(false));
 
     menu_path(&mut h, &["View", "Show", "Master Items on Screen"]);
     assert_eq!(h.state().menu_context().master_items_on_screen, Some(true));
-    assert_eq!(sheaf_plot::render_svg(project(&h), first).unwrap(), output);
+    assert_eq!(argos_plot::render_svg(project(&h), first).unwrap(), output);
     assert!(!project(&h).graph(other).unwrap().page.style.master_items_on_screen);
     assert!(!project(&h).graph(master).unwrap().page.style.master_items_on_screen);
     menu(&mut h, "Edit", "Undo");
@@ -125,12 +125,12 @@ fn master_items_on_screen_is_independent_of_output_and_saved_per_graph() {
     click(&mut h, "Use Master Items");
     click(&mut h, "OK");
     assert_eq!(h.state().menu_context().master_items_on_screen, None);
-    assert!(!sheaf_plot::render_svg(project(&h), first).unwrap().contains("Shared annotation"));
-    assert!(sheaf_plot::render_svg(project(&h), other).unwrap().contains("Shared annotation"));
+    assert!(!argos_plot::render_svg(project(&h), first).unwrap().contains("Shared annotation"));
+    assert!(argos_plot::render_svg(project(&h), other).unwrap().contains("Shared annotation"));
 
-    let path = save_dir("view-master-items").join("master.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let reopened = sheaf_io::open_project(&path).unwrap().project;
+    let path = save_dir("view-master-items").join("master.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap().project;
     let style = &reopened.graph(first).unwrap().page.style;
     assert!(!style.use_master_items);
     assert!(style.master_items_on_screen);
@@ -177,14 +177,14 @@ fn the_frame_check_follows_the_active_layer_and_toggles_only_its_outline() {
     h.state_mut().graphs.get_mut(&id).unwrap().active_layer = 1;
     settle(&mut h);
     let before = project(&h).clone();
-    let picture = sheaf_plot::graph_scene(&before, id).unwrap();
+    let picture = argos_plot::graph_scene(&before, id).unwrap();
     assert_eq!(h.state().menu_context().show_frame, Some(false));
 
     menu_path(&mut h, &["View", "Show", "Frame"]);
     let mut expected = before.clone();
     expected.graph_mut(id).unwrap().layers[1].display.show_frame = true;
     assert_eq!(project(&h), &expected);
-    assert_ne!(sheaf_plot::graph_scene(project(&h), id).unwrap(), picture);
+    assert_ne!(argos_plot::graph_scene(project(&h), id).unwrap(), picture);
     assert_eq!(h.state().doc.undo_label(), Some("Show Frame"));
     assert_eq!(h.state().menu_context().show_frame, Some(true));
 
@@ -216,10 +216,10 @@ fn the_frame_command_is_disabled_for_a_polar_layer() {
 fn active_layer_indicator_is_a_saved_page_switch_with_undo_and_identical_graph_output() {
     let mut h = start(vec![data_file("view-active-indicator")]);
     let first = graph(&h).id;
-    let other = h.state_mut().doc.apply("Second graph", |p| p.add_graph(sheaf_core::template::Template::Line));
+    let other = h.state_mut().doc.apply("Second graph", |p| p.add_graph(argos_core::template::Template::Line));
     show_window(&mut h, "Graph1 - sample");
     assert!(!h.state().menu_context().active_layer_indicator);
-    let picture = sheaf_plot::graph_scene(project(&h), first).unwrap();
+    let picture = argos_plot::graph_scene(project(&h), first).unwrap();
     let before = project(&h).clone();
 
     menu_path(&mut h, &["View", "Show", "Active Layer Indicator"]);
@@ -228,12 +228,12 @@ fn active_layer_indicator_is_a_saved_page_switch_with_undo_and_identical_graph_o
     assert_eq!(project(&h), &expected);
     assert!(h.state().menu_context().active_layer_indicator);
     assert!(!project(&h).graph(other).unwrap().page.style.active_layer_indicator);
-    assert_eq!(sheaf_plot::graph_scene(project(&h), first).unwrap(), picture);
+    assert_eq!(argos_plot::graph_scene(project(&h), first).unwrap(), picture);
     assert_eq!(h.state().doc.undo_label(), Some("Show Active Layer Indicator"));
 
-    let path = save_dir("view-active-indicator").join("indicator.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let reopened = sheaf_io::open_project(&path).unwrap().project;
+    let path = save_dir("view-active-indicator").join("indicator.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap().project;
     assert!(reopened.graph(first).unwrap().page.style.active_layer_indicator);
     assert!(!reopened.graph(other).unwrap().page.style.active_layer_indicator);
 
@@ -250,13 +250,13 @@ fn axis_layer_icons_select_the_axis_owner_and_are_saved_per_graph() {
     let first = graph(&h).id;
     let other = h.state_mut().doc.apply("Two layers and a second graph", |p| {
         let g = p.graph_mut(first).unwrap();
-        let right = g.add_layer(sheaf_core::layers::NewLayerKind::RightY, 0).unwrap();
+        let right = g.add_layer(argos_core::layers::NewLayerKind::RightY, 0).unwrap();
         g.layers[right].plots = g.layers[0].plots.clone();
         p.add_graph(Template::Line)
     });
     show_window(&mut h, "Graph1 - sample");
     menu_path(&mut h, &["View", "Show", "Layer Icons"]);
-    let picture = sheaf_plot::graph_scene(project(&h), first).unwrap();
+    let picture = argos_plot::graph_scene(project(&h), first).unwrap();
     let right_badge = "Select layer 2 from Y axis";
     assert!(h.query_by_label(right_badge).is_none());
 
@@ -264,7 +264,7 @@ fn axis_layer_icons_select_the_axis_owner_and_are_saved_per_graph() {
     assert!(h.state().menu_context().axis_layer_icons);
     assert!(!project(&h).graph(first).unwrap().page.style.layer_icons);
     assert!(!project(&h).graph(other).unwrap().page.style.axis_layer_icons);
-    assert_eq!(sheaf_plot::graph_scene(project(&h), first).unwrap(), picture);
+    assert_eq!(argos_plot::graph_scene(project(&h), first).unwrap(), picture);
     assert_eq!(h.state().doc.undo_label(), Some("Show Axis Layer Icons"));
     assert!(has_label(&h, "Select layer 1 from X axis"));
     assert!(has_label(&h, "Select layer 1 from Y axis"));
@@ -272,9 +272,9 @@ fn axis_layer_icons_select_the_axis_owner_and_are_saved_per_graph() {
     click(&mut h, right_badge);
     assert_eq!(h.state().graphs[&first].active_layer, 1);
 
-    let path = save_dir("view-axis-layer-icons").join("axis-icons.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let reopened = sheaf_io::open_project(&path).unwrap().project;
+    let path = save_dir("view-axis-layer-icons").join("axis-icons.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap().project;
     assert!(reopened.graph(first).unwrap().page.style.axis_layer_icons);
     assert!(!reopened.graph(other).unwrap().page.style.axis_layer_icons);
     menu(&mut h, "Edit", "Undo");
@@ -292,7 +292,7 @@ fn the_object_and_layer_grids_replace_each_other_and_are_saved_per_page() {
     let other = h.state_mut().doc.apply("Second graph", |p| p.add_graph(Template::Line));
     show_window(&mut h, "Graph1 - sample");
     assert_eq!(h.state().menu_context().page_grid, PageGrid::Off);
-    let picture = sheaf_plot::graph_scene(project(&h), first).unwrap();
+    let picture = argos_plot::graph_scene(project(&h), first).unwrap();
 
     menu_path(&mut h, &["View", "Show", "Object Grid"]);
     assert_eq!(h.state().menu_context().page_grid, PageGrid::Object);
@@ -300,11 +300,11 @@ fn the_object_and_layer_grids_replace_each_other_and_are_saved_per_page() {
     menu_path(&mut h, &["View", "Show", "Layer Grid"]);
     assert_eq!(h.state().menu_context().page_grid, PageGrid::Layer);
     assert_eq!(h.state().doc.undo_label(), Some("Show Layer Grid"));
-    assert_eq!(sheaf_plot::graph_scene(project(&h), first).unwrap(), picture);
+    assert_eq!(argos_plot::graph_scene(project(&h), first).unwrap(), picture);
 
-    let path = save_dir("view-object-grid").join("page-grid.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let reopened = sheaf_io::open_project(&path).unwrap().project;
+    let path = save_dir("view-object-grid").join("page-grid.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let reopened = argos_io::open_project(&path).unwrap().project;
     assert_eq!(reopened.graph(first).unwrap().page.style.grid, PageGrid::Layer);
     assert_eq!(reopened.graph(other).unwrap().page.style.grid, PageGrid::Off);
 

@@ -14,8 +14,8 @@ use crate::exec::{self, Policy, Session};
 use crate::files::Protected;
 use crate::roots::{Roots, plain};
 use crate::{resources, schemas, tools};
+use argos_core::Document;
 use serde_json::{Value, json};
-use sheaf_core::Document;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -74,7 +74,7 @@ impl LinkConfig {
 /// Why the endpoint could not be started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartError {
-    /// Another Sheaf holds the lock: one endpoint per user.
+    /// Another Argos holds the lock: one endpoint per user.
     Busy(String),
     /// This folder cannot be used: it fails the checks, or the socket cannot be made.
     Unusable(String),
@@ -269,7 +269,7 @@ impl Job {
         self.begin().then(|| self.run(doc, protected))
     }
 
-    /// Runs on the UI thread with a context reader for `sheaf://app`. The reader is called only
+    /// Runs on the UI thread with a context reader for `argos://app`. The reader is called only
     /// for that resource, after the job begins, and receives the current document without edit access.
     pub fn execute_with_app_context(
         &self,
@@ -357,7 +357,7 @@ impl Job {
 
 /// Tidies a list of jobs the UI keeps: drops those that are no longer queued (a client cancelled or left)
 /// and cancels those that have waited more than `max_age` at `now`, with the reply `the owner is busy or
-/// has a dialog open in Sheaf; the call did not run; try again`. This is the backstop for clients other
+/// has a dialog open in Argos; the call did not run; try again`. This is the backstop for clients other
 /// than the proxy, whose own limit is shorter.
 pub fn sweep(pending: &mut Vec<Job>, max_age: Duration, now: Instant) {
     pending.retain(|job| {
@@ -424,7 +424,7 @@ impl LinkServer {
             Ok(l) => l,
             Err(LockError::Busy) => {
                 let who = discovery::read_pid(dir).map(|p| format!(" (process {p})")).unwrap_or_default();
-                return Err(StartError::Busy(format!("another Sheaf{who} already has the AI link on")));
+                return Err(StartError::Busy(format!("another Argos{who} already has the AI link on")));
             }
             Err(LockError::Other(m)) => return Err(StartError::Unusable(m)),
         };
@@ -446,7 +446,7 @@ impl LinkServer {
         });
         let accept = {
             let shared = shared.clone();
-            std::thread::Builder::new().name("sheaf-link-accept".into()).spawn(move || accept_loop(&shared, &listener))
+            std::thread::Builder::new().name("argos-link-accept".into()).spawn(move || accept_loop(&shared, &listener))
         };
         let accept = match accept {
             Ok(h) => h,
@@ -459,7 +459,7 @@ impl LinkServer {
     }
 
     /// Starts in the first of `candidates` that can be used. A folder that fails its checks is skipped; a
-    /// folder whose lock another Sheaf holds ends the search, so there is never a second endpoint.
+    /// folder whose lock another Argos holds ends the search, so there is never a second endpoint.
     pub fn start_first(candidates: &[PathBuf], cfg: &LinkConfig) -> Result<LinkServer, StartError> {
         let mut why: Vec<String> = Vec::new();
         for dir in candidates {
@@ -640,13 +640,13 @@ fn spawn_connection(shared: &Arc<Shared>, stream: Stream) -> Option<()> {
     let writer_stream = stream.try_clone().ok()?;
     let handle_stream = stream.try_clone().ok()?;
     let writer = std::thread::Builder::new()
-        .name("sheaf-link-write".into())
+        .name("argos-link-write".into())
         .spawn(move || write_loop(writer_stream, &rx))
         .ok()?;
     lock(&shared.state).slots.push(Slot { id, stream: handle_stream, tx: tx.clone() });
     let reader = {
         let shared = shared.clone();
-        std::thread::Builder::new().name("sheaf-link-read".into()).spawn(move || serve(&shared, stream, id, tx))
+        std::thread::Builder::new().name("argos-link-read".into()).spawn(move || serve(&shared, stream, id, tx))
     };
     let mut st = lock(&shared.state);
     match reader {

@@ -1,10 +1,10 @@
-//! Runs `sheaf fit` on small files and checks what it prints and writes.
+//! Runs `argos fit` on small files and checks what it prints and writes.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-fit-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-fit-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -45,19 +45,19 @@ fn a_dose_response_fit_marks_its_ec50_on_the_figure() {
     let d = data.to_str().unwrap();
     let figure = dir.join("dr.svg");
     let (ok, out, err) =
-        sheaf(&["fit", d, "--y", "response", "--model", "DoseResp", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
+        argos(&["fit", d, "--y", "response", "--model", "DoseResp", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
     assert!(ok, "{err}");
     assert!(out.contains("EC50 marked at X = -0.99"), "{out}");
     let svg = std::fs::read_to_string(&figure).unwrap();
     assert!(svg.contains("<svg"), "a figure was written");
-    let (ok, _, err) = sheaf(&["fit", d, "--y", "response", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
+    let (ok, _, err) = argos(&["fit", d, "--y", "response", "--plot", figure.to_str().unwrap(), "--mark-ec50"]);
     assert!(!ok && err.contains("has no EC50"), "a straight line has none: {err}");
-    let (ok, _, err) = sheaf(&["fit", d, "--y", "response", "--mark-ec50"]);
+    let (ok, _, err) = argos(&["fit", d, "--y", "response", "--mark-ec50"]);
     assert!(!ok && err.contains("--plot"), "{err}");
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -81,8 +81,8 @@ fn a_linear_fit_prints_parameters_statistics_and_anova() {
     let data = data_file(&dir);
     let export = dir.join("params.csv");
     let figure = dir.join("fit.svg");
-    let project = dir.join("fit.sheaf");
-    let (ok, stdout, stderr) = sheaf(&[
+    let project = dir.join("fit.argos");
+    let (ok, stdout, stderr) = argos(&[
         "fit",
         data.to_str().unwrap(),
         "--y",
@@ -112,12 +112,12 @@ fn nonlinear_fits_take_starting_values_bounds_and_fixed_parameters() {
     let dir = scratch("nonlinear");
     let data = data_file(&dir);
     let d = data.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&["fit", d, "--y", "decay", "--model", "ExpDec1"]);
+    let (ok, stdout, stderr) = argos(&["fit", d, "--y", "decay", "--model", "ExpDec1"]);
     assert!(ok, "stderr: {stderr}");
     let t1: f64 = row(&stdout, "t1")[1].parse().unwrap();
     assert!((t1 - 4.0).abs() < 1e-5, "{stdout}");
 
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "fit",
         d,
         "--y",
@@ -145,7 +145,7 @@ fn instrumental_weighting_uses_the_error_column_named_with_yerr() {
     let dir = scratch("weights");
     let data = data_file(&dir);
     let (ok, stdout, stderr) =
-        sheaf(&["fit", data.to_str().unwrap(), "--y", "noisy", "--weight", "instrumental", "--yerr", "err"]);
+        argos(&["fit", data.to_str().unwrap(), "--y", "noisy", "--weight", "instrumental", "--yerr", "err"]);
     assert!(ok, "stderr: {stderr}");
     // Weighted least squares by hand, with w = 1/err^2.
     let (mut sw, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
@@ -163,20 +163,20 @@ fn instrumental_weighting_uses_the_error_column_named_with_yerr() {
     assert!((printed("Slope") - slope).abs() < 1e-5 * slope.abs(), "{stdout}\nwant slope {slope}");
     assert!((printed("Intercept") - intercept).abs() < 1e-5 * intercept.abs().max(1.0), "{stdout}");
     // The unweighted fit gives a different slope, so the weights did something.
-    let (_, plain, _) = sheaf(&["fit", data.to_str().unwrap(), "--y", "noisy"]);
+    let (_, plain, _) = argos(&["fit", data.to_str().unwrap(), "--y", "noisy"]);
     assert_ne!(row(&plain, "Slope")[1], row(&stdout, "Slope")[1]);
 
     // --yerr without instrumental weighting, and a count mismatch, are refused.
-    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "--y", "noisy", "--yerr", "err"]);
+    let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "--y", "noisy", "--yerr", "err"]);
     assert!(!ok && stderr.contains("--weight instrumental"), "{stderr}");
     let (ok, _, stderr) =
-        sheaf(&["fit", data.to_str().unwrap(), "--y", "noisy", "--weight", "instrumental", "--yerr", "err,line,decay"]);
+        argos(&["fit", data.to_str().unwrap(), "--y", "noisy", "--weight", "instrumental", "--yerr", "err,line,decay"]);
     assert!(!ok && stderr.contains("one per --y column"), "{stderr}");
 }
 
 #[test]
 fn the_function_list_and_clear_errors() {
-    let (ok, stdout, _) = sheaf(&["fit", "--list"]);
+    let (ok, stdout, _) = argos(&["fit", "--list"]);
     assert!(ok);
     assert!(stdout.lines().any(|l| l.trim_start().starts_with("Gauss ")), "{stdout}");
 
@@ -191,11 +191,11 @@ fn the_function_list_and_clear_errors() {
         (vec!["fit", d, "--y", "line", "--weight", "instrumental"], "Y-error column"),
         (vec!["fit", d, "--confidence", "1.5"], "--confidence"),
     ] {
-        let (ok, _, stderr) = sheaf(&args);
+        let (ok, _, stderr) = argos(&args);
         assert!(!ok, "{args:?} should fail");
         assert!(stderr.contains(expect), "{args:?}: {stderr}");
     }
-    let (ok, _, stderr) = sheaf(&["fit"]);
+    let (ok, _, stderr) = argos(&["fit"]);
     assert!(!ok && stderr.contains("INPUT"), "{stderr}");
 }
 
@@ -216,10 +216,10 @@ fn a_second_fit_without_y_leaves_the_result_columns_of_the_first_alone() {
         ));
     }
     std::fs::write(&data, text).unwrap();
-    let project = dir.join("it.sheaf");
-    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "-m", "ExpDec1", "--save", project.to_str().unwrap()]);
+    let project = dir.join("it.argos");
+    let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "-m", "ExpDec1", "--save", project.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
-    let (ok, stdout, stderr) = sheaf(&["fit", project.to_str().unwrap(), "-m", "linear"]);
+    let (ok, stdout, stderr) = argos(&["fit", project.to_str().unwrap(), "-m", "linear"]);
     assert!(ok, "stderr: {stderr}");
     assert_eq!(
         stdout.matches("Number of points").count(),
@@ -234,10 +234,10 @@ fn a_second_fit_without_y_leaves_the_result_columns_of_the_first_alone() {
 fn params_without_formula_is_refused() {
     let dir = scratch("params");
     let data = data_file(&dir);
-    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "-y", "line", "-m", "linear", "--params", "a,b"]);
+    let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "-y", "line", "-m", "linear", "--params", "a,b"]);
     assert!(!ok);
     assert!(stderr.contains("--formula"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "-y", "line", "--params", "a,b"]);
+    let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "-y", "line", "--params", "a,b"]);
     assert!(!ok);
     assert!(stderr.contains("--formula"), "{stderr}");
 }
@@ -249,21 +249,21 @@ fn bands_are_listed_drawn_and_checked() {
     let d = data.to_str().unwrap();
     let figure = dir.join("bands.svg");
     let (ok, stdout, stderr) =
-        sheaf(&["fit", d, "--y", "noisy", "--bands", "both", "--level", "90", "--plot", figure.to_str().unwrap()]);
+        argos(&["fit", d, "--y", "noisy", "--bands", "both", "--level", "90", "--plot", figure.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Bands at 90% confidence level"), "{stdout}");
     assert!(stdout.contains("upper prediction limit") && stdout.contains("lower confidence limit"), "{stdout}");
     let svg = std::fs::read_to_string(&figure).unwrap();
     assert!(svg.contains("upper confidence limit"), "the bands are in the legend");
 
-    let (ok, stdout, _) = sheaf(&["fit", d, "--y", "noisy", "--bands", "prediction"]);
+    let (ok, stdout, _) = argos(&["fit", d, "--y", "noisy", "--bands", "prediction"]);
     assert!(ok);
     assert!(stdout.contains("95%") && stdout.contains("prediction limit") && !stdout.contains("confidence limit"));
-    let (ok, stdout, _) = sheaf(&["fit", d, "--y", "noisy"]);
+    let (ok, stdout, _) = argos(&["fit", d, "--y", "noisy"]);
     assert!(ok && !stdout.contains("Bands at"));
 
     for level in ["0", "100", "-5"] {
-        let (ok, _, stderr) = sheaf(&["fit", d, "--bands", "both", &format!("--level={level}")]);
+        let (ok, _, stderr) = argos(&["fit", d, "--bands", "both", &format!("--level={level}")]);
         assert!(!ok && stderr.contains("--level"), "{level}: {stderr}");
     }
 }
@@ -274,13 +274,13 @@ fn iteration_controls_are_passed_on_and_checked() {
     let data = data_file(&dir);
     let d = data.to_str().unwrap();
     let (ok, stdout, stderr) =
-        sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--max-iterations", "300", "--tolerance", "1e-12"]);
+        argos(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--max-iterations", "300", "--tolerance", "1e-12"]);
     assert!(ok, "stderr: {stderr}");
     let t1: f64 = row(&stdout, "t1")[1].parse().unwrap();
     assert!((t1 - 4.0).abs() < 1e-5, "{stdout}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--max-iterations", "0"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--max-iterations", "0"]);
     assert!(!ok && stderr.contains("--max-iterations"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--tolerance", "0"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--tolerance", "0"]);
     assert!(!ok && stderr.contains("--tolerance"), "{stderr}");
 }
 
@@ -294,10 +294,10 @@ fn linear_fit_with_x_error_takes_the_x_error_column() {
     }
     let path = dir.join("xe.csv");
     std::fs::write(&path, text).unwrap();
-    let (ok, out, err) = sheaf(&["fit", path.to_str().unwrap(), "--model", "linearx", "--y", "B", "--xerr", "C"]);
+    let (ok, out, err) = argos(&["fit", path.to_str().unwrap(), "--model", "linearx", "--y", "B", "--xerr", "C"]);
     assert!(ok, "{err}");
     assert!(out.contains("Slope"), "{out}");
-    let (ok, _, err) = sheaf(&["fit", path.to_str().unwrap(), "--model", "linearx", "--y", "B"]);
+    let (ok, _, err) = argos(&["fit", path.to_str().unwrap(), "--model", "linearx", "--y", "B"]);
     assert!(!ok);
     assert!(err.contains("X-error"), "{err}");
 }
@@ -307,7 +307,7 @@ fn regress_compare_and_rank_print_their_tables() {
     let dir = scratch("more");
     let data = data_file(&dir);
     let p = data.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["fit", p, "--y", "noisy", "--regress", "x,decay"]);
+    let (ok, out, err) = argos(&["fit", p, "--y", "noisy", "--regress", "x,decay"]);
     assert!(ok, "{err}");
     assert!(out.contains("Intercept") && out.contains("Prob>F"), "{out}");
     // An exact exponential can fit to a residual of exactly 0 (it does on macOS on arm64), which
@@ -320,10 +320,10 @@ fn regress_compare_and_rank_print_their_tables() {
     let noisy_decay = dir.join("decay.csv");
     std::fs::write(&noisy_decay, text).unwrap();
     let q = noisy_decay.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["fit", q, "--y", "decay", "--model", "ExpDec1", "--compare", "linear"]);
+    let (ok, out, err) = argos(&["fit", q, "--y", "decay", "--model", "ExpDec1", "--compare", "linear"]);
     assert!(ok, "{err}");
     assert!(out.contains("AICc:   ExpDec1 is preferred"), "{out}");
-    let (ok, out, err) = sheaf(&["fit", p, "--y", "decay", "--rank", "ExpDec1,Gauss,ExpDec2"]);
+    let (ok, out, err) = argos(&["fit", p, "--y", "decay", "--rank", "ExpDec1,Gauss,ExpDec2"]);
     assert!(ok, "{err}");
     assert!(out.contains("Rank") && out.contains("ExpDec1"), "{out}");
 }
@@ -348,10 +348,10 @@ fn a_surface_fit_takes_z_and_a_surface_function() {
     let dir = scratch("surface");
     let data = xyz_file(&dir);
     let d = data.to_str().unwrap();
-    let project = dir.join("surface.sheaf");
+    let project = dir.join("surface.argos");
     // The file's columns are X, Y, Y: name the independent Y column and the Z column.
     let (ok, stdout, stderr) =
-        sheaf(&["fit", d, "--z", "z", "--y", "y", "--model", "Poly2D", "--save", project.to_str().unwrap()]);
+        argos(&["fit", d, "--z", "z", "--y", "y", "--model", "Poly2D", "--save", project.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
     let value = |name: &str| -> f64 { row(&stdout, name)[1].parse().unwrap() };
     assert!((value("z0") - 2.0).abs() < 0.05, "{stdout}");
@@ -361,14 +361,14 @@ fn a_surface_fit_takes_z_and_a_surface_function() {
     assert!(project.exists());
 
     // The list names the surface category; a curve function or a plot request is refused.
-    let (ok, list, _) = sheaf(&["fit", "--list"]);
+    let (ok, list, _) = argos(&["fit", "--list"]);
     assert!(ok);
     assert!(list.contains("Surface Fitting") && list.contains("Gauss2D"), "{list}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--z", "z", "--y", "y", "--model", "Gauss"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--z", "z", "--y", "y", "--model", "Gauss"]);
     assert!(!ok && stderr.contains("surface function"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--z", "z", "--y", "y", "--model", "Plane", "--plot", "x.png"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--z", "z", "--y", "y", "--model", "Plane", "--plot", "x.png"]);
     assert!(!ok && stderr.contains("--plot"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--x", "x", "--y", "z"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--x", "x", "--y", "z"]);
     assert!(!ok && stderr.contains("--z"), "{stderr}");
 }
 
@@ -377,7 +377,7 @@ fn covariance_and_correlation_matrices_go_to_the_parameter_sheet() {
     let dir = scratch("matrices");
     let data = data_file(&dir);
     let export = dir.join("params.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "fit",
         data.to_str().unwrap(),
         "--y",
@@ -409,12 +409,12 @@ fn auto_parameter_initialization_can_be_turned_off() {
     let dir = scratch("no-auto-init");
     let data = data_file(&dir);
     let d = data.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init"]);
+    let (ok, stdout, stderr) = argos(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init"]);
     assert!(ok, "stderr: {stderr}");
     let t1: f64 = row(&stdout, "t1")[1].parse().unwrap();
     assert!((t1 - 4.0).abs() < 1e-4, "{stdout}");
     let (ok, _, stderr) =
-        sheaf(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init", "--max-iterations", "1"]);
+        argos(&["fit", d, "--y", "decay", "-m", "ExpDec1", "--no-auto-init", "--max-iterations", "1"]);
     assert!(ok || stderr.contains("iteration"), "{stderr}");
 }
 
@@ -437,12 +437,12 @@ fn rout_leaves_an_outlier_out_of_the_fit() {
     }
     std::fs::write(&path, text).unwrap();
     let d = path.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&["fit", d, "--y", "y", "-m", "ExpDec1", "--rout", "1"]);
+    let (ok, stdout, stderr) = argos(&["fit", d, "--y", "y", "-m", "ExpDec1", "--rout", "1"]);
     assert!(ok, "stderr: {stderr}");
     // The ROUT note is one of the fit's warnings, printed on stderr.
     let all = format!("{stdout}{stderr}");
     assert!(all.contains("1 outlier(s)") && all.contains("point(s) 10"), "{all}");
-    let (ok, _, stderr) = sheaf(&["fit", d, "--y", "y", "-m", "Linear", "--rout", "1"]);
+    let (ok, _, stderr) = argos(&["fit", d, "--y", "y", "-m", "Linear", "--rout", "1"]);
     assert!(!ok && stderr.contains("ROUT"), "{stderr}");
 }
 
@@ -458,12 +458,12 @@ fn best_subsets_ranks_every_subset_of_the_regressors() {
     let data = dir.join("mr.csv");
     std::fs::write(&data, text).unwrap();
     let (ok, stdout, stderr) =
-        sheaf(&["fit", data.to_str().unwrap(), "--y", "y", "--regress", "a,b,c", "--best-subsets"]);
+        argos(&["fit", data.to_str().unwrap(), "--y", "y", "--regress", "a,b,c", "--best-subsets"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Adj. R^2") && stdout.contains("BestSubsets"), "{stdout}");
     let line =
         stdout.lines().find(|l| l.contains("BIC") && l.starts_with('a') && l.contains(", c")).unwrap_or_default();
     assert!(!line.is_empty(), "the a, c subset is marked best by BIC: {stdout}");
-    let (ok, _, stderr) = sheaf(&["fit", data.to_str().unwrap(), "--y", "y", "--best-subsets"]);
+    let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "--y", "y", "--best-subsets"]);
     assert!(!ok && stderr.contains("regress"), "{stderr}");
 }

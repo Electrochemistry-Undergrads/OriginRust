@@ -4,7 +4,7 @@
 #[path = "fixtures/decompose_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::decompose::{DecomposeModel, decompose};
+use argos_calc::decompose::{DecomposeModel, decompose};
 
 fn same(got: &[f64], want: &[f64], what: &str) {
     assert_eq!(got.len(), want.len(), "{what}");

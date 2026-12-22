@@ -4,7 +4,7 @@
 "no before-formula script or multi-column set"; the multi-column set existed, T53). The read-only box
 became usable: `name = expression` statements (with optional `double`/`int`/`const`/`range`, `//`
 comments) define names the formula uses. They are substituted into the formula
-(`sheaf_expr::Expr::parse_with_script`), so dependencies, Auto/Manual recalculation and the cycle check
+(`argos_expr::Expr::parse_with_script`), so dependencies, Auto/Manual recalculation and the cycle check
 work unchanged. The script is kept on the column (`Column::before_formula`), applied by Set Column
 Values and Set Multiple Columns Values, cleared with the formula, and named in the `.opj` save warnings.
 **Size:** M. **Spec:** `docs/spec/expression-language.md` 6.1.

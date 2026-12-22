@@ -1,5 +1,5 @@
 //! Process capability with normal and nonnormal models (Origin 2027's Quality improvement apps add nonnormal
-//! capability; Sheaf has no Origin 2016 capability window to copy, so nothing here is measured in Origin;
+//! capability; Argos has no Origin 2016 capability window to copy, so nothing here is measured in Origin;
 //! `docs/spec/statistics.md` section 36).
 //!
 //! - **Normal**: the within standard deviation is `R bar / d2` from the ranges of complete subgroups of `n` (a

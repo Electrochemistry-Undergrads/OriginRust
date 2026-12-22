@@ -4,7 +4,7 @@
   workbook and sheet and writes a listing of the columns and a sample of the cell values.
 
 .DESCRIPTION
-  The listing has the same format as `cargo run -p sheaf-io --example opj_dump -- FILE --cells`
+  The listing has the same format as `cargo run -p argos-io --example opj_dump -- FILE --cells`
   (see the header of crates/io/examples/opj_dump.rs), so the two can be compared with
   opj-compare-cells.ps1:
 
@@ -83,7 +83,7 @@ if ($CopyFirst) {
   $opened = $source
 }
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 30 minutes.' }
 $origin = $null

@@ -1,11 +1,11 @@
 //! The Nonlinear Implicit Curve Fit of a circle against the numbers Origin 2016 reported
 //! (`tools/origin-ref/t91/imp1.lines.txt`, 24 points of a circle with centre (2, 3), radius 5, noise sd 0.08;
 //! `docs/spec/fitting.md` section 18). Origin solves with ODRPACK, whose residual sum of squares and errors are
-//! about 0.1 % away from the exact orthogonal distances Sheaf computes, so the parameters are compared to 1e-6 and
+//! about 0.1 % away from the exact orthogonal distances Argos computes, so the parameters are compared to 1e-6 and
 //! the statistics to 2e-3 ("ODRPACK, Origin within 0.2 %"); the R-square total sum of squares is exact.
 //! The algebraic least-squares fit of `f = 0` is a different answer and is checked to be so.
 
-use sheaf_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
+use argos_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
 
 const X: [f64; 24] = [
     6.8771, 6.7559, 5.9526, 5.2031, 3.9579, 2.8619, 1.6235, 0.2221, -0.7142, -1.9336, -2.5504, -2.9623, -2.9532,

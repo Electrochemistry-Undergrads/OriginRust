@@ -5,7 +5,7 @@
 lines of the display (Data, Count, Stem, Leaf) to a new sheet, with the app page's options: Leaf Unit
 (auto or given), Auto Split Stem, Max Number of Leaves per Stem (50), Auto Trim Outliers (1.5 IQR,
 Low and High lines). Not measured (the app is not in Origin 2016): the result layout and the
-automatic leaf unit are Sheaf's own.
+automatic leaf unit are Argos's own.
 **Size:** M. **Spec:** `docs/spec/statistics.md` 28.
 
 ## Tests

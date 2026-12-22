@@ -1,19 +1,19 @@
-//! Runs `sheaf simulate` and checks what it prints and writes. The numbers are those of the Simulate Curve
-//! tool of `sheaf-core` (through `sheaf_ops::simulate`) and, for Gauss, those of its formula.
+//! Runs `argos simulate` and checks what it prints and writes. The numbers are those of the Simulate Curve
+//! tool of `argos-core` (through `argos_ops::simulate`) and, for Gauss, those of its formula.
 
-use sheaf_ops::simulate::{SimulateSpec, run_standalone};
+use argos_ops::simulate::{SimulateSpec, run_standalone};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-simulate-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-simulate-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -39,7 +39,7 @@ fn gauss(x: f64, y0: f64, xc: f64, w: f64, a: f64) -> f64 {
 fn a_gauss_curve_is_written_as_csv_with_the_typed_parameters() {
     let dir = scratch("gauss");
     let out = dir.join("curve.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "simulate",
         "--function",
         "gauss",
@@ -86,7 +86,7 @@ fn a_gauss_curve_is_written_as_csv_with_the_typed_parameters() {
 fn log_spacing_and_the_defaults_of_the_window() {
     let dir = scratch("log");
     let out = dir.join("decay.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "simulate",
         "-f",
         "ExpDec1",
@@ -112,7 +112,7 @@ fn log_spacing_and_the_defaults_of_the_window() {
         assert!((yi - want).abs() <= 1e-12, "x={xi}: {yi} against {want}");
     }
     // Nothing typed: Origin's window for Gauss, 200 points from -1 to 5, printed as CSV on standard output.
-    let (ok, stdout, stderr) = sheaf(&["simulate"]);
+    let (ok, stdout, stderr) = argos(&["simulate"]);
     assert!(ok, "{stderr}");
     let (x, _) = xy(&stdout);
     assert_eq!((x.len(), x[0], x[199]), (200, -1.0, 5.0));
@@ -125,9 +125,9 @@ fn the_x_of_a_column_is_used_and_the_sheet_goes_into_the_saved_project() {
     let dir = scratch("xof");
     let data = dir.join("data.csv");
     std::fs::write(&data, "T,Signal\n0.5,1\n1.5,2\n2.5,3\n").unwrap();
-    let project = dir.join("out.sheaf");
+    let project = dir.join("out.argos");
     let out = dir.join("curve.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "simulate",
         data.to_str().unwrap(),
         "--function",
@@ -147,7 +147,7 @@ fn the_x_of_a_column_is_used_and_the_sheet_goes_into_the_saved_project() {
     assert_eq!(x, [0.5, 1.5, 2.5]);
     assert_eq!(y[0], y[2]);
     assert!(y[1] > y[0]);
-    let (ok, info, stderr) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, stderr) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{stderr}");
     assert!(info.contains("Simulate1"), "{info}");
 }
@@ -156,19 +156,19 @@ fn the_x_of_a_column_is_used_and_the_sheet_goes_into_the_saved_project() {
 fn plot_writes_a_figure_and_the_project_keeps_the_graph() {
     let dir = scratch("plot");
     let figure = dir.join("curve.svg");
-    let project = dir.join("curve.sheaf");
+    let project = dir.join("curve.argos");
     let (ok, stdout, stderr) =
-        sheaf(&["simulate", "-f", "Lorentz", "--plot", figure.to_str().unwrap(), "--save", project.to_str().unwrap()]);
+        argos(&["simulate", "-f", "Lorentz", "--plot", figure.to_str().unwrap(), "--save", project.to_str().unwrap()]);
     assert!(ok, "{stderr}");
     assert!(stdout.contains("graph Graph1"), "{stdout}");
     assert!(std::fs::read_to_string(&figure).unwrap().contains("<svg"));
-    let (_, info, _) = sheaf(&["info", project.to_str().unwrap()]);
+    let (_, info, _) = argos(&["info", project.to_str().unwrap()]);
     assert!(info.contains("Graph1") && info.contains("Simulate1"), "{info}");
 }
 
 #[test]
 fn the_list_names_the_functions_with_their_starting_values() {
-    let (ok, stdout, stderr) = sheaf(&["simulate", "--list"]);
+    let (ok, stdout, stderr) = argos(&["simulate", "--list"]);
     assert!(ok, "{stderr}");
     let line = stdout.lines().find(|l| l.split_whitespace().next() == Some("Gauss")).expect("Gauss is listed");
     assert!(line.contains("y0=") && line.contains("xc=") && line.contains("w=") && line.contains("A="), "{line}");
@@ -194,7 +194,7 @@ fn bad_requests_fail_with_a_message_and_write_nothing() {
         (vec!["simulate", d, "--x-of", "Nope", "-o", o], "column 'Nope' was not found"),
         (vec!["simulate", d, "--sheet", "Sheet1", "-o", o], "needs no sheet"),
     ] {
-        let (ok, _, stderr) = sheaf(&args);
+        let (ok, _, stderr) = argos(&args);
         assert!(!ok, "{args:?} should fail");
         assert!(stderr.contains(want), "{args:?}: {stderr}");
     }

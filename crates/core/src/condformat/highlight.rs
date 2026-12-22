@@ -2,7 +2,7 @@
 //! two conditions joined by And or Or. The conditions are those of Origin's X-Function `wcolor`
 //! (`trrule.cond1` codes 0 to 8: equal to, not equal to, greater than, greater than or equal to,
 //! less than, less than or equal to, between, text that contains, custom). How each one treats text
-//! and missing cells is Sheaf's own choice and unmeasured (docs/spec/gui-look.md).
+//! and missing cells is Argos's own choice and unmeasured (docs/spec/gui-look.md).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -52,13 +52,13 @@ pub struct Cell<'a> {
 pub struct Tester<'r> {
     first: &'r Cond,
     second: Option<(Join, &'r Cond)>,
-    exprs: [Option<sheaf_expr::Expr>; 2],
+    exprs: [Option<argos_expr::Expr>; 2],
     cache: [HashMap<u64, bool>; 2],
 }
 
 /// Checks a custom condition: it must parse and use no variable other than `x`. The error says why not.
-pub fn check_custom(src: &str) -> Result<sheaf_expr::Expr, String> {
-    let expr = sheaf_expr::Expr::parse(src).map_err(|e| e.to_string())?;
+pub fn check_custom(src: &str) -> Result<argos_expr::Expr, String> {
+    let expr = argos_expr::Expr::parse(src).map_err(|e| e.to_string())?;
     if let Some(v) = expr.variables().into_iter().find(|v| v != "x") {
         return Err(format!("unknown name '{v}': the condition can use x, the cell's value"));
     }
@@ -108,7 +108,7 @@ impl<'r> Tester<'r> {
             Cond::Custom(_) => {
                 let (Some(v), Some(expr)) = (n, &self.exprs[which]) else { return false };
                 *self.cache[which].entry(v.to_bits()).or_insert_with(|| {
-                    let host = sheaf_expr::SimpleHost::new().var("x", v);
+                    let host = argos_expr::SimpleHost::new().var("x", v);
                     expr.eval(&host).is_ok_and(|r| r != 0.0 && !r.is_nan())
                 })
             }

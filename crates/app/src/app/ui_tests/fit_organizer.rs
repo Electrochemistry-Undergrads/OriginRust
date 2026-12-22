@@ -51,7 +51,7 @@ fn the_organizer_browses_functions_saved_by_the_builder() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let revision = h.state().doc.revision();
@@ -98,7 +98,7 @@ fn organizer_new_function_save_preserves_existing_files_and_project() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let revision = h.state().doc.revision();
@@ -118,7 +118,7 @@ fn organizer_new_function_save_preserves_existing_files_and_project() {
     settle(&mut h);
     let path = dir.join("MyFunction.FDF");
     let saved = std::fs::read_to_string(&path).expect("Save creates the function in the profile folder");
-    let definition = sheaf_fit::fdf::parse_fdf(&saved).unwrap();
+    let definition = argos_fit::fdf::parse_fdf(&saved).unwrap();
     assert_eq!(definition.name, "MyFunction");
     assert_eq!(definition.params.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["a", "b"]);
     assert!(definition.to_fit_function().is_ok());
@@ -155,7 +155,7 @@ fn organizer_rejects_invalid_definitions_before_creating_the_folder_and_recovers
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let project = serde_json::to_value(h.state().doc.project()).unwrap();
@@ -181,7 +181,7 @@ fn organizer_rejects_invalid_definitions_before_creating_the_folder_and_recovers
     click(&mut h, "Save");
     settle(&mut h);
     let saved = std::fs::read_to_string(dir.join("Calibration.FDF")).unwrap();
-    let definition = sheaf_fit::fdf::parse_fdf(&saved).unwrap();
+    let definition = argos_fit::fdf::parse_fdf(&saved).unwrap();
     assert_eq!(definition.name, "Calibration");
     assert_eq!(definition.params[0].name, "slope");
     assert!(definition.to_fit_function().is_ok());
@@ -192,7 +192,7 @@ fn organizer_rejects_invalid_definitions_before_creating_the_folder_and_recovers
 fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() {
     let dir = save_dir("organizer-edit-saved-expression");
     let path = dir.join("stored-calibration.fdf");
-    let original = sheaf_fit::fdf::write_fdf(
+    let original = argos_fit::fdf::write_fdf(
         "CalibrationEdit",
         "Original calibration",
         &[("gain".into(), 2.0), ("offset".into(), 1.0)],
@@ -200,7 +200,7 @@ fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() 
     );
     std::fs::write(&path, &original).unwrap();
     let other_path = dir.join("OtherFunction.FDF");
-    let other = sheaf_fit::fdf::write_fdf("OtherFunction", "Do not edit", &[("p".into(), 5.0)], "p*x");
+    let other = argos_fit::fdf::write_fdf("OtherFunction", "Do not edit", &[("p".into(), 5.0)], "p*x");
     std::fs::write(&other_path, &other).unwrap();
     let startup = Startup {
         paths: vec![data_file("organizer-edit-saved-expression")],
@@ -210,7 +210,7 @@ fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() 
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let revision = h.state().doc.revision();
@@ -244,7 +244,7 @@ fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() 
     settle(&mut h);
     let updated = std::fs::read_to_string(&path).unwrap();
     assert_ne!(updated, original);
-    let definition = sheaf_fit::fdf::parse_fdf(&updated).unwrap();
+    let definition = argos_fit::fdf::parse_fdf(&updated).unwrap();
     assert_eq!(definition.name, "CalibrationEdit");
     assert_eq!(definition.description.as_deref(), Some("Updated calibration"));
     assert_eq!(
@@ -272,7 +272,7 @@ fn organizer_edits_a_saved_expression_without_renaming_or_editing_the_project() 
 fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening() {
     let dir = save_dir("organizer-edit-guards");
     let path = dir.join("Guarded.FDF");
-    let original = sheaf_fit::fdf::write_fdf("Guarded", "Original", &[("a".into(), 2.0)], "a*x");
+    let original = argos_fit::fdf::write_fdf("Guarded", "Original", &[("a".into(), 2.0)], "a*x");
     std::fs::write(&path, &original).unwrap();
     let startup = Startup {
         paths: vec![data_file("organizer-edit-guards")],
@@ -282,7 +282,7 @@ fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening()
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let revision = h.state().doc.revision();
@@ -313,7 +313,7 @@ fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening()
         draft.name = "Guarded".into();
         draft.description = "My edit".into();
     }
-    let external = sheaf_fit::fdf::write_fdf("Guarded", "External edit", &[("a".into(), 7.0)], "a*x");
+    let external = argos_fit::fdf::write_fdf("Guarded", "External edit", &[("a".into(), 7.0)], "a*x");
     std::fs::write(&path, &external).unwrap();
     click(&mut h, "Save");
     settle(&mut h);
@@ -351,7 +351,7 @@ fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening()
     click(&mut h, "Save");
     settle(&mut h);
     assert_eq!(
-        sheaf_fit::fdf::parse_fdf(&std::fs::read_to_string(&path).unwrap()).unwrap().description.as_deref(),
+        argos_fit::fdf::parse_fdf(&std::fs::read_to_string(&path).unwrap()).unwrap().description.as_deref(),
         Some("Recovered edit")
     );
     assert_eq!(h.state().doc.revision(), revision);
@@ -362,12 +362,12 @@ fn organizer_edit_failures_preserve_the_saved_file_and_recover_after_reopening()
 fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_bytes() {
     let dir = save_dir("organizer-edit-browse-only");
     let path = dir.join("Editable.FDF");
-    let original = sheaf_fit::fdf::write_fdf("Editable", "Editable expression", &[("a".into(), 2.0)], "a*x");
+    let original = argos_fit::fdf::write_fdf("Editable", "Editable expression", &[("a".into(), 2.0)], "a*x");
     std::fs::write(&path, &original).unwrap();
     let imported_path = dir.join("Imported.FDF");
     let imported = format!(
         "{}\r\n; Preserve this imported comment\r\n",
-        sheaf_fit::fdf::write_fdf("Imported", "Imported expression", &[("a".into(), 3.0)], "a*x")
+        argos_fit::fdf::write_fdf("Imported", "Imported expression", &[("a".into(), 3.0)], "a*x")
     );
     std::fs::write(&imported_path, &imported).unwrap();
     let startup = Startup {
@@ -378,7 +378,7 @@ fn organizer_keeps_imported_definitions_read_only_and_noop_or_escape_preserves_b
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let project = serde_json::to_value(h.state().doc.project()).unwrap();

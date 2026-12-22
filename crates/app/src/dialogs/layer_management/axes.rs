@@ -1,6 +1,6 @@
 //! Axis settings that can be shared across the selected preview layers.
+use argos_core::graph::{Axis, AxisSide, Coords, Graph, OppositeAxisStyle, ScaleKind, ScaleLink, TickDirection};
 use eframe::egui;
-use sheaf_core::graph::{Axis, AxisSide, Coords, Graph, OppositeAxisStyle, ScaleKind, ScaleLink, TickDirection};
 
 const TICK_DIRECTIONS: [(TickDirection, &str); 4] = [
     (TickDirection::Both, "In & Out"),

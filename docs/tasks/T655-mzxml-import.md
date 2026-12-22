@@ -6,7 +6,7 @@ list (MZXML, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::mzxml` reads mzXML, mzML and mzData files as Origin 2016's M&ZXML filter laid out hand-made files: one
+`argos_io::mzxml` reads mzXML, mzML and mzData files as Origin 2016's M&ZXML filter laid out hand-made files: one
 sheet named after the file, an X column "m/z array of scan #N" (or "time array" for a chromatogram) and a Y column
 "intensity array of scan #N" per scan. Unlike Origin it reads mzXML files without a scan index and gives each mzData
 spectrum its own arrays.

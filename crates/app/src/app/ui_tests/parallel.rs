@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::graph::{ParallelStyle, PlotKind};
+use argos_core::graph::{ParallelStyle, PlotKind};
 
 /// Species and four numeric columns, three rows per species.
 fn parallel_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -17,7 +17,7 @@ fn parallel_file(tag: &str) -> PathBuf {
     path
 }
 
-fn make_parallel(h: &mut Harness<'static, SheafApp>, item: &str) -> sheaf_core::WindowId {
+fn make_parallel(h: &mut Harness<'static, ArgosApp>, item: &str) -> argos_core::WindowId {
     show_window(h, "Book1 - sample.csv");
     let before = project(h).graphs().count();
     select_b_and_c(h);
@@ -70,7 +70,7 @@ fn a_parallel_index_takes_its_group_from_the_text_column() {
 fn plot_details_has_a_parallel_tab_shared_by_the_plots_with_undo() {
     let mut h = start(vec![data_file("parallel-details")]);
     let id = make_parallel(&mut h, "Parallel Plot");
-    let styles = |h: &Harness<'static, SheafApp>| -> Vec<ParallelStyle> {
+    let styles = |h: &Harness<'static, ArgosApp>| -> Vec<ParallelStyle> {
         project(h).graph(id).unwrap().layers[0].plots.iter().map(|p| p.parallel).collect()
     };
     let before = styles(&h);

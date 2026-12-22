@@ -1,5 +1,5 @@
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{ColumnData, Designation, Document, Project, RecalcMode};
+use argos_core::format::NumberFormat;
+use argos_core::{ColumnData, Designation, Document, Project, RecalcMode};
 
 #[test]
 fn an_empty_format_overrides_the_columns_display_without_changing_omitted_formats() {

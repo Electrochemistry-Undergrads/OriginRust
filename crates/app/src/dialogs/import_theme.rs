@@ -3,9 +3,9 @@
 //! windows keep a [`ThemeRow`] and implement [`Themed`]; the stores are read when a window opens
 //! and after a change, never per frame. Rules: `docs/spec/import-ascii.md`, "Dialog themes".
 
+use argos_io::IoError;
+use argos_io::themes::{self, DEFAULT_LABEL, LAST_USED_LABEL, ThemeError};
 use eframe::egui::{self, RichText};
-use sheaf_io::IoError;
-use sheaf_io::themes::{self, DEFAULT_LABEL, LAST_USED_LABEL, ThemeError};
 use std::path::{Path, PathBuf};
 
 /// What the row asks the window to do.
@@ -213,7 +213,7 @@ pub trait Themed {
     fn record_theme(&self, dir: &Path) -> Result<(), IoError>;
 
     /// Points the window at the theme folder and starts it from `<last used>` when there is one,
-    /// else from `<default>` (Sheaf's choice).
+    /// else from `<default>` (Argos's choice).
     fn attach_themes(&mut self, dir: Option<PathBuf>) {
         let Some(dir) = dir else {
             let salt = self.theme_row().salt;

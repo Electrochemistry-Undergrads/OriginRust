@@ -2,8 +2,8 @@
 //! String mode compares displayed text. Searches traverse columns from the cursor and wrap,
 //! optionally upward. Replacement edits are applied by the caller in one undo step.
 
+use argos_core::{Column, WindowId, Worksheet};
 use eframe::egui;
-use sheaf_core::{Column, WindowId, Worksheet};
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -182,7 +182,7 @@ impl FindDialog {
                     .show_ui(ui, |_ui| {});
             });
             egui::CollapsingHeader::new("Options").default_open(true).show(ui, |ui| {
-                // Sheaf has no individual cell links. Formula columns remain protected by the caller.
+                // Argos has no individual cell links. Formula columns remain protected by the caller.
                 ui.add_enabled(false, egui::Checkbox::new(&mut true, "Skip linked cells"));
                 if self.selection.is_some() {
                     ui.checkbox(&mut self.selection_only, "Find/Replace in selected range");
@@ -523,7 +523,7 @@ pub fn find_next(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn find_goes_down_columns_from_the_cursor_and_wraps_around() {

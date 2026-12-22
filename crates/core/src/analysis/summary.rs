@@ -1,5 +1,5 @@
 //! Statistics > Descriptive Statistics > Graphical Summary (T40) as a tool of `Project::analyze`. The numbers are in
-//! `sheaf_calc::graph_summary`; what the tool computes and draws is written down in `docs/spec/statistics.md`,
+//! `argos_calc::graph_summary`; what the tool computes and draws is written down in `docs/spec/statistics.md`,
 //! section 22.
 //!
 //! For each chosen column (and each group of the optional group columns) the tool writes three tables to a new
@@ -505,7 +505,7 @@ const RED: crate::color::Color = crate::color::Color::rgb(200, 30, 30);
 
 impl Project {
     /// The graph of one variable-group: histogram with normal curve (top left), interval plot (bottom left) and
-    /// normal probability plot (right), three layers with frames of their own (Sheaf's layout).
+    /// normal probability plot (right), three layers with frames of their own (Argos's layout).
     pub(super) fn summary_graph(&mut self, ids: &[ColumnId], g: &SummaryGraph) -> WindowId {
         use crate::graph::Frame;
         let graph = self.add_graph(crate::template::Template::Scatter);

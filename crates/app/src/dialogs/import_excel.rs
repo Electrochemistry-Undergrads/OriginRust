@@ -10,14 +10,14 @@ use super::import::{
 };
 use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
+use argos_core::template::Template;
+use argos_io::batch::{ImportMode, PlaceOptions};
+use argos_io::chi::ChiOptions;
+use argos_io::excel::{ExcelOptions, SheetInfo, SheetKind, SheetPreview, SheetRef};
+use argos_io::themes::{self, ExcelSettings};
+use argos_io::{ImportKind, Imported, IoError};
 use eframe::egui::{self, Color32, RichText};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use sheaf_core::template::Template;
-use sheaf_io::batch::{ImportMode, PlaceOptions};
-use sheaf_io::chi::ChiOptions;
-use sheaf_io::excel::{ExcelOptions, SheetInfo, SheetKind, SheetPreview, SheetRef};
-use sheaf_io::themes::{self, ExcelSettings};
-use sheaf_io::{ImportKind, Imported, IoError};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -90,7 +90,7 @@ impl FileEntry {
         let path = &self.path;
         let shown = &mut self.shown;
         self.sheets.get_or_insert_with(|| {
-            let list = sheaf_io::excel::list_sheets(path).map_err(|e| e.to_string())?;
+            let list = argos_io::excel::list_sheets(path).map_err(|e| e.to_string())?;
             let choices: Vec<Choice> = list
                 .into_iter()
                 .map(|info| {
@@ -137,7 +137,7 @@ pub struct ExcelImportDialog {
     /// A failure to record `<last used>` at OK, for the application to log.
     theme_warning: Option<String>,
     /// The workbook whose data OK replaces (Data Connector > Change Subset..., T626); `None` imports new books.
-    pub reimport_into: Option<sheaf_core::WindowId>,
+    pub reimport_into: Option<argos_core::WindowId>,
     #[cfg(test)]
     preview_runs: usize,
 }
@@ -149,7 +149,7 @@ impl ExcelImportDialog {
             current: 0,
             opts: ExcelOptions::default(),
             partial_except_first: false,
-            // Origin's Excel import does not graph (not measured); Sheaf leaves the choice to the user.
+            // Origin's Excel import does not graph (not measured); Argos leaves the choice to the user.
             plot: false,
             template: None,
             mode: ImportMode::NewBook,
@@ -168,7 +168,7 @@ impl ExcelImportDialog {
 
     /// Data Connector > Change Subset... for an Excel book (T626): the window starts from the book's saved settings,
     /// with the saved sheets ticked (every worksheet when none were named), and its OK replaces `book`'s data.
-    pub fn start_from_saved(&mut self, saved: ExcelOptions, book: sheaf_core::WindowId) {
+    pub fn start_from_saved(&mut self, saved: ExcelOptions, book: argos_core::WindowId) {
         let wanted = saved.sheets.clone();
         self.opts = ExcelOptions { sheets: Vec::new(), ..saved };
         self.reimport_into = Some(book);
@@ -197,7 +197,7 @@ impl ExcelImportDialog {
         }
         let Ok(opts) = self.options_for(0) else { return };
         let path = self.files[0].path.clone();
-        let Ok(imported) = sheaf_io::excel::read_workbook(&path, &opts) else { return };
+        let Ok(imported) = argos_io::excel::read_workbook(&path, &opts) else { return };
         let restored = imported
             .sheets
             .iter()
@@ -335,11 +335,11 @@ impl ExcelImportDialog {
         self.sync_columns();
         let opts = self.options_for(index)?;
         let path = self.files[index].path.clone();
-        let mut imported = sheaf_io::import_file_with_excel(
+        let mut imported = argos_io::import_file_with_excel(
             &path,
             ImportKind::Auto,
             &ChiOptions::default(),
-            &sheaf_io::ascii::AsciiOptions::default(),
+            &argos_io::ascii::AsciiOptions::default(),
             &opts,
         )
         .map_err(|e| e.to_string())?;
@@ -358,7 +358,7 @@ impl ExcelImportDialog {
                 source_selection.get(&source).map(|cols| (output, cols.clone()))
             })
             .collect();
-        sheaf_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
+        argos_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
         Ok(imported)
     }
 
@@ -497,14 +497,14 @@ impl ExcelImportDialog {
         {
             self.preview_runs += 1;
         }
-        let result = sheaf_io::excel::preview_sheet(&key.0, &SheetRef::Index(key.1), &key.2, PREVIEW_ROWS)
+        let result = argos_io::excel::preview_sheet(&key.0, &SheetRef::Index(key.1), &key.2, PREVIEW_ROWS)
             .map_err(|e| e.to_string());
         let columns = result.as_ref().map_err(Clone::clone).and_then(|preview| {
             if preview.layout.is_none() {
                 return Ok(Vec::new());
             }
             let opts = ExcelOptions { sheets: vec![SheetRef::Index(key.1)], ..key.2.clone() };
-            let imported = sheaf_io::excel::read_workbook(&key.0, &opts).map_err(|e| e.to_string())?;
+            let imported = argos_io::excel::read_workbook(&key.0, &opts).map_err(|e| e.to_string())?;
             let first = preview.layout.as_ref().map_or(1, |layout| layout.first_column);
             let read = key.2.columns.read.max(1);
             let period = read.saturating_add(key.2.columns.skip);
@@ -555,7 +555,7 @@ impl ExcelImportDialog {
             if ui.small_button("Add files...").clicked()
                 && let Some(more) = crate::file_dialog::FileDialog::new()
                     .set_title("Add Excel workbooks")
-                    .add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
+                    .add_filter("Excel workbooks", &argos_io::excel::EXTENSIONS)
                     .pick_files()
             {
                 self.files.extend(more.into_iter().map(FileEntry::new));
@@ -612,12 +612,12 @@ impl ExcelImportDialog {
             ExcelPage::Miscellaneous => {
                 egui::Grid::new("excel_misc").num_columns(2).spacing([12.0, 5.0]).show(ui, |ui| {
                     ui.label("Dates and times");
-                    let mut as_text = self.opts.dates == sheaf_io::ascii::DateImport::AsText;
+                    let mut as_text = self.opts.dates == argos_io::ascii::DateImport::AsText;
                     if ui.checkbox(&mut as_text, "Keep as text").changed() {
                         self.opts.dates = if as_text {
-                            sheaf_io::ascii::DateImport::AsText
+                            argos_io::ascii::DateImport::AsText
                         } else {
-                            sheaf_io::ascii::DateImport::Detect
+                            argos_io::ascii::DateImport::Detect
                         };
                     }
                     ui.end_row();
@@ -806,7 +806,7 @@ impl ExcelImportDialog {
 }
 
 /// What the importer makes of the row `number` (an Excel row number).
-fn row_tag(layout: &sheaf_io::excel::SheetLayout, number: usize) -> &'static str {
+fn row_tag(layout: &argos_io::excel::SheetLayout, number: usize) -> &'static str {
     if number == layout.long_name_line {
         "Name"
     } else if number == layout.units_line {
@@ -835,7 +835,7 @@ pub(super) fn column_letters(mut n: usize) -> String {
 /// The workbooks among `paths` (by name and first bytes: a text file named `.xls` is not one), and
 /// the other files.
 pub fn split_excel(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    paths.into_iter().partition(|p| sheaf_io::is_excel_workbook(Path::new(p)))
+    paths.into_iter().partition(|p| argos_io::is_excel_workbook(Path::new(p)))
 }
 
 impl Themed for ExcelImportDialog {
@@ -882,8 +882,8 @@ mod tests {
     use super::*;
 
     fn selection_file(tag: &str, wide: usize) -> PathBuf {
-        use sheaf_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
-        let dir = std::env::temp_dir().join(format!("sheaf-excel-columns-{tag}-{}", std::process::id()));
+        use argos_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
+        let dir = std::env::temp_dir().join(format!("argos-excel-columns-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("selection.xlsx");
         let make = |name: &str, count| {
@@ -903,7 +903,7 @@ mod tests {
         let empty = Worksheet::new("Empty");
         let first = make("Wide", wide);
         let second = make("Second", 3);
-        sheaf_io::excel::write_xlsx(&[&empty, &first, &second], &path, &Default::default()).unwrap();
+        argos_io::excel::write_xlsx(&[&empty, &first, &second], &path, &Default::default()).unwrap();
         path
     }
 
@@ -941,7 +941,7 @@ mod tests {
         dialog.refresh_preview();
         assert_eq!(dialog.columns.selection(&path), BTreeMap::from([(2, vec![1])]));
         dialog.files[0].shown = 1;
-        dialog.opts.columns = sheaf_io::ascii::ImportSelection { first: 2, last: 0, read: 2, skip: 1 };
+        dialog.opts.columns = argos_io::ascii::ImportSelection { first: 2, last: 0, read: 2, skip: 1 };
         dialog.refresh_preview();
         assert!(dialog.columns.selection(&path).is_empty());
         assert_eq!(
@@ -955,7 +955,7 @@ mod tests {
     fn saved_column_choices_restore_across_skipped_empty_excel_sheets() {
         let path = selection_file("restore", 4);
         let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
-        dialog.start_from_saved(ExcelOptions::default(), sheaf_core::WindowId(1));
+        dialog.start_from_saved(ExcelOptions::default(), argos_core::WindowId(1));
         dialog.restore_columns(BTreeMap::from([(0, vec![2]), (1, vec![0])]));
         assert_eq!(dialog.columns.selection(&path), BTreeMap::from([(2, vec![2]), (3, vec![0])]));
         let imported = dialog.read(0).unwrap();
@@ -1077,7 +1077,7 @@ mod tests {
 
     #[test]
     fn excel_files_are_told_apart_from_data_files_and_from_text_named_like_them() {
-        let dir = std::env::temp_dir().join(format!("sheaf-split-excel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-split-excel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = |name: &str, bytes: &[u8]| {

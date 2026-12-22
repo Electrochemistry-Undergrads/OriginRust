@@ -1,7 +1,7 @@
 # T515: Life data regression with arbitrary censoring
 
 **Status:** done 2026-11-28 (Claude Windows "claude:gmail", statistics 48). T391's "Left" (Origin 2026b regression
-with life data): Statistics > Survival Analysis > Life Data Regression... ("Failure windows") and `sheaf analyze lifereg
+with life data): Statistics > Survival Analysis > Life Data Regression... ("Failure windows") and `argos analyze lifereg
 --windows` take covariates with start and end columns, so rows may be exact, right-, left- or interval-censored. Not
 measured in Origin.
 **Size:** S. **Spec:** statistics 48.

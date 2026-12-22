@@ -6,13 +6,13 @@
 ## What it does
 
 An axis with date tick labels keeps its date pattern in `.opj` files: Origin's tick format numbers (`layer.x.label.numFormat`, the low
-nibble of byte `0x26`) are the Date display list, so the writer writes the ten Sheaf patterns that list has within 4 bits and the reader
+nibble of byte `0x26`) are the Date display list, so the writer writes the ten Argos patterns that list has within 4 bits and the reader
 maps every number back (a date-and-time format gives its date part). Other patterns are written as month/day/year with the warning as
 before.
 
 ## Checked
 
-`sheaf-date-ticks.opj` (ignored test `write_date_ticks_project_for_origin`): Origin reported label type 4 (date) with `numFormat` 5 and 12
+`argos-date-ticks.opj` (ignored test `write_date_ticks_project_for_origin`): Origin reported label type 4 (date) with `numFormat` 5 and 12
 for the day and `yymmdd` axes.
 
 ## Tests

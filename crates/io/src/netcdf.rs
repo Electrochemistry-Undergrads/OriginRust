@@ -16,10 +16,10 @@
 //! NetCDF-4 files (HDF5 inside) go to [`crate::netcdf4`] and get the same layout (T666).
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most values read per variable, and the most dimensions, attributes or variables in a list.

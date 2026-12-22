@@ -99,7 +99,7 @@ impl PanelLayout {
         }
     }
 
-    /// Sheaf's grid of `rows` x `cols` panels for a template whose layer sits at `frame` on its
+    /// Argos's grid of `rows` x `cols` panels for a template whose layer sits at `frame` on its
     /// page: the page is the template's page repeated (`PanelPage::Tiled`) and each panel sits in
     /// its cell where the template puts its layer, so every panel has the room of a single graph
     /// and its labels fit as they do there. The margins are the template's margins divided by the

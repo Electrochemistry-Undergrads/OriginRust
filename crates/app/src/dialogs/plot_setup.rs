@@ -4,10 +4,10 @@
 //! Preview (greyed), OK, Cancel and Apply. The edits are made to the graph at once and form one undo
 //! step; Cancel takes them back.
 
+use argos_core::column::Designation;
+use argos_core::graph::*;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::column::Designation;
-use sheaf_core::graph::*;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 const LABEL: &str = "Plot setup";
 

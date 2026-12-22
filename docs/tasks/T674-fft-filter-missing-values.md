@@ -7,8 +7,8 @@ Origin 2016 (`re-workspace/scratch/t674`, local only). Follows T673.
 ## What it does
 
 - FFT Filters (`fft_filters`): a row whose X or Y is missing is left out, the other rows are filtered with the
-  interval of their own X values, and the row stays missing in the result. Sheaf refused missing values.
-- IFFT (`ifft1`) refuses a missing real or imaginary part, as Sheaf already did.
+  interval of their own X values, and the row stays missing in the result. Argos refused missing values.
+- IFFT (`ifft1`) refuses a missing real or imaginary part, as Argos already did.
 
 ## Left
 

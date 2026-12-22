@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/rarechart_reference.rs: G and T control chart limits for
-`sheaf_calc::rarechart` (T364), from scipy.
+`argos_calc::rarechart` (T364), from scipy.
 
 - G chart: p = 1/(gbar + 1); sigma limits gbar +- 3 sqrt(gbar(gbar + 1)); probability limits as the continuous
   geometric quantile, whose ceiling is checked against scipy.stats.geom.ppf (support shifted to 0).

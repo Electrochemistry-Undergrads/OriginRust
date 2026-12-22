@@ -1,5 +1,5 @@
 //! Surface fits `z = f(x, y)` on three worksheet columns (`docs/spec/fitting.md`, section 15).
-//! The numerics are in `sheaf_fit::nlsf::fit_xyz` and `sheaf_fit::surface`; this file gathers the
+//! The numerics are in `argos_fit::nlsf::fit_xyz` and `argos_fit::surface`; this file gathers the
 //! X, Y and Z columns and places the results in the workbook:
 //!
 //! - a parameter sheet `FitSurface1` and its `Stats` companion, laid out as for curve fits;
@@ -9,7 +9,7 @@
 //!
 //! Nothing changes in the project when the fit fails.
 
-use sheaf_fit::{FitError, nlsf};
+use argos_fit::{FitError, nlsf};
 
 use super::{
     BandChoice, FitData, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo, Project,
@@ -26,17 +26,17 @@ const GRID: usize = 50;
 /// Origin's category name of the surface functions.
 pub const SURFACE_CATEGORY: &str = "Surface Fitting";
 
-/// The surface functions with their parameters and formulas, for menus and `sheaf fit --list`
+/// The surface functions with their parameters and formulas, for menus and `argos fit --list`
 /// (they are not part of [`super::builtin_functions`], which lists the curve functions).
 pub fn surface_functions() -> Vec<FunctionInfo> {
-    sheaf_fit::surface::names()
+    argos_fit::surface::names()
         .into_iter()
         .map(|name| FunctionInfo {
             name: name.to_string(),
             category: SURFACE_CATEGORY.to_string(),
             priority: "P1".to_string(),
-            params: sheaf_fit::surface::param_names(name).unwrap_or_default().iter().map(|p| p.to_string()).collect(),
-            formula: sheaf_fit::surface::formula(name).map(str::to_string),
+            params: argos_fit::surface::param_names(name).unwrap_or_default().iter().map(|p| p.to_string()).collect(),
+            formula: argos_fit::surface::formula(name).map(str::to_string),
             derived: Vec::new(),
         })
         .collect()
@@ -59,10 +59,10 @@ pub fn surface_columns(project: &Project, z: ColumnId) -> Option<(ColumnId, Colu
 /// The function of a surface model with the settings applied.
 fn surface_function(model: &FitModel, settings: &[super::ParamSetting]) -> Result<nlsf::FitFunction, FitError> {
     let mut func = match model {
-        FitModel::BuiltIn(name) => sheaf_fit::surface::get(name).ok_or_else(|| {
+        FitModel::BuiltIn(name) => argos_fit::surface::get(name).ok_or_else(|| {
             FitError::BadFunction(format!(
                 "'{name}' is not a surface function; the surface functions are {}",
-                sheaf_fit::surface::names().join(", ")
+                argos_fit::surface::names().join(", ")
             ))
         })?,
         FitModel::Formula { formula, params } => {
@@ -70,7 +70,7 @@ fn surface_function(model: &FitModel, settings: &[super::ParamSetting]) -> Resul
             nlsf::FitFunction::from_formula_xy("User defined", formula, &names)?
         }
         FitModel::Fdf(text) => {
-            let f = sheaf_fit::fdf::parse_fdf(text)?.to_fit_function()?;
+            let f = argos_fit::fdf::parse_fdf(text)?.to_fit_function()?;
             if f.x2_name.is_none() {
                 return Err(FitError::BadFunction("this .FDF function has one independent variable, not two".into()));
             }
@@ -227,7 +227,7 @@ impl Project {
             )));
         }
         let derived = match &request.model {
-            FitModel::BuiltIn(_) => sheaf_fit::surface::derived_values(&func.name, &report.params),
+            FitModel::BuiltIn(_) => argos_fit::surface::derived_values(&func.name, &report.params),
             _ => Vec::new(),
         };
         let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
@@ -302,7 +302,7 @@ impl Project {
         let mut grid_ws = Worksheet::new(free_sheet_name(sheets, "FitSurfaceCurve"));
 
         let p = &report.params;
-        let numbers = |f: &dyn Fn(&sheaf_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
+        let numbers = |f: &dyn Fn(&argos_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
         let level = format!("{}%", (report.confidence_level * 100.0 * 1e6).round() / 1e6);
         let param_columns: Vec<(Designation, String, ColumnData)> = vec![
             (Designation::Label, "Parameter".into(), ColumnData::text(p.iter().map(|q| q.name.clone()).collect())),

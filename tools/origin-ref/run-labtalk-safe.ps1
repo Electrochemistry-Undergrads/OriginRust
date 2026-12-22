@@ -6,7 +6,7 @@ param([Parameter(Mandatory=$true)][string]$Script,[string]$WorkDir='.',[int]$Tim
 $inv=[Globalization.CultureInfo]::InvariantCulture
 $work=(Resolve-Path $WorkDir).Path.TrimEnd('\')+'\'
 $lines=Get-Content -LiteralPath $Script
-$lock=New-Object System.Threading.Mutex($false,'Global\SheafOriginReference')
+$lock=New-Object System.Threading.Mutex($false,'Global\ArgosOriginReference')
 try{$held=$lock.WaitOne([TimeSpan]::FromMinutes(30))}catch [System.Threading.AbandonedMutexException]{$held=$true}
 $origin=$null
 $before=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Origin*' } | ForEach-Object { $_.Id })

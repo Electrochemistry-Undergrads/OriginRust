@@ -9,9 +9,9 @@
 
 use std::sync::{Arc, OnceLock};
 
+use argos_expr::{Expr, SimpleHost};
 use nalgebra::Complex;
 use serde::Deserialize;
-use sheaf_expr::{Expr, SimpleHost};
 
 use crate::nlsf::{FitFunction, InitFn, Model, ModelFn, ParamSpec};
 use crate::report::Parameter;

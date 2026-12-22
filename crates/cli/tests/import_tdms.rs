@@ -1,10 +1,10 @@
-//! `sheaf import` of a National Instruments TDMS file (T656): a sheet per group, a column per channel, as Origin 2016.
+//! `argos import` of a National Instruments TDMS file (T656): a sheet per group, a column per channel, as Origin 2016.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-tdms-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-tdms-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -42,13 +42,13 @@ fn a_tdms_group_imports_as_a_sheet() {
     let dir = scratch("import");
     let path = dir.join("bench.tdms");
     std::fs::write(&path, bytes).unwrap();
-    let out_path = dir.join("bench.sheaf");
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let out_path = dir.join("bench.argos");
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()])
         .output()
         .expect("the program starts");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let book = p.workbooks().next().unwrap();
     assert_eq!(book.long_name, "bench");
     let s = &book.sheets[0];

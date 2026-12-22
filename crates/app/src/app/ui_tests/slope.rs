@@ -1,12 +1,12 @@
 use super::*;
 
-fn slopes(h: &Harness<'static, SheafApp>) -> Vec<sheaf_core::graph::SlopeAnnotation> {
+fn slopes(h: &Harness<'static, ArgosApp>) -> Vec<argos_core::graph::SlopeAnnotation> {
     graph(h).layers[0].slopes.clone()
 }
 
 /// The screen position of the data point `(x, y)` of the first layer.
-fn data_point(h: &Harness<'static, SheafApp>, x: f64, y: f64) -> egui::Pos2 {
-    let g = &sheaf_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
+fn data_point(h: &Harness<'static, ArgosApp>, x: f64, y: f64) -> egui::Pos2 {
+    let g = &argos_plot::layout_geometry(project(h), graph(h).id).unwrap()[0];
     let (px, py) = g.data_to_page(x, y);
     graph_ui(h).page_point(px, py).unwrap()
 }
@@ -97,7 +97,7 @@ fn slope_decimal_places_apply_as_one_undo_step_and_cancel_keeps_the_applied_valu
     let mut expected = before.clone();
     expected.layers[0].slopes[0].decimal_places = Some(3);
     assert_eq!(*graph(&h), expected);
-    let svg = sheaf_plot::render_svg(project(&h), expected.id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), expected.id).unwrap();
     assert!(svg.contains("slope = 2.000"), "the exported label uses the applied precision");
     assert_eq!(h.state().doc.undo_label(), Some("Edit slope annotation"));
     let revision = h.state().doc.revision();
@@ -137,11 +137,11 @@ fn legacy_slope_precision_is_retained_until_fixed_decimal_places_are_chosen() {
 }
 
 /// Adds a slope between rows 1 and 4 to the first graph's plot.
-fn graph_mut_layer(h: &mut Harness<'static, SheafApp>) {
+fn graph_mut_layer(h: &mut Harness<'static, ArgosApp>) {
     let y = graph(h).layers[0].plots[0].y;
     let g = graph(h).id;
     h.state_mut().doc.apply("Add slope annotation", |p| {
-        p.graph_mut(g).unwrap().layers[0].slopes.push(sheaf_core::graph::SlopeAnnotation::new(y, 0, 3));
+        p.graph_mut(g).unwrap().layers[0].slopes.push(argos_core::graph::SlopeAnnotation::new(y, 0, 3));
     });
     settle(h);
 }
@@ -153,7 +153,7 @@ fn the_slope_tool_ignores_unusable_plots_and_refuses_a_masked_second_point() {
     let g = graph(&h).id;
     // A plot without one point per row: the click is ignored and the status bar says why.
     h.state_mut().doc.apply("Histogram", |p| {
-        p.graph_mut(g).unwrap().layers[0].plots[0].kind = sheaf_core::graph::PlotKind::Histogram;
+        p.graph_mut(g).unwrap().layers[0].plots[0].kind = argos_core::graph::PlotKind::Histogram;
     });
     settle(&mut h);
     h.get_by_label("Tools toolbar: Slope").click();
@@ -167,7 +167,7 @@ fn the_slope_tool_ignores_unusable_plots_and_refuses_a_masked_second_point() {
     settle(&mut h);
     // A masked second point is refused; the first point stays picked.
     h.state_mut().doc.apply("Scatter", |p| {
-        p.graph_mut(g).unwrap().layers[0].plots[0].kind = sheaf_core::graph::PlotKind::Scatter;
+        p.graph_mut(g).unwrap().layers[0].plots[0].kind = argos_core::graph::PlotKind::Scatter;
         p.column_mut(y).unwrap().mask.insert(3);
     });
     settle(&mut h);

@@ -1,7 +1,7 @@
-//! A column's sampling interval (T84) survives saving: in the `.sheaf` file, and through the
+//! A column's sampling interval (T84) survives saving: in the `.argos` file, and through the
 //! companion of an `.opj` save, whose warnings name it (the `.opj` written here does not hold it).
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
@@ -13,10 +13,10 @@ impl Drop for Dir {
 }
 
 #[test]
-fn the_interval_and_its_plot_survive_saving_as_sheaf_and_opj() {
-    let dir = Dir(std::env::temp_dir().join(format!("sheaf-sampling-{}", std::process::id())));
+fn the_interval_and_its_plot_survive_saving_as_argos_and_opj() {
+    let dir = Dir(std::env::temp_dir().join(format!("argos-sampling-{}", std::process::id())));
     std::fs::create_dir(&dir.0).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let mut project = Project::new();
         let book = project.add_workbook("");
         project.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
@@ -24,7 +24,7 @@ fn the_interval_and_its_plot_survive_saving_as_sheaf_and_opj() {
         project.set_sampling_interval(&[y], 0.0, 0.5, "Time", "s").unwrap();
         project.plot_columns(Template::Scatter, &[y]).unwrap();
         let path = dir.0.join(format!("interval.{extension}"));
-        let saved = sheaf_io::save::save_project(&project, &path).unwrap();
+        let saved = argos_io::save::save_project(&project, &path).unwrap();
         assert!(saved.main_written);
         if extension == "opj" {
             assert!(
@@ -33,7 +33,7 @@ fn the_interval_and_its_plot_survive_saving_as_sheaf_and_opj() {
                 saved.warnings
             );
         }
-        let opened = sheaf_io::open_project(&path).unwrap().project;
+        let opened = argos_io::open_project(&path).unwrap().project;
         let sheet = &opened.workbooks().next().unwrap().sheets[0];
         let s = sheet.columns[1].sampling.clone().expect("the interval is kept");
         assert_eq!((s.x0, s.inc, s.long_name.as_str(), s.units.as_str()), (0.0, 0.5, "Time", "s"));

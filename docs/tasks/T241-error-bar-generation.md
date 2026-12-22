@@ -3,7 +3,7 @@
 **Status:** done 2026-11-20 (Claude Windows "claude:3"), **not measured** (Origin 2016 is not usable on
 this computer now). Graph > Add Error Bars' Source of Errors gets Origin's three generated sources:
 Percent of Data (%), Standard Deviation of Data with Scaling Factor, Square Root of Data, besides
-Sheaf's existing-column chooser. OK writes a new Y Error column right of the plot's Y column (comment
+Argos's existing-column chooser. OK writes a new Y Error column right of the plot's Y column (comment
 naming the source, the Set Column Values formula kept) and sets it as the plot's Y errors, in one
 undo step, as OriginLab's help describes.
 **Size:** S. **Source:** feature-parity "Error bars" (P0) gap.

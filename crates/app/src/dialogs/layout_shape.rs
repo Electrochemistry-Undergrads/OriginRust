@@ -2,9 +2,9 @@
 //! lines), line colour and width, the fill of a rectangle or ellipse and the arrowhead of a line. OK
 //! changes it as one undo step.
 
+use argos_core::layout_page::{LayoutContent, LayoutShape};
+use argos_core::{Color, Document, WindowId};
 use eframe::egui;
-use sheaf_core::layout_page::{LayoutContent, LayoutShape};
-use sheaf_core::{Color, Document, WindowId};
 
 pub enum Outcome {
     Open,

@@ -3,10 +3,10 @@
 //! are one undo step each.
 
 use super::graph_props::{color_button, dash_ui};
+use argos_core::graph::Dash;
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::{Color, Document, WindowId};
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::Dash;
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::{Color, Document, WindowId};
 
 pub struct ShapeDialog {
     graph: WindowId,

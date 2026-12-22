@@ -11,7 +11,7 @@ fn a_layout_page_is_made_and_shows_an_added_graph() {
         let book = project(&h).workbooks().next().unwrap().id;
         let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
         h.state_mut().apply(
-            Action::PlotColumns { book, columns: vec![cols[1]], template: sheaf_core::template::Template::Line },
+            Action::PlotColumns { book, columns: vec![cols[1]], template: argos_core::template::Template::Line },
             &ctx,
         );
         settle(&mut h);
@@ -50,9 +50,9 @@ fn a_layout_page_is_made_and_shows_an_added_graph() {
 fn layout_items_are_moved_resized_and_deleted_with_the_mouse() {
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Layout", |p| {
-        let g = p.add_graph(sheaf_core::template::Template::Line);
+        let g = p.add_graph(argos_core::template::Template::Line);
         id = p.add_layout();
         p.layout_mut(id).unwrap().add_graph(g, 4.0 / 3.0);
     });
@@ -60,7 +60,7 @@ fn layout_items_are_moved_resized_and_deleted_with_the_mouse() {
     h.state_mut().focus(id);
     settle(&mut h);
     let page = h.state().layouts.get(&id).and_then(|l| l.page_on_screen).expect("the page was drawn");
-    let item = |h: &Harness<'static, SheafApp>| project(h).layout(id).unwrap().items[0].clone();
+    let item = |h: &Harness<'static, ArgosApp>| project(h).layout(id).unwrap().items[0].clone();
     let at = |r: egui::Rect, fx: f64, fy: f64| {
         egui::pos2(r.left() + fx as f32 * r.width(), r.top() + fy as f32 * r.height())
     };
@@ -92,11 +92,11 @@ fn layout_items_are_moved_resized_and_deleted_with_the_mouse() {
 
 #[test]
 fn a_layout_page_is_exported_as_a_picture_file() {
-    let mut p = sheaf_core::Project::new();
-    let g = p.add_graph(sheaf_core::template::Template::Line);
+    let mut p = argos_core::Project::new();
+    let g = p.add_graph(argos_core::template::Template::Line);
     let id = p.add_layout();
     p.layout_mut(id).unwrap().add_graph(g, 4.0 / 3.0);
-    let dir = std::env::temp_dir().join(format!("sheaf-layout-export-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-layout-export-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let written = crate::layout_view::write_layout_image(&p, id, &dir.join("page")).unwrap();
     assert_eq!(written.extension().and_then(|e| e.to_str()), Some("png"), "no extension: PNG");
@@ -153,7 +153,7 @@ fn add_worksheet_puts_a_sheet_picture_on_the_layout_page() {
     click(&mut h, "OK");
     let page = project(&h).layout(id).unwrap().clone();
     assert_eq!(page.items.len(), 1);
-    assert_eq!(page.items[0].content, sheaf_core::layout_page::LayoutContent::Sheet { book, sheet: 0 });
+    assert_eq!(page.items[0].content, argos_core::layout_page::LayoutContent::Sheet { book, sheet: 0 });
     assert_eq!(h.state().doc.undo_label(), Some("Add worksheet to layout"));
     settle(&mut h);
     assert!(h.state().layouts.contains_key(&id), "the layout window was drawn");
@@ -161,7 +161,7 @@ fn add_worksheet_puts_a_sheet_picture_on_the_layout_page() {
 
 #[test]
 fn layout_text_is_added_and_a_double_click_edits_it() {
-    use sheaf_core::layout_page::LayoutContent;
+    use argos_core::layout_page::LayoutContent;
     let mut h = start(vec![]);
     let ctx = h.ctx.clone();
     menu_path(&mut h, &["File", "New", "Layout"]);
@@ -211,7 +211,7 @@ fn file_print_takes_the_active_layout_page() {
 
 #[test]
 fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
-    use sheaf_core::layout_page::{LayoutContent, LayoutShape};
+    use argos_core::layout_page::{LayoutContent, LayoutShape};
     let mut h = start(vec![]);
     let ctx = h.ctx.clone();
     menu_path(&mut h, &["File", "New", "Layout"]);
@@ -227,9 +227,9 @@ fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
     double_click_at(&mut h, at);
     settle(&mut h);
     let d = h.state_mut().layout_shape.as_mut().expect("the double-click opened the object's properties");
-    d.color = sheaf_core::Color::RED;
+    d.color = argos_core::Color::RED;
     d.shape = LayoutShape::Ellipse;
-    d.fill = Some(sheaf_core::Color::WHITE);
+    d.fill = Some(argos_core::Color::WHITE);
     d.arrow = true;
     settle(&mut h);
     click(&mut h, "OK");
@@ -237,9 +237,9 @@ fn a_drawn_rectangle_is_added_and_a_double_click_sets_its_colour() {
     let after = project(&h).layout(id).unwrap().items[0].content.clone();
     let want = LayoutContent::Shape {
         shape: LayoutShape::Ellipse,
-        color: sheaf_core::Color::RED,
+        color: argos_core::Color::RED,
         width: 10,
-        fill: Some(sheaf_core::Color::WHITE),
+        fill: Some(argos_core::Color::WHITE),
         arrow: false,
     };
     assert_eq!(after, want, "an ellipse keeps its fill and has no arrowhead");

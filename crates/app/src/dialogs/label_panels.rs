@@ -1,9 +1,9 @@
 //! Multiple Panels by Label over the existing panel builder (graphing 15.7b).
 
+use argos_core::panels::{MAX_PANELS, PanelLayout};
+use argos_core::template::Template;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::panels::{MAX_PANELS, PanelLayout};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 use std::collections::BTreeSet;
 
 pub enum Outcome {
@@ -30,7 +30,7 @@ impl Identifier {
         }
     }
 
-    fn value(&self, column: &sheaf_core::Column) -> String {
+    fn value(&self, column: &argos_core::Column) -> String {
         match self {
             Self::LongName => column.long_name.clone(),
             Self::Units => column.units.clone(),
@@ -239,7 +239,7 @@ impl LabelPanelsDialog {
                                     plot.rows = self.input_rows;
                                 }
                             }
-                            Ok::<_, sheaf_core::project::ProjectError>(id)
+                            Ok::<_, argos_core::project::ProjectError>(id)
                         }) {
                             Ok(graph) => outcome = Outcome::Created(graph),
                             Err(e) => self.problem = Some(e.to_string()),

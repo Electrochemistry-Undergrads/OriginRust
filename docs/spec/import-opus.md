@@ -1,9 +1,9 @@
 # Importing Bruker OPUS spectra
 
 T657. Origin 2016 has a BRUKER OPUS filter (X-Function `impBRUKER`, any extension; its reader is the Origin C class in
-`OriginC/OriginLab/IWBRUKER.CPP`, shipped as source). Sheaf reads OPUS files through the ordinary import
-(`sheaf import FILE`, File > Import, whose chooser lists `.0` and `.1` among the data files, drag and drop;
-`sheaf_io::opus`), recognised by their first four bytes whatever the extension. The workbook is the one Origin 2016
+`OriginC/OriginLab/IWBRUKER.CPP`, shipped as source). Argos reads OPUS files through the ordinary import
+(`argos import FILE`, File > Import, whose chooser lists `.0` and `.1` among the data files, drag and drop;
+`argos_io::opus`), recognised by their first four bytes whatever the extension. The workbook is the one Origin 2016
 gave hand-made files (2026-12-07, hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`,
 `impBRUKER fname:=...`; the files and probe scripts are in `re-workspace/scratch/t657`, not committed).
 
@@ -26,7 +26,7 @@ Little-endian throughout.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Book | named after the file (a), long name the file name (a.0), comments the path | long name the file name |
 | Sheet | one, named after the file | the same |
@@ -40,7 +40,7 @@ Little-endian throughout.
 | Padded block | every float of the block (NPT 3 in 4 words gave 4 Y values, the last 99, under 3 X values) | NPT values |
 | Other blocks | parameter blocks (instrument, sample ...) add nothing | the same |
 
-Origin also keeps the parsed parameters as the sheet's "OPUSFile" and "OPUSSpectrum" trees; Sheaf's import fact is
+Origin also keeps the parsed parameters as the sheet's "OPUSFile" and "OPUSSpectrum" trees; Argos's import fact is
 the list of spectra read.
 
 ## 3. Not done
@@ -53,4 +53,4 @@ the list of spectra read.
 
 - `crates/io/src/opus.rs`: an absorbance spectrum as Origin laid it out, two spectra scaled by CSF, padding, unknown
   units and trimmed names, refusals.
-- `crates/cli/tests/import_opus.rs`: `sheaf import` of an OPUS file.
+- `crates/cli/tests/import_opus.rs`: `argos import` of an OPUS file.

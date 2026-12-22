@@ -7,7 +7,7 @@ UpSet plot was not measured.
 ## What it does
 
 An UpSet plot can order its intersections by size (default), degree or set order and show at most N of them (the
-largest), saved with the plot; CLI `sheaf plot -t upset --upset-sort degree --upset-limit 10`.
+largest), saved with the plot; CLI `argos plot -t upset --upset-sort degree --upset-limit 10`.
 
 ## Tests
 

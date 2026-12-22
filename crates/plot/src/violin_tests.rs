@@ -3,11 +3,11 @@
 use super::*;
 use crate::data::Dim;
 use crate::tests::{compare_golden, doc, svg_of, texts};
-use sheaf_core::Color;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::graph::ScaleKind;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation};
+use argos_core::Color;
+use argos_core::graph::PlotKind;
+use argos_core::graph::ScaleKind;
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation};
 
 /// A workbook with an X column and one Y column per entry of `cols`; the graph has one plot per Y column.
 fn violins(template: Template, cols: &[Vec<f64>]) -> (Project, WindowId, Vec<ColumnId>) {
@@ -55,7 +55,7 @@ fn silhouettes(p: &Project, g: WindowId) -> Vec<Vec<(f64, f64)>> {
             _ => None,
         })
         // The dots of a violin with points are filled paths too, but short ones.
-        .filter(|pts| pts.len() >= 2 * sheaf_calc::kde::GRID_POINTS)
+        .filter(|pts| pts.len() >= 2 * argos_calc::kde::GRID_POINTS)
         .collect()
 }
 
@@ -119,7 +119,7 @@ fn the_silhouette_is_symmetric_and_widest_at_the_mode() {
     let sil = &silhouettes(&p, g)[0];
     let v = layer_data(&p, g).plots[0].violin.clone().unwrap();
     assert_eq!(sil.len(), 2 * v.grid.len());
-    assert!(v.grid.len() >= sheaf_calc::kde::GRID_POINTS);
+    assert!(v.grid.len() >= argos_calc::kde::GRID_POINTS);
     let (right, left) = sil.split_at(sil.len() / 2);
     let cx =
         (right.iter().map(|q| q.0).fold(f64::MIN, f64::max) + left.iter().map(|q| q.0).fold(f64::MAX, f64::min)) / 2.0;

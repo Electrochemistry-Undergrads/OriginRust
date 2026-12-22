@@ -1,4 +1,4 @@
-//! Structured tables, slice 1 (T533; Origin 2026b Pro's Life Science structured tables, Sheaf's own design): data
+//! Structured tables, slice 1 (T533; Origin 2026b Pro's Life Science structured tables, Argos's own design): data
 //! sets with replicates. A data set is the columns of a sheet whose user parameter `Group` holds its name; each
 //! column's `Role` says what it holds: `Replicate 1`, `Replicate 2`, ... (or `Value` for a data set of one column),
 //! or a summary (`Mean`, `SD`, `SEM`, `N`). GraphPad Prism files import with these parameters (T447), and Worksheet >
@@ -13,7 +13,7 @@
 //! is not in the set. Kaplan-Meier of Survival Data Sets stacks them into time, censor and group columns for the
 //! Kaplan-Meier tool.
 //!
-//! Sheaf's choices (Origin 2026b not measured here): missing and masked cells are left out of a row; a row with one
+//! Argos's choices (Origin 2026b not measured here): missing and masked cells are left out of a row; a row with one
 //! value has a missing SD; a row with none has missing mean and SD and N 0; data sets in the order their first
 //! column stands in the sheet.
 

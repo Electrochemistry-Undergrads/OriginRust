@@ -1,10 +1,10 @@
 //! Object HSL input retains the captured property and existing RGB/HTML boundaries.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::straight_line::StraightLine;
+use argos_core::Color;
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::straight_line::StraightLine;
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|window| window.id() == id).unwrap().title();
@@ -24,7 +24,7 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn select(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, object));
     settle(h);
@@ -34,13 +34,13 @@ fn prefix(fill: bool) -> &'static str {
     if fill { "Object fill color" } else { "Object line color" }
 }
 
-fn open(h: &mut Harness<'static, SheafApp>, fill: bool) {
+fn open(h: &mut Harness<'static, ArgosApp>, fill: bool) {
     let root = if fill { "Fill Color" } else { "Line Color" };
     click(h, &format!("Format toolbar: {root}"));
     click(h, &format!("{root}: Custom RGB..."));
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, fill: bool, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: {name}", prefix(fill))).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -52,21 +52,21 @@ fn channel(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str, value: &s
     settle(h);
 }
 
-fn hsl(h: &mut Harness<'static, SheafApp>, fill: bool, hue: &str) {
+fn hsl(h: &mut Harness<'static, ArgosApp>, fill: bool, hue: &str) {
     for (name, value) in [("Hue", hue), ("Saturation", "255"), ("Luminance", "85")] {
         channel(h, fill, name, value);
     }
 }
 
-fn value(h: &Harness<'static, SheafApp>, fill: bool, name: &str) -> Option<String> {
+fn value(h: &Harness<'static, ArgosApp>, fill: bool, name: &str) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{}: {name}", prefix(fill)))
         .accesskit_node()
         .value()
 }
 
-fn rendered_colors(h: &Harness<'static, SheafApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
-    use sheaf_plot::scene::Item;
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_colors(h: &Harness<'static, ArgosApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
+    use argos_plot::scene::Item;
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = &scene.layers[0];
     let target = layer.objects.iter().find(|target| target.layer == 0 && target.kind == object).unwrap();
     layer.overlay[target.items.clone()]
@@ -236,7 +236,7 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
     let dir = save_dir("object-hsl-save");
     let file = dir.join("hsl-wells.json");
     crate::custom_colors::initialize(Some(file.clone()));
-    let original_svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let original_svg = argos_plot::render_svg(project(&h), id).unwrap();
     std::fs::write(dir.join("source.svg"), &original_svg).unwrap();
     open(&mut h, true);
     hsl(&mut h, true, "85");
@@ -264,20 +264,20 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
     layer.shapes[0].fill = Some(Color::rgb(0, 170, 0));
     layer.shapes[3].color = Color::rgb(0, 0, 170);
     assert_eq!(project(&h), &expected);
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = dir.join(format!("object-hsl.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         let actual = &reopened.project.graphs().next().unwrap().layers[0];
         let expected = &expected.graph(id).unwrap().layers[0];
         assert_eq!(actual.shapes, expected.shapes);
         assert_eq!(actual.legend, expected.legend);
         assert_eq!(actual.straight_lines, expected.straight_lines);
     }
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     assert!(svg.contains("#00AA00") && svg.contains("#0000AA"));
     std::fs::write(dir.join("object-hsl.svg"), svg).unwrap();
-    std::fs::write(dir.join("object-hsl.png"), sheaf_plot::render_png(project(&h), id, 96.0).unwrap()).unwrap();
+    std::fs::write(dir.join("object-hsl.png"), argos_plot::render_png(project(&h), id, 96.0).unwrap()).unwrap();
     println!("OBJECT_HSL_ARTIFACTS={}", dir.display());
     assert_eq!(project(&h), &expected);
     select(&mut h, ObjectKind::Shape(0));
@@ -293,7 +293,7 @@ fn object_hsl_wells_none_and_saved_exports_keep_preferences_and_history_independ
         menu(&mut h, "Edit", "Undo");
     }
     assert_eq!(project(&h), &before);
-    assert_eq!(sheaf_plot::render_svg(project(&h), id).unwrap(), original_svg);
+    assert_eq!(argos_plot::render_svg(project(&h), id).unwrap(), original_svg);
     for _ in 0..2 {
         menu(&mut h, "Edit", "Redo");
     }

@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/scipy_kde.rs: reference numbers from scipy for the Gaussian
-kernel density estimate of `sheaf-calc` (`kde.rs`, the violin plot).
+kernel density estimate of `argos-calc` (`kde.rs`, the violin plot).
 
 Usage: python3 tools/kde-ref.py > crates/calc/tests/fixtures/scipy_kde.rs
 Needs numpy and scipy (the numbers in the repository were made with scipy 1.18.1). All inputs are
@@ -28,7 +28,7 @@ def arr(v):
 
 
 def origin_quantile(sorted_x, p):
-    """sheaf_calc::stats::quantile_origin."""
+    """argos_calc::stats::quantile_origin."""
     n = len(sorted_x)
 
     def lower(q):

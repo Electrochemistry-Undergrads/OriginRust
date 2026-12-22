@@ -1,9 +1,9 @@
 //! Graph > Fit Page to Layers... (T60, Origin's `pfit2l`, graphing spec 15.7d): the page is cut or
 //! grown to the layer frames and the page's objects plus a border; the layers keep their size.
 
+use argos_core::fit_page::{FitDirection, FitMargin};
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::fit_page::{FitDirection, FitMargin};
-use sheaf_core::{Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -28,7 +28,7 @@ pub struct FitPageDialog {
 
 /// Fits the page of `graph` with these settings as one undo step. Used by the dialog.
 pub fn fit_page(doc: &mut Document, graph: WindowId, margin: FitMargin, direction: FitDirection) -> Result<(), String> {
-    let content = sheaf_plot::fit_content_bounds(doc.project(), graph)
+    let content = argos_plot::fit_content_bounds(doc.project(), graph)
         .map_err(|e| e.to_string())?
         .ok_or("the graph has no layer to fit the page to")?;
     doc.edit("Fit Page to Layers", |p| match p.graph_mut(graph) {

@@ -4,7 +4,7 @@
 #[path = "fixtures/qpcr_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::qpcr::{relative_quantification, standard_curve};
+use argos_calc::qpcr::{relative_quantification, standard_curve};
 
 fn close(a: f64, b: f64, what: &str) {
     if b.is_nan() {

@@ -6,7 +6,7 @@
 #[path = "fixtures/cox_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::cox::{Ties, cox_stratified};
+use argos_calc::cox::{Ties, cox_stratified};
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-8 * b.abs().max(1.0), "{what}: {a} vs {b}");

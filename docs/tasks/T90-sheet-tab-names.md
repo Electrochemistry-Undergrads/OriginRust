@@ -2,8 +2,8 @@
 
 **Status:** the sheet names, tab display choice and Duplicate Without Data landed 2026-11-16
 (workbook-model 13h). Name and Comments now saves multiline sheet comments and shows them on
-tab hover. `.sheaf` and OPJ companion saves preserve them. Origin's empty-long-name case was
-measured 2026-12-02: Long Name on a sheet without a long name shows an empty tab, and Sheaf now does too. Formatting, strict workspace Clippy, Nextest (4,514 passed and
+tab hover. `.argos` and OPJ companion saves preserve them. Origin's empty-long-name case was
+measured 2026-12-02: Long Name on a sheet without a long name shows an empty tab, and Argos now does too. Formatting, strict workspace Clippy, Nextest (4,514 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 **Size:** M. **Source:** greyed inventory package B6 (the sheet tab's Duplicate Without Data and Sheet
 Name to Show > Short Name, Long Name, Both).
@@ -23,6 +23,6 @@ draw on the tab (and whether the choice is per sheet or per book) and how a shee
 
 ## Done when
 
-The four items are enabled and behave as measured, the long name and the choice are saved in `.sheaf`
+The four items are enabled and behave as measured, the long name and the choice are saved in `.argos`
 (named in the `.opj` save warning if the writer cannot store them), one undo step each, fmt/clippy/tests
 pass, inventory and spec updated.

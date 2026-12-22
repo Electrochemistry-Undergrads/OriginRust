@@ -1,10 +1,10 @@
 //! Plot > Multi-Panel > Stack, over the existing panel builder (graphing spec 15.7a).
 
+use argos_core::graph::{LegendPosition, TickDirection};
+use argos_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
+use argos_core::template::Template;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::graph::{LegendPosition, TickDirection};
-use sheaf_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 use std::ops::Range;
 
 pub enum Outcome {
@@ -267,7 +267,7 @@ impl StackPanelsDialog {
                             if (page.width_pt > page.height_pt) == self.portrait {
                                 std::mem::swap(&mut page.width_pt, &mut page.height_pt);
                             }
-                            Ok::<_, sheaf_core::project::ProjectError>(id)
+                            Ok::<_, argos_core::project::ProjectError>(id)
                         }) {
                             Ok(graph) => result = Outcome::Created(graph),
                             Err(e) => self.problem = Some(e.to_string()),

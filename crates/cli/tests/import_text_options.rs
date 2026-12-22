@@ -1,18 +1,18 @@
-//! `sheaf import` with a multi-character delimiter, fixed-width columns and the Data Import Options.
+//! `argos import` with a multi-character delimiter, fixed-width columns and the Data Import Options.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-text-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-text-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn import(dir: &Path, file: &str, text: &str, extra: &[&str]) -> (bool, String, sheaf_core::Project) {
+fn import(dir: &Path, file: &str, text: &str, extra: &[&str]) -> (bool, String, argos_core::Project) {
     std::fs::write(dir.join(file), text).unwrap();
-    let out = dir.join("out.sheaf");
+    let out = dir.join("out.argos");
     let mut args: Vec<String> = vec![
         "import".into(),
         dir.join(file).to_string_lossy().into_owned(),
@@ -20,10 +20,10 @@ fn import(dir: &Path, file: &str, text: &str, extra: &[&str]) -> (bool, String, 
         out.to_string_lossy().into_owned(),
     ];
     args.extend(extra.iter().map(|s| s.to_string()));
-    let o = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(&args).output().expect("the program starts");
+    let o = Command::new(env!("CARGO_BIN_EXE_argos")).args(&args).output().expect("the program starts");
     let stderr = String::from_utf8_lossy(&o.stderr).into_owned();
     let project =
-        if o.status.success() { sheaf_io::project_file::load(&out).unwrap() } else { sheaf_core::Project::new() };
+        if o.status.success() { argos_io::project_file::load(&out).unwrap() } else { argos_core::Project::new() };
     (o.status.success(), stderr, project)
 }
 
@@ -111,8 +111,8 @@ fn partial_except_first_applies_to_later_files_in_a_batch() {
     let second = dir.join("second.csv");
     std::fs::write(&first, text).unwrap();
     std::fs::write(&second, text).unwrap();
-    let output = dir.join("output.sheaf");
-    let result = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let output = dir.join("output.argos");
+    let result = Command::new(env!("CARGO_BIN_EXE_argos"))
         .arg("import")
         .arg(&first)
         .arg(&second)
@@ -132,7 +132,7 @@ fn partial_except_first_applies_to_later_files_in_a_batch() {
         .output()
         .unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
-    let p = sheaf_io::project_file::load(&output).unwrap();
+    let p = argos_io::project_file::load(&output).unwrap();
     let books: Vec<_> = p.workbooks().collect();
     assert_eq!(books[0].sheet().columns.len(), 3);
     assert_eq!(books[0].sheet().row_count(), 4);

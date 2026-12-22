@@ -1,10 +1,10 @@
 //! A graph window, as in Origin: the page on a grey ground, layer icons at its top left, and the
 //! mouse actions of `docs/spec/gui-look.md` section 4.
 //!
-//! The figure is rasterised by `sheaf-plot` (the same code path as PNG export) at the resolution
+//! The figure is rasterised by `argos-plot` (the same code path as PNG export) at the resolution
 //! of the window and shown as an image. It is rendered again only when the project, the size or
 //! the zoom changes. The scene it was drawn from is kept, so that a click can be traced back to
-//! the axis, plot, legend or label under the pointer (`sheaf_plot::hit`):
+//! the axis, plot, legend or label under the pointer (`argos_plot::hit`):
 //!
 //! - a click selects that object (handles are drawn round it) and makes its layer active;
 //! - a double click opens the matching settings (axis: that axis; plot: that plot; legend);
@@ -21,13 +21,13 @@ use crate::graph_scale::{self, ScaleState};
 use crate::graph_zoom::{self, Zoom};
 use crate::menus::{self, MenuContext, WindowKind};
 use crate::{data_tools, reader, view_modes};
+use argos_core::project::ViewMode;
+use argos_core::shape::{self, Shape, ShapeKind};
+use argos_core::{Document, Project, WindowId};
+use argos_plot::LayerGeometry;
+use argos_plot::hit::{Hit, hit_test};
+use argos_plot::scene::{Item, ItemList, ObjectKind, Scene};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2, vec2};
-use sheaf_core::project::ViewMode;
-use sheaf_core::shape::{self, Shape, ShapeKind};
-use sheaf_core::{Document, Project, WindowId};
-use sheaf_plot::LayerGeometry;
-use sheaf_plot::hit::{Hit, hit_test};
-use sheaf_plot::scene::{Item, ItemList, ObjectKind, Scene};
 
 mod trend_toolbar;
 
@@ -54,13 +54,13 @@ const LASSO_STEP_PT: f64 = 2.0;
 /// locked plot's first or last drawn point, as the page's Lock Position says. `None` for a layer
 /// with no lock or when the point is not drawn.
 pub(crate) fn analysis_lock_places(
-    project: &sheaf_core::Project,
-    graph: sheaf_core::WindowId,
-    geometry: &[sheaf_plot::LayerGeometry],
+    project: &argos_core::Project,
+    graph: argos_core::WindowId,
+    geometry: &[argos_plot::LayerGeometry],
     to_screen: &dyn Fn((f64, f64)) -> Pos2,
     image_rect: Rect,
-) -> Vec<(usize, Pos2, sheaf_core::analysis_link::PlotLock)> {
-    use sheaf_core::graph::LockPosition;
+) -> Vec<(usize, Pos2, argos_core::analysis_link::PlotLock)> {
+    use argos_core::graph::LockPosition;
     let Some(g) = project.graph(graph) else { return Vec::new() };
     let mut out = Vec::new();
     for (li, layer) in g.layers.iter().enumerate().filter(|(_, l)| !l.display.hidden) {
@@ -103,13 +103,13 @@ fn draw_analysis_locks(
     ui: &egui::Ui,
     actions: &mut Vec<Action>,
     painter: &egui::Painter,
-    project: &sheaf_core::Project,
-    graph: sheaf_core::WindowId,
-    geometry: &[sheaf_plot::LayerGeometry],
+    project: &argos_core::Project,
+    graph: argos_core::WindowId,
+    geometry: &[argos_plot::LayerGeometry],
     to_screen: &dyn Fn((f64, f64)) -> Pos2,
     image_rect: Rect,
 ) {
-    use sheaf_core::column::RecalcMode;
+    use argos_core::column::RecalcMode;
     for (li, at, lock) in analysis_lock_places(project, graph, geometry, to_screen, image_rect) {
         let fill = if lock.pending { Color32::from_rgb(235, 190, 0) } else { Color32::from_rgb(0, 160, 0) };
         let body = Rect::from_center_size(at + egui::vec2(0.0, 2.0), egui::vec2(10.0, 8.0));
@@ -138,8 +138,8 @@ fn draw_analysis_locks(
 /// undo step, as the column menu's Recalculate); Go to Results shows the sheet of its first result.
 fn lock_menu(
     ui: &mut egui::Ui,
-    project: &sheaf_core::Project,
-    lock: &sheaf_core::analysis_link::PlotLock,
+    project: &argos_core::Project,
+    lock: &argos_core::analysis_link::PlotLock,
     actions: &mut Vec<Action>,
 ) {
     let Some(link) = project.analysis_links.get(lock.link) else { return };
@@ -315,7 +315,7 @@ struct StraightLineDrag {
 }
 
 impl StraightLineDrag {
-    fn update(&mut self, line: &sheaf_core::straight_line::StraightLine, geom: &LayerGeometry, at: (f64, f64)) {
+    fn update(&mut self, line: &argos_core::straight_line::StraightLine, geom: &LayerGeometry, at: (f64, f64)) {
         let f = geom.frame;
         let (axis, delta) =
             if line.vertical { (&geom.x, (at.0 - self.press.0) / f.w) } else { (&geom.y, (self.press.1 - at.1) / f.h) };
@@ -339,7 +339,7 @@ struct ScaleDrag {
     scale: usize,
     revision: u64,
     press: (f64, f64),
-    bounds: sheaf_plot::Rect,
+    bounds: argos_plot::Rect,
     shift: (f64, f64),
 }
 
@@ -424,8 +424,8 @@ struct TrendlineLabelDrag {
     plot: usize,
     trendline: usize,
     revision: u64,
-    source: (Option<sheaf_core::ColumnId>, sheaf_core::ColumnId),
-    before: sheaf_core::graph::Trendline,
+    source: (Option<argos_core::ColumnId>, argos_core::ColumnId),
+    before: argos_core::graph::Trendline,
     press: (f64, f64),
     shift: (f64, f64),
 }
@@ -703,7 +703,7 @@ impl GraphUi {
         if o.list == ItemList::Plots {
             let points: Vec<(f64, f64)> = l.plots[o.items.clone()]
                 .iter()
-                .filter_map(|i| if let Item::Path { d, .. } = i { Some(sheaf_plot::hit::path_points(d)) } else { None })
+                .filter_map(|i| if let Item::Path { d, .. } = i { Some(argos_plot::hit::path_points(d)) } else { None })
                 .flatten()
                 .collect();
             return points.get(points.len() / 2).map(|p| screen(*p));
@@ -877,9 +877,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let scale = f64::from(scale_key) / 50.0;
         let stretched = mode.fills_window().then(|| view_modes::resized(doc.project(), graph_id, page_size));
         let project = stretched.as_ref().unwrap_or(doc.project());
-        let drawn = sheaf_plot::graph_screen_scene(project, graph_id).and_then(|mut scene| {
+        let drawn = argos_plot::graph_screen_scene(project, graph_id).and_then(|mut scene| {
             let raster = view_modes::raster(mode, &mut scene, scale, graph.page.style.grid)?;
-            Ok((scene, raster, sheaf_plot::layout_geometry(project, graph_id)?))
+            Ok((scene, raster, argos_plot::layout_geometry(project, graph_id)?))
         });
         match drawn {
             Ok((scene, raster, geometry)) => {
@@ -1089,7 +1089,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         if response.clicked() {
             // A plot without one point per row, or a masked or missing row, cannot take a slope.
             let refused = hover.and_then(|h| {
-                sheaf_plot::slope_check_point(doc.project(), graph_id, h.layer, h.plot, Some(h.row)).err()
+                argos_plot::slope_check_point(doc.project(), graph_id, h.layer, h.plot, Some(h.row)).err()
             });
             match (state.slope_first, hover) {
                 (_, Some(_)) if refused.is_some() => {
@@ -1102,7 +1102,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                 (Some(first), Some(h)) if h.row != first.row => {
                     let plot = graph.layers.get(first.layer).and_then(|l| l.plots.get(first.plot));
                     if let Some(plot) = plot {
-                        let slope = sheaf_core::graph::SlopeAnnotation::for_plot(plot, first.row, h.row);
+                        let slope = argos_core::graph::SlopeAnnotation::for_plot(plot, first.row, h.row);
                         let index = graph.layers[first.layer].slopes.len();
                         state.slope_tool = false;
                         state.slope_first = None;
@@ -1359,7 +1359,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     to = shape::constrain(d.kind, d.from, to, (f.w, f.h));
                 }
                 let mut preview = Shape::new(d.kind, d.from, to);
-                preview.color = sheaf_core::Color::BLACK;
+                preview.color = argos_core::Color::BLACK;
                 draw_preview(&painter, &preview, &|(x, y)| to_screen((f.x + x * f.w, f.y + y * f.h)));
                 if response.drag_stopped() {
                     state.drawing = None;
@@ -1767,7 +1767,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(mut gadget) = state.gadget
         && let Some(geom) = t.geometry.get(gadget.layer)
     {
-        let placement = sheaf_plot::stack_places(doc.project(), graph_id, gadget.layer)
+        let placement = argos_plot::stack_places(doc.project(), graph_id, gadget.layer)
             .ok()
             .and_then(|o| o.get(gadget.plot).copied())
             .unwrap_or_default();
@@ -1876,13 +1876,13 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
 
 /// The width of a scroll bar, in UI points.
 const BAR: f32 = 10.0;
-/// Sheaf's choice (not measured in Origin): Ctrl+wheel zooms by egui's zoom delta, about 1.2 per
+/// Argos's choice (not measured in Origin): Ctrl+wheel zooms by egui's zoom delta, about 1.2 per
 /// wheel notch, about the pointer.
 ///
 /// The view input of a graph window: Esc ends Zoom In and Pan; a click in the Zoom In mode zooms
 /// by [`graph_zoom::CLICK_FACTOR`] about the click and ends the mode (Origin's measured behaviour
-/// is a mode; ending it after one click is Sheaf's choice); a drag with the Pan tool moves the
-/// view; the wheel scrolls (Shift+wheel sideways, a Sheaf choice); the scroll bars drag.
+/// is a mode; ending it after one click is Argos's choice); a drag with the Pan tool moves the
+/// view; the wheel scrolls (Shift+wheel sideways, an Argos choice); the scroll bars drag.
 fn view_input(ui: &mut egui::Ui, response: &egui::Response, rect: Rect, page: Vec2, state: &mut GraphUi) {
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
     if escape {
@@ -2104,7 +2104,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
 }
 
 /// How the layer icon's menu names a plot: `g1 [Book1]Sheet1! "Conc"(X), "Signal"(Y) [1*:10*]`.
-pub(crate) fn plot_source_line(project: &Project, plot: &sheaf_core::Plot) -> String {
+pub(crate) fn plot_source_line(project: &Project, plot: &argos_core::Plot) -> String {
     let Some((book, sheet, y)) = project.locate(plot.y) else {
         return project.plot_label(plot);
     };
@@ -2120,7 +2120,7 @@ pub(crate) fn plot_source_line(project: &Project, plot: &sheaf_core::Plot) -> St
 }
 
 /// Whether the requested layer is the only shown layer.
-fn other_layers_hidden(graph: &sheaf_core::graph::Graph, layer: usize) -> bool {
+fn other_layers_hidden(graph: &argos_core::graph::Graph, layer: usize) -> bool {
     graph.layers.len() > 1
         && graph.layers.get(layer).is_some_and(|l| !l.display.hidden)
         && graph.layers.iter().enumerate().all(|(i, l)| i == layer || l.display.hidden)
@@ -2217,11 +2217,11 @@ fn menu_for(
             }
             ObjectKind::Legend => {
                 let l = graph.layers.get(layer);
-                let applies = |k| l.is_some_and(|l| sheaf_core::layer_scale::LayerScale::applies(l, k));
+                let applies = |k| l.is_some_and(|l| argos_core::layer_scale::LayerScale::applies(l, k));
                 menus::graph_legend_menu(
                     layer,
-                    applies(sheaf_core::layer_scale::LayerScaleKind::Color),
-                    applies(sheaf_core::layer_scale::LayerScaleKind::Bubble),
+                    applies(argos_core::layer_scale::LayerScaleKind::Color),
+                    applies(argos_core::layer_scale::LayerScaleKind::Bubble),
                     l.filter(|l| !l.plots.iter().any(|p| p.kind.is_parallel()))
                         .map(|l| l.legend.text_color_follows_plot),
                 )
@@ -2233,11 +2233,11 @@ fn menu_for(
                     .layers
                     .get(layer)
                     .and_then(|l| l.shapes.get(k))
-                    .is_some_and(|s| sheaf_plot::region::is_region(s.kind));
+                    .is_some_and(|s| argos_plot::region::is_region(s.kind));
                 let regions = graph
                     .layers
                     .get(layer)
-                    .map_or(0, |l| l.shapes.iter().filter(|s| sheaf_plot::region::is_region(s.kind)).count());
+                    .map_or(0, |l| l.shapes.iter().filter(|s| argos_plot::region::is_region(s.kind)).count());
                 menus::graph_shape_menu(layer, k, region, regions)
             }
             ObjectKind::Slope(k) => menus::graph_slope_menu(layer, k),
@@ -2250,7 +2250,7 @@ fn menu_for(
 }
 
 /// The columns of a plot's sheet as Change X and Change Y list them: `[Book1]Sheet1!A(X)`.
-fn plot_columns(project: &Project, plot: &sheaf_core::graph::Plot) -> menus::PlotColumns {
+fn plot_columns(project: &Project, plot: &argos_core::graph::Plot) -> menus::PlotColumns {
     let list = project
         .locate(plot.y)
         .map(|(book, sheet, _)| {
@@ -2289,7 +2289,7 @@ fn draw_selection(
         if o.list == ItemList::Plots {
             for item in &l.plots[o.items.clone()] {
                 if let Item::Path { d, .. } = item {
-                    points.extend(sheaf_plot::hit::path_points(d));
+                    points.extend(argos_plot::hit::path_points(d));
                 }
             }
         }
@@ -2327,7 +2327,7 @@ fn draw_selection(
 /// The range an axis gets from Axis Center: the span is kept, in the axis' own scale (decades on a
 /// log axis), and the value at unit position `u` (0 at the axis' low end, 1 at its high end, as
 /// drawn) becomes the middle. `None` when the position or the result is not a number.
-fn centered_range(axis: &sheaf_plot::ticks::ResolvedAxis, u: f64) -> Option<(f64, f64)> {
+fn centered_range(axis: &argos_plot::ticks::ResolvedAxis, u: f64) -> Option<(f64, f64)> {
     let (a, b) = (axis.from_unit(u - 0.5), axis.from_unit(u + 0.5));
     (u.is_finite() && a.is_finite() && b.is_finite() && a != b).then(|| (a.min(b), a.max(b)))
 }
@@ -2336,7 +2336,7 @@ fn centered_range(axis: &sheaf_plot::ticks::ResolvedAxis, u: f64) -> Option<(f64
 /// of the graph (its axes' ranges), used by the axis zoom.
 pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: Option<&[LayerGeometry]>) {
     if let GraphOp::UpdateLegend { layer } = op {
-        let Ok(auto) = sheaf_plot::legend_automatic_text(project, graph, layer) else { return };
+        let Ok(auto) = argos_plot::legend_automatic_text(project, graph, layer) else { return };
         if let Some(l) = project.graph_mut(graph).and_then(|g| g.layers.get_mut(layer))
             && let Some(text) = &l.legend.text
         {
@@ -2422,7 +2422,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
     }
     if let GraphOp::DeleteLayer { layer } = op {
         if let Some(r) = resolved {
-            let range = |axis: &sheaf_plot::ticks::ResolvedAxis| {
+            let range = |axis: &argos_plot::ticks::ResolvedAxis| {
                 let (from, to) = axis.endpoints();
                 (from, to, axis.step)
             };
@@ -2494,7 +2494,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         }
         GraphOp::HideAxis { y, .. } => {
             let a = if y { &mut l.y_axis } else { &mut l.x_axis };
-            a.side = sheaf_core::graph::AxisSide::Hidden;
+            a.side = argos_core::graph::AxisSide::Hidden;
         }
         GraphOp::ToggleGrids { y, .. } => {
             let a = if y { &mut l.y_axis } else { &mut l.x_axis };
@@ -2502,7 +2502,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
                 a.major_grid = None;
                 a.minor_grid = None;
             } else {
-                a.major_grid = Some(sheaf_core::graph::LineStyle::solid(GRID_COLOR, 0.5));
+                a.major_grid = Some(argos_core::graph::LineStyle::solid(GRID_COLOR, 0.5));
             }
         }
         GraphOp::Rescale { .. } => {
@@ -2595,8 +2595,8 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         }
         GraphOp::AddScale { kind, .. } => {
             // One scale of each kind per layer.
-            if sheaf_core::layer_scale::LayerScale::applies(l, kind) && !l.scales.iter().any(|s| s.kind == kind) {
-                l.scales.push(sheaf_core::layer_scale::LayerScale::new(kind));
+            if argos_core::layer_scale::LayerScale::applies(l, kind) && !l.scales.iter().any(|s| s.kind == kind) {
+                l.scales.push(argos_core::layer_scale::LayerScale::new(kind));
             }
         }
         GraphOp::DeleteScale { scale, .. } => {
@@ -2684,16 +2684,16 @@ fn update_legend_text(custom: &str, auto: &str) -> String {
 }
 
 /// The colour of grid lines that "Show Grids" adds: Origin's light grey.
-const GRID_COLOR: sheaf_core::Color = sheaf_core::Color { r: 204, g: 204, b: 204, a: 255 };
+const GRID_COLOR: argos_core::Color = argos_core::Color { r: 204, g: 204, b: 204, a: 255 };
 
 fn short(v: f64) -> String {
-    sheaf_core::format::format_general(v, 5)
+    argos_core::format::format_general(v, 5)
 }
 
 /// Writes a new range (`lo` below `hi`) as fixed limits, keeping the axis' direction: an axis drawn
 /// reversed (`drawn_reversed`) without its Reverse switch is reversed by its limits (min above max),
 /// so they are written that way round again.
-fn set_limits(a: &mut sheaf_core::graph::Axis, lo: f64, hi: f64, drawn_reversed: bool) {
+fn set_limits(a: &mut argos_core::graph::Axis, lo: f64, hi: f64, drawn_reversed: bool) {
     if drawn_reversed && !a.reverse {
         a.min = Some(hi);
         a.max = Some(lo);

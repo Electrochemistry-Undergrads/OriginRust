@@ -1,10 +1,10 @@
-//! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
+//! Reusable opaque graph-color wells. Collection storage/UI are Argos policies (graphing 7.12).
 pub(crate) mod hsl;
 mod palette_export;
 mod palette_import;
 
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 use std::cell::RefCell;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -26,7 +26,7 @@ thread_local! {
 }
 
 pub fn default_path() -> Option<PathBuf> {
-    sheaf_io::recovery::default_settings_path().map(|p| p.with_file_name("custom-colors.json"))
+    argos_io::recovery::default_settings_path().map(|p| p.with_file_name("custom-colors.json"))
 }
 
 pub fn initialize(file: Option<PathBuf>) {
@@ -230,7 +230,7 @@ mod tests {
 
     fn file() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "sheaf-custom-colors-{}-{}",
+            "argos-custom-colors-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

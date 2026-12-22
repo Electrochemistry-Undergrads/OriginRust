@@ -1,29 +1,29 @@
 //! Numeric colour drafts preserve Format Cells' captured range and outer Apply boundary.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::cellformat::{CellFormat, FormatTarget};
+use argos_core::Color;
+use argos_core::cellformat::{CellFormat, FormatTarget};
 
-fn start_book(tag: &str) -> Harness<'static, SheafApp> {
+fn start_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu(h, "Format", "Cell...");
     assert!(h.state().cell_format.is_some());
 }
 
-fn custom(h: &mut Harness<'static, SheafApp>, prefix: &str) {
+fn custom(h: &mut Harness<'static, ArgosApp>, prefix: &str) {
     click(h, &format!("{prefix}: RGB / HSL..."));
 }
 
-fn value(h: &Harness<'static, SheafApp>, prefix: &str, name: &str) -> Option<String> {
+fn value(h: &Harness<'static, ArgosApp>, prefix: &str, name: &str) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).accesskit_node().value()
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, prefix: &str, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, prefix: &str, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -35,7 +35,7 @@ fn channel(h: &mut Harness<'static, SheafApp>, prefix: &str, name: &str, value: 
     settle(h);
 }
 
-fn hsl(h: &mut Harness<'static, SheafApp>, prefix: &str, values: [&str; 3]) {
+fn hsl(h: &mut Harness<'static, ArgosApp>, prefix: &str, values: [&str; 3]) {
     for (name, value) in ["Hue", "Saturation", "Luminance"].into_iter().zip(values) {
         channel(h, prefix, name, value);
     }
@@ -47,7 +47,7 @@ fn cell_format_hsl_text_and_fill_remain_drafts_then_apply_only_the_captured_cell
     let before = project(&h).clone();
     let book = project(&h).workbooks().next().unwrap().id;
     let b = sheet(&h).column_by_name("B").unwrap().id;
-    let before_png = sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
+    let before_png = argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
     open(&mut h);
     for (prefix, values) in [("Cell text color", ["85", "255", "85"]), ("Cell fill color", ["0", "0", "224"])] {
         custom(&mut h, prefix);
@@ -79,20 +79,20 @@ fn cell_format_hsl_text_and_fill_remain_drafts_then_apply_only_the_captured_cell
     assert_eq!(project(&h), &expected);
     assert_eq!(h.state().doc.revision(), revision);
     let dir = save_dir("cell-format-hsl-apply");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = dir.join(format!("cell-hsl.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let back = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let back = argos_io::open_project(&path).unwrap();
         assert_eq!(&back.project.workbooks().next().unwrap().sheets[0], sheet(&h));
     }
-    let svg = sheaf_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
+    let svg = argos_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
     assert!(String::from_utf8_lossy(&svg).contains("#00AA00"));
     std::fs::write(dir.join("cell-hsl.svg"), svg).unwrap();
-    std::fs::write(dir.join("cell-hsl.png"), sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap()).unwrap();
+    std::fs::write(dir.join("cell-hsl.png"), argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap()).unwrap();
     assert_eq!(project(&h), &expected);
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);
-    assert_eq!(sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
+    assert_eq!(argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
     println!("CELL_HSL_ARTIFACTS={}", dir.display());
 }
 
@@ -306,11 +306,11 @@ fn cell_format_hsl_whole_columns_stay_compact_and_label_colours_are_independent(
     click(&mut h, "Use Cell text color");
     click(&mut h, "OK");
     assert_eq!(
-        sheet(&h).format_index().resolve_label(sheet(&h), b, &sheaf_core::cellformat::LabelKind::LongName).text_color,
+        sheet(&h).format_index().resolve_label(sheet(&h), b, &argos_core::cellformat::LabelKind::LongName).text_color,
         Some(Color::rgb(0, 0, 170))
     );
     assert_eq!(
-        sheet(&h).format_index().resolve_label(sheet(&h), b, &sheaf_core::cellformat::LabelKind::LongName).fill,
+        sheet(&h).format_index().resolve_label(sheet(&h), b, &argos_core::cellformat::LabelKind::LongName).fill,
         None
     );
     assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, None);

@@ -150,7 +150,7 @@ mod tests {
         let back: crate::column::Column = serde_json::from_str(&json).unwrap();
         assert_eq!(back.data_range, Some(DataRange { begin: 2, end: None }));
         assert!(!serde_json::to_string(p.column(z).unwrap()).unwrap().contains("data_range"));
-        // Plots are made as before; the drawing leaves the rows out (sheaf-plot).
+        // Plots are made as before; the drawing leaves the rows out (argos-plot).
         p.plot_columns(Template::Scatter, &[b]).unwrap();
     }
 }

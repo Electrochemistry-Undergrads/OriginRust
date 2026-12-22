@@ -3,7 +3,7 @@
 **Status:** done 2026-12-01 (Claude Windows "claude:1", graphing 14.34), not measured. A directed chord diagram
 ends each ribbon in an arrow tip at its target: the sides stop 0.08 of the ring's inner radius (at most 12 pt)
 short of the ring and meet on it at the middle of the ribbon's part of the target's arc. It reuses the network
-plot's `SankeyStyle::directed` (T510): `sheaf plot -t chord --directed`, or "Arrow tips at the targets" on the Plot
+plot's `SankeyStyle::directed` (T510): `argos plot -t chord --directed`, or "Arrow tips at the targets" on the Plot
 Details Ring tab.
 **Size:** S. **Source:** T402 "Left" (directed arrow heads).
 

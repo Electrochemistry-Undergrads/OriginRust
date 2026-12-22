@@ -3,7 +3,7 @@
 **Status:** done 2026-11-20 (Claude Windows "claude:3"), `select` not measured in Origin. File >
 Export > Worksheet as ASCII... gets Selected cells only: the selected columns and rows of the active
 sheet, label rows of those columns, row labels with the sheet's row numbers
-(`sheaf_io::export::write_selection`). The parity row "Export worksheet as text" was stale (the
+(`argos_io::export::write_selection`). The parity row "Export worksheet as text" was stale (the
 options window, semicolon, label rows and full precision exist) and is corrected.
 **Size:** S. **Source:** feature-parity "Export worksheet as text" (P1).
 **Spec:** `docs/spec/import-ascii.md` 13.1.
@@ -17,4 +17,4 @@ options window, semicolon, label rows and full precision exist) and is corrected
 
 - Origin's `select` with a non-contiguous selection (a block and a whole column measured in T273,
   matching); the `sampinterv`, `parameter` and `addxcol`
-  options; `sheaf export-data` has no selection.
+  options; `argos export-data` has no selection.

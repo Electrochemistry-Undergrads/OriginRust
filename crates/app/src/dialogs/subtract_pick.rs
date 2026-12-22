@@ -5,10 +5,10 @@
 //! and draws it on the graph, as one undo step. From a workbook the typed window of `manip_options.rs` is used.
 
 use crate::reader;
+use argos_core::analysis::{AnalysisError, LinePoint, Report, Request, RowRange, SubtractLineSpec, Tool};
+use argos_core::graph::PlotKind;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::analysis::{AnalysisError, LinePoint, Report, Request, RowRange, SubtractLineSpec, Tool};
-use sheaf_core::graph::PlotKind;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum SubtractPickOutcome {

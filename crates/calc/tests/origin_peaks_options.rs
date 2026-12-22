@@ -7,7 +7,7 @@
 //! case with `hwidth` 0.2 is left out: the limit lies exactly on a grid distance and Origin's rounding decides
 //! per peak whether the third point is searched. What the runs showed is in `docs/spec/analysis-tools.md`, section 7.
 
-use sheaf_calc::{PeakDirection, PeakFilter, PeakOptions, find_peaks};
+use argos_calc::{PeakDirection, PeakFilter, PeakOptions, find_peaks};
 
 fn data(kind: &str) -> (Vec<f64>, Vec<f64>) {
     let x: Vec<f64> = (0..201).map(|i| i as f64 * 0.1).collect();

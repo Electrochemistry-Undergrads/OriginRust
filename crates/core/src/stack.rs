@@ -1,8 +1,8 @@
 //! Where the plots of a layer are drawn when the layer is stacked (graphing spec section 13).
 //!
 //! Placement changes only the drawing: (x, y) is drawn at (mx * x + ox, my * y + oy).
-//! The worksheet data are never changed. The renderer (`sheaf-plot`) and the Origin project writer
-//! (`sheaf-io`) both place the plots with [`places`].
+//! The worksheet data are never changed. The renderer (`argos-plot`) and the Origin project writer
+//! (`argos-io`) both place the plots with [`places`].
 
 use crate::Project;
 use crate::graph::{Layer, Plot, PlotKind, Stack};
@@ -102,7 +102,7 @@ pub fn places(project: &Project, layer: &Layer) -> (Vec<Place>, usize) {
 
 /// The Z value of a waterfall curve for Z colour mapping (graphing spec 13.17): the number in the long name of
 /// its Y column, else the number in the column's comments, else the curve's place in the stack counted from 1.
-/// Sheaf's choice; Origin takes Z from the plot's own Z settings (unmeasured).
+/// Argos's choice; Origin takes Z from the plot's own Z settings (unmeasured).
 pub fn waterfall_z(project: &Project, plot: &Plot, member: usize) -> f64 {
     let column = project.column(plot.y);
     let number = |text: &str| text.trim().parse::<f64>().ok().filter(|v| v.is_finite());
@@ -125,7 +125,7 @@ pub fn layer_cumulates(layer: &Layer) -> bool {
 /// layer is not cumulative, the plot is not a line, scatter or line + symbol plot, or its Y column
 /// holds no numbers (a follower of such a curve gets `None` too).
 ///
-/// Sheaf's rules (not measured in Origin): the members are summed in plot order, pointwise by row
+/// Argos's rules (not measured in Origin): the members are summed in plot order, pointwise by row
 /// index, whatever their X values. A member contributes its Y at a row when the row is shown (in
 /// the plot's row range, passing its row filters, and not masked while Hide Masked Points is on) and finite; otherwise it contributes 0, so one
 /// missing value does not break the curves above it. A hidden member still contributes (spec

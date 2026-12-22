@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn label_whiteout_is_disabled_with_labels_and_supports_apply_cancel_and_undo() {
     let mut h = start(vec![data_file("label-whiteout")]);
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         open_props(h, 0, PropsTab::Plots, Some(0));
         click(h, "Label");
     };

@@ -5,13 +5,13 @@
 
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::{KmeansOptions, kmeans};
+use argos_calc::{KmeansOptions, kmeans};
 
 fn close(a: f64, b: f64, tol: f64, what: &str) {
     assert!((a - b).abs() <= tol * b.abs().max(1.0), "{what}: {a} vs {b}");
 }
 
-fn run(columns: &[Vec<f64>], k: usize) -> sheaf_calc::Kmeans {
+fn run(columns: &[Vec<f64>], k: usize) -> argos_calc::Kmeans {
     kmeans(columns, &KmeansOptions { clusters: k, max_passes: 100 }).unwrap()
 }
 
@@ -201,7 +201,7 @@ fn a_case_with_a_missing_number_is_left_out() {
 
 /// Repeated cases among the first k (T730, Origin 2016 `kmeans ir:=(1:1) num:=k`, raw output
 /// `re-workspace/scratch/t730/km1.out.txt`, script `tools/origin-ref/kmeans-suite3.lines.txt`): the replacement rule
-/// leaves distinct initial centres, so Origin runs every set and Sheaf gives the same initial and final centres,
+/// leaves distinct initial centres, so Origin runs every set and Argos gives the same initial and final centres,
 /// sizes and memberships.
 #[test]
 fn repeated_cases_among_the_first_k_as_origin() {

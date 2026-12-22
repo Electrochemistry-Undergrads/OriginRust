@@ -8,10 +8,10 @@
 //!   Label, Pattern (columns), Spacing (columns), Error Bar (when the plot has error bars); the
 //!   tabs, controls and defaults of Origin's are in graphing spec section 18
 
+use argos_core::graph::*;
+use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
+use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::*;
-use sheaf_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
-use sheaf_core::{Color, Column, ColumnId, Project};
 
 use super::details_look as look;
 use super::graph_props::{
@@ -49,7 +49,7 @@ pub enum DetailTab {
     TreemapLayout,
     /// A sunburst's Pie Geometry tab: start angle, hole, ring gap, labels (graphing spec 14.27).
     SunburstGeometry,
-    /// A chord diagram's Ring tab: ticks (T598) and names (T599), Sheaf's own (graphing spec 14.34).
+    /// A chord diagram's Ring tab: ticks (T598) and names (T599), Argos's own (graphing spec 14.34).
     ChordTicks,
     Vector,
     Display,
@@ -69,7 +69,7 @@ pub enum DetailTab {
 
 fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
     match node {
-        // Origin's page tabs (Miscellaneous holds Sheaf's layer icons and comments) and Sheaf's Text tab.
+        // Origin's page tabs (Miscellaneous holds Argos's layer icons and comments) and Argos's Text tab.
         Node::Graph => vec![
             (DetailTab::Page, "Print/Dimensions", true),
             (DetailTab::Misc, "Miscellaneous", true),
@@ -354,7 +354,7 @@ pub fn dialog_body(
                         }
                         DetailTab::Misc => look::misc_tab(ui, graph),
                         DetailTab::LegendsTitles => {
-                            use sheaf_core::graph::LegendTranslationMode;
+                            use argos_core::graph::LegendTranslationMode;
 
                             section(ui, "Auto Legend");
                             let translation = &mut graph.page.style.legend_translation;
@@ -404,7 +404,7 @@ pub fn dialog_body(
     });
 }
 
-/// `names` are Origin's tree names of the plots ([`sheaf_core::Project::plot_data_name`]).
+/// `names` are Origin's tree names of the plots ([`argos_core::Project::plot_data_name`]).
 fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<String>]) {
     if ui.selectable_label(*node == Node::Graph, &graph.name).clicked() {
         *node = Node::Graph;
@@ -519,7 +519,7 @@ fn plot_tab_body(
                 );
                 ui.end_row();
                 if matches!(plot.kind, PlotKind::Line | PlotKind::LineSymbol) {
-                    // Sheaf's own place and label; Origin 2023 has only LabTalk line.sortx.
+                    // Argos's own place and label; Origin 2023 has only LabTalk line.sortx.
                     ui.label("");
                     ui.checkbox(&mut plot.line.sort_x, "Sort X for line connection");
                     ui.end_row();
@@ -925,10 +925,10 @@ fn plot_tab_body(
             ui.weak("Computed from the rows of each group: the bar is their mean.");
         }
         DetailTab::ErrorBar
-            if matches!(graph.layers[l].plots[p].stat, Some(sheaf_core::graph::StatPlot::Interval { .. })) =>
+            if matches!(graph.layers[l].plots[p].stat, Some(argos_core::graph::StatPlot::Interval { .. })) =>
         {
             // Interval plot (T83): the error bar of the mean, the same for every interval point of the layer.
-            use sheaf_core::graph::{IntervalError, StatPlot};
+            use argos_core::graph::{IntervalError, StatPlot};
             let (mut error, mut level) = match graph.layers[l].plots[p].stat {
                 Some(StatPlot::Interval { error, level }) => (error, level),
                 _ => (IntervalError::Ci, 95.0),
@@ -1288,10 +1288,10 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
             let shown = layer.palette.list.clone().unwrap_or_else(|| "Default".into());
             egui::ComboBox::from_id_salt("inc_color_list").height(480.0).selected_text(&shown).show_ui(ui, |ui| {
                 let names =
-                    std::iter::once("Default").chain(sheaf_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n));
+                    std::iter::once("Default").chain(argos_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n));
                 for name in names {
                     if ui.selectable_label(shown == name, name).clicked()
-                        && let Some((n, colors)) = sheaf_core::template::color_list(name)
+                        && let Some((n, colors)) = argos_core::template::color_list(name)
                     {
                         layer.palette.colors = colors;
                         layer.palette.list = (n != "Default").then(|| n.to_string());
@@ -1610,7 +1610,7 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
         ui.add_enabled_ui(!children, |ui| {
             egui::ComboBox::from_id_salt("link_to").selected_text(name(current)).width(105.0).show_ui(ui, |ui| {
                 ui.selectable_value(&mut chosen, None, "None");
-                // Sheaf follows one level of links: the parent must not be linked itself.
+                // Argos follows one level of links: the parent must not be linked itself.
                 for p in (0..l).filter(|&p| graph.layers[p].link.is_none()) {
                     ui.selectable_value(&mut chosen, Some(p), name(Some(p)));
                 }
@@ -1638,7 +1638,7 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                         layer.link.as_mut().map_or(&mut none, |k| if axis == "X" { &mut k.x } else { &mut k.y });
                     ui.radio_value(value, ScaleLink::None, "None");
                     ui.radio_value(value, ScaleLink::Straight, "Straight (1 to 1)");
-                    let not_yet = "Not in Sheaf yet: the scale is a formula of the parent's";
+                    let not_yet = "Not in Argos yet: the scale is a formula of the parent's";
                     ui.add_enabled(false, egui::RadioButton::new(false, "Align")).on_disabled_hover_text(not_yet);
                     let boxes = |ui: &mut egui::Ui, labels: &[String]| {
                         for label in labels {
@@ -1670,11 +1670,11 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
 
 /// Origin's Stack tab (measured, graphing spec 13.12): an Offset group of radio buttons with the
 /// Constant step, the Auto gap (8 % when chosen here) and Individual, then the column/bar options.
-/// Cumulative, Incremental and the column/bar options are greyed (stacked columns are not in Sheaf
-/// yet); Waterfall is Sheaf's own.
+/// Cumulative, Incremental and the column/bar options are greyed (stacked columns are not in Argos
+/// yet); Waterfall is Argos's own.
 fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
     let is = |s: &Stack, other: &Stack| std::mem::discriminant(s) == std::mem::discriminant(other);
-    let later = "Stacked columns and areas are not in Sheaf yet";
+    let later = "Stacked columns and areas are not in Argos yet";
     group_box(ui, "Offset", |ui| {
         let mut mode = layer.stack;
         let radio = |ui: &mut egui::Ui, mode: &mut Stack, choice: Stack, label: &str| {
@@ -1685,9 +1685,9 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
             r
         };
         radio(ui, &mut mode, Stack::None, "None");
-        if sheaf_core::stack::layer_cumulates(layer) || layer.stack == Stack::Cumulative {
+        if argos_core::stack::layer_cumulates(layer) || layer.stack == Stack::Cumulative {
             radio(ui, &mut mode, Stack::Cumulative, "Cumulative").on_hover_text(
-                "Sheaf: lines, scatter and line + symbol plots are drawn at their Y plus the Y of the plots before them, row by row",
+                "Argos: lines, scatter and line + symbol plots are drawn at their Y plus the Y of the plots before them, row by row",
             );
         } else {
             ui.add_enabled(false, egui::RadioButton::new(false, "Cumulative"))
@@ -1719,13 +1719,13 @@ fn stack_tab(ui: &mut egui::Ui, layer: &mut Layer) {
         ui.horizontal(|ui| {
             radio(ui, &mut mode, Stack::Individual, "Individual");
             ui.add_space(12.0);
-            let tip = "Sheaf moves each curve by both offsets of its entry";
+            let tip = "Argos moves each curve by both offsets of its entry";
             ui.add_enabled(false, egui::Checkbox::new(&mut false, "X")).on_disabled_hover_text(tip);
             ui.add_enabled(false, egui::Checkbox::new(&mut true, "Y")).on_disabled_hover_text(tip);
         });
         ui.horizontal(|ui| {
             radio(ui, &mut mode, Stack::Waterfall { dx_percent: 5.0, dy_percent: 5.0 }, "Waterfall")
-                .on_hover_text("Sheaf's own: a flat two-dimensional waterfall");
+                .on_hover_text("Argos's own: a flat two-dimensional waterfall");
             if let Stack::Waterfall { dx_percent, dy_percent } = &mut mode {
                 ui.label("X shift (%)");
                 ui.add(DragValue::new(dx_percent).range(0.0..=100.0).speed(0.2));
@@ -1865,7 +1865,7 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
 // ----- graph --------------------------------------------------------------------------------
 
 /// Origin's Print/Dimensions tab: the page size in a chosen unit (inch by default; pixel is not
-/// offered), and Sheaf's page title.
+/// offered), and Argos's page title.
 fn page_tab(ui: &mut egui::Ui, graph: &mut Graph) {
     const UNITS: [(&str, f64); 4] = [("inch", 72.0), ("cm", 72.0 / 2.54), ("mm", 72.0 / 25.4), ("point", 1.0)];
     let unit_id = ui.id().with("page_unit");
@@ -1945,7 +1945,7 @@ fn text_tab(ui: &mut egui::Ui, graph: &mut Graph) {
     });
 }
 
-/// Origin's Plot Details Display tab of a ridgeline plot: Type, quantile lines, rug; with Sheaf's colour,
+/// Origin's Plot Details Display tab of a ridgeline plot: Type, quantile lines, rug; with Argos's colour,
 /// line width, ridge height and fill transparency (graphing spec 14.23). The ridgeline plots of the layer
 /// share these settings.
 fn ridge_display_tab(ui: &mut egui::Ui, plot: &mut Plot) {
@@ -2113,7 +2113,7 @@ fn hexbin_axis(ui: &mut egui::Ui, name: &str, a: &mut HexbinAxis, derived: bool)
                 .selected_text(if bins { "Number of Bins" } else { "Bin Spacing" })
                 .show_ui(ui, |ui| {
                     if ui.selectable_label(bins, "Number of Bins").clicked() && !bins {
-                        a.by = HexbinBy::Bins(sheaf_calc::hexbin::DEFAULT_BINS as u32);
+                        a.by = HexbinBy::Bins(argos_calc::hexbin::DEFAULT_BINS as u32);
                     }
                     if ui.selectable_label(!bins, "Bin Spacing").clicked() && bins {
                         a.by = HexbinBy::Spacing(1.0);
@@ -2181,7 +2181,7 @@ fn layout_order_row(ui: &mut egui::Ui, salt: &str, layout: &mut TreemapLayout, o
 }
 
 /// Origin's Plot Details Layout tab of a treemap (Layout, Order, Depth, Gap, a layout and order per level; graphing
-/// spec 14.26). The Order column and the gap unit are Sheaf's.
+/// spec 14.26). The Order column and the gap unit are Argos's.
 fn treemap_tab(ui: &mut egui::Ui, s: &mut TreemapStyle, columns: &[(ColumnId, String)]) {
     let levels = s.categories.len().max(1);
     grid(ui, "treemap_tab", |ui| {
@@ -2264,7 +2264,7 @@ fn chord_tab(ui: &mut egui::Ui, s: &mut SankeyStyle) {
 }
 
 /// Origin's Plot Details Pie Geometry and Labels tabs of a sunburst plot (Rotation, Doughnut hole, label contents;
-/// graphing spec 14.27), in one tab. The ring gap, the border and the order are Sheaf's.
+/// graphing spec 14.27), in one tab. The ring gap, the border and the order are Argos's.
 fn sunburst_tab(ui: &mut egui::Ui, s: &mut SunburstStyle) {
     grid(ui, "sunburst_tab", |ui| {
         ui.label("Start Angle");
@@ -2309,7 +2309,7 @@ fn color_choices(kind: PlotKind, columns: &[(ColumnId, String)], numeric: &[Colu
 }
 
 /// Origin's Plot Details Parallel tab (Width, Transparency) with the Axes dialog's "Rescale Each Axis Independently"
-/// and Sheaf's choice of the column that colours the lines (graphing spec 14.25). The parallel plots of the layer
+/// and Argos's choice of the column that colours the lines (graphing spec 14.25). The parallel plots of the layer
 /// share these settings.
 fn parallel_tab(
     ui: &mut egui::Ui,

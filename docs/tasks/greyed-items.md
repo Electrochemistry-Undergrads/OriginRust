@@ -1,6 +1,6 @@
-# Greyed items: what Sheaf does not have yet
+# Greyed items: what Argos does not have yet
 
-Every Origin menu item Sheaf lacks is drawn greyed with the tooltip "Not available in Sheaf yet"
+Every Origin menu item Argos lacks is drawn greyed with the tooltip "Not available in Argos yet"
 (`NOT_YET`; `grey`/`greys`/`grey_sub` in `crates/app/src/menus.rs`, `g(...)` in
 `crates/app/src/toolbar.rs`, and `crates/app/src/panels/explorer.rs`). This file lists every one of
 them, by menu, and tags each line with the package that will enable it. The packages and their order
@@ -9,7 +9,7 @@ are in [PLAN.md](PLAN.md).
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **52 greyed items: 45 in the menu bar, 0 on the toolbars, 7 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Sheaf through the installer.)
+original inventory baseline. This is not a new runtime audit. **52 greyed items: 45 in the menu bar, 0 on the toolbars, 7 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 

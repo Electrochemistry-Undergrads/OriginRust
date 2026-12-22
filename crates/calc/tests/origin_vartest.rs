@@ -8,7 +8,7 @@
 // The numbers are copied as Origin printed them, with all their digits.
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::*;
+use argos_calc::*;
 
 const TOL: f64 = 1e-6;
 

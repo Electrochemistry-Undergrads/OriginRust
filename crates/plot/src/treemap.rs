@@ -2,8 +2,8 @@
 //! [`TreemapStyle`] as nested rectangles, the area of each proportional to the sum of the plot's value column below it.
 //!
 //! Origin documents the plot type, the Plot Details Layout tab (Layout, Order, Depth, Gap, a layout and order per
-//! level) and nothing of how it looks. Everything below is Sheaf's own and unmeasured, listed in the spec; the
-//! layout and the hierarchy are in `sheaf_calc::treemap` and `sheaf_calc::treemap_tree`.
+//! level) and nothing of how it looks. Everything below is Argos's own and unmeasured, listed in the spec; the
+//! layout and the hierarchy are in `argos_calc::treemap` and `argos_calc::treemap_tree`.
 //!
 //! - The rectangles fill the layer's frame; no axes, no frame line, no legend.
 //! - One colour of the layer's palette per top-level category (by first appearance, whatever the order); a node
@@ -25,10 +25,10 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Item, Stroke};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_calc::treemap::Rect as CalcRect;
-use sheaf_calc::treemap_tree::{self, Cell, Key, Level, Order, Params, Row, Tree};
-use sheaf_core::graph::{Font, Layer, TreemapOrder, TreemapStyle};
-use sheaf_core::{Color, Project};
+use argos_calc::treemap::Rect as CalcRect;
+use argos_calc::treemap_tree::{self, Cell, Key, Level, Order, Params, Row, Tree};
+use argos_core::graph::{Font, Layer, TreemapOrder, TreemapStyle};
+use argos_core::{Color, Project};
 
 /// Padding between a label and the edge of its rectangle, in font sizes.
 pub(crate) const PAD_EM: f64 = 0.3;

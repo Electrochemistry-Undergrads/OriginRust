@@ -1,18 +1,18 @@
 //! Real picker controls, preference isolation and the existing captured graph requests.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::straight_line::StraightLine;
+use argos_core::Color;
+use argos_core::graph::{Font, TextLabel};
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::straight_line::StraightLine;
 
 const RGB: Color = Color::rgb(17, 131, 213);
 
-fn start_with(data: &Path, file: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(data: &Path, file: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths: vec![data.to_path_buf()], custom_colors_path: file, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Graph1 - sample");
@@ -20,18 +20,18 @@ fn start_with(data: &Path, file: Option<PathBuf>) -> Harness<'static, SheafApp> 
     h
 }
 
-fn select(h: &mut Harness<'static, SheafApp>, kind: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, kind: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, kind));
     settle(h);
 }
 
-fn open(h: &mut Harness<'static, SheafApp>, prefix: &str, submenu: &str) {
+fn open(h: &mut Harness<'static, ArgosApp>, prefix: &str, submenu: &str) {
     click(h, &format!("Format toolbar: {prefix}"));
     click(h, &format!("{prefix}: {submenu}"));
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("Graph font color: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -39,7 +39,7 @@ fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn add(h: &mut Harness<'static, SheafApp>) {
+fn add(h: &mut Harness<'static, ArgosApp>) {
     open(h, "Font Color", "Custom RGB...");
     for (name, value) in [("Red", "17"), ("Green", "131"), ("Blue", "213")] {
         channel(h, name, value);
@@ -49,7 +49,7 @@ fn add(h: &mut Harness<'static, SheafApp>) {
     click(h, "Cancel font color");
 }
 
-fn choose(h: &mut Harness<'static, SheafApp>, prefix: &str) {
+fn choose(h: &mut Harness<'static, ArgosApp>, prefix: &str) {
     open(h, prefix, "Custom colors");
     click(h, &format!("{prefix}: Custom 17,131,213"));
 }
@@ -85,8 +85,8 @@ fn add_cancel_and_restart_keep_preferences_outside_document_history() {
     settle(&mut fresh);
     assert_eq!(project(&fresh), &expected);
     assert_eq!(std::fs::read(&file).unwrap(), saved, "choose/Undo/Redo do not rewrite preferences");
-    assert!(sheaf_plot::render_svg(project(&fresh), id).unwrap().contains("#1183D5"));
-    for ext in ["sheaf", "opj"] {
+    assert!(argos_plot::render_svg(project(&fresh), id).unwrap().contains("#1183D5"));
+    for ext in ["argos", "opj"] {
         let path = data.parent().unwrap().join(format!("applied.{ext}"));
         fresh.state_mut().save_to(path.clone());
         let back = start(vec![path]);
@@ -142,7 +142,7 @@ fn one_pool_serves_every_supported_font_fill_and_line_target() {
             _ => unreachable!(),
         }
         assert_eq!(project(&h), &expected, "{prefix}/{kind:?}");
-        assert!(sheaf_plot::render_svg(project(&h), id).unwrap().contains("#1183D5"));
+        assert!(argos_plot::render_svg(project(&h), id).unwrap().contains("#1183D5"));
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before);
     }

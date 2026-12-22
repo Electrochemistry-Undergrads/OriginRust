@@ -1,23 +1,23 @@
-//! `analyze` reaches every `sheaf analyze` tool: the hand-mapped ones and, through the command
+//! `analyze` reaches every `argos analyze` tool: the hand-mapped ones and, through the command
 //! line's own clap definitions, all the others. The tests enumerate the subcommands from clap, call
 //! each with empty options (nothing may panic) and compare the numbers of bridged tools with the
 //! command line's code run in-process on the same synthetic file.
 
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
+use argos_ops::analyze::{Outcome, Target, run_job};
+use argos_ops::args::{Cli, Command};
+use argos_ops::cli_analyze::job_from;
+use argos_ops::{ReadSettings, read::read_data_file};
 use clap::{CommandFactory, Parser};
 use serde_json::{Value, json};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
-use sheaf_ops::analyze::{Outcome, Target, run_job};
-use sheaf_ops::args::{Cli, Command};
-use sheaf_ops::cli_analyze::job_from;
-use sheaf_ops::{ReadSettings, read::read_data_file};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-bridge-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-bridge-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p.canonicalize().unwrap())
@@ -118,7 +118,7 @@ fn every_cli_analysis_tool_is_listed_and_reachable_and_none_panics_without_optio
     assert!(t.contains("unknown analysis tool") && t.contains("mannwhitney") && t.contains("integrate"), "{t}");
 }
 
-/// The result of `sheaf analyze` run in-process: the table, the message and the result sheet's
+/// The result of `argos analyze` run in-process: the table, the message and the result sheet's
 /// numeric columns.
 struct CliRun {
     table: Option<Vec<(String, Vec<f64>)>>,
@@ -129,14 +129,14 @@ struct CliRun {
 
 fn run_cli(dir: &Dir, argv: &[&str]) -> CliRun {
     let path = dir.0.join("data.csv");
-    let mut full = vec!["sheaf", "analyze"];
+    let mut full = vec!["argos", "analyze"];
     full.push(argv[0]);
     full.push("data.csv");
     full.extend_from_slice(&argv[1..]);
     let cli = Cli::try_parse_from(&full).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
     let Command::Analyze(a) = cli.command else { panic!("analyze") };
     let (t, job) = job_from(a.tool).unwrap();
-    let mut project = sheaf_core::Project::new();
+    let mut project = argos_core::Project::new();
     project.adopt_workbook(read_data_file(&path, &ReadSettings::default()).unwrap().workbook);
     let target = Target { y: t.y, book: t.book, sheet: t.sheet, rows: t.rows, x_range: t.x_range, ..Target::default() };
     let run = run_job(&mut project, &target, job).unwrap();
@@ -309,9 +309,9 @@ fn power_puts_its_workbook_into_the_session_project() {
     let read = payload(&call(&mut s, "read_columns", json!({"book": book})));
     assert_eq!(read["rows"].as_array().unwrap().len(), 3);
     // The numbers are the command line's.
-    let spec = sheaf_ops::cli_analyze::power_spec(
+    let spec = argos_ops::cli_analyze::power_spec(
         match Cli::try_parse_from([
-            "sheaf",
+            "argos",
             "analyze",
             "power",
             "--test",
@@ -332,7 +332,7 @@ fn power_puts_its_workbook_into_the_session_project() {
     )
     .unwrap()
     .0;
-    let (p, _) = sheaf_ops::analyze::run_power(&spec).unwrap();
+    let (p, _) = argos_ops::analyze::run_power(&spec).unwrap();
     let want = p.workbooks().next().unwrap().sheets[0].columns[1].numeric().unwrap().to_vec();
     for (row, w) in read["rows"].as_array().unwrap().iter().zip(want) {
         assert!(same(number(&row[1]), w));
@@ -370,13 +370,13 @@ fn mcp_defaults_equal_the_command_line_defaults() {
         ("intersect", &[], "intersect", serde_json::json!({})),
     ];
     for (sub, extra, tool, options) in cases {
-        let mut argv = vec!["sheaf", "analyze", sub, "data.csv"];
+        let mut argv = vec!["argos", "analyze", sub, "data.csv"];
         argv.extend_from_slice(extra);
         let cli = Cli::try_parse_from(&argv).unwrap_or_else(|e| panic!("{sub}: {e}"));
         let Command::Analyze(a) = cli.command else { panic!("{sub}: not analyze") };
         let (_, cli_job) = job_from(a.tool).unwrap();
-        let mcp_job = sheaf_mcp::analysis_tools::build(tool, options.as_object().unwrap()).unwrap();
-        let (sheaf_ops::analyze::Job::Tool(c), sheaf_ops::analyze::Job::Tool(m)) = (cli_job, mcp_job) else {
+        let mcp_job = argos_mcp::analysis_tools::build(tool, options.as_object().unwrap()).unwrap();
+        let (argos_ops::analyze::Job::Tool(c), argos_ops::analyze::Job::Tool(m)) = (cli_job, mcp_job) else {
             panic!("{sub}: not a plain tool")
         };
         assert_eq!(c, m, "{sub} {extra:?}");

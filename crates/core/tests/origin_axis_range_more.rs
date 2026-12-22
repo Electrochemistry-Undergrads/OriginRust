@@ -3,7 +3,7 @@
 //! Rescale Margins above 16 %, all-negative data, column plots with other margins and negative columns, and log
 //! axes with margins other than 8 %.
 
-use sheaf_core::autorange::{column_range, constant_range, label_range, linear_range, log_range};
+use argos_core::autorange::{column_range, constant_range, label_range, linear_range, log_range};
 
 fn near(a: f64, b: f64, scale: f64) -> bool {
     (a - b).abs() <= 1e-9 * scale.abs().max(1e-300)

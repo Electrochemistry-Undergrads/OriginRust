@@ -2,10 +2,10 @@
 //! the two risks, or a plan typed in, with an optional lot size. It needs no worksheet data; the result goes
 //! to a new workbook with a graph of the OC curve. Rules: `docs/spec/statistics.md`, "Acceptance sampling".
 
+use argos_core::Document;
+use argos_core::analysis::{AcceptanceSpec, Report};
 use eframe::egui;
 use egui::DragValue;
-use sheaf_core::Document;
-use sheaf_core::analysis::{AcceptanceSpec, Report};
 
 /// The Acceptance Sampling window.
 pub struct AcceptanceDialog {

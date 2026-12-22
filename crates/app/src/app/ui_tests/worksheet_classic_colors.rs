@@ -1,13 +1,13 @@
 use super::*;
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn extra(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str) {
+fn extra(h: &mut Harness<'static, ArgosApp>, fill: bool, name: &str) {
     let prefix = if fill { "Fill Color" } else { "Font Color" };
     click(h, &format!("Format toolbar: {prefix}"));
     click(h, &format!("{prefix}: More Classic colors"));
@@ -23,12 +23,12 @@ fn extra_presets_change_only_the_selected_cell_and_close_both_menus() {
     click(&mut h, "Format toolbar: Underline");
     let before = project(&h).clone();
     extra(&mut h, false, "Dark Yellow");
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(128, 128, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(128, 128, 0)));
     let text = project(&h).clone();
     extra(&mut h, true, "Dark Cyan");
     let style = sheet(&h).cell_format_at(b, 1);
-    assert_eq!(style.fill, Some(sheaf_core::Color::rgb(0, 128, 128)));
-    assert_eq!(style.text_color, Some(sheaf_core::Color::rgb(128, 128, 0)));
+    assert_eq!(style.fill, Some(argos_core::Color::rgb(0, 128, 128)));
+    assert_eq!(style.text_color, Some(argos_core::Color::rgb(128, 128, 0)));
     assert!(style.bold && style.underline);
     assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
     assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, None);
@@ -69,7 +69,7 @@ const CLASSIC: [(&str, [u8; 3]); 24] = [
     ("Dark Gray", [64, 64, 64]),
 ];
 
-fn preset(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str) {
+fn preset(h: &mut Harness<'static, ArgosApp>, fill: bool, name: &str) {
     if ["Black", "Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"].contains(&name) {
         let prefix = if fill { "Fill Color" } else { "Font Color" };
         click(h, &format!("Format toolbar: {prefix}"));
@@ -86,7 +86,7 @@ fn all_24_classic_text_and_fill_choices_match_native_rgb_and_keep_values() {
     let columns = sheet(&h).columns.clone();
     preset(&mut h, false, "Red");
     for (name, [r, g, blue]) in CLASSIC {
-        let expected = sheaf_core::Color::rgb(r, g, blue);
+        let expected = argos_core::Color::rgb(r, g, blue);
         preset(&mut h, false, name);
         assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(expected), "text: {name}");
         preset(&mut h, true, name);
@@ -103,12 +103,12 @@ fn all_24_classic_text_and_fill_choices_match_native_rgb_and_keep_values() {
     click(&mut h, "Format toolbar: Fill Color");
     click(&mut h, "Fill Color: None");
     assert_eq!(sheet(&h).cell_format_at(b, 1).fill, None);
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(64, 64, 64)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(64, 64, 64)));
 }
 
 #[test]
 fn extra_presets_keep_whole_columns_compact_labels_separate_and_roundtrip() {
-    use sheaf_core::cellformat::LabelKind;
+    use argos_core::cellformat::LabelKind;
     let mut h = start_sheet("worksheet-classic-targets");
     let book = project(&h).workbooks().next().unwrap().id;
     let b = sheet(&h).column_by_name("B").unwrap().id;
@@ -118,7 +118,7 @@ fn extra_presets_keep_whole_columns_compact_labels_separate_and_roundtrip() {
     state.selected = vec![b];
     settle(&mut h);
     extra(&mut h, false, "Royal");
-    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).text_color, Some(sheaf_core::Color::rgb(0, 0, 160)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).text_color, Some(argos_core::Color::rgb(0, 0, 160)));
     assert_eq!(sheet(&h).cell_format_at(a, 1_000_000).text_color, None);
     assert_eq!(sheet(&h).format_index().resolve_label(sheet(&h), b, &LabelKind::LongName).text_color, None);
     assert!(sheet(&h).cell_formats.len() <= 1);
@@ -131,16 +131,16 @@ fn extra_presets_keep_whole_columns_compact_labels_separate_and_roundtrip() {
     assert!(before.len() <= 2);
     assert_eq!(sheet(&h).cell_format_at(b, 0).fill, None);
     let dir = save_dir("worksheet-classic-save");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let file = dir.join(format!("classic-colors.{ext}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         let column = sheet(&back).column_by_name("B").unwrap().id;
         assert_eq!(sheet(&back).cell_formats, before);
-        assert_eq!(sheet(&back).cell_format_at(column, 1_000_000).text_color, Some(sheaf_core::Color::rgb(0, 0, 160)));
+        assert_eq!(sheet(&back).cell_format_at(column, 1_000_000).text_color, Some(argos_core::Color::rgb(0, 0, 160)));
         assert_eq!(
             sheet(&back).format_index().resolve_label(sheet(&back), column, &LabelKind::LongName).fill,
-            Some(sheaf_core::Color::rgb(255, 128, 255))
+            Some(argos_core::Color::rgb(255, 128, 255))
         );
         assert_eq!(super::column(&back, "B"), [2.5, 4.5, 6.5, 8.5]);
     }
@@ -199,7 +199,7 @@ fn classic_submenus_share_graph_presets_but_keep_custom_rgb_worksheet_only() {
     click(&mut h, "Font Color: More Classic colors");
     click(&mut h, "Font Color: Royal");
     let mut expected = before.clone();
-    expected.graph_mut(id).unwrap().layers[0].legend.font.color = sheaf_core::Color::rgb(0, 0, 160);
+    expected.graph_mut(id).unwrap().layers[0].legend.font.color = argos_core::Color::rgb(0, 0, 160);
     assert_eq!(project(&h), &expected, "graph presets preserve worksheet styles and target only graph text");
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &before);

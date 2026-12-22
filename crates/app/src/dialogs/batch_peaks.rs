@@ -2,8 +2,8 @@
 //! theme and run it on many curves at once. The window only asks; the app runs the analysis. Rules:
 //! `docs/spec/analysis-tools.md`, "Peak Analyzer themes and batch peak analysis".
 
+use argos_core::ColumnId;
 use eframe::egui::{self, RichText};
-use sheaf_core::ColumnId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]

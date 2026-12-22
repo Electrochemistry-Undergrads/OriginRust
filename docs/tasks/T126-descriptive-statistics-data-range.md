@@ -36,7 +36,7 @@ App UI test module/registry; update T87, this brief, workbook-model13f and the t
 - Explicit row or XBetween requests intersect the Y range. An unrelated X column's
   own data range does not restrict univariate Y statistics.
 - An empty intersection uses existing empty descriptive statistics: N = 0, Missing = 0,
-  Sum = 0 and undefined quantities NaN. This edge is Sheaf policy, not measured Native parity.
+  Sum = 0 and undefined quantities NaN. This edge is Argos policy, not measured Native parity.
 - Each selected Y uses its own range. No stored source values or range metadata change.
 - Tests cover the accepted fixture, explicit intersections, both disjoint directions,
   absent/beyond-end ranges, masks/missing values, per-column ranges, units, untouched

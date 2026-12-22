@@ -7,8 +7,8 @@ Measured with `mathtool` (`re-workspace/scratch/t709`, local only). From the spe
 ## Result
 
 Without common range Origin leaves a hole at a reference point with a missing Y and uses a one-point reference at
-its own X only; with common range it counts missing values as 0 while interpolating. Sheaf joins over gaps and needs
+its own X only; with common range it counts missing values as 0 while interpolating. Argos joins over gaps and needs
 two reference points; the differences are recorded in the spec.
 
 Origin also counts a missing interior reference Y as 0 for the segments next to it, and drops a missing first
-point; Sheaf does not copy these zeros.
+point; Argos does not copy these zeros.

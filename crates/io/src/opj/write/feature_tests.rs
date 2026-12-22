@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::opj::read_opj_from;
-use sheaf_core::column::RecalcMode;
-use sheaf_core::ids::{ColumnId, WindowId};
+use argos_core::column::RecalcMode;
+use argos_core::ids::{ColumnId, WindowId};
 use std::io::Cursor;
 use std::path::Path;
 
@@ -181,7 +181,7 @@ fn a_formula_state_that_the_file_cannot_hold_is_reported() {
     p.refresh_formulas(&[a]);
     assert_ne!(
         p.column(column_id(&p, "Book1", 0, "B")).unwrap().formula_state,
-        sheaf_core::column::FormulaState::Current
+        argos_core::column::FormulaState::Current
     );
     let out = written(&p);
     assert!(out.warnings.join(" | ").contains("out of date"), "{:?}", out.warnings);
@@ -384,7 +384,7 @@ fn windows_no_folder_lists_stay_in_the_root_and_a_double_listing_keeps_the_first
 fn graphs_are_listed_in_their_folders_too() {
     let mut p = Project::new();
     let b = p.adopt_named_workbook(abcd("Book1"));
-    let g = p.add_graph(sheaf_core::template::Template::Line);
+    let g = p.add_graph(argos_core::template::Template::Line);
     p.root.folders = vec![leaf("Plots", vec![g]), leaf("Data", vec![b])];
     let q = read_back(&written(&p).bytes).into_project();
     let roots: Vec<String> = q.root.folders.iter().map(|f| shape(f, &q)).collect();
@@ -515,7 +515,7 @@ fn a_sheet_long_name_is_written_as_origins_longname_annotation() {
 fn numeric_displays_are_written_where_origin_keeps_them_and_read_back() {
     // T337: Origin 2016 keeps the display at 0x1E (high nibble) and the digits at 0x1F of the column
     // record of a Numeric-format column.
-    use sheaf_core::format::NumberFormat as F;
+    use argos_core::format::NumberFormat as F;
     for format in [
         F::Decimal(3),
         F::Decimal(0),
@@ -562,13 +562,13 @@ fn group_and_subject_columns_keep_their_roles_in_the_opj() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
     let Window::Workbook(b) = &mut p.windows[0] else { unreachable!() };
-    b.sheets[0].columns[2].designation = sheaf_core::Designation::Group;
-    b.sheets[0].columns[3].designation = sheaf_core::Designation::Subject;
+    b.sheets[0].columns[2].designation = argos_core::Designation::Group;
+    b.sheets[0].columns[3].designation = argos_core::Designation::Subject;
     let out = written(&p);
     let back = read_back(&out.bytes).into_project();
     let Window::Workbook(b) = &back.windows[0] else { unreachable!() };
-    assert_eq!(b.sheets[0].columns[2].designation, sheaf_core::Designation::Group);
-    assert_eq!(b.sheets[0].columns[3].designation, sheaf_core::Designation::Subject);
+    assert_eq!(b.sheets[0].columns[2].designation, argos_core::Designation::Group);
+    assert_eq!(b.sheets[0].columns[3].designation, argos_core::Designation::Subject);
 }
 
 #[test]
@@ -590,7 +590,7 @@ fn a_sampling_interval_is_written_where_origin_keeps_it_and_read_back() {
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
     let Window::Workbook(b) = &mut p.windows[0] else { unreachable!() };
-    b.sheets[0].columns[2].sampling = Some(sheaf_core::sampling::SamplingInterval {
+    b.sheets[0].columns[2].sampling = Some(argos_core::sampling::SamplingInterval {
         x0: 3.5,
         inc: 0.125,
         long_name: String::new(),
@@ -613,25 +613,25 @@ fn hidden_columns_and_column_widths_are_named_in_the_warnings() {
     b.sheets[0].columns[1].hidden = true;
     b.sheets[0].columns[2].width = Some(14);
     b.sheets[0].columns[2].sampling =
-        Some(sheaf_core::sampling::SamplingInterval { x0: 0.0, inc: 0.5, long_name: "Time".into(), units: "s".into() });
-    b.sheets[0].columns[1].data_range = Some(sheaf_core::data_range::DataRange { begin: 1, end: Some(2) });
+        Some(argos_core::sampling::SamplingInterval { x0: 0.0, inc: 0.5, long_name: "Time".into(), units: "s".into() });
+    b.sheets[0].columns[1].data_range = Some(argos_core::data_range::DataRange { begin: 1, end: Some(2) });
     b.sheets[0].columns[0].mask.insert(0);
-    b.sheets[0].columns[3].designation = sheaf_core::Designation::Group;
+    b.sheets[0].columns[3].designation = argos_core::Designation::Group;
     b.sheets[0].filter =
-        Some(sheaf_core::rowfilter::RowFilter { condition: "col(A) > 0".into(), enabled: true, keep: vec![true] });
-    b.sheets[0].frozen = sheaf_core::Frozen { rows: 1, columns: 0 };
+        Some(argos_core::rowfilter::RowFilter { condition: "col(A) > 0".into(), enabled: true, keep: vec![true] });
+    b.sheets[0].frozen = argos_core::Frozen { rows: 1, columns: 0 };
     b.sheets[0].long_name = "Scan".into();
     b.sheets[0].view.units = false;
-    b.sheets[0].cond_formats = vec![sheaf_core::condformat::CondFormat {
+    b.sheets[0].cond_formats = vec![argos_core::condformat::CondFormat {
         name: "C1R1-C1R0".into(),
-        range: sheaf_core::condformat::CondRange::whole_columns(vec![b.sheets[0].columns[0].id]),
-        rule: sheaf_core::condformat::Rule::min_max(),
+        range: argos_core::condformat::CondRange::whole_columns(vec![b.sheets[0].columns[0].id]),
+        rule: argos_core::condformat::Rule::min_max(),
     }];
     let first = b.sheets[0].columns[0].id;
     b.sheets[0].set_note(first, 0, "a note");
     b.sheets[0].apply_cell_format(
-        sheaf_core::cellformat::FormatTarget::whole_columns(vec![first]),
-        sheaf_core::cellformat::CellFormat { bold: Some(true), ..Default::default() },
+        argos_core::cellformat::FormatTarget::whole_columns(vec![first]),
+        argos_core::cellformat::CellFormat { bold: Some(true), ..Default::default() },
     );
     let all = written(&p).warnings.join(" | ");
     assert!(all.contains("1 sheet(s) have cell formatting"), "{all}");
@@ -651,7 +651,7 @@ fn hidden_columns_and_column_widths_are_named_in_the_warnings() {
 
 #[test]
 fn retained_font_row_heights_alone_have_a_legacy_opj_loss_warning() {
-    use sheaf_core::worksheet_row_sizes::RowHeight;
+    use argos_core::worksheet_row_sizes::RowHeight;
     use std::num::NonZeroU16;
 
     let mut project = Project::new();
@@ -681,18 +681,18 @@ fn masked_cells_are_written_in_origins_layout_and_read_back() {
     assert!(cols[0].mask.is_empty());
 }
 
-/// Writes `sheaf-masked.opj` (column B rows 1 and 3 masked, 1-based) into `SHEAF_OPJ_MASK_DIR`, so
+/// Writes `argos-masked.opj` (column B rows 1 and 3 masked, 1-based) into `ARGOS_OPJ_MASK_DIR`, so
 /// Origin can be asked which cells it sees masked (opj-format.md 3.2):
-/// `SHEAF_OPJ_MASK_DIR=<folder> cargo test -p sheaf-io -- --ignored write_masked_project_for_origin`.
+/// `ARGOS_OPJ_MASK_DIR=<folder> cargo test -p argos-io -- --ignored write_masked_project_for_origin`.
 #[test]
 #[ignore]
 fn write_masked_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_MASK_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_MASK_DIR") else { return };
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
     let Window::Workbook(b) = &mut p.windows[0] else { unreachable!() };
     b.sheets[0].columns[1].mask.extend([0, 2]);
-    std::fs::write(Path::new(&dir).join("sheaf-masked.opj"), written(&p).bytes).unwrap();
+    std::fs::write(Path::new(&dir).join("argos-masked.opj"), written(&p).bytes).unwrap();
 }
 
 #[test]
@@ -706,7 +706,7 @@ fn notes_windows_are_written_and_read_back_with_their_folders() {
     p.notes_mut(b).unwrap().name = "Diary".into();
     p.notes_mut(b).unwrap().text = "x".into();
     // the book and the second notes window in a folder, the first notes window in the root
-    p.root.folders.push(sheaf_core::project::Folder {
+    p.root.folders.push(argos_core::project::Folder {
         name: "Sub".into(),
         windows: vec![b, book],
         ..Default::default()
@@ -755,13 +755,13 @@ fn a_notes_window_is_three_blocks_in_front_of_the_results_log() {
     assert_eq!(&bytes[at + 21 + 81 + 5..at + 21 + 81 + 5 + 10], b"ResultsLog");
 }
 
-/// Writes `sheaf-notes.opj` (Book1, then Notes1 with two lines and Diary in folder Sub) into
-/// `SHEAF_OPJ_NOTES_DIR`, so Origin can be asked to open it (T470):
-/// `SHEAF_OPJ_NOTES_DIR=<folder> cargo test -p sheaf-io -- --ignored write_notes_project_for_origin`.
+/// Writes `argos-notes.opj` (Book1, then Notes1 with two lines and Diary in folder Sub) into
+/// `ARGOS_OPJ_NOTES_DIR`, so Origin can be asked to open it (T470):
+/// `ARGOS_OPJ_NOTES_DIR=<folder> cargo test -p argos-io -- --ignored write_notes_project_for_origin`.
 #[test]
 #[ignore]
 fn write_notes_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_NOTES_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_NOTES_DIR") else { return };
     let mut p = Project::new();
     p.adopt_named_workbook(abcd("Book1"));
     let a = p.add_notes();
@@ -769,14 +769,14 @@ fn write_notes_project_for_origin() {
     p.notes_mut(a).unwrap().text = "first line\nsecond line".into();
     p.notes_mut(b).unwrap().name = "Diary".into();
     p.notes_mut(b).unwrap().text = "in a folder".into();
-    p.root.folders.push(sheaf_core::project::Folder { name: "Sub".into(), windows: vec![b], ..Default::default() });
-    std::fs::write(Path::new(&dir).join("sheaf-notes.opj"), written(&p).bytes).unwrap();
+    p.root.folders.push(argos_core::project::Folder { name: "Sub".into(), windows: vec![b], ..Default::default() });
+    std::fs::write(Path::new(&dir).join("argos-notes.opj"), written(&p).bytes).unwrap();
 }
 
 /// One Y column per Date, Time, Month and Day of Week display of Origin's lists (T474), after an X column.
-fn date_book() -> (Project, Vec<sheaf_core::format::NumberFormat>) {
-    use sheaf_core::datetime::TimePattern;
-    use sheaf_core::format::{NameStyle, NumberFormat as F};
+fn date_book() -> (Project, Vec<argos_core::format::NumberFormat>) {
+    use argos_core::datetime::TimePattern;
+    use argos_core::format::{NameStyle, NumberFormat as F};
     let mut formats: Vec<F> = crate::opj::DATE_SUBFORMATS.to_vec();
     formats.extend(TimePattern::ALL.iter().map(|t| F::Time(*t)));
     for s in [NameStyle::Short, NameStyle::Full, NameStyle::Letter] {
@@ -806,25 +806,25 @@ fn date_and_time_displays_are_written_and_read_back() {
     let imp = read_back(&out.bytes);
     assert!(imp.warnings.iter().all(|w| !w.contains("day numbers")), "{:?}", imp.warnings);
     let cols = &imp.workbooks[0].sheets[0].columns;
-    let read: Vec<sheaf_core::format::NumberFormat> = cols[1..].iter().map(|c| c.format).collect();
+    let read: Vec<argos_core::format::NumberFormat> = cols[1..].iter().map(|c| c.format).collect();
     assert_eq!(read, formats);
     assert_eq!(cols[1].numeric().unwrap()[0], 2_461_355.573_032_407_4, "the day number itself");
 }
 
-/// Writes `sheaf-dates.opj` (the book of `date_book`) into `SHEAF_OPJ_DATES_DIR`, so Origin can be asked
+/// Writes `argos-dates.opj` (the book of `date_book`) into `ARGOS_OPJ_DATES_DIR`, so Origin can be asked
 /// what it shows (T474):
-/// `SHEAF_OPJ_DATES_DIR=<folder> cargo test -p sheaf-io -- --ignored write_dates_project_for_origin`.
+/// `ARGOS_OPJ_DATES_DIR=<folder> cargo test -p argos-io -- --ignored write_dates_project_for_origin`.
 #[test]
 #[ignore]
 fn write_dates_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_DATES_DIR") else { return };
-    std::fs::write(Path::new(&dir).join("sheaf-dates.opj"), written(&date_book().0).bytes).unwrap();
+    let Ok(dir) = std::env::var("ARGOS_OPJ_DATES_DIR") else { return };
+    std::fs::write(Path::new(&dir).join("argos-dates.opj"), written(&date_book().0).bytes).unwrap();
 }
 
 #[test]
 fn a_date_column_record_holds_type_and_subformat() {
-    use sheaf_core::datetime::DatePattern;
-    use sheaf_core::format::NumberFormat as F;
+    use argos_core::datetime::DatePattern;
+    use argos_core::format::NumberFormat as F;
     let mut p = Project::new();
     let mut c = numeric("A", Designation::X, &[2_461_355.0]);
     c.format = F::Date(DatePattern::MdyDash);
@@ -843,7 +843,7 @@ fn a_date_column_record_holds_type_and_subformat() {
 }
 
 fn matrix_project() -> Project {
-    use sheaf_core::matrix::MatrixSheet;
+    use argos_core::matrix::MatrixSheet;
     let mut p = Project::new();
     let first = MatrixSheet::from_values(
         "MSheet1",
@@ -858,7 +858,7 @@ fn matrix_project() -> Project {
     let second = MatrixSheet::from_values("Data", 0, 2, 2, vec![1.0, 2.0, 3.0, 4.0], (1.0, 10.0), (1.0, 10.0)).unwrap();
     let mut first = first;
     first.z =
-        sheaf_core::matrix::MatrixLabel { long_name: "Height".into(), units: "nm".into(), comments: "scan 1".into() };
+        argos_core::matrix::MatrixLabel { long_name: "Height".into(), units: "nm".into(), comments: "scan 1".into() };
     let id = p.adopt_matrix_book("Surface", vec![first, second]);
     p.matrix_book_mut(id).unwrap().name = "MBook1".into();
     p.adopt_named_workbook(abcd("Book1"));
@@ -876,7 +876,7 @@ fn matrix_books_are_written_and_read_back() {
     assert_eq!(imp.matrices.len(), 2);
     assert_eq!(imp.workbooks.len(), 1, "the workbook's columns are not taken for the matrix's");
     let q = imp.into_project();
-    let books: Vec<&sheaf_core::matrix::MatrixBook> = q.matrix_books().collect();
+    let books: Vec<&argos_core::matrix::MatrixBook> = q.matrix_books().collect();
     assert_eq!((books[0].name.as_str(), books[0].long_name.as_str(), books[0].sheets.len()), ("MBook1", "Surface", 2));
     let (a, b) = (&books[0].sheets[0], &books[0].sheets[1]);
     let before = p.matrix_books().next().unwrap();
@@ -942,14 +942,14 @@ fn a_matrix_with_x_labels_warns_and_a_long_book_name_is_refused() {
     assert!(refusal(&p).contains("too long for its 2 sheets"), "{}", refusal(&p));
 }
 
-/// Writes `sheaf-matrix.opj` (the books of `matrix_project`) into `SHEAF_OPJ_MATRIX_DIR`, so Origin can
+/// Writes `argos-matrix.opj` (the books of `matrix_project`) into `ARGOS_OPJ_MATRIX_DIR`, so Origin can
 /// be asked to open it (T472):
-/// `SHEAF_OPJ_MATRIX_DIR=<folder> cargo test -p sheaf-io -- --ignored write_matrix_project_for_origin`.
+/// `ARGOS_OPJ_MATRIX_DIR=<folder> cargo test -p argos-io -- --ignored write_matrix_project_for_origin`.
 #[test]
 #[ignore]
 fn write_matrix_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_MATRIX_DIR") else { return };
-    std::fs::write(Path::new(&dir).join("sheaf-matrix.opj"), written(&matrix_project()).bytes).unwrap();
+    let Ok(dir) = std::env::var("ARGOS_OPJ_MATRIX_DIR") else { return };
+    std::fs::write(Path::new(&dir).join("argos-matrix.opj"), written(&matrix_project()).bytes).unwrap();
 }
 
 #[test]

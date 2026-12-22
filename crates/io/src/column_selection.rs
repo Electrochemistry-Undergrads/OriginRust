@@ -1,8 +1,8 @@
 //! Shared column checkboxes applied after a format reader has produced its tables.
 
 use crate::{Imported, IoError};
-use sheaf_core::column::default_short_name;
-use sheaf_core::worksheet::ImportSource;
+use argos_core::column::default_short_name;
+use argos_core::worksheet::ImportSource;
 use std::collections::{BTreeMap, HashSet};
 
 /// Keep the checked columns of an unfiltered import, retaining their order, labels and designations.

@@ -71,7 +71,7 @@ pub(crate) fn svgs_to_pdf(
         .filter(Filter::FlateDecode);
     pdf.catalog(catalog).pages(page_tree);
     pdf.pages(page_tree).count(kids.len() as i32).kids(kids);
-    pdf.document_info(info).producer(TextStr("Sheaf"));
+    pdf.document_info(info).producer(TextStr("Argos"));
     Ok(pdf.finish())
 }
 

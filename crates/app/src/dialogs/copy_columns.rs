@@ -2,9 +2,9 @@
 //! `colcopy`. The copy is `Project::copy_columns_to`; rules in `docs/spec/workbook-model.md`, "Copy
 //! Columns to".
 
+use argos_core::copy_columns::{CopyDestination, CopyParts};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::copy_columns::{CopyDestination, CopyParts};
-use sheaf_core::{ColumnId, Project, WindowId};
 
 pub enum CopyColumnsOutcome {
     Open,
@@ -145,7 +145,7 @@ impl CopyColumnsDialog {
                 }
                 ui.separator();
                 ui.checkbox(&mut self.mirror, "Mirror (live): the copies follow their source columns").on_hover_text(
-                    "Each copy gets a reference to its source with Recalculate Auto (Sheaf's mirror columns).",
+                    "Each copy gets a reference to its source with Recalculate Auto (Argos's mirror columns).",
                 );
                 ui.add_enabled(!self.mirror, egui::Checkbox::new(&mut self.parts.data, "Copy Data"));
                 ui.add_enabled(

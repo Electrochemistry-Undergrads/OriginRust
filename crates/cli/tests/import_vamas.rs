@@ -1,6 +1,6 @@
 //! Synthetic VAMAS XPS data through ordinary import, project persistence and re-import.
 
-use sheaf_io::{ImportKind, import_file, import_file_again, reimport_kind_of};
+use argos_io::{ImportKind, import_file, import_file_again, reimport_kind_of};
 use std::process::Command;
 
 const XPS: &[u8] = include_bytes!("../../io/tests/fixtures/vamas/xps.vms");
@@ -10,11 +10,11 @@ fn an_xps_file_imports_all_blocks_and_preserves_energy_and_signal_units() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("sample.VMS");
     std::fs::write(&path, XPS).unwrap();
-    let output = dir.path().join("sample.sheaf");
+    let output = dir.path().join("sample.argos");
     let result =
-        Command::new(env!("CARGO_BIN_EXE_sheaf")).arg("import").arg(&path).arg("-o").arg(&output).output().unwrap();
+        Command::new(env!("CARGO_BIN_EXE_argos")).arg("import").arg(&path).arg("-o").arg(&output).output().unwrap();
     assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
-    let project = sheaf_io::project_file::load(&output).unwrap();
+    let project = argos_io::project_file::load(&output).unwrap();
     let book = project.workbooks().next().unwrap();
     assert_eq!(book.source.as_ref().unwrap().importer, "vamas");
     assert_eq!(book.sheets.len(), 2);

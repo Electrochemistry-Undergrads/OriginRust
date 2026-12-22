@@ -1,4 +1,4 @@
-//! Graph windows of an `.opj` file turned into [`sheaf_core::graph::Graph`] (spec section 10).
+//! Graph windows of an `.opj` file turned into [`argos_core::graph::Graph`] (spec section 10).
 //!
 //! What is read: the page size, for each layer the frame, the X and Y axis ranges, scale type,
 //! tick settings and tick label size, the axis titles and free text labels, whether a legend
@@ -8,10 +8,10 @@
 
 use super::strings::{c_bytes, decode_cp1252};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
-use sheaf_core::color::Color;
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::template::Template;
+use argos_core::color::Color;
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::template::Template;
 use std::collections::HashMap;
 
 /// Page sizes in the window header are in 1/600 inch.
@@ -1222,7 +1222,7 @@ mod tests {
         assert_eq!(l.bars.overlap_pct, 0.0);
         // A layer without column plots keeps the default gap.
         let g = build(&window(), &ids(), &mut warnings);
-        assert_eq!(g.layers[0].bars, sheaf_core::graph::BarSpacing::default());
+        assert_eq!(g.layers[0].bars, argos_core::graph::BarSpacing::default());
         // A width outside 0..100 percent is not a gap.
         let mut w = window();
         let mut odd = curve(2, 1, 203, [0, 0, 0, 0]);

@@ -4,7 +4,7 @@
 //!
 //! Origin documents the plot type (a variant of the Doughnut plot), that a wedge's colour follows its value, that a
 //! category's colour follows the mean value of its children and that a missing text category is unfilled. The rest is
-//! Sheaf's own and unmeasured, listed in the spec; the hierarchy and the angles are in `sheaf_calc`.
+//! Argos's own and unmeasured, listed in the spec; the hierarchy and the angles are in `argos_calc`.
 //!
 //! - The rings fill a circle centred in the layer's frame, its diameter the shorter side of the frame (so it stays
 //!   round); no axes, no frame line, no legend. The first level is the innermost ring; every shown level has the
@@ -26,10 +26,10 @@ use crate::fonts::TextMeasurer;
 use crate::scene::{Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::treemap::{PAD_EM, text_color, value_text};
-use sheaf_calc::sunburst::{Wedge, layout as wedge_layout, leaf_range};
-use sheaf_calc::treemap_tree::{self, Key, Order, Row};
-use sheaf_core::graph::{Font, Layer, SunburstOrder, SunburstStyle};
-use sheaf_core::{Color, Project};
+use argos_calc::sunburst::{Wedge, layout as wedge_layout, leaf_range};
+use argos_calc::treemap_tree::{self, Key, Order, Row};
+use argos_core::graph::{Font, Layer, SunburstOrder, SunburstStyle};
+use argos_core::{Color, Project};
 use std::f64::consts::PI;
 
 /// The labels are this fraction of the X axis tick font's size.

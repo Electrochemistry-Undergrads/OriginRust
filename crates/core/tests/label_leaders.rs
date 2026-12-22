@@ -1,5 +1,5 @@
-use sheaf_core::Color;
-use sheaf_core::graph::{Dash, DataLabels, LabelLeader};
+use argos_core::Color;
+use argos_core::graph::{Dash, DataLabels, LabelLeader};
 
 #[test]
 fn old_label_records_keep_leaders_disabled_without_a_new_serialized_field() {

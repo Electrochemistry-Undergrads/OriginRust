@@ -1,11 +1,11 @@
 //! Damped-trend exponential smoothing and prediction intervals against numpy and scipy, made by
 //! `tools/expsmooth-pi-ref.py` (T427; none of these numbers come from Origin). At fixed constants to 1e-9; with the
-//! damping fitted, Sheaf's SSE no worse than scipy's best.
+//! damping fitted, Argos's SSE no worse than scipy's best.
 
 #[path = "fixtures/expsmooth_pi_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::expsmooth::{Damping, SmoothModel, smooth_with};
+use argos_calc::expsmooth::{Damping, SmoothModel, smooth_with};
 
 fn model(name: &str) -> SmoothModel {
     match name {

@@ -8,7 +8,7 @@ finished numeric-factor task until 2026-12-22.)
 
 ## Goal
 
-`cargo run --release -p sheaf-app` builds and opens a working window on a current Linux desktop (X11 and Wayland),
+`cargo run --release -p argos-app` builds and opens a working window on a current Linux desktop (X11 and Wayland),
 with file dialogs, clipboard and printing working or clearly disabled, and CI checks that the app crate keeps
 compiling on Linux.
 
@@ -29,30 +29,30 @@ None: Origin has no Linux build. This is a platform task, not a parity task.
 - `crates/app/src/winclip.rs`: Copy Page puts a metafile next to the bitmap on Windows only.
 - `crates/app/src/recent.rs`: a `#[cfg(unix)]` branch (check it is right for Linux, not only macOS).
 - `crates/app/build.rs`: the Windows icon resource (should already be a no-op on Linux).
-- `.github/workflows/ci.yml`: excludes `sheaf-app` from clippy and test on the Linux runner.
+- `.github/workflows/ci.yml`: excludes `argos-app` from clippy and test on the Linux runner.
 - `README.md`: "macOS · Windows" badge and Get started section.
 
 ## Steps
 
 1. Add a Linux-only `eframe` dependency entry (`[target.'cfg(target_os = "linux")'.dependencies]`) that turns on
    `x11` and `wayland`, leaving the macOS and Windows feature sets unchanged.
-2. Build `sheaf-app` on Linux (a Linux machine, VM or container with the X11/Wayland/GTK3/xkbcommon development
+2. Build `argos-app` on Linux (a Linux machine, VM or container with the X11/Wayland/GTK3/xkbcommon development
    packages). Fix every compile error; keep fixes behind `cfg` so the other platforms are untouched.
 3. Run it: open a CSV and an `.opj`, make and export a graph, use File > Open/Save dialogs, copy and paste cells,
    Copy Page, and File > Print on a sheet and a graph. Record what works.
 4. Printing: confirm the `lp` path works for both sheets and graphs, or show a clear message when no printer
    or `lp` is present. Copy Page without a metafile should still put the bitmap on the clipboard.
 5. CI: add a job (or step) that installs the needed packages and runs
-   `cargo clippy -p sheaf-app --all-targets -- -D warnings` and `cargo build -p sheaf-app` on Linux. Run the
+   `cargo clippy -p argos-app --all-targets -- -D warnings` and `cargo build -p argos-app` on Linux. Run the
    `egui_kittest` UI tests there if they work headless; otherwise build only and say why.
 6. Docs: README badge and Get started (the packages to install on Debian/Ubuntu and Fedora), and a note in
    `docs/ROADMAP.md`.
 
 ## Done when
 
-- `sheaf-app` builds and opens on Linux under X11 and Wayland.
+- `argos-app` builds and opens on Linux under X11 and Wayland.
 - Open/Save dialogs, clipboard copy/paste and image/PDF export work; printing works through `lp` or says why not.
-- CI compiles and lints `sheaf-app` on Linux.
+- CI compiles and lints `argos-app` on Linux.
 - README lists Linux and its build packages.
 - The macOS and Windows builds are unchanged (the checks in README step 6 pass on both).
 
@@ -75,30 +75,30 @@ Done on Windows, without a Linux system:
   the Linux-only packages (wayland, x11rb, ashpd/zbus, sctk-adwaita, ...); no existing version changed.
 - `crates/app/src/winprint.rs`: when `lp` is missing (no CUPS), File > Print says so and suggests exporting a PDF
   instead of "lp could not be started: No such file or directory".
-- `.github/workflows/ci.yml`: a new `app-linux` job on `ubuntu-latest` runs `cargo clippy -p sheaf-app --all-targets
-  -- -D warnings`, `cargo build -p sheaf-app` and `cargo test -p sheaf-app`. Its first run (2026-12-02, run
+- `.github/workflows/ci.yml`: a new `app-linux` job on `ubuntu-latest` runs `cargo clippy -p argos-app --all-targets
+  -- -D warnings`, `cargo build -p argos-app` and `cargo test -p argos-app`. Its first run (2026-12-02, run
   46805012668 on main 370c8052) passed all three with no extra packages installed: the build links, and the UI
   tests ran headless, 1636 passed, 0 failed. The test step was then made required (it had `continue-on-error`).
-- `tools/linux-check/check.sh` (Git Bash): `cargo clippy -p sheaf-app --all-targets --target x86_64-unknown-linux-gnu
+- `tools/linux-check/check.sh` (Git Bash): `cargo clippy -p argos-app --all-targets --target x86_64-unknown-linux-gnu
   -- -D warnings` from Windows, with stand-ins for the C compiler, archiver and pkg-config that some build scripts
   call (psm through stacker; cargo check never links). It passes. Needs `rustup target add x86_64-unknown-linux-gnu`.
 
 Checked by reading the code (not run): the platform code already has Linux paths. Printing (sheets, graphs, layout
 pages) goes to `lp` as a PDF (`#[cfg(not(windows))]`); Copy Page puts only the bitmap on the clipboard; the private
 worksheet clipboard form is Windows-only and other platforms paste the lossless text; recovery, settings, recent
-files and themes use `$XDG_DATA_HOME`/`$XDG_CONFIG_HOME` (tested in `sheaf-io` on the Linux CI runner); the build
-script embeds the icon only for Windows; `with_app_id("sheaf")` is set for Wayland.
+files and themes use `$XDG_DATA_HOME`/`$XDG_CONFIG_HOME` (tested in `argos-io` on the Linux CI runner); the build
+script embeds the icon only for Windows; `with_app_id("argos")` is set for Wayland.
 
 **Not verified** (needs a Linux desktop):
 
-- That `sheaf-app` opens a window under X11 and under Wayland (and that the GNOME title bar appears). Building,
+- That `argos-app` opens a window under X11 and under Wayland (and that the GNOME title bar appears). Building,
   linking and the headless UI tests are verified in CI (above).
 - File dialogs: they need a running xdg-desktop-portal with a backend (GNOME, KDE or GTK portal) or `zenity`;
   without either, rfd returns no file and nothing happens (no message).
 - Clipboard copy/paste of cells and Copy Page (arboard on X11, smithay-clipboard on Wayland).
 - Printing through `lp`, image/PDF export, opening a CSV and an `.opj`.
-- The window icon: X11 takes it from the app; on Wayland it comes from a `.desktop` file named `sheaf.desktop`
-  (the app id is `sheaf`), which the owner's installer writes (`installer/install.sh`, `setup_linux_menu`).
+- The window icon: X11 takes it from the app; on Wayland it comes from a `.desktop` file named `argos.desktop`
+  (the app id is `argos`), which the owner's installer writes (`installer/install.sh`, `setup_linux_menu`).
 
 Run-time packages a Linux desktop will most likely need (unverified list): an OpenGL 2+ driver (Mesa) with EGL or
 GLX, libxkbcommon, libwayland-client or libX11/libXcursor/libXi/libXrandr, xdg-desktop-portal (or zenity) for file

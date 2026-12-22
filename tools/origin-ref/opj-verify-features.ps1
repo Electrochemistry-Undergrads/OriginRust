@@ -14,7 +14,7 @@
 
   Only columns that have a formula text or a recalculate mode other than 0 get a COL line. The
   project is loaded from a temporary copy and never saved. The run takes the system-wide lock
-  Global\SheafOriginReference, is killed by a watchdog after -TimeoutSec seconds (a modal dialog in
+  Global\ArgosOriginReference, is killed by a watchdog after -TimeoutSec seconds (a modal dialog in
   a hidden Origin would hang it) and only ever closes the Origin instance it started.
 
 .EXAMPLE
@@ -33,7 +33,7 @@ function Get-Prop($obj, $name) {
   try { [System.__ComObject].InvokeMember($name, [Reflection.BindingFlags]::GetProperty, $null, $obj, $null) } catch { 'ERR' }
 }
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 $o = $null

@@ -5,9 +5,9 @@
 //! From a workbook the typed window of `analysis.rs` is used.
 
 use crate::reader;
+use argos_core::analysis::{CvChargeSpec, Report, Request, RowRange, Tool};
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::analysis::{CvChargeSpec, Report, Request, RowRange, Tool};
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum CvPickOutcome {

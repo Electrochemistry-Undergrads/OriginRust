@@ -4,10 +4,10 @@
 
 use super::*;
 use crate::opj::{OpjImport, read_opj_from};
-use sheaf_core::color::Color;
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::template::Template;
+use argos_core::color::Color;
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::template::Template;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -439,7 +439,7 @@ fn error_bars_text_x_and_two_layers() {
 #[test]
 fn date_tick_formats_of_origins_list_are_written_and_read_back() {
     // T475: Origin's date tick formats are the Date display list, numbered in the low nibble of 0x26.
-    use sheaf_core::datetime::DatePattern as D;
+    use argos_core::datetime::DatePattern as D;
     for (pattern, number) in [
         (D::Mdy, 1),
         (D::LongDate, 2),
@@ -471,20 +471,20 @@ fn date_tick_formats_of_origins_list_are_written_and_read_back() {
     assert_eq!(imp.graphs[0].layers[0].x_axis.tick_format, TickFormat::DateTime(D::Mdy));
 }
 
-/// Writes `sheaf-date-ticks.opj` (graphs with day-of-month and yymmdd date tick labels) into
-/// `SHEAF_OPJ_TICKS_DIR`, so Origin can be asked for `layer.x.label.numFormat` (T475).
+/// Writes `argos-date-ticks.opj` (graphs with day-of-month and yymmdd date tick labels) into
+/// `ARGOS_OPJ_TICKS_DIR`, so Origin can be asked for `layer.x.label.numFormat` (T475).
 #[test]
 #[ignore]
 fn write_date_ticks_project_for_origin() {
-    use sheaf_core::datetime::DatePattern as D;
-    let Ok(dir) = std::env::var("SHEAF_OPJ_TICKS_DIR") else { return };
+    use argos_core::datetime::DatePattern as D;
+    let Ok(dir) = std::env::var("ARGOS_OPJ_TICKS_DIR") else { return };
     let mut p = source();
     for pattern in [D::DayOnly, D::Yymmdd] {
         graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
             g.layers[0].x_axis.tick_format = TickFormat::DateTime(pattern)
         });
     }
-    std::fs::write(std::path::Path::new(&dir).join("sheaf-date-ticks.opj"), write_named(&p, "t", TIME).unwrap().bytes)
+    std::fs::write(std::path::Path::new(&dir).join("argos-date-ticks.opj"), write_named(&p, "t", TIME).unwrap().bytes)
         .unwrap();
 }
 
@@ -512,14 +512,14 @@ fn a_legend_background_colour_is_written_and_read_back() {
     assert_eq!(read, [(true, Some(Color::rgb(255, 255, 0))), (false, Some(Color::rgb(17, 131, 213))), (true, None)]);
 }
 
-/// Writes `sheaf-legend-fill.opj` (the graphs of `legend_fills`) into `SHEAF_OPJ_LEGEND_DIR`, so Origin can be
+/// Writes `argos-legend-fill.opj` (the graphs of `legend_fills`) into `ARGOS_OPJ_LEGEND_DIR`, so Origin can be
 /// asked `legend.fillcolor` and draw them (T478).
 #[test]
 #[ignore]
 fn write_legend_fill_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_LEGEND_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_LEGEND_DIR") else { return };
     std::fs::write(
-        std::path::Path::new(&dir).join("sheaf-legend-fill.opj"),
+        std::path::Path::new(&dir).join("argos-legend-fill.opj"),
         write_named(&legend_fills(), "f", TIME).unwrap().bytes,
     )
     .unwrap();
@@ -537,7 +537,7 @@ fn what_the_file_cannot_hold_is_named() {
         l.plots[0].symbol.every = 3;
         l.plots[1].visible = false;
         l.plots[2].y = other.id;
-        l.y_axis.tick_format = TickFormat::DateTime(sheaf_core::datetime::DatePattern::Iso);
+        l.y_axis.tick_format = TickFormat::DateTime(argos_core::datetime::DatePattern::Iso);
         l.x_axis.tick_label_divisor = 1000.0;
         l.x_axis.major_tick_len_pt = 12.0;
         l.y_axis.major_grid = Some(LineStyle::solid(Color::rgb(200, 200, 200), 0.5));
@@ -597,15 +597,15 @@ fn a_plot_row_range_is_written_and_read_back() {
     assert_eq!(rows, [Some((2, 8)), None, Some((9, 11))], "all rows read as no range; a range past the data is cut");
 }
 
-/// Writes `sheaf-plot-rows.opj` (a plot of rows 3 to 8) into `SHEAF_OPJ_ROWS_DIR`, so Origin can be asked
+/// Writes `argos-plot-rows.opj` (a plot of rows 3 to 8) into `ARGOS_OPJ_ROWS_DIR`, so Origin can be asked
 /// `get %C -b` and `-e` (T476).
 #[test]
 #[ignore]
 fn write_plot_rows_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_ROWS_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_ROWS_DIR") else { return };
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| g.layers[0].plots[0].rows = Some((2, 8)));
-    std::fs::write(std::path::Path::new(&dir).join("sheaf-plot-rows.opj"), write_named(&p, "r", TIME).unwrap().bytes)
+    std::fs::write(std::path::Path::new(&dir).join("argos-plot-rows.opj"), write_named(&p, "r", TIME).unwrap().bytes)
         .unwrap();
 }
 
@@ -758,7 +758,7 @@ fn rotated_tick_labels_are_named() {
 
 #[test]
 fn drawn_objects_are_named_in_a_warning_and_not_written() {
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
         g.layers[0].shapes = vec![
@@ -778,7 +778,7 @@ fn drawn_objects_are_named_in_a_warning_and_not_written() {
 
 #[test]
 fn significance_brackets_are_named_in_a_warning_and_not_written() {
-    use sheaf_core::compplot::SignificanceBracket;
+    use argos_core::compplot::SignificanceBracket;
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
         let b = SignificanceBracket { group_a: 0, group_b: 1, p: 0.01, label: "**".into() };
@@ -786,7 +786,7 @@ fn significance_brackets_are_named_in_a_warning_and_not_written() {
     });
     let (imp, warnings) = round_trip(&p);
     let w = warnings.iter().find(|w| w.contains("significance bracket")).unwrap_or_else(|| panic!("{warnings:?}"));
-    assert!(w.contains("layer 1 has 1 significance bracket ") && w.contains(".opj.sheaf"), "{w}");
+    assert!(w.contains("layer 1 has 1 significance bracket ") && w.contains(".opj.argos"), "{w}");
     assert!(imp.graphs[0].layers[0].brackets.is_empty());
     let (_, quiet) = round_trip(&source());
     assert!(!quiet.iter().any(|w| w.contains("significance bracket")));
@@ -794,7 +794,7 @@ fn significance_brackets_are_named_in_a_warning_and_not_written() {
 
 #[test]
 fn slope_annotations_are_named_in_a_warning_and_not_written() {
-    use sheaf_core::graph::SlopeAnnotation;
+    use argos_core::graph::SlopeAnnotation;
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
         let y = g.layers[0].plots[0].y;
@@ -802,7 +802,7 @@ fn slope_annotations_are_named_in_a_warning_and_not_written() {
     });
     let (imp, warnings) = round_trip(&p);
     let w = warnings.iter().find(|w| w.contains("slope annotation")).unwrap_or_else(|| panic!("{warnings:?}"));
-    assert!(w.contains("layer 1 has 2 slope annotations") && w.contains(".opj.sheaf"), "{w}");
+    assert!(w.contains("layer 1 has 2 slope annotations") && w.contains(".opj.argos"), "{w}");
     assert!(imp.graphs[0].layers[0].slopes.is_empty());
     let (_, quiet) = round_trip(&source());
     assert!(!quiet.iter().any(|w| w.contains("slope annotation")));
@@ -810,14 +810,14 @@ fn slope_annotations_are_named_in_a_warning_and_not_written() {
 
 #[test]
 fn straight_lines_are_named_in_a_warning_and_not_written() {
-    use sheaf_core::straight_line::StraightLine;
+    use argos_core::straight_line::StraightLine;
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
         g.layers[0].straight_lines = vec![StraightLine::new(true, 1.0), StraightLine::new(false, 2.0)];
     });
     let (imp, warnings) = round_trip(&p);
     let w = warnings.iter().find(|w| w.contains("straight line")).unwrap_or_else(|| panic!("{warnings:?}"));
-    assert!(w.contains("layer 1 has 2 straight lines") && w.contains(".opj.sheaf"), "{w}");
+    assert!(w.contains("layer 1 has 2 straight lines") && w.contains(".opj.argos"), "{w}");
     assert!(imp.graphs[0].layers[0].straight_lines.is_empty());
     let (_, quiet) = round_trip(&source());
     assert!(!quiet.iter().any(|w| w.contains("straight line")));
@@ -825,14 +825,14 @@ fn straight_lines_are_named_in_a_warning_and_not_written() {
 
 #[test]
 fn colour_and_bubble_scales_are_named_in_a_warning_and_not_written() {
-    use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
+    use argos_core::layer_scale::{LayerScale, LayerScaleKind};
     let mut p = source();
     graph_with(&mut p, Template::Line, &[(0, 1)], |g| {
         g.layers[0].scales = vec![LayerScale::new(LayerScaleKind::Color), LayerScale::new(LayerScaleKind::Bubble)];
     });
     let (imp, warnings) = round_trip(&p);
     let w = warnings.iter().find(|w| w.contains("bubble scale")).unwrap_or_else(|| panic!("{warnings:?}"));
-    assert!(w.contains("layer 1 has 2 colour or bubble scales") && w.contains(".opj.sheaf"), "{w}");
+    assert!(w.contains("layer 1 has 2 colour or bubble scales") && w.contains(".opj.argos"), "{w}");
     assert!(imp.graphs[0].layers[0].scales.is_empty());
     let (_, quiet) = round_trip(&source());
     assert!(!quiet.iter().any(|w| w.contains("bubble scale")));
@@ -883,13 +883,13 @@ fn the_major_tick_length_is_written_and_read_back() {
     assert_eq!((l.y_axis.major_tick_len_pt, l.y_axis.minor_tick_len_pt), (3.0, 1.5));
 }
 
-/// Writes `sheaf-ticks.opj` (X major 15 pt, Y 3 pt) into `SHEAF_OPJ_TICK_DIR`, for Origin to open and
-/// save again (opj-format.md 10.3): `SHEAF_OPJ_TICK_DIR=<folder> cargo test -p sheaf-io -- --ignored
+/// Writes `argos-ticks.opj` (X major 15 pt, Y 3 pt) into `ARGOS_OPJ_TICK_DIR`, for Origin to open and
+/// save again (opj-format.md 10.3): `ARGOS_OPJ_TICK_DIR=<folder> cargo test -p argos-io -- --ignored
 /// write_tick_lengths_for_origin`.
 #[test]
 #[ignore]
 fn write_tick_lengths_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_TICK_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_TICK_DIR") else { return };
     let mut p = source();
     graph_with(&mut p, Template::LineSymbol, &[(0, 1)], |g| {
         let l = &mut g.layers[0];
@@ -898,7 +898,7 @@ fn write_tick_lengths_for_origin() {
         l.y_axis.major_tick_len_pt = 3.0;
         l.y_axis.minor_tick_len_pt = 1.5;
     });
-    std::fs::write(Path::new(&dir).join("sheaf-ticks.opj"), write_named(&p, "g", TIME).unwrap().bytes).unwrap();
+    std::fs::write(Path::new(&dir).join("argos-ticks.opj"), write_named(&p, "g", TIME).unwrap().bytes).unwrap();
 }
 
 #[test]

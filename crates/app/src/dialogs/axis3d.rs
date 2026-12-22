@@ -1,11 +1,11 @@
 //! The 3D Axis window (T164): Format > Axes > Z Axis..., and X Axis... or Y Axis... on a 3D layer.
 //! It sets From, To and Increment of the box's X, Y and Z axes (`Space3dCoords::scales`), each
 //! automatic until set, and the view's Turn and Tilt (T172). Origin's 3D axis dialog was not
-//! probed; this is Sheaf's smaller window.
+//! probed; this is Argos's smaller window.
 
+use argos_core::graph::Space3dScale;
+use argos_core::{Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::graph::Space3dScale;
-use sheaf_core::{Document, Project, WindowId};
 
 use super::graph_props::optional_number;
 
@@ -67,7 +67,7 @@ pub fn set_scales(
     doc.edit("3D Axis", |p| {
         let l = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).ok_or("the layer is gone")?;
         match &mut l.coords {
-            sheaf_core::graph::Coords::Space3d(c) => {
+            argos_core::graph::Coords::Space3d(c) => {
                 c.scales = scales;
                 c.azimuth_deg = azimuth;
                 c.elevation_deg = elevation;
@@ -83,7 +83,7 @@ impl Axis3dDialog {
     pub fn new(project: &Project, graph: WindowId, layer: usize, dim: usize) -> Option<Self> {
         let l = project.graph(graph)?.layers.get(layer)?;
         let c = l.coords.space3d()?;
-        let shown = sheaf_plot::space3d_scales(project, l).unwrap_or([(-1.0, 1.0, 0.5); 3]);
+        let shown = argos_plot::space3d_scales(project, l).unwrap_or([(-1.0, 1.0, 0.5); 3]);
         Some(Axis3dDialog {
             graph,
             layer,
@@ -162,7 +162,7 @@ impl Axis3dDialog {
                             Ok(()) => {
                                 self.problem = None;
                                 if let Some(l) = doc.project().graph(self.graph).and_then(|g| g.layers.get(self.layer))
-                                    && let Some(shown) = sheaf_plot::space3d_scales(doc.project(), l)
+                                    && let Some(shown) = argos_plot::space3d_scales(doc.project(), l)
                                 {
                                     self.shown = shown;
                                 }

@@ -5,8 +5,8 @@ Windows and macOS paths have not been run on those systems yet.
 
 ## Context
 
-Using Sheaf meant installing Rust, opening a terminal in a clone and running `cargo run --release -p
-sheaf-app` each time. The people who should use it are lab members, not Rust developers. The owner pushes
+Using Argos meant installing Rust, opening a terminal in a clone and running `cargo run --release -p
+argos-app` each time. The people who should use it are lab members, not Rust developers. The owner pushes
 to `main` almost every day and wants every user to get those pushes.
 
 Constraints from the repository:
@@ -15,10 +15,10 @@ Constraints from the repository:
   Credential Manager on Windows, the keychain on macOS); release assets and raw files need a token.
 - GitHub Actions minutes are limited (`ci.yml` already avoids Windows runners). macOS minutes count ten
   times. A release build for macOS and Windows on every push would use most of the monthly allowance.
-- `sheaf-app` needs the Windows SDK resource compiler (`crates/app/build.rs`) and, on macOS, the Command
+- `argos-app` needs the Windows SDK resource compiler (`crates/app/build.rs`) and, on macOS, the Command
   Line Tools. The Linux desktop app came later (T740, 2026-12-22).
-- The app keeps its own data in `%LOCALAPPDATA%\Sheaf`, `~/Library/Application Support/Sheaf` and
-  `~/.local/share/sheaf` (`crates/io/src/recovery.rs`). Uninstalling must not touch them.
+- The app keeps its own data in `%LOCALAPPDATA%\Argos`, `~/Library/Application Support/Argos` and
+  `~/.local/share/argos` (`crates/io/src/recovery.rs`). Uninstalling must not touch them.
 
 ## Decision
 
@@ -29,16 +29,16 @@ Constraints from the repository:
    release and no Actions minutes. Git's own credential handling covers the private repository.
 2. **Updates run the newest installer.** Any copy of a script runs stage 1 only: lock, fetch, check out.
    Stage 2 (build, install, shortcuts) always runs from the fresh checkout. A push can therefore change
-   how Sheaf is built or installed, and installed copies follow it. The contract that must stay stable
+   how Argos is built or installed, and installed copies follow it. The contract that must stay stable
    for old copies is listed in `installer/README.md`.
-3. **A small launcher, `crates/launcher`** (`sheaf-launcher`, standard library only, plus `windows-sys`
+3. **A small launcher, `crates/launcher`** (`argos-launcher`, standard library only, plus `windows-sys`
    for one error dialog). Shortcuts start it. It starts a background update when one is due, then runs
-   `sheaf-app`. It is a compiled program, not a script, for two reasons:
+   `argos-app`. It is a compiled program, not a script, for two reasons:
    - On Windows it is a GUI-subsystem program, so no console window flashes. It starts PowerShell with
      `CREATE_NO_WINDOW` and below-normal priority. Script launchers either flash a console or depend on
      VBScript, which Windows is retiring.
    - On macOS it is the bundle's executable and `exec`s the app, so the Dock sees one bundled process.
-4. **Updates never stop a running Sheaf.** Programs are replaced by rename: on Windows the running `.exe`
+4. **Updates never stop a running Argos.** Programs are replaced by rename: on Windows the running `.exe`
    is moved aside, which Windows allows. The new version is used at the next start. A commit that fails
    to build is skipped until a newer one arrives, and the installed version stays.
 
@@ -49,13 +49,13 @@ Constraints from the repository:
   pushes. Downloads from a private repository need a token in every installer, and unsigned downloads
   meet SmartScreen and Gatekeeper warnings that local builds avoid. This remains possible later, for
   example as a `release` channel in `settings.conf` if the repository becomes public.
-- **Update checks inside `sheaf-app`.** The app crate is under heavy parallel development; keeping
+- **Update checks inside `argos-app`.** The app crate is under heavy parallel development; keeping
   updates out of it avoids conflicts, and a broken app build cannot break the updater. The one thing in
   the app is Help > Check for Updates... (`crates/app/src/update_check.rs`): it runs
-  `sheaf-launcher --update-now` on a thread and shows the outcome, so the update logic stays in the
+  `argos-launcher --update-now` on a thread and shows the outcome, so the update logic stays in the
   launcher and the installer.
-- **Scheduled tasks or launch agents for updates.** These would work even when Sheaf is started some
-  other way. But there would be three platform schedulers to maintain, and builds would run when Sheaf is
+- **Scheduled tasks or launch agents for updates.** These would work even when Argos is started some
+  other way. But there would be three platform schedulers to maintain, and builds would run when Argos is
   not being used.
 - **Following the user's own clone.** Resetting a working copy could destroy local work, so the installer
   owns its clone and resets it freely.
@@ -67,7 +67,7 @@ Constraints from the repository:
 - A push that breaks the release build on a platform only delays updates there. `logs/update.log` and
   `install.* --status` show why.
 - Taskbar pins on Windows must be made from the Start menu entry. A pin made from a running window
-  starts `sheaf-app` directly, and the app then gets no update checks. Giving the app an
+  starts `argos-app` directly, and the app then gets no update checks. Giving the app an
   AppUserModelID with relaunch properties would fix this, as a change to the app.
 - Double-clicking a data file in Finder still does not open it (the app does not handle Apple Events).
-  On Windows, `.sheaf` projects open in Sheaf.
+  On Windows, `.argos` projects open in Argos.

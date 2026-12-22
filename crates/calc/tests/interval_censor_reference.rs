@@ -1,12 +1,12 @@
 //! Maximum likelihood with exact, right-, left- and interval-censored rows against scipy, made by
 //! `tools/interval-censor-ref.py` (T384; none of these numbers come from Origin). The log-likelihood at scipy's
-//! parameters agrees to 1e-10; Sheaf's maximum is no lower than scipy's (1e-9 relative) and its parameters agree to
+//! parameters agrees to 1e-10; Argos's maximum is no lower than scipy's (1e-9 relative) and its parameters agree to
 //! 1e-5.
 
 #[path = "fixtures/interval_censor_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::lifedata::{LifeDist, Obs, fit_arbitrary, log_likelihood_arbitrary};
+use argos_calc::lifedata::{LifeDist, Obs, fit_arbitrary, log_likelihood_arbitrary};
 
 #[test]
 fn arbitrary_censoring_matches_scipy() {

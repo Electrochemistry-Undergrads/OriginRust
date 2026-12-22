@@ -1,11 +1,11 @@
 //! Sticky Notes (T421): the coloured strip a note shows at the top of its graph window or workbook (a sheet's
 //! note while that sheet is shown). Open, it has the colour swatches, Collapse and Delete Note above the text;
-//! collapsed, it is a one-line indicator with the note's first line. Rules in `sheaf_core::sticky`.
+//! collapsed, it is a one-line indicator with the note's first line. Rules in `argos_core::sticky`.
 
 use crate::actions::{Action, StickyChange};
+use argos_core::Document;
+use argos_core::sticky::{NoteColor, NoteTarget};
 use eframe::egui::{self, Color32, RichText};
-use sheaf_core::Document;
-use sheaf_core::sticky::{NoteColor, NoteTarget};
 
 fn color32(c: NoteColor) -> Color32 {
     let c = c.rgb();

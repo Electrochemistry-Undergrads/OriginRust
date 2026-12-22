@@ -1,7 +1,7 @@
 # T372: Stationarity tests (ADF, KPSS)
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 41). HANDOFF C (Origin 2024b Pro Time Series
-Analysis app, "check stationarity"): Statistics > Stationarity Tests (ADF, KPSS)... and `sheaf analyze stationarity`
+Analysis app, "check stationarity"): Statistics > Stationarity Tests (ADF, KPSS)... and `argos analyze stationarity`
 give the augmented Dickey-Fuller statistic (lags by AIC or fixed; constant, trend or none) with MacKinnon's asymptotic
 critical values, and the KPSS statistic (level or trend) with its table probability, with the 5 % decisions. Not
 measured in Origin.

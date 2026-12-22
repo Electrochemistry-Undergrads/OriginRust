@@ -29,7 +29,7 @@ if ($AfterFile -ne '') { $After = @(Get-Content -LiteralPath $AfterFile | Where-
 $ErrorActionPreference = 'Stop'
 $work = (Resolve-Path $WorkDir).Path.TrimEnd('\') + '\'
 $watch = Join-Path $PSScriptRoot 'origin-dialog-watch.ps1'
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 30 minutes.' }
 $origin = $null; $proc = $null
@@ -38,7 +38,7 @@ using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
-namespace Sheaf {
+namespace Argos {
 public static class AfterInput {
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
   [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT pt; }
@@ -129,60 +129,60 @@ public static class DlgOpen {
       # "@CLICK:x,y" clicks a screen position (for example the maximize button of the report window); "@WHEEL:x,y,n" scrolls n notches (positive = down); "@WAIT:ms" waits.
       Add-Type -AssemblyName System.Windows.Forms
       $xy = $l.Substring(7) -split ','
-      Add-Type -Name AfterMouse -Namespace Sheaf -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);' -ErrorAction SilentlyContinue
-      [void][Sheaf.AfterMouse]::SetCursorPos([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
-      [Sheaf.AfterMouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Sheaf.AfterMouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 800
+      Add-Type -Name AfterMouse -Namespace Argos -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);' -ErrorAction SilentlyContinue
+      [void][Argos.AfterMouse]::SetCursorPos([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
+      [Argos.AfterMouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Argos.AfterMouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 800
       continue
     }
     if ($l.StartsWith('@WHEEL:')) {
       $xy = $l.Substring(7) -split ','
-      Add-Type -Name AfterMouse -Namespace Sheaf -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);' -ErrorAction SilentlyContinue
-      [void][Sheaf.AfterMouse]::SetCursorPos([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
-      for ($k = 0; $k -lt [Math]::Abs([int]$xy[2]); $k++) { [Sheaf.AfterMouse]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](-120 * [Math]::Sign([int]$xy[2]))), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+      Add-Type -Name AfterMouse -Namespace Argos -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);' -ErrorAction SilentlyContinue
+      [void][Argos.AfterMouse]::SetCursorPos([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
+      for ($k = 0; $k -lt [Math]::Abs([int]$xy[2]); $k++) { [Argos.AfterMouse]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](-120 * [Math]::Sign([int]$xy[2]))), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
       Start-Sleep -Milliseconds 600; continue
     }
-    if ($l.StartsWith('@MOVE:')) { $xy = $l.Substring(6) -split ','; [Sheaf.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 500; continue }
+    if ($l.StartsWith('@MOVE:')) { $xy = $l.Substring(6) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 500; continue }
     if ($l.StartsWith('@RCLICK:') -or $l.StartsWith('@DCLICK:')) {
       # "@RCLICK:x,y" right click, "@DCLICK:x,y" double click.
-      $xy = $l.Substring(8) -split ','; [Sheaf.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
+      $xy = $l.Substring(8) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300
       $n = 1; $b = 0; if ($l.StartsWith('@RCLICK:')) { $b = 1 } else { $n = 2 }
-      for ($k = 0; $k -lt $n; $k++) { [Sheaf.AfterInput]::Down($b); [Sheaf.AfterInput]::Up($b); Start-Sleep -Milliseconds 80 }
+      for ($k = 0; $k -lt $n; $k++) { [Argos.AfterInput]::Down($b); [Argos.AfterInput]::Up($b); Start-Sleep -Milliseconds 80 }
       Start-Sleep -Milliseconds 800; continue
     }
     if ($l.StartsWith('@DRAG:')) {
       # "@DRAG:x1,y1,x2,y2[,steps[,hold]]" presses the left button at x1,y1, moves to x2,y2 in steps (default 12), lets go; hold=1 keeps the button
       # down (a later "@UP" lets go, so a screenshot or "@KEY" can be taken in the middle of a drag); "@DOWN:x,y" and "@UP:x,y" are the halves.
       $a = @($l.Substring(6) -split ',' | ForEach-Object { [int]$_ }); $steps = 12; if ($a.Count -gt 4) { $steps = $a[4] }
-      [Sheaf.AfterInput]::Move([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 400
-      [Sheaf.AfterInput]::Down(0); Start-Sleep -Milliseconds 200
-      for ($k = 1; $k -le $steps; $k++) { [Sheaf.AfterInput]::Move([int]($a[0] + ($a[2] - $a[0]) * $k / $steps), [int]($a[1] + ($a[3] - $a[1]) * $k / $steps)); Start-Sleep -Milliseconds 60 }
+      [Argos.AfterInput]::Move([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 400
+      [Argos.AfterInput]::Down(0); Start-Sleep -Milliseconds 200
+      for ($k = 1; $k -le $steps; $k++) { [Argos.AfterInput]::Move([int]($a[0] + ($a[2] - $a[0]) * $k / $steps), [int]($a[1] + ($a[3] - $a[1]) * $k / $steps)); Start-Sleep -Milliseconds 60 }
       Start-Sleep -Milliseconds 300
-      if (-not ($a.Count -gt 5 -and $a[5] -eq 1)) { [Sheaf.AfterInput]::Up(0); Start-Sleep -Milliseconds 800 }
+      if (-not ($a.Count -gt 5 -and $a[5] -eq 1)) { [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800 }
       continue
     }
     if ($l.StartsWith('@RDRAG:')) {
       # "@RDRAG:x1,y1,x2,y2[,steps]" is "@DRAG" with relative mouse moves (mouse_event MOVE deltas) instead of SetCursorPos, as a real mouse sends them.
       $a = @($l.Substring(7) -split ',' | ForEach-Object { [int]$_ }); $steps = 12; if ($a.Count -gt 4) { $steps = $a[4] }
-      [Sheaf.AfterInput]::Move([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 400
-      [Sheaf.AfterInput]::RelMove(1, 0); [Sheaf.AfterInput]::RelMove(-1, 0); Start-Sleep -Milliseconds 300
-      [Sheaf.AfterInput]::Down(0); Start-Sleep -Milliseconds 300
-      for ($k = 1; $k -le $steps; $k++) { [Sheaf.AfterInput]::RelMove([int][Math]::Round(($a[2] - $a[0]) / $steps), [int][Math]::Round(($a[3] - $a[1]) / $steps)); Start-Sleep -Milliseconds 80 }
-      Start-Sleep -Milliseconds 400; [Sheaf.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
+      [Argos.AfterInput]::Move([int]$a[0], [int]$a[1]); Start-Sleep -Milliseconds 400
+      [Argos.AfterInput]::RelMove(1, 0); [Argos.AfterInput]::RelMove(-1, 0); Start-Sleep -Milliseconds 300
+      [Argos.AfterInput]::Down(0); Start-Sleep -Milliseconds 300
+      for ($k = 1; $k -le $steps; $k++) { [Argos.AfterInput]::RelMove([int][Math]::Round(($a[2] - $a[0]) / $steps), [int][Math]::Round(($a[3] - $a[1]) / $steps)); Start-Sleep -Milliseconds 80 }
+      Start-Sleep -Milliseconds 400; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
     }
     if ($l.StartsWith('@ADRAG:')) {
       # "@ADRAG:x1,y1,x2,y2[,steps]" is "@DRAG" with absolute mouse_event moves (normalized to a 1024x768 screen), the way a pen or a remote desktop sends them.
       $a = @($l.Substring(7) -split ',' | ForEach-Object { [int]$_ }); $steps = 12; if ($a.Count -gt 4) { $steps = $a[4] }
-      [Sheaf.AfterInput]::AbsMove($a[0], $a[1]); Start-Sleep -Milliseconds 500
-      [Sheaf.AfterInput]::Down(0); Start-Sleep -Milliseconds 300
-      for ($k = 1; $k -le $steps; $k++) { [Sheaf.AfterInput]::AbsMove([int]($a[0] + ($a[2] - $a[0]) * $k / $steps), [int]($a[1] + ($a[3] - $a[1]) * $k / $steps)); Start-Sleep -Milliseconds 80 }
-      Start-Sleep -Milliseconds 400; [Sheaf.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
+      [Argos.AfterInput]::AbsMove($a[0], $a[1]); Start-Sleep -Milliseconds 500
+      [Argos.AfterInput]::Down(0); Start-Sleep -Milliseconds 300
+      for ($k = 1; $k -le $steps; $k++) { [Argos.AfterInput]::AbsMove([int]($a[0] + ($a[2] - $a[0]) * $k / $steps), [int]($a[1] + ($a[3] - $a[1]) * $k / $steps)); Start-Sleep -Milliseconds 80 }
+      Start-Sleep -Milliseconds 400; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
     }
-    if ($l.StartsWith('@DOWN:')) { $xy = $l.Substring(6) -split ','; [Sheaf.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 400; [Sheaf.AfterInput]::Down(0); Start-Sleep -Milliseconds 300; continue }
-    if ($l.StartsWith('@UP:')) { $xy = $l.Substring(4) -split ','; [Sheaf.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300; [Sheaf.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue }
+    if ($l.StartsWith('@DOWN:')) { $xy = $l.Substring(6) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 400; [Argos.AfterInput]::Down(0); Start-Sleep -Milliseconds 300; continue }
+    if ($l.StartsWith('@UP:')) { $xy = $l.Substring(4) -split ','; [Argos.AfterInput]::Move([int]$xy[0], [int]$xy[1]); Start-Sleep -Milliseconds 300; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue }
     if ($l.StartsWith('@KEYDOWN:') -or $l.StartsWith('@KEYUP:')) {
       # "@KEYDOWN:ctrl|shift|alt" holds a modifier (until "@KEYUP:"), for clicks and drags with a modifier.
       $name = $l.Substring($l.IndexOf(':') + 1).Trim().ToLower(); $vk = @{ ctrl = 0x11; shift = 0x10; alt = 0x12 }[$name]
-      [Sheaf.AfterInput]::Key([byte]$vk, $l.StartsWith('@KEYDOWN:')); Start-Sleep -Milliseconds 200; continue
+      [Argos.AfterInput]::Key([byte]$vk, $l.StartsWith('@KEYDOWN:')); Start-Sleep -Milliseconds 200; continue
     }
     if ($l.StartsWith('@KEY:')) { [System.Windows.Forms.SendKeys]::SendWait($l.Substring(5)); Start-Sleep -Milliseconds 800; continue }  # SendKeys notation
     if ($l.StartsWith('@CLIP:')) {
@@ -193,8 +193,8 @@ public static class DlgOpen {
       "saved clipboard " + $dest; continue
     }
     if ($l.StartsWith('@ECHO:')) { '== ' + $l.Substring(6); continue }  # a label in the output
-    if ($l -eq '@CURSOR') { "cursor = " + [Sheaf.AfterInput]::CursorName(); continue }
-    if ($l.StartsWith('@CURSORSHOT:')) { [Sheaf.AfterInput]::CursorShot($l.Substring(12)); "saved cursor " + $l.Substring(12); continue }
+    if ($l -eq '@CURSOR') { "cursor = " + [Argos.AfterInput]::CursorName(); continue }
+    if ($l.StartsWith('@CURSORSHOT:')) { [Argos.AfterInput]::CursorShot($l.Substring(12)); "saved cursor " + $l.Substring(12); continue }
     if ($l.StartsWith('@SHOTRECT:')) {
       # "@SHOTRECT:path.png,x,y,w,h" saves a picture of this part of the screen.
       Add-Type -AssemblyName System.Drawing
@@ -205,16 +205,16 @@ public static class DlgOpen {
     }
     if ($l.StartsWith('@HOVER:')) {
       # "@HOVER:x,y" moves the pointer to x,y in small steps (so the program sees mouse moves and shows tips) and waits 2 s.
-      $xy = [int[]]($l.Substring(7) -split ','); [Sheaf.AfterInput]::Move($xy[0] - 12, $xy[1] - 8); Start-Sleep -Milliseconds 100
-      for ($k = 1; $k -le 6; $k++) { [Sheaf.AfterInput]::Move($xy[0] - 12 + 2 * $k, $xy[1] - 8 + [int](1.33 * $k)); Start-Sleep -Milliseconds 80 }
+      $xy = [int[]]($l.Substring(7) -split ','); [Argos.AfterInput]::Move($xy[0] - 12, $xy[1] - 8); Start-Sleep -Milliseconds 100
+      for ($k = 1; $k -le 6; $k++) { [Argos.AfterInput]::Move($xy[0] - 12 + 2 * $k, $xy[1] - 8 + [int](1.33 * $k)); Start-Sleep -Milliseconds 80 }
       Start-Sleep -Milliseconds 2000; continue
     }
     if ($l.StartsWith('@PATH:')) {
       # "@PATH:x1,y1;x2,y2;x3,y3..." presses the left button at the first point, moves through the others (8 small steps per leg), lets go (a freehand drag).
       $pts = @($l.Substring(6) -split ';' | ForEach-Object { , ([int[]]($_ -split ',')) })
-      [Sheaf.AfterInput]::Move($pts[0][0], $pts[0][1]); Start-Sleep -Milliseconds 400; [Sheaf.AfterInput]::Down(0); Start-Sleep -Milliseconds 200
-      for ($i = 1; $i -lt $pts.Count; $i++) { for ($k = 1; $k -le 8; $k++) { [Sheaf.AfterInput]::Move([int]($pts[$i-1][0] + ($pts[$i][0] - $pts[$i-1][0]) * $k / 8), [int]($pts[$i-1][1] + ($pts[$i][1] - $pts[$i-1][1]) * $k / 8)); Start-Sleep -Milliseconds 40 } }
-      Start-Sleep -Milliseconds 300; [Sheaf.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
+      [Argos.AfterInput]::Move($pts[0][0], $pts[0][1]); Start-Sleep -Milliseconds 400; [Argos.AfterInput]::Down(0); Start-Sleep -Milliseconds 200
+      for ($i = 1; $i -lt $pts.Count; $i++) { for ($k = 1; $k -le 8; $k++) { [Argos.AfterInput]::Move([int]($pts[$i-1][0] + ($pts[$i][0] - $pts[$i-1][0]) * $k / 8), [int]($pts[$i-1][1] + ($pts[$i][1] - $pts[$i-1][1]) * $k / 8)); Start-Sleep -Milliseconds 40 } }
+      Start-Sleep -Milliseconds 300; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
     }
     if ($l.StartsWith('@WAIT:')) { Start-Sleep -Milliseconds ([int]$l.Substring(6)); continue }
     if ($l.StartsWith('@SHOT:')) {

@@ -74,12 +74,12 @@ fn text_editor_markup_survives_native_and_origin_companion_reopen() {
     click(&mut h, "OK");
     let expected = labels(&h)[0].clone();
     let directory = save_dir("text-editor-roundtrip");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("formatted.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         assert_eq!(reopened.project.graphs().next().unwrap().layers[0].labels[0], expected);
-        if extension == "sheaf" {
+        if extension == "argos" {
             // A fresh synthetic fixture also permits an actual desktop screenshot outside the test runner.
             println!("Text editor screenshot fixture: {}", path.display());
         }

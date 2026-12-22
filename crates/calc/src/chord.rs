@@ -1,4 +1,4 @@
-//! Chord diagram layout (T402, Origin 2021's Chord Diagram; Sheaf's own rules, not measured): rows of
+//! Chord diagram layout (T402, Origin 2021's Chord Diagram; Argos's own rules, not measured): rows of
 //! (source, target, weight) become arcs round a circle, one per name, and ribbons between them, one per
 //! direction of flow.
 //!

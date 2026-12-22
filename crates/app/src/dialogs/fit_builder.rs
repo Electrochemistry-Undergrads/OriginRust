@@ -1,4 +1,4 @@
-//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Sheaf's
+//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Argos's
 //! expression language with named parameters and their initial values, saved as an Origin `.FDF` file in
 //! the user's fitting-function folder; Analysis > Fitting's "Load .FDF" category reads it. Built from
 //! Origin's documented behaviour, not measured; rules in `docs/spec/fitting.md`, "Fitting Function Builder".
@@ -71,8 +71,8 @@ impl FitBuilder {
             return Err("the function name takes letters, digits and _ only".into());
         }
         let params = parse_params(&self.params)?;
-        let text = sheaf_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
-        let f = sheaf_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
+        let text = argos_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
+        let f = argos_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
         f.to_fit_function().map_err(|e| e.to_string())?;
         Ok(text)
     }

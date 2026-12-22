@@ -1,5 +1,5 @@
 //! Statistics > Survival Analysis > Distribution Overview Plot as a tool of `Project::analyze` (T366; Origin
-//! 2026b, not in Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::lifedata`;
+//! 2026b, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::lifedata`;
 //! `docs/spec/statistics.md` section 37 says what is computed and written.
 //!
 //! The chosen columns are the time column and the censor column, as for the Kaplan-Meier estimator: a case is

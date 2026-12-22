@@ -1,17 +1,17 @@
-//! `sheaf import --pages` of a PDF (T601): only the chosen pages become sheets.
+//! `argos import --pages` of a PDF (T601): only the chosen pages become sheets.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-pdf-pages-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-pdf-pages-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -50,19 +50,19 @@ fn only_the_chosen_pages_are_imported_and_reimport_keeps_them() {
     let dir = scratch("import");
     let path = dir.join("report.pdf");
     std::fs::write(&path, three_pages()).unwrap();
-    let out_path = dir.join("report.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "--pages", "2-", "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("report.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "--pages", "2-", "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let book = p.workbooks().next().unwrap();
     let names: Vec<&str> = book.sheets.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Page2", "Page3"]);
     assert_eq!(book.sheets[0].columns[1].numeric().unwrap(), [2.0]);
     // The book's source keeps the pages, so reading it again gives the same sheets.
     let source = book.source.clone().unwrap();
-    let again = sheaf_io::import_file_again(&path, sheaf_io::ImportKind::Auto, &source).unwrap();
+    let again = argos_io::import_file_again(&path, argos_io::ImportKind::Auto, &source).unwrap();
     assert_eq!(again.workbook.sheets.len(), 2);
     // A list naming no page of the file is refused.
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "--pages", "7", "-o", out_path.to_str().unwrap()]);
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "--pages", "7", "-o", out_path.to_str().unwrap()]);
     assert!(!ok && err.contains("none of them in"), "{err}");
 }

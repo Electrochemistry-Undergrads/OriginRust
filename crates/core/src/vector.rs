@@ -6,12 +6,12 @@
 //!   (Convention Polar). Origin's default angle unit ("System") is radians: an angle of 90 drew an arrow at
 //!   116.6 degrees (90 rad). The length is magnitude x multiplier in points (Magnitude in real world space
 //!   off); Origin chose the multiplier from the data (0.16 for magnitudes up to 100, 9.6 for magnitudes up to
-//!   2), Sheaf takes 16 points for the largest magnitude.
+//!   2), Argos takes 16 points for the largest magnitude.
 //! - **XYXY** takes columns designated X, Y, X, Y and draws an arrow from (X1, Y1) to (X2, Y2); Origin
 //!   refuses other designations ("you need to select columns designated as 'XYXY'"). The axes take in both
 //!   ends.
 //! - Both draw black 0.5 pt lines with a closed arrowhead of 30 degrees; the head is 45 (XYAM) or 65 (XYXY)
-//!   in Origin's dialog, which Sheaf reads as tenths of a point (4.5 and 6.5 pt).
+//!   in Origin's dialog, which Argos reads as tenths of a point (4.5 and 6.5 pt).
 
 use crate::graph::PlotKind;
 use crate::ids::{ColumnId, WindowId};
@@ -103,7 +103,7 @@ fn one() -> f64 {
     1.0
 }
 
-/// The multiplier that makes the longest arrow 16 points (Sheaf's rule; Origin's measured 0.16 for 100).
+/// The multiplier that makes the longest arrow 16 points (Argos's rule; Origin's measured 0.16 for 100).
 pub fn auto_multiplier(magnitudes: &[f64]) -> f64 {
     let max = magnitudes.iter().filter(|m| m.is_finite()).fold(0.0_f64, |a, m| a.max(m.abs()));
     if max > 0.0 { 16.0 / max } else { 1.0 }

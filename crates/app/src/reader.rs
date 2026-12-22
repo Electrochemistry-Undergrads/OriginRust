@@ -4,11 +4,11 @@
 //! the X and Y values. A separate Data Info window reports the selected point.
 
 use crate::gadget::plot_xy;
+use argos_core::graph::{Plot, PlotKind};
+use argos_core::stack::Place;
+use argos_core::{Project, WindowId};
+use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
-use sheaf_core::graph::{Plot, PlotKind};
-use sheaf_core::stack::Place;
-use sheaf_core::{Project, WindowId};
-use sheaf_plot::LayerGeometry;
 
 /// A data point of a graph: layer, plot and row (counted from 0).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -73,10 +73,10 @@ impl DataInfo {
             ui.label(format!("Row {}", p.row + 1));
             egui::Grid::new("data_info_coordinates").show(ui, |ui| {
                 ui.label(x_column.map_or_else(|| "X (row)".to_owned(), |c| format!("X ({})", c.short_name)));
-                ui.label(sheaf_core::format::format_general(x, 6));
+                ui.label(argos_core::format::format_general(x, 6));
                 ui.end_row();
                 ui.label(format!("Y ({})", column.short_name));
-                ui.label(sheaf_core::format::format_general(y, 6));
+                ui.label(argos_core::format::format_general(y, 6));
                 ui.end_row();
             });
         });
@@ -96,7 +96,7 @@ fn point_data(project: &Project, graph: WindowId, p: Point) -> Option<(&Plot, f6
         return None;
     }
     let (x, y) = samples(project, plot)?;
-    let (start, end) = sheaf_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
+    let (start, end) = argos_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
     if !(start..end).contains(&p.row) {
         return None;
     }
@@ -113,7 +113,7 @@ fn first(project: &Project, graph: WindowId, layer: usize) -> Option<Point> {
     }
     for (index, plot) in lay.plots.iter().enumerate().filter(|(_, p)| p.visible) {
         let Some((x, y)) = samples(project, plot) else { continue };
-        let (start, end) = sheaf_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
+        let (start, end) = argos_core::stack::row_range(plot, x.map_or(y.len(), |x| x.len().min(y.len())));
         let filters = project.plot_row_filters(plot);
         if let Some(row) = (start..end)
             .find(|&r| y[r].is_finite() && x.is_none_or(|x| x[r].is_finite()) && filters.iter().all(|f| f.passes(r)))
@@ -154,7 +154,7 @@ pub fn place(
     let (_, xv, yv) = point_data(project, graph, p)?;
     let geom = geometry.get(p.layer)?;
     let placement = placement(project, graph, p.layer, p.plot);
-    let shift = sheaf_plot::waterfall_shift(project, graph, p.layer, &placement, geom);
+    let shift = argos_plot::waterfall_shift(project, graph, p.layer, &placement, geom);
     let lift = cumulative_add(project, graph, p.layer, p.plot).and_then(|a| a.get(p.row).copied()).unwrap_or(0.0);
     let at = to_screen(page_of(geom, &placement, shift, xv, yv + lift));
     (at.x.is_finite() && at.y.is_finite()).then_some((at, xv, yv))
@@ -171,18 +171,18 @@ fn page_of(geom: &LayerGeometry, place: &Place, shift: (f64, f64), xv: f64, yv: 
 /// its member, `(0, 0)` outside a waterfall.
 pub fn shift(project: &Project, graph: WindowId, geometry: &[LayerGeometry], p: Point) -> (f64, f64) {
     let Some(geom) = geometry.get(p.layer) else { return (0.0, 0.0) };
-    sheaf_plot::waterfall_shift(project, graph, p.layer, &placement(project, graph, p.layer, p.plot), geom)
+    argos_plot::waterfall_shift(project, graph, p.layer, &placement(project, graph, p.layer, p.plot), geom)
 }
 
 /// What Cumulative stacking adds to each row of a plot's Y values when it is drawn (`None` in the
 /// other modes), so a picked point is where the curve is drawn.
 pub fn cumulative_add(project: &Project, graph: WindowId, layer: usize, plot: usize) -> Option<Vec<f64>> {
     let l = project.graph(graph)?.layers.get(layer)?;
-    sheaf_core::stack::cumulative_add(project, l).get_mut(plot)?.take()
+    argos_core::stack::cumulative_add(project, l).get_mut(plot)?.take()
 }
 
 pub fn placement(project: &Project, graph: WindowId, layer: usize, plot: usize) -> Place {
-    sheaf_plot::stack_places(project, graph, layer).ok().and_then(|o| o.get(plot).copied()).unwrap_or_default()
+    argos_plot::stack_places(project, graph, layer).ok().and_then(|o| o.get(plot).copied()).unwrap_or_default()
 }
 
 /// Which points of a graph a tool can pick.
@@ -234,10 +234,10 @@ fn each_point(
             }
             let Some((x, y)) = plot_xy(project, graph, li, pi) else { continue };
             let filters = project.plot_row_filters(plot);
-            let (start, end) = sheaf_core::stack::row_range(plot, x.len().min(y.len()));
+            let (start, end) = argos_core::stack::row_range(plot, x.len().min(y.len()));
             let placement = placement(project, graph, li, pi);
             let lift = cumulative_add(project, graph, li, pi);
-            let shift = sheaf_plot::waterfall_shift(project, graph, li, &placement, geom);
+            let shift = argos_plot::waterfall_shift(project, graph, li, &placement, geom);
             let hidden = if pick == Pick::Edit && project.hide_masked {
                 project.column(plot.y).and_then(|c| c.active_mask())
             } else {
@@ -374,7 +374,7 @@ pub fn step(project: &Project, graph: WindowId, p: Point, step: isize) -> Point 
     };
     let Some((x, y)) = plot_xy(project, graph, p.layer, p.plot) else { return p };
     let filters = project.plot_row_filters(plot);
-    let (start, end) = sheaf_core::stack::row_range(plot, x.len().min(y.len()));
+    let (start, end) = argos_core::stack::row_range(plot, x.len().min(y.len()));
     let mut row = p.row as isize;
     loop {
         row += step;
@@ -414,7 +414,7 @@ pub fn draw(
         .and_then(|l| l.plots.get(p.plot))
         .map(|pl| project.plot_label(pl))
         .unwrap_or_default();
-    let fmt = |v: f64| sheaf_core::format::format_general(v, 6);
+    let fmt = |v: f64| argos_core::format::format_general(v, 6);
     let text = format!("{name} [{}]\nX = {}\nY = {}", p.row + 1, fmt(xv), fmt(yv));
     let font = egui::FontId::proportional(12.0);
     let galley = painter.layout_no_wrap(text, font, Color32::BLACK);
@@ -432,7 +432,7 @@ pub fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, template::Template};
+    use argos_core::{ColumnData, Designation, template::Template};
 
     #[test]
     fn reader_follows_scaled_points_but_returns_original_values() {
@@ -443,14 +443,14 @@ mod tests {
         let g = p.add_graph(Template::Scatter);
         p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
         let layer = &mut p.graph_mut(g).unwrap().layers[0];
-        layer.stack = sheaf_core::graph::Stack::Individual;
+        layer.stack = argos_core::graph::Stack::Individual;
         layer.x_axis.min = Some(0.0);
         layer.x_axis.max = Some(20.0);
         layer.y_axis.min = Some(0.0);
         layer.y_axis.max = Some(30.0);
         let o = layer.plot_offset_mut(y);
         (o.x, o.y, o.x_multiplier, o.y_multiplier) = (5.0, 7.0, 2.0, 3.0);
-        let geometry = sheaf_plot::layout_geometry(&p, g).unwrap();
+        let geometry = argos_plot::layout_geometry(&p, g).unwrap();
         let to_screen = |(x, y)| egui::pos2(x as f32, y as f32);
         let point = Point { layer: 0, plot: 0, row: 1 };
         let at = to_screen(geometry[0].data_to_page(9.0, 19.0));
@@ -471,7 +471,7 @@ mod tests {
         let graph = p.add_graph(Template::Scatter);
         p.add_plot(graph, 0, y).unwrap();
         p.set_row_filter(book, 0, "col(A) != 100").unwrap();
-        let geometry = sheaf_plot::layout_geometry(&p, graph).unwrap();
+        let geometry = argos_plot::layout_geometry(&p, graph).unwrap();
         let to_screen = |(x, y)| egui::pos2(x as f32, y as f32);
         let a = Point { layer: 0, plot: 0, row: 0 };
         let hidden = Point { row: 1, ..a };

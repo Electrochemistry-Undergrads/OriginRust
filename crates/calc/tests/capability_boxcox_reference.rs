@@ -1,12 +1,12 @@
 //! Box-Cox process capability and Cpm against numpy and scipy, made by `tools/capability-boxcox-ref.py` (T419; none of
 //! these numbers come from Origin). The fitted lambda to 1e-6; at the reference's lambda, values from the within
-//! deviation and the parts per million to 1e-6 (Sheaf's six-decimal d2 table against the reference's integrated d2),
+//! deviation and the parts per million to 1e-6 (Argos's six-decimal d2 table against the reference's integrated d2),
 //! the others to 1e-9.
 
 #[path = "fixtures/capability_boxcox_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::capability::{CapModel, CapOptions, capability_with};
+use argos_calc::capability::{CapModel, CapOptions, capability_with};
 
 fn close(a: f64, b: f64, rel: f64, what: &str) {
     if b.is_nan() {

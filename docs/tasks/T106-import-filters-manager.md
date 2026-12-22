@@ -9,7 +9,7 @@
 ## Goal
 
 Tools > Import Filters Manager... lists the saved import settings, as Origin 2016's manager lists its
-import filters; in Sheaf these are the import Dialog Themes of each importer (ASCII, CHI, Excel), which the
+import filters; in Argos these are the import Dialog Themes of each importer (ASCII, CHI, Excel), which the
 manager shows by kind and lets the user delete. The file-type switches and exclusions apply to drops.
 
 ## Origin facts

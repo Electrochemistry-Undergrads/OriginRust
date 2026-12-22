@@ -1,5 +1,5 @@
 //! Statistics > Manhattan Plot as a tool of `Project::analyze` (T362; Origin's Manhattan Plot app of 2017, not in
-//! Origin 2016, so the layout is Sheaf's own; `docs/spec/statistics.md` section 33).
+//! Origin 2016, so the layout is Argos's own; `docs/spec/statistics.md` section 33).
 //!
 //! The chosen columns are the group (chromosome; numbers or text), the position inside the group and the p-value,
 //! in that order; with two chosen columns (position, p-value) the group is the sheet's X column for them. Groups are placed one after the other along X (numeric groups in increasing order, text groups in

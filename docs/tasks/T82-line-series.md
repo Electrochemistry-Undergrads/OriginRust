@@ -14,8 +14,8 @@ at 1..k (B, C, D) and titled "Series", the Y axis titled "Values"; X range 0.75.
 and 0.5..3.5 for three. The window shows Origin's lock icon (the plotted data is made by the command);
 the workbook keeps its one sheet and its columns (Origin holds the rearranged data out of sight).
 
-## Sheaf
+## Argos
 
-A new sheet `LineSeries` in the source workbook (Sheaf choice: Origin keeps the data hidden) with the
+A new sheet `LineSeries` in the source workbook (Argos choice: Origin keeps the data hidden) with the
 positions (row-major), the values (row-major) and the column names, one Line + Symbol plot with a
 k-point segment connection, the column names as X tick labels, titles Series and Values.

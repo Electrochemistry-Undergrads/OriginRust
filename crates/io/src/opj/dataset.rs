@@ -3,7 +3,7 @@
 
 use super::frame::{Extent, FrameError, Frames};
 use super::strings::field_text;
-use sheaf_core::column::ColumnData;
+use argos_core::column::ColumnData;
 use std::io::{Read, Seek};
 
 /// Offsets inside a data-set header block.

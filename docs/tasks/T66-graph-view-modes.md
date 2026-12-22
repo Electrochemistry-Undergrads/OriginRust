@@ -6,13 +6,13 @@ the latest reading after switching to Pointer. No T66 entries remain in
 the greyed inventory. [Graphing 22.15](../spec/graphing.md#2215-view--show-data-info-t66-origin-2016-measured-2026-11-28)
 
 **Frame (2026-11-22).** Origin 2016's View > Show > Frame toggles only the
-active layer's thin black outline. Sheaf supports the same toggle for
+active layer's thin black outline. Argos supports the same toggle for
 Cartesian layers in the View menu. It shares the Plot Details > Display
-setting and saves it in `.sheaf` and `.opj` files (graphing 22.10).
+setting and saves it in `.argos` and `.opj` files (graphing 22.10).
 
 **Active Layer Indicator (2026-11-21):** View > Show toggles a per-page highlight
 of the active layer's primary Cartesian axes. The setting starts off and is saved
-in Sheaf projects (graphing 22.9). Six disabled entries remain.
+in Argos projects (graphing 22.9). Six disabled entries remain.
 
 **T177 (2026-11-19):** View > Show > Labels and Data are live as page-wide switches of every layer
 (LabTalk `layer.showLabels` / `layer.showData`, a documentation contract, graphing 22.8); seven items
@@ -28,7 +28,7 @@ Hide Other Layers engine for the current graph/active layer. The official guide
 explicitly equates these commands; this is a documentation contract, not a fresh
 Native2016 measurement (graphing22.7). Derived check, all-hidden/hidden-target,
 show-all, single/stale target, history and companion policies remain the existing
-Sheaf choices. Dynamic following after changing the active layer is unmeasured
+Argos choices. Dynamic following after changing the active layer is unmeasured
 and was not part of that follow-up. Nine items were still grey at that stage. Data Info/2019 tooltip,
 2020 grid naming and Master Items screen/output distinctions are recorded for
 future work; they are not mapped to unrelated existing flags.
@@ -42,17 +42,17 @@ exactly. The one owned app and guard close0. Graph-view/grid source differs only
 by one inert context default each; their engines and all other owners remain fixed.
 
 Axis Layer Icons follow-up (2026-11-24): Origin 2016 badges identify their
-axis's layer and select it on click. Sheaf's undoable page switch and its
+axis's layer and select it on click. Argos's undoable page switch and its
 screen-only badges are covered in [graphing 22.11](../spec/graphing.md#2211-view--show--axis-layer-icons-t66-origin-2016-measured-2026-11-24).
-The setting is saved per graph in Sheaf and bare OPJ projects.
+The setting is saved per graph in Argos and bare OPJ projects.
 
 Object Grid follow-up (2026-11-25): Origin 2016 drew a page-wide alignment grid
-beneath the graph and kept it after reopening. Sheaf saves the page switch in
-`.sheaf` and bare OPJ and draws the default grid in the editing window.
+beneath the graph and kept it after reopening. Argos saves the page switch in
+`.argos` and bare OPJ and draws the default grid in the editing window.
 [Graphing 22.12](../spec/graphing.md#2212-view--show--object-grid-t66-origin-2016-measured-2026-11-25)
 
 Layer Grid follow-up (2026-11-25): Origin 2016 drew a coarser page-wide grid.
-The two grid switches replace each other. Sheaf saves the selection per page
+The two grid switches replace each other. Argos saves the selection per page
 and preserves the Object Grid flag from older projects.
 [Graphing 22.13](../spec/graphing.md#2213-view--show--layer-grid-t66-origin-2016-measured-2026-11-25)
 
@@ -80,12 +80,12 @@ The View menu of a graph window switches how the page is shown (Print, Page, Win
 
 - New `crates/app/src/view_modes.rs`: the enums and state (`ViewMode`, `ShowFlags`), the Full Screen state and its overlay; keep hooks in `graph_view.rs` to a few lines (it is edited by the zoom/pan and shape sessions).
 - `crates/app/src/menus.rs` holds the graph View menu and graph context menu. The floating Data Info report lives in `crates/app/src/reader.rs`.
-- Model: the mode per graph window is saved in the `.sheaf` file; the `.opj` reader/writer map `page.viewmode` only if the OPJ block is found (check `docs/spec/opj-format.md` before promising it).
+- Model: the mode per graph window is saved in the `.argos` file; the `.opj` reader/writer map `page.viewmode` only if the OPJ block is found (check `docs/spec/opj-format.md` before promising it).
 - `docs/tasks/greyed-items.md`, `PLAN.md`, `docs/spec/graphing.md` section 22.
 
 ## Steps
 
-1. Sheaf draws the page to fit the window (Page View's picture). Window View fills the window with the page (aspect not kept) and Draft View does the same with plain text. Do those with the menu ticks and Ctrl+1/2/0 first. Enable an item only when it does what Origin's does.
+1. Argos draws the page to fit the window (Page View's picture). Window View fills the window with the page (aspect not kept) and Draft View does the same with plain text. Do those with the menu ticks and Ctrl+1/2/0 first. Enable an item only when it does what Origin's does.
 2. Layer Icons tick (default on) hides the layer icon row.
 3. Measure the unmeasured Show items in Origin (see graphing.md 22.5; the View menu collapses and its short form changes after use, so click the chevron and take a shot before clicking an item, or turn off Tools > Options > Miscellaneous > Enable Collapsible Menus), then do each item that is measured; leave the rest grey and listed.
 4. Full Screen: overlay over the whole window, Esc ends it, the reminder dialog with its tick; Ctrl+Shift+J and the page context item.

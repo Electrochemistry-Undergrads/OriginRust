@@ -1,8 +1,8 @@
 //! JASC-PAL files use the public text format described by
 //! <https://developer.gimp.org/core/standards/>. No Origin palette files are embedded.
 
-use sheaf_core::color::Color;
-use sheaf_core::graph::{Palette, PaletteMode};
+use argos_core::color::Color;
+use argos_core::graph::{Palette, PaletteMode};
 use std::io::Read;
 use std::path::Path;
 
@@ -64,11 +64,11 @@ fn parse(text: &str) -> Result<Vec<Color>, String> {
 mod tests {
     use super::*;
     use crate::dialogs::cond_format::{ColorGeneration, HeatEdit, heatmap_palette};
-    use sheaf_core::condformat::heatmap::Mixing;
+    use argos_core::condformat::heatmap::Mixing;
 
     fn file(tag: &str) -> std::path::PathBuf {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        std::env::temp_dir().join(format!("sheaf-heatmap-{tag}-{}-{stamp}.pal", std::process::id()))
+        std::env::temp_dir().join(format!("argos-heatmap-{tag}-{}-{stamp}.pal", std::process::id()))
     }
 
     #[test]

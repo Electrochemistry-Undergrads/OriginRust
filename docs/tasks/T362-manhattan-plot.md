@@ -1,9 +1,9 @@
 # T362: Manhattan plot
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 33). HANDOFF C (Origin 2017 Pro app Manhattan
-Plot): Statistics > Manhattan Plot... and `sheaf analyze manhattan` lay each group's (chromosome's) positions end to
+Plot): Statistics > Manhattan Plot... and `argos analyze manhattan` lay each group's (chromosome's) positions end to
 end, plot `-log10 p` per point as one scatter per group with a significance line, and write a per-group table. Not in
-Origin 2016, so the layout is Sheaf's own.
+Origin 2016, so the layout is Argos's own.
 **Size:** S. **Spec:** statistics 33.
 
 ## Follow-ups

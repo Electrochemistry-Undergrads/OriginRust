@@ -1,19 +1,19 @@
-//! Checks of `sheaf matrix`: new, set, transform, convert, to-sheet, stats and plot.
+//! Checks of `argos matrix`: new, set, transform, convert, to-sheet, stats and plot.
 
-use sheaf_core::Project;
-use sheaf_core::graph::FieldSource;
+use argos_core::Project;
+use argos_core::graph::FieldSource;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-matrix-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-matrix-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -22,7 +22,7 @@ fn sheaf(args: &[&str]) -> (bool, String, String) {
 }
 
 fn ok(args: &[&str]) -> String {
-    let (good, out, err) = sheaf(args);
+    let (good, out, err) = argos(args);
     assert!(good, "{args:?}: {err}");
     out
 }
@@ -32,16 +32,16 @@ fn s(p: &Path) -> &str {
 }
 
 fn load(path: &Path) -> Project {
-    sheaf_io::project_file::load(path).expect("the saved project loads")
+    argos_io::project_file::load(path).expect("the saved project loads")
 }
 
 /// The first sheet of the first matrix of a saved project.
-fn sheet0(path: &Path) -> sheaf_core::MatrixSheet {
+fn sheet0(path: &Path) -> argos_core::MatrixSheet {
     load(path).matrix_books().next().expect("a matrix").sheets[0].clone()
 }
 
 fn new_matrix(dir: &Path) -> PathBuf {
-    let path = dir.join("m.sheaf");
+    let path = dir.join("m.argos");
     ok(&[
         "matrix",
         "new",
@@ -94,7 +94,7 @@ fn set_changes_values_and_size_and_a_bad_formula_is_an_error() {
     assert_eq!((sheet.rows, sheet.cols), (2, 2));
     assert_eq!(sheet.value(1, 1), 3.0);
     let before = std::fs::read(&path).unwrap();
-    let (good, _, err) = sheaf(&["matrix", "set", s(&path), "--formula", "i +"]);
+    let (good, _, err) = argos(&["matrix", "set", s(&path), "--formula", "i +"]);
     assert!(!good && err.contains("error"), "{err}");
     assert_eq!(std::fs::read(&path).unwrap(), before, "the project is untouched");
 }
@@ -103,7 +103,7 @@ fn set_changes_values_and_size_and_a_bad_formula_is_an_error() {
 fn transform_operations() {
     let dir = scratch("transform");
     let path = new_matrix(&dir);
-    let out = dir.join("t.sheaf");
+    let out = dir.join("t.argos");
     ok(&["matrix", "transform", s(&path), "transpose", "-o", s(&out)]);
     let sheet = &sheet0(&out);
     assert_eq!((sheet.rows, sheet.cols), (4, 3));
@@ -115,7 +115,7 @@ fn transform_operations() {
     assert_eq!((sheet.value(0, 0), sheet.x_at(0)), (14.0, 40.0));
     ok(&["matrix", "transform", s(&path), "rotate-cw", "-o", s(&out)]);
     assert_eq!(sheet0(&out).value(0, 0), 31.0);
-    let (good, _, err) = sheaf(&["matrix", "transform", s(&path), "shrink", "--cols", "0", "-o", s(&out)]);
+    let (good, _, err) = argos(&["matrix", "transform", s(&path), "shrink", "--cols", "0", "-o", s(&out)]);
     assert!(!good && err.contains("at least 1"), "{err}");
 }
 
@@ -132,7 +132,7 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
     let dir = scratch("convert");
     let csv = dir.join("table.csv");
     std::fs::write(&csv, "A,B,C\n1,5,9\n2,6,10\n3,7,11\n4,8,12\n").unwrap();
-    let out = dir.join("c.sheaf");
+    let out = dir.join("c.argos");
     ok(&["matrix", "convert", s(&csv), "-o", s(&out)]);
     let p = load(&out);
     let sheet = &p.matrix_books().next().unwrap().sheets[0];
@@ -147,7 +147,7 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
         }
     }
     std::fs::write(&xyz, text).unwrap();
-    let out2 = dir.join("g.sheaf");
+    let out2 = dir.join("g.argos");
     ok(&["matrix", "convert", s(&xyz), "-o", s(&out2), "--xyz"]);
     let sheet = &sheet0(&out2);
     assert_eq!((sheet.rows, sheet.cols), (4, 3));
@@ -155,7 +155,7 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
 
     // Back to a worksheet, written as text too.
     let txt = dir.join("back.txt");
-    ok(&["matrix", "to-sheet", s(&out2), "--method", "xyz", "--export", s(&txt), "-o", s(&dir.join("b.sheaf"))]);
+    ok(&["matrix", "to-sheet", s(&out2), "--method", "xyz", "--export", s(&txt), "-o", s(&dir.join("b.argos"))]);
     let text = std::fs::read_to_string(&txt).unwrap();
     assert_eq!(text.lines().count(), 1 + 12, "{text}");
     assert!(text.lines().nth(1).unwrap().contains("1\t10\t110"), "{text}");
@@ -164,7 +164,7 @@ fn convert_a_worksheet_and_xyz_columns_and_back() {
     let scatter = dir.join("scatter.csv");
     std::fs::write(&scatter, "x,y,z\n0.113,0.207,1\n0.911,0.1,2\n0.5,0.549,3\n0.2,0.9,4\n0.83,0.8,5\n0.4,0.151,6\n")
         .unwrap();
-    let (good, _, err) = sheaf(&["matrix", "convert", s(&scatter), "-o", s(&dir.join("x.sheaf")), "--xyz"]);
+    let (good, _, err) = argos(&["matrix", "convert", s(&scatter), "-o", s(&dir.join("x.argos")), "--xyz"]);
     assert!(!good && err.contains("regular grid"), "{err}");
 }
 
@@ -174,7 +174,7 @@ fn plot_a_matrix_in_each_template_and_save_the_graph() {
     let path = new_matrix(&dir);
     for t in ["contour", "contour-lines", "heatmap"] {
         let svg = dir.join(format!("{t}.svg"));
-        let saved = dir.join(format!("{t}.sheaf"));
+        let saved = dir.join(format!("{t}.argos"));
         ok(&["matrix", "plot", s(&path), "-o", s(&svg), "-t", t, "--save", s(&saved)]);
         let text = std::fs::read_to_string(&svg).unwrap();
         assert!(text.contains("<svg") && text.contains("<path") || text.contains("<rect"), "{t}");
@@ -186,7 +186,7 @@ fn plot_a_matrix_in_each_template_and_save_the_graph() {
     let png = dir.join("c.png");
     ok(&["matrix", "plot", s(&path), "-o", s(&png), "--dpi", "50", "--major", "4", "--z-min=0", "--z-max=50"]);
     assert_eq!(&std::fs::read(&png).unwrap()[1..4], b"PNG");
-    let (good, _, err) = sheaf(&["matrix", "plot", s(&path), "-o", s(&png), "-t", "nonsense"]);
+    let (good, _, err) = argos(&["matrix", "plot", s(&path), "-o", s(&png), "-t", "nonsense"]);
     assert!(!good && err.contains("unknown template"), "{err}");
 }
 
@@ -206,7 +206,7 @@ fn plot_xyz_columns_with_and_without_a_grid() {
     let svg = dir.join("o.svg");
     ok(&["matrix", "plot", s(&csv), "-o", s(&svg)]);
     assert!(std::fs::read_to_string(&svg).unwrap().contains("<path"));
-    let (good, _, err) = sheaf(&["matrix", "plot", s(&csv), "-o", s(&svg), "-t", "heatmap"]);
+    let (good, _, err) = argos(&["matrix", "plot", s(&csv), "-o", s(&svg), "-t", "heatmap"]);
     assert!(!good && err.contains("regular grid"), "a heat map needs a grid: {err}");
 }
 
@@ -215,10 +215,10 @@ fn a_matrix_survives_saving_as_opj() {
     // T472: the Origin project holds the matrix itself, so no companion is needed.
     let dir = scratch("opj");
     let opj = dir.join("m.opj");
-    let (good, out, err) = sheaf(&["matrix", "new", "-o", s(&opj), "--cols", "3", "--rows", "2", "--formula", "i+j"]);
+    let (good, out, err) = argos(&["matrix", "new", "-o", s(&opj), "--cols", "3", "--rows", "2", "--formula", "i+j"]);
     assert!(good, "{err}");
-    assert!(!dir.join("m.opj.sheaf").exists(), "nothing is left out of the .opj: {out}{err}");
-    let opened = sheaf_io::open_project(&opj).expect("the .opj opens");
+    assert!(!dir.join("m.opj.argos").exists(), "nothing is left out of the .opj: {out}{err}");
+    let opened = argos_io::open_project(&opj).expect("the .opj opens");
     let m = opened.project.matrix_books().next().expect("a matrix").sheets[0].clone();
     assert_eq!((m.rows, m.cols, m.value(1, 2)), (2, 3, 5.0));
 }

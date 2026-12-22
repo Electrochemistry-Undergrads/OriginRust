@@ -2,9 +2,9 @@
 //! Median) and whether the individual values show. OK makes the RunChart workbook and graph
 //! (`Project::plot_run_chart`); rules in `docs/spec/graphing.md`, "Run chart".
 
+use argos_core::runchart::{MAX_SIZE, RunStat};
+use argos_core::{ColumnId, Project};
 use eframe::egui;
-use sheaf_core::runchart::{MAX_SIZE, RunStat};
-use sheaf_core::{ColumnId, Project};
 
 pub enum RunChartOutcome {
     Open,

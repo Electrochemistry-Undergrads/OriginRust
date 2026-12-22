@@ -7,7 +7,7 @@
 
 A corruption sweep set every byte of sample files to 0x00 and to 0xFF in turn and ran the importer on each copy
 (two NetCDF-4 files the netCDF library wrote, and 33 files of the MATLAB, mzXML, OPUS, FAMOS, MDF, ABF, HEKA, SIE,
-SAS, SigmaPlot and KaleidaGraph importers). It found ways a damaged file crashed Sheaf; all are now errors:
+SAS, SigmaPlot and KaleidaGraph importers). It found ways a damaged file crashed Argos; all are now errors:
 
 - Allocations sized from damaged counts (100 GB in HDF5, 13.6 GB in ABF; the same pattern in HEKA, SAS and SigmaPlot)
   aborted the process: dataset and chunk sizes are checked (overflow, 1 GiB per HDF5 dataset, 4M chunks) and

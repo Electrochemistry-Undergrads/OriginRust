@@ -1,7 +1,7 @@
 # T425: Confidence intervals of Pp and Ppk
 
 **Status:** done 2026-11-24 (Claude Windows "claude:gmail", statistics 36). T365's "Left": Statistics > Process
-Capability... and `sheaf analyze capability --confidence 95` give the confidence intervals of Pp (chi-square) and Ppk
+Capability... and `argos analyze capability --confidence 95` give the confidence intervals of Pp (chi-square) and Ppk
 (Bissell's approximation) for the normal and Box-Cox models. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.
 

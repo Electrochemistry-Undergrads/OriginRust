@@ -1,13 +1,13 @@
 //! Printing a graph page on Windows (File > Print). The page's enhanced metafile
-//! (`sheaf_plot::render_emf`) is played into a printer device context, scaled and placed by
-//! `sheaf_core::page_setup::placement`, the same function Print Preview draws with. Nothing is
+//! (`argos_plot::render_emf`) is played into a printer device context, scaled and placed by
+//! `argos_core::page_setup::placement`, the same function Print Preview draws with. Nothing is
 //! rasterised: the printer driver receives the vector drawing.
 //!
 //! The printing calls ([`print_with_dialog`], [`print_to_printer`]) are never made by the tests;
 //! the arithmetic that turns a printer's measurements into the playback rectangle
 //! ([`device_rect`]) is pure and tested.
 
-use sheaf_core::page_setup::{PageSetup, Rect, placement};
+use argos_core::page_setup::{PageSetup, Rect, placement};
 
 /// What a printer device context reports, in device pixels (`GetDeviceCaps`).
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -58,16 +58,16 @@ pub enum Outcome {
 /// printer's). A first step: no print dialog.
 #[cfg(not(windows))]
 pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str) -> Result<(), String> {
-    use sheaf_core::page_setup::Orientation;
-    let path = std::env::temp_dir().join(format!("sheaf-print-{}.pdf", std::process::id()));
+    use argos_core::page_setup::Orientation;
+    let path = std::env::temp_dir().join(format!("argos-print-{}.pdf", std::process::id()));
     std::fs::write(&path, pdf).map_err(|e| e.to_string())?;
     let media = match setup.paper {
-        sheaf_core::page_setup::Paper::Letter => "Letter",
-        sheaf_core::page_setup::Paper::Legal => "Legal",
-        sheaf_core::page_setup::Paper::Tabloid => "Tabloid",
-        sheaf_core::page_setup::Paper::A3 => "A3",
-        sheaf_core::page_setup::Paper::A4 => "A4",
-        sheaf_core::page_setup::Paper::A5 => "A5",
+        argos_core::page_setup::Paper::Letter => "Letter",
+        argos_core::page_setup::Paper::Legal => "Legal",
+        argos_core::page_setup::Paper::Tabloid => "Tabloid",
+        argos_core::page_setup::Paper::A3 => "A3",
+        argos_core::page_setup::Paper::A4 => "A4",
+        argos_core::page_setup::Paper::A5 => "A5",
     };
     let orientation =
         if setup.orientation_for(page_pt.0, page_pt.1) == Orientation::Landscape { "landscape" } else { "portrait" };
@@ -100,7 +100,7 @@ pub use imp::{print_with_dialog, printable_size_pt};
 #[cfg(windows)]
 mod imp {
     use super::{DeviceCaps, Outcome, device_rect};
-    use sheaf_core::page_setup::{Orientation, PageSetup};
+    use argos_core::page_setup::{Orientation, PageSetup};
     use std::ffi::c_void;
     use std::path::Path;
     use std::ptr::{null, null_mut};
@@ -400,7 +400,7 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::page_setup::{Margins, Orientation, Paper};
+    use argos_core::page_setup::{Margins, Orientation, Paper};
 
     /// A 600 dpi laser printer: A4, the printable area 4.2 mm in from each edge.
     fn a4_600dpi() -> DeviceCaps {
@@ -475,28 +475,28 @@ mod tests {
     }
 
     /// The headless check, run by hand (never in the normal test run, it needs a printer driver):
-    /// `SHEAF_PRINT_EMF` is a page's metafile (`sheaf plot FILE -o page.emf`; several, separated by `;`, print as pages), `SHEAF_PRINT_OUT` the
-    /// file the job is written to, `SHEAF_PRINTER` the printer (default "Microsoft Print to PDF"),
-    /// `SHEAF_PRINT_PAGE` the page size in points as `WxH` (default 460.8x345.6, the 6.4 x 4.8 in
+    /// `ARGOS_PRINT_EMF` is a page's metafile (`argos plot FILE -o page.emf`; several, separated by `;`, print as pages), `ARGOS_PRINT_OUT` the
+    /// file the job is written to, `ARGOS_PRINTER` the printer (default "Microsoft Print to PDF"),
+    /// `ARGOS_PRINT_PAGE` the page size in points as `WxH` (default 460.8x345.6, the 6.4 x 4.8 in
     /// page). The call runs on a thread so a driver that opens a window cannot hang the test.
     #[cfg(windows)]
     #[test]
     #[ignore = "prints through a real printer driver; run by hand"]
     fn prints_a_page_to_a_named_printer_without_a_dialog() {
-        let emfs: Vec<Vec<u8>> = std::env::var("SHEAF_PRINT_EMF")
-            .expect("SHEAF_PRINT_EMF")
+        let emfs: Vec<Vec<u8>> = std::env::var("ARGOS_PRINT_EMF")
+            .expect("ARGOS_PRINT_EMF")
             .split(';')
             .map(|p| std::fs::read(p).unwrap())
             .collect();
-        let out = std::path::PathBuf::from(std::env::var("SHEAF_PRINT_OUT").expect("SHEAF_PRINT_OUT"));
-        let printer = std::env::var("SHEAF_PRINTER").unwrap_or_else(|_| "Microsoft Print to PDF".to_string());
-        let page = std::env::var("SHEAF_PRINT_PAGE").unwrap_or_else(|_| "460.8x345.6".to_string());
+        let out = std::path::PathBuf::from(std::env::var("ARGOS_PRINT_OUT").expect("ARGOS_PRINT_OUT"));
+        let printer = std::env::var("ARGOS_PRINTER").unwrap_or_else(|_| "Microsoft Print to PDF".to_string());
+        let page = std::env::var("ARGOS_PRINT_PAGE").unwrap_or_else(|_| "460.8x345.6".to_string());
         let (w, h) = page.split_once('x').unwrap();
         let page = (w.parse::<f64>().unwrap(), h.parse::<f64>().unwrap());
         let (tx, rx) = std::sync::mpsc::channel();
         let target = out.clone();
         std::thread::spawn(move || {
-            let r = print_to_printer(&printer, &emfs, page, &PageSetup::default(), "Sheaf print check", Some(&target));
+            let r = print_to_printer(&printer, &emfs, page, &PageSetup::default(), "Argos print check", Some(&target));
             let _ = tx.send(r);
         });
         rx.recv_timeout(std::time::Duration::from_secs(90)).expect("the printer did not finish in 90 s").unwrap();
@@ -504,18 +504,18 @@ mod tests {
     }
 
     /// The same check for a worksheet: a synthetic 130-row sheet prints as three pages on Letter
-    /// portrait. `SHEAF_PRINT_OUT` is the job's file; the Sheaf PDF of the same sheet is written
-    /// beside it (`.sheaf.pdf`) for comparison. Run by hand, with a timeout like the test above.
+    /// portrait. `ARGOS_PRINT_OUT` is the job's file; the Argos PDF of the same sheet is written
+    /// beside it (`.argos.pdf`) for comparison. Run by hand, with a timeout like the test above.
     #[cfg(windows)]
     #[test]
     #[ignore = "prints through a real printer driver; run by hand"]
     fn prints_a_three_page_sheet_to_a_named_printer_without_a_dialog() {
-        use sheaf_core::column::{Column, ColumnData, Designation};
-        use sheaf_core::ids::ColumnId;
-        let out = std::path::PathBuf::from(std::env::var("SHEAF_PRINT_OUT").expect("SHEAF_PRINT_OUT"));
-        let printer = std::env::var("SHEAF_PRINTER").unwrap_or_else(|_| "Microsoft Print to PDF".to_string());
+        use argos_core::column::{Column, ColumnData, Designation};
+        use argos_core::ids::ColumnId;
+        let out = std::path::PathBuf::from(std::env::var("ARGOS_PRINT_OUT").expect("ARGOS_PRINT_OUT"));
+        let printer = std::env::var("ARGOS_PRINTER").unwrap_or_else(|_| "Microsoft Print to PDF".to_string());
         let n = 130;
-        let mut ws = sheaf_core::worksheet::Worksheet::new("Sheet1");
+        let mut ws = argos_core::worksheet::Worksheet::new("Sheet1");
         ws.columns = vec![
             Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric((1..=n).map(f64::from).collect()))
                 .with_labels("Index", "n", ""),
@@ -534,14 +534,14 @@ mod tests {
             ),
         ];
         let setup = PageSetup::default();
-        let pages = sheaf_plot::render_sheet_emf_pages(&ws, &setup).unwrap();
+        let pages = argos_plot::render_sheet_emf_pages(&ws, &setup).unwrap();
         assert_eq!(pages.len(), 3);
-        let area = sheaf_plot::sheet_pages(&ws, &setup).unwrap().area;
-        std::fs::write(out.with_extension("sheaf.pdf"), sheaf_plot::render_sheet_pdf(&ws, &setup).unwrap()).unwrap();
+        let area = argos_plot::sheet_pages(&ws, &setup).unwrap().area;
+        std::fs::write(out.with_extension("argos.pdf"), argos_plot::render_sheet_pdf(&ws, &setup).unwrap()).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         let target = out.clone();
         std::thread::spawn(move || {
-            let r = print_to_printer(&printer, &pages, area, &setup, "Sheaf sheet print check", Some(&target));
+            let r = print_to_printer(&printer, &pages, area, &setup, "Argos sheet print check", Some(&target));
             let _ = tx.send(r);
         });
         rx.recv_timeout(std::time::Duration::from_secs(90)).expect("the printer did not finish in 90 s").unwrap();

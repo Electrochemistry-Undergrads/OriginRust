@@ -1,10 +1,10 @@
-//! File > Import > Data Connector... (T625; Origin 2019b's data connectors, Sheaf's own window): the link of an
+//! File > Import > Data Connector... (T625; Origin 2019b's data connectors, Argos's own window): the link of an
 //! imported workbook to its source file. It shows the file, the importer, the data subset the link reads (rows and
-//! columns, sheets, pages; `sheaf_io::describe_subset`) and its Auto Refresh, and offers Change Subset..., Refresh
+//! columns, sheets, pages; `argos_io::describe_subset`) and its Auto Refresh, and offers Change Subset..., Refresh
 //! Now, Auto Refresh... and Disconnect (the book keeps its data and forgets the file).
 
+use argos_core::{Project, WindowId};
 use eframe::egui;
-use sheaf_core::{Project, WindowId};
 
 pub enum ConnectorOutcome {
     Open,
@@ -49,7 +49,7 @@ impl DataConnectorDialog {
                     ui.end_row();
                     ui.label("Data subset");
                     ui.vertical(|ui| {
-                        for line in sheaf_io::describe_subset(&source) {
+                        for line in argos_io::describe_subset(&source) {
                             ui.label(line);
                         }
                     });

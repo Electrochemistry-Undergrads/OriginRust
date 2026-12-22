@@ -30,7 +30,7 @@ The two project items make a copy of the project with every cell value taken out
   (chooser, writes a copy; the open project, its file name and saved state stay), and
   `duplicate_project_without_data` (asks about unsaved changes like New Project; the copy replaces the
   project as an unsaved UNTITLED project).
-- Menu items, toolbar button, `Cmd`/`Action` entries; tests in core, io (`.sheaf` and `.opj` round trip),
+- Menu items, toolbar button, `Cmd`/`Action` entries; tests in core, io (`.argos` and `.opj` round trip),
   plot (empty graph renders) and app (`ui_tests/new_graph.rs`).
 
 ## Don't
@@ -43,17 +43,17 @@ The copy helper previously cleared only workbooks, leaving matrix numeric cells 
 Project without Data. It now replaces every matrix sheet's cells with the existing missing-value
 representation while retaining dimensions, coordinate maps, labels, IDs, names and active sheet.
 The source matrix buffers are unchanged; matrix-only and already blank projects are supported.
-This is a correction to Sheaf's explicit all-values clearing policy, not a fresh Origin measurement.
+This is a correction to Argos's explicit all-values clearing policy, not a fresh Origin measurement.
 The original Native2016 questions remain open. New Graph, menus, model and IO rules are unchanged.
 
 Four Core regressions cover mixed/matrix-only copies, source-buffer independence and blank-matrix
 shape/identity/idempotence. The clean baseline has two expected failures and two passing controls
-on unchanged production. A new App regression saves/reloads `.sheaf` and `.opj` matrix copies, checks
+on unchanged production. A new App regression saves/reloads `.argos` and `.opj` matrix copies, checks
 source/undo/dirty/path/SVG preservation, then checks the unsaved Duplicate result. The `.opj` reopen
-uses the existing companion-aware loader; the normal `.opj.sheaf` companion is retained.
+uses the existing companion-aware loader; the normal `.opj.argos` companion is retained.
 Fmt, strict Core/App all-target Clippy, all 1,178 Core tests (one existing skip), all seven no-data
 App cases, inventory and scope/history checks pass with source hashes fixed. The new UI case passes
-on its first run. Independent inspection of the fresh `.sheaf` ZIP confirms both raw matrix payloads
+on its first run. Independent inspection of the fresh `.argos` ZIP confirms both raw matrix payloads
 contain only missing values (ten cells). The full workspace gate is pending; Native parity remains open.
 
 ## Combined scoped integration (codex:gmail, 2026-12-08)
@@ -63,8 +63,8 @@ strict Core/App all-target Clippy, all 1,186 Core tests (one existing skip), all
 27 selected App editor/no-data cases, inventory and whitespace checks pass with
 all crate hashes frozen. The actual new UI case saves and reopens both formats,
 retains the finite source, dirty/path/undo state and source SVG, and duplicates
-an unsaved data-free project. Independent inspection of the fresh `.sheaf` and
-`.opj.sheaf` ZIP members confirms two correctly sized matrix sheets and ten NaN
+an unsaved data-free project. Independent inspection of the fresh `.argos` and
+`.opj.argos` ZIP members confirms two correctly sized matrix sheets and ten NaN
 cells in each archive. The runtime remains identical to the accepted four-path
 pin; there is no IO/model change or new native parity claim. Full-workspace and
 local-main integration remain pending.

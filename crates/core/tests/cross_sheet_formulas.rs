@@ -1,5 +1,5 @@
-use sheaf_core::worksheet::Worksheet;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::worksheet::Worksheet;
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 fn col(project: &mut Project, book: WindowId, sheet: usize, values: &[f64]) -> ColumnId {
     project.add_column(book, sheet, Designation::Y, ColumnData::numeric(values.to_vec())).unwrap()

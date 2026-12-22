@@ -54,7 +54,7 @@ fn comment_hits_open_the_sheet_and_follow_the_comments_checkbox() {
     show_window(&mut h, "Book1 - sample.csv");
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Comment on sheet", |p| {
-        let mut control = sheaf_core::Worksheet::new("Control");
+        let mut control = argos_core::Worksheet::new("Control");
         control.comments = "Check the signal\nBaseline after calibration".into();
         p.workbook_mut(book).unwrap().sheets.push(control);
     });
@@ -95,7 +95,7 @@ fn comment_hits_open_the_sheet_and_follow_the_comments_checkbox() {
 #[test]
 fn within_uses_the_explorer_folder_and_preserves_the_selected_scope() {
     use crate::project_find::FindScope;
-    use sheaf_core::project::Folder;
+    use argos_core::project::Folder;
 
     let mut h = start(vec![data_file("find-within")]);
     let ctx = h.ctx.clone();
@@ -157,7 +157,7 @@ fn within_uses_the_explorer_folder_and_preserves_the_selected_scope() {
 
 #[test]
 fn folder_comments_are_searchable_and_the_hit_activates_its_folder() {
-    use sheaf_core::project::Folder;
+    use argos_core::project::Folder;
 
     let mut h = start(vec![data_file("find-folder-comments")]);
     h.state_mut().doc.apply("Add trial folder", |p| {

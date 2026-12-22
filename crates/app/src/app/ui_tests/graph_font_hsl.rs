@@ -1,8 +1,8 @@
 //! Graph HSL drafts preserve the existing RGB/HTML request and font scope.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
+fn start_graph(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -12,12 +12,12 @@ fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     click(h, "Format toolbar: Font Color");
     click(h, "Font Color: Custom RGB...");
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("Graph font color: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -29,19 +29,19 @@ fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn rendered_colors(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<Color> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_colors(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<Color> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
-        .filter_map(|item| if let sheaf_plot::scene::Item::Text(text) = item { Some(text.color) } else { None })
+        .filter_map(|item| if let argos_plot::scene::Item::Text(text) = item { Some(text.color) } else { None })
         .collect()
 }
 
 #[test]
 fn graph_font_hsl_targets_all_four_fonts_and_preserves_scope_rendering_and_undo() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
     let mut h = start_graph("graph-font-hsl-targets");
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed label", |p| {

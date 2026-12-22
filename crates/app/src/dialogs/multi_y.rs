@@ -2,9 +2,9 @@
 //! axes stand left and right, a middle axis, plots per layer, colours, titles, a top X axis and the gap. OK makes
 //! the graph as one undo step.
 
+use argos_core::multi_y::{MultiYOptions, MultiYPlotType};
+use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
-use sheaf_core::multi_y::{MultiYOptions, MultiYPlotType};
-use sheaf_core::{ColumnId, Document, WindowId};
 
 pub enum Outcome {
     Open,

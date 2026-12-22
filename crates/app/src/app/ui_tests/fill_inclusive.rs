@@ -1,5 +1,5 @@
 use super::*;
-use sheaf_core::graph::FillUnderMode;
+use argos_core::graph::FillUnderMode;
 
 #[test]
 fn inclusive_fill_keeps_fill_controls_group_edits_and_dialog_history() {

@@ -1,10 +1,10 @@
 //! Column > Flash Fill... (T430): the rule Flash Fill found for the column from its typed examples, a preview of
 //! the first rows, and Fill Values (static texts) or Keep Formula (a column formula that follows its sources).
-//! Rules in `sheaf_core::flash_fill`.
+//! Rules in `argos_core::flash_fill`.
 
+use argos_core::ColumnId;
+use argos_core::flash_fill::FlashFill;
 use eframe::egui;
-use sheaf_core::ColumnId;
-use sheaf_core::flash_fill::FlashFill;
 
 /// Rows the preview shows.
 const PREVIEW_ROWS: usize = 8;
@@ -24,9 +24,9 @@ pub struct FlashFillDialog {
 }
 
 impl FlashFillDialog {
-    pub fn new(project: &sheaf_core::Project, column: ColumnId, fill: FlashFill) -> Self {
+    pub fn new(project: &argos_core::Project, column: ColumnId, fill: FlashFill) -> Self {
         let text = |id: ColumnId, r: usize| {
-            project.column(id).and_then(|c| sheaf_core::indexed::level_text(c, r)).unwrap_or_default()
+            project.column(id).and_then(|c| argos_core::indexed::level_text(c, r)).unwrap_or_default()
         };
         let preview = fill
             .values

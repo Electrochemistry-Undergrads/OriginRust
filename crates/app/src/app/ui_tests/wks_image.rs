@@ -13,7 +13,7 @@ fn the_menu_item_is_enabled_and_the_picture_is_written_by_its_extension() {
         crate::menus::resolve(&crate::menus::Cmd::ExportWorksheetImage, &menu),
         Ok(Action::ExportWorksheetImage(b)) if b == book
     ));
-    let dir = std::env::temp_dir().join(format!("sheaf-wks-image-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-wks-image-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let project = h.state().doc.project().clone();
@@ -41,7 +41,7 @@ fn worksheet_image_can_export_the_selected_cells_instead_of_the_whole_sheet() {
     settle(&mut h);
 
     let dir = save_dir("worksheet-image-area");
-    let svg = |h: &Harness<'static, SheafApp>, name: &str| {
+    let svg = |h: &Harness<'static, ArgosApp>, name: &str| {
         let sheet = project(h).workbook(book).unwrap().sheet();
         let dialog = h.state().export_sheet_image.as_ref().unwrap();
         let path = dialog.write(sheet, &dir.join(name)).unwrap();

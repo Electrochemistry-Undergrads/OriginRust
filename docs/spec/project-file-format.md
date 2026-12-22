@@ -1,4 +1,4 @@
-# Project file format (`.sheaf`), version 1
+# Project file format (`.argos`), version 1
 
 **Summary.** A project file is a ZIP archive. It holds one JSON file that describes every window
 (workbooks with their column labels, graphs with their styles), and one small data file per column.
@@ -9,8 +9,8 @@ version number so later versions of the application can still read old files.
 
 | Path | Content |
 |---|---|
-| `manifest.json` | `{"format": "sheaf-project", "version": 1, "app": "<app version that wrote the file>"}` |
-| `project.json` | The project description: the JSON form of the `Project` type of the `sheaf-core` crate (windows in creation order, folder tree, next free identifier). Column *data* is not in this file. |
+| `manifest.json` | `{"format": "argos-project", "version": 1, "app": "<app version that wrote the file>"}` |
+| `project.json` | The project description: the JSON form of the `Project` type of the `argos-core` crate (windows in creation order, folder tree, next free identifier). Column *data* is not in this file. |
 | `data/<column id>.f64` | Numeric column: the values as consecutive 8-byte IEEE-754 doubles, little-endian, no header. A missing value is NaN. The number of rows is the file size divided by 8. |
 | `data/<column id>.txt.json` | Text column: a JSON array of strings, one per row. A missing value is the empty string. |
 
@@ -31,7 +31,7 @@ windows and columns. A reader checks that the member has exactly `rows * cols` v
 it does not; a matrix without a data member is an error. A file with no matrix window has no `data/m*.f64`
 member, so files written before matrix windows existed read as before and the format version stays 1 (a reader
 that does not know matrices would fail on the unknown window type, so a file with matrices should be opened
-with a version of Sheaf that has them).
+with a version of Argos that has them).
 
 ## Heat maps and contour plots (optional key of a graph layer)
 
@@ -43,17 +43,17 @@ ordinary layer, so older files read as before.
 
 ## Companion file of an `.opj` (optional manifest key)
 
-`manifest.json` may carry `"companion": true`. Sheaf sets it only on the file it writes as
-`<name>.opj.sheaf` beside an Origin project `<name>.opj` that could not hold the whole project
+`manifest.json` may carry `"companion": true`. Argos sets it only on the file it writes as
+`<name>.opj.argos` beside an Origin project `<name>.opj` that could not hold the whole project
 (see `docs/adr/0008-opj-default-with-companion.md`). A reader that does not know the key ignores it,
-so the format version stays 1. The key tells Sheaf that it wrote the file itself: only such a file
+so the format version stays 1. The key tells Argos that it wrote the file itself: only such a file
 is opened in place of the `.opj`, and only such a file is deleted when a later save to the `.opj`
-loses nothing. A project the user saved as `<name>.sheaf` never has the key and is never deleted.
+loses nothing. A project the user saved as `<name>.argos` never has the key and is never deleted.
 
 ## Window files (optional manifest key)
 
-`manifest.json` may carry `"window": "workbook"` or `"graph"`. Sheaf sets it on the file that File > Save
-Window As writes (`.sheafbook`, `.sheafgraph`): the archive of a small project that holds one window (and,
+`manifest.json` may carry `"window": "workbook"` or `"graph"`. Argos sets it on the file that File > Save
+Window As writes (`.argosbook`, `.argosgraph`): the archive of a small project that holds one window (and,
 for a graph, the workbooks it reads). Such a file is never opened as a project (it is appended; see
 `window-files.md`). A reader that does not know the key ignores it, so the format version stays 1.
 
@@ -72,7 +72,7 @@ companion gets the cascade.
 
 ## Reading rules
 
-1. Read `manifest.json`. If `format` is not `sheaf-project`, the file is not a project. If `version`
+1. Read `manifest.json`. If `format` is not `argos-project`, the file is not a project. If `version`
    is greater than the newest version the reader knows, refuse with a message that names both
    versions. Unknown JSON fields anywhere are ignored, so a newer minor revision can add fields.
 2. Read `project.json`, then attach each column's data member. A column with no data member is an
@@ -85,7 +85,7 @@ Write to a temporary file in the same folder, then rename it over the target, so
 saving never leaves a half-written project. JSON is pretty-printed (two-space indent) so that it is
 readable and diffs are small.
 
-Deflating the data members is most of the time of a save. With more than 4 MB of data, Sheaf (T426)
+Deflating the data members is most of the time of a save. With more than 4 MB of data, Argos (T426)
 cuts the members, in order, into runs of about the same size, deflates each run on its own thread (at
 most 8, one per processor) into an archive in memory, and copies the compressed members into the file
 in the same order. The file is the same as one written member by member: the same members, order,
@@ -99,18 +99,18 @@ File > Save Project without Data... and File > Duplicate Project without Data us
 Origin 2016 does not document the two items; the nearest documented feature is Clone Project
 (`clrAllData`, mode 0: clear all data, keep windows and operations). [W]
 (Origin help, X-Function `clrAllData`: https://www.originlab.com/doc/X-Function/ref/clrAllData) The rest is an UNMEASURED
-Sheaf choice. Kept: windows and places, names, column labels, units, designations, number formats,
+Argos choice. Kept: windows and places, names, column labels, units, designations, number formats,
 formulas, graphs. Removed: every value (a column keeps its storage kind), masks, cell notes, cell and
 conditional formats, row filters, analysis marks and links, report comparison sources.
-Save writes this copy to a file of the person's choice (`.opj` or `.sheaf`) and leaves the open
+Save writes this copy to a file of the person's choice (`.opj` or `.argos`) and leaves the open
 project, its file name and its unsaved state alone. Duplicate asks about unsaved changes, then the
 copy replaces the open project as an unsaved UNTITLED project; the old file is not touched.
 
-Matrix-cell correction (T77, 2026-12-08): the same Sheaf all-values policy includes every
+Matrix-cell correction (T77, 2026-12-08): the same Argos all-values policy includes every
 matrix sheet. Numeric cells become the matrix model's missing values (NaN); books/sheets, names,
 identifiers, active sheet, dimensions, coordinate ranges and X/Y/Z labels remain. A matrix-only
 project is cleared too, and already blank matrices retain their shape. The original matrix buffers
-remain unchanged. Saves use the existing `.sheaf`/`.opj` writers and Duplicate uses the same helper;
+remain unchanged. Saves use the existing `.argos`/`.opj` writers and Duplicate uses the same helper;
 no new model field, file version or IO rule is introduced. This corrects a helper that previously
 skipped matrix windows; it adds no Origin 2016 clearing-behaviour measurement.
 

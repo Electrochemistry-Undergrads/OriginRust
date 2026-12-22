@@ -1,5 +1,5 @@
 //! Statistics > Survival Analysis > Kaplan-Meier Estimator as a tool of `Project::analyze`. The numerics are in
-//! `sheaf_calc` (`survival`); what the tool computes and reports is written down in `docs/spec/statistics.md`,
+//! `argos_calc` (`survival`); what the tool computes and reports is written down in `docs/spec/statistics.md`,
 //! section 20.
 //!
 //! The chosen columns are the time column, the censor column and, optionally, a grouping column (numbers or text),
@@ -281,7 +281,7 @@ pub(super) fn run(
     // The result sheet follows the tables of Origin's report (spec section 20.1): the summary of events and censored
     // values, then per group the survival estimates, the quartile estimates and the mean estimate, then the tests of
     // equality over groups; the title of each table is in the comment row, the group in the units row. The curves
-    // (the step function and the censored cases, Sheaf's own plot data) come last.
+    // (the step function and the censored cases, Argos's own plot data) come last.
     const SUMMARY: &str = "Summary of Event and Censored Values";
     let level = if spec.confidence.fract() == 0.0 {
         format!("{}", spec.confidence as i64)

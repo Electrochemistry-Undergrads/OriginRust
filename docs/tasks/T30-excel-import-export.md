@@ -1,18 +1,18 @@
 # T30: Excel import and export (xls, xlsx, xlsm)
 
 **Status:** done, merged 2026-11-14 night (macOS session "mac-excel", no Origin; ADR 0012, spec
-`docs/spec/import-excel.md`). `sheaf_io::excel` reads xls/xlsx/xlsm through `calamine` (ASCII header-row
+`docs/spec/import-excel.md`). `argos_io::excel` reads xls/xlsx/xlsm through `calamine` (ASCII header-row
 logic shared, not copied; cached formula values; 1900/1904 dates; size and zip guards; damaged files are
 errors, not panics) and writes xlsx through `rust_xlsxwriter`; File > Import > Excel and Export >
-Worksheet as Excel, drag-and-drop, `sheaf import/info/export/export-data`, MCP `import_files`. Synthetic
+Worksheet as Excel, drag-and-drop, `argos import/info/export/export-data`, MCP `import_files`. Synthetic
 fixtures from `tools/make-excel-fixtures.py`. Reviewed by three agents with each finding checked; 12 fixed.
 Origin measured on Windows (2026-11-14/15, Origin 2016 `impExcel`, probes p1 to p11 in
-`re-workspace/scratch/t30/`; import-excel.md 2) and copied where Sheaf differed: hidden sheets are read
+`re-workspace/scratch/t30/`; import-excel.md 2) and copied where Argos differed: hidden sheets are read
 (`--skip-hidden-sheets` leaves them out), the book long name is the file name with its extension,
 leading empty columns are kept (Excel's column letters), and dates among text keep their dates in a
 Text & Numeric column; booleans, error cells, merged cells, text among numbers, 1904 dates and date
-numbers already matched (fixture `origin-kinds.xlsx` compares Sheaf's numbers with Origin's). Kept as
-Sheaf's own: header rows detected (Origin reads none), dates before 1900-03-01 as Excel shows them
+numbers already matched (fixture `origin-kinds.xlsx` compares Argos's numbers with Origin's). Kept as
+Argos's own: header rows detected (Origin reads none), dates before 1900-03-01 as Excel shows them
 (Origin's are one day early). Left (import-excel.md 10): Origin's import window, export (not
 reachable from LabTalk in Origin 2016), display of Excel format codes, user parameter rows, `.xlsb`/`.ods` tests (step 6 done: three
 workbooks on the Windows machine agree cell by cell with `openpyxl`, import-excel.md 10); MCP `import_files` has no switch to leave hidden sheets out
@@ -25,9 +25,9 @@ and offers only the books/sheets layouts for Excel; Open Excel stays grey (out o
 
 ## Goal
 
-File > Import > Excel (XLS, XLSX, XLSM)... reads one or more sheets of a workbook into Sheaf books, with
+File > Import > Excel (XLS, XLSX, XLSM)... reads one or more sheets of a workbook into Argos books, with
 long name, units and comments taken from header rows as the ASCII import does, and the workbook Export
-submenu writes the active book (or sheet) as `.xlsx`. `sheaf import` and `sheaf export` gain the same.
+submenu writes the active book (or sheet) as `.xlsx`. `argos import` and `argos export` gain the same.
 The owner keeps much of their lab data in Excel workbooks (CV overlays, ICP-OES results), so the import
 must read their cells, numbers, dates and text faithfully even when the sheet also holds charts and
 formulas.
@@ -75,7 +75,7 @@ formulas.
 1. ADR 0012 (dependencies, licences, binary size, what is not read: charts, styles, pivot tables).
 2. Reader with tests on small `.xlsx` files generated in the test itself by the writer (round trip) and
    one committed hand-made fixture per edge case (each under 10 kB, synthetic, never the owner's files).
-3. Writer: one sheet per Sheaf sheet, header rows as Origin writes them (once measured), missing values
+3. Writer: one sheet per Argos sheet, header rows as Origin writes them (once measured), missing values
    as empty cells, text columns as text, dates as Excel dates.
 4. Menus, dialog, CLI, drag-and-drop; UI test that the Import item is enabled and a dropped `.xlsx`
    makes a book.
@@ -87,7 +87,7 @@ formulas.
 ## Done when
 
 An `.xlsx` with header rows, numbers, text, dates and formula cells imports into the expected columns
-and labels from the menu, drag-and-drop and `sheaf import`; a book exports to `.xlsx` that Excel and
+and labels from the menu, drag-and-drop and `argos import`; a book exports to `.xlsx` that Excel and
 `openpyxl` read back with the same values; fmt, clippy and tests pass; the spec lists what was measured.
 
 ## Don't

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build Sheaf.app, a macOS application bundle with Sheaf's icon, so the app can be found and started
+# Build Argos.app, a macOS application bundle with Argos's icon, so the app can be found and started
 # like any other: from Spotlight, Launchpad, Finder or the Dock.
 #
-#   tools/make-macos-app.sh             build <target>/release/Sheaf.app
+#   tools/make-macos-app.sh             build <target>/release/Argos.app
 #   tools/make-macos-app.sh --install   also copy it to ~/Applications (no password needed)
 #
-# Honours CARGO_TARGET_DIR. The icon comes from crates/app/assets/icon/Sheaf.icns
+# Honours CARGO_TARGET_DIR. The icon comes from crates/app/assets/icon/Argos.icns
 # (made by tools/make-icon.py). Opening a file by double-clicking it in Finder is not supported yet:
-# start Sheaf and use File > Open, or drag the file onto the window.
+# start Argos and use File > Open, or drag the file onto the window.
 set -euo pipefail
 
 install=0
@@ -18,7 +18,7 @@ case "${1:-}" in
 esac
 
 if [[ "$(uname)" != "Darwin" ]]; then
-  echo "Sheaf.app is a macOS bundle; run this on a Mac." >&2
+  echo "Argos.app is a macOS bundle; run this on a Mac." >&2
   exit 1
 fi
 
@@ -26,25 +26,25 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 target="${CARGO_TARGET_DIR:-$root/target}"
 version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)"
 
-cargo build --release -p sheaf-app -p sheaf-mcp --manifest-path "$root/Cargo.toml"
+cargo build --release -p argos-app -p argos-mcp --manifest-path "$root/Cargo.toml"
 
-app="$target/release/Sheaf.app"
+app="$target/release/Argos.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$target/release/sheaf-app" "$app/Contents/MacOS/sheaf-app"
-cp "$target/release/sheaf-mcp" "$app/Contents/MacOS/sheaf-mcp"
-cp "$root/crates/app/assets/icon/Sheaf.icns" "$app/Contents/Resources/Sheaf.icns"
+cp "$target/release/argos-app" "$app/Contents/MacOS/argos-app"
+cp "$target/release/argos-mcp" "$app/Contents/MacOS/argos-mcp"
+cp "$root/crates/app/assets/icon/Argos.icns" "$app/Contents/Resources/Argos.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Sheaf</string>
-  <key>CFBundleDisplayName</key><string>Sheaf</string>
-  <key>CFBundleIdentifier</key><string>com.electrochemistry-undergrads.sheaf</string>
-  <key>CFBundleExecutable</key><string>sheaf-app</string>
-  <key>CFBundleIconFile</key><string>Sheaf</string>
+  <key>CFBundleName</key><string>Argos</string>
+  <key>CFBundleDisplayName</key><string>Argos</string>
+  <key>CFBundleIdentifier</key><string>com.electrochemistry-undergrads.argos</string>
+  <key>CFBundleExecutable</key><string>argos-app</string>
+  <key>CFBundleIconFile</key><string>Argos</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>
   <key>CFBundleVersion</key><string>${version}</string>
@@ -65,7 +65,7 @@ lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 dest="$app"
 if (( install )); then
   mkdir -p "$HOME/Applications"
-  dest="$HOME/Applications/Sheaf.app"
+  dest="$HOME/Applications/Argos.app"
   rm -rf "$dest"
   cp -R "$app" "$dest"
 fi
@@ -75,7 +75,7 @@ touch "$dest"
 
 echo "Built $dest"
 if (( install )); then
-  echo "Find it with Spotlight (Cmd+Space, type Sheaf) or in Launchpad; drag it to the Dock to keep it there."
+  echo "Find it with Spotlight (Cmd+Space, type Argos) or in Launchpad; drag it to the Dock to keep it there."
 else
   echo "Run with --install to copy it to ~/Applications."
 fi

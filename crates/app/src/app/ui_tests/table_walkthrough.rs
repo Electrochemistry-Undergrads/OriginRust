@@ -2,10 +2,10 @@
 //! operations, moving columns and switching sheets, each on a brand-new and an imported table.
 
 use super::*;
-use sheaf_core::sheetops::MoveTo;
+use argos_core::sheetops::MoveTo;
 
 /// The values of the first two columns; a new table gets 1, 2, 3 and 4, 5, 6 typed in first.
-fn filled(imported: bool, tag: &str) -> (Harness<'static, SheafApp>, Vec<f64>, Vec<f64>) {
+fn filled(imported: bool, tag: &str) -> (Harness<'static, ArgosApp>, Vec<f64>, Vec<f64>) {
     let mut h = cell_regression_table(imported, tag);
     if !imported {
         for (col, values) in [(0, ["1", "2", "3"]), (1, ["4", "5", "6"])] {
@@ -23,7 +23,7 @@ fn filled(imported: bool, tag: &str) -> (Harness<'static, SheafApp>, Vec<f64>, V
     (h, a, b)
 }
 
-fn names(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn names(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     sheet(h).columns.iter().map(|c| c.short_name.clone()).collect()
 }
 
@@ -113,7 +113,7 @@ fn moving_a_column_and_switching_sheets_keep_the_data() {
         let book = h.state().books.keys().next().copied().unwrap();
         h.state_mut().apply(Action::Sheet { book, op: SheetOp::Add }, &ctx);
         settle(&mut h);
-        let active = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().active_sheet;
+        let active = |h: &Harness<'static, ArgosApp>| project(h).workbook(book).unwrap().active_sheet;
         assert_eq!(active(&h), 1);
         let at = worksheet_cell_pos(&h, 0, 0);
         click_at(&mut h, at);
@@ -137,9 +137,9 @@ fn sheet_insert_duplicate_delete_and_a_paste_across_sheets() {
         let (mut h, a, _b) = filled(imported, &format!("walk-sheets-{imported}"));
         let book = h.state().books.keys().next().copied().unwrap();
         let ctx = h.ctx.clone();
-        let sheets = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().sheets.len();
-        let active = |h: &Harness<'static, SheafApp>| project(h).workbook(book).unwrap().active_sheet;
-        let a_of = |h: &Harness<'static, SheafApp>, s: usize| {
+        let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbook(book).unwrap().sheets.len();
+        let active = |h: &Harness<'static, ArgosApp>| project(h).workbook(book).unwrap().active_sheet;
+        let a_of = |h: &Harness<'static, ArgosApp>, s: usize| {
             project(h).workbook(book).unwrap().sheets[s].columns.first().and_then(|c| c.numeric()).map(<[f64]>::to_vec)
         };
         // Insert puts the new sheet before the active one and goes to it.

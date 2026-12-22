@@ -1,8 +1,8 @@
 use super::*;
 use crate::opj::{OpjImport, read_opj_from};
-use sheaf_core::column::ColumnData;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::project::Window;
+use argos_core::column::ColumnData;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::project::Window;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -321,7 +321,7 @@ fn what_cannot_be_written_is_refused_or_reported() {
 #[test]
 fn line_breaks_are_reported_and_graphs_are_written() {
     let mut project = sample_project();
-    project.add_graph(sheaf_core::template::Template::Line);
+    project.add_graph(argos_core::template::Template::Line);
     if let Some(Window::Workbook(b)) = project.windows.first_mut() {
         b.sheets[0].columns[0].formula = Some("col(B)*2".into());
         b.sheets[0].columns[0].long_name = "two
@@ -396,7 +396,7 @@ fn the_size_in_front_of_the_tree_matches_what_follows() {
 fn the_writer_is_deterministic_and_reads_through_the_public_functions() {
     let project = sample_project();
     assert_eq!(written(&project).bytes, written(&project).bytes);
-    let dir = std::env::temp_dir().join(format!("sheaf-opj-write-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-opj-write-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Lab data.opj");
     let warnings = write_file(&project, &path).unwrap();
@@ -423,20 +423,20 @@ fn damaged_copies_of_a_written_file_never_panic_the_reader() {
     }
 }
 
-/// The fixture `tests/fixtures/sheaf-written.opj` is what this writer makes of [`sample_project`]
-/// at a fixed time. It was never written by Origin. Set `SHEAF_UPDATE_FIXTURE=1` to rewrite it.
+/// The fixture `tests/fixtures/argos-written.opj` is what this writer makes of [`sample_project`]
+/// at a fixed time. It was never written by Origin. Set `ARGOS_UPDATE_FIXTURE=1` to rewrite it.
 #[test]
 fn the_fixture_is_what_the_writer_makes_and_reads_back() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sheaf-written.opj");
-    let bytes = write_named(&sample_project(), "sheaf-written", TIME).unwrap().bytes;
-    if std::env::var_os("SHEAF_UPDATE_FIXTURE").is_some() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/argos-written.opj");
+    let bytes = write_named(&sample_project(), "argos-written", TIME).unwrap().bytes;
+    if std::env::var_os("ARGOS_UPDATE_FIXTURE").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &bytes).unwrap();
     }
-    let on_disk = std::fs::read(&path).expect("run the test once with SHEAF_UPDATE_FIXTURE=1 to create the fixture");
+    let on_disk = std::fs::read(&path).expect("run the test once with ARGOS_UPDATE_FIXTURE=1 to create the fixture");
     assert_eq!(
         on_disk, bytes,
-        "the writer changed; rewrite the fixture with SHEAF_UPDATE_FIXTURE=1 and re-check it in Origin"
+        "the writer changed; rewrite the fixture with ARGOS_UPDATE_FIXTURE=1 and re-check it in Origin"
     );
     assert_same_books(&sample_project(), &read_back(&on_disk));
 }
@@ -464,12 +464,12 @@ fn label_columns_without_a_y_column_are_written_as_unused() {
 }
 
 /// An analysis result that recalculates from its source is not stored in the file, so the writer
-/// names it (and the save keeps the `.opj.sheaf` companion, ADR 0008).
+/// names it (and the save keeps the `.opj.argos` companion, ADR 0008).
 #[test]
 fn analysis_links_are_named_in_the_warnings() {
-    use sheaf_core::Designation;
-    use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool};
-    use sheaf_core::column::RecalcMode;
+    use argos_core::Designation;
+    use argos_core::analysis::{OutputTarget, Request, RowRange, Tool};
+    use argos_core::column::RecalcMode;
     let mut p = Project::new();
     let book = p.add_workbook("Book1");
     p.add_column(book, 0, Designation::X, ColumnData::numeric((0..20).map(f64::from).collect())).unwrap();
@@ -477,7 +477,7 @@ fn analysis_links_are_named_in_the_warnings() {
         .add_column(book, 0, Designation::Y, ColumnData::numeric((0..20).map(|i| f64::from(i % 4)).collect()))
         .unwrap();
     assert!(write(&p).unwrap().warnings.iter().all(|w| !w.contains("analysis result")));
-    use sheaf_core::analysis::{Boundary, SmoothMethod, SmoothOptions};
+    use argos_core::analysis::{Boundary, SmoothMethod, SmoothOptions};
     let smooth = SmoothOptions {
         method: SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
@@ -497,9 +497,9 @@ fn analysis_links_are_named_in_the_warnings() {
 /// The IIR and FIR filters (T55) recalculate like Smooth, so a file written with one names it too.
 #[test]
 fn filter_links_are_named_in_the_warnings() {
-    use sheaf_core::Designation;
-    use sheaf_core::analysis::{FirSpec, IirSpec, OutputTarget, Request, RowRange, Tool};
-    use sheaf_core::column::RecalcMode;
+    use argos_core::Designation;
+    use argos_core::analysis::{FirSpec, IirSpec, OutputTarget, Request, RowRange, Tool};
+    use argos_core::column::RecalcMode;
     let mut p = Project::new();
     let book = p.add_workbook("Book1");
     p.add_column(book, 0, Designation::X, ColumnData::numeric((0..20).map(f64::from).collect())).unwrap();

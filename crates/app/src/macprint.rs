@@ -1,11 +1,11 @@
 //! The macOS graph print panel. PDFKit receives a vector PDF already placed on the paper by
 //! `PageSetup`; the operation must not scale, rotate, or apply the margins a second time.
 
+use argos_core::page_setup::{Orientation, PageSetup};
 use objc2::{AnyThread, MainThreadMarker, rc::Retained};
 use objc2_app_kit::{NSPaperOrientation, NSPrintInfo, NSPrintOperation, NSPrintingPaginationMode};
 use objc2_foundation::{NSData, NSSize, NSString};
 use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPrintScalingMode};
-use sheaf_core::page_setup::{Orientation, PageSetup};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {

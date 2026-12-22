@@ -4,8 +4,8 @@ Status: implemented (task T30, 2026-11-14, macOS); Origin's import measured on W
 and 2026-11-15 (section 2). Source tags: **[F]** measured in Origin 2016 (black-box runs of the
 `impExcel` X-Function through `tools/origin-ref/run-labtalk-lines.ps1`; probe files, scripts and
 outputs named in each entry are kept in `re-workspace/scratch/t30/`, local only); **[W]** public
-OriginLab documentation, paraphrased; **[S]** a choice made by Sheaf; **[?]** not measured (section
-10). Where Origin was not measured, Sheaf uses the text import's defaults
+OriginLab documentation, paraphrased; **[S]** a choice made by Argos; **[?]** not measured (section
+10). Where Origin was not measured, Argos uses the text import's defaults
 ([`import-ascii.md`](import-ascii.md), sections 3, 9, 10 and 13) and says so here.
 
 Decisions on libraries are in [ADR 0012](../adr/0012-excel-import-export.md).
@@ -13,18 +13,18 @@ Decisions on libraries are in [ADR 0012](../adr/0012-excel-import-export.md).
 ## 1. Scope
 
 - **In:** File > Import > Excel (XLS, XLSX, XLSM) reading one or more sheets of a workbook into one
-  Sheaf book; the header rows become Long Name, Units and Comments; `sheaf import` and the drop of an
+  Argos book; the header rows become Long Name, Units and Comments; `argos import` and the drop of an
   Excel file on the window go the same way (`import_file` reads Excel by extension). File > Export
   writes a book or a sheet as `.xlsx`.
 - **Out:** `File > Open Excel` (Ctrl+E), which opens the file as a live Excel window inside Origin and
   needs Excel itself. The menu item stays grey. `.xlsb` and `.ods` are not offered, although the
   library could read them. Charts, styles and the rest of section 8 are not read. Import of Excel
   files as a live link (re-import on change) is not part of this task.
-- **Crate API** (`sheaf_io::excel`): `read_workbook(path, &ExcelOptions) -> ExcelImport`,
+- **Crate API** (`argos_io::excel`): `read_workbook(path, &ExcelOptions) -> ExcelImport`,
   `list_sheets(path)`, `preview_sheet(path, &SheetRef, &ExcelOptions, max_rows)`,
   `write_xlsx(&[&Worksheet], path, &ExcelExportOptions) -> ExportOutcome`,
   `write_workbook_xlsx(&Workbook, path, &ExcelExportOptions)`, `is_excel_file(path)`;
-  `sheaf_io::import_file_with_excel` and `sheaf_io::batch::import_batch_with_excel` carry the options
+  `argos_io::import_file_with_excel` and `argos_io::batch::import_batch_with_excel` carry the options
   through the existing import and batch entry points.
 
 ## 2. What Origin does (measured) [F]
@@ -43,7 +43,7 @@ The X-Function lists these variables (name, default): `excel` (use the Excel COM
 `impmode` (3). Its menu text says it reads Excel 97-2003 files directly and Excel 2007 and later
 files through Excel's COM component (`impExcel.OXF` of the installation).
 
-| Fact | Origin | Probe | Sheaf |
+| Fact | Origin | Probe | Argos |
 |---|---|---|---|
 | Reading `.xlsx` | needs Excel: with `excel:=0` an `.xlsx` gives no sheet at all; with the default it works because Excel is installed | `p3` (`v5`) | reads every format itself (ADR 0012) |
 | Book names | long name is the file name with its extension (`a1_c.xlsx`); short name is the file name without the characters that are not letters or digits (`a1c`); the book comment is the full path | `p2`, `p8` (`m4`) | long name as Origin; the short name follows the project's naming (`Book1`, ...) and the path is kept in `workbook.source`, not in a comment |
@@ -70,7 +70,7 @@ files through Excel's COM component (`impExcel.OXF` of the installation).
 | Header rows | none by default: the first rows are data and the labels stay empty (2.1) | `p3`, `p4`, `p6`, `p7`, `p8` | detected, as in the text import (section 5) |
 
 `crates/io/tests/fixtures/excel/origin-kinds.xlsx` holds the cells of `b1`; the test
-`booleans_errors_dates_and_times_give_the_numbers_origin_gives` compares Sheaf's numbers with
+`booleans_errors_dates_and_times_give_the_numbers_origin_gives` compares Argos's numbers with
 Origin's.
 
 ### 2.1 Header rows
@@ -92,14 +92,14 @@ long name, units and comments stay empty (`p3`, `v1`). With the settings:
   `col(n)[D1]$`): each pair is a from-to range of sub-header rows. `para1:=2 para2:=3` gives the built-in Parameters
   rows P1 and P2 from rows 2 and 3; `udp1:=4 udp2:=6` gives three user parameter rows named `UserParam1`,
   `UserParam2`, `UserParam3` from rows 4 to 6; a "to" of 0, or equal to the "from", gives the one row. The first
-  column takes a value like the others. Sheaf's `param_lines` gives named user parameter rows (named by the row's
+  column takes a value like the others. Argos's `param_lines` gives named user parameter rows (named by the row's
   first cell, or `Param1` ... with `param_name_from_first_cell` off, where Origin says `UserParam1`); Origin's
-  separate Parameters rows have no Sheaf counterpart [S].
+  separate Parameters rows have no Argos counterpart [S].
 
-Sheaf's header options are the text import's absolute Excel row numbers (`header_lines`,
+Argos's header options are the text import's absolute Excel row numbers (`header_lines`,
 `long_name_line`, `units_line`, `comments_line`, `short_name_line`): Origin's `mainheader` *m* with
-`lname` *k* is Sheaf's long-name line *m* + *k*, and *m* + `subheader` header rows are
-`header_lines`. Sheaf detects the header rows unless told (Origin reads none); several comment rows
+`lname` *k* is Argos's long-name line *m* + *k*, and *m* + `subheader` header rows are
+`header_lines`. Argos detects the header rows unless told (Origin reads none); several comment rows
 are not joined [S].
 
 ### 2.2 Export, not measurable from LabTalk
@@ -108,14 +108,14 @@ Origin 2016's worksheet export to Excel is not an X-Function of the installation
 image export (its menu text says so), and the only Excel-related `.OXF` is `impExcel`. `save -i`
 wrote an Origin window file (`o_i.xlsx.ogw`), and the variants `save -x`, `-xb`, `-xs`, `-e` and
 `-w` stopped the run on a dialog (`p5`), so the export's sheet names, header rows and missing values
-are not measured [?]. Sheaf writes the label rows of the text export (section 9).
+are not measured [?]. Argos writes the label rows of the text export (section 9).
 
-## 3. Sheaf's choices
+## 3. Argos's choices
 
-Each row says whether it copies a measurement of section 2 **[F]** or is Sheaf's own choice **[S]**.
+Each row says whether it copies a measurement of section 2 **[F]** or is Argos's own choice **[S]**.
 The section number says where the detail is.
 
-| Topic | Sheaf's choice | Section |
+| Topic | Argos's choice | Section |
 |---|---|---|
 | Header rows | [S] The text import's detection and defaults, run on the sheet's rows (padded to equal width, as the lines of a CSV file saved by Excel are); Origin reads no header rows unless told (2.1). Excel row numbers are the line numbers. | 5 |
 | Which sheets | [F] Every worksheet, hidden ones too, in file order (`--skip-hidden-sheets` or unticking leaves hidden ones out). Chart sheets and sheets without cells are skipped with a warning. [S] A typed whole number is a sheet name if a sheet has that name, otherwise a position. | 6 |
@@ -138,10 +138,10 @@ The section number says where the detail is.
 
 What a cell holds in the file decides its type; the column type follows from its cells.
 
-| Cell in the file | Sheaf cell | Notes |
+| Cell in the file | Argos cell | Notes |
 |---|---|---|
 | Number (floating point) | Number, bit for bit | Every digit survives (`0.1 + 0.2`, `5e-324`, `1.8e308`). |
-| Integer (an `.xls` RK number, or an `.xlsx` cell with an integer text) | Number | Exact up to 2^53; above that a warning says the last digits are lost (Sheaf numbers are 64-bit floats). |
+| Integer (an `.xls` RK number, or an `.xlsx` cell with an integer text) | Number | Exact up to 2^53; above that a warning says the last digits are lost (Argos numbers are 64-bit floats). |
 | Boolean | Number 1 or 0 | As Origin [F]. A column of booleans is a numeric column. |
 | Text | Text | Blanks at both ends are trimmed (as the text import trims fields); a text of only blanks is an empty cell. |
 | Empty cell | Missing value | A numeric cell is NaN; a text cell is an empty string. |
@@ -159,7 +159,7 @@ numbers). **Dates among text** (a date column with an `n.d.` cell) make a Text &
 the date display: the dates keep their numbers and the text cells stay text, as Origin keeps them
 (probe `p11`) [F]. **Dates among plain numbers are imported as text** (the dates as `yyyy-mm-dd` or
 `yyyy-mm-dd HH:mm:ss`), with a warning [S]: Origin keeps both as numbers with a display format per
-cell, which a Sheaf column does not have. Designations follow the text import:
+cell, which an Argos column does not have. Designations follow the text import:
 the first column is X (`first_column_x`), numeric columns are Y, text columns Label.
 
 A column that has a name in a label row but no value in any data row (formulas without a stored
@@ -168,7 +168,7 @@ columns.
 
 **Formulas kept as column formulas (T417, Origin 2026's formula-preserving import) [S].** A column whose
 data rows that hold a value all hold a formula, and whose formulas are one formula written for their own
-row (`B2 =A2*2`, `B3 =A3*2`, ...), keeps it as its Set Column Values formula in Sheaf's language
+row (`B2 =A2*2`, `B3 =A3*2`, ...), keeps it as its Set Column Values formula in Argos's language
 (`col(A)*2`, the short names of the imported columns) with Recalculate Auto; its values stay as Excel
 stored them (missing where none was stored) until an input changes. What can be read: numbers,
 `+ - * / ^`, parentheses, same-row references to imported columns (`A2`, `$A2`) and SQRT, EXP, LN,
@@ -177,7 +177,7 @@ LOG10, ABS, SIN, COS, TAN, ASIN, ACOS, ATAN, SINH, COSH, TANH, ROUND and PI(); a
 
 **Other formulas kept as cell formulas (T464) [S].** In a column whose formulas are not one same-row formula
 (another row, a `$` row, a range such as a running `SUM($A$2:A2)`, formulas that differ by row, a typed
-value among them), each cell's formula that Sheaf can read becomes that cell's cell formula
+value among them), each cell's formula that Argos can read becomes that cell's cell formula
 (workbook-model.md 13u): references name the imported columns (their short names, which must be capital
 letters) and the data rows counted from 1 below the name rows (`$A$2` in a sheet with one name row is
 `$A$1`); `$` markers are kept; a range must stay in one column; the functions above plus SUM (the total),
@@ -187,7 +187,7 @@ MEDIAN, STDEV and STDEV.S (`sd`), STDEVP and STDEV.P (`stddevp`), VAR and VAR.S 
 until the next edit recalculates the cell formulas. A formula that cannot be read (a cell in a name row or outside
 the imported columns, another sheet, text, other functions such as COUNT, VLOOKUP, AND) keeps only its stored value, with a warning that names the column and its
 first such formula (`column D: some of its Excel formulas (the first is D2: =A2*$G$1) cannot be read as
-Sheaf formulas; those cells keep only their stored values`). `sheaf_io::excel::formulas`.
+Argos formulas; those cells keep only their stored values`). `argos_io::excel::formulas`.
 
 ## 5. Header rows and layout
 
@@ -212,7 +212,7 @@ parameter rows. These are the same functions the text import uses; its tests run
   A one-column sheet has no title row.
 - **Leading empty rows and columns.** Columns left of the first used cell are kept as empty columns,
   as Origin keeps them [F], so data in `C4:D9` stay columns `C` and `D` behind empty `A` and `B`, and
-  Sheaf's column letters are Excel's. Column selection (`columns`) counts from column A, and the
+  Argos's column letters are Excel's. Column selection (`columns`) counts from column A, and the
   sheet's report gives `first_column` (the first imported column, 1 unless a selection starts later).
   Rows above the first used row are not imported (their numbers still count) [S]: Origin keeps them,
   but it also reads no header rows by default. Since the grid is counted from column A, a sheet whose
@@ -233,9 +233,9 @@ parameter rows. These are the same functions the text import uses; its tests run
 
 ## 6. Sheets and books
 
-- One Sheaf book per Excel file, one sheet per imported Excel sheet, in the order of `sheets` (or of
+- One Argos book per Excel file, one sheet per imported Excel sheet, in the order of `sheets` (or of
   the file). Book long name: the file name with its extension, as Origin [F]. Sheet names are the Excel names (at most
-  31 characters, the same limit as Sheaf's). `workbook.source` records the path and the importer
+  31 characters, the same limit as Argos's). `workbook.source` records the path and the importer
   `excel`.
 - **Selection.** `ExcelOptions::sheets` lists sheets by name (case-insensitive) or 1-based position
   among all sheets (`SheetRef::parse_list("1,Results")`). A whole number typed by a person
@@ -258,24 +258,24 @@ parameter rows. These are the same functions the text import uses; its tests run
 - **Text named like a workbook** [S]. Instruments and web pages save tab separated or HTML text as
   `.xls`. `import_file` (and so the command line, folders and the app) sends a file to the Excel reader
   only when its name is `.xls`, `.xlsx` or `.xlsm` and its first bytes are a zip (`PK`) or a compound
-  file (`D0 CF 11 E0`); `sheaf_io::is_excel_workbook` is that test and `is_excel_file` the name test
+  file (`D0 CF 11 E0`); `argos_io::is_excel_workbook` is that test and `is_excel_file` the name test
   alone. Any other such file takes the text path and gets a warning that it was named like a workbook.
   A file that starts like a zip or compound file but is damaged stays an Excel error.
 
 ## 7. Dates, times and durations
 
 Excel stores a date as a number of days since an epoch, with the time of day as the fraction. Origin
-and Sheaf store days since a different epoch ([`workbook-model.md`](workbook-model.md)); the importer
+and Argos store days since a different epoch ([`workbook-model.md`](workbook-model.md)); the importer
 converts through calendar fields, not through offsets, so both systems and the leap-year bug come out
 right.
 
-| Cell | Sheaf column | Value |
+| Cell | Argos column | Value |
 |---|---|---|
-| Whole-day date | `Date(pattern)` | Sheaf date number at midnight |
-| Date with time | `DateTime(date pattern, time pattern)` | Sheaf date number plus the fraction of the day |
+| Whole-day date | `Date(pattern)` | Argos date number at midnight |
+| Date with time | `DateTime(date pattern, time pattern)` | Argos date number plus the fraction of the day |
 | Time of day (value below 1) | `Time(pattern)` | The fraction of a day |
 | Duration (`[h]:mm:ss`, value over 1 allowed) | `Time(pattern)` | The count of days (`1.5` is 36:00:00) |
-| Negative number with a date or time format | `Time(pattern)` | The negative count of days (Excel shows no date for it; Sheaf keeps the value) |
+| Negative number with a date or time format | `Time(pattern)` | The negative count of days (Excel shows no date for it; Argos keeps the value) |
 
 - **One kind per column** [S]. A cell's value alone cannot say whether 0.25 is 06:00 or the first
   quarter of day 0, so the column decides, from the number format of its first date cell. A format
@@ -288,17 +288,17 @@ right.
   otherwise a time column. A length of time among dates, or a date among times, still makes a
   text column with a warning.
 - **1900 and 1904 systems.** The file's date-system flag (`date1904`, or the BIFF record in `.xls`)
-  is applied by the reader. The same moment in either system gives the same Sheaf number.
+  is applied by the reader. The same moment in either system gives the same Argos number.
 - **The 1900 leap-year bug.** Excel counts 1900 as a leap year, so day 60 is a 1900-02-29 that never
   existed.
-  Sheaf follows Excel's display: day 1 is 1900-01-01, day 59 is 1900-02-28, day 61 is 1900-03-01. Day
+  Argos follows Excel's display: day 1 is 1900-01-01, day 59 is 1900-02-28, day 61 is 1900-03-01. Day
   60 has no date; it is read as 1900-02-28 with a warning [S]. Origin does not follow it: it adds a
   fixed offset to the serial, so its dates before 1900-03-01 are one day early (1900-01-01 is
-  12/31/1899, section 2) [F]; from 1900-03-01 on Sheaf's and Origin's numbers are the same. On export, dates from 1900-01-01 on are
+  12/31/1899, section 2) [F]; from 1900-03-01 on Argos's and Origin's numbers are the same. On export, dates from 1900-01-01 on are
   written with the same rule; earlier dates cannot be Excel dates and are written as plain numbers with
   a warning.
 - **Precision.** Date cells are cut to the millisecond, which is all Excel shows.
-- **Patterns.** In `.xlsx` the cell's number format code picks the Sheaf patterns (`yyyy-mm-dd` is ISO,
+- **Patterns.** In `.xlsx` the cell's number format code picks the Argos patterns (`yyyy-mm-dd` is ISO,
   `m/d/yyyy` is M/d/yyyy, `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `d-mmm-yy`, `dddd, mmmm d, yyyy`,
   `ddd`, `yymmdd`, `h:mm:ss`, `hh:mm`, `h:mm AM/PM`, `[h]:mm:ss`, `h:mm:ss.00` and so on; table in
   `excel/dates.rs::patterns_from_code`), taken from the first date cell of the column. In `.xls`, and
@@ -335,9 +335,9 @@ file, never with a crash or an out-of-memory abort:
 
 ## 9. Export (`write_xlsx`)
 
-All of this is Sheaf's choice [S]; Origin's Excel export is [?].
+All of this is Argos's choice [S]; Origin's Excel export is [?].
 
-- **Sheets.** One Excel sheet per Sheaf sheet, in order. Names follow Excel's rules: at most 31
+- **Sheets.** One Excel sheet per Argos sheet, in order. Names follow Excel's rules: at most 31
   characters counted as UTF-16 units (so at most 15 emoji; a character is never cut in two), none of
   `[ ] : * ? / \`, no apostrophe at either end, not `History`, not empty, and unique ignoring case
   with Unicode's case rules (`run`, `RUN_2`, `Ärger`, `ÄRGER_2`). A changed name is reported in the
@@ -386,9 +386,9 @@ Excel's result), hidden and chart-only sheets (8), several sheets and the book's
    did not restrict the import).
 3. **Display of Excel's number formats.** Origin showed every date as `MM/dd/yyyy HH:mm:ss` whatever
    the cell's format code (`yyyy-mm-dd`, `dd/mm/yyyy`); whether `cellfmts` or the dialog change that is
-   not known. Sheaf takes the pattern from the code (section 7).
+   not known. Argos takes the pattern from the code (section 7).
 4. **Partial import.** `impExcel` of Origin 2016 has no row or column range variables; the dialog's
-   partial import, if any, is not measured. Sheaf's rows and columns follow the text import (section 5).
+   partial import, if any, is not measured. Argos's rows and columns follow the text import (section 5).
 5. **User parameter rows**: measured (2.1, T715).
 6. **Export** (2.2): needs the GUI (File > Export > Excel in a recent Origin, or Excel itself); the
    sheet names, label rows, missing values and Date columns Origin writes are unknown.
@@ -402,15 +402,15 @@ counts them, as specified (section 4). The files hold no dates, booleans or hidd
 
 ## 11. Command line and MCP
 
-Both go through `sheaf_ops` (`ReadSettings`, `import_files`, `tabular::write_xlsx`), so they behave
+Both go through `argos_ops` (`ReadSettings`, `import_files`, `tabular::write_xlsx`), so they behave
 the same. An Excel file is recognised by its extension (`.xls`, `.xlsx`, `.xlsm`, any letter case) and
 its first bytes (a zip or compound file; text named `.xls` is read as text) in
 `import`, `info`, `plot`, `fit`, `analyze` and `export`; a folder gives its Excel files with its text
 files, and `~$` lock files are skipped.
 
-- `sheaf import book.xlsx --into out.sheaf`: one Sheaf workbook per Excel file, one sheet per Excel
+- `argos import book.xlsx --into out.argos`: one Argos workbook per Excel file, one sheet per Excel
   sheet. `--mode sheets` puts every sheet of every file into one workbook; `--mode columns` and
-  `--mode rows` use the first Excel sheet of each file and warn (the behaviour of `sheaf_io::batch`).
+  `--mode rows` use the first Excel sheet of each file and warn (the behaviour of `argos_io::batch`).
 - `--sheets LIST`: sheet names or 1-based positions counted over all sheets, comma-separated, read in
   the order given (`--sheets "Results,3"`). A number is the sheet of that name if there is one
   (`--sheets 2023` for a sheet called 2023) and the sheet at that position otherwise; a sheet name that
@@ -426,7 +426,7 @@ files, and `~$` lock files are skipped.
   `--fixed-width`, `--decimal-comma`, `--thousands`, `--keep-leading-zeros`, `--day-first`, `--blocks-as-sheets`, `--sparklines`,
   `--no-rename-sheet`) do not apply to a cell grid and are ignored. `--format ascii` forces the text
   reader on an Excel file.
-- `sheaf export project.sheaf -o out.xlsx` and `sheaf export-data project.sheaf -o out.xlsx` write a
+- `argos export project.argos -o out.xlsx` and `argos export-data project.argos -o out.xlsx` write a
   workbook: `--book`, `--sheet` pick it (default: the first book, its active sheet),
   `--all-sheets` writes every sheet of the book (not with `--sheet`), `--no-long-names`,
   `--no-units`, `--no-comments` leave a label row out and `--short-names` adds a first row of short
@@ -445,12 +445,12 @@ in `crates/mcp/tests/hardening.rs`.
 
 ## 11b. Desktop application
 
-The window layout, the sheet list and the notes below are Sheaf's own [S]; Origin's Excel import window
+The window layout, the sheet list and the notes below are Argos's own [S]; Origin's Excel import window
 has not been seen (section 10).
 
 - **Menus.** File > Import > "Excel (XLS, XLSX, XLSM)..." and File > Export > "Worksheet as Excel..." are
   on. File > Open Excel... (Ctrl+E) and File > New > Excel stay grey (they need Excel itself).
-- **Routing.** An Excel file (by extension and first bytes: `sheaf_io::is_excel_workbook`, so a tab
+- **Routing.** An Excel file (by extension and first bytes: `argos_io::is_excel_workbook`, so a tab
   separated text named `.xls` goes to the ASCII window) dropped on the window, chosen in
   any Import item's file chooser, or given on the command line goes to Excel, never to the ASCII window.
   Dropped or chosen files open the Excel import window; files given on the command line import at once
@@ -500,7 +500,7 @@ has not been seen (section 10).
   file) and re-import.
 - **Dialog theme (T46).** The window gets the Dialog Theme row of the text window: `<default>`, `<last used>`
   and saved names, with Save, Save As... and Delete. Origin's Excel window has not been seen, so the row is
-  **[S]** (Sheaf's choice, not measured), as in `import-ascii.md` section 17. The theme holds the whole of
+  **[S]** (Argos's choice, not measured), as in `import-ascii.md` section 17. The theme holds the whole of
   `ExcelOptions` except `sheets` (the ticked sheets belong to the files, not to a theme), the import mode, the
   partial-import tick and the graph tick, in the `excel` store (`import-themes/excel.json`). OK records
   `<last used>`; Cancel does not.
@@ -560,8 +560,8 @@ Tests: `crates/app/src/app/ui_tests/excel.rs`.
 - entry points: `import_file_reads_an_excel_file_by_its_extension_unless_a_kind_is_forced`,
   `excel_files_go_through_the_batch_modes_like_text_files`,
   `a_folder_import_lists_excel_files_but_not_excels_lock_files`
-- format codes and serial numbers: `excel_number_formats_map_to_sheaf_patterns`,
-  `every_sheaf_date_and_time_pattern_has_an_excel_code_that_maps_back_where_excel_can_show_it`,
+- format codes and serial numbers: `excel_number_formats_map_to_argos_patterns`,
+  `every_argos_date_and_time_pattern_has_an_excel_code_that_maps_back_where_excel_can_show_it`,
   `serial_numbers_follow_the_1900_system_and_come_back`
 
 The text import's own tests (`crates/io/src/ascii/` tests and `crates/io/tests/`) run unchanged and

@@ -11,7 +11,7 @@ use super::super::graph::{
 use super::super::strings::encode_cp1252;
 use super::graph_tables::*;
 use super::layout::{fill, framed, put, put_name};
-use sheaf_core::graph::PageGrid;
+use argos_core::graph::PageGrid;
 
 /// The page and frame units of a graph: 1/600 inch.
 pub(super) const UNITS_PER_INCH: f64 = 600.0;
@@ -54,7 +54,7 @@ pub(super) struct WindowSpec<'a> {
     pub time: f64,
     /// A counter that Origin gives every window (3 for the first graph of a small project).
     pub serial: u8,
-    pub place: Option<sheaf_core::project::WindowPlace>,
+    pub place: Option<argos_core::project::WindowPlace>,
 }
 
 const WINDOW_LABEL_AT: usize = 0xC3;

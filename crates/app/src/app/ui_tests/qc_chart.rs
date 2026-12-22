@@ -1,8 +1,8 @@
 //! Plot > Statistics > QC (X bar R) Chart (T111, graphing spec "QC (X bar R) chart").
 
 use super::*;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::template::Template;
+use argos_core::graph::PlotKind;
+use argos_core::template::Template;
 
 #[test]
 fn the_qc_chart_asks_for_the_subgroup_size_then_makes_the_workbook_and_graph() {

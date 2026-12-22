@@ -1,13 +1,13 @@
 //! Analysis > Fitting > Simulate Surface: the window that makes XYZ data of a surface fit function on a grid. The
-//! numbers and the new sheet come from `sheaf_core::analysis::Tool::SimulateSurface`; this file is the controls and
+//! numbers and the new sheet come from `argos_core::analysis::Tool::SimulateSurface`; this file is the controls and
 //! the one undo step. The controls and their defaults are Origin's (`docs/spec/fitting.md`, section 16.1: the 22
 //! functions with their own parameter values and ranges, 20 by 20 points, Noise Level (%)); Recalculate and the
-//! preview pane are not built, and the output goes to a new workbook or a new sheet (Sheaf's choice, 16.3).
+//! preview pane are not built, and the output goes to a new workbook or a new sheet (Argos's choice, 16.3).
 
+use argos_core::analysis::{Request, RowRange, SimulateSurfaceSpec, Tool};
+use argos_core::{ColumnData, Designation, Document, Project, WindowId};
+use argos_fit::simsurface as sim;
 use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{Request, RowRange, SimulateSurfaceSpec, Tool};
-use sheaf_core::{ColumnData, Designation, Document, Project, WindowId};
-use sheaf_fit::simsurface as sim;
 
 /// What the window did in this frame.
 pub enum Outcome {
@@ -213,7 +213,7 @@ impl SimulateSurfaceDialog {
                 self.choose_function(name);
             }
         });
-        let formula = sim::sample(&self.function).and_then(|s| sheaf_fit::surface::formula(s.library_name));
+        let formula = sim::sample(&self.function).and_then(|s| argos_fit::surface::formula(s.library_name));
         ui.add(egui::Label::new(egui::RichText::new(format!("z = {}", formula.unwrap_or(""))).monospace()).wrap());
     }
 
@@ -260,7 +260,7 @@ impl SimulateSurfaceDialog {
             ui.add(DragValue::new(&mut self.noise).speed(0.5).range(0.0..=f64::MAX)).labelled_by(label.id);
             ui.end_row();
         });
-        ui.weak("Noise is added to Z as a percentage of its mean; Sheaf's generator, not Origin's sequence.");
+        ui.weak("Noise is added to Z as a percentage of its mean; Argos's generator, not Origin's sequence.");
     }
 
     fn output_ui(&mut self, ui: &mut egui::Ui) {

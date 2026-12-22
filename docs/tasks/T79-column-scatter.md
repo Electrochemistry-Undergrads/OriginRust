@@ -17,5 +17,5 @@ the legend lists B and C.
 
 A new `PlotKind::ColumnScatter` placed like `PlotKind::Box`/`Violin` (crates/core/src/graph.rs; drawing
 and X axis labels in crates/plot where box/violin positions and labels are made), a deterministic jitter
-(e.g. `compplot::jittered`'s golden-ratio sequence, a Sheaf choice: Origin's jitter rule was not measured),
+(e.g. `compplot::jittered`'s golden-ratio sequence, an Argos choice: Origin's jitter rule was not measured),
 template `column-scatter`, menu item, CLI name, `.opj` writer warning or mapping, tests, graphing spec.

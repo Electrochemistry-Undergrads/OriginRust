@@ -1,18 +1,18 @@
-//! `sheaf plot -t violin` (T37): one kernel density silhouette per Y column.
+//! `argos plot -t violin` (T37): one kernel density silhouette per Y column.
 
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-violin-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-violin-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -40,8 +40,8 @@ fn every_violin_template_draws_one_silhouette_per_y_column() {
     ] {
         let dir = scratch(template);
         let csv = csv(&dir);
-        let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-        let (ok, e) = sheaf(&[
+        let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+        let (ok, e) = argos(&[
             "plot",
             csv.to_str().unwrap(),
             "-t",
@@ -64,7 +64,7 @@ fn every_violin_template_draws_one_silhouette_per_y_column() {
             .count();
         // Each silhouette is a fill and an outline.
         assert_eq!(silhouettes, 2 * 3, "{template}: a fill and an outline for each of three columns");
-        let project = sheaf_io::project_file::load(&saved).unwrap();
+        let project = argos_io::project_file::load(&saved).unwrap();
         let layer = &project.graphs().next().unwrap().layers[0];
         assert_eq!(layer.plots.len(), 3, "{template}");
         assert!(layer.plots.iter().all(|p| p.kind == kind), "{template}");
@@ -77,11 +77,11 @@ fn the_png_export_works_and_a_right_y_axis_is_refused() {
     let dir = scratch("png");
     let csv = csv(&dir);
     let png = dir.join("o.png");
-    let (ok, e) = sheaf(&["plot", csv.to_str().unwrap(), "-t", "violin", "-o", png.to_str().unwrap()]);
+    let (ok, e) = argos(&["plot", csv.to_str().unwrap(), "-t", "violin", "-o", png.to_str().unwrap()]);
     assert!(ok, "{e}");
     assert!(std::fs::metadata(&png).unwrap().len() > 1000);
     let svg = dir.join("o.svg");
-    let (ok, e) = sheaf(&[
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",

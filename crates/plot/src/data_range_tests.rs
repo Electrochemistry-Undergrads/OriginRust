@@ -3,9 +3,9 @@
 //! row 4 with its X axis from 1.5 to 4.5: only rows 2 to 4.
 
 use super::*;
-use sheaf_core::data_range::RangeEnd;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::data_range::RangeEnd;
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 fn axes(p: &Project, g: WindowId) -> ((f64, f64), (f64, f64)) {
     let graph = p.graph(g).unwrap();

@@ -1,6 +1,6 @@
 use super::*;
 
-fn counts(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn counts(h: &mut Harness<'static, ArgosApp>, text: &str) {
     h.get_by_label("Number of Plots in Each Layer").focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -8,7 +8,7 @@ fn counts(h: &mut Harness<'static, SheafApp>, text: &str) {
     settle(h);
 }
 
-fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn number(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     let at = h.get_by_label(name).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -17,7 +17,7 @@ fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn all_columns(h: &mut Harness<'static, SheafApp>) {
+fn all_columns(h: &mut Harness<'static, ArgosApp>) {
     show_window(h, "Book1 - sample.csv");
     ctrl(h, egui::Key::A);
 }

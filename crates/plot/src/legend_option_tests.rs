@@ -1,7 +1,7 @@
 //! `%(n, @option)` in a legend, as Origin 2016 substitutes it on a graph (T339).
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 #[test]
 fn legend_options_give_what_origin_2016_gives() {

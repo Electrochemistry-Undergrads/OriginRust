@@ -2,33 +2,33 @@
 //! file now and then; after a crash the next start finds what was left behind and offers it.
 //!
 //! The recovery files live in a folder of their own (never beside the user's project) and are always
-//! in Sheaf's native `.sheaf` format, because that format stores everything. Per running instance
+//! in Argos's native `.argos` format, because that format stores everything. Per running instance
 //! there are three files, all named by the instance's session id `<pid>-<unix seconds>-<n>`:
 //!
 //! - `<id>.lock` is held with an operating system file lock for as long as the instance runs. The
 //!   system drops the lock when the process ends, however it ends, so a lock that is not held
 //!   means that the instance is gone. (A process id alone cannot tell: ids are reused.)
-//! - `<id>.sheaf` is the project as it was at the last autosave.
+//! - `<id>.argos` is the project as it was at the last autosave.
 //! - `<id>.json` says where the project came from and when it was written.
 //!
 //! The rules are in `docs/spec/autosave.md`.
 
 use crate::error::IoError;
 use crate::{project_file, save};
+use argos_core::Project;
 use serde::{Deserialize, Serialize};
-use sheaf_core::Project;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Recovery files older than this are dropped at start-up (Sheaf's choice).
+/// Recovery files older than this are dropped at start-up (Argos's choice).
 pub const MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// The shortest autosave interval a setting can have, in minutes.
 pub const MIN_MINUTES: u32 = 1;
 /// The longest autosave interval a setting can have, in minutes.
 pub const MAX_MINUTES: u32 = 120;
-/// The autosave interval when nothing is set, in minutes (Sheaf's choice).
+/// The autosave interval when nothing is set, in minutes (Argos's choice).
 pub const DEFAULT_MINUTES: u32 = 10;
 
 /// Which family of operating systems decides where the folders are.
@@ -61,18 +61,18 @@ fn xdg_path(get: &dyn Fn(&str) -> Option<std::ffi::OsString>, name: &str) -> Opt
     env_path(get, name).filter(|p| p.is_absolute())
 }
 
-/// The `Sheaf` folder of `platform` for data (the recovery files) or, with `config`, for settings.
+/// The `Argos` folder of `platform` for data (the recovery files) or, with `config`, for settings.
 fn base_dir(platform: Platform, get: &dyn Fn(&str) -> Option<std::ffi::OsString>, config: bool) -> Option<PathBuf> {
     match platform {
         Platform::Windows => {
             let root = env_path(get, if config { "APPDATA" } else { "LOCALAPPDATA" })?;
-            Some(root.join("Sheaf"))
+            Some(root.join("Argos"))
         }
-        Platform::Mac => Some(env_path(get, "HOME")?.join("Library").join("Application Support").join("Sheaf")),
+        Platform::Mac => Some(env_path(get, "HOME")?.join("Library").join("Application Support").join("Argos")),
         Platform::Other => {
             let (var, rest) = if config { ("XDG_CONFIG_HOME", ".config") } else { ("XDG_DATA_HOME", ".local/share") };
             let root = xdg_path(get, var).or_else(|| env_path(get, "HOME").map(|h| h.join(rest)))?;
-            Some(root.join("sheaf"))
+            Some(root.join("argos"))
         }
     }
 }
@@ -87,16 +87,16 @@ fn settings_path_for(platform: Platform, get: &dyn Fn(&str) -> Option<std::ffi::
 }
 
 /// The folder the recovery files go to on this computer, from environment variables only: on
-/// Windows `%LOCALAPPDATA%\Sheaf\Recovery`, on macOS `$HOME/Library/Application Support/Sheaf/Recovery`,
-/// elsewhere `$XDG_DATA_HOME/sheaf/recovery` or `$HOME/.local/share/sheaf/recovery`. `None` when the
+/// Windows `%LOCALAPPDATA%\Argos\Recovery`, on macOS `$HOME/Library/Application Support/Argos/Recovery`,
+/// elsewhere `$XDG_DATA_HOME/argos/recovery` or `$HOME/.local/share/argos/recovery`. `None` when the
 /// variables are missing; the app then runs without recovery.
 pub fn default_dir() -> Option<PathBuf> {
     recovery_dir_for(Platform::current(), &|n| std::env::var_os(n))
 }
 
-/// Where the autosave settings are kept: on Windows `%APPDATA%\Sheaf\autosave.json`, on macOS
-/// `$HOME/Library/Application Support/Sheaf/autosave.json`, elsewhere `$XDG_CONFIG_HOME/sheaf/autosave.json`
-/// or `$HOME/.config/sheaf/autosave.json`.
+/// Where the autosave settings are kept: on Windows `%APPDATA%\Argos\autosave.json`, on macOS
+/// `$HOME/Library/Application Support/Argos/autosave.json`, elsewhere `$XDG_CONFIG_HOME/argos/autosave.json`
+/// or `$HOME/.config/argos/autosave.json`.
 pub fn default_settings_path() -> Option<PathBuf> {
     settings_path_for(Platform::current(), &|n| std::env::var_os(n))
 }
@@ -108,13 +108,13 @@ fn run_dir_candidates_for(platform: Platform, get: &dyn Fn(&str) -> Option<std::
             out.push(p);
         }
     };
-    if let Some(dir) = env_path(get, "SHEAF_MCP_RUN_DIR").filter(|p| p.is_absolute()) {
+    if let Some(dir) = env_path(get, "ARGOS_MCP_RUN_DIR").filter(|p| p.is_absolute()) {
         push(dir);
     }
     if platform == Platform::Other
         && let Some(dir) = xdg_path(get, "XDG_RUNTIME_DIR")
     {
-        push(dir.join("sheaf"));
+        push(dir.join("argos"));
     }
     if let Some(base) = base_dir(platform, get, false) {
         push(base.join("run"));
@@ -122,9 +122,9 @@ fn run_dir_candidates_for(platform: Platform, get: &dyn Fn(&str) -> Option<std::
     out
 }
 
-/// The folders where the desktop app's link endpoint may be, best first: `SHEAF_MCP_RUN_DIR` when it is
-/// set to an absolute path (tests and unusual systems); on Linux `$XDG_RUNTIME_DIR/sheaf`; then a `run`
-/// folder next to the recovery folder (`Sheaf/run` on Windows and macOS, `sheaf/run` elsewhere). The app
+/// The folders where the desktop app's link endpoint may be, best first: `ARGOS_MCP_RUN_DIR` when it is
+/// set to an absolute path (tests and unusual systems); on Linux `$XDG_RUNTIME_DIR/argos`; then a `run`
+/// folder next to the recovery folder (`Argos/run` on Windows and macOS, `argos/run` elsewhere). The app
 /// listens in the first one it may use; a client looks in every one. There is no folder in `/tmp`.
 pub fn run_dir_candidates() -> Vec<PathBuf> {
     run_dir_candidates_for(Platform::current(), &|n| std::env::var_os(n))
@@ -186,8 +186,8 @@ pub struct Sidecar {
     pub original: Option<String>,
     /// When the recovery file was written, in seconds since 1970.
     pub saved_at: u64,
-    /// The Sheaf version that wrote it.
-    pub sheaf_version: String,
+    /// The Argos version that wrote it.
+    pub argos_version: String,
     /// The process id of the instance that wrote it (for the user's information only).
     pub pid: u32,
 }
@@ -303,9 +303,9 @@ impl Session {
         &self.dir
     }
 
-    /// Where this session's project copy goes: `<dir>/<id>.sheaf`.
+    /// Where this session's project copy goes: `<dir>/<id>.argos`.
     pub fn project_path(&self) -> PathBuf {
-        self.dir.join(format!("{}.sheaf", self.id))
+        self.dir.join(format!("{}.argos", self.id))
     }
 
     fn sidecar_path(&self) -> PathBuf {
@@ -316,7 +316,7 @@ impl Session {
         self.dir.join(format!("{}.lock", self.id))
     }
 
-    /// Writes `project` as `<id>.sheaf` (atomically, in the native format) and then the sidecar that
+    /// Writes `project` as `<id>.argos` (atomically, in the native format) and then the sidecar that
     /// names `original`, the file the user's project belongs to. Returns the project file's path.
     pub fn save(&self, project: &Project, original: Option<&Path>) -> Result<PathBuf, IoError> {
         let path = self.project_path();
@@ -324,7 +324,7 @@ impl Session {
         let sidecar = Sidecar {
             original: original.map(|p| p.to_string_lossy().into_owned()),
             saved_at: unix_seconds(SystemTime::now()),
-            sheaf_version: env!("CARGO_PKG_VERSION").to_string(),
+            argos_version: env!("CARGO_PKG_VERSION").to_string(),
             pid: std::process::id(),
         };
         let sidecar_path = self.sidecar_path();
@@ -359,7 +359,7 @@ impl Session {
 pub struct Recovery {
     /// The session id, which is also the stem of the file names.
     pub id: String,
-    /// The `<id>.sheaf` file.
+    /// The `<id>.argos` file.
     pub project: PathBuf,
     /// What `<id>.json` says; `None` when it is missing or unreadable.
     pub sidecar: Option<Sidecar>,
@@ -374,7 +374,7 @@ impl Recovery {
 }
 
 /// A session id is exactly what [`Session::start`] makes: `<pid>-<unix seconds>-<n>`, three runs of
-/// digits. Anything else in the folder (a user's own `thesis.sheaf`, a `config.json`) is not ours
+/// digits. Anything else in the folder (a user's own `thesis.argos`, a `config.json`) is not ours
 /// and is never listed, offered or deleted.
 fn valid_id(id: &str) -> bool {
     let mut parts = id.split('-');
@@ -382,13 +382,13 @@ fn valid_id(id: &str) -> bool {
     digits(parts.next()) && digits(parts.next()) && digits(parts.next()) && parts.next().is_none()
 }
 
-/// True for the temporary file of an atomic write of a recovery file: `.<id>.sheaf.<pid>.tmp` or
+/// True for the temporary file of an atomic write of a recovery file: `.<id>.argos.<pid>.tmp` or
 /// `.<id>.json.<pid>.tmp`.
 fn is_recovery_temporary(name: &str) -> bool {
     let Some(rest) = name.strip_prefix('.').and_then(|n| n.strip_suffix(".tmp")) else { return false };
     let Some((rest, pid)) = rest.rsplit_once('.') else { return false };
     let Some((id, ext)) = rest.rsplit_once('.') else { return false };
-    !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) && matches!(ext, "sheaf" | "json") && valid_id(id)
+    !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) && matches!(ext, "argos" | "json") && valid_id(id)
 }
 
 fn read_sidecar(path: &Path) -> Option<Sidecar> {
@@ -407,7 +407,7 @@ pub fn list_orphans(dir: &Path) -> Vec<Recovery> {
     for entry in entries.flatten() {
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
-        let Some(id) = name.strip_suffix(".sheaf").filter(|id| valid_id(id)) else { continue };
+        let Some(id) = name.strip_suffix(".argos").filter(|id| valid_id(id)) else { continue };
         let Ok(meta) = std::fs::symlink_metadata(&path) else { continue };
         if !meta.is_file() {
             continue;
@@ -430,7 +430,7 @@ pub fn discard(recovery: &Recovery) -> Result<(), IoError> {
     let lock_path = recovery.sibling("lock");
     let held = match lock_probe(&lock_path) {
         Probe::Held => {
-            let e = std::io::Error::new(std::io::ErrorKind::WouldBlock, "a running Sheaf is using this recovery");
+            let e = std::io::Error::new(std::io::ErrorKind::WouldBlock, "a running Argos is using this recovery");
             return Err(IoError::io(&lock_path, e));
         }
         Probe::Free(f) => Some(f),
@@ -465,7 +465,7 @@ pub fn prune(dir: &Path, max_age: Duration, now: SystemTime) -> usize {
         let temporary = is_recovery_temporary(name);
         let stem = |ext: &str| name.strip_suffix(ext).filter(|id| valid_id(id));
         let leftover = match (stem(".lock"), stem(".json")) {
-            (Some(id), _) | (_, Some(id)) => !dir.join(format!("{id}.sheaf")).exists(),
+            (Some(id), _) | (_, Some(id)) => !dir.join(format!("{id}.argos")).exists(),
             _ => false,
         };
         if !(temporary || leftover) {

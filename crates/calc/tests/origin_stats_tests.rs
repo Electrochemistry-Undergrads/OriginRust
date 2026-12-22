@@ -9,7 +9,7 @@
 // The numbers are copied as Origin printed them, with all their digits.
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::*;
+use argos_calc::*;
 
 /// Sample A of the scripts: 8 numbers.
 fn sample_a() -> Vec<f64> {

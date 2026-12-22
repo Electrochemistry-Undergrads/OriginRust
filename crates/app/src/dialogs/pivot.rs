@@ -5,9 +5,9 @@
 
 use super::frame::{DialogButton, button_row};
 use super::reshape::ReshapeOutcome;
+use argos_core::pivot::{InfoPosition, Method, Normalize, PivotOptions, Sort};
+use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
-use sheaf_core::pivot::{InfoPosition, Method, Normalize, PivotOptions, Sort};
-use sheaf_core::{ColumnId, Document, WindowId};
 
 pub struct PivotDialog {
     pub book: WindowId,

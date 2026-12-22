@@ -2,7 +2,7 @@
 //! (points). Layout produces it, `svg` writes it out.
 
 use crate::Rect;
-use sheaf_core::Color;
+use argos_core::Color;
 use std::fmt::Write;
 
 /// How the end of a stroked line looks.

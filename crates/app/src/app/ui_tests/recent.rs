@@ -3,24 +3,24 @@
 //! settings folder.
 
 use super::*;
-use sheaf_io::recent::RecentList;
+use argos_io::recent::RecentList;
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-recent-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-recent-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // Resolve the macOS temporary-folder link and use the list's plain Windows path spelling.
-    sheaf_io::recent::normalize(&std::fs::canonicalize(&dir).unwrap())
+    argos_io::recent::normalize(&std::fs::canonicalize(&dir).unwrap())
 }
 
 /// Starts the application with this recent file and these start-up paths.
-fn start_with(paths: Vec<PathBuf>, recent_path: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(paths: Vec<PathBuf>, recent_path: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths, recent_path, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
@@ -30,7 +30,7 @@ fn project_file_in(dir: &Path, file: &str, book: &str) -> PathBuf {
     let mut p = Project::new();
     p.add_workbook(book);
     let path = dir.join(file);
-    sheaf_io::save::save_project(&p, &path).unwrap();
+    argos_io::save::save_project(&p, &path).unwrap();
     path
 }
 
@@ -41,7 +41,7 @@ fn csv_in(dir: &Path, file: &str) -> PathBuf {
     path
 }
 
-fn listed(h: &Harness<'static, SheafApp>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+fn listed(h: &Harness<'static, ArgosApp>) -> (Vec<PathBuf>, Vec<PathBuf>) {
     (h.state().recent.projects().to_vec(), h.state().recent.imports().to_vec())
 }
 
@@ -49,18 +49,18 @@ fn file_lists(file: &Path) -> RecentList {
     RecentList::load(file)
 }
 
-fn open_recent_projects(h: &mut Harness<'static, SheafApp>) {
+fn open_recent_projects(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["File", "Recent Projects"]);
 }
 
-fn open_recent_imports(h: &mut Harness<'static, SheafApp>) {
+fn open_recent_imports(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["File", "Import", "Recent Imports"]);
 }
 
 #[test]
 fn a_project_opened_at_start_is_first_in_recent_projects_and_in_the_file() {
     let dir = scratch("open");
-    let (old, new) = (project_file_in(&dir, "old.sheaf", "Old"), project_file_in(&dir, "new.sheaf", "New"));
+    let (old, new) = (project_file_in(&dir, "old.argos", "Old"), project_file_in(&dir, "new.argos", "New"));
     let file = dir.join("recent.json");
     let mut h = start_with(vec![old.clone()], Some(file.clone()));
     h.state_mut().open_paths(vec![new.clone()], false);
@@ -81,7 +81,7 @@ fn saving_and_saving_as_put_the_project_at_the_top() {
     h.state_mut().doc.apply("New workbook", |p| {
         p.add_workbook("Book");
     });
-    let (a, b) = (dir.join("a.sheaf"), dir.join("b.sheaf"));
+    let (a, b) = (dir.join("a.argos"), dir.join("b.argos"));
     assert!(h.state_mut().save_to(a.clone()));
     assert!(h.state_mut().save_to(b.clone()));
     assert!(h.state_mut().save_to(a.clone()));
@@ -93,7 +93,7 @@ fn saving_and_saving_as_put_the_project_at_the_top() {
 fn a_project_that_fails_to_open_or_save_is_not_listed() {
     let dir = scratch("fail");
     let file = dir.join("recent.json");
-    let broken = dir.join("broken.sheaf");
+    let broken = dir.join("broken.argos");
     std::fs::write(&broken, "this is not a project").unwrap();
     let mut h = start_with(vec![], Some(file.clone()));
     h.state_mut().open_paths(vec![broken], false);
@@ -101,7 +101,7 @@ fn a_project_that_fails_to_open_or_save_is_not_listed() {
     assert!(h.state().message.is_some(), "the owner is told");
     assert!(listed(&h).0.is_empty());
     // A folder that does not exist: the save fails.
-    assert!(!h.state_mut().save_to(dir.join("no-such-folder").join("x.sheaf")));
+    assert!(!h.state_mut().save_to(dir.join("no-such-folder").join("x.argos")));
     assert!(listed(&h).0.is_empty());
     assert!(!file.exists() || file_lists(&file).projects.is_empty());
 }
@@ -109,7 +109,7 @@ fn a_project_that_fails_to_open_or_save_is_not_listed() {
 #[test]
 fn clicking_a_recent_project_opens_it() {
     let dir = scratch("click");
-    let (a, b) = (project_file_in(&dir, "a.sheaf", "AlphaBook"), project_file_in(&dir, "b.sheaf", "BetaBook"));
+    let (a, b) = (project_file_in(&dir, "a.argos", "AlphaBook"), project_file_in(&dir, "b.argos", "BetaBook"));
     let mut h = start_with(vec![a.clone()], Some(dir.join("recent.json")));
     h.state_mut().open_paths(vec![b], false);
     settle(&mut h);
@@ -117,7 +117,7 @@ fn clicking_a_recent_project_opens_it() {
     open_recent_projects(&mut h);
     recent_entry(&h, "2", "a").click();
     settle(&mut h);
-    assert!(project(&h).workbooks().any(|w| w.long_name == "AlphaBook"), "a.sheaf is open again");
+    assert!(project(&h).workbooks().any(|w| w.long_name == "AlphaBook"), "a.argos is open again");
     assert_eq!(h.state().path.as_deref(), Some(a.as_path()));
     assert_eq!(listed(&h).0[0], a, "and at the top");
 }
@@ -125,7 +125,7 @@ fn clicking_a_recent_project_opens_it() {
 #[test]
 fn clicking_a_recent_project_with_unsaved_changes_asks_first() {
     let dir = scratch("ask");
-    let a = project_file_in(&dir, "a.sheaf", "AlphaBook");
+    let a = project_file_in(&dir, "a.argos", "AlphaBook");
     let mut h = start_with(vec![], Some(dir.join("recent.json")));
     h.state_mut().recent.push_project(&a);
     h.state_mut().doc.apply("New workbook", |p| {
@@ -152,7 +152,7 @@ fn clicking_a_recent_project_with_unsaved_changes_asks_first() {
 #[test]
 fn a_missing_recent_project_is_reported_and_removed() {
     let dir = scratch("missing");
-    let (a, b) = (project_file_in(&dir, "a.sheaf", "A"), project_file_in(&dir, "b.sheaf", "B"));
+    let (a, b) = (project_file_in(&dir, "a.argos", "A"), project_file_in(&dir, "b.argos", "B"));
     let file = dir.join("recent.json");
     let mut h = start_with(vec![a.clone()], Some(file.clone()));
     h.state_mut().open_paths(vec![b.clone()], false);
@@ -163,7 +163,7 @@ fn a_missing_recent_project_is_reported_and_removed() {
     settle(&mut h);
     let (title, text) = h.state().message.clone().expect("the owner is told");
     assert_eq!(title, "Could not open the project");
-    assert!(text.contains("a.sheaf") && text.contains("not there"), "{text}");
+    assert!(text.contains("a.argos") && text.contains("not there"), "{text}");
     assert_eq!(listed(&h).0, std::slice::from_ref(&b), "the entry is gone from the list");
     assert_eq!(file_lists(&file).projects, [b], "and from the file");
     assert!(h.state().logs.messages.iter().any(|m| m.text.contains("Could not open the project")));
@@ -173,7 +173,7 @@ fn a_missing_recent_project_is_reported_and_removed() {
 fn a_recent_entry_that_is_a_folder_is_reported_and_never_followed() {
     let dir = scratch("folder");
     let file = dir.join("recent.json");
-    let folder = dir.join("looks-like.sheaf");
+    let folder = dir.join("looks-like.argos");
     std::fs::create_dir(&folder).unwrap();
     let mut h = start_with(vec![], Some(file));
     h.state_mut().recent.push_project(&folder);
@@ -249,7 +249,7 @@ fn a_missing_recent_import_is_reported_and_removed() {
 #[test]
 fn clear_empties_one_list_and_leaves_the_other() {
     let dir = scratch("clear");
-    let (p, csv) = (project_file_in(&dir, "a.sheaf", "A"), csv_in(&dir, "x.csv"));
+    let (p, csv) = (project_file_in(&dir, "a.argos", "A"), csv_in(&dir, "x.csv"));
     let file = dir.join("recent.json");
     let mut h = start_with(vec![p.clone(), csv.clone()], Some(file.clone()));
     h.state_mut().open_paths(vec![csv.clone()], false);
@@ -305,10 +305,10 @@ fn recent_exports_books_and_graphs_are_submenus() {
 fn the_file_is_read_when_the_file_menu_opens_not_every_frame() {
     let dir = scratch("reload");
     let file = dir.join("recent.json");
-    let (a, b, c) = (project_file_in(&dir, "a.sheaf", "A"), project_file_in(&dir, "b.sheaf", "B"), dir.join("c.sheaf"));
+    let (a, b, c) = (project_file_in(&dir, "a.argos", "A"), project_file_in(&dir, "b.argos", "B"), dir.join("c.argos"));
     let mut h = start_with(vec![a.clone()], Some(file.clone()));
     // Another instance adds an entry: this one does not look until the menu opens.
-    sheaf_io::recent::record_project(&file, &b).unwrap();
+    argos_io::recent::record_project(&file, &b).unwrap();
     for _ in 0..20 {
         h.step();
     }
@@ -317,7 +317,7 @@ fn the_file_is_read_when_the_file_menu_opens_not_every_frame() {
     settle(&mut h);
     assert_eq!(listed(&h).0, [b.clone(), a.clone()], "read when File opened");
     // While the menu stays open the file is not read again.
-    sheaf_io::recent::record_project(&file, &c).unwrap();
+    argos_io::recent::record_project(&file, &c).unwrap();
     for _ in 0..20 {
         h.step();
     }
@@ -332,9 +332,9 @@ fn the_file_is_read_when_the_file_menu_opens_not_every_frame() {
 fn a_change_here_keeps_the_entries_another_instance_added() {
     let dir = scratch("merge");
     let file = dir.join("recent.json");
-    let (a, b) = (project_file_in(&dir, "a.sheaf", "A"), project_file_in(&dir, "b.sheaf", "B"));
+    let (a, b) = (project_file_in(&dir, "a.argos", "A"), project_file_in(&dir, "b.argos", "B"));
     let mut h = start_with(vec![], Some(file.clone()));
-    sheaf_io::recent::record_project(&file, &a).unwrap();
+    argos_io::recent::record_project(&file, &a).unwrap();
     h.state_mut().open_paths(vec![b.clone()], false);
     settle(&mut h);
     assert_eq!(listed(&h).0, [b.clone(), a.clone()], "this instance did not wipe the other's entry");
@@ -345,7 +345,7 @@ fn a_change_here_keeps_the_entries_another_instance_added() {
 fn the_lists_survive_a_restart() {
     let dir = scratch("restart");
     let file = dir.join("recent.json");
-    let (p, csv) = (project_file_in(&dir, "a.sheaf", "A"), csv_in(&dir, "x.csv"));
+    let (p, csv) = (project_file_in(&dir, "a.argos", "A"), csv_in(&dir, "x.csv"));
     {
         let mut h = start_with(vec![p.clone()], Some(file.clone()));
         h.state_mut().open_paths(vec![csv.clone()], false);
@@ -393,7 +393,7 @@ fn an_opj_save_the_writer_refused_lists_the_companion_not_the_missing_opj() {
     let opj = dir.join("Data.opj");
     assert!(h.state_mut().save_to(opj.clone()));
     assert!(!opj.exists(), "the writer refused the name Origin cannot store, so the .opj was never written");
-    let companion = dir.join("Data.opj.sheaf");
+    let companion = dir.join("Data.opj.argos");
     assert!(companion.exists());
     assert_eq!(listed(&h).0, std::slice::from_ref(&companion));
     h.state_mut().message = None;
@@ -421,7 +421,7 @@ fn an_import_whose_name_is_not_valid_text_is_listed_under_its_real_name() {
 
 /// The entry numbered `n` whose text (the path without its extension, perhaps shortened in the
 /// middle) ends with `stem`.
-fn recent_entry<'a>(h: &'a Harness<'static, SheafApp>, n: &str, stem: &'a str) -> egui_kittest::Node<'a> {
+fn recent_entry<'a>(h: &'a Harness<'static, ArgosApp>, n: &str, stem: &'a str) -> egui_kittest::Node<'a> {
     h.query_all_by_label_contains(stem)
         .find(|node| {
             let label = node.accesskit_node().label().unwrap_or_default().to_string();

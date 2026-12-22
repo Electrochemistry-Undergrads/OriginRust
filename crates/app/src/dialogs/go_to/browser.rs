@@ -1,10 +1,10 @@
 //! Go To's Column Browser. Choosing a range changes the parent field, not the worksheet.
 
 use crate::panels::explorer::home;
+use argos_core::format::NumberFormat;
+use argos_core::{Column, ColumnId, Project, WindowId, Workbook, Worksheet};
 use eframe::egui;
 use egui_extras::{Column as TableColumn, TableBuilder};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{Column, ColumnId, Project, WindowId, Workbook, Worksheet};
 use std::collections::HashSet;
 
 mod rows;
@@ -530,8 +530,8 @@ fn format_kind(column: &Column) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::project::Folder;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::project::Folder;
+    use argos_core::{ColumnData, Designation};
 
     #[test]
     fn scopes_distinguish_the_original_sheet_book_folder_descendants_and_unlisted_root_books() {

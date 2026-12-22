@@ -1,8 +1,8 @@
 //! Prints what the `.opju` reader finds in the files of a folder (or in one file).
 //!
-//! `cargo run -p sheaf-io --example opju_dump -- <folder or file> [--cells]`
+//! `cargo run -p argos-io --example opju_dump -- <folder or file> [--cells]`
 
-use sheaf_io::opju;
+use argos_io::opju;
 use std::path::{Path, PathBuf};
 
 fn main() {

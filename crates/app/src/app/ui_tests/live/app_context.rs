@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_plot::scene::ObjectKind;
+use argos_plot::scene::ObjectKind;
 
-fn rpc(a: &mut Assistant, h: &mut Harness<'static, SheafApp>, method: &str, params: Value) -> Value {
+fn rpc(a: &mut Assistant, h: &mut Harness<'static, ArgosApp>, method: &str, params: Value) -> Value {
     a.next += 1;
     let id = a.next;
     a.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
@@ -10,9 +10,9 @@ fn rpc(a: &mut Assistant, h: &mut Harness<'static, SheafApp>, method: &str, para
     reply["result"].clone()
 }
 
-fn context(a: &mut Assistant, h: &mut Harness<'static, SheafApp>) -> Value {
-    let result = rpc(a, h, "resources/read", json!({"uri": "sheaf://app"}));
-    assert_eq!(result["contents"][0]["uri"], "sheaf://app");
+fn context(a: &mut Assistant, h: &mut Harness<'static, ArgosApp>) -> Value {
+    let result = rpc(a, h, "resources/read", json!({"uri": "argos://app"}));
+    assert_eq!(result["contents"][0]["uri"], "argos://app");
     assert_eq!(result["contents"][0]["mimeType"], "application/json");
     serde_json::from_str(result["contents"][0]["text"].as_str().unwrap()).unwrap()
 }
@@ -34,7 +34,7 @@ fn app_context_reads_live_worksheet_selections_without_a_document_change() {
     let revision = h.state().doc.revision();
     let undo = h.state().doc.undo_label().map(str::to_string);
     let listed = rpc(&mut a, &mut h, "resources/list", json!({}));
-    assert!(listed["resources"].as_array().unwrap().iter().any(|r| r["uri"] == "sheaf://app"));
+    assert!(listed["resources"].as_array().unwrap().iter().any(|r| r["uri"] == "argos://app"));
     let c = context(&mut a, &mut h);
     assert_eq!(c["active_window"]["kind"], "workbook");
     assert_eq!(c["active_window"]["name"], before.workbook(book).unwrap().name);

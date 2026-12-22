@@ -3,7 +3,7 @@
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", graphing 17.12). HANDOFF C (Origin 2024b "extract data
 from regions on a graph"): a drawn rectangle's or ellipse's right-click menu has Extract Data in Region, which copies
 the layer's data points inside the object (through the axis scales) to a new workbook, X, Y and source row per plot,
-as one undo step. Not in Origin 2016, so the layout is Sheaf's own.
+as one undo step. Not in Origin 2016, so the layout is Argos's own.
 **Size:** S. **Spec:** graphing 17.12.
 
 ## Left

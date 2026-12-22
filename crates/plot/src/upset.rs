@@ -1,5 +1,5 @@
-//! UpSet plot (T403, Origin 2027's UpSet plot, graphing spec 14.35; Sheaf's look, not measured): the set
-//! columns of the plot ([`SankeyStyle::stages`]) hold a membership flag per row, counted by `sheaf_calc::upset`.
+//! UpSet plot (T403, Origin 2027's UpSet plot, graphing spec 14.35; Argos's look, not measured): the set
+//! columns of the plot ([`SankeyStyle::stages`]) hold a membership flag per row, counted by `argos_calc::upset`.
 //!
 //! - A cell is in its set when it holds a number other than 0, or text other than empty, `0`, `false` or `no`
 //!   (letter case ignored). Masked rows are left out.
@@ -17,9 +17,9 @@ use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_calc::upset::{UpSet, count_with};
-use sheaf_core::graph::{Font, Layer};
-use sheaf_core::{Color, Project};
+use argos_calc::upset::{UpSet, count_with};
+use argos_core::graph::{Font, Layer};
+use argos_core::{Color, Project};
 
 const LABEL_SCALE: f64 = 0.8;
 const MATRIX_SHARE: f64 = 0.38;
@@ -178,8 +178,8 @@ pub(crate) fn draw_upset(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometr
 
 #[cfg(test)]
 mod tests {
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn the_svg_has_the_set_names_the_counts_and_a_dot_per_set_and_intersection() {

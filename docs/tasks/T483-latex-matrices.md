@@ -1,6 +1,6 @@
 # T483: Matrices in LaTeX graph text
 
-**Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "LaTeX math in graph text"). Rest of T436/T480-T482; Sheaf's own
+**Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "LaTeX math in graph text"). Rest of T436/T480-T482; Argos's own
 layout (Origin 2016 has no LaTeX).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Built-in equation rendering": matrices remain.
 

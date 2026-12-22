@@ -6,9 +6,9 @@
 
 ## What it does
 
-- Opening an `.opj` gives its Notes windows as Sheaf Notes windows (name and text, CR LF read as a line break) in
+- Opening an `.opj` gives its Notes windows as Argos Notes windows (name and text, CR LF read as a line break) in
   the folders that list them. Origin's results log is left out.
-- Saving an `.opj` writes Sheaf's Notes windows as Origin 2016 stores them: an 80-byte header (window rectangle
+- Saving an `.opj` writes Argos's Notes windows as Origin 2016 stores them: an 80-byte header (window rectangle
   cascaded by 26, state, creation and change times), the name and the text, in front of the results log. The folders
   list them with the kind word `0x00100000`.
 - A long name or comments of a Notes window are not written (their place in the file was not found); a warning says so.
@@ -19,7 +19,7 @@
 
 - `win -n n MyNotes`, `win -n n Second` in Origin 2016 (`re-workspace/scratch/t470/n2.opj`): three blocks per window,
   header fields as above, folder entries `00 00 10 00` + index.
-- `sheaf-notes.opj` written by `write_notes_project_for_origin` (ignored test), loaded in Origin and saved again
+- `argos-notes.opj` written by `write_notes_project_for_origin` (ignored test), loaded in Origin and saved again
   (`rt.opj`): both texts byte for byte, `Diary` still in folder `Sub`, `exist()` 9 for both windows.
 
 ## Tests

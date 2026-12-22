@@ -16,7 +16,7 @@ pub enum StftOutput {
     Db,
 }
 
-/// Options of [`stft`] (Sheaf's defaults; Origin's are not measured).
+/// Options of [`stft`] (Argos's defaults; Origin's are not measured).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StftOptions {
     /// Sampling interval: the frequency step is `1 / (fft_len * interval)`.

@@ -4,7 +4,7 @@ Status: accepted (2026-11-11)
 
 ## Context
 
-`sheaf-fit` computes linear, polynomial and nonlinear fits and returns one `FitReport` for all of
+`argos-fit` computes linear, polynomial and nonlinear fits and returns one `FitReport` for all of
 them (parameters with standard errors, t-values and confidence limits; statistics; an ANOVA table;
 fitted values and residuals). The app and the command-line program need one rule for how a fit is
 requested and where its results appear. ADR 0005 settles this for the other analysis tools, but
@@ -16,8 +16,8 @@ fitted curve and the residuals, and adds the fitted curve to the graph of the da
 
 ## Decision
 
-1. **One entry point.** `Project::fit(&FitRequest)` in `sheaf-core` (module `fitting`) is used by
-   both the app and `sheaf fit`. A request names one Y column (its X column follows from the
+1. **One entry point.** `Project::fit(&FitRequest)` in `argos-core` (module `fitting`) is used by
+   both the app and `argos fit`. A request names one Y column (its X column follows from the
    designations, as in ADR 0005), an optional y-error column for instrumental weighting, the rows
    (`RowRange` from ADR 0005), and the model: linear (with optional fixed intercept or slope),
    polynomial of a given order, a built-in function by name, a user-defined formula with its
@@ -35,7 +35,7 @@ fitted curve and the residuals, and adds the fitted curve to the graph of the da
    source column, following ADR 0005 rule 3: "Fitted Current" and "Residual of Current", with the
    source unit, and missing values for rows outside the range or left out of the fit. Both
    columns carry the flag `fit_result` (a column property saved with the project; projects saved
-   before it existed load with it unset). A fit that is not told which columns to use (`sheaf fit`
+   before it existed load with it unset). A fit that is not told which columns to use (`argos fit`
    without `--y`, and the default column of the app's Fit window) takes the Y columns that a plot
    would show, except those flagged `fit_result`, so refitting a project does not fit the earlier
    results. They can still be fitted by naming them. Name matching was rejected because users

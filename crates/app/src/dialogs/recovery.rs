@@ -1,7 +1,7 @@
 //! The question at start-up when an earlier run left work behind: Recover, Discard or Later.
 
+use argos_io::recovery::Recovery;
 use eframe::egui::{self, RichText};
-use sheaf_io::recovery::Recovery;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// What the person chose in a frame.
@@ -33,7 +33,7 @@ impl RecoveryOffer {
         egui::Modal::new(egui::Id::new("recovery")).show(ctx, |ui| {
             ui.set_max_width(420.0);
             egui::Frame::new().inner_margin(egui::Margin::same(8)).show(ui, |ui| {
-                ui.label(RichText::new("Sheaf found work that was not saved").strong());
+                ui.label(RichText::new("Argos found work that was not saved").strong());
                 ui.add_space(4.0);
                 ui.label("The last run ended without a normal exit. This project was recovered:");
                 ui.add_space(4.0);

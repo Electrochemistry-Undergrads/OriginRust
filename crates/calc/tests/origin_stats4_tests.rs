@@ -11,8 +11,8 @@
 #[path = "fixtures/stats4_origin.rs"]
 mod fixtures;
 
+use argos_calc::*;
 use fixtures::*;
-use sheaf_calc::*;
 
 fn near(name: &str, what: &str, got: f64, want: f64, rel: f64) {
     if want.is_nan() {

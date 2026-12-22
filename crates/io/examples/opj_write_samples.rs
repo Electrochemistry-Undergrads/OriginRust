@@ -1,7 +1,7 @@
 //! Writes sample projects as Origin project files, for checking them in Origin itself with
 //! `tools/origin-ref/opj-verify-written.ps1`.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_samples -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_samples -- <output folder>`
 //!
 //! - `kinds.opj`: every kind of column (X, Y, Z, error columns, label, unused; numbers, text,
 //!   missing values), long names, units, comments, three sheets in one workbook, a second workbook.
@@ -11,10 +11,10 @@
 //! - `empty.opj` (no window at all) and `edge.opj` (a sheet without columns).
 //! - `big.opj`: three columns of 100000 rows.
 
-use sheaf_core::Project;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::path::Path;
 
 fn col(short: &str, d: Designation, data: ColumnData, long: &str, units: &str, comments: &str) -> Column {
@@ -211,7 +211,7 @@ fn main() {
         ("big", big()),
     ] {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("wrote {}", path.display());
                 for w in warnings {

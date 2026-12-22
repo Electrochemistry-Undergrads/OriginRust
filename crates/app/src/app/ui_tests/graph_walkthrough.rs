@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::actions::GraphOp;
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 
 #[test]
 fn a_graph_of_typed_data_takes_the_usual_edits_and_undoes_them() {
@@ -22,14 +22,14 @@ fn a_graph_of_typed_data_takes_the_usual_edits_and_undoes_them() {
     click_text(&mut h, &head);
     menu_path(&mut h, &["Plot", "Line", "Line"]);
     let g = project(&h).graphs().last().expect("a graph").id;
-    let plot = |h: &Harness<'static, SheafApp>| project(h).graph(g).unwrap().layers[0].plots[0].clone();
+    let plot = |h: &Harness<'static, ArgosApp>| project(h).graph(g).unwrap().layers[0].plots[0].clone();
     assert_eq!((plot(&h).x, plot(&h).y, plot(&h).kind), (Some(a), b, PlotKind::Line));
     let ctx = h.ctx.clone();
-    let edit = |h: &mut Harness<'static, SheafApp>, op: GraphOp| {
+    let edit = |h: &mut Harness<'static, ArgosApp>, op: GraphOp| {
         h.state_mut().apply(Action::GraphEdit { graph: g, op }, &ctx);
         settle(h);
     };
-    let undo = |h: &mut Harness<'static, SheafApp>| {
+    let undo = |h: &mut Harness<'static, ArgosApp>| {
         let ctx = h.ctx.clone();
         h.state_mut().apply(Action::Undo, &ctx);
         settle(h);
@@ -42,7 +42,7 @@ fn a_graph_of_typed_data_takes_the_usual_edits_and_undoes_them() {
     assert_eq!(plot(&h).kind, PlotKind::Line);
 
     // New Layer (Right-Y), and back.
-    edit(&mut h, GraphOp::AddLayer { layer: 0, kind: sheaf_core::layers::NewLayerKind::RightY });
+    edit(&mut h, GraphOp::AddLayer { layer: 0, kind: argos_core::layers::NewLayerKind::RightY });
     assert_eq!(project(&h).graph(g).unwrap().layers.len(), 2);
     undo(&mut h);
     assert_eq!(project(&h).graph(g).unwrap().layers.len(), 1);
@@ -69,5 +69,5 @@ fn a_graph_of_typed_data_takes_the_usual_edits_and_undoes_them() {
     settle(&mut h);
     key(&mut h, egui::Key::Enter);
     assert_eq!(project(&h).numeric(plot(&h).y).unwrap(), [4.0, 5.0, 6.0, 7.0]);
-    assert!(sheaf_plot::render_svg(project(&h), g).is_ok(), "the graph still draws");
+    assert!(argos_plot::render_svg(project(&h), g).is_ok(), "the graph still draws");
 }

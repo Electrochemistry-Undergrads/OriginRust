@@ -6,19 +6,19 @@
 
 use super::frame::{DialogButton, button_row};
 use crate::reader;
-use eframe::egui;
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AnalysisError, ChainBaseline, ChainOptions, FitBaseline, PeakChainSpec, PeakFitSpec, PeakShape, Report, Request,
     RowRange, Tool,
 };
-use sheaf_core::color::Color;
-use sheaf_core::graph::{LineStyle, PlotKind};
+use argos_core::color::Color;
+use argos_core::graph::{LineStyle, PlotKind};
+use eframe::egui;
 
 /// The colour of the fitted curve: the first curve colour of the fit tools (`fitting.rs`).
 const FIT_RED: Color = Color::rgb(220, 30, 30);
 /// The colours of the single peaks: the other curve colours of the fit tools.
 const PEAK_COLORS: [Color; 3] = [Color::rgb(30, 80, 220), Color::rgb(0, 150, 70), Color::rgb(235, 140, 0)];
-use sheaf_core::{ColumnId, Document, Project, WindowId};
+use argos_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum MultiPeakOutcome {

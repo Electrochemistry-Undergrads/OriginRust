@@ -1,7 +1,7 @@
 //! T126: range menus feed Statistics on Columns without changing stored source data.
 use super::*;
 
-fn run_statistics(h: &mut Harness<'static, SheafApp>) {
+fn run_statistics(h: &mut Harness<'static, ArgosApp>) {
     click_text(h, "B(Y1)");
     menu_path(h, &["Statistics", "Descriptive Statistics", "Statistics on Columns..."]);
     assert!(h.state().analysis.is_some());

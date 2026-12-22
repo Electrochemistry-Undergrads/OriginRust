@@ -1,6 +1,6 @@
 //! Adobe Color Table RGB swatches, public Photoshop File Formats Specification:
 //! <https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/#ColorTable>.
-use sheaf_core::color::Color;
+use argos_core::color::Color;
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Vec<Color>, String> {
     if !matches!(bytes.len(), 768 | 772) {

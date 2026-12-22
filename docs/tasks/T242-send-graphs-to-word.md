@@ -1,9 +1,9 @@
 # T242: Send Graphs to Word (parity "Send to PowerPoint or Word")
 
 **Status:** done 2026-11-20 (Claude Windows "claude:1"), **not measured** in Origin. The Send Graphs to
-PowerPoint window has a Word (.docx) choice, and `sheaf export project -o graphs.docx` writes the same: a
+PowerPoint window has a Word (.docx) choice, and `argos export project -o graphs.docx` writes the same: a
 Word document with one graph per Letter page, the graph as a 300 dpi PNG fitted to the text width and
-centred, its name under it (`sheaf_io::docx`, `sheaf_ops::render::write_graphs_docx`). Opened in Word
+centred, its name under it (`argos_io::docx`, `argos_ops::render::write_graphs_docx`). Opened in Word
 through COM: 2 pages, 2 inline pictures, the captions.
 **Size:** S. **Source:** feature-parity "Send to PowerPoint or Word"; follows T232.
 **Spec:** `docs/spec/graphing.md` 17.11.

@@ -1,8 +1,8 @@
 //! T159: Shift+click selects several drawn objects and text labels; the Object Edit toolbar's
 //! Align and Make Same Width/Height buttons line them up with the last-selected one.
 use super::*;
-use sheaf_core::graph::TextLabel;
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::graph::TextLabel;
+use argos_core::shape::{Shape, ShapeKind};
 
 const LEFT: &str = "Object Edit toolbar: Align Left";
 const TOP: &str = "Object Edit toolbar: Align Top";
@@ -10,13 +10,13 @@ const CENTER_V: &str = "Object Edit toolbar: Align Vertical Center";
 const WIDTH: &str = "Object Edit toolbar: Make Same Width";
 const HEIGHT: &str = "Object Edit toolbar: Make Same Height";
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(&format!("obj-align-{tag}"))]);
     let id = graph(&h).id;
     let mut a = Shape::new(ShapeKind::Rectangle, (0.1, 0.1), (0.3, 0.25));
-    a.fill = Some(sheaf_core::Color::rgba(220, 20, 20, 255));
+    a.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
     let mut b = Shape::new(ShapeKind::Rectangle, (0.5, 0.4), (0.8, 0.6));
-    b.fill = Some(sheaf_core::Color::rgba(20, 20, 220, 255));
+    b.fill = Some(argos_core::Color::rgba(20, 20, 220, 255));
     h.state_mut().doc.apply("Shapes", |p| {
         let l = &mut p.graph_mut(id).unwrap().layers[0];
         l.shapes = vec![a, b];
@@ -27,11 +27,11 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn enabled(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+fn enabled(h: &Harness<'static, ArgosApp>, label: &str) -> bool {
     !h.get_by_label(label).accesskit_node().is_disabled()
 }
 
-fn shift_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn shift_click_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     pause(h);
     h.event(egui::Event::PointerMoved(at));
     h.step();
@@ -49,14 +49,14 @@ fn shift_click_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
     settle(h);
 }
 
-fn press(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn press(h: &mut Harness<'static, ArgosApp>, label: &str) {
     assert!(enabled(h, label), "{label} is disabled");
     h.get_by_label(label).click();
     settle(h);
 }
 
 /// The drawn bounds of the selected objects, the reference last.
-fn bounds(h: &Harness<'static, SheafApp>) -> Vec<(f64, f64, f64, f64)> {
+fn bounds(h: &Harness<'static, ArgosApp>) -> Vec<(f64, f64, f64, f64)> {
     let id = graph(h).id;
     let (reference, others) = graph_ui(h).arrange_members(project(h), id).expect("two objects selected");
     others.iter().chain([&reference]).map(|m| m.bounds).collect()
@@ -177,7 +177,7 @@ const GROUP: &str = "Object Edit toolbar: Group";
 const UNGROUP: &str = "Object Edit toolbar: Ungroup";
 
 /// Where the label is drawn: the middle of its drawn bounds, on screen.
-fn label_point(h: &Harness<'static, SheafApp>) -> egui::Pos2 {
+fn label_point(h: &Harness<'static, ArgosApp>) -> egui::Pos2 {
     graph_ui(h).point_on(0, ObjectKind::Label(0)).expect("the label is drawn")
 }
 

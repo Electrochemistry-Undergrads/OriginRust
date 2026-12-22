@@ -3,7 +3,7 @@
 **Status:** done 2026-11-21 (Claude Windows "claude:fe4b", graphing 41). In Origin 2016, Graph > Add Function Graph...
 adds a function plot F1 and opens Plot Details on its Function tab. The tab has Points 100, From/To greyed under
 Auto (the X axis range), an empty Y(x), Before Formula Script, Plot Type (Line, Scatter, Line + Symbol, Column / Bar)
-and a Workbook button. Sheaf's window now starts over the layer's X axis range and has the Plot Type choice.
+and a Workbook button. Argos's window now starts over the layer's X axis range and has the Plot Type choice.
 **Size:** S. **Follows:** T119, T213. **Spec:** graphing 41.
 
 ## Left

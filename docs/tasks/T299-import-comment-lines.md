@@ -4,7 +4,7 @@
 Feature-parity "Header, long name, units, comments lines" (P0) gaps. Origin 2016's `impasc` joins the
 comment lines CommsFrom .. CommsTo with line breaks, and its auto mode reads long name, units and
 comments from sub-header lines 1, 2 and 3 on. Its `ByBottom`, `OneLine` and `NameUnitLine` options do
-not exist in 2016 (the command fails), so those gaps belong to later Origin versions. Sheaf now
+not exist in 2016 (the command fails), so those gaps belong to later Origin versions. Argos now
 detects up to 15 label lines, joins the comment lines and has `comments_to` (window, CLI
 `--comments-to`).
 **Size:** S. **Spec:** `docs/spec/import-ascii.md` 3. Probe: `re-workspace/scratch/import-header/`.

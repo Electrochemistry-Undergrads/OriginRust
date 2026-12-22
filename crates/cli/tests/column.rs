@@ -1,13 +1,13 @@
-//! Checks of column charts and text tick labels from `sheaf plot` and `sheaf export`: `-t column`
+//! Checks of column charts and text tick labels from `argos plot` and `argos export`: `-t column`
 //! and the options `--x-labels`, `--x-label-angle`, `--bar-gap` and `--bar-overlap`.
 
-use sheaf_core::Project;
-use sheaf_core::graph::{BarSpacing, Layer, PlotKind, TickLabelSource};
+use argos_core::Project;
+use argos_core::graph::{BarSpacing, Layer, PlotKind, TickLabelSource};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-column-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-column-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -21,8 +21,8 @@ fn icp_file(dir: &Path) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -38,23 +38,23 @@ fn layer(p: &Project) -> &Layer {
     &p.graphs().next().expect("one graph").layers[0]
 }
 
-/// Runs `sheaf plot` on the data with the extra arguments, saves the project and returns it with
+/// Runs `argos plot` on the data with the extra arguments, saves the project and returns it with
 /// the SVG text.
 fn plot_and_load(dir: &Path, data: &str, extra: &[&str]) -> (Project, String) {
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let mut args = vec!["plot", data, "-o", s(&svg), "--save", s(&saved)];
     args.extend_from_slice(extra);
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{extra:?}: {e}");
-    (sheaf_io::project_file::load(&saved).expect("the saved project loads"), std::fs::read_to_string(&svg).unwrap())
+    (argos_io::project_file::load(&saved).expect("the saved project loads"), std::fs::read_to_string(&svg).unwrap())
 }
 
-/// Runs `sheaf plot` with the extra arguments and returns its error message; the run must fail.
+/// Runs `argos plot` with the extra arguments and returns its error message; the run must fail.
 fn plot_error(dir: &Path, data: &str, extra: &[&str]) -> String {
     let out = dir.join("bad.svg");
     let mut args = vec!["plot", data, "-o", s(&out)];
     args.extend_from_slice(extra);
-    let (ok, _, stderr) = sheaf(&args);
+    let (ok, _, stderr) = argos(&args);
     assert!(!ok, "{extra:?} should fail");
     assert!(!out.exists(), "{extra:?} wrote a figure");
     stderr
@@ -97,7 +97,7 @@ fn the_column_template_draws_one_group_of_bars_per_sample_with_the_names_under_i
     assert_eq!(l.x_axis.tick_label_source, TickLabelSource::Auto);
     // Other output formats work too.
     let png = dir.join("o.png");
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "column", "-o", s(&png), "--dpi", "50"]);
+    let (ok, _, e) = argos(&["plot", &data, "-t", "column", "-o", s(&png), "--dpi", "50"]);
     assert!(ok && png.exists(), "{e}");
 }
 
@@ -154,18 +154,18 @@ fn names_in_a_label_column_of_a_project_can_label_the_ticks() {
     // The names are not the first column, so they are imported as a label column.
     let path = dir.join("named.csv");
     std::fs::write(&path, "Time,Li,Sample\n1,1.2,S1\n2,2.5,S2\n3,0.8,S3\n").unwrap();
-    let saved = dir.join("p.sheaf");
-    let (ok, _, e) = sheaf(&["import", s(&path), "-o", s(&saved), "--plot"]);
+    let saved = dir.join("p.argos");
+    let (ok, _, e) = argos(&["import", s(&path), "-o", s(&saved), "--plot"]);
     assert!(ok, "{e}");
     let out = dir.join("e.svg");
-    let (ok, _, e) = sheaf(&["export", s(&saved), "--x-labels", "Sample", "-o", s(&out)]);
+    let (ok, _, e) = argos(&["export", s(&saved), "--x-labels", "Sample", "-o", s(&out)]);
     assert!(ok, "{e}");
     let texts = label_texts(&std::fs::read_to_string(&out).unwrap());
     for name in ["S1", "S2", "S3"] {
         assert!(texts.contains(&name.to_string()), "{name} in {texts:?}");
     }
     // Without the option the saved graph draws as before, with numbers.
-    let (ok, _, e) = sheaf(&["export", s(&saved), "-o", s(&out)]);
+    let (ok, _, e) = argos(&["export", s(&saved), "-o", s(&out)]);
     assert!(ok, "{e}");
     assert!(!label_texts(&std::fs::read_to_string(&out).unwrap()).contains(&"S1".to_string()));
 }

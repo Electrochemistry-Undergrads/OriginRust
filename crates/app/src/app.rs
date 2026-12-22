@@ -7948,8 +7948,18 @@ impl SheafApp {
 
     /// Conditional Format Manager (T122): while a range is being edited there, a new selection on the format's sheet
     /// becomes the range in the editor. A selection made before the edit began, or on another sheet, changes nothing.
-    fn pick_cond_range(&mut self) {
+    /// A click on a sheet gives the keyboard to its grid; the editor gets it back when the button goes up, so that
+    /// Enter applies what was clicked.
+    fn pick_cond_range(&mut self, ctx: &egui::Context) {
         let target = self.cond_manager.as_ref().and_then(|d| Some((d.book, d.picking()?)));
+        if let Some(d) = self.cond_manager.as_mut().filter(|_| target.is_some())
+            && !ctx.input(|i| i.pointer.any_down())
+        {
+            let focused = ctx.memory(|m| m.focused());
+            if focused.is_none_or(|id| self.books.keys().any(|b| grid::grid_id(*b) == id)) {
+                d.focus_range();
+            }
+        }
         let now = target.and_then(|(book, sheet)| {
             let state = self.books.get(&book)?;
             let active = self.doc.project().workbook(book)?.active_sheet;
@@ -9339,7 +9349,7 @@ impl SheafApp {
             self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
-        self.pick_cond_range();
+        self.pick_cond_range(ctx);
         if let Some(d) = &mut self.set_values
             && !d.show(ctx, &mut self.doc)
         {

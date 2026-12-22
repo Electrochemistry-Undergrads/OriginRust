@@ -60,3 +60,6 @@ applies it and Escape discards it (gui-look.md "Conditional Format Manager"). `a
 the selection with the one of the frame before, so the selection made before the edit is not taken. Tests:
 `a_selection_on_the_worksheet_becomes_the_range_being_edited`,
 `a_selection_replaces_an_invalid_typed_range_and_escape_still_discards_it`.
+`a_clicked_cell_is_applied_by_enter_and_the_editor_keeps_the_keyboard` uses real presses and releases: a release on a
+cell takes the keyboard from a text box, which tests that set the selection directly do not show. Set Column Values
+(T423) picks references in the same way and was not checked for this.

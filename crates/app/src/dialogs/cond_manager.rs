@@ -54,6 +54,13 @@ impl CondManagerDialog {
         self.range_edit.as_ref().map(|_| self.sheet)
     }
 
+    /// Gives the range editor the keyboard again after a click elsewhere took it.
+    pub fn focus_range(&mut self) {
+        if let Some(edit) = &mut self.range_edit {
+            edit.focus = true;
+        }
+    }
+
     /// Puts a range selected on the worksheet into the open range editor; Enter applies it as if typed.
     pub fn pick_range(&mut self, sheet: &sheaf_core::Worksheet, picked: &CondRange) {
         if let Some(edit) = &mut self.range_edit {

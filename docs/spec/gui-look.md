@@ -609,7 +609,7 @@ Sheaf's choices, all **unmeasured**:
 - A range can also be selected on the worksheet (added 2026-12-22): while a Range cell is being edited, a new
   selection of cells, rows, columns or the whole sheet on the format's sheet replaces the text in the editor, in
   the notation above; a block that reaches the last data row follows the data (`B[2]:B[0]`). Enter applies it and
-  Escape discards it, as for a typed range. What was selected before the edit began, a label cell, and a selection
+  Escape discards it, as for a typed range; the editor gets the keyboard back when the mouse button goes up. What was selected before the edit began, a label cell, and a selection
   on another sheet or in another workbook change nothing. Origin's documentation says the range can be reselected
   but not how the window behaves meanwhile; keeping the window in place, with the sheet usable beside it, is Sheaf's.
 

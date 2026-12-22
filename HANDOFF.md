@@ -31,8 +31,8 @@ test and merge locks; they never push or open a PR.
 - Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
   15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
   re-checked, so it understates progress.
-- Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
-  on Linux, open). Give the Linux brief the next free number when claiming it.
+- The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
+  numeric-factor task).
 
 ## Sessions on this computer
 
@@ -56,7 +56,7 @@ dashboard re-reads it each time it looks for boxes. On 2026-12-13:
    numbers, matrices T192, the T14/T15/T16 leftovers) and the GUI tasks (T65, T72/T179, T74, T60, T106,
    T95/T100, T98, T92, T97, T58, T59, T80, T12, T99, T237, T19, T333, T27, T06). Claim them only after
    checking the board: the lead holds them.
-3. **Linux desktop app:** [T526](docs/tasks/T526-linux-desktop-app.md), open.
+3. **Linux desktop app:** [T740](docs/tasks/T740-linux-desktop-app.md), open.
 4. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
 5. **Other "unmeasured" notes** in briefs and parity rows (some are old). Use `tools/origin-ref/` (the
    install lives in `D:\OriginLab\Origin2016`; `C:\Program Files\OriginLab\Origin2016` is a junction to

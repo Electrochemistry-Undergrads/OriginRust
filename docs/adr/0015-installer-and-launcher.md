@@ -16,7 +16,7 @@ Constraints from the repository:
 - GitHub Actions minutes are limited (`ci.yml` already avoids Windows runners). macOS minutes count ten
   times. A release build for macOS and Windows on every push would use most of the monthly allowance.
 - `sheaf-app` needs the Windows SDK resource compiler (`crates/app/build.rs`) and, on macOS, the Command
-  Line Tools. The Linux desktop app is not supported yet (T526).
+  Line Tools. The Linux desktop app is not supported yet (T740).
 - The app keeps its own data in `%LOCALAPPDATA%\Sheaf`, `~/Library/Application Support/Sheaf` and
   `~/.local/share/sheaf` (`crates/io/src/recovery.rs`). Uninstalling must not touch them.
 

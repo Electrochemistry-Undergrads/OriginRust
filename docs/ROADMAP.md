@@ -56,9 +56,9 @@ owners finish their claimed work without waiting for these waves.
 - [x] `docs/spec/feature-inventory.md` with P0/P1/P2 tags
 - [x] CI: one light job (format, lint, test) with caching; first run passed on 2026-11-11
       (Linux runner, about 7 minutes; the desktop app crate is left out)
-- [ ] Desktop app on Linux (T526-linux, partly done 2026-12-02): Linux-only eframe/winit features and an
+- [ ] Desktop app on Linux (T740, partly done 2026-12-02): Linux-only eframe/winit features and an
       `app-linux` CI job; on ubuntu-latest it passes clippy, builds and passes all 1636 UI tests headless, but it
-      has not been run on a Linux desktop yet (docs/tasks/T526-linux-desktop-app.md)
+      has not been run on a Linux desktop yet (docs/tasks/T740-linux-desktop-app.md)
 - [x] Reference fixtures and validation utilities (`tools/origin-ref/`)
 
 ## Milestone 2: first vertical slice (P0 end to end)

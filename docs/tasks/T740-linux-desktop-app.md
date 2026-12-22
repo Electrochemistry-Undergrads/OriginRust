@@ -1,6 +1,6 @@
-# T526: Build and run the desktop app on Linux
+# T740: Build and run the desktop app on Linux
 
-**Status:** partly done 2026-12-02 (Claude Windows "claude:3", claim name T526-linux). The app's Linux-only
+**Status:** partly done 2026-12-02 (Claude Windows "claude:3", claim name T740). The app's Linux-only
 dependency features and a Linux CI job are in. On GitHub's `ubuntu-latest` runner (2026-12-02, run 46805012668, main
 370c8052) `sheaf-app` passes strict Clippy, **builds and links**, and **all 1636 UI tests pass** headless, with no
 extra system packages. It has **not been run on a Linux desktop** (X11 or Wayland): this computer has no Linux, WSL or

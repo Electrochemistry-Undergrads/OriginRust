@@ -505,9 +505,9 @@ build_programs() {
     return 0
   fi
   [[ $platform == linux ]] || return 1
-  # The desktop app is not supported on Linux yet (docs/tasks/T526-linux-desktop-app.md); it is a bonus.
+  # The desktop app is not supported on Linux yet (docs/tasks/T740-linux-desktop-app.md); it is a bonus.
   app_built=0
-  warn "The desktop app did not build on this computer; building the command-line programs only. See docs/tasks/T526-linux-desktop-app.md."
+  warn "The desktop app did not build on this computer; building the command-line programs only. See docs/tasks/T740-linux-desktop-app.md."
   (cd "$src" && cargo "${args[@]}") || return 1
 }
 

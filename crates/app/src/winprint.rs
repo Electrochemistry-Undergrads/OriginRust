@@ -77,7 +77,7 @@ pub fn print_pdf(pdf: &[u8], setup: &PageSetup, page_pt: (f64, f64), title: &str
         .output()
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
-                // T526-linux: a Linux desktop without CUPS has no `lp`.
+                // T740: a Linux desktop without CUPS has no `lp`.
                 "printing needs the lp command (CUPS, for example the cups-client package); export a PDF instead"
                     .to_string()
             } else {

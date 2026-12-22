@@ -1,8 +1,8 @@
 //! Add Graph as Sheet... (T190): pick one of the project's graphs to show as a sheet of the workbook.
 //! The window only asks; the app adds the sheet. Rules: `docs/spec/workbook-model.md`, "Graph sheets".
 
+use argos_core::WindowId;
 use eframe::egui;
-use sheaf_core::WindowId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub enum PickTarget {
     /// Add Graph as Sheet... of this workbook (T190).
     Sheet(WindowId),
     /// A data cell's Insert Graph... (T194).
-    Cell { column: sheaf_core::ColumnId, row: usize },
+    Cell { column: argos_core::ColumnId, row: usize },
 }
 
 /// The window that picks a graph for a graph sheet or a data cell.

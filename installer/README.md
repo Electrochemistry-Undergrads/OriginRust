@@ -1,11 +1,11 @@
-# Sheaf installer and launcher
+# Argos installer and launcher
 
-The installer puts Sheaf on a computer like any other app: a Start menu entry on Windows, an app in
-Applications on macOS, and a menu entry on Linux. It also keeps Sheaf up to date. Each time Sheaf starts,
-the launcher checks GitHub for new commits. If there are any, it rebuilds Sheaf in the background, and the
+The installer puts Argos on a computer like any other app: a Start menu entry on Windows, an app in
+Applications on macOS, and a menu entry on Linux. It also keeps Argos up to date. Each time Argos starts,
+the launcher checks GitHub for new commits. If there are any, it rebuilds Argos in the background, and the
 next start uses the new version.
 
-Sheaf is built on the user's own computer from the repository, so every push to `main` reaches every
+Argos is built on the user's own computer from the repository, so every push to `main` reaches every
 installed copy. No release has to be made, and no GitHub Actions minutes are used.
 
 ## Install
@@ -17,15 +17,15 @@ missing. Later updates take a few minutes and run in the background.
 ### Windows 10 or 11
 
 1. On the repository page on GitHub, click **Code > Download ZIP**, and unzip it (or `git clone` it).
-2. Open the `installer` folder and double-click **`Install Sheaf.cmd`**. If Windows warns about a file
+2. Open the `installer` folder and double-click **`Install Argos.cmd`**. If Windows warns about a file
    from the internet, click **More info > Run anyway** or **Run**.
 3. The installer lists what it needs (Git, the Visual Studio C++ Build Tools, Rust) and asks once before
    installing them. Windows asks for administrator permission for the Build Tools and for Git. When Git
    asks you to sign in to GitHub, use the account that can open the repository.
-4. When it finishes, Sheaf starts. Find it later in the Start menu, or with the **Sheaf** icon on the
-   desktop. To keep it on the taskbar, right-click **Sheaf** in the Start menu and choose
-   **Pin to taskbar**. Pin that entry, not the window of a running Sheaf: the running window bypasses
-   the launcher, so Sheaf started from it is not checked for updates.
+4. When it finishes, Argos starts. Find it later in the Start menu, or with the **Argos** icon on the
+   desktop. To keep it on the taskbar, right-click **Argos** in the Start menu and choose
+   **Pin to taskbar**. Pin that entry, not the window of a running Argos: the running window bypasses
+   the launcher, so Argos started from it is not checked for updates.
 
 From PowerShell, the same install is `powershell -ExecutionPolicy Bypass -File installer\install.ps1`.
 
@@ -38,12 +38,12 @@ From PowerShell, the same install is `powershell -ExecutionPolicy Bypass -File i
    bash ~/Downloads/OriginRust-main/installer/install.sh
    ```
 
-   Or double-click **`Install Sheaf.command`** in the `installer` folder. If macOS refuses to open it,
+   Or double-click **`Install Argos.command`** in the `installer` folder. If macOS refuses to open it,
    use the Terminal command instead.
 3. macOS may ask to install the Command Line Developer Tools: click **Install** and wait. The installer
-   then installs Rust and builds Sheaf.
-4. Sheaf appears in your `Applications` folder (the one in your home folder). Find it with Spotlight
-   (Cmd+Space, type Sheaf) or Launchpad, and drag it to the Dock to keep it there.
+   then installs Rust and builds Argos.
+4. Argos appears in your `Applications` folder (the one in your home folder). Find it with Spotlight
+   (Cmd+Space, type Argos) or Launchpad, and drag it to the Dock to keep it there.
 
 Signing in to GitHub on macOS: Git asks for a user name and a password. The password is a
 [personal access token](https://github.com/settings/personal-access-tokens/new) with read access to the
@@ -56,7 +56,7 @@ GitHub CLI (`gh auth login`) or Git Credential Manager installed, Git uses them 
 bash OriginRust/installer/install.sh
 ```
 
-The command-line program (`sheaf`) and the MCP server (`sheaf-mcp`) are installed, and the desktop app
+The command-line program (`argos`) and the MCP server (`argos-mcp`) are installed, and the desktop app
 with a menu entry when it builds. The app works on X11 and Wayland, checked in virtual sessions; nobody has
 used it on a GNOME or KDE desktop yet (task T740). If the
 app does not build, the installer installs the other programs and says so. You need `git`, `curl`, a C compiler and `pkg-config`
@@ -70,26 +70,26 @@ install them), or `zenity`. Printing uses the `lp` command of CUPS (`cups-client
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| Start Sheaf | Start menu or desktop: **Sheaf** | Applications: **Sheaf** | Menu: **Sheaf** |
-| Update now | Help > **Check for Updates...** in Sheaf, or Start menu: **Update Sheaf** | `"$HOME/Library/Application Support/Sheaf/Installation/install.sh" --update` | `~/.local/share/sheaf/installation/install.sh --update` |
-| Uninstall | Settings > Apps > **Sheaf** | `... install.sh --uninstall` | `... install.sh --uninstall` |
-| Command line | `sheaf`, `sheaf-mcp` (on `PATH`) | `~/.local/bin/sheaf`, `~/.local/bin/sheaf-mcp` | the same |
+| Start Argos | Start menu or desktop: **Argos** | Applications: **Argos** | Menu: **Argos** |
+| Update now | Help > **Check for Updates...** in Argos, or Start menu: **Update Argos** | `"$HOME/Library/Application Support/Argos/Installation/install.sh" --update` | `~/.local/share/argos/installation/install.sh --update` |
+| Uninstall | Settings > Apps > **Argos** | `... install.sh --uninstall` | `... install.sh --uninstall` |
+| Command line | `argos`, `argos-mcp` (on `PATH`) | `~/.local/bin/argos`, `~/.local/bin/argos-mcp` | the same |
 
 Running the installer again repairs the installation and updates it.
 
-**Updates.** When Sheaf starts and the last check is more than an hour old, the launcher starts a check
+**Updates.** When Argos starts and the last check is more than an hour old, the launcher starts a check
 in the background at low priority. If the branch has new commits, it rebuilds and replaces the installed
-programs, which is safe while Sheaf is open, and shows a notification. Restart Sheaf to use the new
-version. A commit that does not build is skipped until a newer commit arrives, and Sheaf keeps the
+programs, which is safe while Argos is open, and shows a notification. Restart Argos to use the new
+version. A commit that does not build is skipped until a newer commit arrives, and Argos keeps the
 version it had. **Help > Check for Updates...** in the app does the same check at once and tells you
-what happened (up to date, updated, did not build, or could not run); it runs `sheaf-launcher --update-now`
+what happened (up to date, updated, did not build, or could not run); it runs `argos-launcher --update-now`
 (exit codes 0, 10, 11, 12, 13, 14, see `crates/launcher`). What happened is in `logs/update.log` in the install folder; `install.sh --status`
 or `install.ps1 -Status` shows a summary.
 
 **Settings.** `settings.conf` in the install folder:
 
 ```ini
-# Check for updates when Sheaf starts: on or off.
+# Check for updates when Argos starts: on or off.
 auto_update = on
 # Hours between update checks; 0 checks at every start.
 check_hours = 1
@@ -103,14 +103,14 @@ from the command line.
 **Use with AI assistants.** The installed MCP server has a fixed path, so it survives updates:
 
 ```bash
-# Windows (sheaf-mcp is on PATH)
-claude mcp add sheaf -- sheaf-mcp --root C:\path\to\my\data
+# Windows (argos-mcp is on PATH)
+claude mcp add argos -- argos-mcp --root C:\path\to\my\data
 # macOS
-claude mcp add sheaf -- ~/Applications/Sheaf.app/Contents/MacOS/sheaf-mcp --root /path/to/my/data
+claude mcp add argos -- ~/Applications/Argos.app/Contents/MacOS/argos-mcp --root /path/to/my/data
 ```
 
 **Uninstalling** removes the programs, shortcuts, the downloaded source and its build files. It keeps
-Sheaf's own settings and recovery files, your projects and data, and the tools the installer added (Git,
+Argos's own settings and recovery files, your projects and data, and the tools the installer added (Git,
 Rust, the Build Tools), which you can remove separately.
 
 ## How it works (for maintainers)
@@ -120,25 +120,25 @@ Rust, the Build Tools), which you can remove separately.
 | File | Role |
 |---|---|
 | `installer/install.ps1` | Windows installer, updater and uninstaller (Windows PowerShell 5.1). |
-| `installer/Install Sheaf.cmd` | Double-click wrapper for `install.ps1`. |
+| `installer/Install Argos.cmd` | Double-click wrapper for `install.ps1`. |
 | `installer/install.sh` | macOS and Linux installer, updater and uninstaller (bash 3.2). |
-| `installer/Install Sheaf.command` | macOS double-click wrapper for `install.sh`. |
-| `crates/launcher` | `sheaf-launcher`: starts `sheaf-app` and, when due, the background update. |
+| `installer/Install Argos.command` | macOS double-click wrapper for `install.sh`. |
+| `crates/launcher` | `argos-launcher`: starts `argos-app` and, when due, the background update. |
 | `installer/tests/smoke.sh` | End-to-end test of `install.sh` and the launcher in a temporary folder. |
 
 ### Folders
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| Install folder (`HOME` below) | `%LOCALAPPDATA%\Programs\Sheaf` | `~/Library/Application Support/Sheaf/Installation` | `${XDG_DATA_HOME:-~/.local/share}/sheaf/installation` |
-| Programs | `HOME\bin` | `~/Applications/Sheaf.app/Contents/MacOS` | `HOME/bin` |
+| Install folder (`HOME` below) | `%LOCALAPPDATA%\Programs\Argos` | `~/Library/Application Support/Argos/Installation` | `${XDG_DATA_HOME:-~/.local/share}/argos/installation` |
+| Programs | `HOME\bin` | `~/Applications/Argos.app/Contents/MacOS` | `HOME/bin` |
 
-The environment variable `SHEAF_HOME` (or `--home DIR`, `-InstallDir DIR`) chooses another install
-folder, and on macOS `SHEAF_APP_DIR` another folder for `Sheaf.app`; both are for testing. Without them,
+The environment variable `ARGOS_HOME` (or `--home DIR`, `-InstallDir DIR`) chooses another install
+folder, and on macOS `ARGOS_APP_DIR` another folder for `Argos.app`; both are for testing. Without them,
 a script that sits in an install folder (next to `state/` and `source/`, as `HOME/install.*` does) uses
 that folder, so the launcher's background updates of such an installation stay in it. The install
-folder is not the app's own data folder (`%LOCALAPPDATA%\Sheaf`, `~/Library/Application Support/Sheaf`,
-`~/.local/share/sheaf`, which hold the recovery files), so uninstalling never touches the user's data.
+folder is not the app's own data folder (`%LOCALAPPDATA%\Argos`, `~/Library/Application Support/Argos`,
+`~/.local/share/argos`, which hold the recovery files), so uninstalling never touches the user's data.
 
 Inside `HOME`:
 
@@ -150,47 +150,47 @@ Inside `HOME`:
 | `state/installed.txt` | `key=value` lines: `commit`, `branch`, `version`, `date` (UTC, ISO 8601) and `subject` of the installed build. |
 | `state/last-check` | Touched when a check starts; the launcher reads its modification time. |
 | `state/failed-commit` | The commit whose build failed. Background updates skip it until a newer commit arrives. |
-| `state/app-bundle` | macOS: the path of the `Sheaf.app` that was installed. |
+| `state/app-bundle` | macOS: the path of the `Argos.app` that was installed. |
 | `update.lock/` | Exists while an install or update runs; holds `pid`. Older than 6 hours, or with a dead `pid`, it is stale and removed. |
 | `logs/update.log` | Output of background updates, trimmed when it passes 1 MB. |
-| `sheaf.ico` (Windows) | Icon for the shortcuts and the Apps list. |
+| `argos.ico` (Windows) | Icon for the shortcuts and the Apps list. |
 
 ### The launcher
 
-`sheaf-launcher` sits next to `sheaf-app` and is what the shortcuts start. It:
+`argos-launcher` sits next to `argos-app` and is what the shortcuts start. It:
 
-1. finds `HOME`: `SHEAF_HOME` if set; else the parent of its own folder if that holds `source/` (the
+1. finds `HOME`: `ARGOS_HOME` if set; else the parent of its own folder if that holds `source/` (the
    Windows and Linux layout); else the platform default;
 2. starts a background update if all of these hold: `auto_update` is on in `settings.conf`;
    `HOME/install.sh` (or `.ps1`) exists; `state/last-check` is missing or older than `check_hours`; and
-   `SHEAF_NO_UPDATE_CHECK` is not set. It does not look at `update.lock`: a running update touched
+   `ARGOS_NO_UPDATE_CHECK` is not set. It does not look at `update.lock`: a running update touched
    `last-check` when it started, and only the installer can tell that a lock's process has died (after a
    crash or a restart), so it decides. The update runs as
    `install.ps1 -Update -Background` through `powershell.exe` with no window and below-normal priority on
    Windows, and as `nice -n 10 bash install.sh --update --background` in its own process group on macOS
    and Linux;
-3. runs `sheaf-app` with all of its own arguments. On macOS and Linux it replaces itself with the app
-   (`exec`), so macOS sees the bundle's own process and the Dock shows one Sheaf. On Windows it starts the
+3. runs `argos-app` with all of its own arguments. On macOS and Linux it replaces itself with the app
+   (`exec`), so macOS sees the bundle's own process and the Dock shows one Argos. On Windows it starts the
    app and exits. It is built for the Windows GUI subsystem, so no console window opens.
 
-If `sheaf-app` is missing, it shows an error dialog. It has no options of its own.
+If `argos-app` is missing, it shows an error dialog. It has no options of its own.
 
 ### Installer flags
 
 | `install.sh` | `install.ps1` | Meaning |
 |---|---|---|
-| (none) | (none) | Install, or update and repair; asks before installing prerequisites; starts Sheaf at the end. |
-| `--update` | `-Update` | Fetch and, if there is a new commit (or `--force`), rebuild and reinstall. Does not start Sheaf. |
+| (none) | (none) | Install, or update and repair; asks before installing prerequisites; starts Argos at the end. |
+| `--update` | `-Update` | Fetch and, if there is a new commit (or `--force`), rebuild and reinstall. Does not start Argos. |
 | `--background` | `-Background` | With `--update`: no questions, output to `logs/update.log`, notification when an update was installed. Installs no prerequisites, except `rustup update` when Rust is older than the workspace's `rust-version`. Exits quietly if another update holds the lock. |
 | `--uninstall` | `-Uninstall` | Remove the installation (see above). |
 | `--status` | `-Status` | Print the installed commit, folders, settings, last check and the end of the log. |
 | `--branch NAME` | `-Branch NAME` | Follow another branch (saved in `settings.conf`). |
 | `--repo URL` | `-Repo URL` | Clone from another URL (saved as the clone's `origin`). |
-| `--auto-update on\|off` | `-AutoUpdate on\|off` | Save the setting. Given alone, with Sheaf installed, it only saves. |
+| `--auto-update on\|off` | `-AutoUpdate on\|off` | Save the setting. Given alone, with Argos installed, it only saves. |
 | `--force` | `-Force` | Rebuild even when the installed commit is current. |
 | `--yes` | `-Yes` | Install missing prerequisites without asking. |
-| `--no-launch` | `-NoLaunch` | Do not start Sheaf at the end. |
-| `--no-path` | `-NoPath` | Do not put `sheaf` and `sheaf-mcp` on `PATH`. |
+| `--no-launch` | `-NoLaunch` | Do not start Argos at the end. |
+| `--no-path` | `-NoPath` | Do not put `argos` and `argos-mcp` on `PATH`. |
 | | `-NoDesktopShortcut` | Do not create the desktop shortcut. |
 | | `-PauseAtEnd` | Wait for Enter before closing (used by the shortcuts and the Apps list). |
 | `--home DIR` | `-InstallDir DIR` | Install folder. |
@@ -221,9 +221,9 @@ itself to `HOME`, and writes `state/installed.txt`.
 
 ### Build and install
 
-Stage 2 builds `cargo build --release -p sheaf-app -p sheaf-cli -p sheaf-mcp -p sheaf-launcher` with
-`CARGO_TARGET_DIR=HOME/source/target`, then copies `sheaf-app`, `sheaf`, `sheaf-mcp` and
-`sheaf-launcher` to the programs folder. On Linux the desktop app is built in a separate step and is
+Stage 2 builds `cargo build --release -p argos-app -p argos-cli -p argos-mcp -p argos-launcher` with
+`CARGO_TARGET_DIR=HOME/source/target`, then copies `argos-app`, `argos`, `argos-mcp` and
+`argos-launcher` to the programs folder. On Linux the desktop app is built in a separate step and is
 optional: when it does not build, the other programs are still installed. When a push adds or renames a binary or package, update the lists in both
 scripts.
 
@@ -236,7 +236,7 @@ rewritten, and the bundle is signed again ad hoc.
 
 Background Git never prompts: `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never` and
 `GIT_SSH_COMMAND="ssh -o BatchMode=yes"`. A fetch that needs a new sign-in fails and is logged; the
-**Update Sheaf** shortcut or `install.sh --update` signs in again.
+**Update Argos** shortcut or `install.sh --update` signs in again.
 
 ### Testing a change to the installer
 
@@ -248,11 +248,11 @@ takes as long as a real install. It never touches the real installation.
 To try things by hand, install a test copy from a local commit:
 
 ```bash
-SHEAF_HOME=/tmp/sheaf-test SHEAF_APP_DIR=/tmp/sheaf-test/apps \
+ARGOS_HOME=/tmp/argos-test ARGOS_APP_DIR=/tmp/argos-test/apps \
   bash installer/install.sh --repo "$PWD" --branch "$(git branch --show-current)" --no-launch --no-path --yes
 ```
 
 Commit something, then `--update` with the same variables picks it up. On Windows use
-`-InstallDir $env:TEMP\sheaf-test -Repo $PWD -NoDesktopShortcut -NoPath -NoLaunch`; that still writes
-the Start menu shortcuts, the Apps entry and the `.sheaf` association for the test copy, so run
+`-InstallDir $env:TEMP\argos-test -Repo $PWD -NoDesktopShortcut -NoPath -NoLaunch`; that still writes
+the Start menu shortcuts, the Apps entry and the `.argos` association for the test copy, so run
 `-Uninstall` with the same `-InstallDir` afterwards.

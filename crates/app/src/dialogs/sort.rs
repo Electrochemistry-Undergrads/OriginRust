@@ -3,9 +3,9 @@
 //! Worksheet > Sort Columns by Label... (which label row to order the columns by).
 
 use super::frame::{DialogButton, button_row};
+use argos_core::sheetops::{ColumnLabel, SortKey};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui;
-use sheaf_core::sheetops::{ColumnLabel, SortKey};
-use sheaf_core::{ColumnId, Project, WindowId};
 use std::ops::Range;
 
 /// What a sort window sorts.

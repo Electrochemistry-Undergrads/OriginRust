@@ -7,7 +7,7 @@ UpSet plot was not measured.
 ## What it does
 
 An UpSet plot can colour each set's size bar and its member dots from the layer palette (set order); saved with the
-plot; CLI `sheaf plot -t upset --upset-color-sets`. It combines with the colours by degree (T511) of the intersection
+plot; CLI `argos plot -t upset --upset-color-sets`. It combines with the colours by degree (T511) of the intersection
 bars.
 
 ## Tests

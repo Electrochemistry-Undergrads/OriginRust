@@ -17,7 +17,7 @@ help page ("Group the selected objects", "Ungroup the selected objects"), **not 
 
 ## Left
 
-- Nested groups, which Origin may keep. Sheaf has one flat group number per object.
+- Nested groups, which Origin may keep. Argos has one flat group number per object.
 - Groups across layers.
 - Writing groups to `.opj`.
 - Measuring Origin.

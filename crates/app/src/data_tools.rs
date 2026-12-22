@@ -2,13 +2,13 @@
 //! rectangle or, with Space, a freehand path; click an unmasked point to mask it; Tab limits it to the
 //! active plot; U switches to unmasking), Move Data Points (drag a point) and Remove Bad Data Points
 //! (click or Left/Right pick a point, Enter removes it), as measured in Origin 2016 (graphing spec 20.4). They pick points with the Data Reader's code ([`reader`]), and
-//! they only push an [`Action`]: the worksheet changes are `Document` edits of sheaf-core.
+//! they only push an [`Action`]: the worksheet changes are `Document` edits of argos-core.
 
 use crate::actions::{Action, DataEdit, DataTool};
 use crate::reader::{self, Pick, Point};
+use argos_core::{DataCell, Project, WindowId};
+use argos_plot::LayerGeometry;
 use eframe::egui::{self, Color32, CursorIcon, Painter, Pos2, Rect, Response, Stroke};
-use sheaf_core::{DataCell, Project, WindowId};
-use sheaf_plot::LayerGeometry;
 
 /// A drag in progress.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +30,7 @@ pub struct State {
     /// Mask: Tab limits the tool to the active plot (Origin's default is all plots of the layer).
     pub active_plot_only: bool,
     /// Mask: U switches the tool to unmasking (Origin has this only on the Tools toolbar's mask
-    /// flyout; Sheaf has no such button).
+    /// flyout; Argos has no such button).
     pub unmask: bool,
     /// Mask: Space switches the rectangle to a freehand closed path.
     pub freehand: bool,

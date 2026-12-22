@@ -8,8 +8,8 @@
 
 use crate::actions::{Action, DataEdit};
 use crate::gadget::{GadgetOp, Integrator};
+use argos_core::{ColumnData, ColumnId, DataCell, Designation, Project, WindowId};
 use eframe::egui;
-use sheaf_core::{ColumnData, ColumnId, DataCell, Designation, Project, WindowId};
 
 /// The workbook and sheet the report goes to (Origin's `[Cluster]RegionStats`).
 pub const CLUSTER_BOOK: &str = "Cluster";
@@ -90,7 +90,7 @@ impl Integrator {
             let Some((x, y)) = crate::gadget::plot_xy(project, graph, self.layer, i) else { continue };
             let Some(col) = project.column(p.y) else { continue };
             let filters = project.plot_row_filters(p);
-            let (start, end) = sheaf_core::stack::row_range(p, x.len().min(y.len()));
+            let (start, end) = argos_core::stack::row_range(p, x.len().min(y.len()));
             let masked_in = |id: Option<ColumnId>, r: usize| {
                 id.and_then(|id| project.column(id)).and_then(|c| c.active_mask()).is_some_and(|m| m.contains(&r))
             };
@@ -119,7 +119,7 @@ impl Integrator {
 pub fn copy_text(found: &[PlotHits]) -> String {
     let mut text = String::new();
     for h in found.iter().flat_map(|p| &p.hits) {
-        text.push_str(&format!("{}\t{}\n", h.row + 1, sheaf_core::format::format_general(h.y, 14)));
+        text.push_str(&format!("{}\t{}\n", h.row + 1, argos_core::format::format_general(h.y, 14)));
     }
     text
 }
@@ -131,7 +131,7 @@ pub fn cells(found: &[PlotHits]) -> Vec<DataCell> {
 
 /// What the Result Log gets for one report: the region, then a column per row of the table.
 pub fn log_lines(region: &str, rows: &[(String, Stats)]) -> Vec<String> {
-    let g = |v: f64| sheaf_core::format::format_general(v, 6);
+    let g = |v: f64| argos_core::format::format_general(v, 6);
     let mut lines = vec![region.to_string()];
     for (name, s) in rows {
         lines.push(format!("Input Legend\t{name}"));
@@ -276,7 +276,7 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
                 return;
             }
             let rows = table(&found_now);
-            let cell = |v: f64| if v.is_finite() { sheaf_core::format::format_general(v, 6) } else { "--".to_string() };
+            let cell = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
             egui::ScrollArea::horizontal().show(ui, |ui| {
                 egui::Grid::new(("cluster_table", graph.0)).striped(true).show(ui, |ui| {
                     for head in [

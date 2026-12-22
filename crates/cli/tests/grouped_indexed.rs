@@ -1,18 +1,18 @@
-//! `sheaf plot -t grouped-columns` and `-t grouped-box` (T76): one numeric column split by one or two group columns.
+//! `argos plot -t grouped-columns` and `-t grouped-box` (T76): one numeric column split by one or two group columns.
 
-use sheaf_core::graph::{IndexedError, PlotKind};
+use argos_core::graph::{IndexedError, PlotKind};
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-grouped-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-grouped-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -35,8 +35,8 @@ fn csv(dir: &std::path::Path) -> PathBuf {
 fn grouped_columns_split_by_two_groups_with_error_bars() {
     let dir = scratch("columns");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -57,7 +57,7 @@ fn grouped_columns_split_by_two_groups_with_error_bars() {
     for t in [">KCl<", ">NaCl<", ">LiCl<", ">Electrolyte<"] {
         assert!(text.contains(t), "{t}");
     }
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert_eq!(layer.plots.len(), 2, "one plot per level of the second group column");
     assert!(layer.plots.iter().all(|p| p.kind == PlotKind::Column));
@@ -70,8 +70,8 @@ fn grouped_columns_split_by_two_groups_with_error_bars() {
 fn grouped_box_with_one_group_and_the_refusals() {
     let dir = scratch("box");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -86,7 +86,7 @@ fn grouped_box_with_one_group_and_the_refusals() {
         saved.to_str().unwrap(),
     ]);
     assert!(ok, "{e}");
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert_eq!(layer.plots.len(), 1);
     assert_eq!(layer.plots[0].kind, PlotKind::Box);
@@ -113,7 +113,7 @@ fn grouped_box_with_one_group_and_the_refusals() {
         let mut a = vec!["plot", csv.to_str().unwrap()];
         a.extend(args.iter());
         a.extend(["-o", o]);
-        let (ok, e) = sheaf(&a);
+        let (ok, e) = argos(&a);
         assert!(!ok && e.contains(want), "{args:?}: {e}");
     }
 }

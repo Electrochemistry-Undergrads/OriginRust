@@ -1,7 +1,7 @@
 //! Worksheet export uses the same raster and vector writers as graph export.
 use crate::{PlotError, RasterOptions, SystemFonts, emf, eps, psd, raster, svg};
-use sheaf_core::Worksheet;
-use sheaf_core::sheet_print::SheetImageSelection;
+use argos_core::Worksheet;
+use argos_core::sheet_print::SheetImageSelection;
 
 /// The worksheet picture in a lowercase extension (without a dot), at `dpi` for raster formats.
 /// EPS and EMF use the worksheet scene at its original size. Additional rasters use
@@ -55,7 +55,7 @@ fn image_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{Column, ColumnData, Designation, ids::ColumnId};
+    use argos_core::{Column, ColumnData, Designation, ids::ColumnId};
     use std::io::Cursor;
 
     fn sheet() -> Worksheet {
@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn worksheet_png_uses_the_saved_cell_measurements() {
-        use sheaf_core::sheet_view::CellMeasurements;
+        use argos_core::sheet_view::CellMeasurements;
 
         let mut sheet = sheet();
         let extent = |sheet: &Worksheet| {
@@ -167,9 +167,9 @@ mod tests {
 
     #[test]
     fn selected_worksheet_image_uses_visible_styled_cells_at_their_original_positions() {
-        use sheaf_core::Color;
-        use sheaf_core::cellformat::{CellFormat, FormatTarget};
-        use sheaf_core::rowfilter::RowFilter;
+        use argos_core::Color;
+        use argos_core::cellformat::{CellFormat, FormatTarget};
+        use argos_core::rowfilter::RowFilter;
 
         let mut sheet = sheet();
         sheet.columns[0].data = ColumnData::numeric(vec![10.0, 20.0, 30.0]);

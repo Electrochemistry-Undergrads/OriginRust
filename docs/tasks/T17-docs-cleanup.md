@@ -26,7 +26,7 @@ inputs match the checked commit. No changed-crate run applies to this docs-only 
    per peak. Fix the row.
 2. `docs/spec/gui-look.md` section 7 predates the grid work: the grid now has Long Name, Units,
    Comments and F(x)= rows, group numbers in headers ("A(X1)") and 5-decimal display. Sparklines and
-   Parameters label rows are still missing. Rewrite the "Sheaf today" part.
+   Parameters label rows are still missing. Rewrite the "Argos today" part.
 3. `crates/core/src/graph.rs` `AutoRange` doc says "with a small margin"; the code has none. Wait for
    `axis-range` to merge (it adds the margin), then make the doc state the rule it implements.
 4. `docs/spec/import-ascii.md` section 15: record the Origin measurement that mixed text/number

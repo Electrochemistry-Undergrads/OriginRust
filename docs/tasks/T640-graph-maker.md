@@ -1,7 +1,7 @@
 # T640: Graph Maker (first slice)
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", graphing "Graph Maker"), first slice. Origin 2023's Graph
-Maker; Origin 2016 has none, so the layout is Sheaf's own. Source: origin-2026-2027-gaps.md, "Graph Maker additions":
+Maker; Origin 2016 has none, so the layout is Argos's own. Source: origin-2026-2027-gaps.md, "Graph Maker additions":
 "the Graph Maker itself is not built".
 **Size:** M (this slice S).
 

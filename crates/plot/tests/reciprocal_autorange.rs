@@ -1,7 +1,7 @@
-use sheaf_core::Project;
-use sheaf_core::graph::{Axis, ScaleKind};
-use sheaf_core::template::Template;
-use sheaf_plot::ticks::resolve_axis;
+use argos_core::Project;
+use argos_core::graph::{Axis, ScaleKind};
+use argos_core::template::Template;
+use argos_plot::ticks::resolve_axis;
 
 fn reciprocal_axis() -> Axis {
     let mut project = Project::new();

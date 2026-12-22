@@ -4,7 +4,7 @@
 #[path = "fixtures/stationarity_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::stationarity::{AdfTerms, KpssNull, adf, kpss};
+use argos_calc::stationarity::{AdfTerms, KpssNull, adf, kpss};
 
 #[test]
 fn adf_and_kpss_match_numpy() {

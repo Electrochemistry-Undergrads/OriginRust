@@ -1,13 +1,13 @@
 use super::*;
-use sheaf_core::condformat::{self, Rule};
+use argos_core::condformat::{self, Rule};
 
-fn start_book(tag: &str) -> Harness<'static, SheafApp> {
+fn start_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     h
 }
 
-fn select_in_state(h: &mut Harness<'static, SheafApp>, sel: Sel) {
+fn select_in_state(h: &mut Harness<'static, ArgosApp>, sel: Sel) {
     let book = project(h).workbooks().next().unwrap().id;
     let sheet = sheet(h).clone();
     let state = h.state_mut().books.get_mut(&book).unwrap();
@@ -17,12 +17,12 @@ fn select_in_state(h: &mut Harness<'static, SheafApp>, sel: Sel) {
     }
 }
 
-fn rules(h: &Harness<'static, SheafApp>) -> Vec<condformat::CondFormat> {
+fn rules(h: &Harness<'static, ArgosApp>) -> Vec<condformat::CondFormat> {
     sheet(h).cond_formats.clone()
 }
 
 /// Every filled rectangle the last frame painted: (rect, colour), looking into shape groups.
-fn painted(h: &Harness<'static, SheafApp>) -> Vec<(egui::Rect, egui::Color32)> {
+fn painted(h: &Harness<'static, ArgosApp>) -> Vec<(egui::Rect, egui::Color32)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::Color32)>) {
         match shape {
             egui::Shape::Rect(r) => out.push((r.rect, r.fill)),
@@ -37,12 +37,12 @@ fn painted(h: &Harness<'static, SheafApp>) -> Vec<(egui::Rect, egui::Color32)> {
     out
 }
 
-fn rgb(c: sheaf_core::color::Color) -> egui::Color32 {
+fn rgb(c: argos_core::color::Color) -> egui::Color32 {
     egui::Color32::from_rgb(c.r, c.g, c.b)
 }
 
 /// The fill painted behind the cell that shows `text`, if it is one of the rule colours.
-fn fill_behind(h: &Harness<'static, SheafApp>, text: &str) -> Option<egui::Color32> {
+fn fill_behind(h: &Harness<'static, ArgosApp>, text: &str) -> Option<egui::Color32> {
     let centre = grid_text(h, text).rect().center();
     painted(h)
         .into_iter()
@@ -52,7 +52,7 @@ fn fill_behind(h: &Harness<'static, SheafApp>, text: &str) -> Option<egui::Color
 }
 
 /// Selects column B from its head and adds Highlight Min Max, column-wise.
-fn apply_column_wise(h: &mut Harness<'static, SheafApp>) {
+fn apply_column_wise(h: &mut Harness<'static, ArgosApp>) {
     click_text(h, "B(Y1)");
     menu_path(h, &["Worksheet", "Conditional Formatting", "Highlight Min Max..."]);
     click(h, "Column-wise");
@@ -195,14 +195,14 @@ fn deleting_all_columns_of_a_rule_drops_it_with_the_delete() {
 }
 
 /// The fill painted behind the cell that shows `text`, if it is `colour`.
-fn painted_behind(h: &Harness<'static, SheafApp>, text: &str, colour: sheaf_core::color::Color) -> bool {
+fn painted_behind(h: &Harness<'static, ArgosApp>, text: &str, colour: argos_core::color::Color) -> bool {
     let centre = grid_text(h, text).rect().center();
     painted(h).into_iter().any(|(r, c)| r.contains(centre) && c == rgb(colour))
 }
 
 #[test]
 fn conditional_heatmap_colours_a_column_from_its_minimum_to_its_maximum() {
-    use sheaf_core::condformat::heatmap;
+    use argos_core::condformat::heatmap;
     let mut h = start_book("cf-heatmap");
     click_text(&mut h, "B(Y1)");
     menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Heatmap..."]);
@@ -217,7 +217,7 @@ fn conditional_heatmap_colours_a_column_from_its_minimum_to_its_maximum() {
     let b = &s.columns[1];
     let min_row = b.numeric().unwrap().iter().position(|v| *v == 2.5).unwrap();
     let style = condformat::evaluate(&s, &s.cond_formats).get(b.id, min_row).unwrap();
-    assert_eq!((style.fill, style.font), (Some(heatmap::DEFAULT_FROM), Some(sheaf_core::color::Color::BLACK)));
+    assert_eq!((style.fill, style.font), (Some(heatmap::DEFAULT_FROM), Some(argos_core::color::Color::BLACK)));
     assert!(painted_behind(&h, "8.5", heatmap::DEFAULT_TO), "the maximum takes the To colour");
     assert!(!painted_behind(&h, "30.5", heatmap::DEFAULT_TO), "other columns are untouched");
     // Undo removes the rule and its colours.
@@ -229,7 +229,7 @@ fn conditional_heatmap_colours_a_column_from_its_minimum_to_its_maximum() {
 
 #[test]
 fn conditional_heatmap_options_reach_the_rule() {
-    use sheaf_core::condformat::heatmap::{Mixing, Target};
+    use argos_core::condformat::heatmap::{Mixing, Target};
     let mut h = start_book("cf-heatmap-options");
     click_text(&mut h, "B(Y1)");
     menu_path(&mut h, &["Worksheet", "Conditional Formatting", "Conditional Heatmap..."]);
@@ -249,13 +249,13 @@ fn conditional_heatmap_options_reach_the_rule() {
     let b = &s.columns[1];
     let max_row = b.numeric().unwrap().iter().position(|v| *v == 8.5).unwrap();
     let style = styles.get(b.id, max_row).unwrap();
-    assert_eq!((style.fill, style.font), (None, Some(sheaf_core::condformat::heatmap::DEFAULT_FROM)));
+    assert_eq!((style.fill, style.font), (None, Some(argos_core::condformat::heatmap::DEFAULT_FROM)));
 }
 
 #[test]
 fn conditional_heatmap_loads_flips_and_reopens_a_palette() {
-    use sheaf_core::condformat::heatmap::Mixing;
-    use sheaf_core::template::color_list;
+    use argos_core::condformat::heatmap::Mixing;
+    use argos_core::template::color_list;
 
     let mut h = start_book("cf-heatmap-palette");
     click_text(&mut h, "B(Y1)");
@@ -279,7 +279,7 @@ fn conditional_heatmap_loads_flips_and_reopens_a_palette() {
     assert!(painted_behind(&h, "2.5", colors[colors.len() - 1]));
     assert!(painted_behind(&h, "8.5", colors[0]));
 
-    let path = save_dir("cf-heatmap-palette").join("heatmap.sheaf");
+    let path = save_dir("cf-heatmap-palette").join("heatmap.argos");
     h.state_mut().path = Some(path.clone());
     ctrl_s(&mut h);
     let mut reopened = start(vec![path]);
@@ -295,8 +295,8 @@ fn conditional_heatmap_loads_flips_and_reopens_a_palette() {
 
 #[test]
 fn conditional_heatmap_file_palette_survives_edit_flip_and_reopen_without_the_file() {
-    use sheaf_core::color::Color;
-    use sheaf_core::condformat::heatmap::Mixing;
+    use argos_core::color::Color;
+    use argos_core::condformat::heatmap::Mixing;
 
     let dir = save_dir("cf-heatmap-file-palette");
     let file = dir.join("Generated.pal");
@@ -331,7 +331,7 @@ fn conditional_heatmap_file_palette_survives_edit_flip_and_reopen_without_the_fi
     assert!(painted_behind(&h, "2.5", Color::rgb(250, 240, 230)));
     assert!(painted_behind(&h, "8.5", Color::rgb(3, 7, 11)));
 
-    let path = dir.join("heatmap.sheaf");
+    let path = dir.join("heatmap.argos");
     h.state_mut().path = Some(path.clone());
     ctrl_s(&mut h);
     std::fs::remove_file(file).unwrap();
@@ -391,12 +391,12 @@ fn conditional_pareto_takes_its_rule_and_the_least_frequent_colours() {
     assert_eq!(colours.fill, Some(condformat::BOTTOM_FILL), "least frequent takes the bottom colours");
 }
 
-fn open_manager(h: &mut Harness<'static, SheafApp>) {
+fn open_manager(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Worksheet", "Conditional Formatting", "Conditional Format Manager..."]);
 }
 
 /// Two rules on column B: Min Max (column-wise) under Top Bottom (the newer, on top).
-fn two_rules(tag: &str) -> Harness<'static, SheafApp> {
+fn two_rules(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start_book(tag);
     apply_column_wise(&mut h);
     click_text(&mut h, "B(Y1)");
@@ -433,7 +433,7 @@ fn the_manager_lists_moves_and_removes_formats_each_as_one_undo_step() {
     assert!(h.state().cond_manager.is_none());
 }
 
-fn four_manager_rules(tag: &str) -> Harness<'static, SheafApp> {
+fn four_manager_rules(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = two_rules(tag);
     let book = project(&h).workbooks().next().unwrap().id;
     let two = rules(&h);
@@ -484,7 +484,7 @@ fn manager_row_drag_moves_priority_and_selection_with_one_undo_step() {
     assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
 }
 
-fn begin_manager_drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2) {
+fn begin_manager_drag(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2) {
     h.event(egui::Event::PointerMoved(from));
     h.step();
     h.event(egui::Event::PointerButton {
@@ -501,7 +501,7 @@ fn begin_manager_drag(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: 
     assert!(egui::DragAndDrop::has_any_payload(&h.ctx), "the grip starts an actual drag");
 }
 
-fn release_manager_drag(h: &mut Harness<'static, SheafApp>, to: egui::Pos2) {
+fn release_manager_drag(h: &mut Harness<'static, ArgosApp>, to: egui::Pos2) {
     h.event(egui::Event::PointerButton {
         pos: to,
         button: egui::PointerButton::Primary,
@@ -572,7 +572,7 @@ fn the_manager_renames_a_format_by_double_click() {
     assert!(matches!(rules(&h)[0].rule, Rule::TopBottom { .. }), "only the name changed");
 }
 
-fn edit_range(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn edit_range(h: &mut Harness<'static, ArgosApp>, text: &str) {
     let at = h.get_by_label("B; rows 1 to end").rect().center();
     double_click_at(h, at);
     assert!(h.query_by_label("Conditional format range").is_some());
@@ -623,7 +623,7 @@ fn a_selection_on_the_worksheet_becomes_the_range_being_edited() {
     settle(&mut h);
     let at = h.get_by_label("B; rows 1 to end").rect().center();
     double_click_at(&mut h, at);
-    let typed = |h: &Harness<'static, SheafApp>| h.get_by_label("Conditional format range").value().unwrap();
+    let typed = |h: &Harness<'static, ArgosApp>| h.get_by_label("Conditional format range").value().unwrap();
     assert_eq!(typed(&h), "B");
 
     // A block drawn from its lower end, then a whole column from its head.
@@ -672,9 +672,9 @@ fn a_clicked_cell_is_applied_by_enter_and_the_editor_keeps_the_keyboard() {
     settle(&mut h);
     let at = h.get_by_label("B; rows 1 to end").rect().center();
     double_click_at(&mut h, at);
-    let typed = |h: &Harness<'static, SheafApp>| h.get_by_label("Conditional format range").value().unwrap();
+    let typed = |h: &Harness<'static, ArgosApp>| h.get_by_label("Conditional format range").value().unwrap();
 
-    let press_and_release = |h: &mut Harness<'static, SheafApp>, text: &str| {
+    let press_and_release = |h: &mut Harness<'static, ArgosApp>, text: &str| {
         let at = grid_text(h, text).rect().center();
         h.drag_at(at);
         settle(h);
@@ -762,7 +762,7 @@ fn edit_rule_reopens_the_rules_window_filled_in_and_replaces_it_in_place() {
 }
 
 /// Opens Conditional Highlight on column B and picks Custom with `condition`.
-fn highlight_custom(h: &mut Harness<'static, SheafApp>, condition: &str) {
+fn highlight_custom(h: &mut Harness<'static, ArgosApp>, condition: &str) {
     click_text(h, "B(Y1)");
     menu_path(h, &["Worksheet", "Conditional Formatting", "Conditional Highlight..."]);
     h.get_by_value("Equal to").click();

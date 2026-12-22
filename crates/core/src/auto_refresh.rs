@@ -1,9 +1,9 @@
-//! File > Import > Auto Refresh... (T442; Origin 2019b's Data Connectors and Origin 2026's periodic refresh, Sheaf's
+//! File > Import > Auto Refresh... (T442; Origin 2019b's Data Connectors and Origin 2026's periodic refresh, Argos's
 //! own design): an imported workbook keeps its link to the source file and re-imports it on a timer, as
 //! File > Import > Re-Import Directly does (T98), optionally only when the file has changed since the last read. The
 //! timer can be paused; the setting is saved with the workbook.
 //!
-//! Sheaf's choices (Origin 2026 not measured here, Origin 2016 has none): 5 seconds to 1 day between checks, 60 by
+//! Argos's choices (Origin 2026 not measured here, Origin 2016 has none): 5 seconds to 1 day between checks, 60 by
 //! default; "only when changed" on by default (the file's modification time); a refresh that fails pauses the
 //! timer so a missing file is not read every few seconds.
 

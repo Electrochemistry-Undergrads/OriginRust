@@ -6,7 +6,7 @@
 
 ## What it does
 
-`sheaf_io::edf` reads EDF and BDF recordings as Origin 2016's EDF filter laid out hand-made ones: one sheet named
+`argos_io::edf` reads EDF and BDF recordings as Origin 2016's EDF filter laid out hand-made ones: one sheet named
 after the file, a Y column per signal (label, dimension, rate as comment), Origin's sample scaling, and a sampling
 interval from the recording's start as a date number in steps of the whole duration / (samples - 1). EDF+ files,
 which Origin refuses, are read without their annotation signals.

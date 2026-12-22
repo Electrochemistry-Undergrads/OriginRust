@@ -5,7 +5,7 @@ list of the project's books, sheets, columns and graphs, with where each is, its
 search over all of these narrows the list as you type, and a Show filter keeps one kind. Clicking a name previews the
 item (a column's first values, a sheet's size, a book's sheets, a graph's layers and plots). Go To or a double click
 opens it, as a Find in Project hit does. Ticked items get one field set at once ("Apply to n Ticked", one undo step).
-Sheaf's own design (Origin 2016 has no Project Browser).
+Argos's own design (Origin 2016 has no Project Browser).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Project Browser".
 
 ## Left

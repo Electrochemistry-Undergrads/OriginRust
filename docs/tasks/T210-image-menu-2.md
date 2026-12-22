@@ -1,6 +1,6 @@
 # T210: Image menu Levels, Subtract, Crop, Resize (B14 slice, T207 follow-up)
 
-**Status:** done 2026-11-20 (Claude Windows "obj-align"). The formulas are Sheaf's, **not measured**.
+**Status:** done 2026-11-20 (Claude Windows "obj-align"). The formulas are Argos's, **not measured**.
 **Size:** S. **Source:** greyed inventory package B14.
 **Spec:** `docs/spec/matrices.md` 7i.
 

@@ -3,8 +3,8 @@
 use crate::exec::{self, Policy, Session};
 use crate::roots::Roots;
 use crate::{prompts, resources, tools};
+use argos_core::Document;
 use serde_json::{Map, Value, json};
-use sheaf_core::Document;
 
 pub const NEWEST_PROTOCOL: &str = "2025-06-18";
 pub const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -127,7 +127,7 @@ pub(crate) fn initialize_result(protocol: &str, instructions: String) -> Value {
             "resources": {"subscribe": false, "listChanged": false},
             "prompts": {"listChanged": false}
         },
-        "serverInfo": {"name": "sheaf-mcp", "version": env!("CARGO_PKG_VERSION")},
+        "serverInfo": {"name": "argos-mcp", "version": env!("CARGO_PKG_VERSION")},
         "instructions": instructions
     })
 }
@@ -145,7 +145,7 @@ impl Server {
     }
 
     /// The project the server holds.
-    pub fn project(&self) -> &sheaf_core::Project {
+    pub fn project(&self) -> &argos_core::Project {
         self.doc.project()
     }
 
@@ -222,7 +222,7 @@ impl Server {
             )
         };
         format!(
-            "Sheaf holds one project per server. Workbooks, sheets, columns and graphs are named by their names \
+            "Argos holds one project per server. Workbooks, sheets, columns and graphs are named by their names \
              (Book1, Sheet1, B, Graph1), never by numbers; rows count from 1. Start with import_files or \
              open_project, look with list_contents and read_columns, then plot, analyze, fit, export_graph \
              and save_project. {roots}"
@@ -365,7 +365,7 @@ mod tests {
         }
         let r = reply(&mut s, &init("1999-01-01"));
         assert_eq!(r["result"]["protocolVersion"], NEWEST_PROTOCOL);
-        assert_eq!(r["result"]["serverInfo"]["name"], "sheaf-mcp");
+        assert_eq!(r["result"]["serverInfo"]["name"], "argos-mcp");
         assert_eq!(r["result"]["capabilities"]["tools"]["listChanged"], false);
         assert!(r["result"]["instructions"].as_str().unwrap().contains("--root"));
     }

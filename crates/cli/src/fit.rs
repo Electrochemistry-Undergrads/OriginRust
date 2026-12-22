@@ -1,16 +1,16 @@
-//! `sheaf fit`: fit a model to worksheet columns without a window and print Origin-style tables.
+//! `argos fit`: fit a model to worksheet columns without a window and print Origin-style tables.
 
 use crate::analyze::short_number;
 use crate::args::FitArgs;
 use crate::commands::{is_project, load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::{Context, Result};
-use sheaf_core::Project;
-use sheaf_core::fitting::FitOutcome;
-use sheaf_ops::cli_fit::fit_spec;
-use sheaf_ops::fit::FitRun;
+use argos_core::Project;
+use argos_core::fitting::FitOutcome;
+use argos_ops::cli_fit::fit_spec;
+use argos_ops::fit::FitRun;
 
 fn list_functions() {
-    let functions = sheaf_ops::fit::list_models();
+    let functions = argos_ops::fit::list_models();
     let width = functions.iter().map(|f| f.name.len()).max().unwrap_or(4);
     let mut category = String::new();
     for f in &functions {
@@ -139,7 +139,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
     }
     let input = a.input.as_ref().expect("clap requires an input unless --list is given");
     let spec = fit_spec(&a);
-    let prepared = sheaf_ops::fit::prepare(&spec)?;
+    let prepared = argos_ops::fit::prepare(&spec)?;
     let mut project = if is_project(input) {
         load_project(input)?
     } else {
@@ -147,7 +147,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
         p.adopt_workbook(read_data_file(input, &read_settings(&a.read)?)?.workbook);
         p
     };
-    let result = sheaf_ops::fit::run(&mut project, &spec, &prepared)?;
+    let result = argos_ops::fit::run(&mut project, &spec, &prepared)?;
     let book = result.book;
     match &result.run {
         FitRun::Regression(out) => print_regression(out),
@@ -177,16 +177,16 @@ pub fn fit(a: FitArgs) -> Result<()> {
         && let Some(path) = &a.plot
     {
         crate::commands::require_positive("--dpi", Some(a.dpi))?;
-        let graph = sheaf_ops::fit::fit_graph(&mut project, &outcomes[0], columns[0])?;
+        let graph = argos_ops::fit::fit_graph(&mut project, &outcomes[0], columns[0])?;
         if a.mark_ec50 {
             let m = project.mark_ec50(graph, &outcomes[0]).map_err(anyhow::Error::msg)?;
             println!(
                 "EC50 marked at X = {} with the half response {}",
-                sheaf_core::format::format_general(m.x, 6),
-                sheaf_core::format::format_general(m.y, 6)
+                argos_core::format::format_general(m.x, 6),
+                argos_core::format::format_general(m.y, 6)
             );
         }
-        sheaf_plot::export_file(&project, graph, path, a.dpi)
+        argos_plot::export_file(&project, graph, path, a.dpi)
             .with_context(|| format!("could not write '{}'", path.display()))?;
         println!("wrote {}", path.display());
     }
@@ -199,7 +199,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
     Ok(())
 }
 
-fn print_regression(out: &sheaf_core::fitting::MultiRegOutcome) {
+fn print_regression(out: &argos_core::fitting::MultiRegOutcome) {
     println!(
         "{}: {}
 ",
@@ -241,8 +241,8 @@ F = {}, Prob>F = {}",
     );
 }
 
-fn print_comparison(o: &sheaf_core::fitting::CompareOutcome) {
-    use sheaf_core::fitting::Verdict;
+fn print_comparison(o: &argos_core::fitting::CompareOutcome) {
+    use argos_core::fitting::Verdict;
     let c = &o.comparison;
     let names = [c.models[0].name.clone(), c.models[1].name.clone()];
     let verdict = |v: Verdict| match v {
@@ -277,7 +277,7 @@ fn print_comparison(o: &sheaf_core::fitting::CompareOutcome) {
     println!("\n{}", o.message);
 }
 
-fn print_best_subsets(o: &sheaf_core::fitting::BestSubsetOutcome) {
+fn print_best_subsets(o: &argos_core::fitting::BestSubsetOutcome) {
     let head = ["Predictors", "k", "R^2", "Adj. R^2", "Cp", "AIC", "BIC", "Best by"].map(String::from).to_vec();
     let mut table = vec![head];
     let r = &o.result;
@@ -302,7 +302,7 @@ fn print_best_subsets(o: &sheaf_core::fitting::BestSubsetOutcome) {
     println!("\n{}", o.message);
 }
 
-fn print_ranking(o: &sheaf_core::fitting::RankOutcome) {
+fn print_ranking(o: &argos_core::fitting::RankOutcome) {
     let head =
         ["Rank", "Function", "Parameters", "RSS", "AICc", "AICc delta", "Weight", "BIC"].map(String::from).to_vec();
     let mut table = vec![head];

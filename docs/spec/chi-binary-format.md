@@ -179,7 +179,7 @@ rounding of the text.
   arrays are cut short; CV parameters that do not make a sweep (High E not above Low E, Init E outside
   the range, sample interval not positive).
 - `import_file` decides by the first four bytes, not by the extension, so the app's import dialog,
-  `sheaf import`, `sheaf info` and `sheaf plot` take `.bin` files (and a binary file with any other
+  `argos import`, `argos info` and `argos plot` take `.bin` files (and a binary file with any other
   name). Choosing "Delimited text" for such a file gives the usual "binary file" message.
 
 ## 4. Physical checks (and which were done on what)
@@ -212,7 +212,7 @@ the data):
   stored sweep covers exactly Low E to High E, the current of upward legs is positive; the i-t time
   of the last point equals the run time to within 0.1 percent; the CP potential reaches each limit to
   within 1 mV and turns one time fewer than its segment count.
-- Looking at the figures (`sheaf plot`): the CV looks like a CV with oxidation and reduction waves
+- Looking at the figures (`argos plot`): the CV looks like a CV with oxidation and reduction waves
   and nearly overlapping scans; the i-t files are current decays; the CP is a charge-discharge curve
   with plateaus. This does not prove the numbers but excludes gross errors (a wrong channel or a
   wrong waveform would not look like this).

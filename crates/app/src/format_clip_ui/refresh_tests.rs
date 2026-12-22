@@ -1,5 +1,5 @@
 use super::*;
-use sheaf_core::{Project, template::Template};
+use argos_core::{Project, template::Template};
 use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -9,7 +9,7 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 
 fn file() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "sheaf-format-refresh-{}-{}",
+        "argos-format-refresh-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
@@ -120,7 +120,7 @@ fn failed_local_copy_keeps_memory_instead_of_reloading_the_older_disk_copy() {
     let mut project = Project::new();
     let id = project.add_graph(Template::Line);
     let font = project.graph(id).unwrap().layers[0].new_label_font();
-    project.graph_mut(id).unwrap().layers[0].labels.push(sheaf_core::graph::TextLabel::new(
+    project.graph_mut(id).unwrap().layers[0].labels.push(argos_core::graph::TextLabel::new(
         "x".repeat(16 * 1024 * 1024 + 1),
         0.5,
         0.5,

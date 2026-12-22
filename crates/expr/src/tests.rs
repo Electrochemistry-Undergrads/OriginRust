@@ -941,7 +941,7 @@ fn substitute_uses_origins_replacement_then_search_argument_order() {
 
 #[test]
 fn substitute_handles_empty_search_and_invalid_occurrences_without_changing_text() {
-    // Guard cases not specified by Origin's documentation: Sheaf leaves the text unchanged.
+    // Guard cases not specified by Origin's documentation: Argos leaves the text unchanged.
     for src in [
         r#"substitute("raw","clean","")$"#,
         r#"substitute("raw","clean","raw",-1)$"#,
@@ -1333,7 +1333,7 @@ fn a_relative_column_is_found_by_a_host_that_registers_it() {
 
 #[test]
 fn hour_minute_and_second_of_a_date_time_number() {
-    // T239, Sheaf's rule (not measured): the time of day rounded to the millisecond.
+    // T239, Argos's rule (not measured): the time of day rounded to the millisecond.
     assert_eq!(ev("hour(date(2020,1,1)+0.75)"), 18.0);
     assert_eq!(ev("minute(date(2020,1,1)+0.75)"), 0.0);
     assert_eq!(ev("hour(date(2020,1,1)+time(12,0,30))"), 12.0);
@@ -1375,7 +1375,7 @@ fn numextract_and_numbreak_follow_origins_reference() {
     assert_eq!(ev(r#"Numbreak("Club45North", 3)"#), 5.0);
     assert_eq!(ev(r#"Numbreak("Club45North", 7)"#), 0.0, "no change to the end");
     assert_eq!(ev(r#"NumBreak("abcd12,3", 5)"#), 7.0);
-    // The page says -1 here but 0 in its Return section; Sheaf gives 0, as for every other run.
+    // The page says -1 here but 0 in its Return section; Argos gives 0, as for every other run.
     assert_eq!(ev(r#"NumBreak("abcd12,343", 5, 1)"#), 0.0);
     assert_eq!(ev(r#"numbreak("abc", 9)"#), 0.0, "an offset past the end");
 }
@@ -1439,7 +1439,7 @@ fn a_named_block_takes_every_cell_of_its_columns_in_statistics() {
 
 #[test]
 fn token_takes_the_nth_word_from_either_end() {
-    // T430 (Sheaf's own): words are runs of letters and digits.
+    // T430 (Argos's own): words are runs of letters and digits.
     assert_eq!(ev_text(r#"token("Smith, John A.", 2)"#), "John");
     assert_eq!(ev_text(r#"token("Smith, John A.", -1)"#), "A");
     assert_eq!(ev_text(r#"token("2024-03-17", 2)"#), "03");

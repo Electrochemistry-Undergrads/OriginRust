@@ -1,12 +1,12 @@
 //! Tools > Import Filters Manager... (T106): Origin 2016's "Filter Manager" lists the import filters
 //! (Filter, Folder, Supported, File Extensions, Drag&Drop Exclusion; Customize Menu..., Edit, Apply,
-//! Cancel, measured 2026-11-16). Sheaf's controls file drops and lists the saved settings of each
-//! import window (Dialog Themes, `sheaf_io::themes`) with Delete. Rules in
+//! Cancel, measured 2026-11-16). Argos's controls file drops and lists the saved settings of each
+//! import window (Dialog Themes, `argos_io::themes`) with Delete. Rules in
 //! `docs/spec/import-ascii.md`, "Dialog themes".
 
+use argos_io::import_filters::{DropFilter, DropSettings};
+use argos_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, Kind};
 use eframe::egui::{self, RichText};
-use sheaf_io::import_filters::{DropFilter, DropSettings};
-use sheaf_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, Kind};
 use std::path::{Path, PathBuf};
 
 fn kind_name(kind: Kind) -> &'static str {
@@ -20,17 +20,17 @@ fn kind_name(kind: Kind) -> &'static str {
 /// The saved theme names of one import window.
 pub fn theme_names(dir: &Path, kind: Kind) -> Vec<String> {
     match kind {
-        Kind::Ascii => sheaf_io::themes::names::<AsciiSettings>(dir),
-        Kind::Chi => sheaf_io::themes::names::<ChiSettings>(dir),
-        Kind::Excel => sheaf_io::themes::names::<ExcelSettings>(dir),
+        Kind::Ascii => argos_io::themes::names::<AsciiSettings>(dir),
+        Kind::Chi => argos_io::themes::names::<ChiSettings>(dir),
+        Kind::Excel => argos_io::themes::names::<ExcelSettings>(dir),
     }
 }
 
 fn delete(dir: &Path, kind: Kind, name: &str) -> bool {
     let r = match kind {
-        Kind::Ascii => sheaf_io::themes::delete_theme::<AsciiSettings>(dir, name),
-        Kind::Chi => sheaf_io::themes::delete_theme::<ChiSettings>(dir, name),
-        Kind::Excel => sheaf_io::themes::delete_theme::<ExcelSettings>(dir, name),
+        Kind::Ascii => argos_io::themes::delete_theme::<AsciiSettings>(dir, name),
+        Kind::Chi => argos_io::themes::delete_theme::<ChiSettings>(dir, name),
+        Kind::Excel => argos_io::themes::delete_theme::<ExcelSettings>(dir, name),
     };
     r.unwrap_or(false)
 }
@@ -118,7 +118,7 @@ impl FilterManager {
                 ui.separator();
                 ui.label(RichText::new("Saved import settings").strong());
                 if self.dir.is_none() {
-                    ui.weak("Sheaf has no settings folder for saved import settings.");
+                    ui.weak("Argos has no settings folder for saved import settings.");
                 }
                 let mut pick = None;
                 for (kind, names) in &self.themes {
@@ -167,9 +167,9 @@ mod tests {
 
     #[test]
     fn saved_settings_are_listed_by_window_and_deleted() {
-        let dir = std::env::temp_dir().join(format!("sheaf-filter-manager-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-filter-manager-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        sheaf_io::themes::save_theme(&dir, "Tabbed runs", &AsciiSettings::default()).unwrap();
+        argos_io::themes::save_theme(&dir, "Tabbed runs", &AsciiSettings::default()).unwrap();
         let mut m = FilterManager::new(Some(dir.clone()), DropSettings::default());
         let ascii = m.themes.iter().find(|(k, _)| *k == Kind::Ascii).unwrap();
         assert_eq!(ascii.1, ["Tabbed runs"]);

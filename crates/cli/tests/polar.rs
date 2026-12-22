@@ -1,11 +1,11 @@
-//! `sheaf plot -t polar` and `-t polar-r-theta` (graphing spec 14.18).
+//! `argos plot -t polar` and `-t polar-r-theta` (graphing spec 14.18).
 
-use sheaf_core::graph::{Coords, RadiusColumn};
+use argos_core::graph::{Coords, RadiusColumn};
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-polar-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-polar-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -22,15 +22,15 @@ fn data(dir: &std::path::Path) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn run(template: &str, tag: &str) -> (String, sheaf_core::Project) {
+fn run(template: &str, tag: &str) -> (String, argos_core::Project) {
     let dir = scratch(tag);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["plot", &data(&dir), "-t", template, "-o", svg.to_str().unwrap(), "--save", saved.to_str().unwrap()])
         .output()
         .expect("the program starts");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    (std::fs::read_to_string(&svg).unwrap(), sheaf_io::project_file::load(&saved).unwrap())
+    (std::fs::read_to_string(&svg).unwrap(), argos_io::project_file::load(&saved).unwrap())
 }
 
 #[test]
@@ -58,8 +58,8 @@ fn radar_names_the_spokes_by_the_first_column_and_closes_each_polygon() {
     let csv = dir.join("radar.csv");
     std::fs::write(&csv, "Skill,A,B\nSpeed,4,2\nPower,3,4.5\nRange,5,3\nComfort,2,4\nSafety,4.5,2.5\nPrice,3.5,5\n")
         .unwrap();
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args([
             "plot",
             csv.to_str().unwrap(),
@@ -78,7 +78,7 @@ fn radar_names_the_spokes_by_the_first_column_and_closes_each_polygon() {
         assert!(svg.contains(&format!(">{name}<")), "{name} missing");
     }
     assert!(svg.contains("Z"), "the grid polygons are closed paths");
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert!(layer.coords.polar().is_some_and(|p| p.radar));
     assert_eq!(layer.plots.len(), 2);

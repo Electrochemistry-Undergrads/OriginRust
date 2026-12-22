@@ -3,9 +3,9 @@
 //! ranges like any other axis.
 
 use super::*;
-use sheaf_core::graph::{AxisSide, OppositeAxisStyle, ScaleLink, TickDirection};
-use sheaf_core::layers::{NewLayerKind, UserDefinedLayer};
-use sheaf_core::template::Template;
+use argos_core::graph::{AxisSide, OppositeAxisStyle, ScaleLink, TickDirection};
+use argos_core::layers::{NewLayerKind, UserDefinedLayer};
+use argos_core::template::Template;
 
 /// Three layers: the left axis at the frame, a right axis at the frame (layer 1) and a second right
 /// axis (layer 2) displaced by `offset` percent.
@@ -233,7 +233,7 @@ fn opposite_axis_style_sets_its_own_tick_direction_and_labels() {
     axis.major_step = Some(1.0);
     axis.minor_ticks = 0;
     axis.major_tick = TickDirection::Out;
-    axis.tick_color = Some(sheaf_core::Color::RED);
+    axis.tick_color = Some(argos_core::Color::RED);
     axis.show_opposite = true;
     axis.opposite_ticks = true;
     axis.title = Some("Facing Title".into());
@@ -268,7 +268,7 @@ fn opposite_axis_style_sets_its_own_tick_direction_and_labels() {
             .overlay
             .iter()
             .filter_map(|i| match i {
-                scene::Item::Path { d, stroke: Some(s), .. } if s.color == sheaf_core::Color::RED => {
+                scene::Item::Path { d, stroke: Some(s), .. } if s.color == argos_core::Color::RED => {
                     Some(hit::path_points(d))
                 }
                 _ => None,
@@ -493,7 +493,7 @@ fn axis_arrows_point_out_of_the_chosen_ends_in_the_line_colour() {
 #[test]
 fn axis_token_options_give_what_origin_2016_draws() {
     // T281: measured with yl.text$ = "[%(?Y,option)]" on column B of Book1 (re-workspace/scratch/t281).
-    use sheaf_core::{ColumnData, Project, column::Designation};
+    use argos_core::{ColumnData, Project, column::Designation};
     let mut p = Project::new();
     let book = p.add_workbook("Book1");
     let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
@@ -660,8 +660,8 @@ fn custom_scale_link_tracks_parent_endpoints_and_keeps_own_ticks() {
 
 #[test]
 fn nonlinear_custom_scale_maps_origin_ticks_and_round_trips_coordinates() {
-    use sheaf_core::graph::ScaleKind;
-    use sheaf_core::scales::CustomScale;
+    use argos_core::graph::ScaleKind;
+    use argos_core::scales::CustomScale;
 
     let (mut p, g) =
         super::tests::project(Template::Line, vec![1.0, 2.0, 3.0, 4.0, 5.0], vec![vec![2.0, 4.0, 6.0, 8.0, 10.0]]);
@@ -704,7 +704,7 @@ fn nonlinear_custom_scale_maps_origin_ticks_and_round_trips_coordinates() {
 
 #[test]
 fn discrete_scale_uses_first_plot_and_interpolates_in_data_coordinates() {
-    use sheaf_core::graph::ScaleKind;
+    use argos_core::graph::ScaleKind;
 
     let xs = [10.0, 11.0, 15.0, 22.0, 23.0];
     let ys = [1.0, 3.0, 4.0, 9.0, 14.0];

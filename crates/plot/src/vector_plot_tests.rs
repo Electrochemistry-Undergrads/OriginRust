@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::scene::{Item, ObjectKind};
-use sheaf_core::template::Template;
-use sheaf_core::vector::{VectorAngleConvention, VectorPosition};
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::vector::{VectorAngleConvention, VectorPosition};
+use argos_core::{ColumnData, Designation};
 
 fn geometry(p: &Project, g: WindowId) -> LayerGeometry {
     let graph = p.graph(g).unwrap();
@@ -182,7 +182,7 @@ fn real_world_xyam_keeps_both_endpoints_in_data_coordinates() {
 fn open_vector_heads_join_the_shaft_at_the_tip_in_the_plot_and_legend() {
     let (mut p, graph) = sample_graph(Template::VectorXyxy);
     let plot = &mut p.graph_mut(graph).unwrap().layers[0].plots[0];
-    plot.line.color = sheaf_core::Color::rgb(40, 70, 120);
+    plot.line.color = argos_core::Color::rgb(40, 70, 120);
     plot.decor.vector.as_mut().unwrap().open_head = true;
     let geom = geometry(&p, graph);
     let scene = layout::build_scene(&p, graph, &FixedMetrics).unwrap();
@@ -217,7 +217,7 @@ fn both_vector_legends_draw_the_plot_style_as_a_right_pointing_arrow() {
     for (template, head_length) in [(Template::VectorXyam, 4.5), (Template::VectorXyxy, 6.5)] {
         let (mut p, graph) = sample_graph(template);
         let layer = &mut p.graph_mut(graph).unwrap().layers[0];
-        let color = sheaf_core::Color::rgb(40, 70, 120);
+        let color = argos_core::Color::rgb(40, 70, 120);
         layer.plots[0].line.color = color;
         layer.plots[0].line.width_pt = 1.25;
         let size = layer.legend.font.size_pt;

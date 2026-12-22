@@ -5,7 +5,7 @@ use super::coding::{Cursor, read_predicted, skip_predicted, unpack_lz4, unpack_r
 use crate::opj::dataset::{DataSetInfo, Decoded, TYPE_MIXED, Values, decode, decode_mask, mixed_column, number};
 use crate::opj::frame::{Extent, FrameError, FrameResult};
 use crate::opj::strings::TextCode;
-use sheaf_core::column::ColumnData;
+use argos_core::column::ColumnData;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Cells the file may ask for beyond what its size can hold: a run of equal cells takes a few bytes

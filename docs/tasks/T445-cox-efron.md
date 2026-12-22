@@ -1,7 +1,7 @@
 # T445: Cox regression with Efron's ties
 
 **Status:** done 2026-11-25 (Claude Windows "claude:gmail", statistics 52). T408's "Left": Statistics > Survival
-Analysis > Cox Proportional Hazards... ("Tied times": Breslow or Efron) and `sheaf analyze cox --ties efron` use
+Analysis > Cox Proportional Hazards... ("Tied times": Breslow or Efron) and `argos analyze cox --ties efron` use
 Efron's approximation for tied failure times in the partial likelihood and the baseline survival. Breslow stays the
 default. Not measured in Origin.
 **Size:** S. **Spec:** statistics 52.

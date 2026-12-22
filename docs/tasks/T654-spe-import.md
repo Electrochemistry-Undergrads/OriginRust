@@ -7,9 +7,9 @@ B3).
 
 ## What it does
 
-`sheaf_io::spe` reads WinView / Princeton Instruments `.spe` files (version 2 and 3 binary data: float, int32, int16,
+`argos_io::spe` reads WinView / Princeton Instruments `.spe` files (version 2 and 3 binary data: float, int32, int16,
 uint16, uint32) with Origin 2016's layout for a single strip: a sheet named after the file and one Y column of the
-values, no X column, labels or calibration. Origin refuses a file of several rows or frames; Sheaf reads it as one
+values, no X column, labels or calibration. Origin refuses a file of several rows or frames; Argos reads it as one
 column per row of each frame.
 
 ## Left

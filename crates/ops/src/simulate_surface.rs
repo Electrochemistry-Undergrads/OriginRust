@@ -1,15 +1,15 @@
 //! Simulate Surface without a window: the XYZ data of a surface fit function on a grid, as a new sheet. The numbers
-//! come from the Simulate Surface tool of `sheaf-core` (`analysis::Tool::SimulateSurface`), so the command line, the
-//! MCP server and the app agree. What Origin does and what is Sheaf's choice is in `docs/spec/fitting.md`,
+//! come from the Simulate Surface tool of `argos-core` (`analysis::Tool::SimulateSurface`), so the command line, the
+//! MCP server and the app agree. What Origin does and what is Argos's choice is in `docs/spec/fitting.md`,
 //! section 16.
 
 use crate::pick::{pick_book, pick_sheet};
 use anyhow::{Result, anyhow, bail};
+use argos_core::analysis::{Report, Request, RowRange, SimulateSurfaceSpec, Tool};
+use argos_core::column::{ColumnData, Designation};
+use argos_core::{Project, WindowId};
+use argos_fit::simsurface as sim;
 use serde::{Deserialize, Serialize};
-use sheaf_core::analysis::{Report, Request, RowRange, SimulateSurfaceSpec, Tool};
-use sheaf_core::column::{ColumnData, Designation};
-use sheaf_core::{Project, WindowId};
-use sheaf_fit::simsurface as sim;
 
 /// What to simulate. The defaults are those of Origin's Simulate Surface window for the function: its own parameter
 /// values, X and Y range, 20 by 20 points and noise level (Gauss2D: -1 to 1, 10 % noise).
@@ -52,7 +52,7 @@ pub fn list_functions() -> Vec<SurfaceFunctionInfo> {
     sim::SAMPLES
         .iter()
         .filter_map(|s| {
-            let f = sheaf_fit::surface::get(s.library_name)?;
+            let f = argos_fit::surface::get(s.library_name)?;
             let parameters = f.params.iter().map(|p| p.name.clone()).zip(s.params.iter().copied()).collect();
             Some(SurfaceFunctionInfo { name: s.origin_name.to_string(), parameters, range: s.range, noise: s.noise })
         })

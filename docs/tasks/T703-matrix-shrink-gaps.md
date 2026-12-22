@@ -6,7 +6,7 @@
 
 ## What it does
 
-A missing cell counts as 0 in its block's mean, which is divided by all the block's cells (Sheaf left the gap out and
+A missing cell counts as 0 in its block's mean, which is divided by all the block's cells (Argos left the gap out and
 divided by the cells with values); a block of only missing cells stays missing.
 
 ## Tests

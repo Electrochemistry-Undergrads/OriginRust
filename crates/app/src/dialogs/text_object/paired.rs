@@ -110,7 +110,7 @@ mod tests {
         let mut text = "μPZ".to_string();
         let cursor = insert(&mut text, range(1, 2), false, "a,b(", r"\v(a,b)");
         assert_eq!(text, r"μ\=(a\v(,)b\x(0028),\v(a,b))Z");
-        assert_eq!(sheaf_plot::markup::plain(&text), "μa,b(a,bZ");
+        assert_eq!(argos_plot::markup::plain(&text), "μa,b(a,bZ");
         assert_eq!(cursor.primary.index, text.chars().count() - 1);
         assert_eq!(cursor.primary.index, cursor.secondary.index);
     }
@@ -119,17 +119,17 @@ mod tests {
     fn nested_pairs_styles_and_one_empty_branch_keep_existing_rendering_rules() {
         let mut text = "P".to_string();
         insert(&mut text, range(0, 1), false, r"\f:Arial(\b(\=(1,2)))", r"\c14(\i(3))");
-        let runs = sheaf_plot::markup::parse(&text);
+        let runs = argos_plot::markup::parse(&text);
         assert!(
             runs.iter()
                 .filter(|r| r.text == "1" || r.text == "2")
                 .all(|r| r.bold && r.family.as_deref() == Some("Arial") && (r.scale - 0.36).abs() < 1e-9)
         );
-        assert!(runs.iter().any(|r| r.text == "3" && r.italic && r.color == Some(sheaf_core::Color::rgb(0, 0, 160))));
+        assert!(runs.iter().any(|r| r.text == "3" && r.italic && r.color == Some(argos_core::Color::rgb(0, 0, 160))));
         let mut text = "P".to_string();
         insert(&mut text, range(1, 1), false, "", "2");
         assert_eq!(text, r"P\=(,2)");
-        assert_eq!(sheaf_plot::markup::plain(&text), "P2");
+        assert_eq!(argos_plot::markup::plain(&text), "P2");
     }
 
     #[test]

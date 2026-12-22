@@ -3,9 +3,9 @@
 //! work is `Project::set_sampling_interval` and `Project::show_x_column`; rules in
 //! `docs/spec/workbook-model.md`, "Sampling interval".
 
+use argos_core::ColumnId;
+use argos_core::sampling::SamplingInterval;
 use eframe::egui::{self, DragValue, RichText};
-use sheaf_core::ColumnId;
-use sheaf_core::sampling::SamplingInterval;
 
 pub enum SamplingOutcome {
     Open,

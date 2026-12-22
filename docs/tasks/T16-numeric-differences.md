@@ -4,11 +4,11 @@
 **Model:** Sonnet (Haiku to run the suites). **Detail:** audit C "Missing objects", D "Numerically
 or behaviourally different".
 
-1. **Mann-Whitney print:** with "exact" selected and the asymptotic p printed, Sheaf prints the
+1. **Mann-Whitney print:** with "exact" selected and the asymptotic p printed, Argos prints the
    continuity-corrected value where Origin prints the uncorrected one, for the **upper tail only** (DONE, `d3f2e4b`)
    (two-sided and lower match). `mann_whitney()` in `crates/calc/src/nonparam.rs`; spec
    `docs/spec/statistics.md` (search "Mann-Whitney", around lines 193-196). Signed rank unaffected.
-2. **Spline connect:** Sheaf's Spline is Catmull-Rom with duplicated ends, needs no increasing X, and
+2. **Spline connect:** Argos's Spline is Catmull-Rom with duplicated ends, needs no increasing X, and
    above `SPLINE_MAX_POINTS = 2000` falls back to straight segments silently
    (`crates/plot/src/plots.rs`). Spec graphing.md 5.2: Origin uses a cubic spline, max 900 points.
    Measure what Origin draws above 900 points before copying.

@@ -2,11 +2,11 @@
 //! Values..., Set Dimensions..., Expand... and Shrink.... OK applies the operation to the active sheet
 //! as one undo step. The window stays open with the problem shown when the operation is refused.
 
+use argos_core::matrix::{FlipDirection, Rotation};
+use argos_core::matrix_image::{ImageOp, MathOp};
+use argos_core::matrix_project::MatrixOp;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::matrix::{FlipDirection, Rotation};
-use sheaf_core::matrix_image::{ImageOp, MathOp};
-use sheaf_core::matrix_project::MatrixOp;
-use sheaf_core::{Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -46,7 +46,7 @@ pub enum ImageForm {
     /// Median (T284): the window size.
     Median(usize),
     /// Edge Detection (T285): the filter and the threshold in levels of 0..255.
-    Edge(sheaf_core::matrix_image::EdgeFilter, f64),
+    Edge(argos_core::matrix_image::EdgeFilter, f64),
     /// Levels (T210): input low/high to output low/high.
     Levels {
         input: (f64, f64),
@@ -101,7 +101,7 @@ pub fn subtract_image(doc: &mut Document, book: WindowId, sheet: usize, other: W
     let o = o.sheets.get(o.active_sheet).ok_or("the other matrix book has no sheet")?.clone();
     doc.edit("Image Subtract", |p| {
         let s = p.matrix_sheet_mut(book, sheet).map_err(|e| e.to_string())?;
-        *s = sheaf_core::matrix_image::subtract(s, &o).map_err(|e| e.to_string())?;
+        *s = argos_core::matrix_image::subtract(s, &o).map_err(|e| e.to_string())?;
         Ok(())
     })
 }
@@ -379,7 +379,7 @@ fn image_controls(ui: &mut egui::Ui, f: &mut ImageForm) {
         ImageForm::Edge(filter, threshold) => {
             ui.label("Edge Filter");
             egui::ComboBox::from_id_salt("image_edge_filter").selected_text(filter.label()).show_ui(ui, |ui| {
-                for f in sheaf_core::matrix_image::EdgeFilter::ALL {
+                for f in argos_core::matrix_image::EdgeFilter::ALL {
                     ui.selectable_value(filter, f, f.label());
                 }
             });
@@ -389,7 +389,7 @@ fn image_controls(ui: &mut egui::Ui, f: &mut ImageForm) {
         }
         ImageForm::Median(d) => {
             ui.label("Window size");
-            ui.add(egui::DragValue::new(d).range(1..=sheaf_core::matrix_image::MAX_MEDIAN));
+            ui.add(egui::DragValue::new(d).range(1..=argos_core::matrix_image::MAX_MEDIAN));
         }
         ImageForm::Flip(d) => {
             ui.label("Direction");

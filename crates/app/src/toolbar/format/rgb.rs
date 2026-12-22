@@ -2,8 +2,8 @@
 mod html;
 
 use crate::custom_colors::hsl;
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 
 #[derive(Clone)]
 pub(super) struct Picker {

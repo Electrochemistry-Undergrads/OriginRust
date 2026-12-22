@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Cap, Item, Join, LayerScene, Scene, Stroke};
-use sheaf_core::graph::{Dash, LineStyle};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{Dash, LineStyle};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project(style: Dash, width: f64) -> (Project, WindowId) {
     let mut p = Project::new();
@@ -218,7 +218,7 @@ fn raster_blue(image: &Raster, x: f64, y: f64) -> bool {
 #[test]
 fn round_dash_endpoints_render_as_discs_in_the_screen_raster() {
     let image = render_scene_raster(&round_dash_scene(), 16.0).unwrap();
-    if let Some(folder) = std::env::var_os("SHEAF_ROUND_DASH_ARTIFACT_DIR") {
+    if let Some(folder) = std::env::var_os("ARGOS_ROUND_DASH_ARTIFACT_DIR") {
         let folder = std::path::PathBuf::from(folder);
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("round-dash-caps.png"), raster::encode_png(&image, 1152.0).unwrap()).unwrap();

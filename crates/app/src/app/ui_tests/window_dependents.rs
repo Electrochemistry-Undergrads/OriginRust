@@ -30,7 +30,7 @@ fn auxiliary_workbooks_are_listed_in_window_properties_without_edits() {
         .collect();
     let graph_name = project(&h).graph(graph).unwrap().name.clone();
     let before = serde_json::to_value(project(&h)).unwrap();
-    let svg = sheaf_plot::render_svg(project(&h), graph).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph).unwrap();
     let undo = h.state().doc.undo_label().map(str::to_string);
     let ctx = h.ctx.clone();
     // This is the same action dispatched by Window > Properties (Alt+Enter).
@@ -50,5 +50,5 @@ fn auxiliary_workbooks_are_listed_in_window_properties_without_edits() {
     }
     assert_eq!(serde_json::to_value(project(&h)).unwrap(), before);
     assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
-    assert_eq!(sheaf_plot::render_svg(project(&h), graph).unwrap(), svg);
+    assert_eq!(argos_plot::render_svg(project(&h), graph).unwrap(), svg);
 }

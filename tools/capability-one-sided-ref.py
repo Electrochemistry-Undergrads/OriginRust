@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/capability_one_sided_reference.rs: one-sided lower confidence bounds of Pp, Ppk,
-Cp, Cpk and Cpm for `sheaf_calc::capability::capability_with` with `one_sided` (T525), from numpy and scipy.
+Cp, Cpk and Cpm for `argos_calc::capability::capability_with` with `one_sided` (T525), from numpy and scipy.
 
 Each bound uses the one-sided quantile directly: chi-square bounds `index * sqrt(chi2.ppf(a, nu) / nu)` and Bissell's
 `index - norm.ppf(1 - a) * sqrt(1 / 9n + index^2 / 2 nu)` at the level 1 - a, with nu = n - 1 for the overall indices,

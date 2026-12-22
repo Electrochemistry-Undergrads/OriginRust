@@ -1,7 +1,7 @@
 # T368: Stability study (ICH Q1E shelf life)
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 38). HANDOFF C (Origin 2027 Pro Quality
-improvement apps, "model between-batch variation in stability studies"): Statistics > Stability Study... and `sheaf
+improvement apps, "model between-batch variation in stability studies"): Statistics > Stability Study... and `argos
 analyze stability` fit per-batch lines, choose separate lines, a common slope or one line by the ICH Q1E poolability
 tests at 0.25, and give each batch's and the study's shelf life where a confidence bound of the mean meets a
 specification limit, with a graph. Not measured in Origin.

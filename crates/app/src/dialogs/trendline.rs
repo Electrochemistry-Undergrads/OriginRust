@@ -5,9 +5,9 @@
 //! edit any clicked curve. A changed document revision cancels the draft.
 
 use super::graph_props::{color_button, dash_ui};
+use argos_core::graph::{TrendKind, Trendline};
+use argos_core::{Color, Document, WindowId};
 use eframe::egui;
-use sheaf_core::graph::{TrendKind, Trendline};
-use sheaf_core::{Color, Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -49,7 +49,7 @@ pub struct TrendlineDialog {
     auto_color: bool,
     color: Color,
     width_pt: f64,
-    dash: sheaf_core::graph::Dash,
+    dash: argos_core::graph::Dash,
     label_offset_pt: (f64, f64),
 }
 

@@ -5,7 +5,7 @@
 //! -1..11 step 0.37 (33 points, inside and outside the data). Tolerance: relative 1e-10.
 //! The cubic B-spline method is in `origin_bspline.rs`.
 
-use sheaf_calc::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, interp1, interp1xy};
+use argos_calc::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, interp1, interp1xy};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

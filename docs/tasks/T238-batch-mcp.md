@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-20 (Claude Windows "claude:3"). The MCP tool `batch_process {files, template,
 summary?, identifier?, delete_books?}` runs the batch of File > Batch Processing... (T165, T233) and
-`sheaf batch` (T235) on the session project through the same `Project::batch_process`; attached to
+`argos batch` (T235) on the session project through the same `Project::batch_process`; attached to
 the app it is one undo step.
 **Size:** S. **Source:** T235 "Left" (MCP access).
 **Spec:** `docs/spec/mcp.md` 5.1 (`batch_process`), `docs/spec/workbook-model.md` 13p.

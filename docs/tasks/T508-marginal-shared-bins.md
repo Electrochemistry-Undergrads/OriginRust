@@ -6,7 +6,7 @@ grouped marginal plots were not measured.
 
 ## What it does
 
-`sheaf plot -t marginal-histograms -y Y --group G` (and `Project::plot_marginal_groups`) bins every group's
+`argos plot -t marginal-histograms -y Y --group G` (and `Project::plot_marginal_groups`) bins every group's
 histogram in a margin on the same edges: the automatic bins of all the groups' values of that margin, written into
 each group's histogram settings, so the groups compare bin for bin.
 

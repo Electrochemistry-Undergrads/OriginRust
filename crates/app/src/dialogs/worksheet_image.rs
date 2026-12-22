@@ -4,9 +4,9 @@
 
 use super::export::ExportOutcome;
 use crate::grid::BookUi;
+use argos_core::sheet_print::SheetImageSelection;
+use argos_core::{Document, WindowId, Workbook, Worksheet};
 use eframe::egui;
-use sheaf_core::sheet_print::SheetImageSelection;
-use sheaf_core::{Document, WindowId, Workbook, Worksheet};
 use std::path::{Path, PathBuf};
 
 pub struct WorksheetImageDialog {
@@ -197,8 +197,8 @@ pub(crate) fn write_worksheet_image(
     }
     let ext = ext.as_deref().unwrap_or("png");
     let bytes = match selection {
-        Some(area) => sheaf_plot::sheet_selection_image_bytes(sheet, area, ext, 300.0),
-        None => sheaf_plot::sheet_image_bytes(sheet, ext, 300.0),
+        Some(area) => argos_plot::sheet_selection_image_bytes(sheet, area, ext, 300.0),
+        None => argos_plot::sheet_image_bytes(sheet, ext, 300.0),
     }
     .map_err(|e| e.to_string())?;
     std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -210,21 +210,21 @@ mod tests {
     use super::*;
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-wks-image-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-wks-image-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
     fn book() -> Workbook {
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let id = p.add_workbook("Assay");
         for (k, v) in [(0, 1.0), (1, 4.0)] {
             if k > 0 {
                 p.workbook_mut(id).unwrap().sheets.push(Worksheet::new("Second"));
             }
-            let c = sheaf_core::ColumnData::numeric(vec![v, v + 1.0, v + 2.0]);
-            p.add_column(id, k, sheaf_core::Designation::Y, c).unwrap();
+            let c = argos_core::ColumnData::numeric(vec![v, v + 1.0, v + 2.0]);
+            p.add_column(id, k, argos_core::Designation::Y, c).unwrap();
         }
         p.workbook(id).unwrap().clone()
     }

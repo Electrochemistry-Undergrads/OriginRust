@@ -1,4 +1,4 @@
-"""Sheaf's End Points Weighted anchors (T328): exact on smooth data and isolated outliers, approximate on noise."""
+"""Argos's End Points Weighted anchors (T328): exact on smooth data and isolated outliers, approximate on noise."""
 import math, numpy as np
 A = 0.0011; STEP = 0.5; NMIN = 5
 def anchors(x, y, endsize, smoothwin, method):

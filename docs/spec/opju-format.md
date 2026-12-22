@@ -188,8 +188,8 @@ have a limit (50 million cells and 8 for each byte of the file), and no block un
 **Tests.** `opju/testutil.rs` packs the `.opj` files of the writer's tests as `.opju` files, and every round trip of those tests
 asserts that both imports are equal: values, labels, formulas with their mode, masks, widths, formats, graphs, matrices,
 notes, comments and folders. `opju::tests` has the forms that this packing does not make, and the damage sweep.
-`SHEAF_OPJU_SAMPLES=<folder> cargo test -p sheaf-io every_sample -- --ignored` reads a folder of real files.
-`cargo run -p sheaf-io --example opju_dump -- <file or folder>` prints what is read from either format.
+`ARGOS_OPJU_SAMPLES=<folder> cargo test -p argos-io every_sample -- --ignored` reads a folder of real files.
+`cargo run -p argos-io --example opju_dump -- <file or folder>` prints what is read from either format.
 
 ## 8. The pictures
 
@@ -201,4 +201,4 @@ fonts, colours and hidden objects included. This is the best check of the graph 
 
 Everything above can be written, except: the check value of a data set (written as `22` bytes by Origin itself in some
 files, so it may be optional), and the new settings blocks, which can be empty. Not tried; a save to `.opju` is refused,
-and Origin 2018 and later open the `.opj` that Sheaf writes.
+and Origin 2018 and later open the `.opj` that Argos writes.

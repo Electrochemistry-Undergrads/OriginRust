@@ -1,8 +1,8 @@
 # Importing Thermo Galactic SPC spectra
 
-T648. Origin 2016 has a Thermo SPC filter (`Filters/SPC.oif`, X-Function `ImpSPC`, `*.spc;*.cgm`). Sheaf reads the
-same files through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.spc` among the data
-files, drag and drop; `sheaf_io::spc`), trying the reader on files named `.spc` or `.cgm` (the format's first bytes
+T648. Origin 2016 has a Thermo SPC filter (`Filters/SPC.oif`, X-Function `ImpSPC`, `*.spc;*.cgm`). Argos reads the
+same files through the ordinary import (`argos import FILE`, File > Import, whose chooser lists `.spc` among the data
+files, drag and drop; `argos_io::spc`), trying the reader on files named `.spc` or `.cgm` (the format's first bytes
 alone are too weak to recognise it: a zip file's `PK` has the same version byte). The reading follows the public
 Galactic "new" layout; the workbook is the one Origin 2016 gave hand-made files (2026-12-04, hidden Origin through
 `tools/origin-ref/run-labtalk-lines.ps1`, `newbook; impSPC fname:=...`).
@@ -25,7 +25,7 @@ Galactic "new" layout; the workbook is the one Origin 2016 gave hand-made files 
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheet | one, named after the file without its extension | the same (31 characters at most) |
 | Evenly spaced X | no X column; every Y column has a sampling interval from the first X in steps of (last - first) / (points - 1), named by the X type (100, 100, Wavenumber, cm-1) | the same |
@@ -60,4 +60,4 @@ The import's header facts are the subfiles, the X and Y types and the header's c
 
 - `crates/io/src/spc.rs`: an even spectrum, integer Y with the file exponent, given X, several subfiles with Z and
   X per subfile, type names and refused files.
-- `crates/cli/tests/import_spc.rs`: `sheaf import` of the even spectrum.
+- `crates/cli/tests/import_spc.rs`: `argos import` of the even spectrum.

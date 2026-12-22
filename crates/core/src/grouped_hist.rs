@@ -4,7 +4,7 @@
 //! - Documented: a Y column and at least one group column; one histogram per group; Multiple Data
 //!   "Overlay on Same Graph", "Separate Layers on Same Graph" or "Separate Graphs"; "Share X and Bins";
 //!   the Hist template. Panels, page splits, distribution curves and data height are options.
-//! - Sheaf's choices: one group column; its levels sorted as the grouped box charts sort them
+//! - Argos's choices: one group column; its levels sorted as the grouped box charts sort them
 //!   ([`crate::indexed::levels`]); the values of each level go to a column of a new workbook
 //!   `GroupedHist<n>` (long name the level, so the legend names the groups); Overlay draws the
 //!   histograms in one layer, Separate Layers is the Stacked Histograms graph of those columns; the bins
@@ -64,14 +64,14 @@ impl Project {
             let graph = self.plot_columns(Template::Histogram, &cols)?;
             // The overlaid histograms share their bins, as the stacked ones do.
             let all: Vec<f64> = split.iter().flat_map(|(_, v)| v.iter().copied()).collect();
-            let opts = sheaf_calc::freq::FreqOptions {
+            let opts = argos_calc::freq::FreqOptions {
                 min: None,
                 max: None,
-                size: sheaf_calc::freq::BinSize::Auto,
+                size: argos_calc::freq::BinSize::Auto,
                 below: false,
                 above: false,
             };
-            if let Some(freq) = sheaf_calc::freq::freq_counts(&all, &opts) {
+            if let Some(freq) = argos_calc::freq::freq_counts(&all, &opts) {
                 let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
                 let style =
                     HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) };

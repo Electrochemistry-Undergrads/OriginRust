@@ -1,6 +1,6 @@
 use super::*;
 
-fn named_columns(tag: &str) -> Harness<'static, SheafApp> {
+fn named_columns(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Column labels", |p| {
@@ -16,7 +16,7 @@ fn named_columns(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
     h.get_by_label(label).focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);

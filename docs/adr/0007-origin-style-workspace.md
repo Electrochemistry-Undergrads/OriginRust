@@ -5,7 +5,7 @@ window. Description of the target look: `docs/spec/gui-look.md`.
 
 ## Context
 
-Sheaf needs a familiar scientific desktop workflow: one main window with menus, toolbars,
+Argos needs a familiar scientific desktop workflow: one main window with menus, toolbars,
 auto-hide panels and a grey workspace containing floating workbooks and graphs. This replaces
 `egui_dock` tabs, a single menu bar and a permanent project list (ADR 0003). Interface details
 are specified in `gui-look.md`.
@@ -32,7 +32,7 @@ app must stay testable with `egui_kittest` and `--screenshot`.
    graph) and builds the matching list from section 1 of the spec (workbook: File, Edit, View,
    Plot, Column, Worksheet, Analysis, Statistics, Image, Tools, Format, Window, Help; graph: File, Edit,
    View, Graph, Data, Analysis, Gadgets, Tools, Format, Window, Help; none: File, View, Tools,
-   Window, Help). Items for features Sheaf does not have yet are shown greyed with their Origin
+   Window, Help). Items for features Argos does not have yet are shown greyed with their Origin
    name, so a user sees where the command lives. A menu-tree table in code (`menus.rs`) is the
    single source and a unit test checks its top-level names against `ui-command-map.md` section
    A. Mnemonic letters (Alt+F and so on) are drawn underlined. We show all items of a long menu
@@ -71,16 +71,16 @@ app must stay testable with `egui_kittest` and `--screenshot`.
    and checked by reading the result back with our reader and by opening it in Origin through
    COM and comparing cells. The owner decided (2026-11-11) that `.opj` is the default format of
    File > Save Project, Save Project As and the command line's `--save`. While the writer cannot
-   store everything a project holds (formulas, folders, some graph details), saving also writes a `.sheaf` copy next to
+   store everything a project holds (formulas, folders, some graph details), saving also writes a `.argos` copy next to
    the `.opj` and says what only the copy holds; the copy is dropped once nothing would be lost.
-   `.sheaf` stays available as a lossless format.
+   `.argos` stays available as a lossless format.
 
 ## What stays different, and why
 
 - **Icons and artwork** use simple vector shapes drawn with `egui::Painter`.
 - **Text** uses concise menu and dialog labels. Help text, sample data and templates remain
   outside the scope of this interface change.
-- **Features Sheaf lacks** appear as greyed items so the layout matches. "All of Origin's
+- **Features Argos lacks** appear as greyed items so the layout matches. "All of Origin's
   features" cannot be reached in this project: Origin has hundreds (3D graphs, Origin C, LabTalk,
   Apps, matrix and image tools, database access). `feature-inventory.md` sets the real scope with
   P0/P1/P2 tags. The honest statement to the owner: their own workflows first, then the rest by

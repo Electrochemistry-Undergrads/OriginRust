@@ -9,33 +9,33 @@
 use super::frame::{
     DialogButton, description_row, dialog_theme_row, ok_cancel_apply, preview_area, read_only_box, tree_node,
 };
-use eframe::egui::{self, DragValue, RichText};
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, FindMethod, FindOptions, FitBaseline,
     FsdOptions, LimitMode, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
 };
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AnovaSpec, BinSize, CorrelationSpec, CrosstabSpec, DiscSort, DiscreteFreqSpec, FreqOptions, FriedmanSpec,
     GraphArrangement, GraphSummarySpec, HistogramSpec, KruskalWallisSpec, KsTwoSampleSpec, MannWhitneySpec,
     MeansComparison, MedianTestSpec, NormalitySpec, OutlierSpec, PoissonTestKind, PoissonTestSpec, PropPowerSpec,
     PropTestKind, PropTestSpec, RowStatsSpec, SignTestSpec, SignedRankKind, SignedRankSpec, StatisticsSpec, TTestKind,
     TTestSpec, Tail, TwoWayAnovaSpec, TwoWayLayout, VarTestKind, VarTestSpec,
 };
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AreaType, BaselineSpec, Boundary, ColumnMathSpec, ConvolutionSpec, CrossingIndex, CurveMathSpec, CurveOp,
     CurveOperand, CvChargeSpec, DeconvolutionSpec, DiffOptions, IntegrateRangesSpec, IntegrateSpec, InterpMethod,
     InterpSpec, LevelCrossingSpec, LocalSpan, NormalizeMethod, OutputTarget, PeakDirection, PeakFilter, PeakOptions,
     Report, Request, RowRange, SignalCorrelationSpec, SmoothMethod, SmoothOptions, SplineBoundary, StftOutput,
     StftSpec, Tool,
 };
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     CoherenceOptions, CoherenceSpec, CoherenceWindow, DecimateFilter, DecimateSpec, EnvelopeOptions, EnvelopeSpec,
     EnvelopeType, FftFilterOptions, FftFilterSpec, FftFilterType, FftSpec, FftWindow, IfftSpec, PowerNorm,
     TraceInterpSpec, TraceMethod, WindowCorrection,
 };
-use sheaf_core::analysis::{NormalizeRef, RefStat, StemLeafOptions};
-use sheaf_core::column::{Designation, RecalcMode};
-use sheaf_core::{ColumnId, Document, Project, WindowId};
+use argos_core::analysis::{NormalizeRef, RefStat, StemLeafOptions};
+use argos_core::column::{Designation, RecalcMode};
+use argos_core::{ColumnId, Document, Project, WindowId};
+use eframe::egui::{self, DragValue, RichText};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnalysisKind {
@@ -547,23 +547,23 @@ enum BaselineKind {
     Line,
 }
 
-/// Origin's Baseline Modes of the Peak Analyzer that Sheaf offers (the others are listed greyed).
+/// Origin's Baseline Modes of the Peak Analyzer that Argos offers (the others are listed greyed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ChainBaselineKind {
     /// Origin's default: Y is a value of the data (minimum by default) or a custom number.
     Constant,
     /// None (Y=0).
     None,
-    /// Straight Line: through the first and the last point (Sheaf's reading of the mode).
+    /// Straight Line: through the first and the last point (Argos's reading of the mode).
     EndPoints,
-    /// User Defined, with Sheaf's anchors: the lowest points of n stretches.
+    /// User Defined, with Argos's anchors: the lowest points of n stretches.
     Minima,
     /// User Defined with Origin's 2nd Derivative anchor finding (Origin's default method).
     SecondDerivative,
     /// Use Existing Dataset (a mode of the peak goals, an anchor finding method of User Defined in
     /// the baseline goals, T318): the anchors are the points of a chosen column against its X.
     Dataset,
-    /// User Defined with the anchor points picked on a graph of the input with the Data Reader (Sheaf's own way
+    /// User Defined with the anchor points picked on a graph of the input with the Data Reader (Argos's own way
     /// of Origin's "Modify/Add" anchors; T351).
     Picked,
     /// Asymmetric Least Squares Smoothing (T318).
@@ -847,7 +847,7 @@ impl Default for StatsOptions {
     }
 }
 
-/// The means comparisons of the one-way ANOVA (Dunnett is a Sheaf extension: Origin has it only in the repeated-measures ANOVA), then "None".
+/// The means comparisons of the one-way ANOVA (Dunnett is an Argos extension: Origin has it only in the repeated-measures ANOVA), then "None".
 const COMPARISONS_ONE_WAY: [Option<MeansComparison>; 9] = [
     Some(MeansComparison::Tukey),
     Some(MeansComparison::Bonferroni),
@@ -1351,10 +1351,10 @@ fn stft_options(ui: &mut egui::Ui, spec: &mut StftSpec) {
         ui.radio_value(&mut o.output, StftOutput::Amplitude, "Amplitude");
         ui.radio_value(&mut o.output, StftOutput::Db, "dB");
     });
-    ui.weak("Origin writes a matrix; Sheaf writes a frequency column and one column per segment.");
+    ui.weak("Origin writes a matrix; Argos writes a frequency column and one column per segment.");
 }
 
-/// Fourier Self-Deconvolution's settings (T341, Sheaf's own window).
+/// Fourier Self-Deconvolution's settings (T341, Argos's own window).
 fn fsd_options(ui: &mut egui::Ui, o: &mut FsdOptions) {
     egui::Grid::new("fsd_options").num_columns(2).spacing([12.0, 5.0]).show(ui, |ui| {
         ui.label("Band width (FWHM)");
@@ -1621,7 +1621,7 @@ impl AnalysisDialog {
                 columns.iter().filter_map(|id| sheet_columns.iter().position(|(c, _)| c == id)).collect();
             let at = |id: ColumnId| sheet_columns.iter().position(|(c, _)| *c == id);
             let default =
-                sheaf_core::analysis::xyz_default_columns(sheet).and_then(|[x, y, z]| Some([at(x)?, at(y)?, at(z)?]));
+                argos_core::analysis::xyz_default_columns(sheet).and_then(|[x, y, z]| Some([at(x)?, at(y)?, at(z)?]));
             super::xyz_options::XyzState::new(&chosen, default, sheet_columns.len())
         };
         let rm = {
@@ -1814,7 +1814,7 @@ impl AnalysisDialog {
             );
             if ui.button("Save as Theme").clicked() {
                 self.theme_note = Some(match self.tool() {
-                    Ok(Tool::PeakChain(spec)) => match sheaf_io::peak_themes::save(&path, &self.theme_name, &spec) {
+                    Ok(Tool::PeakChain(spec)) => match argos_io::peak_themes::save(&path, &self.theme_name, &spec) {
                         Ok((name, true)) => format!("Replaced the theme {name}"),
                         Ok((name, false)) => format!("Saved the theme {name}"),
                         Err(e) => e,
@@ -1907,7 +1907,7 @@ impl AnalysisDialog {
             "Baseline Mode" => {
                 let baseline_goal = matches!(self.chain_goal, ChainGoal::CreateBaseline | ChainGoal::SubtractBaseline);
                 if !baseline_goal {
-                    // Piecewise peak fitting (T352, Sheaf's layout): each region is its own analysis.
+                    // Piecewise peak fitting (T352, Argos's layout): each region is its own analysis.
                     ui.horizontal(|ui| {
                         ui.label("Regions (X from:to, ...)");
                         ui.add(
@@ -2033,12 +2033,12 @@ impl AnalysisDialog {
                                 ui.radio_value(
                                     &mut self.chain_baseline,
                                     ChainBaselineKind::Minima,
-                                    "Lowest point of each stretch (Sheaf's own)",
+                                    "Lowest point of each stretch (Argos's own)",
                                 );
                                 ui.radio_value(
                                     &mut self.chain_baseline,
                                     ChainBaselineKind::Picked,
-                                    "Pick on the graph (Sheaf's own)",
+                                    "Pick on the graph (Argos's own)",
                                 );
                             });
                         });
@@ -2127,7 +2127,7 @@ impl AnalysisDialog {
                     ui.label("Integrate From");
                     ui.add_enabled(false, egui::Button::selectable(true, "Baseline"));
                 });
-                ui.checkbox(&mut self.chain_half_height, "Integrate only the upper half of each peak (Sheaf's own)");
+                ui.checkbox(&mut self.chain_half_height, "Integrate only the upper half of each peak (Argos's own)");
                 ui.weak(
                     "Quantities: Peak Area, Percent Area (of the whole curve's area), Row Index, Beginning X, \
                      Ending X, Peak Center, Peak Height, FWHM.",
@@ -2142,7 +2142,7 @@ impl AnalysisDialog {
                 });
                 ui.checkbox(&mut self.chain_fit_linear, "Sloped baseline in the fit");
                 // A function per peak, in the order found; peaks beyond the list take the Function
-                // above (Sheaf's own layout; Origin's Fit Control window was not opened).
+                // above (Argos's own layout; Origin's Fit Control window was not opened).
                 ui.label("Function per peak (in the order found; the others use the Function above)");
                 let mut remove = None;
                 for (k, choice) in self.chain_fit_shapes.iter_mut().enumerate() {
@@ -3178,7 +3178,7 @@ impl AnalysisDialog {
                 }
                 ui.horizontal(|ui| {
                     ui.label("Outside the data");
-                    use sheaf_core::analysis::Extrapolation as E;
+                    use argos_core::analysis::Extrapolation as E;
                     ui.radio_value(&mut self.interp.extrapolation, E::Extrapolate, "Extrapolate");
                     ui.radio_value(&mut self.interp.extrapolation, E::Missing, "Missing value");
                     ui.radio_value(&mut self.interp.extrapolation, E::Repeat, "Repeat the end value");
@@ -3576,7 +3576,7 @@ impl AnalysisDialog {
                                     st.summary.arrangement = a;
                                 }
                                 if !enabled {
-                                    r.on_disabled_hover_text("Not available yet; Sheaf makes Separate Graphs only.");
+                                    r.on_disabled_hover_text("Not available yet; Argos makes Separate Graphs only.");
                                 }
                             }
                         });
@@ -4683,7 +4683,7 @@ impl AnalysisDialog {
         let Some((book, sheet, first)) = self.columns.first().and_then(|c| project.locate(*c)) else {
             return String::new();
         };
-        let part = |c: &sheaf_core::Column| {
+        let part = |c: &argos_core::Column| {
             if c.long_name.is_empty() { c.short_name.clone() } else { format!("{}\"{}\"", c.short_name, c.long_name) }
         };
         let mut parts: Vec<String> = Vec::new();
@@ -5183,7 +5183,7 @@ impl FilterDialog {
 #[cfg(test)]
 mod filter_fs_tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
 
     #[test]
     fn auto_sample_frequency_is_one_over_the_x_step() {
@@ -5202,7 +5202,7 @@ mod filter_fs_tests {
 #[cfg(test)]
 mod baseline_mode_tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
 
     /// T318: Use Existing Dataset takes the chosen column's points as anchors; ALS passes its settings.
     #[test]

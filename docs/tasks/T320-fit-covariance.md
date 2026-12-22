@@ -11,7 +11,7 @@ the parameter sheet gets one column per parameter for each matrix after "Fixed" 
 ## Measured
 
 Origin 2016, Gauss fit of 20 points (`re-workspace/scratch/t320/probe1.lines.txt`): report columns have no matrix
-tables; the nltree dump (`tree.txt`) has values, errors and dependencies but no matrix. The test checks Sheaf's
+tables; the nltree dump (`tree.txt`) has values, errors and dependencies but no matrix. The test checks Argos's
 covariance diagonal against Origin's standard errors and the correlation matrix against Origin's Dependency
 (`1 - 1/(R^-1)_ii`), both to 1e-6.
 

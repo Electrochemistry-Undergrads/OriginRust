@@ -1,7 +1,7 @@
 //! The automatic axis range against numbers measured in Origin (graphing spec section 4).
 //! The data are in `data/origin_axis_range.json`: `[lo, hi, from, to, inc]` per case.
 
-use sheaf_core::autorange::{LogTicks, linear_range, log_linear_step, log_range};
+use argos_core::autorange::{LogTicks, linear_range, log_linear_step, log_range};
 
 fn cases(key: &str) -> Vec<[f64; 5]> {
     let text = include_str!("data/origin_axis_range.json");

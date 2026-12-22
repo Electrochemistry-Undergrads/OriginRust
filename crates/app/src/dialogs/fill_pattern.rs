@@ -3,9 +3,9 @@
 //! `patternT`. The fill itself is `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`,
 //! "Fill Column With patterns".
 
+use argos_core::ColumnId;
+use argos_core::fill_pattern::{DateUnit, FillMode, FillPattern};
 use eframe::egui::{self, DragValue, RichText};
-use sheaf_core::ColumnId;
-use sheaf_core::fill_pattern::{DateUnit, FillMode, FillPattern};
 
 /// Which of the three items opened the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +34,7 @@ pub enum FillOutcome {
 /// Today's date as a date number (days, Origin's system), from the system clock (UTC).
 fn today() -> f64 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    (secs / 86_400) as f64 + sheaf_core::datetime::UNIX_EPOCH_VALUE
+    (secs / 86_400) as f64 + argos_core::datetime::UNIX_EPOCH_VALUE
 }
 
 pub struct FillPatternDialog {
@@ -62,7 +62,7 @@ impl FillPatternDialog {
     /// random set of 10; dates from today for ten days by 1 day; times 00:00 to 12:00 by 1 hour.
     pub fn new(kind: FillKind, columns: Vec<ColumnId>) -> Self {
         let d = today();
-        let fmt = |v: f64| sheaf_core::datetime::format_date(v, sheaf_core::datetime::DatePattern::Iso);
+        let fmt = |v: f64| argos_core::datetime::format_date(v, argos_core::datetime::DatePattern::Iso);
         FillPatternDialog {
             kind,
             columns,
@@ -97,7 +97,7 @@ impl FillPatternDialog {
             },
             FillKind::Dates => {
                 let read = |t: &str| -> Result<f64, String> {
-                    let p = sheaf_core::datetime::parse(t.trim(), Default::default())
+                    let p = argos_core::datetime::parse(t.trim(), Default::default())
                         .ok_or_else(|| format!("'{t}' is not a date or time"))?;
                     Ok(p.value)
                 };
@@ -147,7 +147,7 @@ impl FillPatternDialog {
                                     self.time = false;
                                     let d = today();
                                     let fmt = |v| {
-                                        sheaf_core::datetime::format_date(v, sheaf_core::datetime::DatePattern::Iso)
+                                        argos_core::datetime::format_date(v, argos_core::datetime::DatePattern::Iso)
                                     };
                                     (self.date_from, self.date_to, self.unit) = (fmt(d), fmt(d + 9.0), DateUnit::Day);
                                 }

@@ -5,7 +5,7 @@
 #[path = "fixtures/lifedata_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::lifedata::{LifeDist, fit_right_censored, plotting_positions};
+use argos_calc::lifedata::{LifeDist, fit_right_censored, plotting_positions};
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-8 * b.abs().max(1.0), "{what}: {a} vs {b}");

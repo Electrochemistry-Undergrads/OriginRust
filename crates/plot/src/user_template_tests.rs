@@ -1,9 +1,9 @@
 //! Tests of graphs made from user templates: the text objects and the legend are read against the new data.
 
 use super::*;
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, UserTemplate};
+use argos_core::graph::{Font, TextLabel};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, UserTemplate};
 
 fn book(p: &mut Project, long: &str, names: &[&str]) -> Vec<ColumnId> {
     let b = p.add_workbook(long);

@@ -1,8 +1,8 @@
 //! Marginal histograms and box charts (T110, graphing spec "Marginal plots").
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 /// Origin's probe data: twelve points.
 fn project(t: Template) -> (Project, WindowId) {
@@ -73,7 +73,7 @@ fn a_marginal_box_lies_on_top_and_stands_on_the_right() {
     let (w, h) = ((boxes[1][2] - boxes[1][0]).abs(), (boxes[1][5] - boxes[1][1]).abs());
     assert!(h > w, "{:?}", boxes[1]);
     // The top box runs from Q1 to Q3 of the X values on the scatter's X scale.
-    let q1 = sheaf_calc::stats::quantile_origin(&[1.2, 2.2, 2.5, 2.9, 3.1, 3.5, 3.8, 4.4, 4.9, 5.5, 6.1, 7.3], 0.25);
+    let q1 = argos_calc::stats::quantile_origin(&[1.2, 2.2, 2.5, 2.9, 3.1, 3.5, 3.8, 4.4, 4.9, 5.5, 6.1, 7.3], 0.25);
     let (x, _) = geoms[0].data_to_page(q1, 0.0);
     assert!((boxes[0][0] - x).abs() < 0.01, "{} {x}", boxes[0][0]);
 }

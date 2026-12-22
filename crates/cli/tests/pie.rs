@@ -1,16 +1,16 @@
-//! `sheaf plot -t pie-3d` and `-t pie-bw` (graphing spec 14.21).
+//! `argos plot -t pie-3d` and `-t pie-bw` (graphing spec 14.21).
 
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 use std::process::Command;
 
-fn run(template: &str) -> (String, sheaf_core::Project) {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-pie-{template}-{}", std::process::id()));
+fn run(template: &str) -> (String, argos_core::Project) {
+    let dir = std::env::temp_dir().join(format!("argos-cli-pie-{template}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let csv = dir.join("pie.csv");
     std::fs::write(&csv, "name,v\nA,3\nB,5\nC,2\nD,7\n").unwrap();
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args([
             "plot",
             csv.to_str().unwrap(),
@@ -24,7 +24,7 @@ fn run(template: &str) -> (String, sheaf_core::Project) {
         .output()
         .expect("the program starts");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    (std::fs::read_to_string(&svg).unwrap(), sheaf_io::project_file::load(&saved).unwrap())
+    (std::fs::read_to_string(&svg).unwrap(), argos_io::project_file::load(&saved).unwrap())
 }
 
 #[test]

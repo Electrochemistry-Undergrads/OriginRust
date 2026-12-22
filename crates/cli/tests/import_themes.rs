@@ -1,13 +1,13 @@
 //! `--theme`, `--last-used` and `--themes-dir` (T46): saved import settings on the command line.
 //! Every test gives its own themes folder; none reads the real settings folder.
 
-use sheaf_io::ascii::{AsciiOptions, Delimiter, ImportSelection};
-use sheaf_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, record_last_used, save_theme};
+use argos_io::ascii::{AsciiOptions, Delimiter, ImportSelection};
+use argos_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, record_last_used, save_theme};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-themes-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-themes-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -16,32 +16,32 @@ fn scratch(tag: &str) -> PathBuf {
 struct Run {
     ok: bool,
     stderr: String,
-    project: sheaf_core::Project,
+    project: argos_core::Project,
 }
 
-fn sheaf(args: &[String], envs: &[(&str, &Path)]) -> std::process::Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_sheaf"));
-    cmd.args(args).env_remove("SHEAF_THEMES_DIR");
+fn argos(args: &[String], envs: &[(&str, &Path)]) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_argos"));
+    cmd.args(args).env_remove("ARGOS_THEMES_DIR");
     for (k, v) in envs {
         cmd.env(k, v);
     }
     cmd.output().expect("the program starts")
 }
 
-/// Imports `files` (name, text) into `out.sheaf` with the extra arguments.
+/// Imports `files` (name, text) into `out.argos` with the extra arguments.
 fn import(dir: &Path, files: &[(&str, &str)], extra: &[&str], envs: &[(&str, &Path)]) -> Run {
     let mut args: Vec<String> = vec!["import".into()];
     for (name, text) in files {
         std::fs::write(dir.join(name), text).unwrap();
         args.push(dir.join(name).to_string_lossy().into_owned());
     }
-    let out = dir.join("out.sheaf");
+    let out = dir.join("out.argos");
     let _ = std::fs::remove_file(&out);
     args.extend(["--into".into(), out.to_string_lossy().into_owned()]);
     args.extend(extra.iter().map(|s| s.to_string()));
-    let o = sheaf(&args, envs);
+    let o = argos(&args, envs);
     let project =
-        if o.status.success() { sheaf_io::project_file::load(&out).unwrap() } else { sheaf_core::Project::new() };
+        if o.status.success() { argos_io::project_file::load(&out).unwrap() } else { argos_core::Project::new() };
     Run { ok: o.status.success(), stderr: String::from_utf8_lossy(&o.stderr).into_owned(), project }
 }
 
@@ -133,11 +133,11 @@ fn the_command_line_never_changes_the_saved_themes() {
     let dir = scratch("read-only");
     let themes = dir.join("themes");
     record_last_used(&themes, &semicolon_theme()).unwrap();
-    let before = std::fs::read(sheaf_io::themes::Kind::Ascii.file(&themes)).unwrap();
+    let before = std::fs::read(argos_io::themes::Kind::Ascii.file(&themes)).unwrap();
     let run =
         import(&dir, &[("a.txt", SEMI)], &["--last-used", "--themes-dir", &path(&themes), "--header-lines", "1"], &[]);
     assert!(run.ok, "{}", run.stderr);
-    assert_eq!(std::fs::read(sheaf_io::themes::Kind::Ascii.file(&themes)).unwrap(), before);
+    assert_eq!(std::fs::read(argos_io::themes::Kind::Ascii.file(&themes)).unwrap(), before);
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn an_unknown_theme_lists_the_saved_ones() {
         "{}",
         run.stderr
     );
-    assert!(!dir.join("out.sheaf").exists(), "nothing is written after a refused theme");
+    assert!(!dir.join("out.argos").exists(), "nothing is written after a refused theme");
     let none = import(&dir, &[("a.txt", SEMI)], &["--theme", "x", "--themes-dir", &path(&dir.join("empty"))], &[]);
     assert!(none.stderr.contains("no themes are saved"), "{}", none.stderr);
 }
@@ -183,14 +183,14 @@ fn the_themes_folder_comes_from_the_environment_and_the_flag_beats_it() {
     let good = dir.join("good");
     let other = dir.join("other");
     save_theme(&good, "semi", &semicolon_theme()).unwrap();
-    let from_env = import(&dir, &[("a.txt", SEMI)], &["--theme", "semi"], &[("SHEAF_THEMES_DIR", &good)]);
+    let from_env = import(&dir, &[("a.txt", SEMI)], &["--theme", "semi"], &[("ARGOS_THEMES_DIR", &good)]);
     assert!(from_env.ok, "{}", from_env.stderr);
     assert_eq!(columns(&from_env), 2);
     let flag = import(
         &dir,
         &[("a.txt", SEMI)],
         &["--theme", "semi", "--themes-dir", &path(&good)],
-        &[("SHEAF_THEMES_DIR", &other)],
+        &[("ARGOS_THEMES_DIR", &other)],
     );
     assert!(flag.ok, "{}", flag.stderr);
     assert_eq!(columns(&flag), 2);
@@ -202,7 +202,7 @@ fn a_folder_is_not_read_unless_a_theme_is_asked_for() {
     let bad = dir.join("themes");
     std::fs::create_dir_all(&bad).unwrap();
     std::fs::write(bad.join("ascii.json"), "{ not json").unwrap();
-    let run = import(&dir, &[("a.txt", SEMI)], &["--delimiter", "comma"], &[("SHEAF_THEMES_DIR", &bad)]);
+    let run = import(&dir, &[("a.txt", SEMI)], &["--delimiter", "comma"], &[("ARGOS_THEMES_DIR", &bad)]);
     assert!(run.ok, "{}", run.stderr);
     assert_eq!(std::fs::read_to_string(bad.join("ascii.json")).unwrap(), "{ not json");
     assert!(!bad.join("ascii.json.bad").exists());
@@ -239,16 +239,16 @@ fn info_and_the_other_commands_that_read_files_take_a_theme_too() {
     let a = path(&dir.join("a.txt"));
     let t = path(&themes);
     let info =
-        sheaf(&["info".into(), a.clone(), "--theme".into(), "semi".into(), "--themes-dir".into(), t.clone()], &[]);
+        argos(&["info".into(), a.clone(), "--theme".into(), "semi".into(), "--themes-dir".into(), t.clone()], &[]);
     let text = String::from_utf8_lossy(&info.stdout).into_owned();
     assert!(info.status.success(), "{}", String::from_utf8_lossy(&info.stderr));
     assert!(text.contains("(2 columns, 4 rows)"), "{text}");
-    let stats = sheaf(
+    let stats = argos(
         &["analyze".into(), "stats".into(), a.clone(), "--theme".into(), "semi".into(), "--themes-dir".into(), t],
         &[],
     );
     assert!(stats.status.success(), "{}", String::from_utf8_lossy(&stats.stderr));
-    let bad = sheaf(&["info".into(), a, "--theme".into(), "gone".into(), "--themes-dir".into(), path(&themes)], &[]);
+    let bad = argos(&["info".into(), a, "--theme".into(), "gone".into(), "--themes-dir".into(), path(&themes)], &[]);
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("saved themes: semi"));
 }

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Names ending like these are never written: a planted `.bak` would stop the backup of an Origin
 /// project, and the others are the app's own project and lock files.
-const RESERVED_SUFFIXES: [&str; 5] = [".opj", ".opju", ".sheaf", ".bak", ".lock"];
+const RESERVED_SUFFIXES: [&str; 5] = [".opj", ".opju", ".argos", ".bak", ".lock"];
 
 /// The files the live document is tied to, as the app knows them at the time of a call.
 #[derive(Clone, Debug, Default)]
@@ -65,8 +65,8 @@ fn suffixed(path: &Path, suffix: &str) -> PathBuf {
 /// The protected names of the open files and the folders that are closed to the assistant, computed for
 /// one call. `folders` are the app's recovery folder and run folder.
 ///
-/// Protected: each file of `open` with its `.sheaf` companion and its `.bak` copy, and their temporary
-/// names (`.<name>.<pid>.tmp`, as `sheaf_io` writes them). Names ending in `.opj`, `.opju`, `.sheaf`,
+/// Protected: each file of `open` with its `.argos` companion and its `.bak` copy, and their temporary
+/// names (`.<name>.<pid>.tmp`, as `argos_io` writes them). Names ending in `.opj`, `.opju`, `.argos`,
 /// `.bak` or `.lock`, and anything inside `folders`, are refused by [`Protected::check`] as well.
 pub fn protected_set(open: &OpenFiles, folders: &[PathBuf]) -> Protected {
     let mut out = Protected::default();
@@ -74,7 +74,7 @@ pub fn protected_set(open: &OpenFiles, folders: &[PathBuf]) -> Protected {
     for base in [&open.project, &open.origin, &open.recovered_from].into_iter().flatten() {
         let absolute =
             if base.is_absolute() { base.clone() } else { std::env::current_dir().unwrap_or_default().join(base) };
-        let companion = suffixed(&absolute, ".sheaf");
+        let companion = suffixed(&absolute, ".argos");
         for path in [absolute.clone(), companion.clone(), suffixed(&absolute, ".bak")] {
             out.add(&path);
         }
@@ -110,17 +110,17 @@ impl Protected {
         }
         let (parent_key, name_key) = (fold_path(&parent), fold(&name));
         if self.names.iter().any(|(p, n)| *p == parent_key && *n == name_key) {
-            bail!("that name belongs to the project open in Sheaf: {}", path.display());
+            bail!("that name belongs to the project open in Argos: {}", path.display());
         }
         let lower = name.to_lowercase();
         if RESERVED_SUFFIXES.iter().any(|s| lower.ends_with(s)) {
             bail!(
-                "that name is kept for project, backup and lock files (.opj, .opju, .sheaf, .bak, .lock): {}",
+                "that name is kept for project, backup and lock files (.opj, .opju, .argos, .bak, .lock): {}",
                 path.display()
             );
         }
         if self.folders.iter().any(|f| parent_key.starts_with(f)) {
-            bail!("that folder is kept for Sheaf's own recovery and link files: {}", path.display());
+            bail!("that folder is kept for Argos's own recovery and link files: {}", path.display());
         }
         Ok(())
     }
@@ -148,7 +148,7 @@ fn temp_name(path: &Path, n: u64) -> OsString {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos() ^ (d.as_secs() as u32).rotate_left(16));
-    let mut name = OsString::from(format!(".sheaf-mcp-{}-{n}-{nanos:08x}.tmp", std::process::id()));
+    let mut name = OsString::from(format!(".argos-mcp-{}-{n}-{nanos:08x}.tmp", std::process::id()));
     if let Some(ext) = path.extension() {
         name.push(".");
         name.push(ext);

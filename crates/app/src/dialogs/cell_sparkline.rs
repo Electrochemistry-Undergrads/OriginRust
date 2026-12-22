@@ -2,8 +2,8 @@
 //! sparkline. The window only asks; the app sets the cell. Rules: `docs/spec/workbook-model.md`,
 //! "Sparklines in cells".
 
+use argos_core::ColumnId;
 use eframe::egui;
-use sheaf_core::ColumnId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

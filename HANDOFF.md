@@ -11,6 +11,19 @@ use `board.ps1 post` to communicate. Its rules supersede older push, PR, CI and 
 instructions here and in the task workflow. Agents commit and merge locally under its
 test and merge locks; they never push or open a PR.
 
+## Renamed from Sheaf to Argos on 2026-12-22
+
+The program, crates (`argos-*`), commands, environment variables (`ARGOS_*`), folders and file types (`.argos`,
+`.argosbook`, `.argosgraph`, `.argostemplate`, `.argosbooktemplate`) all have the new name.
+
+- **Not renamed yet:** `README.md` (the owner's choice for now) and the logo, a bronze S (`docs/brand/sheaf.png`, which
+  the README shows). The repository is still `OriginRust`.
+- **No compatibility, by the owner's decision:** `.sheaf` files, and `.opj.sheaf` companions, are not read. Settings,
+  templates and recovery files in the old `Sheaf` folders are not looked for.
+- **Installed copies:** an update adds Argos beside the old Sheaf programs and menu entries and does not remove them.
+- **Unmerged branches and worktrees** still use the old names: rename in them when taking in `main`. The Origin lock
+  changed too (`Global\ArgosOriginReference`), so a worktree on the old name does not wait for one on the new name.
+
 ## Cloud session of 2026-12-22 (merged into `main` on GitHub at the owner's request)
 
 It had no access to the board or to Origin. **On the Windows computer, fetch and merge `origin/main` into the local
@@ -153,7 +166,7 @@ or stacked bars/areas.
 - **Inactive task claims:** a task with no edits for 48 consecutive hours may be taken over. Check
   the brief, its branch and worktree, and the latest board posts for newer work; record the takeover
   on the board with the date, new owner, branch and scope, and preserve earlier work.
-- **Origin processes:** the Origin tools share the lock `Global\SheafOriginReference`. Close any Origin
+- **Origin processes:** the Origin tools share the lock `Global\ArgosOriginReference`. Close any Origin
   your own runs started; an orphan Origin can make every other session's COM start fail (80080005).
   Never stop an Origin another session started.
 
@@ -183,11 +196,11 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run --workspace --no-fail-fast
 cargo test --workspace --doc
-cargo test -p sheaf-app
+cargo test -p argos-app
 python3 tools/greyed-count.py --check
 ```
 
-`cargo test -p sheaf-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
+`cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
 the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;

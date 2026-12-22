@@ -10,11 +10,11 @@
 
 use crate::actions::Action;
 use crate::graph_zoom::{self, Zoom};
+use argos_core::graph::{Axis, Graph, ScaleLink};
+use argos_core::{Document, WindowId};
+use argos_plot::LayerGeometry;
+use argos_plot::scene::Scene;
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
-use sheaf_core::graph::{Axis, Graph, ScaleLink};
-use sheaf_core::{Document, WindowId};
-use sheaf_plot::LayerGeometry;
-use sheaf_plot::scene::Scene;
 
 /// The undo label of both tools (Origin's Edit menu reads "Undo Zoom In/Out").
 pub const UNDO_LABEL: &str = "Zoom In/Out";
@@ -282,8 +282,8 @@ fn rect_outline(r: Rect) -> Vec<Pos2> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::graph::ScaleKind;
-    use sheaf_plot::ticks::ResolvedAxis;
+    use argos_core::graph::ScaleKind;
+    use argos_plot::ticks::ResolvedAxis;
 
     fn axis(min: f64, max: f64, scale: ScaleKind) -> ResolvedAxis {
         ResolvedAxis {
@@ -303,7 +303,7 @@ mod tests {
     }
 
     fn geometry(x: ResolvedAxis, y: ResolvedAxis) -> LayerGeometry {
-        let frame = sheaf_plot::Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0 };
+        let frame = argos_plot::Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0 };
         LayerGeometry {
             frame,
             clip: frame,
@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn scale_in_on_a_reverse_checkbox_axis_keeps_it_reversed() {
         let mut doc = Document::default();
-        let id = doc.apply("g", |p| p.add_graph(sheaf_core::template::Template::Line));
+        let id = doc.apply("g", |p| p.add_graph(argos_core::template::Template::Line));
         doc.apply("rev", |p| {
             let a = &mut p.graph_mut(id).unwrap().layers[0].x_axis;
             (a.reverse, a.min, a.max) = (true, Some(0.0), Some(10.0));
@@ -366,7 +366,7 @@ mod tests {
         let mut state = ScaleState::default();
         assert!(scale_in(&mut doc, &mut state, id, 0, (10.0, 5.0), (0.0, 1.0)));
         let a = &doc.project().graph(id).unwrap().layers[0].x_axis;
-        let r = sheaf_plot::ticks::resolve_axis(a, None);
+        let r = argos_plot::ticks::resolve_axis(a, None);
         assert!(r.reversed, "the check box still reverses the axis");
         assert!(near(r.min, 5.0) && near(r.max, 10.0), "{} {}", r.min, r.max);
     }

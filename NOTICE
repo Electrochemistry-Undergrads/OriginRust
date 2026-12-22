@@ -1,5 +1,5 @@
-Sheaf
-Copyright (c) 2026 Sheaf contributors
+Argos
+Copyright (c) 2026 Argos contributors
 
 Source: https://github.com/Electrochemistry-Undergrads/OriginRust
 
@@ -13,5 +13,5 @@ The desktop application embeds default fonts through epaint_default_fonts.
 See ATTRIBUTION.md and third-party/egui-default-fonts/ for their copyright
 notices and separate license terms. Include these files in binary packages.
 
-Sheaf is an independent project and is not affiliated with, sponsored by,
+Argos is an independent project and is not affiliated with, sponsored by,
 or endorsed by OriginLab.

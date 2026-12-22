@@ -3,10 +3,10 @@
 //! and `nlfit-surface-make-fixture.py`: nlbeginz, nlfit, nlend on a synthetic grid plus a fixed sine
 //! noise term). See `docs/spec/fitting.md`, section "Surface fits", for tolerances.
 
+use argos_fit::library;
+use argos_fit::nlsf::{FitOptions, fit_xyz};
+use argos_fit::report::FitStatus;
 use serde_json::Value;
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{FitOptions, fit_xyz};
-use sheaf_fit::report::FitStatus;
 
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)

@@ -2,7 +2,7 @@
 
 A layout page is a window that arranges live pictures of the project's graphs on one page for
 print, as Origin's File > New > Layout does. Origin's layout page was not measured (its COM class was
-unregistered on the reference machine). Everything below is Sheaf's choice unless a source is named.
+unregistered on the reference machine). Everything below is Argos's choice unless a source is named.
 
 ## Model (`crates/core/src/layout_page.rs`)
 
@@ -10,12 +10,12 @@ unregistered on the reference machine). Everything below is Sheaf's choice unles
   page size in points (768 x 576, 10.667 x 8 in, by default: Origin 2016's new layout page reports
   `page.width` 6400 and `page.height` 4800 at 600 dpi, measured 2026-11-21, T274; its graph page is a
   different 6432 x 4923), and items. Where Origin puts an added graph was not measured: no LabTalk command
-  adds one (`layout`, `layout -g`, `-t`, `-a` all fail), so the placement stays Sheaf's.
+  adds one (`layout`, `layout -g`, `-t`, `-a` all fail), so the placement stays Argos's.
 - An item (`LayoutItem`) is a rectangle in fractions of the page (0,0 at the top left) with its
   content. Slice 1 has one kind, `LayoutContent::Graph { graph }`: a live picture of a graph
   window that follows the graph's changes.
 - Renaming, duplicating and appending projects work as for other windows. Appending renumbers the
-  graphs an item names. The page is saved in `.sheaf` files (inside `project.json`); `.opj` leaves it
+  graphs an item names. The page is saved in `.argos` files (inside `project.json`); `.opj` leaves it
   out with a warning.
 
 ## App
@@ -28,7 +28,7 @@ unregistered on the reference machine). Everything below is Sheaf's choice unles
   there. This is one undo step ("Add graph to layout"); rows past the second wrap onto the same two
   rows.
 - The window draws the page on a grey ground, scaled to fit, with each graph rendered by
-  `sheaf-plot` at the size it takes on screen. A deleted graph leaves an outlined empty box.
+  `argos-plot` at the size it takes on screen. A deleted graph leaves an outlined empty box.
 
 ## Editing items (T237 slice 2)
 
@@ -58,7 +58,7 @@ unregistered on the reference machine). Everything below is Sheaf's choice unles
 
 - File > Print... [Ctrl+P] with a layout page active prints the page: on Windows the print dialog
   gets that EMF (as for a graph), elsewhere the PDF goes to the default printer. Printing is not
-  run by the tests. Code: `sheaf_plot::render_layout_raster` /
+  run by the tests. Code: `argos_plot::render_layout_raster` /
   `render_layout_image` (`crates/plot/src/layout_render.rs`), `layout_view::write_layout_image`.
 
 ## Page properties (T237 slices 4 and 6)
@@ -70,7 +70,7 @@ unregistered on the reference machine). Everything below is Sheaf's choice unles
   default; drawn on screen and in the export, and saved only when it is not white). OK makes it
   one undo step ("Layout page properties"). Items
   keep their places as fractions of the page, so they stretch with it; the export follows the new
-  size. Code: `dialogs/layout_page_setup.rs`. Origin takes the size from the printer page; Sheaf
+  size. Code: `dialogs/layout_page_setup.rs`. Origin takes the size from the printer page; Argos
   keeps it per page (not measured).
 
 ## Worksheets (T237 slice 5)

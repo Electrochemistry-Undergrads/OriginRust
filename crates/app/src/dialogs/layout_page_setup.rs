@@ -2,8 +2,8 @@
 //! inches, centimetres or points, with paper presets and Portrait/Landscape, and the page colour.
 //! OK sets them as one undo step; the items keep their places as fractions of the page.
 
+use argos_core::{Color, Document, WindowId};
 use eframe::egui;
-use sheaf_core::{Color, Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn presets_keep_the_orientation_and_units_convert() {
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let id = p.add_layout();
         let mut doc = Document::new(p);
         let mut d = LayoutPageSetup::new(&doc, id).unwrap();

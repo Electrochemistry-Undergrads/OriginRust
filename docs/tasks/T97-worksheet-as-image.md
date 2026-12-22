@@ -13,7 +13,7 @@ active).
 ## Goal
 
 Export the active worksheet as a picture file, as Origin 2016's Worksheet as Image (X-Function `expWks`),
-reusing the worksheet drawing of printing (`sheaf_plot::render_sheet_raster` and the PDF/EMF paths).
+reusing the worksheet drawing of printing (`argos_plot::render_sheet_raster` and the PDF/EMF paths).
 
 ## Origin facts
 

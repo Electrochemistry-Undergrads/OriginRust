@@ -1,5 +1,5 @@
 //! The data points inside a drawn rectangle, ellipse or freeform Region (T355, T479; Origin 2024b's "extract data
-//! from regions on a graph", not in Origin 2016, so the rules are Sheaf's own; graphing spec 17.12).
+//! from regions on a graph", not in Origin 2016, so the rules are Argos's own; graphing spec 17.12).
 //!
 //! A drawn object's corners are fractions of its layer's frame. A plot's point is inside when its place on the page
 //! (through the layer's axis scales, so log and reciprocal axes and reversed limits count) falls inside the
@@ -7,8 +7,8 @@
 //! rows with a missing X or Y are left out. Offsets of stacked plots are not applied.
 
 use crate::{PlotError, layout_geometry};
-use sheaf_core::shape::ShapeKind;
-use sheaf_core::{Project, WindowId};
+use argos_core::shape::ShapeKind;
+use argos_core::{Project, WindowId};
 
 /// The points of one plot inside the region.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,7 +70,7 @@ pub fn points_in_shapes(
 ) -> Result<Option<Vec<RegionPoints>>, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
-    let regions: Option<Vec<&sheaf_core::shape::Shape>> =
+    let regions: Option<Vec<&argos_core::shape::Shape>> =
         shapes.iter().map(|k| l.shapes.get(*k).filter(|s| is_region(s.kind))).collect();
     let Some(regions) = regions.filter(|r| !r.is_empty()) else {
         return Ok(None);
@@ -89,7 +89,7 @@ pub fn points_in_shapes(
             Some(x) => x.to_vec(),
             None => (1..=ys.len()).map(|i| i as f64).collect(),
         };
-        let (start, end) = sheaf_core::stack::row_range(p, xs.len().min(ys.len()));
+        let (start, end) = argos_core::stack::row_range(p, xs.len().min(ys.len()));
         let mut found = RegionPoints { plot: k, rows: Vec::new(), x: Vec::new(), y: Vec::new() };
         for r in start..end {
             let (x, y) = (xs[r], ys[r]);
@@ -101,7 +101,7 @@ pub fn points_in_shapes(
                 continue;
             }
             let at = ((px - f.x) / f.w, (py - f.y) / f.h);
-            let within = |s: &&sheaf_core::shape::Shape| match s.kind {
+            let within = |s: &&argos_core::shape::Shape| match s.kind {
                 ShapeKind::Region => s.outline_contains(at),
                 kind => inside(kind, (s.x1, s.y1, s.x2, s.y2), at),
             };
@@ -121,10 +121,10 @@ pub fn points_in_shapes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::graph::ScaleKind;
-    use sheaf_core::shape::Shape;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::graph::ScaleKind;
+    use argos_core::shape::Shape;
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation};
 
     #[test]
     fn a_freeform_region_takes_the_points_inside_its_outline() {

@@ -2,10 +2,10 @@
 //!
 //! Origin's thin-line patterns do not scale in proportion to the pen width. Use the
 //! measured 0.5/1 pt samples, then blend into the existing normal-width pattern at
-//! 1.5 pt. Interpolation and proportional scaling below 0.5 pt are Sheaf decisions;
+//! 1.5 pt. Interpolation and proportional scaling below 0.5 pt are Argos decisions;
 //! Device-dependent pen-width rounding remains separate from the round-cap compensation below.
 
-use sheaf_core::graph::Dash;
+use argos_core::graph::Dash;
 
 /// Centreline distances for round-ended segments, preserving each measured on/off period.
 pub(crate) fn round_lengths(style: Dash, width: f64) -> Vec<f64> {

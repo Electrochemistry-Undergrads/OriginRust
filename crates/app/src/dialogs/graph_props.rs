@@ -14,9 +14,9 @@
 //!   opening of the window, or at the last Apply: it undoes the window's step, so no undo entry
 //!   is left behind.
 
+use argos_core::graph::*;
+use argos_core::{Color, ColumnId, Document, Project, WindowId};
 use eframe::egui::{self, Align, Color32, DragValue, Layout, RichText};
-use sheaf_core::graph::*;
-use sheaf_core::{Color, ColumnId, Document, Project, WindowId};
 
 use super::graph_axis::{self, AxisTab};
 use super::graph_details::{self, DetailTab, Node};
@@ -245,7 +245,7 @@ impl GraphPropsDialog {
         let mut graph = original.clone();
         let li = self.layer.min(graph.layers.len() - 1);
         self.layer = li;
-        let geometry = sheaf_plot::layout_geometry(doc.project(), self.graph).ok();
+        let geometry = argos_plot::layout_geometry(doc.project(), self.graph).ok();
         let labels: Vec<Vec<String>> =
             graph.layers.iter().map(|l| l.plots.iter().map(|p| doc.project().plot_label(p)).collect()).collect();
         let names: Vec<Vec<String>> =
@@ -451,7 +451,7 @@ pub(super) fn optional_number(ui: &mut egui::Ui, value: &mut Option<f64>, auto_v
                 ui.add(DragValue::new(v).speed(speed).max_decimals(8));
             }
             None => {
-                let shown = auto_value.map(|v| sheaf_core::format::format_general(v, 6)).unwrap_or_default();
+                let shown = auto_value.map(|v| argos_core::format::format_general(v, 6)).unwrap_or_default();
                 ui.weak(shown);
             }
         }

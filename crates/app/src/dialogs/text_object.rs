@@ -3,11 +3,11 @@
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
 
+use argos_core::graph::{Font, TextLabel};
+use argos_core::{Document, WindowId};
+use argos_plot::scene::ObjectKind;
 use eframe::egui::{self, DragValue};
 use egui::text::{CCursor, CCursorRange};
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::{Document, WindowId};
-use sheaf_plot::scene::ObjectKind;
 
 mod editor;
 mod family;
@@ -118,14 +118,14 @@ impl TextDialog {
                 let vertical = object == ObjectKind::YTitle;
                 let axis = if vertical { &l.y_axis } else { &l.x_axis };
                 (
-                    sheaf_plot::axis_title(doc.project(), graph, layer, vertical).ok()?,
+                    argos_plot::axis_title(doc.project(), graph, layer, vertical).ok()?,
                     axis.title_font.clone(),
                     axis.title.is_none(),
                     axis.show_title,
                 )
             }
             ObjectKind::Legend => (
-                sheaf_plot::legend_text(doc.project(), graph, layer).ok()?,
+                argos_plot::legend_text(doc.project(), graph, layer).ok()?,
                 l.legend.font.clone(),
                 l.legend.text.is_none(),
                 l.legend.visible,
@@ -148,7 +148,7 @@ impl TextDialog {
 
     fn automatic_text(&self, doc: &Document) -> Option<String> {
         match self.object? {
-            ObjectKind::Legend => sheaf_plot::legend_automatic_text(doc.project(), self.graph, self.layer).ok(),
+            ObjectKind::Legend => argos_plot::legend_automatic_text(doc.project(), self.graph, self.layer).ok(),
             ObjectKind::XTitle | ObjectKind::YTitle => {
                 let vertical = self.object == Some(ObjectKind::YTitle);
                 let mut project = doc.project().clone();
@@ -158,7 +158,7 @@ impl TextDialog {
                 } else {
                     l.x_axis.title = None
                 }
-                sheaf_plot::axis_title(&project, self.graph, self.layer, vertical).ok()
+                argos_plot::axis_title(&project, self.graph, self.layer, vertical).ok()
             }
             _ => None,
         }
@@ -388,7 +388,7 @@ impl TextDialog {
     }
 
     fn is_empty(&self) -> bool {
-        sheaf_plot::markup::plain(&self.text).trim().is_empty()
+        argos_plot::markup::plain(&self.text).trim().is_empty()
     }
 
     /// Writes the fields to the label (adding it when it is new). Returns `false` when they are

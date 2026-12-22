@@ -9,10 +9,10 @@ mod in_place;
 
 use super::fit::{Series, draw_xy};
 use super::fit_builder::FitBuilder;
+use argos_core::fitting::FunctionInfo;
+use argos_fit::fdf::{FdfFunction, parse_fdf};
+use argos_fit::{library, simulate};
 use eframe::egui::{self, RichText};
-use sheaf_core::fitting::FunctionInfo;
-use sheaf_fit::fdf::{FdfFunction, parse_fdf};
-use sheaf_fit::{library, simulate};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -54,7 +54,7 @@ struct SampleCurve {
 impl FitOrganizer {
     pub fn new(user_folder: Option<&Path>) -> Self {
         FitOrganizer {
-            functions: sheaf_core::fitting::builtin_functions(),
+            functions: argos_core::fitting::builtin_functions(),
             user_functions: user_folder.map(user_functions).unwrap_or_default(),
             selected: None,
             show_sample: false,
@@ -284,7 +284,7 @@ impl FitOrganizer {
                     row("Function Form", "Expression".into());
                     row(
                         "Function",
-                        f.formula.as_ref().map_or("(computed by Sheaf, no formula)".into(), |e| format!("y = {e}")),
+                        f.formula.as_ref().map_or("(computed by Argos, no formula)".into(), |e| format!("y = {e}")),
                     );
                     row("Peak Function", if f.category == "Peak Functions" { "Yes" } else { "No" }.into());
                     &f.derived

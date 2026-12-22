@@ -15,7 +15,7 @@ Fixed on the way: layout pages (not written) no longer take a place in the windo
 
 ## Verified in Origin
 
-`sheaf-matrix.opj` (written by the ignored test `write_matrix_project_for_origin`) loaded in Origin 2016: both books are matrices,
+`argos-matrix.opj` (written by the ignored test `write_matrix_project_for_origin`) loaded in Origin 2016: both books are matrices,
 the cells read back (203, 101, the missing cell, 4 on the second sheet), two sheets, and `m2w` gave the written X 0.5 to 2.5 and
 Y 10 to 20.
 

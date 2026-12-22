@@ -11,7 +11,7 @@ plot's Y title is "Range".
 ## Left
 
 - The interval plot's two-entry legend ("Mean ± 95% CI" and "Mean").
-- 7 significant digits on the cumulative labels (a data-label option Sheaf lacks).
+- 7 significant digits on the cumulative labels (a data-label option Argos lacks).
 - Pareto Chart - Binned Data: done by T319. Drop lines, count table, "Other", groups.
 
 ## Tests

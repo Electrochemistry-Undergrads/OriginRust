@@ -1,8 +1,8 @@
 use crate::Rect;
 use crate::fonts::{FixedMetrics, TextLineMetrics, TextMeasurer};
 use crate::scene::{Anchor, Item, LayerScene, ObjectKind, Scene, Stroke};
-use sheaf_core::graph::{Font, PlotKind, TextLabel};
-use sheaf_core::{Color, ColumnData, Designation, Project};
+use argos_core::graph::{Font, PlotKind, TextLabel};
+use argos_core::{Color, ColumnData, Designation, Project};
 
 #[test]
 fn underline_draws_a_line_in_addition_to_the_glyphs() {
@@ -108,7 +108,7 @@ fn free_label_separator_rows_share_one_pickable_scene_object_and_export() {
     use crate::hit::{Hit, hit_test};
 
     let mut p = Project::new();
-    let graph = p.add_graph(sheaf_core::template::Template::Line);
+    let graph = p.add_graph(argos_core::template::Template::Line);
     let label = TextLabel::new("Upper\n\\sep:50\nLower", 0.4, 0.3, Font::new("Arial", 20.0));
     p.graph_mut(graph).unwrap().layers[0].labels.push(label);
     let s = crate::layout::build_scene(&p, graph, &FixedMetrics).unwrap();
@@ -136,7 +136,7 @@ fn plot_color_escape_follows_the_label_layer_and_saved_plot_slot() {
     project.add_column(book, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0])).unwrap();
     let first = project.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
     let second = project.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![2.0, 3.0])).unwrap();
-    let graph = project.add_graph(sheaf_core::template::Template::Line);
+    let graph = project.add_graph(argos_core::template::Template::Line);
     project.add_plot(graph, 0, first).unwrap();
     project.add_plot(graph, 0, second).unwrap();
     let graph_model = project.graph_mut(graph).unwrap();
@@ -203,8 +203,8 @@ fn plot_color_escape_nests_and_keeps_the_surrounding_color_for_missing_indices()
 
 #[test]
 fn plot_colored_cartesian_titles_match_explicit_color_on_each_edge() {
-    use sheaf_core::graph::AxisSide;
-    use sheaf_core::template::Template;
+    use argos_core::graph::AxisSide;
+    use argos_core::template::Template;
 
     let mut p = Project::new();
     let book = p.add_workbook("");
@@ -446,7 +446,7 @@ fn decoration_svg_and_raster_geometry_match_reviewed_goldens() {
     scene.layers[0].overlay.retain(|i| !matches!(i, Item::Text(_)));
     let raster = crate::render_scene_raster(&scene, 2.0).unwrap();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/text-decorations.png");
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, crate::raster::encode_png(&raster, 144.0).unwrap()).unwrap();
     }
     let mut decoder = png::Decoder::new(std::io::Cursor::new(std::fs::read(&path).unwrap()));
@@ -492,7 +492,7 @@ fn titles_legend_labels_and_tick_prefixes_all_use_decorated_runs() {
     let book = p.add_workbook("");
     p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0])).unwrap();
     let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
-    let g = p.add_graph(sheaf_core::template::Template::Line);
+    let g = p.add_graph(argos_core::template::Template::Line);
     p.add_plot(g, 0, y).unwrap();
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     layer.x_axis.title = Some(r"\u(X title)".into());
@@ -538,7 +538,7 @@ fn legend_protected_text_exports_literal_references_and_expands_the_remaining_ro
     p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![0.0, 1.0])).unwrap();
     let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
     p.column_mut(y).unwrap().long_name = "Series".into();
-    let graph = p.add_graph(sheaf_core::template::Template::Line);
+    let graph = p.add_graph(argos_core::template::Template::Line);
     p.add_plot(graph, 0, y).unwrap();
     let legend = &mut p.graph_mut(graph).unwrap().layers[0].legend;
     legend.text = Some(
@@ -572,7 +572,7 @@ fn legend_conditional_spaces_follow_expanded_metadata_in_text_and_frame_width() 
     let column = project.column_mut(y).unwrap();
     column.long_name = "Series".into();
     column.units = "mA".into();
-    let graph = project.add_graph(sheaf_core::template::Template::Line);
+    let graph = project.add_graph(argos_core::template::Template::Line);
     project.add_plot(graph, 0, y).unwrap();
 
     let svg = |project: &mut Project, text: &str| {

@@ -5,7 +5,7 @@
 #[path = "fixtures/forest_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::forest::{ForestOptions, Target, forest, tree};
+use argos_calc::forest::{ForestOptions, Target, forest, tree};
 
 fn rows() -> Vec<Vec<f64>> {
     fixtures::X.iter().map(|r| r.to_vec()).collect()

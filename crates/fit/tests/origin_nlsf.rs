@@ -6,10 +6,10 @@
 //! held them and Origin's report numbers. See `docs/spec/fitting.md`, section "Verified against
 //! Origin", for the tolerances and why they are what they are.
 
+use argos_fit::library;
+use argos_fit::nlsf::{FitOptions, fit};
+use argos_fit::report::{FitStatus, Weighting};
 use serde_json::Value;
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{FitOptions, fit};
-use sheaf_fit::report::{FitStatus, Weighting};
 
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)
@@ -179,7 +179,7 @@ fn run(file: &str, count: usize, origin_start: bool) {
 /// same equation: here Gauss, written out, against Origin's report for the built-in.
 #[test]
 fn user_defined_formula_matches_origin_builtin() {
-    use sheaf_fit::nlsf::FitFunction;
+    use argos_fit::nlsf::FitFunction;
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/origin_nlsf.json")).unwrap();
     let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
     let c = cases.iter().find(|c| c["name"] == "gauss").unwrap();
@@ -206,7 +206,7 @@ fn user_defined_formula_matches_origin_builtin() {
 
 #[test]
 fn user_defined_formula_with_fixed_and_bounded_parameters() {
-    use sheaf_fit::nlsf::FitFunction;
+    use argos_fit::nlsf::FitFunction;
     let x: Vec<f64> = (1..=30).map(|i| i as f64 * 0.3).collect();
     let y: Vec<f64> = x.iter().map(|x| 1.5 + 4.0 * (-x / 2.0).exp()).collect();
     let f = FitFunction::from_formula("U", "y0 + A*exp(-x/t)", &["y0", "A", "t"])

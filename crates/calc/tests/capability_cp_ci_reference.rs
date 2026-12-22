@@ -5,7 +5,7 @@
 #[path = "fixtures/capability_cp_ci_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::capability::{CapModel, CapOptions, capability_with};
+use argos_calc::capability::{CapModel, CapOptions, capability_with};
 
 fn close(a: f64, b: f64, what: &str) {
     if b.is_nan() {

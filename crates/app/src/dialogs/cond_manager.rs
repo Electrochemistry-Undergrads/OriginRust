@@ -8,9 +8,9 @@ mod drag;
 mod range;
 
 use super::cond_format::{range_text, rule_text};
+use argos_core::condformat::CondRange;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::condformat::CondRange;
-use sheaf_core::{Document, WindowId};
 
 /// What the window asks of the application after a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +62,7 @@ impl CondManagerDialog {
     }
 
     /// Puts a range selected on the worksheet into the open range editor; Enter applies it as if typed.
-    pub fn pick_range(&mut self, sheet: &sheaf_core::Worksheet, picked: &CondRange) {
+    pub fn pick_range(&mut self, sheet: &argos_core::Worksheet, picked: &CondRange) {
         if let Some(edit) = &mut self.range_edit {
             edit.text = range::format(sheet, picked);
             edit.invalid = false;
@@ -300,9 +300,9 @@ impl CondManagerDialog {
 
 /// The rule list of one sheet of a workbook.
 fn formats_of(
-    p: &mut sheaf_core::Project,
+    p: &mut argos_core::Project,
     book: WindowId,
     sheet: usize,
-) -> Option<&mut Vec<sheaf_core::condformat::CondFormat>> {
+) -> Option<&mut Vec<argos_core::condformat::CondFormat>> {
     p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)).map(|s| &mut s.cond_formats)
 }

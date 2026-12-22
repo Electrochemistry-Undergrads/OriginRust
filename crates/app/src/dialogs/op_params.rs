@@ -3,9 +3,9 @@
 //! (`Project::set_operation_tool`). A choice is the name of one of the tool's options; one that is not leaves the
 //! window open with the reason.
 
+use argos_core::analysis_link::LinkTool;
 use eframe::egui;
 use serde_json::Value;
-use sheaf_core::analysis_link::LinkTool;
 
 pub enum ParamsOutcome {
     Open,

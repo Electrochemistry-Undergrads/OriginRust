@@ -1,11 +1,11 @@
-//! `sheaf fit-implicit` and `sheaf compare-datasets`.
+//! `argos fit-implicit` and `argos compare-datasets`.
 
 use crate::analyze::short_number;
 use crate::args::{CompareDatasetsArgs, FitImplicitArgs};
 use crate::commands::{is_project, load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::Result;
-use sheaf_core::Project;
-use sheaf_ops::fit_datasets::{CompareDatasetsOps, ImplicitOps, run_compare_datasets, run_implicit};
+use argos_core::Project;
+use argos_ops::fit_datasets::{CompareDatasetsOps, ImplicitOps, run_compare_datasets, run_implicit};
 use std::path::{Path, PathBuf};
 
 fn load(input: &Path, read: &crate::args::ReadOptions) -> Result<Project> {
@@ -29,7 +29,7 @@ fn print_rows(rows: &[Vec<String>]) {
 
 fn finish(
     project: &Project,
-    book: sheaf_core::WindowId,
+    book: argos_core::WindowId,
     sheet: usize,
     out: &Option<PathBuf>,
     save: &Option<PathBuf>,

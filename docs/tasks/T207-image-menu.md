@@ -1,6 +1,6 @@
 # T207: The Image menu on a matrix (B14 slice)
 
-**Status:** done 2026-11-20 (Claude Windows "obj-align"). The formulas are Sheaf's,
+**Status:** done 2026-11-20 (Claude Windows "obj-align"). The formulas are Argos's,
 **not measured** (Brightness, Gamma, To Binary, Flip and Rotate measured in T278).
 **Size:** M. **Source:** greyed inventory package B14 (Image menu: Adjustments, Arithmetic, Conversion,
 Geometric Transform, Spatial Filters).
@@ -8,7 +8,7 @@ Geometric Transform, Spatial Filters).
 
 ## Done
 
-- `sheaf_core::matrix_image::ImageOp` holds Brightness, Contrast, Gamma, Math, To Binary, Rotate,
+- `argos_core::matrix_image::ImageOp` holds Brightness, Contrast, Gamma, Math, To Binary, Rotate,
   Flip, Smooth, Sharpen and Edge Detection.
 - The Image menu in the matrix bar and the workbook bar sends `Cmd::Image`. The windows are
   `ImageForm` in `dialogs/matrix_ops.rs`. Each operation is applied in place as one undo step.

@@ -1,7 +1,7 @@
 # T629: Cell formula references across sheets and column edits
 
 **Status:** done 2026-12-02 (Claude Windows "claude:3", workbook-model 13u "Across sheets and column edits"). Left
-item of T491; spreadsheet behaviour, Sheaf's own (Origin 2016 has no cell formulas to measure).
+item of T491; spreadsheet behaviour, Argos's own (Origin 2016 has no cell formulas to measure).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Cell formulas and Formula Bar": references from other sheets and
 moved columns.
 

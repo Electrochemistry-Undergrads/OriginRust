@@ -1,6 +1,6 @@
 //! Send Graphs to PowerPoint (T232): a PowerPoint presentation (`.pptx`, Office Open XML) with one
 //! 16:9 slide per picture, the picture made as large as fits inside a margin of a quarter inch and
-//! centred. Origin hands its graphs to a running PowerPoint; Sheaf writes the file, which PowerPoint
+//! centred. Origin hands its graphs to a running PowerPoint; Argos writes the file, which PowerPoint
 //! (and LibreOffice Impress) opens. The package holds the parts PowerPoint needs and no more: the
 //! presentation, one slide master with one blank layout, a theme, the slides and their PNG pictures.
 
@@ -123,11 +123,11 @@ const ROOT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"
 
 fn app_props(n: usize) -> String {
     format!(
-        r#"{XML}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Sheaf</Application><Slides>{n}</Slides></Properties>"#
+        r#"{XML}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Argos</Application><Slides>{n}</Slides></Properties>"#
     )
 }
 
-const CORE_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Graphs</dc:title><dc:creator>Sheaf</dc:creator></cp:coreProperties>"#;
+const CORE_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Graphs</dc:title><dc:creator>Argos</dc:creator></cp:coreProperties>"#;
 
 // Relationship ids of presentation.xml: rId1 the master, rId2.. the slides, then the property parts
 // and the theme.

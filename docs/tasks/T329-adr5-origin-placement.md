@@ -14,7 +14,7 @@ of B"; `differentiate` added E "Derivative Y1", "1st derivative of B"; `integ1 o
 `smooth method:=1` then added H "Smoothed X1" (X) before I "Smoothed Y2" ("3 pts SG smooth of B"),
 because the nearest X to the left of the end was now F.
 
-## What Sheaf does
+## What Argos does
 
 Point 3 of ADR 0005: the new Y column goes directly after its source ("Smoothed Current"), which keeps
 the X pairing right without extra X columns. Origin's way gives numbered names, comments with the method

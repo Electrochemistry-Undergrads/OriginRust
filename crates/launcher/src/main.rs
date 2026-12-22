@@ -1,7 +1,7 @@
-//! `sheaf-launcher`: what the installed Sheaf shortcuts start.
+//! `argos-launcher`: what the installed Argos shortcuts start.
 //!
 //! ```text
-//! sheaf-launcher [ARGS...]    start sheaf-app (next to this program) with ARGS
+//! argos-launcher [ARGS...]    start argos-app (next to this program) with ARGS
 //! ```
 //!
 //! Before starting the app it checks whether an update check is due and, if so, starts the installer in
@@ -9,7 +9,7 @@
 //! with no window and at low priority. The installer fetches the branch, rebuilds when there are new
 //! commits and replaces the installed programs; the next start runs the new version. The folder layout
 //! and the files shared with the installer are described in `installer/README.md`. Setting
-//! `SHEAF_NO_UPDATE_CHECK` skips the check.
+//! `ARGOS_NO_UPDATE_CHECK` skips the check.
 
 // No console window on Windows: the launcher is started from shortcuts and shows errors in a dialog.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -19,20 +19,20 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-const APP: &str = if cfg!(windows) { "sheaf-app.exe" } else { "sheaf-app" };
+const APP: &str = if cfg!(windows) { "argos-app.exe" } else { "argos-app" };
 const INSTALLER: &str = if cfg!(windows) { "install.ps1" } else { "install.sh" };
-/// `sheaf-launcher --update-now`: run the update now, wait for it and exit with an [`UpdateOutcome`] code.
+/// `argos-launcher --update-now`: run the update now, wait for it and exit with an [`UpdateOutcome`] code.
 const UPDATE_NOW: &str = "--update-now";
 
 fn main() {
     let args: Vec<OsString> = std::env::args_os().skip(1).filter(|a| !is_process_serial_number(a)).collect();
     let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else {
-        fail("Sheaf could not find the folder it was started from.");
+        fail("Argos could not find the folder it was started from.");
     };
     if args.first().is_some_and(|a| a == UPDATE_NOW) {
-        let home = sheaf_home(
+        let home = argos_home(
             &dir,
-            std::env::var_os("SHEAF_HOME"),
+            std::env::var_os("ARGOS_HOME"),
             default_home(Platform::current(), &|n| std::env::var_os(n)),
         );
         std::process::exit(update_now(home.as_deref()).code());
@@ -40,39 +40,39 @@ fn main() {
     let app = dir.join(APP);
     if !app.is_file() {
         fail(&format!(
-            "Sheaf is not installed correctly: {} is missing.\n\nRun the Sheaf installer again.",
+            "Argos is not installed correctly: {} is missing.\n\nRun the Argos installer again.",
             app.display()
         ));
     }
 
-    let update = if std::env::var_os("SHEAF_NO_UPDATE_CHECK").is_some() {
+    let update = if std::env::var_os("ARGOS_NO_UPDATE_CHECK").is_some() {
         None
     } else {
-        sheaf_home(&dir, std::env::var_os("SHEAF_HOME"), default_home(Platform::current(), &|n| std::env::var_os(n)))
+        argos_home(&dir, std::env::var_os("ARGOS_HOME"), default_home(Platform::current(), &|n| std::env::var_os(n)))
             .and_then(|home| installer_if_due(&home, SystemTime::now()))
     };
     run(&app, &args, update.as_deref());
 }
 
 /// Starts the update (if any), then becomes the app: `exec` keeps this process, so on macOS it stays the
-/// bundle's own process and the Dock shows one Sheaf.
+/// bundle's own process and the Dock shows one Argos.
 #[cfg(unix)]
 fn run(app: &Path, args: &[OsString], update: Option<&Path>) -> ! {
     use std::os::unix::process::CommandExt;
     if let Some(script) = update
         && let Err(e) = spawn_update(script)
     {
-        eprintln!("sheaf-launcher: could not start the update check: {e}");
+        eprintln!("argos-launcher: could not start the update check: {e}");
     }
     let e = Command::new(app).args(args).exec();
-    fail(&format!("Sheaf could not start {}: {e}", app.display()));
+    fail(&format!("Argos could not start {}: {e}", app.display()));
 }
 
 /// Starts the app, then the update (if any), and returns.
 #[cfg(windows)]
 fn run(app: &Path, args: &[OsString], update: Option<&Path>) {
     if let Err(e) = Command::new(app).args(args).spawn() {
-        fail(&format!("Sheaf could not start {}: {e}", app.display()));
+        fail(&format!("Argos could not start {}: {e}", app.display()));
     }
     if let Some(script) = update {
         // Nowhere to report this without bothering the user; the next start tries again.
@@ -82,7 +82,7 @@ fn run(app: &Path, args: &[OsString], update: Option<&Path>) {
 
 /// `sh` puts the update in the background and exits at once, so the update is adopted by init rather than
 /// waiting as a zombie on the app this process becomes. Its own process group keeps it alive when the
-/// terminal that started Sheaf closes.
+/// terminal that started Argos closes.
 #[cfg(unix)]
 fn spawn_update(script: &Path) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
@@ -123,13 +123,13 @@ fn spawn_update(script: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
-/// What `sheaf-launcher --update-now` did. The app's Help > Check for Updates runs it and reads the exit
+/// What `argos-launcher --update-now` did. The app's Help > Check for Updates runs it and reads the exit
 /// code, so the numbers are part of the contract with `crates/app/src/update_check.rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UpdateOutcome {
     /// The installed commit is the newest one.
     UpToDate,
-    /// A newer commit was built and installed; the next start of Sheaf runs it.
+    /// A newer commit was built and installed; the next start of Argos runs it.
     Updated,
     /// The newest commit does not build, so the installed version stays.
     BuildFailed,
@@ -270,15 +270,15 @@ impl Platform {
     }
 }
 
-/// The installer's folder when none is given: `%LOCALAPPDATA%\Programs\Sheaf` on Windows,
-/// `~/Library/Application Support/Sheaf/Installation` on macOS and `$XDG_DATA_HOME/sheaf/installation` (or
-/// `~/.local/share/sheaf/installation`) elsewhere. It must stay in step with both installer scripts.
+/// The installer's folder when none is given: `%LOCALAPPDATA%\Programs\Argos` on Windows,
+/// `~/Library/Application Support/Argos/Installation` on macOS and `$XDG_DATA_HOME/argos/installation` (or
+/// `~/.local/share/argos/installation`) elsewhere. It must stay in step with both installer scripts.
 fn default_home(platform: Platform, get: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let var = |name: &str| get(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     match platform {
-        Platform::Windows => Some(var("LOCALAPPDATA")?.join("Programs").join("Sheaf")),
+        Platform::Windows => Some(var("LOCALAPPDATA")?.join("Programs").join("Argos")),
         Platform::Mac => {
-            Some(var("HOME")?.join("Library").join("Application Support").join("Sheaf").join("Installation"))
+            Some(var("HOME")?.join("Library").join("Application Support").join("Argos").join("Installation"))
         }
         Platform::Other => {
             // A Unix absolute path starts at the root; on a Windows host `/data` has a root but no drive, so
@@ -286,14 +286,14 @@ fn default_home(platform: Platform, get: &dyn Fn(&str) -> Option<OsString>) -> O
             let data = var("XDG_DATA_HOME")
                 .filter(|p| p.is_absolute() || p.has_root())
                 .or_else(|| var("HOME").map(|h| h.join(".local").join("share")))?;
-            Some(data.join("sheaf").join("installation"))
+            Some(data.join("argos").join("installation"))
         }
     }
 }
 
-/// `SHEAF_HOME` if set; else the parent of `exe_dir` when that is the installer's `bin` folder (Windows and
+/// `ARGOS_HOME` if set; else the parent of `exe_dir` when that is the installer's `bin` folder (Windows and
 /// Linux, also for an install folder chosen at install time); else `default`.
-fn sheaf_home(exe_dir: &Path, env_home: Option<OsString>, default: Option<PathBuf>) -> Option<PathBuf> {
+fn argos_home(exe_dir: &Path, env_home: Option<OsString>, default: Option<PathBuf>) -> Option<PathBuf> {
     if let Some(home) = env_home.filter(|h| !h.is_empty()) {
         return Some(PathBuf::from(home));
     }
@@ -372,7 +372,7 @@ fn installer_if_due(home: &Path, now: SystemTime) -> Option<PathBuf> {
 }
 
 fn fail(message: &str) -> ! {
-    eprintln!("sheaf-launcher: {message}");
+    eprintln!("argos-launcher: {message}");
     show_error(message);
     std::process::exit(1);
 }
@@ -381,7 +381,7 @@ fn fail(message: &str) -> ! {
 fn show_error(message: &str) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
-    let (text, caption) = (wide(message), wide("Sheaf"));
+    let (text, caption) = (wide(message), wide("Argos"));
     // SAFETY: both pointers are to NUL-terminated UTF-16 buffers that outlive the call; there is no
     // owner window.
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_OK | MB_ICONERROR) };
@@ -395,7 +395,7 @@ fn show_error(message: &str) {
             "-e",
             "on run argv",
             "-e",
-            "display alert \"Sheaf\" message (item 1 of argv) as critical",
+            "display alert \"Argos\" message (item 1 of argv) as critical",
             "-e",
             "end run",
         ])
@@ -406,13 +406,13 @@ fn show_error(message: &str) {
 #[cfg(all(unix, not(target_os = "macos")))]
 fn show_error(message: &str) {
     let shown = Command::new("zenity")
-        .args(["--error", "--no-markup", "--title=Sheaf", "--text"])
+        .args(["--error", "--no-markup", "--title=Argos", "--text"])
         .arg(message)
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|s| s.success());
     if !shown {
-        let _ = Command::new("notify-send").args(["--urgency=critical", "Sheaf"]).arg(message).status();
+        let _ = Command::new("notify-send").args(["--urgency=critical", "Argos"]).arg(message).status();
     }
 }
 
@@ -462,22 +462,22 @@ mod tests {
         let vars = [("LOCALAPPDATA", r"C:\Users\a\AppData\Local"), ("HOME", "/home/a")];
         assert_eq!(
             default_home(Platform::Windows, &env(&vars)),
-            Some(PathBuf::from(r"C:\Users\a\AppData\Local").join("Programs").join("Sheaf"))
+            Some(PathBuf::from(r"C:\Users\a\AppData\Local").join("Programs").join("Argos"))
         );
         assert_eq!(
             default_home(Platform::Mac, &env(&vars)),
-            Some(PathBuf::from("/home/a/Library/Application Support/Sheaf/Installation"))
+            Some(PathBuf::from("/home/a/Library/Application Support/Argos/Installation"))
         );
         assert_eq!(
             default_home(Platform::Other, &env(&vars)),
-            Some(PathBuf::from("/home/a/.local/share/sheaf/installation"))
+            Some(PathBuf::from("/home/a/.local/share/argos/installation"))
         );
         let xdg = [("XDG_DATA_HOME", "/data"), ("HOME", "/home/a")];
-        assert_eq!(default_home(Platform::Other, &env(&xdg)), Some(PathBuf::from("/data/sheaf/installation")));
+        assert_eq!(default_home(Platform::Other, &env(&xdg)), Some(PathBuf::from("/data/argos/installation")));
         let relative = [("XDG_DATA_HOME", "data"), ("HOME", "/home/a")];
         assert_eq!(
             default_home(Platform::Other, &env(&relative)),
-            Some(PathBuf::from("/home/a/.local/share/sheaf/installation"))
+            Some(PathBuf::from("/home/a/.local/share/argos/installation"))
         );
         assert_eq!(default_home(Platform::Windows, &env(&[("LOCALAPPDATA", "")])), None);
     }
@@ -489,12 +489,12 @@ mod tests {
         fs::create_dir_all(&bin).unwrap();
         let default = Some(PathBuf::from("default"));
         // A bin folder without source/ next to it is not an installation (a build folder, say).
-        assert_eq!(sheaf_home(&bin, None, default.clone()), default);
+        assert_eq!(argos_home(&bin, None, default.clone()), default);
         fs::create_dir(tmp.path().join("source")).unwrap();
-        assert_eq!(sheaf_home(&bin, None, default.clone()), Some(tmp.path().to_path_buf()));
-        assert_eq!(sheaf_home(&bin, Some("elsewhere".into()), default.clone()), Some(PathBuf::from("elsewhere")));
-        assert_eq!(sheaf_home(&bin, Some("".into()), default.clone()), Some(tmp.path().to_path_buf()));
-        assert_eq!(sheaf_home(tmp.path(), None, default.clone()), default);
+        assert_eq!(argos_home(&bin, None, default.clone()), Some(tmp.path().to_path_buf()));
+        assert_eq!(argos_home(&bin, Some("elsewhere".into()), default.clone()), Some(PathBuf::from("elsewhere")));
+        assert_eq!(argos_home(&bin, Some("".into()), default.clone()), Some(tmp.path().to_path_buf()));
+        assert_eq!(argos_home(tmp.path(), None, default.clone()), default);
     }
 
     #[test]

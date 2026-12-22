@@ -2,33 +2,33 @@
 
 use super::*;
 
-fn start_with(file: PathBuf, templates_dir: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(file: PathBuf, templates_dir: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths: vec![file], templates_dir, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     h
 }
 
-fn first_graph(h: &Harness<'static, SheafApp>) -> WindowId {
+fn first_graph(h: &Harness<'static, ArgosApp>) -> WindowId {
     project(h).graphs().next().expect("the start-up graph").id
 }
 
 /// Makes the first plot of the first graph look unlike the defaults: 4.5 pt, dashed.
-fn style_graph(h: &mut Harness<'static, SheafApp>) {
+fn style_graph(h: &mut Harness<'static, ArgosApp>) {
     let id = first_graph(h);
     h.state_mut().doc.apply("Style", |p| {
         let plot = &mut p.graph_mut(id).unwrap().layers[0].plots[0];
         plot.line.width_pt = 4.5;
-        plot.line.dash = sheaf_core::graph::Dash::Dash;
+        plot.line.dash = argos_core::graph::Dash::Dash;
     });
     settle(h);
 }
 
-fn type_name(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn type_name(h: &mut Harness<'static, ArgosApp>, name: &str) {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(name.into()));
     settle(h);
@@ -48,7 +48,7 @@ fn a_saved_template_plots_other_columns_in_its_look_and_survives_a_restart() {
     settle(&mut h);
     assert!(h.state().template_prompt.is_none(), "OK saves and closes");
     assert_eq!(h.state().user_templates, ["Thick dashed"]);
-    assert!(dir.join("Thick dashed.sheaftemplate").is_file());
+    assert!(dir.join("Thick dashed.argostemplate").is_file());
 
     // Plot the second Y column with it: the new graph takes the saved look.
     let (book, down) = {
@@ -63,7 +63,7 @@ fn a_saved_template_plots_other_columns_in_its_look_and_survives_a_restart() {
     let made = project(&h).graphs().last().unwrap();
     let plot = &made.layers[0].plots[0];
     assert_eq!(plot.y, down);
-    assert_eq!((plot.line.width_pt, plot.line.dash), (4.5, sheaf_core::graph::Dash::Dash));
+    assert_eq!((plot.line.width_pt, plot.line.dash), (4.5, argos_core::graph::Dash::Dash));
 
     // A new run lists the template again, read from the folder.
     drop(h);
@@ -90,10 +90,10 @@ fn manage_renames_and_deletes_templates() {
     type_name(&mut h, "Second");
     click(&mut h, "Rename");
     assert_eq!(h.state().user_templates, ["Second"]);
-    assert!(dir.join("Second.sheaftemplate").is_file() && !dir.join("First.sheaftemplate").exists());
+    assert!(dir.join("Second.argostemplate").is_file() && !dir.join("First.argostemplate").exists());
     click(&mut h, "Delete");
     assert!(h.state().user_templates.is_empty());
-    assert!(!dir.join("Second.sheaftemplate").exists());
+    assert!(!dir.join("Second.argostemplate").exists());
     click(&mut h, "Close");
     assert!(h.state().template_manager.is_none());
 }
@@ -125,14 +125,14 @@ fn a_workbook_saved_as_a_template_makes_an_empty_workbook_from_file_new_from_tem
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["File", "Save Template As..."]);
     let prompt = h.state().template_prompt.as_ref().expect("the name prompt is open");
-    assert_eq!(prompt.kind, sheaf_io::user_templates::TemplateKind::Workbook);
+    assert_eq!(prompt.kind, argos_io::user_templates::TemplateKind::Workbook);
     type_name(&mut h, "Run log");
     h.get_by_label("Save Template As").get_by_label("OK").click();
     settle(&mut h);
     assert!(h.state().template_prompt.is_none(), "OK saves and closes");
     assert_eq!(h.state().user_book_templates, ["Run log"]);
     assert!(h.state().user_templates.is_empty(), "not a graph template");
-    assert!(dir.join("Run log.sheafbooktemplate").is_file());
+    assert!(dir.join("Run log.argosbooktemplate").is_file());
 
     let books = project(&h).workbooks().count();
     menu_path(&mut h, &["File", "New", "From Template", "Run log"]);
@@ -152,12 +152,12 @@ fn a_workbook_saved_as_a_template_makes_an_empty_workbook_from_file_new_from_tem
     click(&mut h, "Run log");
     click(&mut h, "Delete");
     assert!(h.state().user_book_templates.is_empty());
-    assert!(!dir.join("Run log.sheafbooktemplate").exists());
+    assert!(!dir.join("Run log.argosbooktemplate").exists());
 }
 
 #[test]
 fn an_analysis_template_brings_its_recalculating_run_to_a_new_book() {
-    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
     let file = data_file("analysis-template");
     let dir = file.parent().unwrap().join("templates");
     let mut h = start_with(file, Some(dir.clone()));
@@ -172,7 +172,7 @@ fn an_analysis_template_brings_its_recalculating_run_to_a_new_book() {
             boundary: Boundary::None,
         };
         let request = Request { columns: vec![up], rows: RowRange::All, tool: Tool::Smooth(o) };
-        p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Auto).unwrap();
+        p.analyze_linked(&request, &OutputTarget::NextToInput, argos_core::RecalcMode::Auto).unwrap();
     });
     settle(&mut h);
     show_window(&mut h, "Book1 - sample.csv");
@@ -194,8 +194,8 @@ fn an_analysis_template_brings_its_recalculating_run_to_a_new_book() {
     // Data typed into the new book's input runs the smoothing again, in place.
     h.state_mut().doc.apply("Enter data", |p| {
         let b = p.workbook_mut(made).unwrap();
-        b.sheets[0].columns[0].data = sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]);
-        p.column_mut(input).unwrap().data = sheaf_core::ColumnData::numeric(vec![0.0, 3.0, 0.0, 3.0]);
+        b.sheets[0].columns[0].data = argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]);
+        p.column_mut(input).unwrap().data = argos_core::ColumnData::numeric(vec![0.0, 3.0, 0.0, 3.0]);
     });
     settle(&mut h);
     assert_eq!(project(&h).column(result).unwrap().len(), 4, "the result follows the new data");
@@ -203,25 +203,25 @@ fn an_analysis_template_brings_its_recalculating_run_to_a_new_book() {
 
 #[test]
 fn batch_processing_makes_one_book_per_file_from_an_analysis_template() {
-    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
     let file = data_file("batch-processing");
     let folder = file.parent().unwrap().to_path_buf();
     let dir = folder.join("templates");
     // An analysis template: X, Y and an Auto smoothing of Y.
-    let mut p = sheaf_core::Project::new();
+    let mut p = argos_core::Project::new();
     let b = p.add_workbook("Assay");
-    p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+    p.add_column(b, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
     let y =
-        p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
     let o = SmoothOptions {
         method: SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
         boundary: Boundary::None,
     };
     let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
-    p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Auto).unwrap();
-    let t = sheaf_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
-    sheaf_io::user_templates::save_book(&dir, &t).unwrap();
+    p.analyze_linked(&request, &OutputTarget::NextToInput, argos_core::RecalcMode::Auto).unwrap();
+    let t = argos_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
+    argos_io::user_templates::save_book(&dir, &t).unwrap();
     let runs = [folder.join("run1.csv"), folder.join("run2.csv"), folder.join("missing.csv")];
     std::fs::write(&runs[0], "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
     std::fs::write(&runs[1], "t,v\n1,1\n2,1\n3,1\n").unwrap();
@@ -250,25 +250,25 @@ fn batch_processing_makes_one_book_per_file_from_an_analysis_template() {
 #[test]
 fn batch_processing_collects_a_summary_sheet_and_can_delete_the_books_it_made() {
     // T233: Summary Sheet, Dataset Identifier and Delete Intermediate Books.
-    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
     let file = data_file("batch-summary");
     let folder = file.parent().unwrap().to_path_buf();
     let dir = folder.join("templates");
-    let mut p = sheaf_core::Project::new();
+    let mut p = argos_core::Project::new();
     let b = p.add_workbook("Assay");
-    p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+    p.add_column(b, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
     let y =
-        p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
     let o = SmoothOptions {
         method: SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
         boundary: Boundary::None,
     };
     let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
-    p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Auto).unwrap();
+    p.analyze_linked(&request, &OutputTarget::NextToInput, argos_core::RecalcMode::Auto).unwrap();
     p.workbook_mut(b).unwrap().sheets[0].name = "Data".into();
-    let t = sheaf_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
-    sheaf_io::user_templates::save_book(&dir, &t).unwrap();
+    let t = argos_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
+    argos_io::user_templates::save_book(&dir, &t).unwrap();
     let runs = [folder.join("run1.csv"), folder.join("run2.csv")];
     std::fs::write(&runs[0], "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
     std::fs::write(&runs[1], "t,v\n1,1\n2,1\n3,1\n").unwrap();
@@ -321,24 +321,24 @@ fn batch_processing_collects_a_summary_sheet_and_can_delete_the_books_it_made() 
 #[test]
 fn batch_processing_writes_a_linked_report_for_each_file() {
     // T583: a Notes report linked to the sample book, re-pointed at each book made and written as HTML.
-    use sheaf_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
+    use argos_core::analysis::{Boundary, OutputTarget, Request, RowRange, SmoothMethod, SmoothOptions, Tool};
     let file = data_file("batch-report");
     let folder = file.parent().unwrap().to_path_buf();
     let dir = folder.join("templates");
-    let mut p = sheaf_core::Project::new();
+    let mut p = argos_core::Project::new();
     let b = p.add_workbook("Assay");
-    p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+    p.add_column(b, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
     let y =
-        p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 0.0, 1.0])).unwrap();
     let o = SmoothOptions {
         method: SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
         boundary: Boundary::None,
     };
     let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
-    p.analyze_linked(&request, &OutputTarget::NextToInput, sheaf_core::RecalcMode::Auto).unwrap();
-    let t = sheaf_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
-    sheaf_io::user_templates::save_book(&dir, &t).unwrap();
+    p.analyze_linked(&request, &OutputTarget::NextToInput, argos_core::RecalcMode::Auto).unwrap();
+    let t = argos_core::BookTemplate::analysis_from_workbook("Assay", &p, b).unwrap();
+    argos_io::user_templates::save_book(&dir, &t).unwrap();
     let runs = [folder.join("run1.csv"), folder.join("run2.csv")];
     std::fs::write(&runs[0], "t,v\n1,0\n2,3\n3,0\n4,3\n5,0\n").unwrap();
     std::fs::write(&runs[1], "t,v\n1,1\n2,1\n3,1\n").unwrap();
@@ -347,7 +347,7 @@ fn batch_processing_writes_a_linked_report_for_each_file() {
 
     let mut h = start_with(file, Some(dir));
     let sample = project(&h).workbooks().next().unwrap().name.clone();
-    let mut notes = sheaf_core::WindowId(0);
+    let mut notes = argos_core::WindowId(0);
     h.state_mut().doc.apply("report", |p| {
         notes = p.add_notes();
         p.notes_mut(notes).unwrap().text =

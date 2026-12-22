@@ -139,7 +139,7 @@ pub trait Host {
 /// exactly; short column names match ignoring case, long names match exactly.
 ///
 /// ```
-/// use sheaf_expr::{Expr, SimpleHost};
+/// use argos_expr::{Expr, SimpleHost};
 /// let host = SimpleHost::new().var("A", 2.0).var("x", 3.0);
 /// let e = Expr::parse("A * x^2").unwrap();
 /// assert_eq!(e.eval(&host).unwrap(), 18.0);

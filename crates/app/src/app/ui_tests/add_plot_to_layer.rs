@@ -1,5 +1,5 @@
 use super::*;
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 
 /// Graph > Add Plot to Layer > X... opens Layer Contents with X chosen on the plot type button, as in
 /// Origin 2016 (T63 group J).

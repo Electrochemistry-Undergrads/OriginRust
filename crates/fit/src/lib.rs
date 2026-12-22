@@ -1,4 +1,4 @@
-//! Curve fitting for Sheaf: linear and polynomial regression, nonlinear least squares
+//! Curve fitting for Argos: linear and polynomial regression, nonlinear least squares
 //! (Levenberg-Marquardt) with bounds and fixed parameters, a library of built-in fit functions,
 //! user-defined functions and import of Origin `.FDF` fit definitions.
 //!

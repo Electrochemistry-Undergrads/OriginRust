@@ -1,17 +1,17 @@
-//! What each subcommand does: read the flags, call `sheaf-ops` and print what it reports.
+//! What each subcommand does: read the flags, call `argos-ops` and print what it reports.
 
 use crate::args::*;
 use anyhow::{Result, bail};
-use sheaf_core::template::Template;
-use sheaf_core::{Project, WindowId};
-use sheaf_io::Imported;
-use sheaf_ops::cli_plot::{plot_spec, style_spec};
-use sheaf_ops::import::{ImportLayout as OpsLayout, ImportRequest};
-use sheaf_ops::render::{ExportSettings, MarginSettings};
-use sheaf_ops::{DataFormat, ReadSettings, ThousandsSetting};
+use argos_core::template::Template;
+use argos_core::{Project, WindowId};
+use argos_io::Imported;
+use argos_ops::cli_plot::{plot_spec, style_spec};
+use argos_ops::import::{ImportLayout as OpsLayout, ImportRequest};
+use argos_ops::render::{ExportSettings, MarginSettings};
+use argos_ops::{DataFormat, ReadSettings, ThousandsSetting};
 use std::path::{Path, PathBuf};
 
-pub use sheaf_ops::pick::{pick_book, pick_sheet, require_positive};
+pub use argos_ops::pick::{pick_book, pick_sheet, require_positive};
 
 pub fn run(cli: Cli) -> Result<()> {
     match cli.command {
@@ -34,19 +34,19 @@ pub fn run(cli: Cli) -> Result<()> {
 }
 
 pub(crate) fn is_project(path: &Path) -> bool {
-    sheaf_ops::session::is_project(path)
+    argos_ops::session::is_project(path)
 }
 
-/// Origin files this run read as a project (Sheaf reads only part of them).
+/// Origin files this run read as a project (Argos reads only part of them).
 static FOREIGN_INPUTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
 pub(crate) fn remember_foreign(paths: &[PathBuf]) {
     FOREIGN_INPUTS.lock().unwrap_or_else(|e| e.into_inner()).extend(paths.iter().cloned());
 }
 
-/// Opens a `.sheaf` project or imports an Origin `.opj` project.
+/// Opens a `.argos` project or imports an Origin `.opj` project.
 pub(crate) fn load_project(path: &Path) -> Result<Project> {
-    let opened = sheaf_ops::session::load_project(path)?;
+    let opened = argos_ops::session::load_project(path)?;
     for w in &opened.warnings {
         eprintln!("note: {w}");
     }
@@ -76,12 +76,12 @@ pub(crate) fn read_settings(r: &ReadOptions) -> Result<ReadSettings> {
 /// [`read_settings`] and whether the theme ticks "partial import except the first file".
 pub(crate) fn themed_read_settings(r: &ReadOptions) -> Result<(ReadSettings, bool)> {
     let flags = flag_settings(r);
-    let Some(entry) = sheaf_ops::themes::entry(r.theme.as_deref(), r.last_used) else {
+    let Some(entry) = argos_ops::themes::entry(r.theme.as_deref(), r.last_used) else {
         return Ok((flags, false));
     };
-    let dir = sheaf_ops::themes::themes_dir(r.themes_dir.as_deref())?;
-    let themed = sheaf_ops::themes::load(&dir, &entry)?;
-    Ok((sheaf_ops::themes::merge(&themed.read, &flags, &is_explicit), themed.partial_except_first))
+    let dir = argos_ops::themes::themes_dir(r.themes_dir.as_deref())?;
+    let themed = argos_ops::themes::load(&dir, &entry)?;
+    Ok((argos_ops::themes::merge(&themed.read, &flags, &is_explicit), themed.partial_except_first))
 }
 
 /// The options as the flags alone give them.
@@ -134,15 +134,15 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
         blocks_as_sheets: r.blocks_as_sheets,
         keep_leading_zeros: r.keep_leading_zeros,
         non_numeric: match r.non_numeric {
-            NonNumericArg::Text => sheaf_io::ascii::NonNumeric::ReadAsText,
-            NonNumericArg::Stop => sheaf_io::ascii::NonNumeric::Stop,
-            NonNumericArg::NewSheet => sheaf_io::ascii::NonNumeric::NewSheet,
-            NonNumericArg::NewColumns => sheaf_io::ascii::NonNumeric::NewColumns,
+            NonNumericArg::Text => argos_io::ascii::NonNumeric::ReadAsText,
+            NonNumericArg::Stop => argos_io::ascii::NonNumeric::Stop,
+            NonNumericArg::NewSheet => argos_io::ascii::NonNumeric::NewSheet,
+            NonNumericArg::NewColumns => argos_io::ascii::NonNumeric::NewColumns,
         },
         sparklines: match r.sparklines {
-            SparklinesArg::No => sheaf_io::ascii::AddSparklines::No,
-            SparklinesArg::Yes => sheaf_io::ascii::AddSparklines::Yes,
-            SparklinesArg::Auto => sheaf_io::ascii::AddSparklines::Auto,
+            SparklinesArg::No => argos_io::ascii::AddSparklines::No,
+            SparklinesArg::Yes => argos_io::ascii::AddSparklines::Yes,
+            SparklinesArg::Auto => argos_io::ascii::AddSparklines::Auto,
         },
         sheets: r.sheets.clone(),
         hidden_sheets: r.hidden_sheets,
@@ -153,7 +153,7 @@ fn flag_settings(r: &ReadOptions) -> ReadSettings {
 }
 
 pub(crate) fn read_data_file(path: &Path, r: &ReadSettings) -> Result<Imported> {
-    let imported = sheaf_ops::read::read_data_file(path, r)?;
+    let imported = argos_ops::read::read_data_file(path, r)?;
     for w in &imported.warnings {
         eprintln!("warning: {w}");
     }
@@ -161,7 +161,7 @@ pub(crate) fn read_data_file(path: &Path, r: &ReadSettings) -> Result<Imported> 
 }
 
 fn describe(project: &Project) {
-    let summary = sheaf_ops::info::summarize(project);
+    let summary = argos_ops::info::summarize(project);
     for &(is_book, i) in &summary.order {
         if is_book {
             let b = &summary.workbooks[i];
@@ -210,7 +210,7 @@ fn info(a: InfoArgs) -> Result<()> {
 }
 
 fn import(mut a: ImportArgs) -> Result<()> {
-    a.output = sheaf_io::save::default_extension(&a.output);
+    a.output = argos_io::save::default_extension(&a.output);
     if a.files.iter().any(|f| f == &a.output) {
         bail!("the output '{}' is also one of the inputs", a.output.display());
     }
@@ -230,7 +230,7 @@ fn import(mut a: ImportArgs) -> Result<()> {
         partial_except_first: a.partial_except_first || theme_partial,
         plot: a.plot,
     };
-    let result = sheaf_ops::import::import_files(&mut project, &request)?;
+    let result = argos_ops::import::import_files(&mut project, &request)?;
     for w in &result.project_warnings {
         eprintln!("note: {w}");
     }
@@ -257,24 +257,24 @@ fn import(mut a: ImportArgs) -> Result<()> {
     Ok(())
 }
 
-/// Saves the project (see [`sheaf_ops::session::save_project`]) and says what was written. When the
+/// Saves the project (see [`argos_ops::session::save_project`]) and says what was written. When the
 /// Origin writer refuses the project only the companion is written, and that is an error because
 /// the file asked for does not exist.
 pub(crate) fn save_project(project: &Project, path: &Path) -> Result<()> {
     // Saving over the Origin file this run read would replace it with a partial rewrite: keep a copy.
-    let target = sheaf_io::save::default_extension(path);
+    let target = argos_io::save::default_extension(path);
     let over_input = {
         let inputs = FOREIGN_INPUTS.lock().unwrap_or_else(|e| e.into_inner());
-        inputs.iter().any(|i| sheaf_ops::session::same_file(i, &target))
+        inputs.iter().any(|i| argos_ops::session::same_file(i, &target))
     };
-    let report = sheaf_ops::session::save_project(project, path, over_input)?;
+    let report = argos_ops::session::save_project(project, path, over_input)?;
     if let Some(b) = &report.backup {
         println!("kept the original Origin file as {}", b.display());
     }
     report_save(&report)
 }
 
-fn report_save(report: &sheaf_ops::SaveReport) -> Result<()> {
+fn report_save(report: &argos_ops::SaveReport) -> Result<()> {
     if let Some(reason) = &report.refusal {
         let companion = report.companion.as_ref().map(|c| c.display().to_string()).unwrap_or_default();
         println!("saved {companion} (the whole project)");
@@ -328,9 +328,9 @@ fn plot(a: PlotArgs) -> Result<()> {
         }
         (p, template)
     };
-    let graph = sheaf_ops::plot::build_graph(&mut project, &spec, suggested)?;
+    let graph = argos_ops::plot::build_graph(&mut project, &spec, suggested)?;
     let settings = export_settings(a.dpi, &a.image_width, &a.image_height, &a.margin);
-    sheaf_ops::render::write_graph(&project, graph, &a.output, &settings)?;
+    argos_ops::render::write_graph(&project, graph, &a.output, &settings)?;
     println!("wrote {}", a.output.display());
     if let Some(path) = &a.save {
         save_project(&project, path)?;
@@ -362,8 +362,8 @@ fn export_opj(a: &ExportArgs) -> Result<()> {
     save_project(&project, &a.output)
 }
 
-fn xlsx_request(x: &XlsxArgs) -> sheaf_ops::tabular::XlsxRequest {
-    sheaf_ops::tabular::XlsxRequest {
+fn xlsx_request(x: &XlsxArgs) -> argos_ops::tabular::XlsxRequest {
+    argos_ops::tabular::XlsxRequest {
         all_sheets: x.all_sheets,
         no_long_names: x.no_long_names,
         no_units: x.no_units,
@@ -375,7 +375,7 @@ fn xlsx_request(x: &XlsxArgs) -> sheaf_ops::tabular::XlsxRequest {
 /// Writes a workbook of the project as an Excel file and says so.
 fn write_xlsx(project: &Project, book: Option<&str>, sheet: Option<&str>, x: &XlsxArgs, output: &Path) -> Result<()> {
     let book = pick_book(project, book)?;
-    let outcome = sheaf_ops::tabular::write_xlsx(project, book, sheet, &xlsx_request(x), output)?;
+    let outcome = argos_ops::tabular::write_xlsx(project, book, sheet, &xlsx_request(x), output)?;
     for w in &outcome.warnings {
         eprintln!("warning: {w}");
     }
@@ -410,7 +410,7 @@ fn export_xlsx(a: &ExportArgs) -> Result<()> {
 
 fn print(a: PrintArgs) -> Result<()> {
     if !is_project(&a.project) {
-        bail!("'{}' is not a project; print needs a .sheaf, .opj or .opju project with a graph", a.project.display());
+        bail!("'{}' is not a project; print needs a .argos, .opj or .opju project with a graph", a.project.display());
     }
     let project = load_project(&a.project)?;
     let graphs = pick_graphs(&project, &a.graph, a.all_graphs)?;
@@ -421,24 +421,24 @@ fn print(a: PrintArgs) -> Result<()> {
         }
         // One graph keeps the one-page writer; several give one sheet each, in order.
         let pdf = match graphs.as_slice() {
-            [graph] => sheaf_plot::render_print_pdf(&project, *graph)?,
-            _ => sheaf_plot::render_print_multipage_pdf(&project, &graphs)?,
+            [graph] => argos_plot::render_print_pdf(&project, *graph)?,
+            _ => argos_plot::render_print_multipage_pdf(&project, &graphs)?,
         };
-        if sheaf_ops::session::same_file(&a.project, path) {
+        if argos_ops::session::same_file(&a.project, path) {
             bail!("the PDF output cannot overwrite the input project");
         }
         let directory = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
         let mut temp = tempfile::Builder::new()
-            .prefix(".sheaf-print-")
+            .prefix(".argos-print-")
             .tempfile_in(directory)
             .map_err(|e| anyhow::anyhow!("cannot create PDF in '{}': {e}", directory.display()))?;
         temp.write_all(&pdf)?;
         temp.persist(path).map_err(|e| anyhow::anyhow!("cannot write '{}': {}", path.display(), e.error))?;
         println!("wrote {}", path.display());
     } else {
-        // One print job per graph, each with its own paper orientation (Sheaf's choice). Every
+        // One print job per graph, each with its own paper orientation (Argos's choice). Every
         // graph is rendered first so a render error submits nothing.
-        let pdfs = graphs.iter().map(|&g| sheaf_plot::render_print_pdf(&project, g)).collect::<Result<Vec<_>, _>>()?;
+        let pdfs = graphs.iter().map(|&g| argos_plot::render_print_pdf(&project, g)).collect::<Result<Vec<_>, _>>()?;
         for (pdf, &graph) in pdfs.iter().zip(&graphs) {
             submit_print(pdf, &project, graph, a.printer.as_deref())?;
         }
@@ -461,14 +461,14 @@ fn pick_graphs(project: &Project, names: &[String], all: bool) -> Result<Vec<Win
         return Ok(graphs);
     }
     if names.is_empty() {
-        return Ok(vec![sheaf_ops::pick::pick_graph(project, None)?]);
+        return Ok(vec![argos_ops::pick::pick_graph(project, None)?]);
     }
-    names.iter().map(|n| sheaf_ops::pick::pick_graph(project, Some(n))).collect()
+    names.iter().map(|n| argos_ops::pick::pick_graph(project, Some(n))).collect()
 }
 
 #[cfg(not(windows))]
 fn submit_print(pdf: &[u8], project: &Project, graph: WindowId, printer: Option<&str>) -> Result<()> {
-    use sheaf_core::page_setup::{Orientation, Paper};
+    use argos_core::page_setup::{Orientation, Paper};
     use std::io::Write;
     let page = &project.graph(graph).expect("picked above").page;
     let setup = project.page_setup;
@@ -485,7 +485,7 @@ fn submit_print(pdf: &[u8], project: &Project, graph: WindowId, printer: Option<
     } else {
         "portrait"
     };
-    let mut tmp = tempfile::Builder::new().prefix("sheaf-print-").suffix(".pdf").tempfile()?;
+    let mut tmp = tempfile::Builder::new().prefix("argos-print-").suffix(".pdf").tempfile()?;
     tmp.write_all(pdf)?;
     tmp.flush()?;
     let mut cmd = std::process::Command::new("lp");
@@ -525,18 +525,18 @@ fn export(a: ExportArgs) -> Result<()> {
     if is_opj(&a.output) {
         return export_opj(&a);
     }
-    if sheaf_ops::tabular::is_xlsx_path(&a.output) {
+    if argos_ops::tabular::is_xlsx_path(&a.output) {
         return export_xlsx(&a);
     }
     require_positive("--dpi", Some(a.dpi))?;
     if !is_project(&a.project) {
         bail!(
-            "'{}' is not a project; figures are exported from a .sheaf or .opj project (use `sheaf plot` for a data file)",
+            "'{}' is not a project; figures are exported from a .argos or .opj project (use `argos plot` for a data file)",
             a.project.display()
         );
     }
-    let pptx = sheaf_ops::render::is_pptx(&a.output);
-    let docx = sheaf_ops::render::is_docx(&a.output);
+    let pptx = argos_ops::render::is_pptx(&a.output);
+    let docx = argos_ops::render::is_docx(&a.output);
     // A presentation or a Word document takes several graphs, as a PDF does.
     let pptx = pptx || docx;
     if a.graph.len() > 1 && !is_pdf(&a.output) && !pptx {
@@ -552,30 +552,30 @@ fn export(a: ExportArgs) -> Result<()> {
     for &graph in &graphs {
         // A graph named twice is styled once, so --label and --draw are not added twice.
         if !styled.contains(&graph) {
-            sheaf_ops::plot::apply_style(&mut project, graph, &style, false)?;
+            argos_ops::plot::apply_style(&mut project, graph, &style, false)?;
             styled.push(graph);
         }
     }
     let settings = export_settings(a.dpi, &a.image_width, &a.image_height, &a.margin);
     if docx {
         // Send Graphs to Word (T242): one graph per page.
-        sheaf_ops::render::write_graphs_docx(&project, &graphs, &a.output, &settings)?;
+        argos_ops::render::write_graphs_docx(&project, &graphs, &a.output, &settings)?;
         println!("wrote {} ({} pages)", a.output.display(), graphs.len());
         return Ok(());
     }
     if pptx {
         // Send Graphs to PowerPoint (T232): one slide per graph.
-        sheaf_ops::render::write_graphs_pptx(&project, &graphs, &a.output, &settings)?;
+        argos_ops::render::write_graphs_pptx(&project, &graphs, &a.output, &settings)?;
         println!("wrote {} ({} slides)", a.output.display(), graphs.len());
         return Ok(());
     }
     match graphs.as_slice() {
         [graph] => {
-            sheaf_ops::render::write_graph(&project, *graph, &a.output, &settings)?;
+            argos_ops::render::write_graph(&project, *graph, &a.output, &settings)?;
             println!("wrote {}", a.output.display());
         }
         _ => {
-            sheaf_ops::render::write_graphs_pdf(&project, &graphs, &a.output, &settings)?;
+            argos_ops::render::write_graphs_pdf(&project, &graphs, &a.output, &settings)?;
             println!("wrote {} ({} pages)", a.output.display(), graphs.len());
         }
     }
@@ -593,7 +593,7 @@ fn multipage_needs_pdf(count: usize, output: &Path) -> String {
 fn export_data(a: ExportDataArgs) -> Result<()> {
     let project = load_project(&a.project)?;
     let book = pick_book(&project, a.book.as_deref())?;
-    if sheaf_ops::tabular::is_xlsx_path(&a.output) {
+    if argos_ops::tabular::is_xlsx_path(&a.output) {
         return write_xlsx(&project, a.book.as_deref(), a.sheet.as_deref(), &a.xlsx, &a.output);
     }
     let sheet = pick_sheet(&project, book, a.sheet.as_deref())?;
@@ -602,8 +602,8 @@ fn export_data(a: ExportDataArgs) -> Result<()> {
 }
 
 /// Writes a sheet as delimited text and says so.
-pub(crate) fn write_sheet(ws: &sheaf_core::Worksheet, path: &Path) -> Result<()> {
-    sheaf_ops::tabular::write_sheet(ws, path)?;
+pub(crate) fn write_sheet(ws: &argos_core::Worksheet, path: &Path) -> Result<()> {
+    argos_ops::tabular::write_sheet(ws, path)?;
     println!("wrote {}", path.display());
     Ok(())
 }

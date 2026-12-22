@@ -46,7 +46,7 @@ between different frames. This brief does not authorize edits to the resize owne
 1. Claim this implementation publicly and publish exact files/functions after resolving
    the graph-view ownership boundary. Establish clicked anchor, active-layer selection,
    cross-frame physical size, attachment and pre-2018b insertion behavior with primary
-   documentation or Native fixtures; label any remaining Sheaf policy explicitly.
+   documentation or Native fixtures; label any remaining Argos policy explicitly.
 2. Define an owned clipboard snapshot for the four supported kinds. Specify whether
    it survives source edits/deletion, project replacement, restart and other instances;
    do not imply system/foreign-application clipboard interoperability without proof.

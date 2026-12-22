@@ -5,10 +5,10 @@
 //! a new line are the other axis' range at that moment, as Origin fixes them.
 
 use super::graph_props::color_button;
+use argos_core::graph::Dash;
+use argos_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::{Color, Document, WindowId};
 use eframe::egui;
-use sheaf_core::graph::Dash;
-use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
-use sheaf_core::{Color, Document, WindowId};
 
 /// The names of Origin's eight line styles, in the order of [`Dash::ALL`].
 const STYLE_NAMES: [&str; 8] =
@@ -44,7 +44,7 @@ pub struct StraightLineDialog {
 
 impl StraightLineDialog {
     fn ranges(doc: &Document, graph: WindowId, layer: usize) -> ((f64, f64), (f64, f64)) {
-        match sheaf_plot::layout_geometry(doc.project(), graph) {
+        match argos_plot::layout_geometry(doc.project(), graph) {
             Ok(g) if layer < g.len() => ((g[layer].x.min, g[layer].x.max), (g[layer].y.min, g[layer].y.max)),
             _ => ((0.0, 1.0), (0.0, 1.0)),
         }
@@ -109,7 +109,7 @@ impl StraightLineDialog {
         let next = [StraightLine::next_name(lines, true), StraightLine::next_name(lines, false)];
         let mut open = true;
         let mut close = false;
-        // Editing an existing line is not adding one (Sheaf's title; Origin's line properties are its
+        // Editing an existing line is not adding one (Argos's title; Origin's line properties are its
         // object Properties window).
         let title = if self.existing.is_some() { "Straight Line" } else { "Add Straight Line" };
         egui::Window::new(title)

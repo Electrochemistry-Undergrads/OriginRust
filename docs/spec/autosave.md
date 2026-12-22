@@ -20,25 +20,25 @@ documentation, paraphrased:
 To measure later on Windows with `tools/origin-ref`: whether autosave is on by default, the default
 interval, the folder and file name of the autosaved project, and what the start-up prompt offers.
 Put a screenshot of the Options tab in `re-workspace/scratch/t28/`. Until then every number below is
-Sheaf's own choice.
+Argos's own choice.
 
-## 3. Sheaf's choices (labelled as such)
+## 3. Argos's choices (labelled as such)
 
 | Choice | Value |
 |---|---|
 | Autosave | on |
 | Interval | 10 minutes, settable from 1 to 120 (a value outside is brought into the range) |
 | Age limit | recovery files older than 30 days are dropped at start-up |
-| Format | always the native `.sheaf` project, never `.opj`: a recovery must store everything, including what the `.opj` writer cannot (`project-file-format.md`, ADR 0008) |
-| Place | a folder of Sheaf's own, never beside the user's project and never the user's file itself |
+| Format | always the native `.argos` project, never `.opj`: a recovery must store everything, including what the `.opj` writer cannot (`project-file-format.md`, ADR 0008) |
+| Place | a folder of Argos's own, never beside the user's project and never the user's file itself |
 
 ### 3.1 Folders (from environment variables only)
 
 | System | Recovery folder | Settings file |
 |---|---|---|
-| Windows | `%LOCALAPPDATA%\Sheaf\Recovery` | `%APPDATA%\Sheaf\autosave.json` |
-| macOS | `$HOME/Library/Application Support/Sheaf/Recovery` | `$HOME/Library/Application Support/Sheaf/autosave.json` |
-| Other Unix | `$XDG_DATA_HOME/sheaf/recovery`, else `$HOME/.local/share/sheaf/recovery` | `$XDG_CONFIG_HOME/sheaf/autosave.json`, else `$HOME/.config/sheaf/autosave.json` |
+| Windows | `%LOCALAPPDATA%\Argos\Recovery` | `%APPDATA%\Argos\autosave.json` |
+| macOS | `$HOME/Library/Application Support/Argos/Recovery` | `$HOME/Library/Application Support/Argos/autosave.json` |
+| Other Unix | `$XDG_DATA_HOME/argos/recovery`, else `$HOME/.local/share/argos/recovery` | `$XDG_CONFIG_HOME/argos/autosave.json`, else `$HOME/.config/argos/autosave.json` |
 
 An XDG variable counts only when it is set to an absolute path. When the variables are missing there
 is no folder, and the app runs without recovery. The command line of the app has `--recovery-dir DIR`
@@ -55,18 +55,18 @@ one process, so two sessions in one process never share an id). It owns, in the 
 | File | Content |
 |---|---|
 | `<id>.lock` | An empty file that the instance holds under an exclusive operating system file lock for as long as it runs. |
-| `<id>.sheaf` | The project as of the last autosave, written to a temporary file (`.<name>.<pid>.tmp`) and renamed, so a crash never leaves half a project. |
+| `<id>.argos` | The project as of the last autosave, written to a temporary file (`.<name>.<pid>.tmp`) and renamed, so a crash never leaves half a project. |
 | `<id>.json` | The sidecar, written after the project file. |
 
 The sidecar has `original` (the path the project was opened from or last saved to, or `null` for a
-project never saved), `saved_at` (seconds since 1970), `sheaf_version` (the version that wrote it)
+project never saved), `saved_at` (seconds since 1970), `argos_version` (the version that wrote it)
 and `pid` (for the user's information only). A missing or damaged sidecar does not hide a recovery:
 it is listed without those facts (the dialog then says "Untitled" and uses the file's time).
 
 ### 3.3 Why a lock, not a process id
 
 Process ids are reused, so "is process 4711 running" can be answered yes for a program that is not
-Sheaf, and a recovery would then never be offered. The operating system releases a file lock when
+Argos, and a recovery would then never be offered. The operating system releases a file lock when
 its process ends, however it ends, and never confuses two processes. A recovery belongs to a gone
 instance when its lock file is missing or can be locked. A lock that cannot be opened or tested
 counts as held: files of a possibly live instance are never listed, discarded or pruned. A live
@@ -80,10 +80,10 @@ instance's own files are never offered to itself.
 - Dropping a `Session` without `finish` only releases the lock and keeps the files, so a panic, which
   unwinds, leaves the recovery behind as a crash does.
 - Only regular files in the recovery folder are listed, deleted or opened. A link is never followed
-  and never written through; a folder or a name that is not exactly `<id>.sheaf` with an id of three runs of digits
-  (`<pid>-<unix seconds>-<n>`) is ignored, so a user's own `thesis.sheaf` or `config.json` in a
+  and never written through; a folder or a name that is not exactly `<id>.argos` with an id of three runs of digits
+  (`<pid>-<unix seconds>-<n>`) is ignored, so a user's own `thesis.argos` or `config.json` in a
   mis-set recovery folder is never listed, offered or deleted; so are temporary files that do not
-  have the shape `.<id>.sheaf.<pid>.tmp` or `.<id>.json.<pid>.tmp`.
+  have the shape `.<id>.argos.<pid>.tmp` or `.<id>.json.<pid>.tmp`.
 - `prune(dir, max_age, now)` discards the recoveries of gone instances whose project file is older
   than `max_age`, and removes leftovers older than that (a lock or sidecar without a project file,
   a temporary file). The age is the project file's modification time. Files of live instances are

@@ -1,8 +1,8 @@
 //! Picture objects on a graph page (T216): drawn into the SVG and into rendered pixels.
 
-use sheaf_core::Project;
-use sheaf_core::shape::{Picture, Shape};
-use sheaf_core::template::Template;
+use argos_core::Project;
+use argos_core::shape::{Picture, Shape};
+use argos_core::template::Template;
 use std::sync::Arc;
 
 /// A solid red PNG of `w` x `h` pixels.
@@ -26,10 +26,10 @@ fn a_picture_object_is_drawn_into_the_svg_and_the_pixels() {
     let picture = Picture { png: Arc::new(red_png(8, 8)), width_px: 8, height_px: 8 };
     p.graph_mut(g).unwrap().layers[0].shapes.push(Shape::picture(picture, (0.25, 0.25), (0.5, 0.5)));
 
-    let svg = sheaf_plot::render_svg(&p, g).unwrap();
+    let svg = argos_plot::render_svg(&p, g).unwrap();
     assert!(svg.contains("<image ") && svg.contains("data:image/png;base64,"), "{}", &svg[..svg.len().min(400)]);
 
-    let raster = sheaf_plot::render_raster(&p, g, 1.0).unwrap();
+    let raster = argos_plot::render_raster(&p, g, 1.0).unwrap();
     // The middle of the picture is in the middle of the layer frame.
     let graph = p.graph(g).unwrap();
     let f = graph.layers[0].frame;

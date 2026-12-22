@@ -2,8 +2,8 @@
 
 **Status:** done 2026-11-20 (Claude Windows "claude:3"), measured in Origin 2016 (HANDOFF next
 candidates B). A Set Column Values formula now reads a masked cell as missing, as Origin does
-(`col(A)+col(B)` is missing in a masked row); before, Sheaf used the raw value. Fixtures added for two
-other measurements Sheaf already matched: descriptive statistics leave a masked row out (n 5 of 6,
+(`col(A)+col(B)` is missing in a masked row); before, Argos used the raw value. Fixtures added for two
+other measurements Argos already matched: descriptive statistics leave a masked row out (n 5 of 6,
 sum 82) and Statistics on Rows leaves every field of an all-empty row blank (n too), with the sd and
 SEM of a one-value row blank.
 **Size:** S. **Source:** HANDOFF.md "Next candidates" B; `re-workspace/scratch/origin-diff/worksheet-formulas`.

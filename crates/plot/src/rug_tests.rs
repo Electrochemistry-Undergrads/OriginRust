@@ -1,9 +1,9 @@
 //! Rug strips beside the axes (T41, graphing spec 18.10).
 
 use super::*;
-use sheaf_core::graph::{AxisSide, Rug, ScaleKind};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{AxisSide, Rug, ScaleKind};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 const INK: Color = Color::rgb(1, 2, 3);
 
@@ -23,7 +23,7 @@ fn rug() -> Rug {
     Rug { show: true, color: Some(INK), ..Rug::default() }
 }
 
-fn set(p: &mut Project, g: WindowId, f: impl FnOnce(&mut sheaf_core::graph::Layer)) {
+fn set(p: &mut Project, g: WindowId, f: impl FnOnce(&mut argos_core::graph::Layer)) {
     f(&mut p.graph_mut(g).unwrap().layers[0]);
 }
 
@@ -49,7 +49,7 @@ fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.05
 }
 
-fn fixed_x(l: &mut sheaf_core::graph::Layer, lo: f64, hi: f64) {
+fn fixed_x(l: &mut argos_core::graph::Layer, lo: f64, hi: f64) {
     l.x_axis.min = Some(lo);
     l.x_axis.max = Some(hi);
 }
@@ -291,7 +291,7 @@ fn a_histogram_rug_marks_the_raw_observations_on_the_value_axis_only() {
     let g = p.add_graph(Template::Histogram);
     p.add_plot_xy(g, 0, None, y, None).unwrap();
     set(&mut p, g, |l| {
-        l.plots[0].kind = sheaf_core::graph::PlotKind::Histogram;
+        l.plots[0].kind = argos_core::graph::PlotKind::Histogram;
         l.x_axis.rug = rug();
         l.y_axis.rug = rug();
         l.x_axis.min = Some(35.0);
@@ -349,7 +349,7 @@ fn a_waterfall_rug_reserves_no_room_for_ticks_it_does_not_draw() {
     let build = |ticks: bool| {
         let (mut p, g) = graph(&[1.0, 2.0, 3.0], &[&[1.0, 2.0, 3.0], &[2.0, 3.0, 4.0]]);
         set(&mut p, g, |l| {
-            l.stack = sheaf_core::graph::Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
+            l.stack = argos_core::graph::Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
             l.x_axis.rug_opposite = rug();
             l.y_axis.rug_opposite = rug();
             l.x_axis.opposite_ticks = ticks;

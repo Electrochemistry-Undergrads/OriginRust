@@ -1,5 +1,5 @@
 //! CLI fit arguments converted to a shared operation specification.
-use crate as sheaf_ops;
+use crate as argos_ops;
 use crate::args::{BandKind, FitArgs, WeightKind};
 use crate::fit::FitSpec;
 
@@ -13,10 +13,10 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         fix: a.fix.clone(),
         bounds: a.bounds.clone(),
         weight: match a.weight {
-            WeightKind::None => sheaf_ops::fit::WeightKind::None,
-            WeightKind::Instrumental => sheaf_ops::fit::WeightKind::Instrumental,
-            WeightKind::Statistical => sheaf_ops::fit::WeightKind::Statistical,
-            WeightKind::Direct => sheaf_ops::fit::WeightKind::Direct,
+            WeightKind::None => argos_ops::fit::WeightKind::None,
+            WeightKind::Instrumental => argos_ops::fit::WeightKind::Instrumental,
+            WeightKind::Statistical => argos_ops::fit::WeightKind::Statistical,
+            WeightKind::Direct => argos_ops::fit::WeightKind::Direct,
         },
         yerr: a.yerr.clone(),
         xerr: a.xerr.clone(),
@@ -31,10 +31,10 @@ pub fn fit_spec(a: &FitArgs) -> FitSpec {
         share: a.share.clone(),
         confidence: a.confidence,
         bands: match a.bands {
-            BandKind::None => sheaf_ops::fit::BandKind::None,
-            BandKind::Confidence => sheaf_ops::fit::BandKind::Confidence,
-            BandKind::Prediction => sheaf_ops::fit::BandKind::Prediction,
-            BandKind::Both => sheaf_ops::fit::BandKind::Both,
+            BandKind::None => argos_ops::fit::BandKind::None,
+            BandKind::Confidence => argos_ops::fit::BandKind::Confidence,
+            BandKind::Prediction => argos_ops::fit::BandKind::Prediction,
+            BandKind::Both => argos_ops::fit::BandKind::Both,
         },
         level: a.level,
         max_iterations: a.max_iterations,

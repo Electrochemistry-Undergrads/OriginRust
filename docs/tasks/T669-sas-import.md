@@ -6,7 +6,7 @@ importer list (SAS, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::sas` reads uncompressed `.sas7bdat` data sets (32 and 64-bit, either byte order, data and mix pages) as
+`argos_io::sas` reads uncompressed `.sas7bdat` data sets (32 and 64-bit, either byte order, data and mix pages) as
 Origin 2016's reader does: one sheet named after the file, a Text & Numeric column per SAS column with its name as
 long name and its label as comment, date, time and datetime formats as Origin's day numbers.
 

@@ -1,8 +1,8 @@
 //! Edit > Go to... (Ctrl+G) in a workbook: a small window that asks for a row and a column and
 //! navigates to rows, columns or a cell without changing worksheet data.
 
+use argos_core::{Column, Project, WindowId, Worksheet};
 use eframe::egui;
-use sheaf_core::{Column, Project, WindowId, Worksheet};
 
 mod browser;
 use browser::{BrowserOutcome, ColumnBrowser};
@@ -231,7 +231,7 @@ pub fn parse_target(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn a_row_and_a_column_number_or_name_pick_a_cell() {

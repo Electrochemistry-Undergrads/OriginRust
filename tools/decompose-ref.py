@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/decompose_reference.rs: classical seasonal decompositions for
-`sheaf_calc::decompose` (T370), from numpy.
+`argos_calc::decompose` (T370), from numpy.
 
 The trend is numpy.convolve of the series with the centred moving-average filter (half weights at the ends for an
 even period, 'valid' mode, padded with NaN); seasonal indices are numpy.nanmean per position, adjusted; residuals

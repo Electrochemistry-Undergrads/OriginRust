@@ -1,5 +1,5 @@
 //! Private, versioned profile snapshot, shared by startup loading and live clipboard queries.
-use sheaf_core::format_clip::FormatClip;
+use argos_core::format_clip::FormatClip;
 use std::fs::{self, File, OpenOptions};
 use std::hash::{DefaultHasher, Hasher};
 use std::io::{self, Read, Write};
@@ -125,7 +125,7 @@ pub(super) fn save(path: &Path, clip: &FormatClip) -> io::Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{
+    use argos_core::{
         Project,
         format_clip::{self, AxisPart, GraphPart},
         template::Template,
@@ -138,7 +138,7 @@ mod tests {
 
     fn file() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "sheaf-format-clip-{}-{}",
+            "argos-format-clip-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

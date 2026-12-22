@@ -1,11 +1,11 @@
-use sheaf_core::graph::SymbolLineInterface;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::graph::SymbolLineInterface;
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn symbol_line_gaps_survive_native_and_companion_saves_with_an_opj_warning() {
-    let folder = std::env::temp_dir().join(format!("sheaf-symbol-line-gaps-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("argos-symbol-line-gaps-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let mut p = Project::new();
     let b = p.add_workbook("Data");
@@ -17,7 +17,7 @@ fn symbol_line_gaps_survive_native_and_companion_saves_with_an_opj_warning() {
     plot.symbol.every = 3;
     plot.decor.symbol_line = SymbolLineInterface { gap_to_symbol: true, no_break_skipped: true, ..Default::default() };
     let expected = plot.decor.symbol_line;
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let path = folder.join(format!("gaps.{ext}"));
         let saved = save_project(&p, &path).unwrap();
         assert!(saved.main_written && saved.refusal.is_none());

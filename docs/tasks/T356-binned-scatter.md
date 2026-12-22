@@ -1,9 +1,9 @@
 # T356: Binned scatter
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 31). HANDOFF C (Origin 2027 binned scatter):
-Statistics > Descriptive Statistics > Binned Scatter... and `sheaf analyze binscatter` cut X into bins of equal counts
+Statistics > Descriptive Statistics > Binned Scatter... and `argos analyze binscatter` cut X into bins of equal counts
 (default) or equal width and write each bin's X range and mean, N, Y mean, SD and SE, with a graph of the data and the
-bin means. Not in Origin 2016, so the rules and layout are Sheaf's own.
+bin means. Not in Origin 2016, so the rules and layout are Argos's own.
 **Size:** S. **Spec:** statistics 31.
 
 ## Left

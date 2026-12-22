@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-23 (Claude Windows "claude:1", graphing after 14.27), not measured (Origin 2026 feature).
 A treemap or sunburst plot of text columns only counts its rows (every row 1): nested frequency rectangles and
-doughnuts, in the app (select the text columns) and with `sheaf plot -t sunburst|treemap` without a numeric `-y`.
+doughnuts, in the app (select the text columns) and with `argos plot -t sunburst|treemap` without a numeric `-y`.
 **Size:** S. **Source:** HANDOFF C, origin-2026-2027-gaps "Cause-and-effect and nested frequency charts".
 
 ## Tests

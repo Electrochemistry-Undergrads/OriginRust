@@ -3,7 +3,7 @@
 //! columns `lin_extrap`, `spl_notaknot_extrap`, `aki_extrap`), because the baseline is the interpolated
 //! curve through the anchors. Tolerance: relative 1e-10.
 
-use sheaf_calc::{BaselineMethod, InterpMethod, SplineBoundary, subtract_baseline, subtract_constant, subtract_line};
+use argos_calc::{BaselineMethod, InterpMethod, SplineBoundary, subtract_baseline, subtract_constant, subtract_line};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()
@@ -184,7 +184,7 @@ fn anchors_follow_the_interpolation_tools() {
 /// Asymmetric Least Squares (T318): a peak on a sloping line leaves the line as the baseline.
 #[test]
 fn als_follows_the_background_under_a_peak() {
-    use sheaf_calc::{AlsOptions, als_baseline};
+    use argos_calc::{AlsOptions, als_baseline};
     let x: Vec<f64> = (0..401).map(|i| i as f64 * 0.05).collect();
     let line = |x: f64| 0.2 + 0.01 * x;
     let y: Vec<f64> = x.iter().map(|&x| line(x) + (-(x - 10.0).powi(2) / 0.5).exp()).collect();

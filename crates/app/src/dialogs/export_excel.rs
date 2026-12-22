@@ -1,11 +1,11 @@
 //! The export window of File > Export > Worksheet as Excel: which sheets of the book go into the
-//! `.xlsx` file and which label rows are written above the data. Sheaf's own choices; Origin's
+//! `.xlsx` file and which label rows are written above the data. Argos's own choices; Origin's
 //! Excel export is not measured (`docs/spec/import-excel.md`).
 
 use super::export::ExportOutcome;
+use argos_core::{Document, WindowId, Worksheet};
+use argos_io::excel::{ExcelExportOptions, write_xlsx};
 use eframe::egui;
-use sheaf_core::{Document, WindowId, Worksheet};
-use sheaf_io::excel::{ExcelExportOptions, write_xlsx};
 use std::path::{Path, PathBuf};
 
 pub struct ExcelExportDialog {

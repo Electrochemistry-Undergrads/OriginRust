@@ -1,10 +1,10 @@
 //! File > Import > Auto Refresh... (T442): how often an imported workbook re-imports its source file, whether only
 //! when the file changed, and whether the timer is paused; Stop Refreshing removes it. The timer itself runs in
-//! `SheafApp::run_auto_refresh`. Rules in `sheaf_core::auto_refresh`.
+//! `ArgosApp::run_auto_refresh`. Rules in `argos_core::auto_refresh`.
 
+use argos_core::WindowId;
+use argos_core::auto_refresh::{AutoRefresh, MAX_SECONDS, MIN_SECONDS};
 use eframe::egui;
-use sheaf_core::WindowId;
-use sheaf_core::auto_refresh::{AutoRefresh, MAX_SECONDS, MIN_SECONDS};
 
 pub enum RefreshOutcome {
     Open,
@@ -30,7 +30,7 @@ pub struct AutoRefreshDialog {
 }
 
 impl AutoRefreshDialog {
-    pub fn new(book: &sheaf_core::Workbook) -> Option<Self> {
+    pub fn new(book: &argos_core::Workbook) -> Option<Self> {
         let path = book.source.as_ref()?.path.clone();
         Some(AutoRefreshDialog {
             book: book.id,

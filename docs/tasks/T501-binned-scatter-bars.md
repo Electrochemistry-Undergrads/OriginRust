@@ -1,7 +1,7 @@
 # T501: Binned scatter error bars, line and bin width
 
 **Status:** done 2026-11-27 (Claude Windows "claude:3", statistics 31). Left item of T356 (claude:gmail's); Origin
-2027's binned scatter was not run, so this is Sheaf's own.
+2027's binned scatter was not run, so this is Argos's own.
 **Size:** S. **Source:** T356 "Left".
 
 ## What it does

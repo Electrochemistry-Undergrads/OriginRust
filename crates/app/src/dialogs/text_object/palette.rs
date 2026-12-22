@@ -1,7 +1,7 @@
 //! Published Classic colours and opaque RGB text escapes (graphing 7.2-7.3).
 use crate::custom_colors::hsl;
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 
 mod html;
 
@@ -302,7 +302,7 @@ mod tests {
     fn custom_rgb_matches_the_renderer_at_channel_carries_and_boundaries() {
         for rgb in [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [17, 34, 51]] {
             let raw = format!("{}sample)", TextColor::Rgb(rgb).prefix());
-            let runs = sheaf_plot::markup::parse(&raw);
+            let runs = argos_plot::markup::parse(&raw);
             assert_eq!(runs.len(), 1, "{raw}");
             assert_eq!(runs[0].text, "sample");
             assert_eq!(runs[0].color, Some(Color::rgb(rgb[0], rgb[1], rgb[2])), "{raw}");

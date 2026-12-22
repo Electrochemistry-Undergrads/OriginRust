@@ -1,8 +1,8 @@
 //! Restart and failure behavior with explicitly isolated format-clipboard paths.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn start_with(data: &Path, file: &Path) -> Harness<'static, SheafApp> {
+fn start_with(data: &Path, file: &Path) -> Harness<'static, ArgosApp> {
     let startup = Startup {
         paths: vec![data.to_path_buf()],
         format_clipboard_path: Some(file.to_path_buf()),
@@ -11,26 +11,26 @@ fn start_with(data: &Path, file: &Path) -> Harness<'static, SheafApp> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Graph1 - sample");
     h
 }
 
-fn edit(h: &mut Harness<'static, SheafApp>, change: impl FnOnce(&mut sheaf_core::Layer)) -> WindowId {
+fn edit(h: &mut Harness<'static, ArgosApp>, change: impl FnOnce(&mut argos_core::Layer)) -> WindowId {
     let id = project(h).graphs().next().unwrap().id;
     h.state_mut().doc.apply("fixture", |p| change(&mut p.graph_mut(id).unwrap().layers[0]));
     settle(h);
     id
 }
 
-fn pick(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn pick(h: &mut Harness<'static, ArgosApp>, label: &str) {
     menu_entry(h, label).click();
     settle(h);
 }
 
-fn axis_menu(h: &mut Harness<'static, SheafApp>) {
+fn axis_menu(h: &mut Harness<'static, ArgosApp>) {
     let at = on(h, 0, ObjectKind::XAxis);
     right_click_at(h, at);
 }
@@ -206,15 +206,15 @@ fn a_running_app_receives_a_peer_copy_in_its_open_apply_window_without_restart()
     std::thread::spawn(move || {
         // Another thread has its own thread-local clipboard, like a separate app instance.
         let mut project = Project::new();
-        let id = project.add_graph(sheaf_core::template::Template::Line);
+        let id = project.add_graph(argos_core::template::Template::Line);
         let axis = &mut project.graph_mut(id).unwrap().layers[0].x_axis;
         axis.min = Some(2.0);
         axis.max = Some(8.0);
         axis.major_step = Some(1.0);
         axis.color = Color::RED;
-        let doc = sheaf_core::Document::new(project);
+        let doc = argos_core::Document::new(project);
         crate::format_clip_ui::initialize(Some(writer));
-        assert!(crate::format_clip_ui::copy_axis(&doc, id, 0, false, sheaf_core::format_clip::AxisPart::Scales));
+        assert!(crate::format_clip_ui::copy_axis(&doc, id, 0, false, argos_core::format_clip::AxisPart::Scales));
     })
     .join()
     .unwrap();
@@ -225,7 +225,7 @@ fn a_running_app_receives_a_peer_copy_in_its_open_apply_window_without_restart()
     assert!(target.get_by_label("Styles").accesskit_node().is_disabled());
     assert_eq!(target.state().doc.revision(), revision, "refresh does not edit the project");
     assert_eq!(project(&target), &before);
-    let before_svg = sheaf_plot::render_svg(project(&target), id).unwrap();
+    let before_svg = argos_plot::render_svg(project(&target), id).unwrap();
     click(&mut target, "Apply");
     let mut expected = before.clone();
     let axis = &mut expected.graph_mut(id).unwrap().layers[0].x_axis;
@@ -234,9 +234,9 @@ fn a_running_app_receives_a_peer_copy_in_its_open_apply_window_without_restart()
     axis.major_step = Some(1.0);
     assert_eq!(project(&target), &expected);
     assert_eq!(target.state().doc.undo_label(), Some("Apply Theme"));
-    assert_ne!(sheaf_plot::render_svg(project(&target), id).unwrap(), before_svg);
+    assert_ne!(argos_plot::render_svg(project(&target), id).unwrap(), before_svg);
     click(&mut target, "Undo Apply");
     assert_eq!(project(&target), &before);
-    assert_eq!(sheaf_plot::render_svg(project(&target), id).unwrap(), before_svg);
+    assert_eq!(argos_plot::render_svg(project(&target), id).unwrap(), before_svg);
     assert_eq!(std::fs::read(&file).unwrap(), saved, "paste and undo do not rewrite the peer's copy");
 }

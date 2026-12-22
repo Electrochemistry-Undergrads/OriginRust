@@ -1,9 +1,9 @@
-//! Sheaf's probability-plot estimates and confidence band against Origin 2016's `plot_prob` (T308).
+//! Argos's probability-plot estimates and confidence band against Origin 2016's `plot_prob` (T308).
 
 #[path = "fixtures/probplot_origin.rs"]
 mod fixtures;
 
-use sheaf_calc::distfit::{Family, Scores, confidence_band, prob_plot_params};
+use argos_calc::distfit::{Family, Scores, confidence_band, prob_plot_params};
 
 fn rel(a: f64, b: f64) -> f64 {
     (a - b).abs() / b.abs().max(1e-300)

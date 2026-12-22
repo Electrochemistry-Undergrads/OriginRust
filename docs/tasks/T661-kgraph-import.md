@@ -6,7 +6,7 @@ list (KaleidaGraph, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::kgraph` reads KaleidaGraph `.qda` and `.qpc` data files as Origin 2016's KaleidaGraph filter laid out
+`argos_io::kgraph` reads KaleidaGraph `.qda` and `.qpc` data files as Origin 2016's KaleidaGraph filter laid out
 hand-made files: one sheet named after the file with a column per KaleidaGraph column (A as X), named after it, with
 text columns and dates as day numbers.
 

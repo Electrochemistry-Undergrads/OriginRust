@@ -1,11 +1,11 @@
-use sheaf_core::graph::Stack;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::graph::Stack;
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn multipliers_survive_native_and_warned_opj_companion_saves_without_rewriting_data() {
-    let folder = std::env::temp_dir().join(format!("sheaf-offset-multipliers-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("argos-offset-multipliers-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let mut p = Project::new();
     let b = p.add_workbook("Data");
@@ -17,7 +17,7 @@ fn multipliers_survive_native_and_warned_opj_companion_saves_without_rewriting_d
     let o = layer.plot_offset_mut(y);
     (o.x, o.y, o.x_multiplier, o.y_multiplier) = (5.0, 7.0, 0.5, 3.0);
     let expected = *o;
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = folder.join(format!("scaled.{extension}"));
         let saved = save_project(&p, &path).unwrap();
         assert!(saved.main_written && saved.refusal.is_none());

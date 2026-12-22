@@ -55,8 +55,8 @@ pub enum IoError {
         source: serde_json::Error,
     },
 
-    /// A ZIP archive that is not a Sheaf project.
-    #[error("'{}' is not a Sheaf project file (its manifest does not say 'sheaf-project')", path.display())]
+    /// A ZIP archive that is not an Argos project.
+    #[error("'{}' is not an Argos project file (its manifest does not say 'argos-project')", path.display())]
     NotAProject { path: PathBuf },
 
     /// A window file (File > Save Window As) was given where a project is needed.
@@ -64,7 +64,7 @@ pub enum IoError {
     IsAWindowFile { path: PathBuf },
 
     /// A file that is not a window file was given where one is needed.
-    #[error("'{}' is not a Sheaf window file (it is a project, or has no window marker in its manifest)", path.display())]
+    #[error("'{}' is not an Argos window file (it is a project, or has no window marker in its manifest)", path.display())]
     NotAWindowFile { path: PathBuf },
 
     /// A user template file (File > Save Template As) was given where a project is needed.
@@ -72,7 +72,7 @@ pub enum IoError {
     IsATemplateFile { path: PathBuf },
 
     /// A file that is not a user template file was given where one is needed.
-    #[error("'{}' is not a Sheaf template file (it has no template marker in its manifest)", path.display())]
+    #[error("'{}' is not an Argos template file (it has no template marker in its manifest)", path.display())]
     NotATemplateFile { path: PathBuf },
 
     /// The window to save is not in the project.
@@ -82,7 +82,7 @@ pub enum IoError {
     /// The project was saved by a newer program than this one.
     #[error(
         "'{}' uses project file format version {found}, but this program only reads versions up to \
-         {supported}; please update Sheaf to open it",
+         {supported}; please update Argos to open it",
         path.display()
     )]
     UnsupportedVersion { path: PathBuf, found: u32, supported: u32 },
@@ -103,9 +103,9 @@ pub enum IoError {
     #[error("'{}' is not a readable Origin Unicode project (.opju): {reason}", path.display())]
     OpjuFormat { path: PathBuf, reason: String },
 
-    /// A save was asked for in the Origin Unicode format, which Sheaf reads but cannot write.
+    /// A save was asked for in the Origin Unicode format, which Argos reads but cannot write.
     #[error(
-        "'{}' was not saved: Sheaf reads Origin Unicode projects (.opju) but cannot write them; save as .opj, which Origin 2018 and later open as well",
+        "'{}' was not saved: Argos reads Origin Unicode projects (.opju) but cannot write them; save as .opj, which Origin 2018 and later open as well",
         path.display()
     )]
     OpjuWrite { path: PathBuf },
@@ -114,8 +114,8 @@ pub enum IoError {
     #[error("cannot write an Origin project (.opj): {reason}")]
     OpjWrite { reason: String },
 
-    /// A file named like the companion exists and Sheaf did not write it, so it is not replaced.
-    #[error("'{}' already exists and is not a companion file written by Sheaf, so it was not replaced; move or rename it and save again", path.display())]
+    /// A file named like the companion exists and Argos did not write it, so it is not replaced.
+    #[error("'{}' already exists and is not a companion file written by Argos, so it was not replaced; move or rename it and save again", path.display())]
     CompanionExists { path: PathBuf },
 
     /// An Excel workbook (xls, xlsx, xlsm) that cannot be read.

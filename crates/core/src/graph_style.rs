@@ -69,7 +69,7 @@ pub fn opacity_for(transparency_pct: u8) -> f64 {
 
 // ----- fills ---------------------------------------------------------------------------------
 
-/// A hatch drawn over the fill of a bar or an area. The list is Sheaf's own (Origin's list of
+/// A hatch drawn over the fill of a bar or an area. The list is Argos's own (Origin's list of
 /// patterns was not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -640,8 +640,8 @@ pub enum RidgeBandwidth {
 
 impl RidgeBandwidth {
     /// The rule of the shared kernel density code.
-    pub fn to_calc(self) -> sheaf_calc::kde::Bandwidth {
-        use sheaf_calc::kde::Bandwidth;
+    pub fn to_calc(self) -> argos_calc::kde::Bandwidth {
+        use argos_calc::kde::Bandwidth;
         match self {
             RidgeBandwidth::Scott => Bandwidth::Scott,
             RidgeBandwidth::Silverman => Bandwidth::Silverman,
@@ -652,7 +652,7 @@ impl RidgeBandwidth {
 }
 
 /// The rug of a ridgeline plot (Origin: Color, Thickness, Size(%), Gap Between Curve). Sizes are in
-/// percent of the spacing between baselines (Sheaf's reading of the percentages).
+/// percent of the spacing between baselines (Argos's reading of the percentages).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RidgeRug {
@@ -683,9 +683,9 @@ pub struct RidgelineStyle {
     /// Percentiles, 0 to 100.
     pub quantiles: Vec<f64>,
     pub rug: RidgeRug,
-    /// Height of the tallest ridge's peak, in baseline spacings (Sheaf's choice: 1.5, so ridges overlap).
+    /// Height of the tallest ridge's peak, in baseline spacings (Argos's choice: 1.5, so ridges overlap).
     pub height: f64,
-    /// Transparency of the fill, 0 to 100 percent (Sheaf's choice: 30).
+    /// Transparency of the fill, 0 to 100 percent (Argos's choice: 30).
     pub fill_transparency_pct: f64,
 }
 
@@ -731,13 +731,13 @@ pub struct HexbinAxis {
 
 impl Default for HexbinAxis {
     fn default() -> HexbinAxis {
-        HexbinAxis { min_center: None, max_center: None, by: HexbinBy::Bins(sheaf_calc::hexbin::DEFAULT_BINS as u32) }
+        HexbinAxis { min_center: None, max_center: None, by: HexbinBy::Bins(argos_calc::hexbin::DEFAULT_BINS as u32) }
     }
 }
 
 impl HexbinAxis {
-    fn to_calc(self) -> sheaf_calc::hexbin::HexAxisSetup {
-        use sheaf_calc::hexbin::{HexAxisSetup, HexStep};
+    fn to_calc(self) -> argos_calc::hexbin::HexAxisSetup {
+        use argos_calc::hexbin::{HexAxisSetup, HexStep};
         HexAxisSetup {
             min_center: self.min_center,
             max_center: self.max_center,
@@ -774,8 +774,8 @@ impl HexbinStyle {
     }
 
     /// The setting the binning takes, for a frame of `frame_aspect` (width / height on the page).
-    pub fn to_calc(&self, frame_aspect: f64) -> sheaf_calc::hexbin::HexSetup {
-        sheaf_calc::hexbin::HexSetup {
+    pub fn to_calc(&self, frame_aspect: f64) -> argos_calc::hexbin::HexSetup {
+        argos_calc::hexbin::HexSetup {
             x: self.x.to_calc(),
             y: self.y.to_calc(),
             derive_y_from_x: self.derive_y_from_x,
@@ -790,10 +790,10 @@ impl HexbinStyle {
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ParallelStyle {
-    /// Origin's "Rescale Each Axis Independently": each axis has its own range (the default, Sheaf's choice);
+    /// Origin's "Rescale Each Axis Independently": each axis has its own range (the default, Argos's choice);
     /// cleared, every axis takes one range, the union of the ranges of all the columns.
     pub rescale_each_axis: bool,
-    /// Width of the lines, in pt (Origin's Plot Details Parallel tab, Width; the default is Sheaf's choice).
+    /// Width of the lines, in pt (Origin's Plot Details Parallel tab, Width; the default is Argos's choice).
     pub width_pt: f64,
     /// Transparency of the lines, 0 (opaque) to 100 percent (Origin's Transparency).
     pub transparency_pct: f64,
@@ -819,7 +819,7 @@ impl ParallelStyle {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TreemapOrder {
-    /// The order the categories first appear in the worksheet (Sheaf's default).
+    /// The order the categories first appear in the worksheet (Argos's default).
     #[default]
     Categorical,
     Alphabetical,
@@ -837,13 +837,13 @@ pub struct TreemapLevel {
     pub order: TreemapOrder,
 }
 
-pub use sheaf_calc::treemap::Layout as TreemapLayout;
+pub use argos_calc::treemap::Layout as TreemapLayout;
 
 /// The error bars of a grouped column plot (T76).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IndexedError {
-    /// No error bars (Sheaf's default; Origin's default is undocumented).
+    /// No error bars (Argos's default; Origin's default is undocumented).
     #[default]
     None,
     /// The sample standard deviation (n - 1) of the rows of a bar.
@@ -875,7 +875,7 @@ pub enum IntervalError {
     Sd,
     /// The standard error of the mean.
     Se,
-    /// The Student-t confidence interval of the mean (Sheaf's default, as in the Graphical Summary).
+    /// The Student-t confidence interval of the mean (Argos's default, as in the Graphical Summary).
     #[default]
     Ci,
 }
@@ -912,7 +912,7 @@ pub struct TreemapStyle {
     pub order_column: Option<ColumnId>,
     /// The levels shown; `None` is Origin's Infinite (every level).
     pub depth: Option<u32>,
-    /// The gap between rectangles, in pt (Sheaf's default 1.5).
+    /// The gap between rectangles, in pt (Argos's default 1.5).
     pub gap_pt: f64,
     /// Use `per_level` for the levels below the first (Origin's per-level check box).
     pub per_level_on: bool,
@@ -956,7 +956,7 @@ impl TreemapStyle {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SunburstOrder {
-    /// The order the categories first appear in the worksheet (Sheaf's default).
+    /// The order the categories first appear in the worksheet (Argos's default).
     #[default]
     Worksheet,
     /// Largest first.
@@ -991,7 +991,7 @@ pub struct SankeyStyle {
     pub stages: Vec<ColumnId>,
     /// An UpSet plot (T507): the order of its intersections, and how many it shows (the largest; 0: up to 40).
     #[serde(default, skip_serializing_if = "is_size_sort")]
-    pub upset_sort: sheaf_calc::upset::UpSetSort,
+    pub upset_sort: argos_calc::upset::UpSetSort,
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub upset_limit: usize,
     /// A network plot (T510): draw the edges as arrows from source to target. A chord diagram (T600): end each
@@ -1014,10 +1014,10 @@ pub struct SankeyStyle {
 }
 
 /// The order of an UpSet plot's intersections (T507).
-pub use sheaf_calc::upset::UpSetSort;
+pub use argos_calc::upset::UpSetSort;
 
-fn is_size_sort(s: &sheaf_calc::upset::UpSetSort) -> bool {
-    *s == sheaf_calc::upset::UpSetSort::Size
+fn is_size_sort(s: &argos_calc::upset::UpSetSort) -> bool {
+    *s == argos_calc::upset::UpSetSort::Size
 }
 
 fn is_zero_usize(v: &usize) -> bool {

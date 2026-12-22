@@ -216,7 +216,7 @@ impl Graph {
         }
         if kind.is_inset() {
             // Scale With Layer Frame: tick label and title fonts shrink with the inset (21.1). The
-            // exact factor was not measured; Sheaf uses the inset's share of the parent's size.
+            // exact factor was not measured; Argos uses the inset's share of the parent's size.
             for axis in [&mut layer.x_axis, &mut layer.y_axis] {
                 axis.tick_font.size_pt *= INSET_FRAME_SCALE;
                 axis.title_font.size_pt *= INSET_FRAME_SCALE;

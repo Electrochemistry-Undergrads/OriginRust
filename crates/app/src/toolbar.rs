@@ -8,7 +8,7 @@
 //! A button is an icon, a tooltip with Origin's name for the button and a [`Cmd`], the same
 //! command the menu entry of that name sends: a click is resolved with [`menus::resolve`], so it
 //! does exactly what the menu does, and is greyed for the same reasons (wrong window type, nothing
-//! selected). A button without a command is a feature Sheaf lacks; it is drawn greyed and does
+//! selected). A button without a command is a feature Argos lacks; it is drawn greyed and does
 //! nothing. The Pointer of the Tools bar is always the tool in use. The Format bar uses
 //! its own selected-target dispatch for supported whole-object controls: `text_format` for fonts and
 //! `object_format` for Underline, Superscript, Subscript, Greek, Fill Color and Line Color (each
@@ -26,11 +26,11 @@ use crate::menus::{self, Cmd, MenuContext, NOT_YET};
 use crate::obj_align::Arrange;
 use crate::panels::PanelId;
 use crate::theme;
+use argos_core::layers::NewLayerKind;
+use argos_core::shape::ShapeKind;
+use argos_core::template::Template;
+use argos_core::{Designation, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, vec2};
-use sheaf_core::layers::NewLayerKind;
-use sheaf_core::shape::ShapeKind;
-use sheaf_core::template::Template;
-use sheaf_core::{Designation, WindowId};
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -212,7 +212,7 @@ pub struct Button {
     pub icon: Icon,
     /// Origin's name of the button, shown as the tooltip.
     pub tip: &'static str,
-    /// The command of the menu entry the button stands for; `None` when Sheaf lacks it.
+    /// The command of the menu entry the button stands for; `None` when Argos lacks it.
     pub cmd: Option<Cmd>,
     /// The name of that menu entry (without Alt letter and dots), for the test that compares the two.
     #[allow(dead_code)] // read by the test that compares buttons with menu entries
@@ -293,7 +293,7 @@ fn b_group(icon: Icon, tip: &'static str, ungroup: bool) -> Item {
     Item::Button(Button { icon, tip, cmd: Some(Cmd::GroupSelected { ungroup }), menu: "", on: false })
 }
 
-/// A button for a feature Sheaf lacks.
+/// A button for a feature Argos lacks.
 fn g(icon: Icon, tip: &'static str) -> Item {
     Item::Button(Button { icon, tip, cmd: None, menu: "", on: false })
 }

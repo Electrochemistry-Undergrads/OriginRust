@@ -1,6 +1,6 @@
 # T53: Set Multiple Columns Values (Ctrl+Shift+Q)
 
-**Status:** done, merged 2026-11-15 (Claude macOS "mac-multicol"; expression-language 7): `j` and `col/wcol(j±k)` in sheaf-expr and the sheet host (a column named J still wins for a bare `col(j)`), per-column dependencies and layout-change recalculation, `Document::set_columns_values` (one undo step), the multi-column Set Values window, Ctrl+Shift+Q in both menus. Reviewed by three agents with each finding checked; seven fixed. Origin measured on Windows (2026-11-15, expression-language 7.1): `j` is the sheet position, columns run left to right on new values (as Sheaf); Origin's title, `Col (j)` From/To row, `wcol(j) =` label and greyed column buttons copied; Origin keeps the formula only on the first column (not copied). Left: non-adjacent, locked or text columns, a column named J, undo in Origin; MCP has no multi-column tool; Before Formula Scripts (no script runtime).
+**Status:** done, merged 2026-11-15 (Claude macOS "mac-multicol"; expression-language 7): `j` and `col/wcol(j±k)` in argos-expr and the sheet host (a column named J still wins for a bare `col(j)`), per-column dependencies and layout-change recalculation, `Document::set_columns_values` (one undo step), the multi-column Set Values window, Ctrl+Shift+Q in both menus. Reviewed by three agents with each finding checked; seven fixed. Origin measured on Windows (2026-11-15, expression-language 7.1): `j` is the sheet position, columns run left to right on new values (as Argos); Origin's title, `Col (j)` From/To row, `wcol(j) =` label and greyed column buttons copied; Origin keeps the formula only on the first column (not copied). Left: non-adjacent, locked or text columns, a column named J, undo in Origin; MCP has no multi-column tool; Before Formula Scripts (no script runtime).
 **Size:** M. **Branch:** `set-multiple-columns`. **Model:** Sonnet. No Origin needed for the mechanism; the
 window layout and the column-index variable are measured once on Windows.
 **Spec:** `docs/spec/expression-language.md` (the `j` variable) and `docs/spec/gui-look.md` (Set Values).
@@ -20,7 +20,7 @@ column; the whole operation is one undo step.
   stored on each column. Measure on Windows with `tools/origin-ref`: the title, whether `j` is the sheet
   position or the position in the selection, what each column's stored formula looks like afterwards (the
   literal text with `j`, or `j` substituted), how Auto recalculation treats `wcol(j-1)` chains, and
-  whether a selection that includes a locked or text column is refused. Until then Sheaf's choices,
+  whether a selection that includes a locked or text column is refused. Until then Argos's choices,
   labelled: `j` is the sheet position; the formula text with `j` is stored on each column and evaluated
   with that column's `j`; a dependency on `wcol(j-1)` is resolved per column for Auto recalculation.
 
@@ -39,7 +39,7 @@ column; the whole operation is one undo step.
 
 ## Steps
 
-1. Spec text (Sheaf's choices labelled; Origin measurements listed).
+1. Spec text (Argos's choices labelled; Origin measurements listed).
 2. `j` in expr and the sheet host, per-column dependency resolution, with tests (values, Auto chains,
    cycle detection, single-column Set Values unaffected, a column literally named `j`).
 3. Dialog mode and menus; UI tests: Ctrl+Shift+Q with B:D selected sets all three with `col(A)*j`; one

@@ -1,13 +1,13 @@
 # Importing SigmaPlot notebooks
 
 T668. Origin 2016 has a SigmaPlot filter (`Filters/JNB.oif`, X-Function `impJNB`, `*.jnb`; its reader is the Origin C
-file `OriginC/OriginLab/readjnb.C`, with the compound file opened by `oDcFL.dll`). Sheaf reads SigmaPlot notebooks
-through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.jnb`, drag and drop;
-`sheaf_io::jnb`), recognised by the extension or by a compound file holding a `JNBContents` stream. The notebook is an
-OLE compound file, read by `sheaf_io::cfb` (the `[MS-CFB]` layout: FAT, mini FAT and directory). SigmaPlot's worksheet
+file `OriginC/OriginLab/readjnb.C`, with the compound file opened by `oDcFL.dll`). Argos reads SigmaPlot notebooks
+through the ordinary import (`argos import FILE`, File > Import, whose chooser lists `.jnb`, drag and drop;
+`argos_io::jnb`), recognised by the extension or by a compound file holding a `JNBContents` stream. The notebook is an
+OLE compound file, read by `argos_io::cfb` (the `[MS-CFB]` layout: FAT, mini FAT and directory). SigmaPlot's worksheet
 stream has no public description; Origin's reader is the description followed here. Measured in Origin 2016 on 2026-12-12
 (T686, File > Import's `impFile` on 26 hand-written notebooks, `re-workspace/scratch/t685-imports/jnb`): every cell
-Origin reads, Sheaf reads the same; the table below lists where they part.
+Origin reads, Argos reads the same; the table below lists where they part.
 
 ## 1. File
 
@@ -30,7 +30,7 @@ Origin reads, Sheaf reads the same; the table below lists where they part.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured, T686) | Sheaf |
+| | Origin 2016 (measured, T686) | Argos |
 |---|---|---|
 | Book | one per notebook, not renamed (the filter switches renaming off) | long name the file name |
 | Sheets | one per `JNBContents`, named from the summary, in the compound file's name order (shorter names first, case ignored: "Section 9" before "Section 10", "b" before "C") | the same (T686; "Sheet1" ... without a summary, where Origin fails) |
@@ -55,4 +55,4 @@ Origin reads, Sheaf reads the same; the table below lists where they part.
 - `crates/io/src/jnb/tests.rs`: an old worksheet (numbers, empty cells, short and long texts, names, an empty column),
   SigmaPlot 11 worksheets in two sections (type 12 on the 4-byte stride, type 16), sections in the compound file's name
   order (T686), refusals.
-- `crates/cli/tests/import_jnb.rs`: `sheaf import` of a notebook.
+- `crates/cli/tests/import_jnb.rs`: `argos import` of a notebook.

@@ -5,7 +5,7 @@
 #[path = "fixtures/changepoint_exact.rs"]
 mod fixtures;
 
-use sheaf_calc::changepoint::{ChangeKind, Penalty, change_points};
+use argos_calc::changepoint::{ChangeKind, Penalty, change_points};
 
 #[test]
 fn pelt_finds_the_optimal_partition() {

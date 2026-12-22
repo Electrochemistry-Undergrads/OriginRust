@@ -1,6 +1,6 @@
 # T435: Mirror columns
 
-**Status:** done 2026-11-24 (Claude Windows "claude:2"), partly: Sheaf's own design (Origin 2026b not run).
+**Status:** done 2026-11-24 (Claude Windows "claude:2"), partly: Argos's own design (Origin 2026b not run).
 origin-2026-2027-gaps "Mirror Columns and sheets". Copy Columns to... gains Mirror (live): each copy gets a
 reference to its source with Recalculate Auto, so it follows the source and cannot be typed into; the copy
 remembers its source and `Project::mirror_source` / `mirrors_of` give the relationship both ways.

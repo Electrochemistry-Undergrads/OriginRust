@@ -9,11 +9,11 @@ Plot > Line + Symbol has Line + Symbol, Line Series, 2 Point Segment and 3 Point
 items make a line + symbol graph (square symbols, size 9) whose plot has line connection 2 (`get %C -l`
 gave 2) or 3: points are joined in pairs or threes from the first, the groups not. Plot > Symbol >
 Scatter Central draws the scatter with both axes crossing in the middle of the boxed frame; it needs an
-X axis placed inside the frame, which Sheaf's axis offset (T61, Y only) does not do yet, so it stays
+X axis placed inside the frame, which Argos's axis offset (T61, Y only) does not do yet, so it stays
 `B4`, as does Line Series.
 
 ## Built
 
 `Connect::Segment2`/`Segment3` (core), the drawing (`plot/src/plots.rs`), templates `segment2` and
-`segment3` (menu items and `sheaf plot -t segment2`), the connect lists of the plot settings windows,
+`segment3` (menu items and `argos plot -t segment2`), the connect lists of the plot settings windows,
 `.opj` read/write codes 2 and 3; tests for the paths, the templates, the `.opj` round trip and the menu.

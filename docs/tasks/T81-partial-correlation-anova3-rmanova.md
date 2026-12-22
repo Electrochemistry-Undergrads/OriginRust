@@ -1,6 +1,6 @@
 # T81: Partial Correlation, Three-Way ANOVA, Repeated Measures ANOVA (B8 slice)
 
-**Status:** done 2026-11-16: partial correlation, three-way ANOVA and one- and two-way repeated measures ANOVA (calc, core, dialogs, menu, `sheaf analyze partial-corr | anova3 | rmanova`, Origin fixtures `crates/calc/tests/origin_t81.rs`). Origin 2016 measured 2026-11-16 (branch `stats-anova3`, Claude Windows; `docs/spec/statistics.md` 24-26). Left (unmeasured or not built): see the end of section 26.
+**Status:** done 2026-11-16: partial correlation, three-way ANOVA and one- and two-way repeated measures ANOVA (calc, core, dialogs, menu, `argos analyze partial-corr | anova3 | rmanova`, Origin fixtures `crates/calc/tests/origin_t81.rs`). Origin 2016 measured 2026-11-16 (branch `stats-anova3`, Claude Windows; `docs/spec/statistics.md` 24-26). Left (unmeasured or not built): see the end of section 26.
 **Size:** L. **Branch:** `stats-anova3`. **Spec:** `docs/spec/statistics.md` sections 24 (partial correlation), 25 (three-way ANOVA),
 26 (repeated measures ANOVA).
 **Inventory:** Statistics > Descriptive Statistics > Partial Correlation Coefficient...; Statistics > ANOVA > Three-Way ANOVA...;
@@ -13,7 +13,7 @@ Three statistics tools that work as Origin 2016's, with their reports, dialogs, 
 1. **Partial correlation** (`pcorrcoef`): Pearson partial correlation of two or more variables controlling for one or more others.
 2. **Three-way ANOVA** (`ANOVAThreeWay`): type III table, descriptive statistics, the seven means comparisons, Levene, power.
 3. **Repeated measures ANOVA**: Origin 2016 has two items, **One-Way Repeated Measures ANOVA** and **Two-Way Repeated Measures
-   ANOVA** (spec 26); replace Sheaf's one greyed "Repeated Measures ANOVA..." by those two labels.
+   ANOVA** (spec 26); replace Argos's one greyed "Repeated Measures ANOVA..." by those two labels.
 
 ## Origin facts (measured; numbers in `tools/origin-ref/stats6/t81-origin.compact.json`)
 
@@ -61,7 +61,7 @@ Three statistics tools that work as Origin 2016's, with their reports, dialogs, 
 ## Done when
 
 The three items are gone from `greyed-items.md` and enabled; the Origin runs of the compact JSON reproduce to the printed
-digits; unmeasured behaviours are labelled "Sheaf's own, unmeasured" in the spec; fmt, strict clippy and
+digits; unmeasured behaviours are labelled "Argos's own, unmeasured" in the spec; fmt, strict clippy and
 `cargo test --workspace` pass.
 
 ## Don't

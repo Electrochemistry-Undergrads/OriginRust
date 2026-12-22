@@ -34,8 +34,8 @@ jobs:
       - run: python3 tools/greyed-count.py --check
       - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests -v
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --exclude sheaf-app --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude sheaf-app
+      - run: cargo clippy --workspace --exclude argos-app --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude argos-app
 
   app-linux:
     # T740: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T740-linux-desktop-app.md).
@@ -52,6 +52,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: debug0-v1-rust-app
-      - run: cargo clippy -p sheaf-app --all-targets -- -D warnings
-      - run: cargo build -p sheaf-app
-      - run: cargo test -p sheaf-app
+      - run: cargo clippy -p argos-app --all-targets -- -D warnings
+      - run: cargo build -p argos-app
+      - run: cargo test -p argos-app

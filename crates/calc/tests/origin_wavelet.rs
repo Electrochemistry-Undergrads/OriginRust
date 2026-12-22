@@ -8,7 +8,7 @@
 #[path = "fixtures/wavelet_origin.rs"]
 mod data;
 
-use sheaf_calc::wavelet::{self, Extension, Threshold, Wavelet, WaveletError};
+use argos_calc::wavelet::{self, Extension, Threshold, Wavelet, WaveletError};
 
 const TOL: f64 = 1e-12;
 

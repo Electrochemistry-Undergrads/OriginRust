@@ -1,7 +1,7 @@
 # T528: Exponential smoothing with estimated initial states
 
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 42). T513's "Left" (Origin 2024b Time Series
-Analysis app): Statistics > Exponential Smoothing Forecast ("Initial states: Estimated") and `sheaf analyze forecast
+Analysis app): Statistics > Exponential Smoothing Forecast ("Initial states: Estimated") and `argos analyze forecast
 --initial estimated` fit the initial level, trend and seasonals of the additive models by least squares with the
 constants, and the automatic model's AIC counts them. Not measured in Origin.
 **Size:** S. **Spec:** statistics 42.

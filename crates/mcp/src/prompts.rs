@@ -74,7 +74,7 @@ pub fn get(name: &str, args: &Map<String, Value>) -> Result<Value, String> {
             let files: Vec<String> = values[0].split_whitespace().map(q).collect();
             let list = files.join(", ");
             format!(
-                "Import these files with Sheaf and plot them together: {f}.\n\n\
+                "Import these files with Argos and plot them together: {f}.\n\n\
                  1. Call plot with overlay_files [{list}] (patterns and folders work too). It imports each file and puts \
                  each file's Y columns into one graph; use template \"line\", or \"scatter\" for points.\n\
                  2. Call list_contents to see the workbooks, sheets, columns and the graph that were made.\n\

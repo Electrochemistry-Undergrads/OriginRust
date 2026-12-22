@@ -1,4 +1,4 @@
-//! Edit > Find in Project (F3, T95): Origin 2016's "Find" window with Sheaf's search
+//! Edit > Find in Project (F3, T95): Origin 2016's "Find" window with Argos's search
 //! (`crate::project_find`). Fields as Origin's: Find What, Case Sensitive, Match Whole Word, Allow
 //! Wildcards, the types to include (Folder, Graph, Book, Sheet, Column, with Folder and Sheet Comments and the column's
 //! Units and F(x) behind Select...), Data in Cells (1st Matched in Column) and Text Objects on Graphs.
@@ -6,8 +6,8 @@
 //! workbook-model 13j), a click selects a hit's row and a double-click goes to it; the window stays open.
 
 use crate::project_find::{FindHit, FindScope, FindSpec, FindTarget, find_in_project};
+use argos_core::Project;
 use eframe::egui::{self, RichText};
-use sheaf_core::Project;
 
 pub enum FindProjectOutcome {
     Open,

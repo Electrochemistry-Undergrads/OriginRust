@@ -1,6 +1,6 @@
 //! Format Cells: the window that sets the font, size, bold/italic/underline, text and fill colour
 //! and horizontal alignment of the selected data cells, or of a selected label cell (T59).
-//! Sheaf's manual-style layout is its own. Origin 2016's extra text-control and numeric fields
+//! Argos's manual-style layout is its own. Origin 2016's extra text-control and numeric fields
 //! were measured separately; they are not implemented here. See docs/spec/gui-look.md (T59).
 //!
 //! The window starts from the look of the first selected cell and applies only what the user
@@ -11,10 +11,10 @@ pub(super) mod custom;
 
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, ResolvedStyle};
+use argos_core::color::Color;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign, ResolvedStyle};
-use sheaf_core::color::Color;
-use sheaf_core::{Document, WindowId};
 
 /// The font names offered when no installed font list is available (and the first ones of it).
 const COMMON_FONTS: [&str; 8] =
@@ -82,7 +82,7 @@ pub struct CellFormatDialog {
 
 /// The installed font families, sorted, or a short list when none can be read.
 fn installed_fonts() -> Vec<String> {
-    let db = sheaf_plot::SystemFonts::shared().database();
+    let db = argos_plot::SystemFonts::shared().database();
     let mut names: Vec<String> = db.faces().filter_map(|f| f.families.first().map(|(n, _)| n.clone())).collect();
     names.sort_by_key(|n| n.to_lowercase());
     names.dedup();

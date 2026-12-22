@@ -1,6 +1,6 @@
 //! Stem-and-leaf display (Origin 2026's "Stem and Leaf Plot" app, T275). The options are those of
 //! OriginLab's app page (leaf unit, automatic split at 5, a cap on the leaves of a line, outliers
-//! beyond 1.5 IQR on their own lines); the layout and the automatic leaf unit are Sheaf's own, as the
+//! beyond 1.5 IQR on their own lines); the layout and the automatic leaf unit are Argos's own, as the
 //! page does not describe them.
 
 use crate::stats::quantile_origin;
@@ -11,7 +11,7 @@ pub struct StemLeafOptions {
     /// The value of one leaf digit (Origin's Leaf Unit); `None` chooses it from the range.
     pub leaf_unit: Option<f64>,
     /// Origin's Auto Split Stem: give each stem two lines (leaves 0-4 and 5-9) when the display
-    /// would otherwise have fewer than five lines (Sheaf's rule for "automatically").
+    /// would otherwise have fewer than five lines (Argos's rule for "automatically").
     pub auto_split: bool,
     /// Origin's Max Number of Leaves per Stem (50): more leaves on a line are counted, not written.
     pub max_leaves: usize,
@@ -49,7 +49,7 @@ pub struct StemLeaf {
     pub lines: Vec<StemLine>,
 }
 
-/// The automatic leaf unit: a power of ten one decade below the range (Sheaf's rule), so that a
+/// The automatic leaf unit: a power of ten one decade below the range (Argos's rule), so that a
 /// range of 12 to 87 has leaf unit 1 (stems are tens) and 0.5 to 4.9 has 0.1.
 pub fn auto_leaf_unit(values: &[f64]) -> f64 {
     let lo = values.iter().copied().fold(f64::INFINITY, f64::min);

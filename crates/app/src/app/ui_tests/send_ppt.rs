@@ -18,7 +18,7 @@ fn send_graphs_to_powerpoint_picks_the_graphs_and_writes_one_slide_each() {
     click(&mut h, "Cancel");
     assert!(h.state().send_ppt.is_none());
 
-    let dir = std::env::temp_dir().join(format!("sheaf-app-send-ppt-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-send-ppt-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("graphs.pptx");
     h.state_mut().apply(Action::WriteGraphDocument { graphs: vec![graph, graph], path: path.clone() }, &ctx);
@@ -40,7 +40,7 @@ fn the_word_choice_writes_a_docx_with_a_page_per_graph() {
     click(&mut h, "Word (.docx)");
     assert!(h.state().send_ppt.as_ref().unwrap().word);
     click(&mut h, "Cancel");
-    let dir = std::env::temp_dir().join(format!("sheaf-app-send-word-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-send-word-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("graphs.docx");
     h.state_mut().apply(Action::WriteGraphDocument { graphs: vec![graph, graph], path: path.clone() }, &ctx);

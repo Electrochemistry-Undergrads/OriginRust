@@ -1,11 +1,11 @@
 //! Process capability against numpy and scipy, made by `tools/capability-ref.py` (T365; none of these numbers come
 //! from Origin). The reference integrates d2 itself, so values from the within deviation agree to the six decimals
-//! of Sheaf's d2 table (1e-6 relative); the others to 1e-9 (1e-7 for the Weibull fit, solved another way).
+//! of Argos's d2 table (1e-6 relative); the others to 1e-9 (1e-7 for the Weibull fit, solved another way).
 
 #[path = "fixtures/capability_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::capability::{CapModel, capability};
+use argos_calc::capability::{CapModel, capability};
 
 fn close(a: f64, b: f64, rel: f64, what: &str) {
     if b.is_nan() {

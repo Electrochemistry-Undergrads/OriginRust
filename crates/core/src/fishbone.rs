@@ -1,7 +1,7 @@
 //! Cause-and-effect (fishbone, Ishikawa) diagram (T375, Origin 2026): a graph drawn from a sheet where each
 //! chosen column is a category (its long name, else its short name) and its non-empty cells are the causes.
 //! The diagram is made of ordinary drawn objects and text labels of one layer, so every part can be moved,
-//! restyled or edited afterwards like any other object. Sheaf's layout (Origin's was not measured):
+//! restyled or edited afterwards like any other object. Argos's layout (Origin's was not measured):
 //!
 //! - a horizontal spine with an arrow head, the effect's text right of the head;
 //! - one slanted rib per category, alternately above and below the spine (the first above), evenly spaced

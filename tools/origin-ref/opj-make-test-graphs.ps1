@@ -29,7 +29,7 @@ $PngDir = (Resolve-Path -LiteralPath $PngDir).Path
 $rep = New-Object IO.StreamWriter($Report, $false, (New-Object Text.UTF8Encoding($false)))
 $rep.NewLine = "`n"
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 $o = $null

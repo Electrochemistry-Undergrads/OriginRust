@@ -1,6 +1,6 @@
 //! Starts the real binary with pipes and runs a session: initialize, list the tools, then import,
 //! plot, analyze, fit, export and save on a synthetic file. The numbers are compared with
-//! `sheaf-ops` called directly, which is what the command line calls too.
+//! `argos-ops` called directly, which is what the command line calls too.
 
 use serde_json::{Value, json};
 use std::io::Write;
@@ -11,7 +11,7 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-it-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-it-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p)
@@ -26,7 +26,7 @@ impl Drop for Dir {
 
 /// Sends the lines, closes stdin and returns the replies by id plus how many lines came back.
 fn session(root: &Path, lines: &[Value]) -> (Vec<Value>, std::process::Output) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_argos-mcp"))
         .arg("--root")
         .arg(root)
         .stdin(Stdio::piped())
@@ -88,10 +88,10 @@ fn a_full_session_over_pipes() {
         call(7, "analyze", json!({"tool": "statistics", "columns": ["B"]})),
         call(8, "fit", json!({"model": "linear", "y": ["B"]})),
         call(9, "export_data", json!({"path": "book1.csv"})),
-        call(10, "save_project", json!({"path": "out.sheaf"})),
+        call(10, "save_project", json!({"path": "out.argos"})),
         call(11, "read_columns", json!({"columns": ["A", "B"], "from": 1, "to": 3})),
         call(12, "import_files", json!({"files": ["../elsewhere.csv"]})),
-        json!({"jsonrpc": "2.0", "id": 13, "method": "resources/read", "params": {"uri": "sheaf://graph/Graph1.png"}}),
+        json!({"jsonrpc": "2.0", "id": 13, "method": "resources/read", "params": {"uri": "argos://graph/Graph1.png"}}),
         json!({"jsonrpc": "2.0", "id": 14, "method": "nope"}),
     ];
     let (replies, out) = session(&dir.0, &requests);
@@ -101,7 +101,7 @@ fn a_full_session_over_pipes() {
 
     let init = reply_for(&replies, 1);
     assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
-    assert_eq!(init["result"]["serverInfo"]["name"], "sheaf-mcp");
+    assert_eq!(init["result"]["serverInfo"]["name"], "argos-mcp");
 
     let names: Vec<&str> = reply_for(&replies, 2)["result"]["tools"]
         .as_array()
@@ -160,16 +160,16 @@ fn a_full_session_over_pipes() {
     assert_eq!(text_of(fig)["bytes"], file.len());
 
     // The same numbers as the library gives for the same file and options.
-    let mut project = sheaf_core::Project::new();
-    let request = sheaf_ops::import::ImportRequest {
+    let mut project = argos_core::Project::new();
+    let request = argos_ops::import::ImportRequest {
         files: vec![dir.0.join("scan.csv")],
-        ..sheaf_ops::import::ImportRequest::default()
+        ..argos_ops::import::ImportRequest::default()
     };
-    sheaf_ops::import::import_files(&mut project, &request).unwrap();
-    let spec = sheaf_ops::fit::FitSpec { y: vec!["B".into()], ..sheaf_ops::fit::FitSpec::default() };
-    let prepared = sheaf_ops::fit::prepare(&spec).unwrap();
-    let direct = sheaf_ops::fit::run(&mut project, &spec, &prepared).unwrap();
-    let sheaf_ops::fit::FitRun::Fits { outcomes, .. } = direct.run else { panic!() };
+    argos_ops::import::import_files(&mut project, &request).unwrap();
+    let spec = argos_ops::fit::FitSpec { y: vec!["B".into()], ..argos_ops::fit::FitSpec::default() };
+    let prepared = argos_ops::fit::prepare(&spec).unwrap();
+    let direct = argos_ops::fit::run(&mut project, &spec, &prepared).unwrap();
+    let argos_ops::fit::FitRun::Fits { outcomes, .. } = direct.run else { panic!() };
     let want = &outcomes[0].report;
 
     let fit = text_of(reply_for(&replies, 8));
@@ -197,8 +197,8 @@ fn a_full_session_over_pipes() {
     assert_eq!(text_of(reply_for(&replies, 9))["rows"], 60);
 
     let saved = text_of(reply_for(&replies, 10));
-    assert!(dir.0.join("out.sheaf").exists());
-    assert!(saved["path"].as_str().unwrap().ends_with("out.sheaf"));
+    assert!(dir.0.join("out.argos").exists());
+    assert!(saved["path"].as_str().unwrap().ends_with("out.argos"));
 
     let read = text_of(reply_for(&replies, 11));
     assert_eq!(read["rows"].as_array().unwrap().len(), 3);
@@ -224,10 +224,10 @@ fn a_saved_project_opens_again() {
     std::fs::write(dir.0.join("scan.csv"), data(20)).unwrap();
     let (first, _) = session(
         &dir.0,
-        &[call(1, "import_files", json!({"files": ["scan.csv"]})), call(2, "save_project", json!({"path": "p.sheaf"}))],
+        &[call(1, "import_files", json!({"files": ["scan.csv"]})), call(2, "save_project", json!({"path": "p.argos"}))],
     );
     assert_eq!(reply_for(&first, 2)["result"]["isError"], false);
-    let (second, _) = session(&dir.0, &[call(1, "open_project", json!({"path": "p.sheaf"}))]);
+    let (second, _) = session(&dir.0, &[call(1, "open_project", json!({"path": "p.argos"}))]);
     let opened = text_of(reply_for(&second, 1));
     assert_eq!(opened["foreign"], false);
     assert_eq!(opened["summary"]["workbooks"][0]["sheets"][0]["rows"], 20);
@@ -236,7 +236,7 @@ fn a_saved_project_opens_again() {
 #[test]
 fn malformed_input_gets_an_error_and_the_server_goes_on() {
     let dir = Dir::new("bad");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_argos-mcp"))
         .arg("--root")
         .arg(&dir.0)
         .stdin(Stdio::piped())
@@ -260,9 +260,9 @@ fn malformed_input_gets_an_error_and_the_server_goes_on() {
 
 #[test]
 fn version_and_bad_roots() {
-    let v = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp")).arg("--version").output().unwrap();
-    assert!(String::from_utf8_lossy(&v.stdout).starts_with("sheaf-mcp "));
-    let bad = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp")).args(["--root", "no/such/folder"]).output().unwrap();
+    let v = Command::new(env!("CARGO_BIN_EXE_argos-mcp")).arg("--version").output().unwrap();
+    assert!(String::from_utf8_lossy(&v.stdout).starts_with("argos-mcp "));
+    let bad = Command::new(env!("CARGO_BIN_EXE_argos-mcp")).args(["--root", "no/such/folder"]).output().unwrap();
     assert!(!bad.status.success());
     assert!(bad.stdout.is_empty());
 }

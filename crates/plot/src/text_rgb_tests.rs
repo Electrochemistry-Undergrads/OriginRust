@@ -1,7 +1,7 @@
 use crate::fonts::FixedMetrics;
 use crate::scene::{Anchor, Item, LayerScene, Scene, TextItem};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 
 // Independent Origin 2016 EMR_SETTEXTCOLOR records. The first ten are Color(r,g,b)
 // return values used verbatim; the remaining controls establish the one-based offset
@@ -165,7 +165,7 @@ fn rgb_svg_and_stroke_png_goldens_preserve_native_fixture_colours() {
         assert_eq!(&raster.rgba[at..at + 4], &[*r, *g, *b, 255], "control {i}");
     }
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/text-rgb.png");
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, crate::raster::encode_png(&raster, 216.0).unwrap()).unwrap();
     }
     let decoder = png::Decoder::new(std::io::Cursor::new(std::fs::read(path).unwrap()));

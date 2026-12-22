@@ -1,9 +1,9 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_calc::trend::{self, TrendKind};
-use sheaf_core::graph::{Dash, ScaleKind, Trendline};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_calc::trend::{self, TrendKind};
+use argos_core::graph::{Dash, ScaleKind, Trendline};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 const CURVE: Color = Color { r: 10, g: 200, b: 30, a: 255 };
 const XS: [f64; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
@@ -357,7 +357,7 @@ fn curve_hits_include_thick_strokes_and_respect_the_data_clip() {
 #[test]
 fn upper_layer_data_keeps_priority_over_a_lower_fitted_curve() {
     use crate::scene::ObjectKind;
-    use sheaf_core::graph::LayerDrawingOrder;
+    use argos_core::graph::LayerDrawingOrder;
     let ys = XS.map(|x| 2.0 * x);
     let (mut p, g) = project(&XS, &ys, Template::Line);
     let t = add(&mut p, g, TrendKind::Linear);

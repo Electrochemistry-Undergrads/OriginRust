@@ -1,4 +1,4 @@
-//! Binned scatter (Origin 2027 adds binned scatter plots; not in Origin 2016, so the rules are Sheaf's own,
+//! Binned scatter (Origin 2027 adds binned scatter plots; not in Origin 2016, so the rules are Argos's own,
 //! `docs/spec/statistics.md` section 31): X is cut into bins, either of equal width or holding equal numbers of
 //! points, and each bin gives the mean, standard deviation, standard error and count of its Y values at the mean
 //! of its X values. Dense XY data then read as one point per bin.

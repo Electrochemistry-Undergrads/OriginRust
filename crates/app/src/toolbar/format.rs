@@ -7,7 +7,7 @@ mod rgb;
 use super::*;
 use crate::object_format::{self, Markup, Snapshot as ObjectSnapshot};
 use crate::text_format::{Change, Snapshot, Target};
-use sheaf_plot::scene::ObjectKind;
+use argos_plot::scene::ObjectKind;
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -112,7 +112,7 @@ pub(super) fn show(
 fn families() -> &'static [String] {
     static FAMILIES: OnceLock<Vec<String>> = OnceLock::new();
     FAMILIES.get_or_init(|| {
-        let mut names: Vec<_> = sheaf_plot::SystemFonts::shared()
+        let mut names: Vec<_> = argos_plot::SystemFonts::shared()
             .database()
             .faces()
             .flat_map(|face| face.families.iter().map(|(name, _)| name.clone()))
@@ -193,23 +193,23 @@ fn size(ui: &mut Ui, state: Option<&Snapshot>, actions: &mut Vec<Action>) {
 
 // Origin Classic entries 8-17 and 19-24; the other eight remain in the basic menu.
 // RGB values measured from Origin 2016 graph/worksheet swatches (graphing 7.2/7.4, GUI 3).
-const CLASSIC_EXTRA: [(&str, sheaf_core::Color); 16] = [
-    ("Dark Yellow", sheaf_core::Color::rgb(128, 128, 0)),
-    ("Navy", sheaf_core::Color::rgb(0, 0, 128)),
-    ("Purple", sheaf_core::Color::rgb(128, 0, 128)),
-    ("Wine", sheaf_core::Color::rgb(128, 0, 0)),
-    ("Olive", sheaf_core::Color::rgb(0, 128, 0)),
-    ("Dark Cyan", sheaf_core::Color::rgb(0, 128, 128)),
-    ("Royal", sheaf_core::Color::rgb(0, 0, 160)),
-    ("Orange", sheaf_core::Color::rgb(255, 128, 0)),
-    ("Violet", sheaf_core::Color::rgb(128, 0, 255)),
-    ("Pink", sheaf_core::Color::rgb(255, 0, 128)),
-    ("LT Gray", sheaf_core::Color::rgb(192, 192, 192)),
-    ("Gray", sheaf_core::Color::rgb(128, 128, 128)),
-    ("LT Yellow", sheaf_core::Color::rgb(255, 255, 128)),
-    ("LT Cyan", sheaf_core::Color::rgb(128, 255, 255)),
-    ("LT Magenta", sheaf_core::Color::rgb(255, 128, 255)),
-    ("Dark Gray", sheaf_core::Color::rgb(64, 64, 64)),
+const CLASSIC_EXTRA: [(&str, argos_core::Color); 16] = [
+    ("Dark Yellow", argos_core::Color::rgb(128, 128, 0)),
+    ("Navy", argos_core::Color::rgb(0, 0, 128)),
+    ("Purple", argos_core::Color::rgb(128, 0, 128)),
+    ("Wine", argos_core::Color::rgb(128, 0, 0)),
+    ("Olive", argos_core::Color::rgb(0, 128, 0)),
+    ("Dark Cyan", argos_core::Color::rgb(0, 128, 128)),
+    ("Royal", argos_core::Color::rgb(0, 0, 160)),
+    ("Orange", argos_core::Color::rgb(255, 128, 0)),
+    ("Violet", argos_core::Color::rgb(128, 0, 255)),
+    ("Pink", argos_core::Color::rgb(255, 0, 128)),
+    ("LT Gray", argos_core::Color::rgb(192, 192, 192)),
+    ("Gray", argos_core::Color::rgb(128, 128, 128)),
+    ("LT Yellow", argos_core::Color::rgb(255, 255, 128)),
+    ("LT Cyan", argos_core::Color::rgb(128, 255, 255)),
+    ("LT Magenta", argos_core::Color::rgb(255, 128, 255)),
+    ("Dark Gray", argos_core::Color::rgb(64, 64, 64)),
 ];
 
 fn classic_colors(ui: &mut Ui, captured: &Snapshot, fill: bool, actions: &mut Vec<Action>) {

@@ -1,12 +1,12 @@
 //! The 3Ys and 4Ys templates and Multiple Y Axes drawn (T61, graphing spec 21.5 and 21.6).
 
 use super::*;
-use sheaf_core::column::{ColumnData, Designation};
-use sheaf_core::multi_y::MultiYOptions;
-use sheaf_core::template::Template;
+use argos_core::column::{ColumnData, Designation};
+use argos_core::multi_y::MultiYOptions;
+use argos_core::template::Template;
 
 /// A book with X and `n` Y columns of the golden curves, and the Y column ids.
-fn book(n: usize) -> (Project, Vec<sheaf_core::ColumnId>) {
+fn book(n: usize) -> (Project, Vec<argos_core::ColumnId>) {
     let (x, shape) = super::tests::golden_data();
     let mut p = Project::new();
     let b = p.add_workbook("data");

@@ -1,11 +1,11 @@
 //! Controls of Plot Details for the look settings beyond Origin's measured tabs (brief T13): fills
 //! with a pattern, a gradient and a transparency, borders, the extra Label settings, subgroups and
 //! the page's Miscellaneous tab. Each control writes a field of the model that the renderer or the
-//! graph window uses (`sheaf_core::graph_style`, `Plot::decor`, `Layer::group_style`).
+//! graph window uses (`argos_core::graph_style`, `Plot::decor`, `Layer::group_style`).
 
+use argos_core::graph::*;
+use argos_core::{Color, ColumnId};
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::*;
-use sheaf_core::{Color, ColumnId};
 
 use super::graph_props::{color_button, dash_ui, grid, group_box};
 

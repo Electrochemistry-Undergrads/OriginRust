@@ -1,10 +1,10 @@
 # T01: Enable greyed menu items whose feature already exists
 
-**Status:** done, merged to main (`a2fb77b`); selected-row sorting and Sort Columns/column-context Custom are also enabled; Graph > Add Error Bars now selects a plot and an existing numeric Y-error column (Sheaf's chooser, graphing 14.13a); Multi-Panel > Stack exposes vertical stacks (15.7a), and Multiple Panels by Label groups existing column headers into panels (15.7b); see "Left" for remaining controls. **Size:** M. **Branch:** `menus-live`. **Model:** Sonnet.
+**Status:** done, merged to main (`a2fb77b`); selected-row sorting and Sort Columns/column-context Custom are also enabled; Graph > Add Error Bars now selects a plot and an existing numeric Y-error column (Argos's chooser, graphing 14.13a); Multi-Panel > Stack exposes vertical stacks (15.7a), and Multiple Panels by Label groups existing column headers into panels (15.7b); see "Left" for remaining controls. **Size:** M. **Branch:** `menus-live`. **Model:** Sonnet.
 
 ## Goal
 
-Some menu items are greyed ("Not available in Sheaf yet") although the core or the CLI already does
+Some menu items are greyed ("Not available in Argos yet") although the core or the CLI already does
 the work. Wire them to the existing code so a user who knows Origin finds them live. Do **not** build
 new features here; if an item needs real new code, leave it greyed and list it in the brief's
 "Left" section.
@@ -21,9 +21,9 @@ new features here; if an item needs real new code, leave it greyed and list it i
 
 | Menu item (menus.rs label) | Existing code to call |
 |---|---|
-| Plot > Multi-Panel > Vertical 2 Panel, Horizontal 2 Panel, 4 Panel, 9 Panel, Stack... | `crates/core/src/panels.rs` `PanelLayout::stack(n)` / `PanelLayout::grid(rows, cols, frame)`; CLI `sheaf plot --panels` (`crates/cli/src/args.rs`, field `panels`) shows how a graph is built from them |
+| Plot > Multi-Panel > Vertical 2 Panel, Horizontal 2 Panel, 4 Panel, 9 Panel, Stack... | `crates/core/src/panels.rs` `PanelLayout::stack(n)` / `PanelLayout::grid(rows, cols, frame)`; CLI `argos plot --panels` (`crates/cli/src/args.rs`, field `panels`) shows how a graph is built from them |
 | Plot > Symbol > Y Error | Y error bars exist (symmetric Y only, `crates/plot/src/plots.rs`); a plot of Y with a `YError` column. Origin's Y Error template is a scatter with error bars from the adjacent `YError` column |
-| Graph > Add Error Bars... | same error-bar model; Sheaf's dialog chooses a plot and an existing numeric error column; Origin 2016 instead generates errors (14.13a) |
+| Graph > Add Error Bars... | same error-bar model; Argos's dialog chooses a plot and an existing numeric error column; Origin 2016 instead generates errors (14.13a) |
 | Graph > Legend > Update Legend | Reconstruct Legend exists (`Cmd::ReconstructLegend`, Ctrl+L); Update Legend keeps custom text and refreshes entries (graphing.md section 6) |
 | Window > Refresh (F5) | redraw + recalculate pending formula columns (recalculation exists, `Project::set_column_values` modes) |
 | Worksheet > Sort Columns / Sort Range | `Project::sort_sheet` in `crates/core/src/analysis.rs` sorts the whole sheet by one key; Sort Range needs a row/column subset argument (small core change is fine) |
@@ -74,7 +74,7 @@ Left greyed, and why:
 - Stack's horizontal direction, external/custom templates, whole-page legend, manual layer count,
   unit conversion and live preview remain disabled; their supporting behavior does not yet exist.
 - Multiple Panels by Label has no live preview or external template support. Its built-in page,
-  fonts and legends retain Sheaf's template styling; newer Origin's X-column/group-count modes
+  fonts and legends retain Argos's template styling; newer Origin's X-column/group-count modes
   are not part of the measured 2016 label dialog.
 
 Measured Add Error Bars follow-up (2026-11-14):
@@ -86,14 +86,14 @@ Measured Add Error Bars follow-up (2026-11-14):
   `re-workspace/scratch/t01-error-bars-dialog/dialog/first.controls.txt`; the picture was obscured by
   another foreground window, so it is not visual evidence. The numeric edits were empty in this run;
   no numeric default or generated output is inferred.
-- This follow-up stays within the existing-model scope: Sheaf's chooser assigns or replaces one
+- This follow-up stays within the existing-model scope: Argos's chooser assigns or replaces one
   plot's `y_error` on OK, leaves other plots and error styling alone, supports Cancel/Escape and one
   Undo/Redo step, and refuses stale plot/source choices. Pure text columns are excluded. It creates
   no columns and changes no column designation. Origin's error generation remains open.
 
 Other differences from Origin that were not measured (use `tools/origin-ref/` before relying on them):
 
-- Update Legend: Origin's exact rule for custom text is not measured; Sheaf keeps custom lines, drops the
+- Update Legend: Origin's exact rule for custom text is not measured; Argos keeps custom lines, drops the
   lines of plots that are gone and appends the automatic line of each plot the text does not mention.
 - Refresh recalculates the Manual columns marked pending in the active workbook; it does not reload
   imported files.

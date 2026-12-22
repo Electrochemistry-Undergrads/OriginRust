@@ -4,14 +4,14 @@
 use super::*;
 use crate::menus::{Cmd, Entry, WindowKind};
 use crate::mru::MruMenu;
-use sheaf_io::recent::{ExportKind, RecentList};
+use argos_io::recent::{ExportKind, RecentList};
 
-fn start_with(paths: Vec<PathBuf>, recent_path: PathBuf, themes_dir: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(paths: Vec<PathBuf>, recent_path: PathBuf, themes_dir: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths, recent_path: Some(recent_path), themes_dir, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     h
@@ -28,7 +28,7 @@ fn listed(file: &Path, menu: &str) -> Vec<String> {
     RecentList::load(file).command_keys(menu).to_vec()
 }
 
-fn plot_scatter_of_c(h: &mut Harness<'static, SheafApp>) {
+fn plot_scatter_of_c(h: &mut Harness<'static, ArgosApp>) {
     show_window(h, "Book1 - sample.csv");
     click_text(h, "C(Y1)");
     menu_path(h, &["Plot", "Symbol", "Scatter"]);
@@ -129,7 +129,7 @@ fn a_command_the_menus_no_longer_have_is_not_listed() {
     assert!(h.query_by_label_contains("A Plot That Was Removed").is_none());
 }
 
-fn export_ready(tag: &str) -> (Harness<'static, SheafApp>, PathBuf, PathBuf) {
+fn export_ready(tag: &str) -> (Harness<'static, ArgosApp>, PathBuf, PathBuf) {
     let (data, file) = files(tag);
     let dir = data.parent().unwrap().to_path_buf();
     let mut h = start_with(vec![data], file.clone(), Some(dir.join("themes")));
@@ -167,7 +167,7 @@ fn a_failed_or_cancelled_export_is_not_listed_and_a_missing_window_is_reported()
     click(&mut h, "Cancel");
     assert!(RecentList::load(&file).exports.is_empty());
     // An entry whose window is gone: reported, nothing opens.
-    let entry = sheaf_io::recent::ExportEntry {
+    let entry = argos_io::recent::ExportEntry {
         path: dir.join("out/gone.png"),
         kind: ExportKind::Graph,
         window: "Graph99 - nothing".into(),
@@ -195,7 +195,7 @@ fn recent_exports_is_empty_and_greyed_at_first_and_clear_empties_it() {
     close_menus(&mut h);
     show_window(&mut h, "Graph1 - sample");
     let entry =
-        sheaf_io::recent::ExportEntry { path: dir.join("a.png"), kind: ExportKind::Graph, window: "Graph1".into() };
+        argos_io::recent::ExportEntry { path: dir.join("a.png"), kind: ExportKind::Graph, window: "Graph1".into() };
     h.state_mut().recent.push_export(&entry);
     settle(&mut h);
     menu_path(&mut h, &["File", "Recent Exports"]);
@@ -222,6 +222,6 @@ fn repeat_last_plot_makes_the_last_plot_again_on_the_new_selection() {
     settle(&mut h);
     assert_eq!(project(&h).graphs().count(), graphs + 1, "a scatter of B");
     let g = project(&h).graphs().last().unwrap();
-    assert_eq!(g.layers[0].plots[0].kind, sheaf_core::graph::PlotKind::Scatter);
+    assert_eq!(g.layers[0].plots[0].kind, argos_core::graph::PlotKind::Scatter);
     assert_eq!(listed(&file, "plot").len(), 1, "the repeat itself is not listed");
 }

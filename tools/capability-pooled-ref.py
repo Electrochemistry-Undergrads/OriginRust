@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/capability_pooled_reference.rs: the pooled within standard deviation and the Cp
-and Cpk it gives, with their intervals, for `sheaf_calc::capability::capability_with` (T523), from numpy and scipy.
+and Cpk it gives, with their intervals, for `argos_calc::capability::capability_with` (T523), from numpy and scipy.
 
 The values are cut into subgroups of m in row order (a short last one kept); s_p = sqrt(sum of squares about each
 subgroup's mean / d), d = sum (n_i - 1), divided by c4(d + 1) = sqrt(2 / d) G((d + 1) / 2) / G(d / 2)

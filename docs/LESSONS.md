@@ -35,14 +35,14 @@ broke the build three times while writing `.opj` reader code and its tests (Orig
 
 ## `cargo test` does not refresh the program in `target/debug`
 
-After changing the command-line program, `cargo test -p sheaf-cli` passed while
-`target/debug/sheaf.exe` was still the old build without the new subcommand. Run
-`cargo build -p sheaf-cli` (or `cargo run -p sheaf-cli -- ...`) before trying it by hand.
+After changing the command-line program, `cargo test -p argos-cli` passed while
+`target/debug/argos.exe` was still the old build without the new subcommand. Run
+`cargo build -p argos-cli` (or `cargo run -p argos-cli -- ...`) before trying it by hand.
 
 ## Several agents can use Origin: the driver scripts take a lock
 
 `tools/origin-ref/run-labtalk.ps1` and `run-labtalk-data.ps1` hold the system-wide lock
-`Global\SheafOriginReference` while Origin runs, so a second run waits instead of starting a second
+`Global\ArgosOriginReference` while Origin runs, so a second run waits instead of starting a second
 Origin instance. New helper scripts that start Origin must take the same lock.
 
 ## Clippy rejects number literals close to pi or e
@@ -64,7 +64,7 @@ Limits are `-L..+L` with at most three major steps per side, 5 % headroom, and s
 
 ## Look at the desktop app without a person: `--screenshot`
 
-`sheaf-app FILE --show ITEM --screenshot OUT.png` starts the app, optionally opens a dialog
+`argos-app FILE --show ITEM --screenshot OUT.png` starts the app, optionally opens a dialog
 (`graph-settings:x|y|plots|legend|page`, `column`, `set-values`, `export`, `import:FILE`,
 `focus:Book1`), saves a picture of the window after 20 frames and quits. Read the PNG to check
 layout. This shows that windows draw correctly; it does not exercise clicks.
@@ -81,7 +81,7 @@ half-written module of an agent can break the build of crates that depend on it 
 
 In worksheet formulas (LabTalk) `log` is base 10 and `ln` is natural. Fit-function bodies in
 `.FDF` files are written in Origin's C dialect, where `log` is the natural logarithm and `log10`
-is base 10. `sheaf-expr` follows the worksheet meaning. The `.FDF` importer (milestone 4) has to
+is base 10. `argos-expr` follows the worksheet meaning. The `.FDF` importer (milestone 4) has to
 translate `log` to `ln`. Not yet confirmed by a run of Origin; check with a fit function that
 uses `log` before relying on it.
 
@@ -114,10 +114,10 @@ types that two agents need (the fit report) were written by the lead before they
 recursion test on a 1 MB thread passed even with the protection removed. Tests of stack depth
 use a smaller thread (256 KiB) and were checked to fail without the fix.
 
-## An empty `SHEAF_UPDATE_GOLDEN` still rewrites the golden images
+## An empty `ARGOS_UPDATE_GOLDEN` still rewrites the golden images
 
-The golden-image tests of `sheaf-plot` check only whether the variable exists, so
-`SHEAF_UPDATE_GOLDEN= cargo test` (meant to clear it) rewrote every stored SVG instead of comparing
+The golden-image tests of `argos-plot` check only whether the variable exists, so
+`ARGOS_UPDATE_GOLDEN= cargo test` (meant to clear it) rewrote every stored SVG instead of comparing
 them. Run the tests without the variable, and after an accidental run check `git status
 crates/plot/tests/golden` before committing.
 
@@ -198,7 +198,7 @@ with `xclip` or `wl-paste`, never by the app's own status line: Copy Page said "
 
 ## nextest hides state shared between UI tests
 
-`cargo nextest` starts one process per test; CI's `app-linux` job runs `cargo test -p sheaf-app`, all UI tests as threads
+`cargo nextest` starts one process per test; CI's `app-linux` job runs `cargo test -p argos-app`, all UI tests as threads
 of one process. A message kept in a `static` passed every nextest run and then turned `main` red on 2026-12-22, because
 another test's app took the message. Keep what belongs to one app in the app (or in a `thread_local`), and run
-`cargo test -p sheaf-app` once before a merge.
+`cargo test -p argos-app` once before a merge.

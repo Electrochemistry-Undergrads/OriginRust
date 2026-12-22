@@ -9,20 +9,20 @@
 //! coefficients 1e-10 relative to the largest value (firls 1e-8: it solves a linear system, and scipy builds
 //! the same system another way); numerator and denominator 1e-9 relative to the largest coefficient (orders up
 //! to 8: the coefficients of higher orders lose digits in either program); magnitude responses 1e-9; filtered
-//! signals 1e-9 relative to the signal's range. Sheaf pairs the second-order sections its own way, so the
+//! signals 1e-9 relative to the signal's range. Argos pairs the second-order sections its own way, so the
 //! sections are compared through what they compute (magnitude response and filtered signals), not row by row.
 //! The natural frequencies of a minimum-order band stop filter are compared to 1e-4: scipy moves the pass
-//! edges with `fminbound` (xtol 1e-5), Sheaf with a golden section search to 1e-13, and only the order is exact
+//! edges with `fminbound` (xtol 1e-5), Argos with a golden section search to 1e-13, and only the order is exact
 //! there.
 
 #[path = "fixtures/scipy_filters.rs"]
 mod fixtures;
 
-use fixtures::*;
-use sheaf_calc::{
+use argos_calc::{
     FilterError, FilterResponse, FirFilter, FirMethod, FirSpec, FirWindow, FreqUnit, IirMethod, MagnitudeUnit,
     fir_window, firls, firwin, iir_filter, iir_order, kaiser_beta, kaiserord,
 };
+use fixtures::*;
 
 const METHODS: [IirMethod; 4] =
     [IirMethod::Butterworth, IirMethod::Chebyshev1, IirMethod::Chebyshev2, IirMethod::Elliptic];

@@ -50,7 +50,7 @@ fn quick_peaks_matches_origin_on_three_peaks_and_a_sloping_baseline() {
     assert_eq!(found.peaks.len(), 3, "{found:?}");
     let rows: Vec<usize> = found.peaks.iter().map(|p| p.row).collect();
     assert_eq!(rows, [41, 91, 141]);
-    // Origin's Result sheet: Peak X, Peak Y, Height, Area, FWHM. Sheaf's baseline anchors differ a little
+    // Origin's Result sheet: Peak X, Peak Y, Height, Area, FWHM. Argos's baseline anchors differ a little
     // from Origin's (peak 2's height is the same to 1e-5), so the figures agree within 3 %.
     let origin = [
         (4.0, 10.7, 9.9647590209, 9.9020819665, 0.9409166037),
@@ -119,7 +119,7 @@ fn quick_peaks_matches_origin_on_two_peaks_with_a_flat_baseline() {
 
 #[test]
 fn quick_peaks_marks_the_peaks_inside_the_range() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-quick-peaks-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-quick-peaks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("peaks.csv");
@@ -137,7 +137,7 @@ fn quick_peaks_marks_the_peaks_inside_the_range() {
     let mut g = h.state().graphs[&graph].gadget.expect("the gadget is open");
     assert_eq!(g.kind, GadgetKind::QuickPeaks);
     // Origin opens the gadget from 20 % to 70 % of the X axis.
-    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
+    let geom = argos_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
     assert!((g.x0 - geom.x.from_unit(0.2)).abs() < 1e-9 && (g.x1 - geom.x.from_unit(0.7)).abs() < 1e-9, "{g:?}");
     let (x, y) = crate::gadget::plot_xy(project(&h), graph, 0, 0).unwrap();
     (g.x0, g.x1) = (0.0, 20.0);

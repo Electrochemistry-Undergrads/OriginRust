@@ -2,14 +2,14 @@
 //! new graph, over [`Project::merge_graphs`].
 
 use crate::workspace::{Mode, Workspace};
-use eframe::egui;
-use sheaf_core::column::default_short_name;
-use sheaf_core::merge::{
+use argos_core::column::default_short_name;
+use argos_core::merge::{
     MERGE_PAGE_IN, MergeError, MergeLabelPosition, MergeOptions, MergePanelLabel, MergeTextScale, auto_grid,
     source_panel_roots,
 };
-use sheaf_core::{Document, Project, WindowId};
-use sheaf_plot::{SystemFonts, TextMeasurer};
+use argos_core::{Document, Project, WindowId};
+use argos_plot::{SystemFonts, TextMeasurer};
+use eframe::egui;
 
 pub(crate) mod folders;
 mod preview;
@@ -243,7 +243,7 @@ impl MergeDraft {
             if graph.layers.is_empty() {
                 return Err(MergeError::Empty(graph.name.clone()));
             }
-            let geometry = sheaf_plot::layout_geometry(project, id).map_err(|_| MergeError::CommonScale)?;
+            let geometry = argos_plot::layout_geometry(project, id).map_err(|_| MergeError::CommonScale)?;
             for root in source_panel_roots(graph, options.group_sources) {
                 let axes = &geometry[root];
                 let width = axes.x.max - axes.x.min;
@@ -602,7 +602,7 @@ impl MergeGraphsDialog {
             ui.checkbox(&mut self.link, "Link Source Graphs");
             ui.horizontal(|ui| {
                 ui.add_space(18.0);
-                ui.add_enabled(self.link, egui::Checkbox::new(&mut self.share_x, "Share X scale (Sheaf)"));
+                ui.add_enabled(self.link, egui::Checkbox::new(&mut self.share_x, "Share X scale (Argos)"));
             });
             ui.checkbox(&mut self.common_width, "Set Layer Width by Common Scale");
             ui.checkbox(&mut self.common_height, "Set Layer Height by Common Scale");

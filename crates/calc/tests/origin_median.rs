@@ -4,7 +4,7 @@
 //! Reference script `re-workspace/scratch/t23m/m1.lines.txt` (local only), run with
 //! `tools/origin-ref/run-labtalk-lines.ps1`; its sheet is `tests/fixtures/origin_median.tsv`.
 
-use sheaf_calc::{MedianEdge, median_filter};
+use argos_calc::{MedianEdge, median_filter};
 
 fn origin() -> Vec<Vec<f64>> {
     let rows: Vec<Vec<f64>> = include_str!("fixtures/origin_median.tsv")
@@ -40,7 +40,7 @@ fn the_median_filter_gives_origins_percentile_filter_at_50_percent() {
 
 #[test]
 fn smooth_percentile_at_50_percent_gives_origins_numbers_too() {
-    use sheaf_calc::{Boundary, SmoothMethod, SmoothOptions, smooth};
+    use argos_calc::{Boundary, SmoothMethod, SmoothOptions, smooth};
     let cols = origin();
     let cases = [
         (5, Boundary::None, 2),

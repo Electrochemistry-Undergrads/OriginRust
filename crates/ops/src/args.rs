@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
-#[command(name = "sheaf", version, about = "Import lab data, make figures and export them without a window")]
+#[command(name = "argos", version, about = "Import lab data, make figures and export them without a window")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -40,7 +40,7 @@ pub enum Command {
     /// Nonlinear Implicit Curve Fit: a circle or an ellipse fitted to the points of two columns by orthogonal
     /// distance regression. Prints the parameters and statistics.
     FitImplicit(FitImplicitArgs),
-    /// Compare Datasets: the same model fitted to two Y columns and compared (Sheaf's F-test of one parameter set
+    /// Compare Datasets: the same model fitted to two Y columns and compared (Argos's F-test of one parameter set
     /// for both). Prints the report.
     CompareDatasets(CompareDatasetsArgs),
     /// Merge Graph Windows: copy graphs of a project into the cells of one new graph (Origin's
@@ -55,17 +55,17 @@ pub enum Command {
     Batch(BatchArgs),
 }
 
-/// `sheaf batch`: File > Batch Processing... without a window (T235; workbook-model 13p).
+/// `argos batch`: File > Batch Processing... without a window (T235; workbook-model 13p).
 #[derive(Args, Debug)]
 pub struct BatchArgs {
     /// Data files; each becomes one workbook made from the template.
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
-    /// The workbook or analysis template file (.sheafbooktemplate, saved by File > Save Template As...
+    /// The workbook or analysis template file (.argosbooktemplate, saved by File > Save Template As...
     /// or Save Workbook As Analysis Template... on a workbook).
     #[arg(long, short = 't', value_name = "FILE")]
     pub template: PathBuf,
-    /// Save the project with the books (and the summary) here: .sheaf, or .opj for Origin.
+    /// Save the project with the books (and the summary) here: .argos, or .opj for Origin.
     #[arg(long, short = 'o', value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// Add to the existing project at --output instead of starting a new one.
@@ -87,10 +87,10 @@ pub struct BatchArgs {
     pub read: ReadOptions,
 }
 
-/// `sheaf merge-graphs`: Graph > Merge Graph Windows without a window (graphing spec 15.11).
+/// `argos merge-graphs`: Graph > Merge Graph Windows without a window (graphing spec 15.11).
 #[derive(Args, Debug)]
 pub struct MergeGraphsArgs {
-    /// A .sheaf project or an Origin .opj project with the graphs.
+    /// A .argos project or an Origin .opj project with the graphs.
     pub project: PathBuf,
     /// A graph to merge, by name; repeat it for each graph, in the order the cells are filled (row by
     /// row from the top left). At least two.
@@ -146,18 +146,18 @@ pub struct MergeGraphsArgs {
     /// Resolution of raster output in dots per inch.
     #[arg(long, default_value_t = 300.0)]
     pub dpi: f64,
-    /// Save the project with the merged graph (.sheaf, or .opj with a companion for what it cannot hold).
+    /// Save the project with the merged graph (.argos, or .opj with a companion for what it cannot hold).
     #[arg(long, value_name = "FILE")]
     pub save: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
 pub struct PrintArgs {
-    /// A .sheaf, .opj or .opju project containing a graph.
+    /// A .argos, .opj or .opju project containing a graph.
     pub project: PathBuf,
     /// The graph to print (default: the only graph). Repeat it to print several graphs in the
     /// order given: with --output one PDF with a sheet per graph, otherwise one print job per
-    /// graph (Sheaf's choices). A name given twice prints that graph twice.
+    /// graph (Argos's choices). A name given twice prints that graph twice.
     #[arg(long, value_name = "NAME", conflicts_with = "all_graphs")]
     pub graph: Vec<String>,
     /// Print every graph of the project in project order, as with a repeated --graph.
@@ -197,7 +197,7 @@ pub enum BandKind {
 
 #[derive(Args, Debug)]
 pub struct FitArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project. Not needed with --list.
+    /// A data file, a .argos project or an Origin .opj or .opju project. Not needed with --list.
     #[arg(required_unless_present = "list")]
     pub input: Option<PathBuf>,
     /// List the built-in fit functions and exit.
@@ -336,7 +336,7 @@ pub struct FitArgs {
     #[arg(long, default_value_t = 300.0)]
     pub dpi: f64,
     /// Save the project with the results to this file: .opj (also when no extension is given, with a
-    /// companion .opj.sheaf if the .opj cannot hold everything) or .sheaf.
+    /// companion .opj.argos if the .opj cannot hold everything) or .argos.
     #[arg(long, value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     /// Write the parameter sheet as delimited text (.tsv or .txt gives tabs, anything else commas).
@@ -348,10 +348,10 @@ pub struct FitArgs {
     pub read: ReadOptions,
 }
 
-/// `sheaf simulate`: Analysis > Fitting > Simulate Curve without a window.
+/// `argos simulate`: Analysis > Fitting > Simulate Curve without a window.
 #[derive(Args, Debug)]
 pub struct SimulateArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project: the workbook that gets the new
+    /// A data file, a .argos project or an Origin .opj or .opju project: the workbook that gets the new
     /// sheet, and the place --x-of looks in. Without it the curve is a project of its own.
     pub input: Option<PathBuf>,
     /// List the functions with their parameters and starting values, and exit.
@@ -400,17 +400,17 @@ pub struct SimulateArgs {
     #[arg(short, long, visible_alias = "export", value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// Save the project with the new sheet to this file: .opj (also when no extension is given, with a
-    /// companion .opj.sheaf if the .opj cannot hold everything) or .sheaf.
+    /// companion .opj.argos if the .opj cannot hold everything) or .argos.
     #[arg(long, visible_alias = "project", value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     #[command(flatten)]
     pub read: ReadOptions,
 }
 
-/// `sheaf fit-implicit`: Analysis > Fitting > Nonlinear Implicit Curve Fit without a window.
+/// `argos fit-implicit`: Analysis > Fitting > Nonlinear Implicit Curve Fit without a window.
 #[derive(Args, Debug)]
 pub struct FitImplicitArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    /// A data file, a .argos project or an Origin .opj or .opju project.
     pub input: PathBuf,
     /// The implicit function: Circle or Ellipse (Origin's PlaneMod is not available).
     #[arg(short, long, default_value = "Circle")]
@@ -448,19 +448,19 @@ pub struct FitImplicitArgs {
     /// Write the parameter sheet as delimited text or, for a .xlsx path, as an Excel workbook.
     #[arg(short, long, visible_alias = "export", value_name = "FILE")]
     pub output: Option<PathBuf>,
-    /// Save the project with the report sheets to this file: .opj or .sheaf.
+    /// Save the project with the report sheets to this file: .opj or .argos.
     #[arg(long, visible_alias = "project", value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     #[command(flatten)]
     pub read: ReadOptions,
 }
 
-/// `sheaf compare-datasets`: Analysis > Fitting > Compare Datasets without a window.
+/// `argos compare-datasets`: Analysis > Fitting > Compare Datasets without a window.
 #[derive(Args, Debug)]
 pub struct CompareDatasetsArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    /// A data file, a .argos project or an Origin .opj or .opju project.
     pub input: PathBuf,
-    /// The model: linear, poly:N or a built-in function (see `sheaf fit --list`).
+    /// The model: linear, poly:N or a built-in function (see `argos fit --list`).
     #[arg(short, long, default_value = "linear")]
     pub model: String,
     /// The Y column of the first dataset (its X column follows from the sheet).
@@ -493,17 +493,17 @@ pub struct CompareDatasetsArgs {
     /// Write the report sheet as delimited text or, for a .xlsx path, as an Excel workbook.
     #[arg(short, long, visible_alias = "export", value_name = "FILE")]
     pub output: Option<PathBuf>,
-    /// Save the project with the report sheet to this file: .opj or .sheaf.
+    /// Save the project with the report sheet to this file: .opj or .argos.
     #[arg(long, visible_alias = "project", value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     #[command(flatten)]
     pub read: ReadOptions,
 }
 
-/// `sheaf simulate-surface`: Analysis > Fitting > Simulate Surface without a window.
+/// `argos simulate-surface`: Analysis > Fitting > Simulate Surface without a window.
 #[derive(Args, Debug)]
 pub struct SimulateSurfaceArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project: the workbook that gets the new sheet.
+    /// A data file, a .argos project or an Origin .opj or .opju project: the workbook that gets the new sheet.
     /// Without it the surface is a project of its own.
     pub input: Option<PathBuf>,
     /// List the 22 functions with their parameters, ranges and noise levels of Origin's window, and exit.
@@ -535,7 +535,7 @@ pub struct SimulateSurfaceArgs {
     #[arg(long)]
     pub y_points: Option<usize>,
     /// Noise level in percent of the mean of Z (default: the function's, 10 for Gauss2D, Gaussian2D, Voigt2D and
-    /// Voigt2DMod, 0 for the others). The noise is Sheaf's seeded generator, not Origin's sequence.
+    /// Voigt2DMod, 0 for the others). The noise is Argos's seeded generator, not Origin's sequence.
     #[arg(long)]
     pub noise: Option<f64>,
     /// Seed of the noise (default 1); the same seed gives the same noise.
@@ -549,7 +549,7 @@ pub struct SimulateSurfaceArgs {
     #[arg(short, long, visible_alias = "export", value_name = "FILE")]
     pub output: Option<PathBuf>,
     /// Save the project with the new sheet to this file: .opj (also when no extension is given, with a
-    /// companion .opj.sheaf if the .opj cannot hold everything) or .sheaf.
+    /// companion .opj.argos if the .opj cannot hold everything) or .argos.
     #[arg(long, visible_alias = "project", value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     #[command(flatten)]
@@ -691,7 +691,7 @@ pub struct ReadOptions {
     pub keep_leading_zeros: bool,
     /// Delimited text: Add Sparklines (Origin's import option): the imported columns get sparklines
     /// and the sheet shows its Sparklines row; auto only when the sheet has fewer than 50 columns
-    /// (Origin's default; Sheaf's is no).
+    /// (Origin's default; Argos's is no).
     #[arg(long, value_enum, default_value_t = SparklinesArg::No)]
     pub sparklines: SparklinesArg,
     /// Excel (.xls, .xlsx, .xlsm): the sheets to read, as names or 1-based positions counted over
@@ -720,7 +720,7 @@ pub struct ReadOptions {
     /// Start from the settings of the last OK in the import windows (same as `--theme "<last used>"`).
     #[arg(long)]
     pub last_used: bool,
-    /// The folder of the saved import themes (default: `$SHEAF_THEMES_DIR`, else `import-themes` in the
+    /// The folder of the saved import themes (default: `$ARGOS_THEMES_DIR`, else `import-themes` in the
     /// settings folder). Only read with --theme or --last-used.
     #[arg(long, value_name = "DIR")]
     pub themes_dir: Option<PathBuf>,
@@ -728,7 +728,7 @@ pub struct ReadOptions {
 
 #[derive(Args, Debug)]
 pub struct InfoArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    /// A data file, a .argos project or an Origin .opj or .opju project.
     pub path: PathBuf,
     #[command(flatten)]
     pub read: ReadOptions,
@@ -742,8 +742,8 @@ pub struct ImportArgs {
     /// all its workbooks.
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
-    /// The project file to write: .opj (the default, also when no extension is given) or .sheaf.
-    /// An .opj that cannot hold everything gets a companion .opj.sheaf.
+    /// The project file to write: .opj (the default, also when no extension is given) or .argos.
+    /// An .opj that cannot hold everything gets a companion .opj.argos.
     #[arg(short, long, visible_alias = "into")]
     pub output: PathBuf,
     /// Add the workbooks to the existing project at --output instead of starting a new one.
@@ -779,7 +779,7 @@ pub enum AxisColors {
     Fixed,
 }
 
-/// The layout of a multi-file import (`sheaf import --mode`).
+/// The layout of a multi-file import (`argos import --mode`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ImportLayout {
     /// One workbook per file.
@@ -792,7 +792,7 @@ pub enum ImportLayout {
     Rows,
 }
 
-/// A text cell in a numeric column of delimited text (`sheaf import --non-numeric`, T312).
+/// A text cell in a numeric column of delimited text (`argos import --non-numeric`, T312).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum NonNumericArg {
     /// Keep the cell as text (Origin's default).
@@ -805,7 +805,7 @@ pub enum NonNumericArg {
     NewColumns,
 }
 
-/// Add Sparklines of delimited text (`sheaf import --sparklines`, T231).
+/// Add Sparklines of delimited text (`argos import --sparklines`, T231).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum SparklinesArg {
     /// No sparklines.
@@ -816,7 +816,7 @@ pub enum SparklinesArg {
     Auto,
 }
 
-/// The digit-grouping character of numbers (`sheaf import --thousands`).
+/// The digit-grouping character of numbers (`argos import --thousands`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum ThousandsArg {
     /// Use one when a number in the file shows it unambiguously.
@@ -1060,7 +1060,7 @@ pub struct MarginArgs {
 
 #[derive(Args, Debug)]
 pub struct PlotArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project. Several data files are overlaid in one figure.
+    /// A data file, a .argos project or an Origin .opj or .opju project. Several data files are overlaid in one figure.
     #[arg(required = true)]
     pub inputs: Vec<PathBuf>,
     /// The figure to write: .png, .tif, .jpg, .bmp, .gif, .tga, .pcx, .psd, .svg, .pdf, .eps or .emf.
@@ -1113,7 +1113,7 @@ pub struct PlotArgs {
     /// Ensure a colour scale on each layer with a visible colour-mapped symbol plot. Existing scales are kept.
     #[arg(long)]
     pub color_scale: bool,
-    /// The folder of the user graph templates (default: `$SHEAF_TEMPLATES_DIR`, else `templates` in the
+    /// The folder of the user graph templates (default: `$ARGOS_TEMPLATES_DIR`, else `templates` in the
     /// settings folder). Only read when -t names no built-in template.
     #[arg(long, value_name = "DIR")]
     pub templates_dir: Option<std::path::PathBuf>,
@@ -1134,7 +1134,7 @@ pub struct PlotArgs {
     #[arg(long)]
     pub graph: Option<String>,
     /// Also save the resulting project (data plus the new graph) to this file: .opj (the default,
-    /// with a companion .opj.sheaf if needed) or .sheaf.
+    /// with a companion .opj.argos if needed) or .argos.
     #[arg(long, value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     /// Parallel plots (-t parallel, -t parallel-index): the column that colours the lines. For a parallel index the
@@ -1214,7 +1214,7 @@ pub struct PlotArgs {
     pub read: ReadOptions,
 }
 
-/// Where the first panel goes (`sheaf plot --panel-order`).
+/// Where the first panel goes (`argos plot --panel-order`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum PanelOrderArg {
     /// Row by row from the bottom left: the first panel is at the bottom.
@@ -1223,7 +1223,7 @@ pub enum PanelOrderArg {
     TopDown,
 }
 
-/// The axes the panels share (`sheaf plot --panel-link`).
+/// The axes the panels share (`argos plot --panel-link`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum PanelLinkArg {
     /// One X axis for every panel.
@@ -1238,7 +1238,7 @@ pub enum PanelLinkArg {
 
 #[derive(Args, Debug)]
 pub struct ExportArgs {
-    /// A .sheaf project or an Origin .opj or .opju project (their graphs are read). For an output ending in
+    /// A .argos project or an Origin .opj or .opju project (their graphs are read). For an output ending in
     /// .opj a data file (CH Instruments text, CSV or other delimited text) is also accepted.
     pub project: PathBuf,
     /// Name of the graph (default: the only graph of the project). Repeat it to export several
@@ -1247,7 +1247,7 @@ pub struct ExportArgs {
     /// page each time. Not used for .opj or .xlsx output.
     #[arg(long, value_name = "NAME", conflicts_with = "all_graphs")]
     pub graph: Vec<String>,
-    /// Export every graph of the project, in project order (Sheaf's choice of page order).
+    /// Export every graph of the project, in project order (Argos's choice of page order).
     /// More than one graph needs a .pdf output (one multi-page PDF, one page per graph), a .pptx
     /// output (one slide per graph) or a .docx output (one page per graph), with --image-width,
     /// --image-height and --margin applied to every page.
@@ -1290,7 +1290,7 @@ pub struct ExportArgs {
     pub read: ReadOptions,
 }
 
-/// What an `.xlsx` output holds (`sheaf export`, `sheaf export-data`).
+/// What an `.xlsx` output holds (`argos export`, `argos export-data`).
 #[derive(Args, Debug, Clone, Default)]
 pub struct XlsxArgs {
     /// Excel output: write every sheet of the workbook, one Excel sheet each (default: only the
@@ -1314,7 +1314,7 @@ pub struct XlsxArgs {
 
 #[derive(Args, Debug)]
 pub struct ExportDataArgs {
-    /// A .sheaf project.
+    /// A .argos project.
     pub project: PathBuf,
     /// Name of the workbook (default: the first one).
     #[arg(long)]
@@ -1339,7 +1339,7 @@ pub struct AnalyzeArgs {
 /// Which data an analysis tool works on and where the results go.
 #[derive(Args, Debug, Clone)]
 pub struct TargetArgs {
-    /// A data file, a .sheaf project or an Origin .opj or .opju project.
+    /// A data file, a .argos project or an Origin .opj or .opju project.
     pub input: PathBuf,
     /// Y columns to work on, comma-separated short or long names (default: the columns a plot of
     /// the sheet would show).
@@ -1359,7 +1359,7 @@ pub struct TargetArgs {
     #[arg(long, value_name = "FROM:TO", allow_hyphen_values = true)]
     pub x_range: Option<String>,
     /// Save the project with the results to this file: .opj (also when no extension is given, with a
-    /// companion .opj.sheaf if the .opj cannot hold everything) or .sheaf.
+    /// companion .opj.argos if the .opj cannot hold everything) or .argos.
     #[arg(long, value_name = "PROJECT")]
     pub save: Option<PathBuf>,
     /// Write the sheet that holds the results as delimited text (.tsv or .txt gives tabs, anything
@@ -1856,7 +1856,7 @@ pub enum InterpKind {
     BSpline,
 }
 
-/// Origin's Averaged X choices of Average Multiple Curves, and Sheaf's `any`.
+/// Origin's Averaged X choices of Average Multiple Curves, and Argos's `any`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum AverageX {
     /// Same as Source X: curves that share an X column are averaged row by row (otherwise every X
@@ -2168,7 +2168,7 @@ pub enum AnalyzeTool {
         interval: Option<f64>,
     },
     /// Design an IIR filter and apply it (Origin's Signal Processing > IIR Filter, OriginPro), the
-    /// result beside each column. Frequencies left out take Sheaf's defaults (a quarter of the Nyquist
+    /// result beside each column. Frequencies left out take Argos's defaults (a quarter of the Nyquist
     /// frequency; documented, not measured). `--minimum` takes the order from the pass and stop
     /// frequencies and the ripple and attenuation.
     #[command(alias = "iir")]
@@ -2678,7 +2678,7 @@ pub enum AnalyzeTool {
         edge: MedianEdgeKind,
     },
     /// Fourier self-deconvolution: narrows the bands of each curve K times so that overlapping peaks
-    /// separate (Sheaf's own; X evenly spaced). The result goes beside the curve.
+    /// separate (Argos's own; X evenly spaced). The result goes beside the curve.
     Fsd {
         #[command(flatten)]
         target: TargetArgs,
@@ -3439,7 +3439,7 @@ pub enum AnalyzeTool {
     },
     /// Fit normal, lognormal, exponential, gamma and Weibull distributions to each column, as Origin's
     /// Distribution Fit: parameters with 95 % limits, the K-S, K-S modified and Anderson-Darling tests with their
-    /// decision at 5 %, and Sheaf's own log-likelihood, AIC and BIC. Refuses the run when a family cannot take the
+    /// decision at 5 %, and Argos's own log-likelihood, AIC and BIC. Refuses the run when a family cannot take the
     /// data (use --family to leave it out).
     Distfit {
         #[command(flatten)]
@@ -4333,7 +4333,7 @@ pub enum AnalyzeTool {
     },
 }
 
-// ----- sheaf matrix ---------------------------------------------------------------------------
+// ----- argos matrix ---------------------------------------------------------------------------
 
 #[derive(Args, Debug)]
 pub struct MatrixArgs {
@@ -4373,7 +4373,7 @@ pub struct MatrixTarget {
 #[derive(Args, Debug)]
 pub struct NewArgs {
     /// The project to write: an existing project gets the matrix added; .opj (with a companion
-    /// .opj.sheaf, because Origin files cannot hold matrices yet) or .sheaf.
+    /// .opj.argos, because Origin files cannot hold matrices yet) or .argos.
     #[arg(short, long)]
     pub output: PathBuf,
     /// Number of columns.
@@ -4411,7 +4411,7 @@ pub enum LayoutArg {
 
 #[derive(Args, Debug)]
 pub struct ConvertArgs {
-    /// A data file, a .sheaf project or an Origin .opj project with the worksheet to convert.
+    /// A data file, a .argos project or an Origin .opj project with the worksheet to convert.
     pub input: PathBuf,
     /// The project to write: the input's windows and the new matrix.
     #[arg(short, long)]
@@ -4454,7 +4454,7 @@ pub struct ConvertArgs {
 
 #[derive(Args, Debug)]
 pub struct SetArgs {
-    /// A .sheaf project (or .opj) that has a matrix.
+    /// A .argos project (or .opj) that has a matrix.
     pub project: PathBuf,
     #[command(flatten)]
     pub target: MatrixTarget,
@@ -4497,7 +4497,7 @@ pub enum TransformKind {
 
 #[derive(Args, Debug)]
 pub struct TransformArgs {
-    /// A .sheaf project (or .opj) that has a matrix.
+    /// A .argos project (or .opj) that has a matrix.
     pub project: PathBuf,
     /// What to do.
     #[arg(value_enum)]
@@ -4529,7 +4529,7 @@ pub enum ToSheetMethod {
 
 #[derive(Args, Debug)]
 pub struct ToSheetArgs {
-    /// A .sheaf project (or .opj) that has a matrix.
+    /// A .argos project (or .opj) that has a matrix.
     pub project: PathBuf,
     #[command(flatten)]
     pub target: MatrixTarget,
@@ -4555,7 +4555,7 @@ pub struct ToSheetArgs {
 
 #[derive(Args, Debug)]
 pub struct StatsArgs {
-    /// A .sheaf project (or .opj) that has a matrix.
+    /// A .argos project (or .opj) that has a matrix.
     pub project: PathBuf,
     #[command(flatten)]
     pub target: MatrixTarget,
@@ -4573,7 +4573,7 @@ pub enum PaletteArg {
 
 #[derive(Args, Debug)]
 pub struct PlotMatrixArgs {
-    /// A .sheaf or .opj project with a matrix (or a data file or project with XYZ columns).
+    /// A .argos or .opj project with a matrix (or a data file or project with XYZ columns).
     pub input: PathBuf,
     /// The figure to write: .png, .svg or .pdf.
     #[arg(short, long)]

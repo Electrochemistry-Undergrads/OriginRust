@@ -1,5 +1,5 @@
 //! Piper diagrams (T117, graphing spec "Piper diagram"): the two triangles and the diamond of
-//! `sheaf_core::piper`, drawn as Origin 2016 draws them (measured by T389): solid gray grid lines every 20 %
+//! `argos_core::piper`, drawn as Origin 2016 draws them (measured by T389): solid gray grid lines every 20 %
 //! and dotted light gray ones between, each side labelled 0 to 100 every 20 toward the corner it ends at,
 //! the sides titled with the column names (the diamond's "D+E" and "A+B"), and each sample's three points
 //! with the next symbol and colour of Origin's increment list (black square, red circle, green triangle...).
@@ -7,8 +7,8 @@
 use crate::LayerGeometry;
 use crate::data::PlotData;
 use crate::scene::{self, Anchor, Item, Stroke, TextItem};
-use sheaf_core::piper::{PiperSpec, outlines, place};
-use sheaf_core::{Color, Project};
+use argos_core::piper::{PiperSpec, outlines, place};
+use argos_core::{Color, Project};
 
 pub(crate) struct PiperData {
     /// Each sample's cation, anion and diamond points.
@@ -103,7 +103,7 @@ fn symbol(k: usize, px: f64, py: f64, r: f64) -> String {
     d
 }
 
-pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, font: &sheaf_core::graph::Font) {
+pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, font: &argos_core::graph::Font) {
     let Some(p) = &pd.piper else { return };
     let major = Stroke::solid(Color::rgb(128, 128, 128), 0.5);
     let minor = Stroke { dash: vec![1.0, 2.0], ..Stroke::solid(Color::rgb(192, 192, 192), 0.5) };
@@ -175,8 +175,8 @@ fn centroid(poly: &[(f64, f64)]) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use crate::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, ColumnId, Designation, Project};
 
     #[test]
     fn each_sample_is_drawn_three_times_on_equal_x_and_y_units() {
@@ -195,14 +195,14 @@ mod tests {
         assert!(((x1 - x0) - (y0 - y1)).abs() < 0.5, "{} vs {}", x1 - x0, y0 - y1);
         let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
         // Origin's increment (T389): the first sample black, the second red, three points each.
-        let filled = |c: sheaf_core::Color| {
+        let filled = |c: argos_core::Color| {
             s.layers[0]
                 .plots
                 .iter()
                 .filter(|it| matches!(it, scene::Item::Path { fill: Some(f), .. } if *f == c))
                 .count()
         };
-        assert_eq!((filled(sheaf_core::Color::BLACK), filled(sheaf_core::Color::RED)), (3, 3));
+        assert_eq!((filled(argos_core::Color::BLACK), filled(argos_core::Color::RED)), (3, 3));
         // Each labelled side counts 0 to 100 by 20; the sides are titled with the column names.
         let texts: Vec<&str> = s.layers[0]
             .plots

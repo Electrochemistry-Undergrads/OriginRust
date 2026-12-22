@@ -3,9 +3,9 @@
 //! into a new Y Error column next to the plot's Y column, or taken from an existing column
 //! (graphing spec 14.13a).
 
+use argos_core::graph::Plot;
+use argos_core::{ColumnId, Designation, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::graph::Plot;
-use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
 
 /// Where the Y errors come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub enum Source {
     StdDev,
     /// The square root of each Y value.
     SquareRoot,
-    /// A numeric column that holds the errors (Sheaf's chooser).
+    /// A numeric column that holds the errors (Argos's chooser).
     Column,
 }
 
@@ -150,7 +150,7 @@ impl ErrorBarsDialog {
                 }
                 ui.separator();
                 ui.label("Source of Errors");
-                // T241: Origin's three generated sources, then Sheaf's existing-column chooser.
+                // T241: Origin's three generated sources, then Argos's existing-column chooser.
                 ui.horizontal(|ui| {
                     ui.radio_value(&mut self.source, Source::Percent, "Percent of Data (%)");
                     ui.add_enabled(

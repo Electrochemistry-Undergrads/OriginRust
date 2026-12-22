@@ -7,9 +7,9 @@
 //! **Dragging** (T644): a row of column chips can be dragged onto the X, Y, Color, Size, Group and Panel drop zones;
 //! a drop follows the same rule as the boxes ([`GraphMakerDialog::drop_into`]).
 
+use argos_core::graph_maker::{GraphMakerSpec, KINDS};
+use argos_core::{ColumnId, Designation, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::graph_maker::{GraphMakerSpec, KINDS};
-use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
 
 /// A slot of the Graph Maker (T644).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,22 +73,22 @@ fn render_preview(
     project: &Project,
     spec: &GraphMakerSpec,
     pixels_per_point: f32,
-) -> Result<sheaf_plot::Raster, String> {
+) -> Result<argos_plot::Raster, String> {
     if spec.ys.is_empty() {
         return Err("Put a column into Y to see the graph.".to_string());
     }
     let mut copy = project.clone();
     let graph = copy.graph_maker(spec).map_err(|e| e.to_string())?;
     let dpi = 72.0 * f64::from(pixels_per_point);
-    let layout = sheaf_plot::ExportLayout::default();
-    let bounds = sheaf_plot::export_area(&copy, graph, layout, Some(dpi)).map_err(|e| e.to_string())?;
+    let layout = argos_plot::ExportLayout::default();
+    let bounds = argos_plot::export_area(&copy, graph, layout, Some(dpi)).map_err(|e| e.to_string())?;
     let ppp = f64::from(pixels_per_point);
     let scale = (PREVIEW_W * ppp / bounds.w).min(PREVIEW_H * ppp / bounds.h).min(1.0);
     if !scale.is_finite() || scale <= 0.0 {
         return Err("The graph is too large for a preview.".to_string());
     }
-    let size = sheaf_plot::ExportSize { ratio: Some(scale), ..sheaf_plot::ExportSize::default() };
-    sheaf_plot::export_raster(&copy, graph, dpi, size, layout).map_err(|e| e.to_string())
+    let size = argos_plot::ExportSize { ratio: Some(scale), ..argos_plot::ExportSize::default() };
+    argos_plot::export_raster(&copy, graph, dpi, size, layout).map_err(|e| e.to_string())
 }
 
 impl GraphMakerDialog {

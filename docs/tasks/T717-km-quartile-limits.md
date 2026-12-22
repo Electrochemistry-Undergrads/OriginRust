@@ -6,7 +6,7 @@
 
 ## What it does
 
-A quartile whose estimate is never reached gets no limits; Sheaf gave its lower limit where the lower limit of `S`
+A quartile whose estimate is never reached gets no limits; Argos gave its lower limit where the lower limit of `S`
 reached the level.
 
 ## Tests

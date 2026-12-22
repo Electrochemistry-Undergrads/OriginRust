@@ -25,12 +25,12 @@ a brief names the exact spec section and audit letter to open only when you need
    Grep for the function, enum or menu label given.
 4. **Origin is the reference.** When unsure how something looks or behaves, measure Origin
    with `tools/origin-ref/` (see its README; scripts take the global lock
-   `Global\SheafOriginReference`, one Origin at a time) and copy it. Record each measurement in the
+   `Global\ArgosOriginReference`, one Origin at a time) and copy it. Record each measurement in the
    named spec section. Clean-room rule: copy behaviour and layout, never Origin's code, icons, help
    text or files. Origin outputs go in `re-workspace/scratch/<task>/` (local only).
 5. **Tests.** Add tests that guard the behaviour (numbers from Origin become fixtures with
    tolerances, as in `crates/calc/tests/origin_*.rs`). App changes: a UI test in
-   `crates/app/src/app/ui_tests.rs` and/or `cargo run -p sheaf-app -- FILE --show ITEM --screenshot
+   `crates/app/src/app/ui_tests.rs` and/or `cargo run -p argos-app -- FILE --show ITEM --screenshot
    out.png` (LESSONS "Look at the desktop app without a person").
 6. **Checks before merge** (all must pass, from the worktree):
    ```
@@ -94,7 +94,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T88](T88-copy-variants.md) | Edit > Copy: Copy formula, Copy label rows, Copy formula and label rows, Copy All | S | done 2026-11-16 (workbook-model 13.4c); left: user parameter rows in Origin's text |
 | [T89](T89-copy-columns-to.md) | Copy Columns to... (Origin colcopy) | S | copy dialog landed 2026-11-16; Ignore Hidden Rows added 2026-11-18 (workbook-model 13g); parameter rows measured 2026-12-02 (user parameters by name, default destination a new sheet of the source's book) |
 | [T90](T90-sheet-tab-names.md) | Sheet tab: Duplicate Without Data, Sheet Name to Show, Name and Comments | M | names and duplication landed 2026-11-16; sheet comments added 2026-11-18 (workbook-model 13h) |
-| [T91](T91-simulate-surface-compare-implicit-area.md) | Simulate Surface, Compare Datasets, Nonlinear Implicit Curve Fit, XYZ Surface Area (B8 slice) | L | done 2026-11-16 (`fit-surface-more`, Claude Windows); Origin measured (fitting.md 16-18, analysis-tools.md 18); all four items built; Compare Datasets' test and report layout are Sheaf's own (Origin's not measured), the implicit fit does Circle and Ellipse (PlaneMod not) |
+| [T91](T91-simulate-surface-compare-implicit-area.md) | Simulate Surface, Compare Datasets, Nonlinear Implicit Curve Fit, XYZ Surface Area (B8 slice) | L | done 2026-11-16 (`fit-surface-more`, Claude Windows); Origin measured (fitting.md 16-18, analysis-tools.md 18); all four items built; Compare Datasets' test and report layout are Argos's own (Origin's not measured), the implicit fit does Circle and Ellipse (PlaneMod not) |
 | [T92](T92-worksheet-corner-menu.md) | Worksheet corner menu: label rows, column/row headers, grid lines | M | base done 2026-11-16; Column/Row Header switches added 2026-11-18 (workbook-model 13i); other label rows stay open |
 | [T93](T93-sheet-navigate.md) | Sheet tab Navigate... | S | sheet activation, Comments column and Apply Reorder (workbook-model 13h); Actions menu with multi-select (T180), to-new-book moves and Exclude from Plotting (T184) landed 2026-11-19, Move to another workbook (T191) 2026-11-20 |
 | [T94](T94-sampling-interval-row.md) | Sampling Interval label row (corner menu switch) | S | done 2026-11-18 (workbook-model 13i), read-only row with automatic visibility and saved per-sheet switch |
@@ -131,7 +131,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T130](T130-favorites.md) | Graph page > Add Shortcut to Favorites, Project Explorer Favorites folder (B12 slice) | S | done 2026-11-18 (gui-look "Favorites"), not measured; left: measure and match |
 | [T131](T131-audit-log.md) | Tools > Protection > Audit Log (B13 slice) | S | done 2026-11-18 (gui-look "Audit Log"), not measured; left: Protect Project, measure and match |
 | [T132](T132-fitting-function-builder.md) | Tools > Fitting Function Builder (B13 slice) | S | done 2026-11-18 (fitting "Fitting Function Builder"), not measured; left: Origin's wizard pages, measure and match |
-| [T133](T133-sample-projects.md) | File / Help > Open Sample Projects (B12 slice) | S | done 2026-11-18 (gui-look "Sample Projects"); Sheaf's own synthetic samples |
+| [T133](T133-sample-projects.md) | File / Help > Open Sample Projects (B12 slice) | S | done 2026-11-18 (gui-look "Sample Projects"); Argos's own synthetic samples |
 | [T134](T134-options.md) | Tools > Options... (B13 slice: Open/Close autosave, File Locations) | S | done 2026-11-18 (gui-look "Options"), not measured; left: Origin's other tabs |
 | [T135](T135-analysis-markers.md) | Graph Data > Analysis Markers (B3 slice) | S | done 2026-11-18 (graphing "Analysis markers"), not measured; left: Lock Position, measure and match |
 | [T136](T136-graph-table.md) | Graph > New Table (B3 slice) | S | done 2026-11-18 (graphing "Tables"), window measured by T395; left: table styles, cell formats, links |
@@ -167,7 +167,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T199](T199-import-binary-2d.md) | File > Import > Binary 2D Array into a matrix (B14 slice) | S | done 2026-11-20 (matrices 7f), measured by T294 |
 | [T196](T196-matrix-fft2.md) | 2D FFT and 2D IFFT of a matrix (B14 slice) | S | done 2026-11-20 (matrices 7e), not measured |
 | [T193](T193-matrix-inverse.md) | Analysis > Mathematics > Inverse of a matrix (B14 slice) | S | done 2026-11-20 (matrices 7d), measured by T290 |
-| [T192](T192-matrices.md) | Matrix books, heat maps, contour plots, `sheaf matrix` (B14 slice 1, port of the offline originrust-3a branch) | L | slices 1-4 done 2026-11-19 (matrices spec, Origin 2016 measured; app window, New Matrix, Matrix menu, Contour/Heat Map plots, Convert to Matrix); left: options windows, statistics, .opj |
+| [T192](T192-matrices.md) | Matrix books, heat maps, contour plots, `argos matrix` (B14 slice 1, port of the offline originrust-3a branch) | L | slices 1-4 done 2026-11-19 (matrices spec, Origin 2016 measured; app window, New Matrix, Matrix menu, Contour/Heat Map plots, Convert to Matrix); left: options windows, statistics, .opj |
 | [T178](T178-legend-clipboard.md) | Legend right-click Cut/Copy; `\l(n)` and `%(n)` in free text labels (B2 slice) | S | done 2026-11-19 (graphing "Legend order"), not measured |
 | [T162](T162-object-group.md) | Object Edit Group/Ungroup, dragging a selection or a group (B2 slice) | M | done 2026-11-19 (graphing "Aligning drawn objects and text"), not measured |
 | [T159](T159-object-align.md) | Shift+click multi-selection, Object Edit Align and Make Same Width/Height (B2 slice) | M | done 2026-11-19 (graphing "Aligning drawn objects and text"), not measured; left: Group/Ungroup, distribute |
@@ -214,30 +214,30 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
-| [T224](T224-plot-by-group.md) | sheaf plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
+| [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
 | [T228](T228-sampling-interval-check.md) | Set Sampling Interval: From X Column checks even spacing (vinc) | S | done 2026-11-20 (workbook-model 13d), not measured |
-| [T231](T231-import-sparklines.md) | Import Options > Add Sparklines (No / Yes / if less than 50 columns), themes, sheaf import --sparklines | S | done 2026-11-20 (import-ascii 10), default No; left: auto width, write protection |
-| [T232](T232-send-graphs-to-powerpoint.md) | Send Graphs to PowerPoint... and sheaf export -o .pptx: one slide per graph | S | done 2026-11-20 (graphing 17.11), not measured; left: slide templates, Send to Word |
+| [T231](T231-import-sparklines.md) | Import Options > Add Sparklines (No / Yes / if less than 50 columns), themes, argos import --sparklines | S | done 2026-11-20 (import-ascii 10), default No; left: auto width, write protection |
+| [T232](T232-send-graphs-to-powerpoint.md) | Send Graphs to PowerPoint... and argos export -o .pptx: one slide per graph | S | done 2026-11-20 (graphing 17.11), not measured; left: slide templates, Send to Word |
 | [T236](T236-format-clipboard-race.md) | Format clipboard file: retry an open or rename Windows refuses during a replace (flaky concurrency test) | S | done 2026-11-20 |
 | [T239](T239-hour-minute-second.md) | Formula functions hour, minute, second of a date-time number | S | done 2026-11-20 (expression-language 7), not measured (Origin not installed) |
 | [T240](T240-mcp-link-test-flakes.md) | MCP link tests wait for a queued call or a logged job instead of sleeping (load flakes) | S | done 2026-11-20, tests only |
-| [T242](T242-send-graphs-to-word.md) | Send Graphs window's Word choice and sheaf export -o .docx: a graph per page | S | done 2026-11-20 (graphing 17.11), not measured |
+| [T242](T242-send-graphs-to-word.md) | Send Graphs window's Word choice and argos export -o .docx: a graph per page | S | done 2026-11-20 (graphing 17.11), not measured |
 | [T244](T244-statistics-percentiles.md) | Statistics on Columns: Percentiles (%) list, one column per p | S | done 2026-11-22 (analysis-tools), not measured |
 | [T367](T367-date-time-parts-measured.md) | hour/minute/second measured in Origin; T262's date bounds re-checked | S | done 2026-11-22, test + docs |
 | [T369](T369-acceptance-sampling.md) | Statistics > Acceptance Sampling: attribute single sampling plans, OC, AOQ, ATI (scipy-checked) | S | done 2026-11-22 (statistics 39), not measured |
 | [T371](T371-vinc-measured.md) | Origin's vinc / vinc_check measured; check_increment gains the step SD | S | done 2026-11-22 (workbook-model 13d) |
-| [T373](T373-grouped-marginal-plots.md) | Grouped marginal histograms and box charts (sheaf plot --group) | S | done 2026-11-22 (graphing 32), not measured |
-| [T375](T375-fishbone.md) | Plot > Categorical > Cause-and-Effect Diagram and sheaf plot -t fishbone | S | done 2026-11-22 (graphing 17.13), not measured |
+| [T373](T373-grouped-marginal-plots.md) | Grouped marginal histograms and box charts (argos plot --group) | S | done 2026-11-22 (graphing 32), not measured |
+| [T375](T375-fishbone.md) | Plot > Categorical > Cause-and-Effect Diagram and argos plot -t fishbone | S | done 2026-11-22 (graphing 17.13), not measured |
 | [T378](T378-settings-lock.md) | Settings file lock: refuse a change after a 60 s wait instead of writing unlocked | S | done 2026-11-22 |
 | [T387](T387-settings-lock-queue.md) | Settings lock: wait in the system's queue, not by polling (writer starved on the daily-push run) | S | done 2026-11-23 |
-| [T379](T379-sankey.md) | Plot > Categorical > Sankey Diagram and sheaf plot -t sankey | M | done 2026-11-22 (graphing 14.32), not measured |
-| [T381](T381-alluvial.md) | Plot > Categorical > Alluvial Diagram and sheaf plot -t alluvial (counts or weights) | S | done 2026-11-22 (graphing 14.32), not measured |
-| [T383](T383-network-plot.md) | Plot > Categorical > Network Plot and sheaf plot -t network | M | done 2026-11-22 (graphing 14.33), not measured |
+| [T379](T379-sankey.md) | Plot > Categorical > Sankey Diagram and argos plot -t sankey | M | done 2026-11-22 (graphing 14.32), not measured |
+| [T381](T381-alluvial.md) | Plot > Categorical > Alluvial Diagram and argos plot -t alluvial (counts or weights) | S | done 2026-11-22 (graphing 14.32), not measured |
+| [T383](T383-network-plot.md) | Plot > Categorical > Network Plot and argos plot -t network | M | done 2026-11-22 (graphing 14.33), not measured |
 | [T392](T392-nested-frequency.md) | Nested frequency charts: treemap and sunburst of text columns count the rows | S | done 2026-11-23 (graphing 14.27), not measured |
 | [T396](T396-named-cells.md) | Named cells: Define Name... on a data cell, formulas read the name | S | done 2026-11-23 (expression-language), not measured |
 | [T400](T400-named-ranges.md) | Named ranges: Define Name... on selected cells of a column, mean(Name) | S | done 2026-11-23 (expression-language), not measured |
-| [T402](T402-chord-diagram.md) | Plot > Categorical > Chord Diagram and sheaf plot -t chord | S | done 2026-11-23 (graphing 14.34), not measured |
-| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and sheaf plot -t upset | S | done 2026-11-23 (graphing 14.35), not measured |
+| [T402](T402-chord-diagram.md) | Plot > Categorical > Chord Diagram and argos plot -t chord | S | done 2026-11-23 (graphing 14.34), not measured |
+| [T403](T403-upset-plot.md) | Plot > Categorical > UpSet Plot and argos plot -t upset | S | done 2026-11-23 (graphing 14.35), not measured |
 | [T404](T404-pivot-intervals.md) | Time Series Pivot: every N periods and fiscal years | S | done 2026-11-23 (statistics 32), not measured |
 | [T407](T407-find-notes.md) | Find in Project (and Project Files) searches notes windows | S | done 2026-11-23 (gui-look), not measured |
 | [T417](T417-excel-formulas.md) | Excel import keeps same-row column formulas | S | done 2026-11-24 (import-excel 4), not measured |
@@ -253,7 +253,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T441](T441-find-files-background.md) | Find in Project Files searches in the background with progress and Stop | S | done 2026-11-25 (gui-look), not measured |
 | [T449](T449-find-files-jump.md) | Find in Project Files: Open goes to the first hit | S | done 2026-11-25 (gui-look), not measured |
 | [T233](T233-batch-summary.md) | File > Batch Processing: Summary Sheet, Dataset Identifier, Delete Intermediate Books (a Batch Summary book stacking one sheet of every book) | S | done 2026-11-20 (workbook-model 13p), not measured; left: Origin's layout and identifier choices |
-| [T235](T235-batch-cli.md) | sheaf batch: Batch Processing without a window (template, summary, --summary-csv), core Project::batch_process shared with the window | S | done 2026-11-20 (workbook-model 13p); MCP: T238 |
+| [T235](T235-batch-cli.md) | argos batch: Batch Processing without a window (template, summary, --summary-csv), core Project::batch_process shared with the window | S | done 2026-11-20 (workbook-model 13p); MCP: T238 |
 | [T238](T238-batch-mcp.md) | MCP batch_process: the shared batch run (books, summary, delete) on the session project, one undo step attached | S | done 2026-11-20 (mcp.md 5.1); left: read options |
 | [T241](T241-error-bar-generation.md) | Graph > Add Error Bars: Percent of Data, Standard Deviation of Data x Scaling Factor, Square Root of Data into a new Y Error column | S | done 2026-11-20 (graphing 14.13a), not measured |
 | [T243](T243-axis-at-position.md) | Axis Position "At Position =": an axis line at a value of the other axis (an axis at zero) | S | done 2026-11-20 (graphing 21.3); left: .opj posType, end arrows |
@@ -291,7 +291,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T276](T276-pivot-measure.md) | Pivot Table measured against Origin 2016 wpivot: names, totals, sorting, normalize fixed | S | done 2026-11-21, measured |
 | [T277](T277-same-sheet-in-folder.md) | Sheet tab: Activate This Sheet in All Books in Folder (Origin 2027), by sheet name | S | done 2026-11-21 |
 | [T278](T278-image-measure.md) | Image menu measured against Origin 2016 (8-bit img* tools): Brightness as % of range, To Binary band | S | done 2026-11-21, partly measured |
-| [T279](T279-stemleaf-cli.md) | Stem-and-leaf display from the command line (`sheaf analyze stemleaf`) and MCP | S | done 2026-11-21 |
+| [T279](T279-stemleaf-cli.md) | Stem-and-leaf display from the command line (`argos analyze stemleaf`) and MCP | S | done 2026-11-21 |
 | [T280](T280-gray-measure.md) | Color to Gray with Origin 2016's imgC2gray weights (2R+5G+B)/8 | S | done 2026-11-21, measured |
 | [T281](T281-axis-token-options.md) | Axis-title token options (`%(?Y,@LL)` and the others) measured in Origin 2016 and copied | S | done 2026-11-21 |
 | [T282](T282-resize-measure.md) | Image Resize: Nearest (Origin 2016 default) or Bilinear; Crop checked | S | done 2026-11-21, measured |
@@ -403,8 +403,8 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T409](T409-turnbull.md) | Turnbull nonparametric estimate with exact, right-, left- and interval-censored rows (Origin 2026b) | S | done 2026-11-23 (statistics 53) |
 | [T384](T384-arbitrary-censoring.md) | Life-data distribution analysis with exact, right-, left- and interval-censored rows (Origin 2026b) | S | done 2026-11-22 (statistics 47) |
 | [T382](T382-split-plot.md) | Two-level split-plot designs and two-stratum effects (Origin 2027 Quality app) | S | done 2026-11-22 (statistics 46) |
-| [T386](T386-mixture-designs.md) | Mixture designs: simplex lattice and centroid for one or more totals, lower bounds (window, CLI) | M | done 2026-11-22 (Sheaf's own) |
-| [T393](T393-monte-carlo.md) | Monte Carlo simulation: input distributions through a formula, summary, capability, sensitivity (window, CLI) | M | done 2026-11-23 (Sheaf's own) |
+| [T386](T386-mixture-designs.md) | Mixture designs: simplex lattice and centroid for one or more totals, lower bounds (window, CLI) | M | done 2026-11-22 (Argos's own) |
+| [T393](T393-monte-carlo.md) | Monte Carlo simulation: input distributions through a formula, summary, capability, sensitivity (window, CLI) | M | done 2026-11-23 (Argos's own) |
 | [T380](T380-two-level-factorial.md) | Two-level full and fractional factorial designs and their effects (base for 2027 split-plot) | M | done 2026-11-22 (statistics 45) |
 | [T377](T377-random-forest.md) | Random forest: seeded CART forests for classes and values, OOB error, importance (Origin 2026b) | M | done 2026-11-22 (statistics 44) |
 | [T376](T376-arima.md) | ARIMA(p,d,q) by conditional least squares with forecast bands (Origin 2024b Time Series app) | S | done 2026-11-22 (statistics 43) |
@@ -442,18 +442,18 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T331](T331-fit-auto-init.md) | Nonlinear fit: Auto Parameter Initialization on and off (window tick, `fit --no-auto-init`) | S | done 2026-11-21 |
 | [T333](T333-peak-results-measure.md) | Measure Peak Analyzer Integrate Peaks output sheets and limits (local minima; left-edge rule open) | S | measured 2026-11-21 (docs only) |
 | [T338](T338-formula-shorthand.md) | Bare column names, A1 and x/y in Set Column Values measured (none in Origin 2016); the error points to col(A) | S | done 2026-11-21, measured |
-| [T341](T341-fourier-self-deconvolution.md) | Fourier Self-Deconvolution (Kauppinen): narrower bands to separate overlapping peaks (window, CLI) | M | done 2026-11-21 (Sheaf's own) |
-| [T344](T344-fsd-peak-search.md) | Peak Analyzer Find Peaks on the Fourier self-deconvolved curve (hidden peaks), window and CLI | S | done 2026-11-21 (Sheaf's own) |
-| [T347](T347-best-subset-selection.md) | Best Subset Selection: every predictor subset by R^2, adjusted R^2, Cp, AIC, BIC (window, CLI) | M | done 2026-11-21 (Sheaf's own) |
-| [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | done 2026-11-21 (Sheaf's own) |
+| [T341](T341-fourier-self-deconvolution.md) | Fourier Self-Deconvolution (Kauppinen): narrower bands to separate overlapping peaks (window, CLI) | M | done 2026-11-21 (Argos's own) |
+| [T344](T344-fsd-peak-search.md) | Peak Analyzer Find Peaks on the Fourier self-deconvolved curve (hidden peaks), window and CLI | S | done 2026-11-21 (Argos's own) |
+| [T347](T347-best-subset-selection.md) | Best Subset Selection: every predictor subset by R^2, adjusted R^2, Cp, AIC, BIC (window, CLI) | M | done 2026-11-21 (Argos's own) |
+| [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | done 2026-11-21 (Argos's own) |
 | [T68](T68-drop-line-and-column-label.md) | 4 (B4 slice 1), P1 | S | Done 2026-11-15 (graphing 18.12): Vertical Drop Line and Column + Label as Origin's DROPLINE and ColumnLabel; left: the rest of B4 |
 | [T69](T69-zoom-all-scale-tools.md) | 4 (B1), P1 | S | Done 2026-11-15: View > Zoom All (zoom to all objects, not a presentation), Tools-bar Scale In / Scale Out (measured in graphing 23); left: Ctrl+drag "Enlarged" graph, double-click restore, combo percentage, drawing objects outside the page |
-| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats, private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Sheaf field mappings and the remaining choices. |
+| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats, private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Argos field mappings and the remaining choices. |
 
 ## Index
 
 [Origin 2016 to 2026–2027 functionality gaps](origin-2026-2027-gaps.md) lists newer capabilities
-that are missing from Sheaf and have no existing brief or handoff entry.
+that are missing from Argos and have no existing brief or handoff entry.
 
 | Brief | Area | Size | Status |
 |---|---|---|---|
@@ -464,12 +464,12 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T05](T05-export-graphs-dialog.md) | Export Graphs dialog, raster formats, units, Ctrl+G, Copy Page | M | done (`c32e585`); TGA, PCX, flattened PSD and 256-color TIFF done; mono, 16-colour and 16-bit modes done (Origin's lists, dither, 5-5-5 layout); named export Dialog Themes/defaults done (graphing 9.8); Graph Theme left |
 | [T06](T06-opj-remaining-graph-features.md) | `.opj` writer: X offsets, bar overlap, waterfall, date ticks, window places | L | X offsets, waterfall as offsets, month/day/year ticks, window places written (13.14); bar overlap, group colours, grouped error bars, hidden end label not found (need the GUI) |
 | [T07](T07-worksheet-export-and-copy.md) | Worksheet export and clipboard as Origin (missing `--`, formats, label rows) | S | done (`826f390`); clipboard text round-trip fixed; Origin Copy defaults unmeasured |
-| [T08](T08-formula-functions.md) | Missing Set Column Values functions in `sheaf-expr` | M | groups 1-3, 5 done (`04a8a80`); `sum`/`count` as Origin, local `now()`, strings and `cell()` dependencies done (`d8d1416`); `substitute`, text-function `$` suffix and built-in column labels done; `char`/`code` done; cross-sheet refs, parameter rows and Origin global/`@SD` defaults left; explicit `format` and direct-column Text defaults done |
+| [T08](T08-formula-functions.md) | Missing Set Column Values functions in `argos-expr` | M | groups 1-3, 5 done (`04a8a80`); `sum`/`count` as Origin, local `now()`, strings and `cell()` dependencies done (`d8d1416`); `substitute`, text-function `$` suffix and built-in column labels done; `char`/`code` done; cross-sheet refs, parameter rows and Origin global/`@SD` defaults left; explicit `format` and direct-column Text defaults done |
 | [T09](T09-set-values-dialog.md) | Set Column Values dialog in Origin's layout | M | done (`20c37e1`); scripts box, Set Multiple Columns left |
 | [T10](T10-worksheet-operations.md) | Insert/delete rows, move/hide columns, mask, sort column, transpose | L | done; left: mask colour/condition/from graph, per-column and date/text filters, measured layouts of stack/unstack/split/reduce, Group/Subject file codes |
 | [T11](T11-axis-scales-and-features.md) | More axis scales and axis-dialog features | L | done; several breaks with Origin's measured layout done (2026-11-15); left: Origin's tick-step change with breaks, reference lines |
 | [T12](T12-plot-types.md) | Stacked/horizontal columns, histogram, box, pie, bubble, polar | L | items 1-6 done (polar, radar, ternary, 3D and B&W pie merged 2026-11-13); left: listed in the brief Status |
-| [T13](T13-plot-details-and-axis-dialog-tabs.md) | Missing Plot Details tabs and axis-dialog controls | M | done; measured (graphing 18 to 18.5): Drop Lines, Label, Fill Area, Transparency, Background colour, Group tab, Offset, Display, Size/Speed, Link, Stack, page tabs, tree names, Layer Contents and Plot Setup windows, Workbook and `>>`; Sheaf's own and unmeasured (18.6): fill hatch/gradient/transparency, bar width, label column/rows/decimals/offsets, subgroups by size, background gradient and border, X/Y axes switches, page border, icons, comments and title choice; Offset multipliers, Data on Top of Axes, Skip Points, label White Out and Frame/Margin, symbol gaps, No Line Break, Front/Behind line order and Inclusive / Sidelines only / Sidelines and Base also done; left: other fill modes, several groups, Binned and speed mode (X:Y ratio done 2026-11-15), `.opj` writing of the new settings |
+| [T13](T13-plot-details-and-axis-dialog-tabs.md) | Missing Plot Details tabs and axis-dialog controls | M | done; measured (graphing 18 to 18.5): Drop Lines, Label, Fill Area, Transparency, Background colour, Group tab, Offset, Display, Size/Speed, Link, Stack, page tabs, tree names, Layer Contents and Plot Setup windows, Workbook and `>>`; Argos's own and unmeasured (18.6): fill hatch/gradient/transparency, bar width, label column/rows/decimals/offsets, subgroups by size, background gradient and border, X/Y axes switches, page border, icons, comments and title choice; Offset multipliers, Data on Top of Axes, Skip Points, label White Out and Frame/Margin, symbol gaps, No Line Break, Front/Behind line order and Inclusive / Sidelines only / Sidelines and Base also done; left: other fill modes, several groups, Binned and speed mode (X:Y ratio done 2026-11-15), `.opj` writing of the new settings |
 | [T14](T14-statistics-breadth.md) | Descriptive-statistics columns, outlier tests, more tests | M | items 1-4 done (`c44a1a6`); 5 (Holm; Dunnett not measurable) and power analysis merged (`d724c40`); 2D binning and discrete frequency done (statistics.md 13, 14); cross tabulation and Dunnett (one-way ANOVA) done, scipy-checked not Origin (statistics.md 15; merged from `stats-compare`); distribution fit, probability plot and Q-Q plot done (calc `distfit`, statistics.md 16; scipy-checked, not Origin); left: Origin measurements of cross tabulation, Dunnett, distribution fit and the probability plots (what Origin fits, plots and reports is unmeasured), PCA, ROC, survival (backlog T18) |
 | [T15](T15-fitting-breadth.md) | Multi-dataset global fit, Simplex, surface fits, compare models | L | items 1-6 done (merged 2026-11-13); item 7 surface fits on XYZ columns done 2026-11-15 (fitting.md 14-15); Rank Models and linear fit with X error not compared with Origin; left: surface fits on matrices and their 3D plot |
 | [T16](T16-numeric-differences.md) | Small numeric/behaviour differences (Mann-Whitney print, spline, error caps) | S | 1, 5 done, 4 investigated (`b967898`); 3 done (`d0dbb37`) (cap width 8 pt); 2 done (`94063b4`) (natural spline, 900 limit, B-spline and Bezier added); 6 done (Origin's automatic B-spline factor, analysis-tools 5) |
@@ -481,7 +481,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T22](T22-curve-mathematics.md) | Mathematics: Average Multiple Curves, Intersect, Polygon Area | M | done, merged (`734a1ff`); Origin details unmeasured (spec `analysis-curve-math.md`) |
 | [T23](T23-data-manipulation-tools.md) | Subtract Straight Line, Reduce to Evenly Spaced X, Curve Translate X/Y, Median Filter | M | done, merged (`f66dbea`); Origin details unmeasured (spec section 12) |
 | [T24](T24-drawn-graph-objects.md) | Drawn objects on graphs: line, arrow, rectangle, ellipse | M | done, merged (`542fef7`); within-layer shape front/back ordering and endpoint/corner resizing added (resizing merged 2026-11-19 from the idle `origin/shape-resize`); other object kinds/layers remain |
-| [T25](T25-mcp-server.md) | MCP server (`sheaf-mcp`) so Claude and other AI tools can drive Sheaf | L | phase 1 done, merged 2026-11-14 (stdio server, shared `sheaf-ops`, ADR 0011, `docs/spec/mcp.md`); phase 2 (`--attach` to the open app) done 2026-11-15 (ADR 0013, mcp.md 11); `sheaf://app` current-window/selection context and owner Undo AI Changes also done; Windows endpoint acceptance and runtime DACL repair also done; `output: new_sheet` done; CHI protocol tests are documented in T25-protocol-validation; done since: CLI-option bridges for `plot` and `fit`, `analyze` reaches all 55 CLI analysis tools (CLI options shared through `sheaf_ops::args`) and prompts |
+| [T25](T25-mcp-server.md) | MCP server (`argos-mcp`) so Claude and other AI tools can drive Argos | L | phase 1 done, merged 2026-11-14 (stdio server, shared `argos-ops`, ADR 0011, `docs/spec/mcp.md`); phase 2 (`--attach` to the open app) done 2026-11-15 (ADR 0013, mcp.md 11); `argos://app` current-window/selection context and owner Undo AI Changes also done; Windows endpoint acceptance and runtime DACL repair also done; `output: new_sheet` done; CHI protocol tests are documented in T25-protocol-validation; done since: CLI-option bridges for `plot` and `fit`, `analyze` reaches all 55 CLI analysis tools (CLI options shared through `argos_ops::args`) and prompts |
 | [T26](T26-variance-proportion-tests.md) | Tests for variance and proportions (Hypothesis Testing) | M | done, merged 2026-11-15 (statistics.md 21): four tests, Fisher, power analysis, two-sample proportion measured; left: raw and indexed input forms, variance-dialog plots |
 | [T27](T27-print.md) | Print, Print Preview, Page Setup (vector EMF/PDF path) | M | Windows graph, macOS graph panel and workbook printing done (graphing 19, 19.7, 19.8); left: Origin's printed worksheet layout and Print Preview window, range/selection printing, CLI workbook printing |
 | [T28](T28-autosave-recovery.md) | Autosave to a recovery folder and crash recovery at start-up | M | done, merged 2026-11-14 (`docs/spec/autosave.md`); left: Origin's defaults unmeasured, backup-before-save switch, Tools > Options home |
@@ -526,7 +526,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T459](T459-report-figures.md) | Report Preview draws its figures (rest of T439) | S | done 2026-11-25 (notes-window.md) |
 | [T460](T460-notes-matrices-layouts.md) | Sticky notes on matrix books and layout pages (rest of T421) | S | done 2026-11-25 (notes-window.md) |
 | [T462](T462-cell-formula-rows.md) | Formula cells move with their rows on insert, delete and sort (rest of T448) | S | done 2026-11-25 (workbook-model 13u) |
-| [T463](T463-pdf-tables.md) | Import PDF Tables (Origin 2021 App): text PDFs into one sheet per page, rows by baseline, columns by overlap; Sheaf's own reader | M | done 2026-11-25 (import-pdf.md) |
+| [T463](T463-pdf-tables.md) | Import PDF Tables (Origin 2021 App): text PDFs into one sheet per page, rows by baseline, columns by overlap; Argos's own reader | M | done 2026-11-25 (import-pdf.md) |
 | [T464](T464-excel-cell-formulas.md) | Excel per-cell formulas import as cell formulas (rest of T417, with T448) | S | done 2026-11-25 (import-excel.md) |
 | [T465](T465-repeat-last-plot.md) | Plot > Repeat Last Plot: the last Plot-menu command on the current selection | S | done 2026-11-25 (recent-lists.md) |
 | [T466](T466-browser-sort-edit.md) | Project Browser: sort by a column header, edit Long Name/Units/Comments in place (rest of T433) | S | done 2026-11-25 (workbook-model 13s) |
@@ -556,12 +556,12 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
 | [T727](T727-clean-room-report.md) | Clean-room report: tasks of claude:work that read Origin's installed code; quoted help text removed | XS | done 2026-12-14 (docs) |
 | [T725](T725-empty-graph-name.md) | A graph renamed to a name with nothing left becomes A, as Origin 2016's win -r | XS | done 2026-12-14 (workbook-model 1) |
-| [T724](T724-cross-sheet-filters.md) | Plots from two filtered sheets: Origin keeps only rows passing every filter, as Sheaf (measured) | XS | done 2026-12-14 (workbook-model 13.2a) |
+| [T724](T724-cross-sheet-filters.md) | Plots from two filtered sheets: Origin keeps only rows passing every filter, as Argos (measured) | XS | done 2026-12-14 (workbook-model 13.2a) |
 | [T723](T723-opj-panel-links-docs.md) | Docs: the .opj reader already reads panel links (roadmap, feature parity, graphing 15.8 corrected) | XS | done 2026-12-14 (docs) |
-| [T720](T720-damaged-files-3.md) | Damaged PDF, .sheaf project and CHI text files: measured to give errors, never crashes; project sweep kept as a test | XS | done 2026-12-13 (corruption sweep) |
-| [T718](T718-matlab-nd-arrays.md) | MATLAB arrays of more than two dimensions: Origin 2016 leaves them out as Sheaf does (measured) | XS | done 2026-12-13 (import-matlab 3) |
+| [T720](T720-damaged-files-3.md) | Damaged PDF, .argos project and CHI text files: measured to give errors, never crashes; project sweep kept as a test | XS | done 2026-12-13 (corruption sweep) |
+| [T718](T718-matlab-nd-arrays.md) | MATLAB arrays of more than two dimensions: Origin 2016 leaves them out as Argos does (measured) | XS | done 2026-12-13 (import-matlab 3) |
 | [T715](T715-excel-parameter-rows.md) | Excel import parameter rows measured (para/udp are from-to ranges; UserParam1 names) | XS | done 2026-12-13 (import-excel 2.1) |
-| [T713](T713-spc-subfile-exponents.md) | SPC multi-file spectra: each subfile's own Y exponent, measured as Sheaf reads it | XS | done 2026-12-13 (import-spc 1) |
+| [T713](T713-spc-subfile-exponents.md) | SPC multi-file spectra: each subfile's own Y exponent, measured as Argos reads it | XS | done 2026-12-13 (import-spc 1) |
 | [T707](T707-matlab-sparse.md) | MATLAB sparse arrays dense as Origin's plain import; 7.3 cell arrays by their elements (`c(1,2)`) | S | done 2026-12-13 (import-matlab 2, 3) |
 | [T701](T701-matlab-cells.md) | MATLAB cell arrays and 7.3 structures imported, named as Origin's hierarchical import (`c(1,2)`, `st.x`) | S | done 2026-12-13 (import-matlab 2) |
 | [T702](T702-shrinking-sources.md) | Column formulas with shorter sources: script ways tried in Origin 2016, none recalculates (no code change) | XS | done 2026-12-13 (workbook-model 10a) |
@@ -571,7 +571,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T694](T694-damaged-projects.md) | Damaged Origin projects (.opj, .opju): measured to give errors, never crashes; sweep tests kept | XS | done 2026-12-12 (corruption sweep) |
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
-| [T716](T716-flat-y-fits.md) | Linear fits of a constant y: Origin 2016 leaves r and R-square missing as Sheaf (no code change) | XS | done 2026-12-13 (fitting-linear) |
+| [T716](T716-flat-y-fits.md) | Linear fits of a constant y: Origin 2016 leaves r and R-square missing as Argos (no code change) | XS | done 2026-12-13 (fitting-linear) |
 | [T722](T722-intersect-order-ends.md) | Intersect: points by X and curve ends on the other curve listed, as Origin 2016 | XS | done 2026-12-13 (analysis-curve-math 7) |
 | [T721](T721-crosstab-weights.md) | Cross tabulation with fractional weights and a zero row measured in Origin 2016 (no code change) | XS | done 2026-12-13 (statistics 15) |
 | [T719](T719-pca-edges.md) | PCA: a column without spread takes part, as Origin 2016 | XS | done 2026-12-13 (statistics 17) |
@@ -601,7 +601,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T674](T674-fft-filter-missing-values.md) | Missing values in FFT Filters (left out, as Origin 2016) and IFFT (refused) | S | done 2026-12-08 (analysis-tools 15.2) |
 | [T673](T673-signal-missing-values.md) | Missing values inside signals: Decimation, Convolution and Correlation as Origin 2016 | S | done 2026-12-08 (analysis-tools 13, 13.4) |
 | [T672](T672-hdf5-compound.md) | HDF5 compound (record) datasets as a column per member (Origin's naming) | S | done 2026-12-08 (import-hdf5.md) |
-| [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Sheaf; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
+| [T671](T671-sie-import.md) | Import nCode / Somat SIE files (decoders run in Argos; Origin's layout, not measured) | S | done 2026-12-08 (import-sie.md) |
 | [T670](T670-cdf-import.md) | Import NASA CDF files (Origin's layout) | S | done 2026-12-08 (import-cdf.md) |
 | [T669](T669-sas-import.md) | Import SAS data sets (sas7bdat, uncompressed; Origin's reader, not measured) | S | done 2026-12-08 (import-sas.md) |
 | [T668](T668-jnb-import.md) | Import SigmaPlot notebook worksheets (Origin's reader, not measured) | S | done 2026-12-08 (import-jnb.md) |
@@ -674,7 +674,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T616](T616-qpcr-reference-factors.md) | qPCR: one amplification factor per reference gene | S | done 2026-12-01 (statistics 50) |
 | [T585](T585-qpcr-reference-genes.md) | qPCR with several reference genes (geometric mean) | S | done 2026-11-30 (statistics 50) |
 | T592 | Import PDF Tables: several tables per page (split at wide line gaps, a sheet each, titles kept with their table) | XS | done 2026-11-30 (import-pdf.md; no brief file) |
-| T601 | Import PDF Tables: choose pages (PDF Tables window, kept for Re-Import, `sheaf import --pages`) | XS | done 2026-12-01 (import-pdf.md; no brief file) |
+| T601 | Import PDF Tables: choose pages (PDF Tables window, kept for Re-Import, `argos import --pages`) | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T602 | Flash Fill as you type: a Flash Fill Suggestion after two typed text examples, filled in one undo step | XS | done 2026-12-01 (workbook-model Flash Fill; no brief file) |
 | T622 | Import PDF Tables: cells spanning several columns (titles, grouped headers) no longer merge the columns | XS | done 2026-12-01 (import-pdf.md; no brief file) |
 | T623 | Import PDF Tables: tables side by side split at a vertical gutter when their rows do not line up | XS | done 2026-12-01 (import-pdf.md; no brief file) |
@@ -685,7 +685,7 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T43](T43-trendlines.md) | On-graph trendlines (linear, polynomial, power, log, exp, moving average) | M | done 2026-11-15 (graphing 18.11); label dragging and single-plot Add/Edit toolbar merged 2026-12-02; any clicked fitted curve editable 2026-12-07; left: grouped/direct toolbar controls, native label placement, Origin fit method/R-squared/averaging unmeasured |
 | [T44](T44-ridgeline-plot.md) | Ridgeline chart: offset density curves per Y column | M | done 2026-11-15 (graphing 14.23); left: grouped data, jitter, Origin defaults unmeasured |
 | [T45](T45-hexbin-plot.md) | Hexbin plot: hexagonal bins coloured by count | M | done 2026-11-15 (`hexbin`, macOS) |
-| [T46](T46-import-themes.md) | Saved import settings: Dialog Theme row (`<last used>`, named themes) in the ASCII, CHI and Excel import windows, `sheaf import --theme` | M | done, merged 2026-11-15 (import-ascii.md 17); left: Origin measurements of the theme list and defaults |
+| [T46](T46-import-themes.md) | Saved import settings: Dialog Theme row (`<last used>`, named themes) in the ASCII, CHI and Excel import windows, `argos import --theme` | M | done, merged 2026-11-15 (import-ascii.md 17); left: Origin measurements of the theme list and defaults |
 | [T47](T47-simulate-curve.md) | Simulate Curve: a curve from any fit-library function with typed parameters, window, CLI and MCP | M | done, merged 2026-11-15 (fitting.md 13); Origin's window measured and copied 2026-11-15 (13.1); left: Noise Level, user-defined functions, Simulate Surface |
 | [T48](T48-graph-data-tools.md) | Graph Data menu: Mask Data Points (rectangle), Remove Bad Data Points, Move Data Points | M | done, merged 2026-11-15 (graphing.md 20); Mask and Remove Bad measured in Origin 2016 and followed; left: Move Data Points unmeasured (synthetic input fails), other plot kinds, display range |
 | [T49](T49-parallel-plot.md) | Parallel Plot and Parallel Index (parallel coordinates) | M | done 2026-11-15 (graphing 14.25, `parallel-plot`, macOS); left: Parallel Sets, curvature, colour map, axis reordering, Origin defaults unmeasured |
@@ -693,10 +693,10 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T51](T51-sunburst.md) | Sunburst plot: hierarchy as concentric rings coloured by value | M | done 2026-11-15 (graphing 14.27, `sunburst`, macOS); left: Origin defaults unmeasured, hover and Collapse/Expand drilling |
 | [T52](T52-slope-annotation.md) | Slope annotation between two data points (per decade on log axes) | M | done 2026-11-15 (graphing 17.6, Tools > Slope, `--slope`, macOS); Decimal places in Properties, new labels default to two decimals and old projects retain four significant digits; left: native look/interaction measurements, label dragging |
 | [T53](T53-set-multiple-columns.md) | Set Multiple Columns Values (Ctrl+Shift+Q): one formula over the selected columns with `j` | M | done, merged 2026-11-15 (expression-language 7); Origin's window and `j` measured 2026-11-15 (7.1); left: non-adjacent, locked and text columns in Origin |
-| [T54](T54-save-window-as.md) | Save Window As (`.sheafbook`/`.sheafgraph` window files opened by appending) and Recent Books / Recent Graphs | M | done, merged 2026-11-15 (window-files.md); left: Origin measurements, Save Template As |
+| [T54](T54-save-window-as.md) | Save Window As (`.argosbook`/`.argosgraph` window files opened by appending) and Recent Books / Recent Graphs | M | done, merged 2026-11-15 (window-files.md); left: Origin measurements, Save Template As |
 | [T55](T55-iir-fir-filters.md) | IIR Filter (Butterworth, Chebyshev I/II, elliptic) and FIR Filter (window, least squares) design and application | L | done, merged 2026-11-15 (analysis-tools 17, `iir-filter`/`fir-filter`, macOS); left: Origin measurements, SOS/ZPK/state-space/coefficient output sheets, preview panels, custom FIR window, `dfilterapply`; Bessel is not an Origin method |
 | [T57](T57-deconvolution-stft.md) | Deconvolution and STFT (Signal Processing) | M | done 2026-11-19 (analysis-tools 20), not measured; STFT writes a worksheet, not a matrix |
-| [T56](T56-user-graph-templates.md) | Save Template As and Plot > User Templates (a graph's look without data, applied to new columns; CLI `--template`) | M | done 2026-11-15 (graphing.md 24): Save Template As, Plot > User Templates, Manage, `sheaf plot -t NAME`; left: Origin measurements |
+| [T56](T56-user-graph-templates.md) | Save Template As and Plot > User Templates (a graph's look without data, applied to new columns; CLI `--template`) | M | done 2026-11-15 (graphing.md 24): Save Template As, Plot > User Templates, Manage, `argos plot -t NAME`; left: Origin measurements |
 | [T534](T534-connector-skip-data.md) | Imported books keep their data out of the project file and read it again on open | S | done 2026-11-30 (workbook-model 13t), not measured |
 | [T595](T595-chord-ticks.md) | Chord Diagram ticks and values round the ring | S | done 2026-11-30 (graphing 14.34), not measured |
 | [T597](T597-launcher-xdg-root.md) | Launcher: an XDG_DATA_HOME starting at the root counts as absolute, also on Windows | S | done 2026-12-01 |

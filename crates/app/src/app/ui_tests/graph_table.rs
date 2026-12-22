@@ -7,7 +7,7 @@ fn a_new_table_is_made_and_edited_cell_by_cell() {
     let mut h = start(vec![data_file("graph-table")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let labels = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().layers[0].labels.clone();
+    let labels = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].labels.clone();
     let before = labels(&h).len();
     h.state_mut().apply(Action::NewTable { graph, layer: 0 }, &ctx);
     settle(&mut h);

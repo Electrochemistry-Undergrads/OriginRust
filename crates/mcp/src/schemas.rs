@@ -246,7 +246,7 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "open_project",
-            description: "Open a .opj, .opju or .sheaf project, replacing the current project. Origin files are read in part: save_project over one keeps a .bak copy.",
+            description: "Open a .opj, .opju or .argos project, replacing the current project. Origin files are read in part: save_project over one keeps a .bak copy.",
             read_only: false,
             mutates: false,
             headless_only: true,
@@ -255,7 +255,7 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "save_project",
-            description: "Save the project as .opj (default; with a .opj.sheaf companion when the .opj cannot hold everything) or .sheaf.",
+            description: "Save the project as .opj (default; with a .opj.argos companion when the .opj cannot hold everything) or .argos.",
             read_only: false,
             mutates: false,
             headless_only: true,
@@ -263,7 +263,7 @@ pub fn defs() -> Vec<Def> {
                 vec![("path", s("File to write. Default: the file the project was opened from or last saved to."))],
                 &[],
             ),
-            example: json!({"path": "out/analysis.sheaf"}),
+            example: json!({"path": "out/analysis.argos"}),
         },
         Def {
             name: "import_files",
@@ -323,7 +323,7 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "set_column_values",
-            description: "Fill a column from a formula of Sheaf's expression language, for example col(B)*1000. Nothing changes on error.",
+            description: "Fill a column from a formula of Argos's expression language, for example col(B)*1000. Nothing changes on error.",
             read_only: false,
             mutates: true,
             headless_only: false,
@@ -367,7 +367,7 @@ pub fn defs() -> Vec<Def> {
                     (
                         "template",
                         s(
-                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), ... (the names of sheaf plot --template). Default: what the data suggests.",
+                            "line, scatter, line+symbol, column, lollipop (needs two or more y columns), scatter-rug (scatter with rug marks beside the bottom and left axes), 3ys-y-yy, 3ys-y-y-y, 4ys-y-yyy, 4ys-yy-yy (three or four Y axes over one X axis, one layer each, the y columns dealt out one to a layer in turn; y2 is refused), violin (also violin-box, violin-point, violin-quartile, violin-stick, half-violin), ridgeline (one density curve per y column, stacked up the page), hexbin (x against the first y column, binned into hexagons coloured by count, with a colour scale; no right axis), parallel (one vertical axis per y column, one line per row coloured by the last column or by group, with a colour scale; two or more y columns, no right axis), parallel-index (like parallel, lines coloured by a text group column with a legend; three or more y columns plus group), treemap (nested rectangles, one level per category column given in group, default the text columns, with areas proportional to the last numeric y column; options treemap_layout, treemap_order, treemap_depth, treemap_gap; no right axis), sunburst (the same hierarchy as concentric rings, first category innermost, angles proportional to the last numeric y column, coloured by value with a colour scale; options sunburst_start, sunburst_hole, sunburst_gap, sunburst_labels, sunburst_order; no right axis), grouped-columns and grouped-box (indexed data: one numeric y column split by one or two group columns given in group, required; the first group along the X axis, the second one plot per level; the mean of each group as columns, see group_error, or a box per group; no right axis), interval-plot (the mean of each y column with an error bar, see interval_error and interval_level; no right axis), pareto (one y column, text or numbers: the count of each distinct value as columns, most frequent first, with the cumulative percent on a right axis of 0 to 100; no right axis of its own to add), scatter-matrix (every pair of 2 to 8 y columns in an n x n grid of layers, names on the diagonal; options matrix_display, matrix_diagonal, matrix_gap, matrix_names; no right axis), ... (the names of argos plot --template). Default: what the data suggests.",
                         ),
                     ),
                     ("book", s(BOOK)),
@@ -523,7 +523,7 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "list_analysis_tools",
-            description: "Every analysis tool analyze accepts (all the tools of `sheaf analyze`), with their options, types and defaults. Tools marked bridged also carry a JSON Schema.",
+            description: "Every analysis tool analyze accepts (all the tools of `argos analyze`), with their options, types and defaults. Tools marked bridged also carry a JSON Schema.",
             read_only: true,
             mutates: false,
             headless_only: false,
@@ -532,7 +532,7 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "analyze",
-            description: "Run an analysis tool on Y columns: any tool of `sheaf analyze` (integrate, smooth, fft_filter, ttest, anova, mannwhitney, histogram, normality, corr, ...). Results go to new columns next to the input or to a new sheet; the reply says where and carries any table. Names are snake_case; options are keys of list_analysis_tools (snake_case or kebab-case).",
+            description: "Run an analysis tool on Y columns: any tool of `argos analyze` (integrate, smooth, fft_filter, ttest, anova, mannwhitney, histogram, normality, corr, ...). Results go to new columns next to the input or to a new sheet; the reply says where and carries any table. Names are snake_case; options are keys of list_analysis_tools (snake_case or kebab-case).",
             read_only: false,
             mutates: true,
             headless_only: false,
@@ -750,21 +750,21 @@ pub fn defs() -> Vec<Def> {
         },
         Def {
             name: "batch_process",
-            description: "Batch Processing (File > Batch Processing..., sheaf batch): one new workbook per data file from a saved workbook or analysis template (.sheafbooktemplate); the file's columns fill the template's data columns and the template's analysis runs and formulas run again on them. With summary, a new Batch Summary book stacks the rows of that template sheet of every book, led by a column of file names (identifier); delete_books then removes the books made. A file that cannot be read is listed in errors; the others are processed.",
+            description: "Batch Processing (File > Batch Processing..., argos batch): one new workbook per data file from a saved workbook or analysis template (.argosbooktemplate); the file's columns fill the template's data columns and the template's analysis runs and formulas run again on them. With summary, a new Batch Summary book stacks the rows of that template sheet of every book, led by a column of file names (identifier); delete_books then removes the books made. A file that cannot be read is listed in errors; the others are processed.",
             read_only: false,
             mutates: true,
             headless_only: false,
             schema: obj(
                 vec![
                     ("files", strs("Data files, folders or wildcards (in the file name); one workbook each.")),
-                    ("template", s("The workbook or analysis template file (.sheafbooktemplate).")),
+                    ("template", s("The workbook or analysis template file (.argosbooktemplate).")),
                     ("summary", s("The template sheet whose rows from every book are stacked in a new summary book.")),
                     ("identifier", s("Name of the summary's first column, the file names. Default Dataset.")),
                     ("delete_books", b("Delete the books made once the summary holds their rows (needs summary).")),
                 ],
                 &["files", "template"],
             ),
-            example: json!({"files": ["runs/*.csv"], "template": "templates/Assay.sheafbooktemplate", "summary": "Data"}),
+            example: json!({"files": ["runs/*.csv"], "template": "templates/Assay.argosbooktemplate", "summary": "Data"}),
         },
     ]
 }

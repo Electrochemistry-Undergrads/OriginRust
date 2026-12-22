@@ -1,6 +1,6 @@
 //! File > Import > Image (T204, matrices spec 7h, measured by T301): a picture file read into a matrix
 //! book. Origin keeps a colour picture as one RGB image (its values as data are round((2R + 5G + B) / 8));
-//! Sheaf keeps the Red, Green and Blue channels as sheets (T218), and a gray picture as its levels
+//! Argos keeps the Red, Green and Blue channels as sheets (T218), and a gray picture as its levels
 //! (0 black to 255 white), the first matrix row being the picture's top row, as Origin's.
 
 use std::path::Path;
@@ -18,7 +18,7 @@ pub const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "dib"];
 
 /// Decodes `bytes` (PNG, JPEG, GIF or BMP, found from the content) into gray levels.
 pub fn decode_gray(bytes: &[u8]) -> Result<GrayImage, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| format!("not a picture Sheaf can read: {e}"))?;
+    let img = image::load_from_memory(bytes).map_err(|e| format!("not a picture Argos can read: {e}"))?;
     let gray = img.to_luma8();
     let (cols, rows) = (gray.width() as usize, gray.height() as usize);
     if rows == 0 || cols == 0 {
@@ -39,7 +39,7 @@ pub struct Picture {
 
 /// Decodes `bytes` into a [`Picture`]: colour channels when any pixel has colour.
 pub fn decode_picture(bytes: &[u8]) -> Result<Picture, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| format!("not a picture Sheaf can read: {e}"))?;
+    let img = image::load_from_memory(bytes).map_err(|e| format!("not a picture Argos can read: {e}"))?;
     let rgb = img.to_rgb8();
     let (cols, rows) = (rgb.width() as usize, rgb.height() as usize);
     if rows == 0 || cols == 0 {

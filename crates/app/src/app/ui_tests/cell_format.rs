@@ -1,16 +1,16 @@
 use super::*;
-use sheaf_core::Frozen;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
-use sheaf_core::color::Color;
-use sheaf_core::condformat;
+use argos_core::Frozen;
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
+use argos_core::color::Color;
+use argos_core::condformat;
 
-fn start_book(tag: &str) -> Harness<'static, SheafApp> {
+fn start_book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     h
 }
 
-fn col_id(h: &Harness<'static, SheafApp>, short: &str) -> sheaf_core::ColumnId {
+fn col_id(h: &Harness<'static, ArgosApp>, short: &str) -> argos_core::ColumnId {
     sheet(h).column_by_name(short).unwrap().id
 }
 
@@ -19,7 +19,7 @@ fn rgb(c: Color) -> egui::Color32 {
 }
 
 /// Every text the last frame painted: the galley's text, where it starts and its first format.
-fn texts(h: &Harness<'static, SheafApp>) -> Vec<(String, egui::Pos2, egui::text::TextFormat)> {
+fn texts(h: &Harness<'static, ArgosApp>) -> Vec<(String, egui::Pos2, egui::text::TextFormat)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(String, egui::Pos2, egui::text::TextFormat)>) {
         match shape {
             egui::Shape::Text(t) => {
@@ -39,13 +39,13 @@ fn texts(h: &Harness<'static, SheafApp>) -> Vec<(String, egui::Pos2, egui::text:
 }
 
 /// The painted copies of `text`, including a synthetic face fallback if required.
-fn runs(h: &Harness<'static, SheafApp>, text: &str) -> Vec<(egui::Pos2, egui::text::TextFormat)> {
+fn runs(h: &Harness<'static, ArgosApp>, text: &str) -> Vec<(egui::Pos2, egui::text::TextFormat)> {
     texts(h).into_iter().filter(|(t, _, _)| t == text).map(|(_, p, f)| (p, f)).collect()
 }
 
-fn assert_style(h: &Harness<'static, SheafApp>, text: &str, bold: bool, italic: bool) {
+fn assert_style(h: &Harness<'static, ArgosApp>, text: &str, bold: bool, italic: bool) {
     let drawn = runs(h, text);
-    let face = sheaf_plot::worksheet_font("Arial", bold, italic);
+    let face = argos_plot::worksheet_font("Arial", bold, italic);
     let expected_family = if face.is_some() {
         egui::FontFamily::Name(format!("worksheet:Arial:{bold}:{italic}").into())
     } else {
@@ -66,7 +66,7 @@ fn assert_style(h: &Harness<'static, SheafApp>, text: &str, bold: bool, italic: 
     }
 }
 
-fn painted(h: &Harness<'static, SheafApp>) -> Vec<(egui::Rect, egui::Color32)> {
+fn painted(h: &Harness<'static, ArgosApp>) -> Vec<(egui::Rect, egui::Color32)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::Color32)>) {
         match shape {
             egui::Shape::Rect(r) => out.push((r.rect, r.fill)),
@@ -82,7 +82,7 @@ fn painted(h: &Harness<'static, SheafApp>) -> Vec<(egui::Rect, egui::Color32)> {
 }
 
 /// The last filled rectangle behind the centre of the cell that shows `text`, among `colours`.
-fn fill_behind(h: &Harness<'static, SheafApp>, text: &str, colours: &[egui::Color32]) -> Option<egui::Color32> {
+fn fill_behind(h: &Harness<'static, ArgosApp>, text: &str, colours: &[egui::Color32]) -> Option<egui::Color32> {
     let centre = grid_text(h, text).rect().center();
     painted(h).into_iter().rev().find(|(r, c)| r.contains(centre) && colours.contains(c)).map(|(_, c)| c)
 }
@@ -90,7 +90,7 @@ fn fill_behind(h: &Harness<'static, SheafApp>, text: &str, colours: &[egui::Colo
 const PALE: Color = Color::rgb(255, 255, 153);
 
 /// Opens Format Cells from the menu of the cell showing `text`.
-fn open_from_cell(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn open_from_cell(h: &mut Harness<'static, ArgosApp>, text: &str) {
     click_text(h, text);
     right_click_text(h, text);
     menu_path(h, &["Format Cells..."]);
@@ -294,7 +294,7 @@ fn a_conditional_colour_overrides_the_manual_fill_and_the_manual_bold_stays() {
 
 /// A file of 20 rows and 12 columns, each value naming its place: (r + 1) * 100 + c + 1.
 fn wide_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("wide.csv");
@@ -359,7 +359,7 @@ fn a_frozen_overlay_cell_and_a_label_cell_are_drawn_styled() {
 }
 
 /// Selects the block of cells and opens Format Cells for it.
-fn open_for_block(h: &mut Harness<'static, SheafApp>, from: (usize, usize), to: (usize, usize)) {
+fn open_for_block(h: &mut Harness<'static, ArgosApp>, from: (usize, usize), to: (usize, usize)) {
     let ctx = h.ctx.clone();
     let book = project(h).workbooks().next().unwrap().id;
     let sh = sheet(h).clone();
@@ -416,7 +416,7 @@ fn a_filtered_selection_formats_its_whole_row_span_and_hidden_rows_stay_formatte
 }
 
 /// Formats column B (bold) and the label cell of A (italic), through the model.
-fn seed_formats(h: &mut Harness<'static, SheafApp>) {
+fn seed_formats(h: &mut Harness<'static, ArgosApp>) {
     let (a, b) = (col_id(h, "A"), col_id(h, "B"));
     h.state_mut().doc.apply("seed", |p| {
         let book = p.workbooks().next().unwrap().id;
@@ -441,10 +441,10 @@ fn seed_formats(h: &mut Harness<'static, SheafApp>) {
 }
 
 #[test]
-fn formats_survive_save_and_reload_as_a_sheaf_project() {
-    let dir = save_dir("cellfmt-sheaf");
-    let path = dir.join("fmt.sheaf");
-    let mut h = start_book("cfmt-save-sheaf");
+fn formats_survive_save_and_reload_as_an_argos_project() {
+    let dir = save_dir("cellfmt-argos");
+    let path = dir.join("fmt.argos");
+    let mut h = start_book("cfmt-save-argos");
     seed_formats(&mut h);
     h.state_mut().path = Some(path.clone());
     ctrl_s(&mut h);

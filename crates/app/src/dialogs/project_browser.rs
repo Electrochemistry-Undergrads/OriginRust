@@ -1,11 +1,11 @@
 //! View > Project Browser (T433): the project's books, sheets, columns and graphs in one list with their Long Name,
 //! Units and Comments, filtered by a search and a kind; a preview of the chosen item; Go To; and setting one field
-//! on every ticked item at once. Rules in `sheaf_core::project_browser`.
+//! on every ticked item at once. Rules in `argos_core::project_browser`.
 
 use crate::project_find::FindTarget;
+use argos_core::Project;
+use argos_core::project_browser::{ItemInfo, ItemKind, ItemRef, MetaField};
 use eframe::egui;
-use sheaf_core::Project;
-use sheaf_core::project_browser::{ItemInfo, ItemKind, ItemRef, MetaField};
 use std::collections::HashSet;
 
 /// Rows the list shows at most (the search narrows it).
@@ -72,7 +72,7 @@ fn preview(project: &Project, item: ItemRef) -> String {
         ItemRef::Column(id) => {
             let Some(c) = project.column(id) else { return String::new() };
             let first: Vec<String> =
-                (0..c.len().min(5)).map(|r| sheaf_core::indexed::level_text(c, r).unwrap_or_default()).collect();
+                (0..c.len().min(5)).map(|r| argos_core::indexed::level_text(c, r).unwrap_or_default()).collect();
             format!("{} rows: {}{}", c.len(), first.join(", "), if c.len() > 5 { ", ..." } else { "" })
         }
         ItemRef::Sheet(b, i) => project
@@ -294,7 +294,7 @@ impl ProjectBrowserDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
 
     #[test]
     fn a_header_click_sorts_by_its_column_and_again_reverses() {

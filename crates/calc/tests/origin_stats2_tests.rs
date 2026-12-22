@@ -13,8 +13,8 @@
 #[path = "fixtures/stats2_origin.rs"]
 mod fixtures;
 
+use argos_calc::*;
 use fixtures::*;
-use sheaf_calc::*;
 
 fn near(name: &str, got: f64, want: f64, rel: f64) {
     if want.is_nan() {
@@ -273,7 +273,7 @@ fn cell_statistics_are_per_cell() {
     assert!((r.cells[0].mean - first.iter().sum::<f64>() / 3.0).abs() < 1e-12);
 }
 
-/// Four groups, Tukey comparison: origin's `ocmath_anova_mean_comparison` through `sheaf_anova1k` in
+/// Four groups, Tukey comparison: origin's `ocmath_anova_mean_comparison` through `argos_anova1k` in
 /// `stats2-ref.c` (`stats2-oneway4.lines.txt`). The earlier one-way runs had three groups, where the row-wise
 /// and the column-wise order of the pairs are the same.
 #[test]

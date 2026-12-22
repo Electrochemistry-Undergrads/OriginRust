@@ -10,8 +10,8 @@ switches, Notes window comments and cell note hits. The switches follow the chec
 Origin 2016 Find capture. A cell note result goes to its worksheet and selects the visible cell.
 
 Worksheet Comments added 2026-11-18. The archived Origin 2016 Select Metadata window shows Comments
-checked under Sheet. Sheaf searches the full multiline comment and opens its sheet from the result.
-The result follows Sheaf's existing sheet hit behavior. Formatting, strict workspace Clippy, Nextest (4,520 passed and
+checked under Sheet. Argos searches the full multiline comment and opens its sheet from the result.
+The result follows Argos's existing sheet hit behavior. Formatting, strict workspace Clippy, Nextest (4,520 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 Desktop captures verified the default Comments checkbox, toggling it off and keeping that setting
 when Find is reopened. The automated UI test verified search results and navigation.
@@ -31,7 +31,7 @@ when Find was reopened. The automated UI test verified matches and folder activa
 
 The Folder result column added 2026-11-18 follows the archived results table. It shows
 the containing folder name for each window result and the matched name for a folder result.
-Workbook model 13j documents the archived root rows and Sheaf's membership rules.
+Workbook model 13j documents the archived root rows and Argos's membership rules.
 Formatting, strict workspace Clippy, Nextest (4,541 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 A desktop search displayed the Folder column with the root and nested workbook names.

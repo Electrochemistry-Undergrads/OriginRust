@@ -2,7 +2,7 @@ use super::*;
 
 /// The sample project with `n` graphs in all (the import makes the first), and Graph1 shown so that
 /// the Graph menu is there.
-fn with_graphs(tag: &str, n: usize) -> Harness<'static, SheafApp> {
+fn with_graphs(tag: &str, n: usize) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let ys: Vec<_> = {
         let b = project(&h).workbooks().next().unwrap();
@@ -16,12 +16,12 @@ fn with_graphs(tag: &str, n: usize) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "Merge Graph Windows..."]);
     assert!(h.state().merge_graphs.is_some());
 }
 
-fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn number(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     let at = h.get_by_label(name).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -87,7 +87,7 @@ fn roman_panel_labels_follow_the_dialog_draft_and_source_order() {
 
 #[test]
 fn source_name_labels_copy_the_short_names_once_per_graph() {
-    use sheaf_core::layers::NewLayerKind;
+    use argos_core::layers::NewLayerKind;
 
     let mut h = with_graphs("merge-source-names", 2);
     let sources: Vec<_> = project(&h).graphs().map(|graph| graph.id).collect();

@@ -1,14 +1,14 @@
 //! Shared Format toolbar contract. Widgets describe a change; the selected target applies it.
 //! Selected graph objects and worksheet ranges share controls and stale-request protection.
 
-use sheaf_core::graph::Font;
-use sheaf_core::{Color, Document, Project, WindowId};
-use sheaf_plot::scene::ObjectKind;
+use argos_core::graph::Font;
+use argos_core::{Color, Document, Project, WindowId};
+use argos_plot::scene::ObjectKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     GraphText { graph: WindowId, layer: usize, object: ObjectKind },
-    Worksheet { book: WindowId, sheet: usize, selection: sheaf_core::cellformat::FormatTarget },
+    Worksheet { book: WindowId, sheet: usize, selection: argos_core::cellformat::FormatTarget },
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,7 +1,7 @@
 # Notes windows (T154, 2026-11-19, **not measured**)
 
 Origin 2016's File > New > Notes makes a Notes window: a window of free text kept in the project.
-It could not be probed (Origin's COM class was unregistered), so this is Sheaf's version of the
+It could not be probed (Origin's COM class was unregistered), so this is Argos's version of the
 documented behaviour.
 
 - **Making one:** File > New > Notes, or the Standard toolbar's New Notes, adds an empty Notes window
@@ -16,9 +16,9 @@ documented behaviour.
   - It is listed in the Project Explorer (type "Notes") and in the Window menu.
   - Rename (short and long name), Duplicate and Delete work; the title is the short name, with the
     long name after it when there is one.
-  - It is saved in the `.sheaf` project (`"type": "notes"` in `project.json`). With a Notes window
+  - It is saved in the `.argos` project (`"type": "notes"` in `project.json`). With a Notes window
     active the menu bar is the one without a workbook or graph.
-- **Origin projects (T470, 2026-11-26, measured in Origin 2016):** an `.opj` written by Sheaf holds its Notes
+- **Origin projects (T470, 2026-11-26, measured in Origin 2016):** an `.opj` written by Argos holds its Notes
   windows (name, text with CR LF line breaks, folder) as Origin 2016 stores them, and opening an `.opj`
   gives its Notes windows (Origin's results log left out); `opj-format.md` 13.15. A long name or comments
   of a Notes window are not written (a warning says so). File > Save Window As refuses a Notes window (there is no window file for it yet). The
@@ -27,8 +27,8 @@ documented behaviour.
   Notes sheet after the workbook's last sheet, named `Notes` (then `Notes2`, ...), and shows it, one undo
   step ("Add Notes as Sheet"). The workbook shows a plain-text box in place of the grid. An empty sheet
   prompts the user to type a note. The editor saves the text in one "Edit notes" step when it loses
-  keyboard focus. The sheet can be renamed, duplicated and deleted like any sheet. Sheaf saves the text
-  in `.sheaf` as the sheet's `notes_text`. The `.opj` writer warns about omitted Notes sheets and writes
+  keyboard focus. The sheet can be renamed, duplicated and deleted like any sheet. Argos saves the text
+  in `.argos` as the sheet's `notes_text`. The `.opj` writer warns about omitted Notes sheets and writes
   one empty sheet for a workbook containing only Notes sheets.
 
   Origin creates a sheet that fits one cell containing a new embedded Notes window. Double-clicking
@@ -42,7 +42,7 @@ documented behaviour.
   [OriginLab 2022b release notes](https://www.originlab.com/ReleaseNotes/detail.aspx?id=2022b2ORG-24518%2CORG-24684)
 - **Not done:** Origin's Notes formatting and its HTML mode.
 
-## Sticky Notes (T421, 2026-11-24; Origin 2027's Sticky Notes, Sheaf's own, not measured)
+## Sticky Notes (T421, 2026-11-24; Origin 2027's Sticky Notes, Argos's own, not measured)
 
 Origin 2027 added searchable, collapsible sticky notes on graph windows, workbooks and single sheets, with colour
 choices. Origin 2016 has none.
@@ -59,8 +59,8 @@ choices. Origin 2016 has none.
   Delete Note are a step each.
 - **Search:** Find in Project searches the notes' text with the notes windows (the Notes switch), as attribute
   "Sticky Note" of the Graph, Book or Sheet.
-- **Model:** `sheaf_core::sticky::StickyNote` (text, colour, collapsed) in `Graph::sticky`, `Workbook::sticky` and
-  `Worksheet::sticky`, saved in the `.sheaf` file; a sheet's note moves with the sheet. `Project::add_sticky_note`,
+- **Model:** `argos_core::sticky::StickyNote` (text, colour, collapsed) in `Graph::sticky`, `Workbook::sticky` and
+  `Worksheet::sticky`, saved in the `.argos` file; a sheet's note moves with the sheet. `Project::add_sticky_note`,
   `edit_sticky_note`, `remove_sticky_note`, `sticky_notes`.
 - **Project Explorer (T450):** a window with a note (a graph's, a workbook's or one of its sheets') has a small square
   in the note's colour at the corner of its icon, and the note's first line ("Note: ...") in its row's tooltip.
@@ -68,10 +68,10 @@ choices. Origin 2016 has none.
   as a strip ("Note") above the matrix or the page, and marked in Project Explorer like the others.
 - **Not done:** several notes per window, placing a note inside the window, and notes in `.opj` files.
 
-## Linked reports (T439, 2026-11-25; Origin 2019b's linked HTML/Markdown reports, Sheaf's own, not measured)
+## Linked reports (T439, 2026-11-25; Origin 2019b's linked HTML/Markdown reports, Argos's own, not measured)
 
 Origin 2019b builds reports with live links to result values, metadata and figures and exports them as web pages.
-Origin 2016's Notes window has no links. In Sheaf a Notes window's text is the report.
+Origin 2016's Notes window has no links. In Argos a Notes window's text is the report.
 
 - **Links:** `%([Book1]Sheet1,B,3)` (Origin's worksheet cell substitution, with its optional format, `,.2`) is that
   cell; `$(formula)` is the first value of a formula read against the project, such as

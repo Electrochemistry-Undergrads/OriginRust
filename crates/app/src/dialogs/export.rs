@@ -5,9 +5,9 @@
 //! With PDF and more than one graph chosen, a check box writes them all into one multi-page PDF
 //! (Origin 2018b, expGraph `multipage`; graphing.md 9.6).
 
+use argos_core::{Document, WindowId};
+use argos_plot::{ColorDepth, ExportLayout, ExportSize, Margin, RasterOptions, SizeUnit, TiffCompression};
 use eframe::egui::{self, DragValue};
-use sheaf_core::{Document, WindowId};
-use sheaf_plot::{ColorDepth, ExportLayout, ExportSize, Margin, RasterOptions, SizeUnit, TiffCompression};
 use std::path::{Path, PathBuf};
 
 mod themes;
@@ -167,7 +167,7 @@ pub enum PreviewTab {
 
 /// Where the exported area lies on the page, as fractions of the page's width and height (left,
 /// top, right, bottom); `None` when either is empty (T251).
-pub fn area_on_page(page: sheaf_plot::Rect, area: sheaf_plot::Rect) -> Option<[f32; 4]> {
+pub fn area_on_page(page: argos_plot::Rect, area: argos_plot::Rect) -> Option<[f32; 4]> {
     if !(page.w > 0.0 && page.h > 0.0 && area.w > 0.0 && area.h > 0.0) {
         return None;
     }
@@ -319,7 +319,7 @@ impl ExportDialog {
 
     /// The Explorer folder (its path) the folder choices of Select Graph(s) take their graphs from
     /// (T250).
-    pub fn with_explorer_folder(mut self, project: &sheaf_core::Project, path: &[usize]) -> Self {
+    pub fn with_explorer_folder(mut self, project: &argos_core::Project, path: &[usize]) -> Self {
         self.scope = Some(crate::dialogs::merge_graphs::folders::FolderScope::new(project, path));
         self
     }
@@ -412,7 +412,7 @@ impl ExportDialog {
     /// The files to write: the overwrite rule applied. The flag says an existing file needs a yes.
     /// For a multi-page PDF it is one file, named from the first graph in the list (project order,
     /// as Origin indexes file names in Graph Page list order); the job carries that first graph.
-    /// The combined file's name is Sheaf's choice; Origin's is not measured.
+    /// The combined file's name is Argos's choice; Origin's is not measured.
     fn plan(&self, doc: &Document) -> (Vec<(WindowId, PathBuf)>, bool) {
         let ext = self.format.extension();
         let mut jobs: Vec<(WindowId, PathBuf)> = Vec::new();
@@ -463,7 +463,7 @@ impl ExportDialog {
         if self.multipage_on(doc) {
             let ids = self.graph_ids(doc);
             let file = &jobs[0].1;
-            if let Err(e) = sheaf_plot::export_multipage_pdf_file(doc.project(), &ids, file, self.size(), self.layout())
+            if let Err(e) = argos_plot::export_multipage_pdf_file(doc.project(), &ids, file, self.size(), self.layout())
             {
                 return ExportOutcome::Failed(e.to_string());
             }
@@ -476,7 +476,7 @@ impl ExportDialog {
             return self.remember_export(outcome);
         }
         for (id, file) in &jobs {
-            let r = sheaf_plot::export_file_opts(
+            let r = argos_plot::export_file_opts(
                 doc.project(),
                 *id,
                 file,
@@ -517,14 +517,14 @@ impl ExportDialog {
     fn make_preview(&mut self, ctx: &egui::Context, doc: &Document) {
         self.outline = None;
         let mut layout = self.layout();
-        let Ok(mut area) = sheaf_plot::export_area(doc.project(), self.graph, layout, None) else {
+        let Ok(mut area) = argos_plot::export_area(doc.project(), self.graph, layout, None) else {
             self.preview = None;
             return;
         };
         if self.preview_tab == PreviewTab::Graph {
             // The whole page, and where the exported area lies on it.
             let page_layout = ExportLayout { margin: Margin::Page, border_px: None };
-            let Ok(page) = sheaf_plot::export_area(doc.project(), self.graph, page_layout, None) else {
+            let Ok(page) = argos_plot::export_area(doc.project(), self.graph, page_layout, None) else {
                 self.preview = None;
                 return;
             };
@@ -532,7 +532,7 @@ impl ExportDialog {
             (layout, area) = (page_layout, page);
         }
         let dpi = 72.0 * 320.0 / area.w.max(area.h).max(1.0);
-        match sheaf_plot::export_raster(doc.project(), self.graph, dpi, ExportSize::default(), layout) {
+        match argos_plot::export_raster(doc.project(), self.graph, dpi, ExportSize::default(), layout) {
             Ok(r) => {
                 let img = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
                 let tex = ctx.load_texture("export_preview", img, egui::TextureOptions::LINEAR);
@@ -571,7 +571,7 @@ impl ExportDialog {
                     self.theme_command(command);
                 }
                 let raster_dpi = self.format.is_raster().then_some(self.dpi);
-                let area = sheaf_plot::export_area(doc.project(), self.graph, self.layout(), raster_dpi).ok();
+                let area = argos_plot::export_area(doc.project(), self.graph, self.layout(), raster_dpi).ok();
                 let (page_w, page_h) = (graph.page.width_pt / 72.0, graph.page.height_pt / 72.0);
                 let (w_in, h_in) = area.map_or((page_w, page_h), |a| (a.w / 72.0, a.h / 72.0));
                 ui.horizontal_top(|ui| {
@@ -615,7 +615,7 @@ impl ExportDialog {
                             if self.format == ExportFormat::Pdf {
                                 ui.label("");
                                 let possible = self.multipage_possible(doc);
-                                // The label is Sheaf's; Origin's (expGraph `multipage`) is not measured.
+                                // The label is Argos's; Origin's (expGraph `multipage`) is not measured.
                                 ui.add_enabled(
                                     possible,
                                     egui::Checkbox::new(&mut self.multipage, "Export as multi-page PDF file"),
@@ -692,7 +692,7 @@ impl ExportDialog {
                                              half inside the page.",
                                         );
                                     if self.margin.resolved() == Margin::Border {
-                                        let mut px = self.border_px.unwrap_or(sheaf_plot::DEFAULT_BORDER_PT);
+                                        let mut px = self.border_px.unwrap_or(argos_plot::DEFAULT_BORDER_PT);
                                         if ui
                                             .add(
                                                 DragValue::new(&mut px)
@@ -956,12 +956,12 @@ mod tests {
     /// A document with two graphs, long names "CV scan" and "EIS", and a dialog on the second
     /// one exporting all graphs as one PDF into a fresh folder.
     fn two_graphs(tag: &str) -> (Document, ExportDialog, PathBuf) {
-        let mut project = sheaf_core::Project::new();
-        let a = project.add_graph(sheaf_core::template::Template::Line);
-        let b = project.add_graph(sheaf_core::template::Template::Line);
+        let mut project = argos_core::Project::new();
+        let a = project.add_graph(argos_core::template::Template::Line);
+        let b = project.add_graph(argos_core::template::Template::Line);
         project.graph_mut(a).unwrap().long_name = "CV scan".into();
         project.graph_mut(b).unwrap().long_name = "EIS".into();
-        let dir = std::env::temp_dir().join(format!("sheaf-export-multipage-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-export-multipage-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut d = ExportDialog::new(b, Some(dir.clone()));
@@ -974,12 +974,12 @@ mod tests {
     #[test]
     fn the_graph_tab_outlines_the_exported_area_on_the_page() {
         // T251: fractions of the page.
-        let page = sheaf_plot::Rect { x: 0.0, y: 0.0, w: 400.0, h: 200.0 };
-        let area = sheaf_plot::Rect { x: 40.0, y: 20.0, w: 200.0, h: 100.0 };
+        let page = argos_plot::Rect { x: 0.0, y: 0.0, w: 400.0, h: 200.0 };
+        let area = argos_plot::Rect { x: 40.0, y: 20.0, w: 200.0, h: 100.0 };
         assert_eq!(area_on_page(page, area), Some([0.1, 0.1, 0.6, 0.6]));
-        assert_eq!(area_on_page(page, sheaf_plot::Rect { w: 0.0, ..area }), None);
+        assert_eq!(area_on_page(page, argos_plot::Rect { w: 0.0, ..area }), None);
         // A Tight area can reach past the page.
-        let wide = sheaf_plot::Rect { x: -40.0, y: 0.0, w: 480.0, h: 200.0 };
+        let wide = argos_plot::Rect { x: -40.0, y: 0.0, w: 480.0, h: 200.0 };
         assert_eq!(area_on_page(page, wide), Some([-0.1, 0.0, 1.1, 1.0]));
         // The tab is part of what makes a preview stale.
         let mut d = ExportDialog::new(WindowId(1), None);
@@ -991,9 +991,9 @@ mod tests {
     #[test]
     fn the_folder_choices_export_the_graphs_of_the_explorer_folder() {
         // T250: All in Active Folder and its Recursive form, in Merge Graph Windows' measured order.
-        use sheaf_core::project::Folder;
-        let mut project = sheaf_core::Project::new();
-        let line = || sheaf_core::template::Template::Line;
+        use argos_core::project::Folder;
+        let mut project = argos_core::Project::new();
+        let line = || argos_core::template::Template::Line;
         let (root_g, runs_b, runs_a, deep) = (
             project.add_graph(line()),
             project.add_graph(line()),

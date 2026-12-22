@@ -5,7 +5,7 @@
 //! are plain functions on the model; the application wraps each call in one undo step.
 //!
 //! Copy can write the column's display format or lossless text that reads back as exactly the
-//! same number. The latter is Sheaf's internal transport; Origin's external full-precision text
+//! same number. The latter is Argos's internal transport; Origin's external full-precision text
 //! uses 15 significant digits (workbook-model spec 13.4a). Missing numeric cells use `--`, while
 //! empty text stays empty, as measured in Origin 2016. Date and time
 //! columns always write the text they show, because their raw numbers mean nothing outside the

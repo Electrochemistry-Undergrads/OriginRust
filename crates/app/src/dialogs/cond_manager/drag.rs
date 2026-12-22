@@ -1,7 +1,7 @@
 //! A format-row drag is bound to the document revision that supplied its source index.
 
+use argos_core::WindowId;
 use eframe::egui;
-use sheaf_core::WindowId;
 
 #[derive(Clone, Copy)]
 pub(super) struct RowDrag {

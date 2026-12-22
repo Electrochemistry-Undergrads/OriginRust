@@ -1,17 +1,17 @@
-//! `sheaf import` of an Ivium potentiostat file (T741).
+//! `argos import` of an Ivium potentiostat file (T741).
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-ivium-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-ivium-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -20,14 +20,14 @@ fn sheaf(args: &[&str]) -> (bool, String, String) {
 }
 
 /// Imports `bytes` under `name` and returns the saved project.
-fn import(tag: &str, name: &str, bytes: &[u8]) -> sheaf_core::Project {
+fn import(tag: &str, name: &str, bytes: &[u8]) -> argos_core::Project {
     let dir = scratch(tag);
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
-    let out_path = dir.join("out.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("out.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    sheaf_io::project_file::load(&out_path).unwrap()
+    argos_io::project_file::load(&out_path).unwrap()
 }
 
 #[test]

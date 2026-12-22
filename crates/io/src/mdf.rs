@@ -17,13 +17,13 @@
 //! "Signal Description" and "Display Identifier"; linear, tabular, polynomial, exponential, logarithmic and rational
 //! conversions applied; text tables and string channels as text. Origin reads only version 3.00 and below, only the
 //! first channel group of a data group, ignores the byte order and the additional byte offset and fails on two record
-//! IDs; Sheaf reads them all.
+//! IDs; Argos reads them all.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most records read per channel group, and the most blocks followed.

@@ -2,8 +2,8 @@
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 45). HANDOFF C (Origin 2027 Pro Quality
 improvement apps, "run two-level split-plot experiments"), base slice: Statistics > Two-Level Experiments > Factorial
-Design... / `sheaf analyze factorial-design` make full and fractional two-level designs (standard generators,
-resolution, replicates, centre points, seeded run order) in a new sheet, and Factorial Effects... / `sheaf analyze
+Design... / `argos analyze factorial-design` make full and fractional two-level designs (standard generators,
+resolution, replicates, centre points, seeded run order) in a new sheet, and Factorial Effects... / `argos analyze
 factorial-effects` estimate main and two-factor interaction effects with t tests or Lenth's margin, listing aliases,
 with an effects graph. Not measured in Origin.
 **Size:** M. **Spec:** statistics 45.

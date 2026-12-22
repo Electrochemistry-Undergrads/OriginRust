@@ -1,9 +1,9 @@
 use super::*;
-use sheaf_core::graph::{PlotKind, SunburstOrder};
+use argos_core::graph::{PlotKind, SunburstOrder};
 
 /// Continent, country and population: two text columns and a value.
 fn sunburst_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -15,7 +15,7 @@ fn sunburst_file(tag: &str) -> PathBuf {
     path
 }
 
-fn make_sunburst(h: &mut Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn make_sunburst(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
     show_window(h, "Book1 - sample.csv");
     let before = project(h).graphs().count();
     menu_path(h, &["Plot"]);
@@ -40,7 +40,7 @@ fn the_categorical_submenu_makes_a_sunburst_of_the_text_columns_and_the_value_co
 fn plot_details_has_a_pie_geometry_tab_with_labels_and_undo() {
     let mut h = start(vec![sunburst_file("sunburst-details")]);
     let id = make_sunburst(&mut h);
-    let style = |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].sunburst.clone();
+    let style = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].sunburst.clone();
     let before = style(&h);
     assert_eq!(
         (before.start_angle_deg, before.hole, before.ring_gap_pt, before.show_names, before.show_values, before.order),

@@ -2,6 +2,7 @@
 //! Apply), the "Dialog Theme" row of the X-Function style windows and the tree node with a small
 //! plus or minus box that opens and closes a group of options.
 
+use crate::buttons::{PushButton as _, push};
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, Stroke, vec2};
 
 /// The three buttons at the bottom right of a dialog.
@@ -18,13 +19,13 @@ pub enum DialogButton {
 /// something has changed.
 pub fn ok_cancel_apply(ui: &mut egui::Ui, apply_enabled: bool) -> Option<DialogButton> {
     let mut pressed = None;
-    if ui.add_enabled(apply_enabled, egui::Button::new("Apply")).clicked() {
+    if ui.add_enabled(apply_enabled, push(egui::Button::new("Apply"))).clicked() {
         pressed = Some(DialogButton::Apply);
     }
-    if ui.button("Cancel").clicked() {
+    if ui.push_button("Cancel").clicked() {
         pressed = Some(DialogButton::Cancel);
     }
-    if ui.button("OK").clicked() {
+    if ui.push_button("OK").clicked() {
         pressed = Some(DialogButton::Ok);
     }
     pressed
@@ -45,7 +46,7 @@ pub fn dialog_theme_row(ui: &mut egui::Ui) {
             let mut text = String::new();
             let width = (ui.available_width() - 34.0).max(80.0);
             ui.add(egui::TextEdit::singleline(&mut text).desired_width(width));
-            ui.add_sized([20.0, 20.0], egui::Button::new("\u{25b6}"));
+            ui.add_sized([20.0, 20.0], push(egui::Button::new("\u{25b6}")));
         });
     });
 }

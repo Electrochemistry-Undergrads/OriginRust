@@ -2,6 +2,7 @@
 //! choices; the existing dialog retains all fitting, validation and history behavior.
 
 use super::{Action, Document, Hit, ObjectKind, Rect, WindowId, egui};
+use crate::buttons::PushButton as _;
 use argos_core::graph::{PlotKind, Stack};
 use argos_core::{ColumnId, Plot};
 
@@ -101,12 +102,12 @@ pub(super) fn show(
     let mut child = ui.new_child(egui::UiBuilder::new().id_salt(("trendline_mini_toolbar", graph.0)).max_rect(rect));
     egui::Frame::popup(child.style()).show(&mut child, |ui| {
         ui.horizontal(|ui| {
-            if ui.button("Add Trendline...").clicked() {
+            if ui.push_button("Add Trendline...").clicked() {
                 actions.push(Action::Trendline { graph, layer: t.layer, plot: t.plot, edit: false });
                 *target = None;
             }
             if let Some((trendline, _)) = &t.curve
-                && ui.button("Edit Trendline...").clicked()
+                && ui.push_button("Edit Trendline...").clicked()
             {
                 actions.push(Action::EditTrendline {
                     graph,

@@ -3,6 +3,7 @@
 //! (confidence ellipse, linear fit, listwise missing values) shown disabled. OK makes the graph
 //! (`Project::plot_scatter_matrix`); rules in `docs/spec/graphing.md`, "Scatter matrix".
 
+use crate::buttons::PushButton as _;
 use argos_core::scatter_matrix::{MAX_GAP_PCT, MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
 use argos_core::{ColumnId, Project};
 use eframe::egui;
@@ -80,10 +81,10 @@ impl ScatterMatrixDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         outcome = ScatterMatrixOutcome::Make { columns: self.columns.clone(), options: *o };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = ScatterMatrixOutcome::Closed;
                     }
                 });

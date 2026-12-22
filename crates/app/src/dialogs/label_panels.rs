@@ -1,5 +1,6 @@
 //! Multiple Panels by Label over the existing panel builder (graphing 15.7b).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::panels::{MAX_PANELS, PanelLayout};
 use argos_core::template::Template;
 use argos_core::{ColumnId, Document, Project, WindowId};
@@ -226,9 +227,9 @@ impl LabelPanelsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add_enabled(false, egui::Button::new("Auto Preview"));
-                    ui.add_enabled(false, egui::Button::new("Preview"));
-                    if ui.add_enabled(prepared.is_ok(), egui::Button::new("OK")).clicked() {
+                    ui.add_enabled(false, push(egui::Button::new("Auto Preview")));
+                    ui.add_enabled(false, push(egui::Button::new("Preview")));
+                    if ui.add_enabled(prepared.is_ok(), push(egui::Button::new("OK"))).clicked() {
                         let (groups, layout) = prepared.unwrap();
                         let columns: Vec<_> = groups.iter().map(|(_, columns)| columns.clone()).collect();
                         match doc.edit("Panels by label", |p| {
@@ -245,7 +246,7 @@ impl LabelPanelsDialog {
                             Err(e) => self.problem = Some(e.to_string()),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });

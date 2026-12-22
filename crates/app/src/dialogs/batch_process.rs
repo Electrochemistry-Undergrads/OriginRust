@@ -3,6 +3,7 @@
 //! (`Project::new_workbook_from_template_with_data`) and, with a summary sheet chosen (T233), the
 //! summary book (`Project::batch_summary`). Rules: `docs/spec/workbook-model.md` 13p.
 
+use crate::buttons::{PushButton as _, push};
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
 
@@ -249,16 +250,16 @@ impl BatchDialog {
                     }
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Add Files...").clicked() {
+                    if ui.push_button("Add Files...").clicked() {
                         outcome = BatchOutcome::AddFiles;
                     }
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Remove")).clicked()
+                    if ui.add_enabled(self.selected.is_some(), push(egui::Button::new("Remove"))).clicked()
                         && let Some(i) = self.selected.take()
                         && i < self.files.len()
                     {
                         self.files.remove(i);
                     }
-                    if ui.add_enabled(!self.files.is_empty(), egui::Button::new("Clear")).clicked() {
+                    if ui.add_enabled(!self.files.is_empty(), push(egui::Button::new("Clear"))).clicked() {
                         self.files.clear();
                         self.selected = None;
                     }
@@ -269,7 +270,7 @@ impl BatchDialog {
                 }
                 ui.horizontal(|ui| {
                     let ready = !self.templates.is_empty() && !self.files.is_empty();
-                    if ui.add_enabled(ready, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ready, push(egui::Button::new("OK"))).clicked() {
                         outcome = BatchOutcome::Run {
                             template: self.templates[self.template].0.clone(),
                             files: self.files.clone(),
@@ -277,7 +278,7 @@ impl BatchDialog {
                             report: self.report(),
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = BatchOutcome::Closed;
                     }
                 });

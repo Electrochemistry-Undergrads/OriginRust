@@ -2,6 +2,7 @@
 //! user graph template (or workbook template, T160) and the list that renames and deletes them. The files are written by
 //! `argos_io::user_templates`; these windows only ask. Rules: `docs/spec/graphing.md`, section 24.
 
+use crate::buttons::PushButton as _;
 use argos_core::WindowId;
 use argos_io::user_templates::TemplateKind;
 use eframe::egui::{self, RichText};
@@ -93,10 +94,10 @@ impl SaveTemplatePrompt {
                 }
                 ui.horizontal(|ui| {
                     let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if ui.button("OK").clicked() || enter {
+                    if ui.push_button("OK").clicked() || enter {
                         outcome = PromptOutcome::Save(self.name.clone());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = PromptOutcome::Closed;
                     }
                 });
@@ -193,11 +194,11 @@ impl TemplateManager {
                                 .desired_width(200.0)
                                 .id(egui::Id::new("template_new_name")),
                         );
-                        if ui.button("Rename").clicked() {
+                        if ui.push_button("Rename").clicked() {
                             outcome = ManagerOutcome::Rename { kind, from: name.clone(), to: self.new_name.clone() };
                         }
                     });
-                    if ui.button("Delete").clicked() {
+                    if ui.push_button("Delete").clicked() {
                         outcome = ManagerOutcome::Delete(kind, name);
                     }
                 }
@@ -207,7 +208,7 @@ impl TemplateManager {
                 if let Some(e) = &self.error {
                     ui.label(RichText::new(e).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
-                if ui.button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.push_button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     outcome = ManagerOutcome::Closed;
                 }
             });

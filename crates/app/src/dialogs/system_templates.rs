@@ -4,6 +4,7 @@
 //! (greyed until a template is picked) and Cancel. Argos lists its own built-in templates in Origin's
 //! categories; the preview is the template drawn with sample data. Rules in `docs/spec/graphing.md` 24.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::template::Template;
 use argos_core::{ColumnData, ColumnId, Designation, Project, WindowId};
 use eframe::egui::{self, RichText};
@@ -121,7 +122,7 @@ impl SystemTemplatesDialog {
                 ui.label("Location: built into Argos");
                 ui.horizontal(|ui| {
                     let can = self.selected.is_some() && !self.columns.is_empty();
-                    let plot = ui.add_enabled(can, egui::Button::new("Plot"));
+                    let plot = ui.add_enabled(can, push(egui::Button::new("Plot")));
                     let plot = if self.columns.is_empty() {
                         plot.on_disabled_hover_text("Select columns first")
                     } else {
@@ -132,7 +133,7 @@ impl SystemTemplatesDialog {
                     {
                         outcome = SystemTemplatesOutcome::Plot(t);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = SystemTemplatesOutcome::Closed;
                     }
                 });

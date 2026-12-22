@@ -4,6 +4,7 @@
 //! window of Origin is measured (`docs/spec/fitting.md`, section 13).
 
 use super::fit::{Series, draw_xy};
+use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::{Request, RowRange, SimulateCurveSpec, SimulateX, Tool};
 use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
 use argos_fit::library::{self, FunctionInfo};
@@ -275,13 +276,13 @@ impl SimulateDialog {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(self.can_make(), egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(self.can_make(), push(egui::Button::new("OK"))).clicked() {
                         match self.run(doc) {
                             Ok(done) => outcome = done,
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });
@@ -353,7 +354,7 @@ impl SimulateDialog {
                 });
             },
         );
-        if ui.button("Initial values").on_hover_text("Put the starting values of the function back").clicked() {
+        if ui.push_button("Initial values").on_hover_text("Put the starting values of the function back").clicked() {
             self.reset_values();
         }
     }

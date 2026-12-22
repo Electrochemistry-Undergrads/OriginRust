@@ -6,6 +6,7 @@ use crate::actions::{
     Action, CellOp, CopyKind, DataEdit, DataTool, GraphOp, GraphTool, ImportPick, LabelRow, SheetOp, ViewOp,
 };
 use crate::autosave::{Autosave, Due};
+use crate::buttons::PushButton as _;
 use crate::dialogs::add_layer::LayerChoice;
 use crate::dialogs::analysis::{AnalysisDialog, AnalysisKind, AnalysisOutcome, FilterDialog, FilterOutcome};
 use crate::dialogs::autosave::{AutosaveDialog, AutosaveOutcome};
@@ -5979,8 +5980,8 @@ impl ArgosApp {
                     .collect();
                 ui.label(egui::RichText::new(format!("{} ...", preview.join(", "))).weak());
                 ui.horizontal(|ui| {
-                    accept = ui.button("Fill Suggested Rows").clicked();
-                    close = ui.button("No Thanks").clicked();
+                    accept = ui.push_button("Fill Suggested Rows").clicked();
+                    close = ui.push_button("No Thanks").clicked();
                 });
             });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -9005,13 +9006,13 @@ impl ArgosApp {
             ui.label(RichText::new(APP_NAME).size(30.0).strong());
             ui.label("Import instrument data, make figures, analyse.");
             ui.add_space(14.0);
-            if ui.button("Import data files...").clicked() {
+            if ui.push_button("Import data files...").clicked() {
                 actions.push(Action::Import(None));
             }
-            if ui.button("Open a project...").clicked() {
+            if ui.push_button("Open a project...").clicked() {
                 actions.push(Action::OpenProject);
             }
-            if ui.button("New workbook").clicked() {
+            if ui.push_button("New workbook").clicked() {
                 actions.push(Action::NewWorkbook);
             }
             ui.add_space(10.0);
@@ -9921,7 +9922,7 @@ impl ArgosApp {
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         let (id, name) = (d.window, d.long_name.clone());
                         let short = d.short_name.clone();
                         let comments = d.comments.clone();
@@ -9958,7 +9959,7 @@ impl ArgosApp {
                             }
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         done = true;
                     }
                 });
@@ -9978,10 +9979,10 @@ impl ArgosApp {
                     ui.add(egui::TextEdit::singleline(name).desired_width(160.0)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(name.clone());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -10023,11 +10024,11 @@ impl ArgosApp {
                     ui.add(egui::DragValue::new(count).range(1..=MAX_ADDED_COLUMNS)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(*count);
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -10058,7 +10059,7 @@ impl ArgosApp {
                         ui.end_row();
                     });
                     ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
+                        if ui.push_button("OK").clicked() {
                             let (book, sheet, name, long) =
                                 (d.book, d.sheet, d.name.clone(), d.long_name.trim().to_string());
                             let name = name.trim().to_string();
@@ -10098,7 +10099,7 @@ impl ArgosApp {
                             }
                             done = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             done = true;
                         }
                     });
@@ -10153,7 +10154,7 @@ impl ArgosApp {
                     ui.label(text);
                 });
                 ui.add_space(8.0);
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     close = true;
                 }
             });
@@ -10234,13 +10235,13 @@ impl ArgosApp {
                 ui.label("Save them first?");
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         answer = Some(0);
                     }
-                    if ui.button("Don't save").clicked() {
+                    if ui.push_button("Don't save").clicked() {
                         answer = Some(1);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         answer = Some(2);
                     }
                 });

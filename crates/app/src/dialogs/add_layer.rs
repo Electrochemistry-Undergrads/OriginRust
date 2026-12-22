@@ -1,4 +1,5 @@
 //! Graph > New Layer(Axes) > Open Dialog, with a captured graph and source layer.
+use crate::buttons::PushButton as _;
 use argos_core::graph::{Graph, ScaleLink};
 use argos_core::layers::{NewLayerKind, UserDefinedLayer};
 use argos_core::{Document, WindowId};
@@ -109,7 +110,7 @@ impl AddLayerDialog {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         self.formula_error = if self.user_defined { self.validate_formulas(doc, graph) } else { None };
                         if self.formula_error.is_some() {
                             return;
@@ -126,7 +127,7 @@ impl AddLayerDialog {
                             auto_offset: supports_auto_offset && self.auto_offset,
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });

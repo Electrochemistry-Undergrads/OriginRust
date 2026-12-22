@@ -2,6 +2,7 @@
 //! the first rows, and Fill Values (static texts) or Keep Formula (a column formula that follows its sources).
 //! Rules in `argos_core::flash_fill`.
 
+use crate::buttons::PushButton as _;
 use argos_core::ColumnId;
 use argos_core::flash_fill::FlashFill;
 use eframe::egui;
@@ -68,15 +69,15 @@ impl FlashFillDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Fill Values").clicked() {
+                    if ui.push_button("Fill Values").clicked() {
                         outcome = FlashOutcome::Fill { column: self.column, fill: Box::new(self.fill.clone()) };
                     }
                     if let Some(f) = &self.fill.formula
-                        && ui.button("Keep Formula").clicked()
+                        && ui.push_button("Keep Formula").clicked()
                     {
                         outcome = FlashOutcome::Formula { column: self.column, formula: f.clone() };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = FlashOutcome::Closed;
                     }
                 });

@@ -29,6 +29,7 @@
 mod actions;
 mod app;
 mod autosave;
+mod buttons;
 mod custom_colors;
 mod data_tools;
 mod dialogs;

@@ -8,6 +8,7 @@
 //! View also draws the text without smoothing. Full Screen shows only the page over the whole
 //! screen until Esc.
 
+use crate::buttons::PushButton as _;
 use crate::graph_zoom::MARGIN;
 use argos_core::graph::PageGrid;
 use argos_core::project::ViewMode;
@@ -315,7 +316,7 @@ impl FullScreen {
                     ui.add_space(6.0);
                     ui.checkbox(&mut self.never_remind, "Do not show this message in the future");
                     ui.add_space(6.0);
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                         self.reminder = false;
                     }
                 });

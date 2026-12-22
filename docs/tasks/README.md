@@ -371,6 +371,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T740](T740-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | working 2026-12-22: run on X11 and Wayland in virtual sessions, Copy Page and file windows fixed; left: a person using it on a real GNOME or KDE desktop |
 | [T741](T741-ivium-import.md) | Import Ivium potentiostat `.idf` and `.ids` files | S | done 2026-12-22 (import-ivium.md) |
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
+| [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

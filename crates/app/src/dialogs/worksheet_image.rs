@@ -3,6 +3,7 @@
 //! name, and a name already taken is renamed (`pic1.png`, `pic2.png`, ...), replaced or skipped.
 
 use super::export::ExportOutcome;
+use crate::buttons::PushButton as _;
 use crate::grid::BookUi;
 use argos_core::sheet_print::SheetImageSelection;
 use argos_core::{Document, WindowId, Workbook, Worksheet};
@@ -132,7 +133,7 @@ impl WorksheetImageDialog {
                     });
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("Save as...").clicked()
+                    if ui.push_button("Save as...").clicked()
                         && let Some(path) = self.save_path(book, sheet)
                     {
                         let written = if self.all_sheets {
@@ -147,7 +148,7 @@ impl WorksheetImageDialog {
                             Err(error) => ExportOutcome::Failed(error),
                         };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = ExportOutcome::Closed;
                     }
                 });

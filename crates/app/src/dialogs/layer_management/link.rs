@@ -54,7 +54,7 @@ impl LayerManagementDialog {
             false,
             egui::Checkbox::new(&mut false, "When dragged to reposition, also reposition parent layer"),
         );
-        if ui.button("Apply").clicked() {
+        if ui.push_button("Apply").clicked() {
             let mut candidate = self.work.clone();
             let change = candidate
                 .link_layers(&selection, self.link_to, self.link_x.clone(), self.link_y.clone())

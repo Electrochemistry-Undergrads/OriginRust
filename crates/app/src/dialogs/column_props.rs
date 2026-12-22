@@ -5,6 +5,7 @@
 
 use super::frame::{DialogButton, button_row};
 use super::graph_props::group_box;
+use crate::buttons::{PushButton as _, push};
 use argos_core::column::{DEFAULT_WIDTH, Storage};
 use argos_core::format::{NameStyle, NumberFormat};
 use argos_core::{Column, ColumnId, Designation, Document, Project, Worksheet};
@@ -156,10 +157,10 @@ impl ColumnPropsDialog {
             .resizable(false)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(prev.is_some(), egui::Button::new("<< Prev")).clicked() {
+                    if ui.add_enabled(prev.is_some(), push(egui::Button::new("<< Prev"))).clicked() {
                         step = Some(Step::Prev);
                     }
-                    if ui.add_enabled(next.is_some(), egui::Button::new("Next >>")).clicked() {
+                    if ui.add_enabled(next.is_some(), push(egui::Button::new("Next >>"))).clicked() {
                         step = Some(Step::Next);
                     }
                 });
@@ -202,11 +203,11 @@ impl ColumnPropsDialog {
                         if let Some((id, s)) = &source {
                             ui.horizontal(|ui| {
                                 ui.label(format!("Mirror of {s}"));
-                                if ui.button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
+                                if ui.push_button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
                                     self.go_to = Some(*id);
                                 }
                                 stop_mirroring = ui
-                                    .button("Stop Mirroring")
+                                    .push_button("Stop Mirroring")
                                     .on_hover_text(
                                         "Keep the values as plain data; the column no longer follows its source",
                                     )
@@ -218,7 +219,7 @@ impl ColumnPropsDialog {
                             for (id, m) in &mirrors {
                                 ui.horizontal(|ui| {
                                     ui.label(m);
-                                    if ui.button("Go To").on_hover_text(format!("Show {m}")).clicked() {
+                                    if ui.push_button("Go To").on_hover_text(format!("Show {m}")).clicked() {
                                         self.go_to = Some(*id);
                                     }
                                 });

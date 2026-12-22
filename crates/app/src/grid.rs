@@ -6,6 +6,7 @@
 //! cells or everything.
 
 use crate::actions::{Action, CellOp, LabelRow, SheetOp};
+use crate::buttons::PushButton as _;
 use crate::menus::{self, MenuContext, WindowKind};
 use argos_core::cellformat::{HAlign, ResolvedStyle};
 use argos_core::sheet_print::PageBreaks;
@@ -1015,7 +1016,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         ui.scope_builder(UiBuilder::new().max_rect(tab_strip), |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
-                if ui.small_button(format!("{title}...")).clicked() {
+                if ui.small_push_button(format!("{title}...")).clicked() {
                     actions.push(Action::ComparisonPlot { book: book_id, sheet: Some(sheet_index) });
                 }
             });

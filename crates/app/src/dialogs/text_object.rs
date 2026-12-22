@@ -3,6 +3,7 @@
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
 
+use crate::buttons::PushButton as _;
 use argos_core::graph::{Font, TextLabel};
 use argos_core::{Document, WindowId};
 use argos_plot::scene::ObjectKind;
@@ -231,7 +232,7 @@ impl TextDialog {
                 }
                 ui.horizontal(|ui| {
                     for format in Format::ALL {
-                        let button = ui.button(format.icon()).on_hover_text(format.tip());
+                        let button = ui.push_button(format.icon()).on_hover_text(format.tip());
                         button.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
                         });
@@ -369,17 +370,17 @@ impl TextDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.is_empty() && self.is_new_label() {
                             close = true; // an empty new label cancels
                         } else if self.apply(doc) {
                             close = true;
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
+                    if ui.push_button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
                         self.apply(doc);
                     }
                 });

@@ -7,6 +7,7 @@
 //! **Dragging** (T644): a row of column chips can be dragged onto the X, Y, Color, Size, Group and Panel drop zones;
 //! a drop follows the same rule as the boxes ([`GraphMakerDialog::drop_into`]).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::graph_maker::{GraphMakerSpec, KINDS};
 use argos_core::{ColumnId, Designation, Document, Project, WindowId};
 use eframe::egui;
@@ -332,10 +333,10 @@ impl GraphMakerDialog {
             ui.separator();
             self.show_preview(ui, doc);
             ui.horizontal(|ui| {
-                if ui.add_enabled(!self.ys.is_empty(), egui::Button::new("Create Graph")).clicked() {
+                if ui.add_enabled(!self.ys.is_empty(), push(egui::Button::new("Create Graph"))).clicked() {
                     outcome = GraphMakerOutcome::Create(self.spec());
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = GraphMakerOutcome::Closed;
                 }
             });

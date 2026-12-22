@@ -7,6 +7,7 @@
 //! the table to the `[Cluster]RegionStats` sheet.
 
 use crate::actions::{Action, DataEdit};
+use crate::buttons::{PushButton as _, push};
 use crate::gadget::{GadgetOp, Integrator};
 use argos_core::{ColumnData, ColumnId, DataCell, Designation, Project, WindowId};
 use eframe::egui;
@@ -234,36 +235,36 @@ pub fn window(ctx: &egui::Context, graph: WindowId, g: &mut Integrator, project:
         .show(ctx, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("Edit", |ui| {
-                    ui.add_enabled(false, egui::Button::new("Undo"));
-                    copy |= ui.button("Copy Data").clicked();
-                    ui.add_enabled(false, egui::Button::new("Clear Data"));
-                    ui.add_enabled(false, egui::Button::new("Delete Worksheet Rows"));
-                    if ui.button("Mask Data Points").clicked() {
+                    ui.add_enabled(false, push(egui::Button::new("Undo")));
+                    copy |= ui.push_button("Copy Data").clicked();
+                    ui.add_enabled(false, push(egui::Button::new("Clear Data")));
+                    ui.add_enabled(false, push(egui::Button::new("Delete Worksheet Rows")));
+                    if ui.push_button("Mask Data Points").clicked() {
                         mask = Some(true);
                     }
-                    if ui.button("Unmask Data Points").clicked() {
+                    if ui.push_button("Unmask Data Points").clicked() {
                         mask = Some(false);
                     }
-                    ui.add_enabled(false, egui::Button::new("Create Categories"));
+                    ui.add_enabled(false, push(egui::Button::new("Create Categories")));
                 });
                 ui.menu_button("Data", |ui| {
-                    ui.add_enabled(false, egui::Button::new("Show Locked Analysis Plot(s)"));
+                    ui.add_enabled(false, push(egui::Button::new("Show Locked Analysis Plot(s)")));
                     ui.separator();
                     ui.radio_value(&mut outer, false, "Inner Points");
                     ui.radio_value(&mut outer, true, "Outer Points");
                 });
                 ui.menu_button("Settings", |ui| {
-                    reset |= ui.button("Reset ROI Position").clicked();
-                    ui.add_enabled(false, egui::Button::new("Preferences..."));
+                    reset |= ui.push_button("Reset ROI Position").clicked();
+                    ui.add_enabled(false, push(egui::Button::new("Preferences...")));
                 });
             });
             ui.horizontal(|ui| {
-                output |= ui.button("Output Statistics Report").clicked();
-                copy |= ui.button("Copy Data").clicked();
-                if ui.button("Mask Data Points").clicked() {
+                output |= ui.push_button("Output Statistics Report").clicked();
+                copy |= ui.push_button("Copy Data").clicked();
+                if ui.push_button("Mask Data Points").clicked() {
                     mask = Some(true);
                 }
-                if ui.button("Unmask Data Points").clicked() {
+                if ui.push_button("Unmask Data Points").clicked() {
                     mask = Some(false);
                 }
             });

@@ -1,5 +1,6 @@
 //! Go To's Column Browser. Choosing a range changes the parent field, not the worksheet.
 
+use crate::buttons::{PushButton as _, push};
 use crate::panels::explorer::home;
 use argos_core::format::NumberFormat;
 use argos_core::{Column, ColumnId, Project, WindowId, Workbook, Worksheet};
@@ -296,7 +297,7 @@ impl ColumnBrowser {
                     self.cursor = None;
                     self.table_focus = None;
                 }
-                if ui.add_enabled(!self.selected.is_empty(), egui::Button::new("Exclude")).clicked() {
+                if ui.add_enabled(!self.selected.is_empty(), push(egui::Button::new("Exclude"))).clicked() {
                     focus_after_exclude = self.exclude(project);
                 }
             });
@@ -416,31 +417,31 @@ impl ColumnBrowser {
                             && pair[0].choice.sheet == pair[1].choice.sheet
                             && pair[0].index + 1 == pair[1].index
                     });
-                if ui.add_enabled(block, egui::Button::new("Add as One Block")).clicked() {
+                if ui.add_enabled(block, push(egui::Button::new("Add as One Block"))).clicked() {
                     self.added
                         .push(AddedRange { columns: selected.iter().map(|entry| entry.choice).collect(), rows: None });
                 }
-                let add_response = ui.add_enabled(!selected.is_empty(), egui::Button::new("Add"));
+                let add_response = ui.add_enabled(!selected.is_empty(), push(egui::Button::new("Add")));
                 if add_response.clicked() {
                     self.added
                         .extend(selected.iter().map(|entry| AddedRange { columns: vec![entry.choice], rows: None }));
                 }
-                if ui.add_enabled(self.selected_range.is_some(), egui::Button::new("Remove")).clicked()
+                if ui.add_enabled(self.selected_range.is_some(), push(egui::Button::new("Remove"))).clicked()
                     && let Some(index) = self.selected_range.take().filter(|index| *index < self.added.len())
                 {
                     self.added.remove(index);
                 }
                 let selection = self.selection(project);
-                if ui.add_enabled(selection.is_some(), egui::Button::new("OK")).clicked()
+                if ui.add_enabled(selection.is_some(), push(egui::Button::new("OK"))).clicked()
                     && let Some((reference, ordinal)) = selection
                 {
                     outcome = BrowserOutcome::Selected { reference, ordinal };
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = BrowserOutcome::Closed;
                 }
                 if ui
-                    .button(if self.expanded { "▴" } else { "▾" })
+                    .push_button(if self.expanded { "▴" } else { "▾" })
                     .on_hover_text("Show or hide selected ranges")
                     .clicked()
                 {
@@ -468,7 +469,7 @@ impl ColumnBrowser {
                                         range.columns.first().and_then(|choice| choice.resolve(project)).map(|entry| {
                                             entry.sheet.columns.iter().map(Column::len).max().unwrap_or(0)
                                         });
-                                    let edit = ui.add_enabled(maximum.is_some(), egui::Button::new("…"));
+                                    let edit = ui.add_enabled(maximum.is_some(), push(egui::Button::new("…")));
                                     let _ = ctx.accesskit_node_builder(edit.id, |node| {
                                         node.set_label(format!("Edit rows for {reference}"))
                                     });

@@ -3,6 +3,7 @@
 //! the user's fitting-function folder; Analysis > Fitting's "Load .FDF" category reads it. Built from
 //! Origin's documented behaviour, not measured; rules in `docs/spec/fitting.md`, "Fitting Function Builder".
 
+use crate::buttons::PushButton as _;
 use eframe::egui;
 
 pub enum BuilderOutcome {
@@ -134,7 +135,7 @@ impl FitBuilder {
             .show(ctx, |ui| {
                 self.fields(ui);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         match self.build() {
                             Ok(text) => {
                                 self.problem = None;
@@ -143,7 +144,7 @@ impl FitBuilder {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = BuilderOutcome::Closed;
                     }
                 });

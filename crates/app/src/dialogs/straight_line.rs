@@ -5,6 +5,7 @@
 //! a new line are the other axis' range at that moment, as Origin fixes them.
 
 use super::graph_props::color_button;
+use crate::buttons::PushButton as _;
 use argos_core::graph::Dash;
 use argos_core::straight_line::{StraightLine, StraightLineLabel};
 use argos_core::{Color, Document, WindowId};
@@ -183,10 +184,10 @@ impl StraightLineDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() && self.apply(doc) {
+                    if ui.push_button("OK").clicked() && self.apply(doc) {
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });

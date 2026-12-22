@@ -3,6 +3,7 @@
 //! inches, with OK and Cancel. Print Preview draws the paper, the margins and the graph page where
 //! `PageSetup::place` puts it, the function the printer path uses too.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::page_setup::{Margins, Orientation, PageSetup, Paper, Rect as PtRect};
 use argos_core::{Document, WindowId};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
@@ -67,10 +68,10 @@ impl PageSetupDialog {
                 });
             });
             ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     outcome = PageSetupOutcome::Apply(self.setup);
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = PageSetupOutcome::Closed;
                 }
             });
@@ -204,24 +205,24 @@ impl PrintPreview {
             ctx,
             |ui| {
                 ui.horizontal(|ui| {
-                    if ui.button("Print...").clicked() {
+                    if ui.push_button("Print...").clicked() {
                         outcome = PreviewOutcome::Print;
                     }
-                    if ui.button("Page Setup...").clicked() {
+                    if ui.push_button("Page Setup...").clicked() {
                         outcome = PreviewOutcome::Setup;
                     }
                     if is_sheet {
                         ui.separator();
-                        if ui.add_enabled(self.page > 0, egui::Button::new("< Prev")).clicked() {
+                        if ui.add_enabled(self.page > 0, push(egui::Button::new("< Prev"))).clicked() {
                             turn = -1;
                         }
                         ui.label(format!("Page {} of {pages}", self.page + 1));
-                        if ui.add_enabled(self.page + 1 < pages, egui::Button::new("Next >")).clicked() {
+                        if ui.add_enabled(self.page + 1 < pages, push(egui::Button::new("Next >"))).clicked() {
                             turn = 1;
                         }
                         ui.separator();
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = PreviewOutcome::Closed;
                     }
                 });

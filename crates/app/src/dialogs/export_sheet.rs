@@ -2,6 +2,7 @@
 //! labels, full precision and the text of a missing value, after Origin's Export ASCII (`expASC`).
 
 use super::export::ExportOutcome;
+use crate::buttons::PushButton as _;
 use argos_core::{Document, WindowId};
 use argos_io::export::{AsciiExportOptions, Separator, write_selection};
 use eframe::egui;
@@ -149,7 +150,7 @@ impl SheetExportDialog {
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save as...").clicked() {
+                    if ui.push_button("Save as...").clicked() {
                         let ext = self.file_type.extension();
                         let stem = if book.long_name.is_empty() { &book.name } else { &book.long_name };
                         let mut chooser = crate::file_dialog::FileDialog::new()
@@ -174,7 +175,7 @@ impl SheetExportDialog {
                             };
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = ExportOutcome::Closed;
                     }
                 });

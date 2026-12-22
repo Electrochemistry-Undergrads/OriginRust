@@ -15,6 +15,7 @@
 //! list, a right click the layer menu.
 
 use crate::actions::{Action, DataTool, GraphOp, GraphTool};
+use crate::buttons::{PushButton as _, push};
 use crate::dialogs::graph_props::PropsTab;
 use crate::gadget::Integrator;
 use crate::graph_scale::{self, ScaleState};
@@ -143,7 +144,7 @@ fn lock_menu(
     actions: &mut Vec<Action>,
 ) {
     let Some(link) = project.analysis_links.get(lock.link) else { return };
-    if ui.button("Recalculate").clicked() {
+    if ui.push_button("Recalculate").clicked() {
         actions.push(Action::Recalculate(link.outputs.clone()));
         ui.close();
     }
@@ -151,7 +152,7 @@ fn lock_menu(
         let (book, sheet, _) = project.locate(*id)?;
         Some((book.id, book.sheets.iter().position(|s| std::ptr::eq(s, sheet))?))
     });
-    if ui.add_enabled(place.is_some(), egui::Button::new("Go to Results")).clicked()
+    if ui.add_enabled(place.is_some(), push(egui::Button::new("Go to Results"))).clicked()
         && let Some((book, sheet)) = place
     {
         actions.push(Action::Focus(book));
@@ -750,10 +751,10 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     if let Some(b) = &graph.browser {
         ui.horizontal(|ui| {
             let n = b.items.len();
-            if ui.add_enabled(b.current > 0, egui::Button::new("Previous")).clicked() {
+            if ui.add_enabled(b.current > 0, push(egui::Button::new("Previous"))).clicked() {
                 actions.push(Action::BrowseGraph { graph: graph_id, to: b.current - 1 });
             }
-            if ui.add_enabled(b.current + 1 < n, egui::Button::new("Next")).clicked() {
+            if ui.add_enabled(b.current + 1 < n, push(egui::Button::new("Next"))).clicked() {
                 actions.push(Action::BrowseGraph { graph: graph_id, to: b.current + 1 });
             }
             ui.label(b.caption(doc.project()));
@@ -764,17 +765,17 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let now = ui.input(|i| i.time);
         let last = e.current + 1 >= e.intervals;
         ui.horizontal(|ui| {
-            if ui.add_enabled(e.current > 0, egui::Button::new("Previous")).clicked() {
+            if ui.add_enabled(e.current > 0, push(egui::Button::new("Previous"))).clicked() {
                 actions.push(Action::ExploreInterval { graph: graph_id, to: e.current - 1 });
             }
-            if ui.add_enabled(!last, egui::Button::new("Next")).clicked() {
+            if ui.add_enabled(!last, push(egui::Button::new("Next"))).clicked() {
                 actions.push(Action::ExploreInterval { graph: graph_id, to: e.current + 1 });
             }
             if state.explorer_play.is_some() {
-                if ui.button("Pause").clicked() {
+                if ui.push_button("Pause").clicked() {
                     state.explorer_play = None;
                 }
-            } else if ui.button("Play").clicked() {
+            } else if ui.push_button("Play").clicked() {
                 // Play from the last interval starts again at the first.
                 if last {
                     actions.push(Action::ExploreInterval { graph: graph_id, to: 0 });

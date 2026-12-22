@@ -2,6 +2,7 @@
 //! the same column of every sheet (`Project::set_graph_browser`); the bar above the graph then steps it.
 //! Remove Browser leaves the plot on the dataset it shows. Rules in `argos_core::browser`.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::browser::BrowseBy;
 use argos_core::{Project, WindowId};
 use eframe::egui;
@@ -80,7 +81,7 @@ impl BrowserGraphDialog {
                 ui.add_enabled(several, egui::Checkbox::new(&mut self.all, "Browse all plots of the layer"));
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = BrowserOutcome::Apply {
                             graph: self.graph,
                             layer: self.layer,
@@ -89,10 +90,10 @@ impl BrowserGraphDialog {
                             all: self.all && self.by != BrowseBy::Columns,
                         };
                     }
-                    if ui.add_enabled(self.has_browser, egui::Button::new("Remove Browser")).clicked() {
+                    if ui.add_enabled(self.has_browser, push(egui::Button::new("Remove Browser"))).clicked() {
                         outcome = BrowserOutcome::Remove { graph: self.graph };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = BrowserOutcome::Closed;
                     }
                 });

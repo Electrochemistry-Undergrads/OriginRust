@@ -177,7 +177,7 @@ impl ResizeCells {
                 let current = set.unwrap_or_else(|| {
                     self.drawn_widths.get(position).map_or(DEFAULT_WIDTH, |px| (px / char_width).round() as u16)
                 });
-                measured.max(current).min(max_width)
+                measured.max(current).max(min_width).min(max_width)
             } else if width == 0.0 {
                 measured.max(min_width)
             } else {
@@ -185,7 +185,7 @@ impl ResizeCells {
             };
             for (row, text) in wrapped {
                 let style = formats.resolve(sheet, column.id, row);
-                let needed = wrapped_height(ctx, &text, &style, grid::wrap_width(width, scale));
+                let needed = grid::wrapped_height(ctx, &text, &style, grid::wrap_width(width, scale));
                 let height = &mut heights[row - rows.start];
                 *height = height.max(needed + 2.0);
             }
@@ -209,15 +209,6 @@ impl ResizeCells {
         sizes.replace(rows, runs);
         Some(ResizePlan { widths, rows: sizes })
     }
-}
-
-/// The height of a wrapped cell's text in a column that gives it `width` pixels.
-fn wrapped_height(ctx: &egui::Context, text: &str, style: &ResolvedStyle<'_>, width: f32) -> f32 {
-    let (job, line, _) = grid::wrapped_cell_layout(ctx, text, Color32::BLACK, style, width, None);
-    if style.rich_text {
-        return ctx.fonts_mut(|fonts| fonts.layout_job(job).size().y);
-    }
-    job.text.split('\n').count() as f32 * line
 }
 
 #[derive(Default)]

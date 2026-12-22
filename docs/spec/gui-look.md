@@ -1420,19 +1420,24 @@ cell's height to see the effect
 - **Unset means off.** Origin's new sheets have Wrap Text on (measured 2016, above); Argos's cells are one
   line until the user turns it on, so existing projects and the usual look do not change and the tick
   shows only what the user set.
-- **Lines.** They break at blanks, and between the characters of Chinese, Japanese and Korean text. A word
-  wider than the cell ends in "…", Argos's mark for text cut in a one-line cell. The cell shows whole lines only, from the first one, centred
-  in height, so a row of the usual height shows the first line. Lines keep 4 px from both sides and follow
-  the cell's alignment. While a cell is edited its text is one line.
+- **Lines.** They break at blanks, and in Chinese, Japanese and Korean text between characters, but not
+  before closing or after opening punctuation and not inside full-width numbers and Latin words. The cell
+  shows whole lines only, from the first one, centred in height, so a row of the usual height shows one
+  line. Lines keep 4 px from both sides and follow the cell's alignment. While a cell is edited its text is
+  one line.
+- **What does not show is marked.** The last line ends in "…" when more text follows, and so does a word
+  wider than the cell, as text cut in a one-line cell does: "-5 to 5" never reads as "-5".
 - **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
   Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
-  A column with wrapped text keeps at least its present width (Max Width still limits it): it grows only
-  for its other cells and its headings.
+  A column with wrapped text keeps at least its present width: it grows only for its other cells, its
+  headings and Min Width, and Max Width still limits it.
 - **Numbers never wrap.** A number, date or time is drawn as without the switch; part of a number on a line
   of its own would read as another number.
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
-  Float itself set its switch but its text was still cut at its own cell until this task; it now runs on,
-  up to the edge of the window, and from a frozen column only over frozen columns once the sheet is scrolled.
+  Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
+  in "…" where the room is used up: at a cell that is not empty, has a fill, is in the selected block or is
+  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A cell
+  that is selected in a block, or has both a fill and a text colour, does not float.
 - **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
   the three.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.

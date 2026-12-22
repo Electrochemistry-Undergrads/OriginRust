@@ -1,4 +1,5 @@
 //! Synthetic data of `independent_offsets.rs` (T746).
+#![allow(clippy::approx_constant)] // measured-looking values that happen to lie near pi
 
 /// Failure and censoring times; the covariate of case `i` is `i % 10`, cases with `i % 7 == 3` are censored.
 pub const LIFE_T: [f64; 30] = [

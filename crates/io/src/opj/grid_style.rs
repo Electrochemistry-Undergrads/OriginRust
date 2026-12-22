@@ -73,7 +73,7 @@ fn show_rows(sheet: &mut Worksheet, rows: &[u16]) {
 fn plain_rows(b: &[u8]) -> Option<Vec<u16>> {
     let count = Some(usize::from(u16_at(b, PLAIN_ROWS_AT))).filter(|n| *n <= MOST_ROWS)?;
     let list = b.get(PLAIN_ROWS_AT + 2..PLAIN_ROWS_AT + 2 + 2 * count)?;
-    Some(list.chunks_exact(2).map(|c| u16_at(c, 0)).collect())
+    Some(list.as_chunks::<2>().0.iter().map(|c| u16_at(c, 0)).collect())
 }
 
 /// Whether the settings of an `.opj` file have looks of cell ranges behind the last open range. Their form has not been

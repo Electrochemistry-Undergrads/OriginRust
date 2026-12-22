@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::graph::LegendPosition;
+use argos_core::graph::LegendPosition;
 
-fn choose_position(h: &mut Harness<'static, SheafApp>, from: &str, to: &str) {
+fn choose_position(h: &mut Harness<'static, ArgosApp>, from: &str, to: &str) {
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(from)).click();
     settle(h);
     click(h, to);
@@ -30,7 +30,7 @@ fn automatic_legend_position_can_be_restored_cancelled_undone_and_saved() {
     choose_position(&mut h, "Top right", "Automatic");
     click(&mut h, "OK");
     assert_eq!(graph(&h).layers[0].legend.position, LegendPosition::Automatic);
-    let file = save_dir("legendauto").join("legend.sheaf");
+    let file = save_dir("legendauto").join("legend.argos");
     h.state_mut().save_to(file.clone());
     assert!(!h.state().doc.dirty);
     let reopened = start(vec![file]);

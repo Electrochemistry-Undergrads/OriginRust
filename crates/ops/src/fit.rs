@@ -7,13 +7,13 @@
 use crate::analyze::row_range;
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Context, Result, anyhow, bail};
-use serde::{Deserialize, Serialize};
-use sheaf_core::analysis::RowRange;
-use sheaf_core::fitting::{
+use argos_core::analysis::RowRange;
+use argos_core::fitting::{
     BandChoice, CompareOutcome, FitModel, FitOutcome, FitRequest, FitWeighting, MultiRegOutcome, MultiRegRequest,
     ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
 };
-use sheaf_core::{ColumnId, Project, WindowId};
+use argos_core::{ColumnId, Project, WindowId};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// How points are weighted.
@@ -268,7 +268,7 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
         }
         (None, Some(path)) => {
             let text =
-                sheaf_io::read_text_file(path).with_context(|| format!("could not read '{}'", path.display()))?;
+                argos_io::read_text_file(path).with_context(|| format!("could not read '{}'", path.display()))?;
             FitModel::Fdf(text)
         }
         (None, None) => model_from(&a.model)?,
@@ -295,7 +295,7 @@ pub enum FitRun {
     Regression(MultiRegOutcome),
     Comparison(CompareOutcome),
     Ranking(RankOutcome),
-    BestSubsets(sheaf_core::fitting::BestSubsetOutcome),
+    BestSubsets(argos_core::fitting::BestSubsetOutcome),
 }
 
 /// The result of [`run`].
@@ -379,7 +379,7 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
     }
     if !a.regress.is_empty() && a.best_subsets {
         let x = named_columns(project, book, sheet, &a.regress)?;
-        let request = sheaf_core::fitting::BestSubsetRequest { y: columns[0], x, rows: prepared.rows };
+        let request = argos_core::fitting::BestSubsetRequest { y: columns[0], x, rows: prepared.rows };
         return Ok(FitResult { book, run: FitRun::BestSubsets(project.best_subsets(&request)?) });
     }
     if !a.regress.is_empty() {

@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-21 (Claude Windows "claude:gmail", analysis-tools 11.6a). The parity row "Peak Analyzer
 wizard" (P0) said the baseline anchors could not be picked on a graph. The Baseline Mode page's User Defined anchor
-finding now has "Pick on the graph (Sheaf's own)": Pick on Graph turns on the Data Reader of a graph of the input,
+finding now has "Pick on the graph (Argos's own)": Pick on Graph turns on the Data Reader of a graph of the input,
 double-click or Enter adds the reader's point as an anchor, Remove Last / Clear / Stop Picking edit the list, and the
 anchors are the baseline's anchor points (`ChainBaseline::Anchors`) for every goal.
 **Size:** S. **Spec:** analysis-tools 11.6a.

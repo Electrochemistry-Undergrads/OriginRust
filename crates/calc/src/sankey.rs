@@ -1,4 +1,4 @@
-//! Sankey diagram layout (T379, Origin 2020's Sankey plot; Sheaf's own rules, not measured): rows of
+//! Sankey diagram layout (T379, Origin 2020's Sankey plot; Argos's own rules, not measured): rows of
 //! (source, target, value) become nodes in stages and links whose widths are proportional to their values.
 //!
 //! - Nodes are the distinct names of both columns, in order of first appearance; links with the same source

@@ -1,7 +1,7 @@
 //! Graph > Add Function Graph... (T119, graphing spec "Add Function Graph").
 
 use super::*;
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 
 #[test]
 fn the_function_curve_goes_into_the_active_layer() {
@@ -11,7 +11,7 @@ fn the_function_curve_goes_into_the_active_layer() {
     let ctx = h.ctx.clone();
     let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
     h.state_mut().apply(
-        Action::PlotColumns { book, columns: vec![cols[1]], template: sheaf_core::template::Template::Line },
+        Action::PlotColumns { book, columns: vec![cols[1]], template: argos_core::template::Template::Line },
         &ctx,
     );
     settle(&mut h);
@@ -20,7 +20,7 @@ fn the_function_curve_goes_into_the_active_layer() {
     settle(&mut h);
     assert!(h.query_by_label("y(x) =").is_some());
     // Origin's Auto From/To (T322): the window starts over the range the layer's X axis shows.
-    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap()[0].clone();
+    let geom = argos_plot::layout_geometry(project(&h), graph).unwrap()[0].clone();
     let (from, to) = (geom.x.min, geom.x.max);
     {
         let d = h.state_mut().function_graph.as_mut().unwrap();
@@ -69,15 +69,15 @@ fn graph_slicer_shows_the_ticked_values_in_one_undo_step() {
     // T406: Graph > Graph Slicer... on a line of Y whose sheet has a group column.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut graph = sheaf_core::WindowId(0);
+    let mut graph = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
         let groups = ["a", "b", "a", "c"].iter().map(|s| s.to_string()).collect();
-        p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::text(groups)).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(groups)).unwrap();
         let y = p
-            .add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
+            .add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
             .unwrap();
-        graph = p.plot_columns(sheaf_core::template::Template::Line, &[y]).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[y]).unwrap();
     });
     settle(&mut h);
     h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
@@ -117,16 +117,16 @@ fn graph_slicer_takes_a_second_slicer_column() {
     // T487: group a/b and site x/y; Add Slicer Column, untick site x: group a at site y shows
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut graph = sheaf_core::WindowId(0);
+    let mut graph = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
-        let text = |v: &[&str]| sheaf_core::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
-        p.add_column(b, 0, sheaf_core::Designation::Y, text(&["a", "a", "b", "a"])).unwrap();
-        p.add_column(b, 0, sheaf_core::Designation::Y, text(&["x", "y", "y", "y"])).unwrap();
+        let text = |v: &[&str]| argos_core::ColumnData::text(v.iter().map(|s| s.to_string()).collect());
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["a", "a", "b", "a"])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, text(&["x", "y", "y", "y"])).unwrap();
         let y = p
-            .add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
+            .add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
             .unwrap();
-        graph = p.plot_columns(sheaf_core::template::Template::Line, &[y]).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[y]).unwrap();
     });
     settle(&mut h);
     h.state_mut().apply(Action::GraphSlicer { graph }, &ctx);
@@ -162,15 +162,15 @@ fn browser_graph_steps_through_the_columns_from_the_bar() {
     // T410: Graph > Browser Graph... on a line of the middle of three Y columns, then Next and Previous.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut graph = sheaf_core::WindowId(0);
+    let mut graph = argos_core::WindowId(0);
     let mut ys = Vec::new();
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
         for k in 0..3 {
             let v = vec![k as f64, k as f64 + 1.0];
-            ys.push(p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap());
+            ys.push(p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap());
         }
-        graph = p.plot_columns(sheaf_core::template::Template::Line, &[ys[1]]).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[ys[1]]).unwrap();
     });
     settle(&mut h);
     h.state_mut().apply(Action::BrowserGraph { graph, layer: 0 }, &ctx);
@@ -199,15 +199,15 @@ fn browser_graph_steps_through_the_columns_from_the_bar() {
 fn time_series_explorer_steps_and_plays_from_the_bar() {
     // T416: a Time Series Explorer of 50 points; Next, Previous, then Play and Pause.
     let mut h = start(Vec::new());
-    let mut graph = sheaf_core::WindowId(0);
+    let mut graph = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
         let v = (0..50).map(|i| f64::from(i).sin()).collect();
-        let y = p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap();
-        graph = p.plot_columns(sheaf_core::template::Template::TimeSeriesExplorer, &[y]).unwrap();
+        let y = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::TimeSeriesExplorer, &[y]).unwrap();
     });
     settle(&mut h);
-    let current = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
+    let current = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().explorer.unwrap().current;
     h.get_by_label("Next").click();
     settle(&mut h);
     h.get_by_label("Next").click();
@@ -237,13 +237,13 @@ fn time_series_explorer_steps_and_plays_from_the_bar() {
 #[test]
 fn sticky_notes_pin_to_a_sheet_take_text_and_collapse() {
     // T421: Window > Sticky Note on Sheet, typing, a colour, Collapse and Delete Note.
-    use sheaf_core::sticky::{NoteColor, NoteTarget};
+    use argos_core::sticky::{NoteColor, NoteTarget};
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut book = sheaf_core::WindowId(0);
+    let mut book = argos_core::WindowId(0);
     h.state_mut().doc.apply("data", |p| {
         book = p.add_workbook("");
-        p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
+        p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])).unwrap();
     });
     settle(&mut h);
     h.state_mut().apply(Action::AddStickyNote { window: book, sheet: true }, &ctx);
@@ -282,21 +282,21 @@ fn flash_fill_fills_values_or_keeps_the_formula() {
     // T430: Column > Flash Fill... from one typed example.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let (mut out, mut out2) = (sheaf_core::ColumnId(0), sheaf_core::ColumnId(0));
+    let (mut out, mut out2) = (argos_core::ColumnId(0), argos_core::ColumnId(0));
     h.state_mut().doc.apply("data", |p| {
         // Two books of names, each with one example beside them.
         for k in 0..2 {
             let b = p.add_workbook("");
             let names = ["John Smith", "Grace Hopper", "Alan Turing"].iter().map(|s| s.to_string()).collect();
-            p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::text(names)).unwrap();
-            let ex = sheaf_core::ColumnData::text(vec!["Smith, J.".into()]);
-            let c = p.add_column(b, 0, sheaf_core::Designation::Y, ex).unwrap();
+            p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::text(names)).unwrap();
+            let ex = argos_core::ColumnData::text(vec!["Smith, J.".into()]);
+            let c = p.add_column(b, 0, argos_core::Designation::Y, ex).unwrap();
             if k == 0 { out = c } else { out2 = c }
         }
     });
     settle(&mut h);
-    let cell = |h: &Harness<'static, SheafApp>, c, r| {
-        sheaf_core::indexed::level_text(project(h).column(c).unwrap(), r).unwrap_or_default()
+    let cell = |h: &Harness<'static, ArgosApp>, c, r| {
+        argos_core::indexed::level_text(project(h).column(c).unwrap(), r).unwrap_or_default()
     };
     h.state_mut().apply(Action::FlashFill(out), &ctx);
     settle(&mut h);
@@ -320,13 +320,13 @@ fn flash_fill_finds_arithmetic_from_a_number_example() {
     // T521: 2 and 3 typed as 5 is their sum; Keep Formula writes it as a number formula.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut out = sheaf_core::ColumnId(0);
+    let mut out = argos_core::ColumnId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
-        let num = |v: Vec<f64>| sheaf_core::ColumnData::numeric(v);
-        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![2.0, 10.0, 1.5])).unwrap();
-        p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![3.0, 4.0, 0.25])).unwrap();
-        out = p.add_column(b, 0, sheaf_core::Designation::Y, num(vec![5.0])).unwrap();
+        let num = |v: Vec<f64>| argos_core::ColumnData::numeric(v);
+        p.add_column(b, 0, argos_core::Designation::Y, num(vec![2.0, 10.0, 1.5])).unwrap();
+        p.add_column(b, 0, argos_core::Designation::Y, num(vec![3.0, 4.0, 0.25])).unwrap();
+        out = p.add_column(b, 0, argos_core::Designation::Y, num(vec![5.0])).unwrap();
     });
     settle(&mut h);
     h.state_mut().apply(Action::FlashFill(out), &ctx);
@@ -343,7 +343,7 @@ fn flash_fill_finds_arithmetic_from_a_number_example() {
 #[test]
 fn project_browser_sets_units_on_ticked_columns_in_one_step() {
     // T433: View > Project Browser, columns only, tick two, set their Units.
-    use sheaf_core::project_browser::{ItemKind, ItemRef, MetaField};
+    use argos_core::project_browser::{ItemKind, ItemRef, MetaField};
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
     let mut ys = Vec::new();
@@ -351,7 +351,7 @@ fn project_browser_sets_units_on_ticked_columns_in_one_step() {
         let b = p.add_workbook("");
         for _ in 0..3 {
             ys.push(
-                p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap(),
+                p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])).unwrap(),
             );
         }
     });
@@ -379,20 +379,20 @@ fn page_down_and_page_up_step_a_browser_graph() {
     // T450: Graph > Next Dataset (PageDown) and Previous Dataset (PageUp) on the active graph.
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut graph = sheaf_core::WindowId(0);
+    let mut graph = argos_core::WindowId(0);
     let mut ys = Vec::new();
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
         for k in 0..3 {
             let v = vec![k as f64, k as f64 + 1.0];
-            ys.push(p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(v)).unwrap());
+            ys.push(p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(v)).unwrap());
         }
-        graph = p.plot_columns(sheaf_core::template::Template::Line, &[ys[0]]).unwrap();
-        p.set_graph_browser(graph, 0, 0, sheaf_core::browser::BrowseBy::Columns).unwrap();
+        graph = p.plot_columns(argos_core::template::Template::Line, &[ys[0]]).unwrap();
+        p.set_graph_browser(graph, 0, 0, argos_core::browser::BrowseBy::Columns).unwrap();
     });
     h.state_mut().apply(Action::Focus(graph), &ctx);
     settle(&mut h);
-    let y = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().layers[0].plots[0].y;
+    let y = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].plots[0].y;
     h.key_press(egui::Key::PageDown);
     settle(&mut h);
     assert_eq!(y(&h), ys[1]);
@@ -405,9 +405,9 @@ fn page_down_and_page_up_step_a_browser_graph() {
     settle(&mut h);
     assert_eq!(y(&h), ys[1]);
     // On a Time Series Explorer the same command steps the interval.
-    let mut ts = sheaf_core::WindowId(0);
+    let mut ts = argos_core::WindowId(0);
     h.state_mut().doc.apply("explorer", |p| {
-        ts = p.plot_columns(sheaf_core::template::Template::TimeSeriesExplorer, &[ys[0]]).unwrap();
+        ts = p.plot_columns(argos_core::template::Template::TimeSeriesExplorer, &[ys[0]]).unwrap();
     });
     h.state_mut().apply(Action::BrowseStep { graph: ts, next: true }, &ctx);
     assert_eq!(project(&h).graph(ts).unwrap().explorer.unwrap().current, 1);
@@ -416,13 +416,13 @@ fn page_down_and_page_up_step_a_browser_graph() {
 #[test]
 fn project_browser_edits_units_in_place() {
     // T466: a double click on a column's Units cell edits it; Enter writes it as one undo step.
-    use sheaf_core::project_browser::ItemKind;
+    use argos_core::project_browser::ItemKind;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut col = sheaf_core::ColumnId(0);
+    let mut col = argos_core::ColumnId(0);
     h.state_mut().doc.apply("data", |p| {
         let b = p.add_workbook("");
-        col = p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
+        col = p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])).unwrap();
         p.column_mut(col).unwrap().units = "mV".into();
     });
     h.state_mut().apply(Action::ProjectBrowser, &ctx);
@@ -433,7 +433,7 @@ fn project_browser_edits_units_in_place() {
     double_click_at(&mut h, at);
     settle(&mut h);
     let editing = h.state().project_browser.as_ref().unwrap().editing.clone();
-    assert!(editing.is_some_and(|(_, f, t)| f == sheaf_core::project_browser::MetaField::Units && t == "mV"));
+    assert!(editing.is_some_and(|(_, f, t)| f == argos_core::project_browser::MetaField::Units && t == "mV"));
     // The edit box has the keyboard: type at its end and press Enter.
     h.key_press(egui::Key::End);
     h.event(egui::Event::Text("V".into()));

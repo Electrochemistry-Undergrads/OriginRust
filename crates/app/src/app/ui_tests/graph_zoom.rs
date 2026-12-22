@@ -1,23 +1,23 @@
 use super::*;
 use crate::actions::GraphTool;
 
-fn factor(h: &Harness<'static, SheafApp>) -> f32 {
+fn factor(h: &Harness<'static, ArgosApp>) -> f32 {
     graph_ui(h).zoom.factor
 }
 
 /// A screen point on the page at fractions of its size.
-fn at_page(h: &Harness<'static, SheafApp>, fx: f64, fy: f64) -> egui::Pos2 {
+fn at_page(h: &Harness<'static, ArgosApp>, fx: f64, fy: f64) -> egui::Pos2 {
     let page = &graph(h).page;
     graph_ui(h).page_point(page.width_pt * fx, page.height_pt * fy).expect("the graph was drawn")
 }
 
 /// Zoom In from the View menu, then a click at `at`.
-fn zoom_in_at(h: &mut Harness<'static, SheafApp>, at: egui::Pos2) {
+fn zoom_in_at(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2) {
     menu_path(h, &["View", "Zoom In"]);
     click_at(h, at);
 }
 
-fn wheel(h: &mut Harness<'static, SheafApp>, at: egui::Pos2, delta: egui::Vec2, modifiers: egui::Modifiers) {
+fn wheel(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2, delta: egui::Vec2, modifiers: egui::Modifiers) {
     pause(h);
     h.event(egui::Event::PointerMoved(at));
     h.step();
@@ -33,7 +33,7 @@ fn a_new_graph_window_shows_the_whole_page() {
     assert_eq!(graph_ui(&h).zoom.scroll, egui::Vec2::ZERO);
 }
 
-fn zoom_percent(h: &Harness<'static, SheafApp>) -> String {
+fn zoom_percent(h: &Harness<'static, ArgosApp>) -> String {
     h.get_by_label("Standard toolbar: Zoom percentage").accesskit_node().value().unwrap().to_string()
 }
 
@@ -69,7 +69,7 @@ fn standard_zoom_presets_and_other_view_commands_share_the_live_percentage() {
 #[test]
 fn standard_zoom_text_accepts_percentages_and_discards_invalid_or_cancelled_edits() {
     let mut h = start(vec![data_file("zoom-combo-text")]);
-    let write = |h: &mut Harness<'static, SheafApp>, text: &str, finish| {
+    let write = |h: &mut Harness<'static, ArgosApp>, text: &str, finish| {
         h.get_by_label("Standard toolbar: Zoom percentage").focus();
         settle(h);
         ctrl(h, egui::Key::A);

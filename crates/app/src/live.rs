@@ -1,5 +1,5 @@
 //! The AI link of the app (task T25, phase 2; docs/spec/mcp.md section 11): the endpoint that
-//! `sheaf-mcp --attach` talks to, and the per-frame work of the UI thread on the jobs it queues.
+//! `argos-mcp --attach` talks to, and the per-frame work of the UI thread on the jobs it queues.
 //!
 //! The link's threads read sockets and queue jobs; only [`Live::step`] touches the project, on the
 //! UI thread, once a frame, before the new windows are opened.
@@ -8,12 +8,12 @@ mod context;
 
 pub use context::Context;
 
+use argos_core::Document;
+use argos_mcp::files::{OpenFiles, protected_set};
+use argos_mcp::link::host::{ConnInfo, Event, Job, LinkConfig, LinkServer, StartError, sweep};
+use argos_mcp::link::proto::NoticeKind;
+use argos_mcp::link::sanitize;
 use eframe::egui;
-use sheaf_core::Document;
-use sheaf_mcp::files::{OpenFiles, protected_set};
-use sheaf_mcp::link::host::{ConnInfo, Event, Job, LinkConfig, LinkServer, StartError, sweep};
-use sheaf_mcp::link::proto::NoticeKind;
-use sheaf_mcp::link::sanitize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

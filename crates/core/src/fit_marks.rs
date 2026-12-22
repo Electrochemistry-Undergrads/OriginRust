@@ -1,11 +1,11 @@
 //! EC50 marks on dose-response fit graphs (T398; Origin 2027's "mark IC50/EC50 on dose-response fits", not in Origin
-//! 2016, so the look is Sheaf's own; `docs/spec/fitting.md`, "EC50 marks").
+//! 2016, so the look is Argos's own; `docs/spec/fitting.md`, "EC50 marks").
 //!
 //! For a fit whose function has an `EC50` derived value and asymptote parameters `A1` and `A2` (DoseResp, Logistic,
 //! Logistic5 and the others of the library), two dashed straight lines in the fitted curve's colour cross at the half
 //! response `(A1 + A2) / 2`: a vertical one at the EC50 on the plot's X scale (`log10 EC50` when the function has a
 //! `LOGx0` parameter, whose X is the log dose) and a horizontal one at the half response, each labelled with its value.
-//! The marks are opt-in: Origin 2016's fit graphs, which Sheaf copies, have none.
+//! The marks are opt-in: Origin 2016's fit graphs, which Argos copies, have none.
 
 use crate::fitting::FitOutcome;
 use crate::graph::Dash;

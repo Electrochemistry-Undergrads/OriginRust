@@ -1,18 +1,18 @@
 //! Nonlinear Implicit Curve Fit and Compare Datasets without a window: the shared specifications and runs used by
-//! the command line (`sheaf fit-implicit`, `sheaf compare-datasets`). The numbers and the report sheets come from
-//! `Project::fit_implicit` and `Project::compare_datasets` of `sheaf-core`, so the app and the command line agree.
-//! What Origin does and what is Sheaf's choice is in `docs/spec/fitting.md`, sections 17 and 18.
+//! the command line (`argos fit-implicit`, `argos compare-datasets`). The numbers and the report sheets come from
+//! `Project::fit_implicit` and `Project::compare_datasets` of `argos-core`, so the app and the command line agree.
+//! What Origin does and what is Argos's choice is in `docs/spec/fitting.md`, sections 17 and 18.
 
 use crate::analyze::row_range;
 use crate::fit::{model_from, name_value};
 use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Result, anyhow, bail};
-use serde::{Deserialize, Serialize};
-use sheaf_core::Project;
-use sheaf_core::fitting::{
+use argos_core::Project;
+use argos_core::fitting::{
     CompareDatasetsOptions, CompareDatasetsOutcome, FitRequest, ImplicitOutcome, ImplicitRequest, ParamSetting,
 };
-use sheaf_fit::implicit::ImplicitFunction;
+use argos_fit::implicit::ImplicitFunction;
+use serde::{Deserialize, Serialize};
 
 /// A Nonlinear Implicit Curve Fit of two columns.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -129,7 +129,7 @@ pub fn run_compare_datasets(project: &mut Project, spec: &CompareDatasetsOps) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::column::{ColumnData, Designation};
+    use argos_core::column::{ColumnData, Designation};
 
     fn project(columns: &[(&str, Designation, Vec<f64>)]) -> Project {
         let mut p = Project::new();

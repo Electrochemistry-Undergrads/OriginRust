@@ -1,9 +1,9 @@
 //! Plot > Statistics > Scatter Matrix (T114, graphing spec "Scatter matrix").
 
 use super::*;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::scatter_matrix::{MatrixDiagonal, MatrixDisplay};
-use sheaf_core::template::Template;
+use argos_core::graph::PlotKind;
+use argos_core::scatter_matrix::{MatrixDiagonal, MatrixDisplay};
+use argos_core::template::Template;
 
 #[test]
 fn the_scatter_matrix_asks_for_its_options_then_makes_one_graph_in_one_undo_step() {
@@ -61,7 +61,7 @@ fn the_scatter_matrix_refuses_a_single_column_and_cancel_makes_nothing() {
 
 #[test]
 fn the_scatter_matrix_refuses_a_selection_with_a_text_column() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-scatter-matrix-text-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-scatter-matrix-text-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");

@@ -1,14 +1,15 @@
 //! Analysis > Fitting > Simulate Curve: the window that makes the curve of a library function for typed
-//! parameter values. The numbers and the new sheet come from `sheaf_core::analysis::Tool::SimulateCurve`;
-//! this file is the controls, the live preview and the one undo step. The layout is Sheaf's own until the
+//! parameter values. The numbers and the new sheet come from `argos_core::analysis::Tool::SimulateCurve`;
+//! this file is the controls, the live preview and the one undo step. The layout is Argos's own until the
 //! window of Origin is measured (`docs/spec/fitting.md`, section 13).
 
 use super::fit::{Series, draw_xy};
+use crate::buttons::{PushButton as _, push};
+use argos_core::analysis::{Request, RowRange, SimulateCurveSpec, SimulateX, Tool};
+use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
+use argos_fit::library::{self, FunctionInfo};
+use argos_fit::simulate::{self as sim, Spacing};
 use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{Request, RowRange, SimulateCurveSpec, SimulateX, Tool};
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
-use sheaf_fit::library::{self, FunctionInfo};
-use sheaf_fit::simulate::{self as sim, Spacing};
 
 /// What the window did in this frame.
 pub enum Outcome {
@@ -275,13 +276,13 @@ impl SimulateDialog {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(self.can_make(), egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(self.can_make(), push(egui::Button::new("OK"))).clicked() {
                         match self.run(doc) {
                             Ok(done) => outcome = done,
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });
@@ -353,7 +354,7 @@ impl SimulateDialog {
                 });
             },
         );
-        if ui.button("Initial values").on_hover_text("Put the starting values of the function back").clicked() {
+        if ui.push_button("Initial values").on_hover_text("Put the starting values of the function back").clicked() {
             self.reset_values();
         }
     }

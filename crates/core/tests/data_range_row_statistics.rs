@@ -1,4 +1,4 @@
-use sheaf_core::{
+use argos_core::{
     Project,
     analysis::{Request, RowRange, RowStatsSpec, Tool},
     column::{ColumnData, Designation},

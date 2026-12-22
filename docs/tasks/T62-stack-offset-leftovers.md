@@ -2,7 +2,7 @@
 
 **Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI/App checks; full-workspace integration remains pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
 
-**Initial status (historical):** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Sheaf's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.
+**Initial status (historical):** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Argos's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.
 **Branch:** `stack-leftovers`. **Priority:** P0, wave 2.
 **Spec:** [graphing](../spec/graphing.md) 13 (especially measured Stack tab 13.14), 14.12;
 ADR 0010. **Inventory:** 8 locations tagged `T62`.
@@ -16,7 +16,7 @@ row offsets. The endpoint baseline follows those offsets as a polyline; source
 baseline crossings interpolate the offset too. Filtered and masked rows keep
 their original offset indices. The displayed area and New Output retain the
 source-data calculation, and other stack modes use their existing placements.
-Graphing 13.15 records this Sheaf policy without a new native gadget measurement.
+Graphing 13.15 records this Argos policy without a new native gadget measurement.
 Both initial painted-coordinate regressions fail on unchanged production code;
 an earlier test-helper compilation pilot is excluded. Merged in 351beda4 after
 formatting, strict workspace Clippy, all 5,801 workspace tests and doc-tests passed.
@@ -30,7 +30,7 @@ per-column bins and axes, portrait layout, 25/5-percent side margins and 5-perce
 vertical gaps. Every panel shows X tick labels and Count on Y; the first/bottom
 panel alone shows the X title. Red outlines and backward-diagonal red hatching on
 white use existing style fields in plots and legend samples. Hatch width/spacing
-remain existing Sheaf defaults, without new native dimensional measurements.
+remain existing Argos defaults, without new native dimensional measurements.
 Frames are closed without opposite ticks; white legends use the existing stock
 anchor above each panel on the right, without claiming exact native anchor coordinates.
 The old maximum panel count remains available with a zero-gap fallback when fixed
@@ -62,7 +62,7 @@ fail on the previous renderer while the generic control passes.
 This is a direction correction only. Origin's oblique frame, absent colour scale,
 exact intermediate/discrete colours, and native mapping storage remain open.
 The flat 2D offset, auxiliary bar, segment interpolation and existing five-stop
-palette remain explicit Sheaf choices. Formatting, inventory (52 locations),
+palette remain explicit Argos choices. Formatting, inventory (52 locations),
 strict Plot all-target Clippy and all 846 Plot tests across three binaries pass.
 Both corrected 1600-pixel previews were inspected using the archived Gaussian
 inputs; no SVG golden changes are needed. Full-workspace/local-main integration
@@ -81,7 +81,7 @@ further controls. Cumulative sums prior plots' Y values pointwise (graphing 13).
 **Not measured:** remaining menu prompts/defaults, cumulative treatment of differing X/missing rows,
 and remaining waterfall palette/level/scale controls. Histogram layout/bin observations and Waterfall
 Y/Z colour mapping are recorded in graphing 13.16-13.17.
-Measure on Windows and export fixtures; mark provisional rules as Sheaf choices.
+Measure on Windows and export fixtures; mark provisional rules as Argos choices.
 
 ## Where
 
@@ -92,7 +92,7 @@ Measure on Windows and export fixtures; mark provisional rules as Sheaf choices.
   through history, matching Plot Details. Its settings must stay synchronized.
 - `crates/core/src/panels.rs`, `template.rs`: existing histograms/panels underpin stacked histograms.
 - Shared colour maps/scales in `crates/plot`: reuse for waterfall; establish what supplies Z.
-- Shared CLI/MCP options and `.sheaf`/`.opj` preservation or explicit warning/companion.
+- Shared CLI/MCP options and `.argos`/`.opj` preservation or explicit warning/companion.
 
 ## Steps
 
@@ -101,7 +101,7 @@ Measure on Windows and export fixtures; mark provisional rules as Sheaf choices.
    no-op/Undo/Redo, three-line cumulative values, missing/unequal X, filters and automatic range.
    Add a cumulative CLI mode through shared args where supported; remove five inventory locations.
 2. Build Stacked Histograms with measured or explicitly provisional bin/order rules; GUI and
-   `sheaf plot -t stacked-histograms`, golden/empty-data tests; remove its inventory location.
+   `argos plot -t stacked-histograms`, golden/empty-data tests; remove its inventory location.
 3. Add waterfall Y/Z colour mapping and scale, shared options, fixtures and round trips; remove
    the remaining two locations. Record unsupported native `.opj` details and save warnings.
 
@@ -129,7 +129,7 @@ No new native measurement or executable-code change is claimed.
 
 ## Tick interval reference audit (2026-12-08)
 
-A fresh 1600-pixel Sheaf export on the archived deterministic inputs reproduces
+A fresh 1600-pixel Argos export on the archived deterministic inputs reproduces
 X intervals 1/2/0.5, versus the archived Origin 2016 image's 2/2/0.2. Independent
 X extents and all three Count extents/intervals agree; graphing 13.16 records the
 comparison. The middle panel's crowded Count labels occur in both images, so

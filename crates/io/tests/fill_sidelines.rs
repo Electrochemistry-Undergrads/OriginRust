@@ -1,11 +1,11 @@
-use sheaf_core::graph::FillUnderMode;
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::graph::FillUnderMode;
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn fill_sidelines_survive_native_and_companion_saves_with_source_values_intact() {
-    let dir = std::env::temp_dir().join(format!("sheaf-fill-sidelines-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-fill-sidelines-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut p = Project::new();
     let b = p.add_workbook("Data");
@@ -16,7 +16,7 @@ fn fill_sidelines_survive_native_and_companion_saves_with_source_values_intact()
         let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
         plot.decor.fill_under = Some(Color::BLUE);
         plot.decor.fill_under_mode = mode;
-        for ext in ["sheaf", "opj"] {
+        for ext in ["argos", "opj"] {
             let path = dir.join(format!("mode.{ext}"));
             let saved = save_project(&p, &path).unwrap();
             assert!(saved.main_written && saved.refusal.is_none());

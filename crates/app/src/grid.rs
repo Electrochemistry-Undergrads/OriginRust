@@ -6,13 +6,14 @@
 //! cells or everything.
 
 use crate::actions::{Action, CellOp, LabelRow, SheetOp};
+use crate::buttons::PushButton as _;
 use crate::menus::{self, MenuContext, WindowKind};
+use argos_core::cellformat::{HAlign, ResolvedStyle};
+use argos_core::sheet_print::PageBreaks;
+use argos_core::sheet_view::{FittedCells, ViewSwitch};
+use argos_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
 use eframe::egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use sheaf_core::cellformat::{HAlign, ResolvedStyle};
-use sheaf_core::sheet_print::PageBreaks;
-use sheaf_core::sheet_view::{FittedCells, ViewSwitch};
-use sheaf_core::{Column, ColumnId, Document, FormulaState, RecalcMode, WindowId, Worksheet};
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -20,7 +21,7 @@ use std::ops::Range;
 struct CondCache {
     revision: u64,
     sheet: usize,
-    styles: std::sync::Arc<sheaf_core::condformat::CellStyles>,
+    styles: std::sync::Arc<argos_core::condformat::CellStyles>,
 }
 
 /// The print area and breaks within it (T185), worked out once per document revision and sheet.
@@ -33,11 +34,11 @@ struct BreakCache {
 /// Origin's solid outline and dashed internal lines use the same blue stroke.
 const PAGE_BREAK: Stroke = Stroke { width: 2.0, color: Color32::BLUE };
 
-/// Cell-format lookup index with what it was built for (see `sheaf_core::cellformat`).
+/// Cell-format lookup index with what it was built for (see `argos_core::cellformat`).
 struct FormatCache {
     revision: u64,
     sheet: usize,
-    index: std::sync::Arc<sheaf_core::cellformat::FormatIndex>,
+    index: std::sync::Arc<argos_core::cellformat::FormatIndex>,
 }
 
 struct LayoutCache {
@@ -562,7 +563,7 @@ pub(crate) const COLUMN_WIDTH: f32 = 67.0;
 
 /// The width in pixels of a column that is `chars` characters wide (8 characters are 67 px).
 fn column_pixels(chars: u16) -> f32 {
-    (f32::from(chars) * COLUMN_WIDTH / f32::from(sheaf_core::column::DEFAULT_WIDTH)).max(8.0)
+    (f32::from(chars) * COLUMN_WIDTH / f32::from(argos_core::column::DEFAULT_WIDTH)).max(8.0)
 }
 /// Width of the row header together with the titles of the label rows.
 const ROW_HEADER_WIDTH: f32 = 84.0;
@@ -708,7 +709,7 @@ pub fn frozen_split(
 
 /// The panes that Freeze Panes sets from the selection (Origin: the cell D4 freezes 3 rows and 3
 /// columns, a whole row only rows, a whole column only columns), or why it cannot.
-pub fn freeze_counts(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::Frozen, &'static str> {
+pub fn freeze_counts(state: &BookUi, sheet: &Worksheet) -> Result<argos_core::Frozen, &'static str> {
     let before_row = |r: usize| match sheet.shown_rows(r + 1) {
         Some(shown) => shown.iter().filter(|s| **s < r).count(),
         None => r,
@@ -723,14 +724,14 @@ pub fn freeze_counts(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::Fr
         }
         _ => return Err("Select a cell, a row or a column to freeze panes above and left of it"),
     };
-    let limit = usize::from(sheaf_core::MAX_FROZEN) - 1;
+    let limit = usize::from(argos_core::MAX_FROZEN) - 1;
     if rows > limit || columns > limit {
         return Err("Freeze Panes needs a row or column index from 1 to 10: select a cell nearer the top left");
     }
     if rows == 0 && columns == 0 {
         return Err("Nothing to freeze above or left of the selection: select a cell below or right of it");
     }
-    Ok(sheaf_core::Frozen { rows: rows as u8, columns: columns as u8 })
+    Ok(argos_core::Frozen { rows: rows as u8, columns: columns as u8 })
 }
 
 /// The range a conditional format takes from the selection: the columns and rows of a block of
@@ -745,8 +746,8 @@ pub fn note_cell(state: &BookUi, sheet: &Worksheet) -> Result<(ColumnId, usize),
     }
 }
 
-pub fn cond_range(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::condformat::CondRange, &'static str> {
-    use sheaf_core::condformat::CondRange;
+pub fn cond_range(state: &BookUi, sheet: &Worksheet) -> Result<argos_core::condformat::CondRange, &'static str> {
+    use argos_core::condformat::CondRange;
     let all_columns = || sheet.columns.iter().map(|c| c.id).collect::<Vec<_>>();
     match &state.sel {
         Sel::Cells { anchor, end } => {
@@ -782,8 +783,8 @@ pub fn cond_range(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::condf
 /// the whole sheet, or one label cell. A selection that runs to the last row of the data keeps
 /// following the data (like [`cond_range`]), so formatting a column is one record however many
 /// rows it has.
-pub fn format_target(state: &BookUi, sheet: &Worksheet) -> Result<sheaf_core::cellformat::FormatTarget, &'static str> {
-    use sheaf_core::cellformat::FormatTarget;
+pub fn format_target(state: &BookUi, sheet: &Worksheet) -> Result<argos_core::cellformat::FormatTarget, &'static str> {
+    use argos_core::cellformat::FormatTarget;
     if let Sel::Label { column, row } = &state.sel {
         return Ok(FormatTarget::label_rows(vec![*column], vec![label_kind(row)]));
     }
@@ -865,8 +866,8 @@ pub(crate) fn label_rows(sheet: &Worksheet) -> Vec<LabelRow> {
 }
 
 /// The model's name of a label row (for cell formats).
-pub fn label_kind(row: &LabelRow) -> sheaf_core::cellformat::LabelKind {
-    use sheaf_core::cellformat::LabelKind;
+pub fn label_kind(row: &LabelRow) -> argos_core::cellformat::LabelKind {
+    use argos_core::cellformat::LabelKind;
     match row {
         LabelRow::LongName => LabelKind::LongName,
         LabelRow::Units => LabelKind::Units,
@@ -945,7 +946,7 @@ pub fn sparkline_points(values: &[f64], cell: Rect) -> Option<Vec<Pos2>> {
 /// The name in the grey row of the head: the letter and, in brackets, the kind of data and the
 /// number of the data set it belongs to ("A(X1)", "B(Y1)", "C(Y1)", "D(X2)").
 pub fn head_name(sheet: &Worksheet, position: usize) -> String {
-    sheaf_core::sheet_print::head_name(sheet, position)
+    argos_core::sheet_print::head_name(sheet, position)
 }
 
 // ----- the window --------------------------------------------------------------------------
@@ -968,7 +969,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         state.cond_cache = Some(CondCache {
             revision: doc.revision(),
             sheet: sheet_index,
-            styles: std::sync::Arc::new(sheaf_core::condformat::evaluate(sheet, &sheet.cond_formats)),
+            styles: std::sync::Arc::new(argos_core::condformat::evaluate(sheet, &sheet.cond_formats)),
         });
     }
 
@@ -987,7 +988,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if !sheet.view.page_breaks {
         state.break_cache = None;
     } else if !state.break_cache.as_ref().is_some_and(|c| c.revision == doc.revision() && c.sheet == sheet_index) {
-        let breaks = sheaf_plot::sheet_page_breaks(sheet, &doc.project().page_setup).unwrap_or_default();
+        let breaks = argos_plot::sheet_page_breaks(sheet, &doc.project().page_setup).unwrap_or_default();
         state.break_cache =
             Some(BreakCache { revision: doc.revision(), sheet: sheet_index, breaks: std::sync::Arc::new(breaks) });
     }
@@ -1017,7 +1018,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         ui.scope_builder(UiBuilder::new().max_rect(tab_strip), |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(8.0);
-                if ui.small_button(format!("{title}...")).clicked() {
+                if ui.small_push_button(format!("{title}...")).clicked() {
                     actions.push(Action::ComparisonPlot { book: book_id, sheet: Some(sheet_index) });
                 }
             });
@@ -1032,7 +1033,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         }
         let Some(gr) = doc.project().graph(cg.graph) else { continue };
         let ppp = 240.0 / gr.page.width_pt.max(1.0);
-        if let Ok(r) = sheaf_plot::render_raster(doc.project(), cg.graph, ppp) {
+        if let Ok(r) = argos_plot::render_raster(doc.project(), cg.graph, ppp) {
             let image = egui::ColorImage::from_rgba_unmultiplied([r.width as usize, r.height as usize], &r.rgba);
             let tex = ui.ctx().load_texture(format!("cell_graph_{}", cg.graph.0), image, egui::TextureOptions::LINEAR);
             state.cell_graph_pictures.insert(cg.graph, (doc.revision(), tex));
@@ -1163,7 +1164,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     let fitted_row_height = fitted.row_height();
     let fitted_rows = fitted_row_height
         .filter(|_| fit_to_window)
-        .map(|height| sheaf_core::sheet_print::RowHeights::constant(f64::from(height)));
+        .map(|height| argos_core::sheet_print::RowHeights::constant(f64::from(height)));
     let row_heights = fitted_rows.as_ref().or(layout.saved_fitted_rows.as_ref()).unwrap_or(&layout.rows);
     if fits_width {
         state.h_offset = 0.0;
@@ -1501,7 +1502,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
 /// us skip directly to the visible interval and use only two empty buffer rows.
 fn worksheet_rows<'a>(
     mut body: egui_extras::TableBody<'a>,
-    heights: &sheaf_core::sheet_print::RowHeights,
+    heights: &argos_core::sheet_print::RowHeights,
     first: usize,
     end: usize,
     mut draw: impl FnMut(usize, egui_extras::TableRow<'_, '_>),
@@ -1554,7 +1555,7 @@ struct FrozenView<'a> {
     positions: &'a [usize],
     widths: &'a [f32],
     rows: &'a [usize],
-    heights: &'a sheaf_core::sheet_print::RowHeights,
+    heights: &'a argos_core::sheet_print::RowHeights,
     header_height: f32,
     header_total: f32,
     row_header_width: f32,
@@ -1760,7 +1761,7 @@ struct TabDrag {
 
 fn sheet_tabs(
     ui: &mut egui::Ui,
-    book: &sheaf_core::Workbook,
+    book: &argos_core::Workbook,
     active: usize,
     book_id: WindowId,
     state: &mut BookUi,
@@ -1964,7 +1965,7 @@ fn column_header_height(state: &BookUi) -> f32 {
     state.layout_cache.as_ref().expect("worksheet layout").value.column_header_height()
 }
 
-fn header_color(color: sheaf_core::Color) -> Color32 {
+fn header_color(color: argos_core::Color) -> Color32 {
     Color32::from_rgb(color.r, color.g, color.b)
 }
 
@@ -2212,7 +2213,7 @@ fn label_cell(
 
 /// Whether a label holds a `$...$` LaTeX math span (T485).
 pub(crate) fn has_math(text: &str) -> bool {
-    matches!(sheaf_plot::latex::expand(text), std::borrow::Cow::Owned(_))
+    matches!(argos_plot::latex::expand(text), std::borrow::Cow::Owned(_))
 }
 
 /// The text a label cell is edited with (the whole comment, not just its first line).
@@ -2816,9 +2817,9 @@ pub(crate) fn rich_cell_layout(
     color: Color32,
     f: &ResolvedStyle<'_>,
 ) -> egui::text::LayoutJob {
-    let base = f.size_pt.map_or(12.0, |pt| sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
+    let base = f.size_pt.map_or(12.0, |pt| argos_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
     let mut job = egui::text::LayoutJob::default();
-    for run in sheaf_plot::markup::parse(text) {
+    for run in argos_plot::markup::parse(text) {
         let style = ResolvedStyle {
             bold: f.bold || run.bold,
             italic: f.italic || run.italic,
@@ -2862,7 +2863,7 @@ fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
     let mut rich = RichText::new(text).color(color).family(face.family);
     if let Some(pt) = f.size_pt {
         // Cell formats store physical points; egui uses logical 96-dpi pixels.
-        rich = rich.size(sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
+        rich = rich.size(argos_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
     }
     if face.synthetic_italic {
         rich = rich.italics();
@@ -2913,7 +2914,7 @@ fn popup_text(note: &str) -> String {
 
 /// Width limit of the note popup; longer lines wrap.
 const NOTE_POPUP_WIDTH: f32 = 300.0;
-/// The note tab: a small filled triangle in the upper-right corner of a noted cell. Sheaf's own
+/// The note tab: a small filled triangle in the upper-right corner of a noted cell. Argos's own
 /// look (a dark red, as the comment marker of common spreadsheets); Origin's is unmeasured.
 const NOTE_TAB: Color32 = Color32::from_rgb(192, 0, 0);
 const NOTE_TAB_SIZE: f32 = 7.0;
@@ -2928,7 +2929,7 @@ fn paint_note_tab(ui: &egui::Ui, rect: Rect) {
 }
 
 /// The formula tab (T631): a small filled triangle in the upper-left corner of a cell that holds a cell formula, in
-/// blue so it is told apart from the red note tab on the right. Sheaf's own look (Origin 2016 has no cell formulas).
+/// blue so it is told apart from the red note tab on the right. Argos's own look (Origin 2016 has no cell formulas).
 const FORMULA_TAB: Color32 = Color32::from_rgb(40, 90, 200);
 const FORMULA_TAB_SIZE: f32 = 6.0;
 
@@ -2951,12 +2952,12 @@ fn formula_hover(sheet: &Worksheet, column: ColumnId, row: usize) -> Option<Stri
 /// value or a row beyond the data.
 fn editor_text(column: &Column, row: usize) -> String {
     match &column.data {
-        sheaf_core::ColumnData::Numeric(v) => match v.get(row) {
+        argos_core::ColumnData::Numeric(v) => match v.get(row) {
             Some(x) if !x.is_nan() => format!("{x:?}"),
             _ => String::new(),
         },
-        sheaf_core::ColumnData::Text(v) => v.get(row).cloned().unwrap_or_default(),
-        sheaf_core::ColumnData::Mixed { numbers, .. } => match (column.data.text_cell(row), numbers.get(row)) {
+        argos_core::ColumnData::Text(v) => v.get(row).cloned().unwrap_or_default(),
+        argos_core::ColumnData::Mixed { numbers, .. } => match (column.data.text_cell(row), numbers.get(row)) {
             (Some(t), _) => t.to_string(),
             (None, Some(x)) if !x.is_nan() => format!("{x:?}"),
             _ => String::new(),
@@ -3177,7 +3178,7 @@ fn visible_cell(sheet: &Worksheet, from: (usize, usize), to: (usize, usize), max
     (skip_hidden(sheet, from.0, to.0), skip_filtered(sheet, from.1, to.1, max_row))
 }
 
-/// The keys Sheaf takes from spreadsheet programs such as Excel (none of them is bound in Origin's
+/// The keys Argos takes from spreadsheet programs such as Excel (none of them is bound in Origin's
 /// worksheet): Ctrl+A selects the sheet, Ctrl+Space the columns and Shift+Space the rows of the
 /// selection, Ctrl+Page Up and Ctrl+Page Down step through the sheet tabs, Ctrl+Plus inserts and
 /// Ctrl+Minus deletes at the selection, and Backspace empties the active cell and starts editing it.
@@ -3546,7 +3547,7 @@ fn handle_label_keys(
 }
 
 /// A small colored square, used in menus and lists to show a plot color.
-pub fn color_swatch(ui: &mut egui::Ui, color: sheaf_core::Color) {
+pub fn color_swatch(ui: &mut egui::Ui, color: argos_core::Color) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), Sense::hover());
     ui.painter().rect_filled(rect, 2.0, Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a));
 }
@@ -3568,7 +3569,7 @@ mod tests {
         assert!(cut.ends_with('…'));
         assert_eq!(popup_text(&"y".repeat(1500)).chars().count(), 1500);
     }
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     fn sheet() -> Worksheet {
         let mut p = Project::new();
@@ -3592,7 +3593,7 @@ mod tests {
     #[test]
     fn the_frozen_split_counts_visible_columns_and_clamps_to_the_body() {
         let mut ws = sheet();
-        ws.frozen = sheaf_core::Frozen { rows: 3, columns: 2 };
+        ws.frozen = argos_core::Frozen { rows: 3, columns: 2 };
         assert_eq!(split(&ws, 40, 1000.0, 800.0), (3, vec![0, 1]));
         ws.columns[0].hidden = true;
         assert_eq!(split(&ws, 40, 1000.0, 800.0), (3, vec![1, 2]), "hidden columns are not counted");
@@ -3608,8 +3609,8 @@ mod tests {
         assert_eq!(split(&ws, 40, 430.0, 800.0).1, vec![0], "84 + 2 * 67 is over half of 430");
         assert_eq!(split(&ws, 40, 300.0, 800.0).1, Vec::<usize>::new(), "84 + 67 is over half of 300");
         // The setting itself is never changed by the clamp.
-        assert_eq!(ws.frozen, sheaf_core::Frozen { rows: 3, columns: 2 });
-        ws.frozen = sheaf_core::Frozen::default();
+        assert_eq!(ws.frozen, argos_core::Frozen { rows: 3, columns: 2 });
+        ws.frozen = argos_core::Frozen::default();
         assert_eq!(split(&ws, 40, 1000.0, 800.0), (0, vec![]));
     }
 
@@ -3681,7 +3682,7 @@ mod tests {
 
     fn filtered_sheet(keep: Vec<bool>) -> Worksheet {
         let mut ws = sheet();
-        ws.filter = Some(sheaf_core::rowfilter::RowFilter { condition: "fixture".into(), enabled: true, keep });
+        ws.filter = Some(argos_core::rowfilter::RowFilter { condition: "fixture".into(), enabled: true, keep });
         ws
     }
 
@@ -3830,14 +3831,14 @@ mod tests {
         let empty = Worksheet::new("Sheet1");
         assert_eq!(shown_rows(&empty), 32);
         let mut filled = Worksheet::new("Sheet1");
-        filled.columns.push(sheaf_core::Column::new(
-            sheaf_core::ColumnId(1),
+        filled.columns.push(argos_core::Column::new(
+            argos_core::ColumnId(1),
             "A",
-            sheaf_core::Designation::X,
-            sheaf_core::ColumnData::numeric(vec![1.0; 10]),
+            argos_core::Designation::X,
+            argos_core::ColumnData::numeric(vec![1.0; 10]),
         ));
         assert_eq!(shown_rows(&filled), 10 + SPARE_ROWS);
-        assert_eq!(sheaf_core::column::DEFAULT_WIDTH, 7, "wks.col1.width of a new book");
+        assert_eq!(argos_core::column::DEFAULT_WIDTH, 7, "wks.col1.width of a new book");
     }
 
     #[test]
@@ -3908,12 +3909,12 @@ mod tests {
     #[test]
     fn a_formula_cell_shows_its_formula_on_hover() {
         // T631: only the formula's own cell, with the `=` back in front.
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let b = p.add_workbook("");
         let a =
-            p.add_column(b, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![2.0, 3.0])).unwrap();
+            p.add_column(b, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![2.0, 3.0])).unwrap();
         let y =
-            p.add_column(b, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
+            p.add_column(b, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![f64::NAN])).unwrap();
         p.set_cell_formula(y, 0, "A1*10").unwrap();
         let sheet = &p.workbook(b).unwrap().sheets[0];
         assert_eq!(formula_hover(sheet, y, 0).as_deref(), Some("=A1*10"));
@@ -3923,7 +3924,7 @@ mod tests {
 
     #[test]
     fn floating_text_runs_on_over_empty_cells_up_to_the_first_filled_one() {
-        use sheaf_core::{Column, ColumnData, ColumnId, Designation};
+        use argos_core::{Column, ColumnData, ColumnId, Designation};
         let mut sheet = Worksheet::new("S");
         let col = |id: u64, name: &str, data: ColumnData| Column::new(ColumnId(id), name, Designation::Y, data);
         sheet.columns.push(col(1, "A", ColumnData::text(vec!["a long text".into(), "x".into()])));

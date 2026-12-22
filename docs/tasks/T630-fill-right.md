@@ -1,7 +1,7 @@
 # T630: Cell formula Fill Right
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13u "Fill Right"). Left item of T629;
-spreadsheet behaviour, Sheaf's own (Origin 2016 has no cell formulas to measure).
+spreadsheet behaviour, Argos's own (Origin 2016 has no cell formulas to measure).
 **Size:** S.
 
 ## What it does

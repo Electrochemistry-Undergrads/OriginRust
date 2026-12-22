@@ -5,8 +5,8 @@
 #[path = "fixtures/lifereg_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::lifedata::LifeDist;
-use sheaf_calc::lifereg::life_regression;
+use argos_calc::lifedata::LifeDist;
+use argos_calc::lifereg::life_regression;
 
 fn close(a: f64, b: f64, tol: f64, what: &str) {
     if b.is_nan() {

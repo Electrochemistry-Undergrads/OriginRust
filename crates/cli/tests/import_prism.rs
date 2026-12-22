@@ -1,18 +1,18 @@
-//! `sheaf import` of a GraphPad Prism XML file (T447): each table a sheet, replicates as columns, excluded values
+//! `argos import` of a GraphPad Prism XML file (T447): each table a sheet, replicates as columns, excluded values
 //! masked.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-prism-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-prism-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -37,10 +37,10 @@ fn a_prism_file_imports_as_a_book_with_a_sheet_per_table() {
     let dir = scratch("import");
     let path = dir.join("assay.pzfx");
     std::fs::write(&path, PZFX).unwrap();
-    let out_path = dir.join("assay.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("assay.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let b = p.workbooks().next().unwrap();
     let names: Vec<&str> = b.sheets.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["Growth", "Means"]);

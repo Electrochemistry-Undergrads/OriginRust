@@ -11,15 +11,15 @@
 //! As Origin: one sheet named after the file and the book long name the file name; a column per KaleidaGraph column,
 //! the first X and the rest Y (the filter's XY designations), short names A, B ..., long name the column name; text
 //! columns are text; dates are day numbers shown as long dates ("Friday, January 1, 1904"). Origin shows a date
-//! column with the time bit as a time only (hh:mm:ss.##); Sheaf shows the date and the time.
+//! column with the time bit as a time only (hh:mm:ss.##); Argos shows the date and the time.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::datetime::{DatePattern, TimePattern};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::datetime::{DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most rows read per column.

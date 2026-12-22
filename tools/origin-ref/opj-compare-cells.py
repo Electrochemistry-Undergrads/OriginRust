@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares two cell listings of an Origin project: the one Origin wrote
 (opj-dump-cells.ps1) and the one our reader wrote
-(`cargo run -p sheaf-io --example opj_dump -- FILE.opj --cells`).
+(`cargo run -p argos-io --example opj_dump -- FILE.opj --cells`).
 
 Usage: opj-compare-cells.py ORIGIN_LISTING OUR_LISTING [--details FILE] [--max-show N]
 

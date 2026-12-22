@@ -141,11 +141,11 @@ Note: the analysis agent's own feature-level spec (analysis-features.md) does no
 | GP-LSYM-01 | Line plus symbol | Combined | P0 | GR 5 | |
 | GP-OVER-01 | Overlay of many curves on shared axes | Several Y columns or several books in one layer, with plot grouping | P0 | GR 1.5; XF plotxy | |
 | GP-ERR-01 | Error bars (Y, X, XY) | Error bars from error columns | P0 | GR 5.5 | |
-| GP-DY-01 | Double-Y and multiple Y axes | Two or more Y axes over one X axis (Origin: further layers linked to the first) | P0 | GR 8, GR 12; UI A2 | double Y and right Y axis done (model, renderer, `sheaf plot --y2`, `-t double-y`); 3Ys/4Ys templates, Multiple Y Axes and axis offsets done (T61); the .opj file does not hold the axis offset (companion) |
+| GP-DY-01 | Double-Y and multiple Y axes | Two or more Y axes over one X axis (Origin: further layers linked to the first) | P0 | GR 8, GR 12; UI A2 | double Y and right Y axis done (model, renderer, `argos plot --y2`, `-t double-y`); 3Ys/4Ys templates, Multiple Y Axes and axis offsets done (T61); the .opj file does not hold the axis offset (companion) |
 | GP-OFF-01 | Stacked lines by Y offsets and waterfall | Shifted curves | P0 | GR 8, GR 13; UI A2 | stacked lines done (model, renderer, Auto as in Origin, Constant, Individual, `-t stacked`, `--stack`, `--offsets`); a simple 2D waterfall (`-t waterfall`, `--waterfall`); app controls, Cumulative mode and reading offsets from .opj not yet |
 | GP-COL-01 | Column and bar charts | Grouped, stacked, floating, 100 percent | P1 | GR 8, GR 14; UI A2 | column charts done (bars side by side per layer, gap and overlap, bars from zero, `-t column`, `--bar-gap`, `--bar-overlap`, the gap read from .opj); horizontal bars, stacked, floating and 100 percent, plot groups and app controls not yet |
 | GP-SPL-01 | Spline and step connection | Smooth and stair-step lines | P1 | GR 5.2 | |
-| GP-PAN-01 | Multi-panel and stack graphs | Several layers per page | P1 | GR 8, GR 15; XF plotstack, layarrange | done in the model, renderer and command line (`sheaf plot --panels stack` with a shared X axis and the inner X labels hidden, `--panels RxC` grids, `--panel-y`, `--per-panel`, `--panel-gap`, `--panel-margins`, `--panel-order`, `--panel-link`; Arrange Layers as `Graph::arrange`); app menus, panel labels (a), (b) and reading layer links from .opj not yet |
+| GP-PAN-01 | Multi-panel and stack graphs | Several layers per page | P1 | GR 8, GR 15; XF plotstack, layarrange | done in the model, renderer and command line (`argos plot --panels stack` with a shared X axis and the inner X labels hidden, `--panels RxC` grids, `--panel-y`, `--per-panel`, `--panel-gap`, `--panel-margins`, `--panel-order`, `--panel-link`; Arrange Layers as `Graph::arrange`); app menus, panel labels (a), (b) and reading layer links from .opj not yet |
 | GP-AREA-01 | Area and fill-area plots | Filled regions | P1 | UI A2 | |
 | GP-DROP-01 | Drop lines, bubble, colour mapped | Third-variable plots | P1 | UI A2 | |
 | GP-HIST-01 | Histogram | Binned counts | P1 | UI A2 | |
@@ -341,7 +341,7 @@ Note: the analysis agent's own feature-level spec (analysis-features.md) does no
 | IO-OTH-01 | Read Origin themes (.oth) | XML theme files | P2 | GR 10 | |
 | IO-OTP-01 | Read Origin templates (.otp) | Binary templates | P2 | none (not read) | |
 | IO-OPJ-01 | Read Origin project (.opj, .opju) | Same as PRJ-02 | P2 | none | |
-| IO-PRJ-01 | Our project format (.sheaf) | ZIP with JSON and column data | P0 | PRJ | |
+| IO-PRJ-01 | Our project format (.argos) | ZIP with JSON and column data | P0 | PRJ | |
 | IO-IMG-01 | Image files | PNG, JPEG, TIFF, BMP | P1 | GR 9 | |
 | IO-JSON-01 | Fit-function JSON | Machine-readable library | P1 | DATA | |
 

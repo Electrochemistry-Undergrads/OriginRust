@@ -2,7 +2,7 @@
 
 use crate::fonts::FixedMetrics;
 use crate::scene::{Anchor, Item, TextItem};
-use sheaf_core::graph::Font;
+use argos_core::graph::Font;
 
 fn placed(source: &str) -> Vec<Item> {
     let mut items = Vec::new();

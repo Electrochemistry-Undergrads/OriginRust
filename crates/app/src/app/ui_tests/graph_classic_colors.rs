@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
+fn start_graph(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -12,7 +12,7 @@ fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn extra(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn extra(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, "Format toolbar: Font Color");
     click(h, "Font Color: More Classic colors");
     click(h, &format!("Font Color: {name}"));
@@ -61,14 +61,14 @@ const CLASSIC: [(&str, [u8; 3]); 24] = [
     ("Dark Gray", [64, 64, 64]),
 ];
 
-fn select(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, object));
     settle(h);
     assert!(!h.get_by_label("Format toolbar: Font Color").accesskit_node().is_disabled());
 }
 
-fn choice(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn choice(h: &mut Harness<'static, ArgosApp>, name: &str) {
     if ["Black", "Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"].contains(&name) {
         click(h, "Format toolbar: Font Color");
         click(h, &format!("Font Color: {name}"));
@@ -77,19 +77,19 @@ fn choice(h: &mut Harness<'static, SheafApp>, name: &str) {
     }
 }
 
-fn rendered_colors(h: &Harness<'static, SheafApp>, object: ObjectKind) -> Vec<Color> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_colors(h: &Harness<'static, ArgosApp>, object: ObjectKind) -> Vec<Color> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == object)).unwrap();
     let target = layer.objects.iter().find(|o| o.layer == 0 && o.kind == object).unwrap();
     layer.overlay[target.items.clone()]
         .iter()
-        .filter_map(|item| if let sheaf_plot::scene::Item::Text(text) = item { Some(text.color) } else { None })
+        .filter_map(|item| if let argos_plot::scene::Item::Text(text) = item { Some(text.color) } else { None })
         .collect()
 }
 
 #[test]
 fn all_24_colors_target_each_graph_text_font_and_reach_the_rendered_scene() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
     let mut h = start_graph("graph-classic-all");
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed label", |p| {
@@ -164,7 +164,7 @@ fn extra_graph_choices_reject_stale_selection_revision_and_generation() {
 
 #[test]
 fn graph_font_extras_keep_shape_fill_and_line_palettes_separate() {
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
     let mut h = start_graph("graph-classic-domains");
     extra(&mut h, "Royal");
     let revision = h.state().doc.revision();
@@ -201,11 +201,11 @@ fn extra_graph_font_color_preserves_styles_svg_and_project_roundtrips() {
     assert_eq!(expected.font.family, before.font.family);
     assert_eq!(expected.font.size_pt, before.font.size_pt);
     assert!(expected.font.bold && expected.font.italic);
-    let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
     assert!(svg.contains("#0000A0") && svg.contains("font-weight=\"bold\"") && svg.contains("font-style=\"italic\""));
     let dir = save_dir("graph-classic-save");
     std::fs::write(dir.join("classic.svg"), svg).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("classic.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

@@ -8,10 +8,10 @@
 //! where Origin's residual sum of squares equals the minimum, the parameters and statistics agree
 //! with a loose tolerance; everywhere else our fit must be at least as good as Origin's.
 
+use argos_fit::library;
+use argos_fit::nlsf::{Algorithm, FitOptions, fit};
+use argos_fit::report::{FitStatus, Weighting};
 use serde_json::Value;
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{Algorithm, FitOptions, fit};
-use sheaf_fit::report::{FitStatus, Weighting};
 
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)
@@ -108,7 +108,7 @@ fn simplex_agrees_with_levenberg_marquardt_and_keeps_bounds() {
 /// One iteration of the simplex does not converge a fit; `Fitter` steps it the same way.
 #[test]
 fn simplex_iterations_can_be_stepped() {
-    use sheaf_fit::nlsf::Fitter;
+    use argos_fit::nlsf::Fitter;
     let x: Vec<f64> = (1..=30).map(|i| i as f64 * 0.3).collect();
     let y: Vec<f64> = x.iter().map(|x| 1.5 + 4.0 * (-x / 2.0).exp()).collect();
     let f = library::get("ExpDec1").unwrap().with_initial("y0", 0.0).with_initial("A1", 1.0).with_initial("t1", 1.0);

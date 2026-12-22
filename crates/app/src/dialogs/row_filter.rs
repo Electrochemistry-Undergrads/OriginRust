@@ -3,8 +3,9 @@
 //! window was opened from.
 
 use super::frame::{DialogButton, button_row};
+use crate::buttons::push;
+use argos_core::{Document, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::{Document, WindowId};
 
 pub struct RowFilterDialog {
     pub book: WindowId,
@@ -31,7 +32,7 @@ pub fn presets(column: &str) -> [(&'static str, String); 4] {
 }
 
 impl RowFilterDialog {
-    pub fn new(doc: &Document, book: WindowId, column: Option<sheaf_core::ColumnId>) -> Option<Self> {
+    pub fn new(doc: &Document, book: WindowId, column: Option<argos_core::ColumnId>) -> Option<Self> {
         let b = doc.project().workbook(book)?;
         let sheet_index = b.active_sheet.min(b.sheets.len().checked_sub(1)?);
         let sheet = &b.sheets[sheet_index];
@@ -93,7 +94,7 @@ impl RowFilterDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(self.had_filter, egui::Button::new("Remove Filter")).clicked() {
+                    if ui.add_enabled(self.had_filter, push(egui::Button::new("Remove Filter"))).clicked() {
                         remove = true;
                     }
                     pressed = button_row(ui, false);

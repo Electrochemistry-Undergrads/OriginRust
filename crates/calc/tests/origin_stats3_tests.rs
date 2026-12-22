@@ -13,8 +13,8 @@
 #[path = "fixtures/stats3_origin.rs"]
 mod fixtures;
 
+use argos_calc::*;
 use fixtures::*;
-use sheaf_calc::*;
 
 fn tail(code: u8) -> Tail {
     [Tail::Two, Tail::Upper, Tail::Lower][code as usize]

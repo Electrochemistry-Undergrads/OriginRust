@@ -6,12 +6,12 @@ fn source(tag: &str, name: &str) -> PathBuf {
     csv_file(tag, name, "time,discard,keep\n1,10,100\n2,20,200\n3,30,300\n")
 }
 
-fn open(h: &mut Harness<'static, SheafApp>, files: Vec<PathBuf>) {
+fn open(h: &mut Harness<'static, ArgosApp>, files: Vec<PathBuf>) {
     h.state_mut().start_import(Some(files), ImportPick::Single);
     settle(h);
 }
 
-fn checked(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+fn checked(h: &Harness<'static, ArgosApp>, label: &str) -> bool {
     h.get_by_label(label).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
 
@@ -149,7 +149,7 @@ fn long_import_labels_stay_inside_the_header_and_controls_remain_reachable_after
     let mut h = start(vec![]);
     open(&mut h, vec![path]);
     h.state_mut().import.as_mut().unwrap().edit_options(|kind, ascii, _| {
-        *kind = sheaf_io::ImportKind::Ascii;
+        *kind = argos_io::ImportKind::Ascii;
         ascii.header_lines = Some(3);
         ascii.long_name_line = Some(1);
         ascii.units_line = Some(2);

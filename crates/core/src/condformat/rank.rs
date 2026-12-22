@@ -1,7 +1,7 @@
 //! Worksheet > Conditional Formatting > Conditional Outliers and Conditional Pareto. The options
 //! follow Origin's documentation (Outliers: IQR or SD with a Coef, default 1.5; Pareto: Most or
 //! Least Frequent N Items or N%). Per-column outliers, the order of items with equal counts and
-//! the colours are Sheaf's own choices and unmeasured (docs/spec/gui-look.md).
+//! the colours are Argos's own choices and unmeasured (docs/spec/gui-look.md).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -29,8 +29,8 @@ pub fn fences(values: &[f64], method: OutlierMethod, coef: f64) -> Option<(f64, 
         OutlierMethod::Iqr => {
             let mut v = values.to_vec();
             v.sort_by(f64::total_cmp);
-            let q1 = sheaf_calc::stats::quantile_origin(&v, 0.25);
-            let q3 = sheaf_calc::stats::quantile_origin(&v, 0.75);
+            let q1 = argos_calc::stats::quantile_origin(&v, 0.25);
+            let q3 = argos_calc::stats::quantile_origin(&v, 0.75);
             let iqr = q3 - q1;
             Some((q1 - coef * iqr, q3 + coef * iqr))
         }
@@ -131,7 +131,7 @@ mod tests {
         let (lo, hi) = fences(&v, OutlierMethod::Iqr, DEFAULT_COEF).unwrap();
         let mut s = v.to_vec();
         s.sort_by(f64::total_cmp);
-        let (q1, q3) = (sheaf_calc::stats::quantile_origin(&s, 0.25), sheaf_calc::stats::quantile_origin(&s, 0.75));
+        let (q1, q3) = (argos_calc::stats::quantile_origin(&s, 0.25), argos_calc::stats::quantile_origin(&s, 0.75));
         assert_eq!((lo, hi), (q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)));
         let outliers: Vec<f64> = v.iter().copied().filter(|x| *x < lo || *x > hi).collect();
         assert_eq!(outliers, vec![30.0]);

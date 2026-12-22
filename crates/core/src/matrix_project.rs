@@ -258,7 +258,7 @@ impl Project {
     }
 
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196): a new matrix book with the
-    /// transform of a sheet, numpy's `fft2`/`ifft2` conventions (`sheaf_calc::fft2`). The forward
+    /// transform of a sheet, numpy's `fft2`/`ifft2` conventions (`argos_calc::fft2`). The forward
     /// transform of the sheet's values gives the sheets Real, Imaginary, Amplitude, Phase (radians) and
     /// Power (|F|^2), the outputs of Origin 2016's `fft2` (measured in T287: its defaults are numpy's).
     /// The inverse reads the book's sheets named Real and Imaginary when it has both, else the sheet
@@ -280,7 +280,7 @@ impl Project {
             )
             .into());
         }
-        let (out_re, out_im) = sheaf_calc::fft2::fft2(&re, &im, rows, cols, inverse);
+        let (out_re, out_im) = argos_calc::fft2::fft2(&re, &im, rows, cols, inverse);
         let named_like = |name: &str, data: Vec<f64>| {
             let mut s = re_sheet.like(rows, cols, data);
             s.name = name.to_string();

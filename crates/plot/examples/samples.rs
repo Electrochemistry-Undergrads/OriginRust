@@ -1,10 +1,10 @@
 //! Renders two sample figures (a CV overlay and a line plot with a legend
 //! and a gap) so that the output can be looked at.
 //!
-//! Usage: `cargo run -p sheaf-plot --example samples -- <output folder>`
+//! Usage: `cargo run -p argos-plot --example samples -- <output folder>`
 
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -46,9 +46,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         c.comments = format!("Scan {}", k + 1);
         p.add_plot(cv, 0, y)?;
     }
-    sheaf_plot::export_file(&p, cv, &out.join("sample_cv.png"), 200.0)?;
-    sheaf_plot::export_file(&p, cv, &out.join("sample_cv.svg"), 200.0)?;
-    sheaf_plot::export_file(&p, cv, &out.join("sample_cv.pdf"), 200.0)?;
+    argos_plot::export_file(&p, cv, &out.join("sample_cv.png"), 200.0)?;
+    argos_plot::export_file(&p, cv, &out.join("sample_cv.svg"), 200.0)?;
+    argos_plot::export_file(&p, cv, &out.join("sample_cv.pdf"), 200.0)?;
 
     // Two curves with a legend and a gap in the second.
     let book2 = p.add_workbook("Decay");
@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         c.comments = if k == 0 { "\\g(t) = 6 s".into() } else { "\\g(t) = 14 s".into() };
         p.add_plot(line, 0, y)?;
     }
-    sheaf_plot::export_file(&p, line, &out.join("sample_line.png"), 200.0)?;
+    argos_plot::export_file(&p, line, &out.join("sample_line.png"), 200.0)?;
     println!("wrote samples to {}", out.display());
     Ok(())
 }

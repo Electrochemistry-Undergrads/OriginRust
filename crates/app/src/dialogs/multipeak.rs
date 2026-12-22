@@ -5,20 +5,21 @@
 //! peak and their sum are drawn on the graph. One undo step.
 
 use super::frame::{DialogButton, button_row};
+use crate::buttons::{PushButton as _, push};
 use crate::reader;
-use eframe::egui;
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AnalysisError, ChainBaseline, ChainOptions, FitBaseline, PeakChainSpec, PeakFitSpec, PeakShape, Report, Request,
     RowRange, Tool,
 };
-use sheaf_core::color::Color;
-use sheaf_core::graph::{LineStyle, PlotKind};
+use argos_core::color::Color;
+use argos_core::graph::{LineStyle, PlotKind};
+use eframe::egui;
 
 /// The colour of the fitted curve: the first curve colour of the fit tools (`fitting.rs`).
 const FIT_RED: Color = Color::rgb(220, 30, 30);
 /// The colours of the single peaks: the other curve colours of the fit tools.
 const PEAK_COLORS: [Color; 3] = [Color::rgb(30, 80, 220), Color::rgb(0, 150, 70), Color::rgb(235, 140, 0)];
-use sheaf_core::{ColumnId, Document, Project, WindowId};
+use argos_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum MultiPeakOutcome {
@@ -210,14 +211,14 @@ impl MultiPeakDialog {
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(!self.centers.is_empty(), egui::Button::new("Remove Last")).clicked() {
+                        if ui.add_enabled(!self.centers.is_empty(), push(egui::Button::new("Remove Last"))).clicked() {
                             self.centers.pop();
                         }
-                        if ui.add_enabled(!self.centers.is_empty(), egui::Button::new("Fit")).clicked() {
+                        if ui.add_enabled(!self.centers.is_empty(), push(egui::Button::new("Fit"))).clicked() {
                             fit = true;
                         }
-                        ui.add_enabled(false, egui::Button::new("Open NLFit"));
-                        if ui.button("Cancel").clicked() {
+                        ui.add_enabled(false, push(egui::Button::new("Open NLFit")));
+                        if ui.push_button("Cancel").clicked() {
                             cancel = true;
                         }
                     });

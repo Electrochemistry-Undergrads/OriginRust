@@ -1,4 +1,4 @@
-# Plan: closing the "Not available in Sheaf yet" list
+# Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
 agents work through the 52 greyed items of [greyed-items.md](greyed-items.md) and the other open
@@ -36,7 +36,7 @@ Waves 1 and 2 are the owner's priorities. **Do not start new work from wave 4 or
 6. **Build in this order**, one commit per slice, each with tests:
    model (`crates/core`) → drawing (`crates/plot`) → window and menu (`crates/app`) → CLI and MCP
    (`crates/ops`, `crates/cli`, `crates/mcp`) when the feature makes sense headless → files
-   (`.sheaf` saves it; `.opj` writes it or the save warns, ADR 0008) → spec section and parity row.
+   (`.argos` saves it; `.opj` writes it or the save warns, ADR 0008) → spec section and parity row.
 7. **Enable the items.** Replace `grey(...)`/`greys`/`grey_sub`/`g(...)` with a live item, and
    delete the item from greyed-items.md in the same commit. Enable an item only when it does what
    Origin's item does; a partly built window stays grey or opens with the unbuilt controls disabled.
@@ -117,7 +117,7 @@ Backlog packages: write the brief first (step 3 above).
 | [ ] | B4 | More 2D plot types (continues T12; slice 1 done as [T68](T68-drop-line-and-column-label.md): Vertical Drop Line, Column + Label; Grouped Columns (indexed data) and Grouped Box Charts done as [T76](T76-grouped-indexed-plots.md); Interval Plot and Pareto done as [T83](T83-interval-and-pareto.md); Scatter Matrix done as [T114](T114-scatter-matrix.md)): symbol and segment variants, statistics plots, stock, vector, wind rose, Piper, Smith | L | 0 |
 
 - **B1.** The graph view draws the page to fit the window. Add a view transform (zoom factor and
-  scroll offset) in `crates/app/src/graph_view.rs` so hit-testing (`sheaf_plot::hit`) still works,
+  scroll offset) in `crates/app/src/graph_view.rs` so hit-testing (`argos_plot::hit`) still works,
   then the Zoom In/Out tools, Whole Page, mouse-wheel zoom and Pan. Zoom and pan are T65 (done). The view modes, View > Show toggles, Show Data Info and Full Screen
   are T66 (measured in graphing 22); Zoom All and the Tools-bar magnifiers (Scale In / Scale Out) are T69 (measured in graphing 23).
 - **B2.** Continues T24 (drawn shapes; ordering inside one layer and resize handles are done or in
@@ -127,7 +127,7 @@ Backlog packages: write the brief first (step 3 above).
   Split it: (a) multi-selection and align/same size, (b) cut/copy/paste (single drawn-shape brief T125; documentation audit only, graph-view destination hook must coordinate with resize ownership), (c) copy/paste format (done as T72, measured in graphing 24),
   (d) grouping and ordering across kinds.
 - **B3.** Small independent tools; split freely. Add Straight Line and Add Function Graph reuse
-  drawn shapes and the fit library's functions (`sheaf simulate`, T47). Display range and markers
+  drawn shapes and the fit library's functions (`argos simulate`, T47). Display range and markers
   are T48's leftovers (graphing 20.4). New Color Scale and Add Bubble Scale reuse the colour scale
   that hexbin and parallel plots draw: done (T80).
 - **B4.** One commit per type as in T12. Order by use in the owner's field: Vertical Drop Line,
@@ -223,7 +223,7 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B15** is deferred behind the current formatting and stacked-figure priorities (T18 backlog).
 - **B16** needs an ADR first (which language, how it reaches the document; T18 "embedded language").
-  Sheaf already exposes its commands through the CLI and the MCP server (ADR 0011, 0013).
+  Argos already exposes its commands through the CLI and the MCP server (ADR 0011, 0013).
 
 ## Not planned (`N`, 9 items)
 
@@ -232,7 +232,7 @@ Update Client, Add Word Bookmarks to Analysis Template), Quick Help, Smart Hint 
 View > Menu and Format > Menu choices of menu sets. OriginLab's online services and help (Apps on File
 Exchange, Use Online Help, the Origin and Programming help items, Web Links) are not in the menus at
 all (2026-12-01): they only open OriginLab's websites and help. Help > Check for Updates... is a working
-item that updates Sheaf through the installer (`crates/app/src/update_check.rs`).
+item that updates Argos through the installer (`crates/app/src/update_check.rs`).
 Graph > Fit Layer to Graph is here too (T60, 2026-11-15): in Origin 2016 it changed nothing measurable
 on one- and two-layer graphs (graphing 15.7d); it waits for a case where Origin's item does something.
 

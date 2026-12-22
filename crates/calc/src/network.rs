@@ -1,4 +1,4 @@
-//! Network plot layout (T383, Origin 2021b's Network plot; Sheaf's own rules, not measured): rows of
+//! Network plot layout (T383, Origin 2021b's Network plot; Argos's own rules, not measured): rows of
 //! (source, target, weight) become nodes and undirected edges placed by a force-directed layout.
 //!
 //! - Nodes are the distinct names of both columns, in order of first appearance. Edges join two different

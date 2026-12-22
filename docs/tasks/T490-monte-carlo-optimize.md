@@ -1,7 +1,7 @@
 # T490: Monte Carlo Simulation optimizes controllable inputs
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", statistics 51). Left item of T393 (claude:2's, idle);
-Origin 2027's Monte Carlo app has this step, Sheaf's own design (the app was not run).
+Origin 2027's Monte Carlo app has this step, Argos's own design (the app was not run).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Monte Carlo simulation workflow": the optimization step.
 
 ## What it does

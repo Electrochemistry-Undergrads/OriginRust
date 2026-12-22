@@ -1,7 +1,7 @@
 //! Nonlinear Implicit Curve Fit and Compare Datasets on worksheet columns (`docs/spec/fitting.md`, sections 17 and 18).
 
-use sheaf_core::fitting::{CompareDatasetsOptions, FitModel, FitRequest, ImplicitRequest};
-use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+use argos_core::fitting::{CompareDatasetsOptions, FitModel, FitRequest, ImplicitRequest};
+use argos_core::{ColumnData, ColumnId, Designation, Project};
 
 const X: [f64; 24] = [
     6.8771, 6.7559, 5.9526, 5.2031, 3.9579, 2.8619, 1.6235, 0.2221, -0.7142, -1.9336, -2.5504, -2.9623, -2.9532,
@@ -49,7 +49,7 @@ fn a_bad_function_or_rows_change_nothing() {
     let before = serde_json::to_string(&p).unwrap();
     assert!(p.fit_implicit(&ImplicitRequest::new(x, y, "PlaneMod")).is_err());
     let mut r = ImplicitRequest::new(x, y, "Circle");
-    r.rows = sheaf_core::analysis::RowRange::Rows(1, 3);
+    r.rows = argos_core::analysis::RowRange::Rows(1, 3);
     assert!(p.fit_implicit(&r).is_err(), "three points cannot fit three parameters");
     assert_eq!(serde_json::to_string(&p).unwrap(), before);
 }

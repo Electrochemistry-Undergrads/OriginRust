@@ -9,7 +9,7 @@ Origin's source while Origin could not run.
 
 Each importer was run against Origin 2016 on hand-written files (and Origin's 12 SIE samples) with the LabTalk runner
 (`impHDF5`, `impNetCDF`, `impMatlab`, `impFile` for SigmaPlot, `impSAS`, `impSIE`); scripts, files and outputs are in
-`re-workspace/scratch/t685-imports`. Where Origin's layout is a plain choice, Sheaf now follows it:
+`re-workspace/scratch/t685-imports`. Where Origin's layout is a plain choice, Argos now follows it:
 
 - HDF5: the first column X; compound members named "dataset->member"; datasets of more dimensions first (3-D before
   2-D). Origin's HDF5 1.8.6 needs B-tree nodes written at full size.
@@ -18,11 +18,11 @@ Each importer was run against Origin 2016 on hand-written files (and Origin's 12
 - SIE: tests in id order; a cut sheet name keeps the whole name as long name.
 - SAS: the first column X.
 - SigmaPlot: notebook sections in the compound file's name order.
-- MATLAB 7.3: Origin imports nothing by default (only a variable list with its hierarchical option); Sheaf keeps the
+- MATLAB 7.3: Origin imports nothing by default (only a variable list with its hierarchical option); Argos keeps the
   level 5 layout.
 
 Where Origin loses data (text cells that end a column, missing dates as -2147483648 s, zero padding, refused files)
-the specs record Origin's behaviour and Sheaf keeps reading.
+the specs record Origin's behaviour and Argos keeps reading.
 
 ## Tests
 

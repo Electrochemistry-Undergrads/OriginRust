@@ -1,9 +1,9 @@
 # Importing classic NetCDF files
 
-T649. Origin 2016 has a NetCDF filter (`Filters/NetCDF.oif`, X-Function `ImpNetCDF`, `*.nc`). Sheaf reads classic
+T649. Origin 2016 has a NetCDF filter (`Filters/NetCDF.oif`, X-Function `ImpNetCDF`, `*.nc`). Argos reads classic
 NetCDF files (CDF-1, the 64-bit-offset CDF-2 and the 64-bit-data CDF-5), recognised by their `CDF` header (any
-extension), through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.nc` among the data
-files, drag and drop; `sheaf_io::netcdf`). A NetCDF-4 file (HDF5 inside) named `.nc` is read as section 4 says. The
+extension), through the ordinary import (`argos import FILE`, File > Import, whose chooser lists `.nc` among the data
+files, drag and drop; `argos_io::netcdf`). A NetCDF-4 file (HDF5 inside) named `.nc` is read as section 4 says. The
 reading follows the public classic format; the workbook is the one Origin 2016 gave nine hand-made files (2026-12-04,
 written with scipy's `netcdf_file`, read in hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`,
 `impNetCDF fname:=...`).
@@ -19,7 +19,7 @@ only one. Types: byte, char, short, int, float, double, and in CDF-5 ubyte, usho
 
 ## 2. Workbook (as Origin 2016)
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheets | one | the same |
 | Variables imported | the one-dimensional ones; a 3-D variable was left out | the same; the others are listed in a warning |
@@ -38,13 +38,13 @@ The import's header facts are the global attributes and the variables not import
 ## 3. Not done
 
 - Variables of no or several dimensions (Origin's default import leaves them out too; a matrix of a 2-D variable
-  would be Sheaf's own).
+  would be Argos's own).
 - NetCDF-4: variables in groups, attributes in dense storage, user-defined types.
 - Origin's import options (choosing variables, partial import).
 
 ## 4. NetCDF-4 files (T666)
 
-A NetCDF-4 file is HDF5 (read by `sheaf_io::hdf5::format`, T665). Its root group's datasets, in link creation order
+A NetCDF-4 file is HDF5 (read by `argos_io::hdf5::format`, T665). Its root group's datasets, in link creation order
 (the definition order), are the variables. A dimension is a dataset marked `CLASS = "DIMENSION_SCALE"` with its id in
 `_Netcdf4Dimid`; a dimension without a variable of its name has a `NAME` starting "This is a netCDF dimension but not a
 netCDF variable" and is not a variable. A variable names its dimensions in `DIMENSION_LIST` (references to the dimension
@@ -61,14 +61,14 @@ Measured on 2026-12-12 (T686, `re-workspace/scratch/t685-imports/netcdf4`): Orig
 files**. Its own `netcdf.dll` (4.0.1 over HDF5 1.8.6, called through ctypes) wrote seven files (coordinates, fill
 values, every numeric type, char, 2-D and scalar variables, an unlimited dimension, 12 variables, the classic model)
 and opens them, but `impNetCDF` returns false on each and leaves an empty book; the classic file next to them imports.
-Sheaf reads all seven, with the values the library reports; so the layout above is Sheaf's choice, Origin's classic
+Argos reads all seven, with the values the library reports; so the layout above is Argos's choice, Origin's classic
 one.
 
 ## Tests
 
 - `crates/io/src/netcdf.rs`: a coordinate and a data variable, records with dimensions, text and a skipped 3-D
   variable, unsigned bytes and fill values, the 64-bit forms with definition order, refused files.
-- `crates/cli/tests/import_netcdf.rs`: `sheaf import` of a two-variable file.
+- `crates/cli/tests/import_netcdf.rs`: `argos import` of a two-variable file.
 - `crates/io/src/netcdf4/tests.rs`: NetCDF-4 files with compact creation-ordered links and with dense links in a
   fractal heap (coordinate, a dimension without a variable, fill values, units and long names), groups and 2-D
   variables left out, a broken file; two files written by the netCDF library itself (`tests/fixtures/netcdf4_lib_*.nc`).

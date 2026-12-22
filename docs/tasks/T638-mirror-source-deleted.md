@@ -1,7 +1,7 @@
 # T638: A mirror whose source column is deleted keeps its values
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13g-1). Left item of T615 (claude:2's, who
-was stopped by the owner); Sheaf's own design (Origin 2026b not run).
+was stopped by the owner); Argos's own design (Origin 2026b not run).
 **Size:** S.
 
 ## What it does

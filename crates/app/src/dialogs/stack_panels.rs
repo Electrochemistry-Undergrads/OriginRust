@@ -1,10 +1,11 @@
 //! Plot > Multi-Panel > Stack, over the existing panel builder (graphing spec 15.7a).
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::graph::{LegendPosition, TickDirection};
+use argos_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
+use argos_core::template::Template;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::graph::{LegendPosition, TickDirection};
-use sheaf_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 use std::ops::Range;
 
 pub enum Outcome {
@@ -240,8 +241,8 @@ impl StackPanelsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add_enabled(false, egui::Button::new("Preview"));
-                    if ui.add_enabled(prepared.is_ok(), egui::Button::new("OK")).clicked() {
+                    ui.add_enabled(false, push(egui::Button::new("Preview")));
+                    if ui.add_enabled(prepared.is_ok(), push(egui::Button::new("OK"))).clicked() {
                         let (groups, layout) = prepared.unwrap();
                         match doc.edit("Stack panels", |p| {
                             let id = p.plot_panels(self.template, &groups, &layout)?;
@@ -267,13 +268,13 @@ impl StackPanelsDialog {
                             if (page.width_pt > page.height_pt) == self.portrait {
                                 std::mem::swap(&mut page.width_pt, &mut page.height_pt);
                             }
-                            Ok::<_, sheaf_core::project::ProjectError>(id)
+                            Ok::<_, argos_core::project::ProjectError>(id)
                         }) {
                             Ok(graph) => result = Outcome::Created(graph),
                             Err(e) => self.problem = Some(e.to_string()),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

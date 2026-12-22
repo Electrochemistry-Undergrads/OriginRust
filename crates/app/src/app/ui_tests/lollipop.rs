@@ -1,8 +1,8 @@
 use super::*;
-use sheaf_core::graph::{DropColorMode, DropTarget};
+use argos_core::graph::{DropColorMode, DropTarget};
 
 /// Whether a widget or text shows this text, as a label or as a value (a combo box's choice).
-fn shown(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn shown(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     has_label(h, text) || h.query_all(By::new().value(text)).next().is_some()
 }
 
@@ -57,20 +57,20 @@ fn the_drop_lines_tab_has_drop_to_and_offers_plus_minus_only_for_the_next_data_p
 
 #[test]
 fn importing_one_y_column_with_the_lollipop_template_keeps_the_data_and_says_why_there_is_no_graph() {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-lollipop-import-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-lollipop-import-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("one.csv");
     std::fs::write(&path, "t,a\n1,2.5\n2,4.5\n3,6.5\n").unwrap();
     let mut h = start(vec![]);
     let (books, graphs) = (project(&h).workbooks().count(), project(&h).graphs().count());
-    let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
-    let item = sheaf_io::import_file(&path, sheaf_io::ImportKind::Auto, &chi, &ascii).unwrap();
+    let (chi, ascii) = (argos_io::chi::ChiOptions::default(), argos_io::ascii::AsciiOptions::default());
+    let item = argos_io::import_file(&path, argos_io::ImportKind::Auto, &chi, &ascii).unwrap();
     h.state_mut().finish_import(crate::dialogs::import::ImportRequest {
         items: vec![item],
         errors: vec![],
         plot: true,
-        template: Some(sheaf_core::template::Template::Lollipop),
+        template: Some(argos_core::template::Template::Lollipop),
         mode: ImportMode::NewBook,
         place: Default::default(),
     });

@@ -2,8 +2,9 @@
 //! sparkline. The window only asks; the app sets the cell. Rules: `docs/spec/workbook-model.md`,
 //! "Sparklines in cells".
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::ColumnId;
 use eframe::egui;
-use sheaf_core::ColumnId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,12 +53,12 @@ impl CellSparklinePicker {
                 ui.weak("The cell draws the column's values as a small line, from the first value to the last.");
                 ui.horizontal(|ui| {
                     let chosen = self.selected.and_then(|i| self.sources.get(i)).map(|(id, _)| *id);
-                    if ui.add_enabled(chosen.is_some(), egui::Button::new("OK")).clicked()
+                    if ui.add_enabled(chosen.is_some(), push(egui::Button::new("OK"))).clicked()
                         && let Some(id) = chosen
                     {
                         outcome = CellSparklineOutcome::Pick(id);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = CellSparklineOutcome::Closed;
                     }
                 });

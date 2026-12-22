@@ -1,10 +1,10 @@
-//! Reusable opaque graph-color wells. Collection storage/UI are Sheaf policies (graphing 7.12).
+//! Reusable opaque graph-color wells. Collection storage/UI are Argos policies (graphing 7.12).
 pub(crate) mod hsl;
 mod palette_export;
 mod palette_import;
 
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 use std::cell::RefCell;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -26,7 +26,7 @@ thread_local! {
 }
 
 pub fn default_path() -> Option<PathBuf> {
-    sheaf_io::recovery::default_settings_path().map(|p| p.with_file_name("custom-colors.json"))
+    argos_io::recovery::default_settings_path().map(|p| p.with_file_name("custom-colors.json"))
 }
 
 pub fn initialize(file: Option<PathBuf>) {
@@ -147,7 +147,7 @@ fn error(ui: &mut egui::Ui) {
 pub fn add_button(ui: &mut egui::Ui, color: Option<Color>, prefix: &str) {
     let values = colors();
     let enabled = color.is_some_and(|c| c.a == 255 && values.len() < MAX_COLORS && !values.contains(&c));
-    let response = ui.add_enabled(enabled, egui::Button::new("Add to Custom"));
+    let response = ui.add_enabled(enabled, crate::buttons::push(egui::Button::new("Add to Custom")));
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, format!("{prefix}: Add to Custom"))
     });
@@ -230,7 +230,7 @@ mod tests {
 
     fn file() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "sheaf-custom-colors-{}-{}",
+            "argos-custom-colors-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

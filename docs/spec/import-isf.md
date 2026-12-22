@@ -1,9 +1,9 @@
 # Importing Tektronix ISF waveforms
 
-T651. Origin 2016 has a Tektronix ISF filter (`Filters/ISF.oif`, X-Function `impISF`, `*.isf`). Sheaf reads ISF
+T651. Origin 2016 has a Tektronix ISF filter (`Filters/ISF.oif`, X-Function `impISF`, `*.isf`). Argos reads ISF
 waveforms, recognised by a preamble naming the point count and byte width followed by `CURVE` (any extension),
-through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.isf` among the data files,
-drag and drop; `sheaf_io::isf`). The workbook is the one Origin 2016 gave three hand-made files (2026-12-04, hidden
+through the ordinary import (`argos import FILE`, File > Import, whose chooser lists `.isf` among the data files,
+drag and drop; `argos_io::isf`). The workbook is the one Origin 2016 gave three hand-made files (2026-12-04, hidden
 Origin through `tools/origin-ref/run-labtalk-lines.ps1`, `impISF fname:=...`); the values follow the Tektronix
 preamble, not Origin (below).
 
@@ -19,7 +19,7 @@ ASCII`. A point is `(raw - YOFF) * YMULT + YZERO`. A curve shorter than `NR_PT` 
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Sheet | one, named after the file without its extension | the same (31 characters at most) |
 | Columns | X and Y, no long names | the same |
@@ -38,4 +38,4 @@ The import's header facts are the preamble's items.
 
 - `crates/io/src/isf.rs`: a 16-bit big-endian waveform with Origin's layout, short keys, bytes, little-endian,
   unsigned, floats and ASCII curves, short curves and refused files.
-- `crates/cli/tests/import_isf.rs`: `sheaf import` of a three-point waveform.
+- `crates/cli/tests/import_isf.rs`: `argos import` of a three-point waveform.

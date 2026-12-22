@@ -1,11 +1,11 @@
 //! The note editor: a small modal window with a multi-line plain-text box for the note of one
-//! cell (Origin edits notes in a separate Notes window, which Sheaf does not have). OK stores the
+//! cell (Origin edits notes in a separate Notes window, which Argos does not have). OK stores the
 //! text as one undo step ("Add note", "Edit note", or "Delete note" when an existing note is
 //! emptied); empty text on a cell without a note changes nothing.
 
 use super::frame::{DialogButton, button_row};
+use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
-use sheaf_core::{ColumnId, Document, WindowId};
 
 pub struct CellNoteDialog {
     pub book: WindowId,

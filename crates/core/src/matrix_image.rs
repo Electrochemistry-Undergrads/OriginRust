@@ -1,7 +1,7 @@
 //! The Image menu on a matrix sheet (T207, matrices spec 7i): picture adjustments, arithmetic,
 //! conversion, geometric transforms and 3 x 3 spatial filters. Each works on the sheet's values as
 //! gray levels and keeps the sheet's size, ranges and labels (Rotate by 90 or 270 degrees swaps the
-//! size). Missing values stay missing. Origin's own formulas are not measured; these are Sheaf's,
+//! size). Missing values stay missing. Origin's own formulas are not measured; these are Argos's,
 //! written next to each operation.
 
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, Rotation};
@@ -331,7 +331,7 @@ pub fn rgb_sheets(sheets: &[MatrixSheet]) -> Option<[&MatrixSheet; 3]> {
 
 /// Conversion > Color to Gray (T218): `(2 R + 5 G + B) / 8` as one sheet named Gray, the weights of
 /// Origin 2016's `imgC2gray` (T280, measured: pure red, green and blue gave 64, 159 and 32 of 255, and
-/// (200, 100, 50) gave 119; Origin rounds to whole levels, Sheaf keeps the fraction).
+/// (200, 100, 50) gave 119; Origin rounds to whole levels, Argos keeps the fraction).
 pub fn color_to_gray(rgb: [&MatrixSheet; 3]) -> MatrixSheet {
     let [r, g, b] = rgb;
     let data =

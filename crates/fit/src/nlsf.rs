@@ -1,7 +1,7 @@
 //! Nonlinear least squares (Levenberg-Marquardt) with bounds and fixed parameters.
 //! See `docs/spec/fitting.md`.
 //!
-//! A [`FitFunction`] describes the model: parameter names, a formula in the `sheaf-expr`
+//! A [`FitFunction`] describes the model: parameter names, a formula in the `argos-expr`
 //! language or a Rust closure, an optional routine that guesses starting values from the data,
 //! and for each parameter an optional lower and upper bound and a "fixed" flag. [`fit`] minimises
 //! the (weighted) sum of squared residuals and returns the shared [`FitReport`].
@@ -15,8 +15,8 @@
 
 use std::sync::Arc;
 
+use argos_expr::{Expr, Host};
 use nalgebra::{DMatrix, DVector};
-use sheaf_expr::{Expr, Host};
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
@@ -294,7 +294,7 @@ impl Host for PointHost<'_> {
         let name = name.strip_suffix("__").unwrap_or(name);
         self.names.iter().position(|p| p.name == name).map(|i| self.vals[i])
     }
-    fn cell(&self, _col: &sheaf_expr::ColumnRef, _row: usize) -> Option<f64> {
+    fn cell(&self, _col: &argos_expr::ColumnRef, _row: usize) -> Option<f64> {
         None
     }
     fn fitting_power(&self) -> bool {
@@ -494,7 +494,7 @@ impl<'a> Fitter<'a> {
             Weighting::Instrumental(err) => {
                 check_len(err.len(), n_all)?;
                 // Origin 2016 (T705): a negative error weighs as its absolute value, and an error of 0 stops
-                // the fit; a missing error leaves the point out (Sheaf's choice: Origin's fit did not run). Only
+                // the fit; a missing error leaves the point out (Argos's choice: Origin's fit did not run). Only
                 // points that take part count: a 0 error on a masked or empty row leaves that row out as before.
                 let takes_part = |i: usize| x[i].is_finite() && y[i].is_finite() && x2.is_none_or(|v| v[i].is_finite());
                 if (0..n_all).any(|i| err[i] == 0.0 && takes_part(i)) {

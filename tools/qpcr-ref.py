@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/qpcr_reference.rs: qPCR relative quantification and standard curves for
-`sheaf_calc::qpcr` (T397), from numpy and scipy.
+`argos_calc::qpcr` (T397), from numpy and scipy.
 
 Per group: dCt mean and SD (numpy, ddof=1), ddCt against the control, the expression ratio
 exp(dt ln E_t - dr ln E_r) (Livak 2^-ddCt for E = 2), Welch's t test of dCt (scipy.stats.ttest_ind,

@@ -4,11 +4,12 @@
 //! and a collapsible "Before Formula Scripts" box. With several columns it is Set Multiple Columns
 //! Values: one formula for all of them, where `j` is the column position (T53).
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::{ColumnId, Document, Project, RecalcMode};
 use eframe::egui::{self, RichText};
-use sheaf_core::{ColumnId, Document, Project, RecalcMode};
 
 /// One entry of the Function menu: the name, the arguments as typed, a one-line description in
-/// Sheaf's own words, and an example that the tests evaluate.
+/// Argos's own words, and an example that the tests evaluate.
 pub struct FuncInfo {
     pub name: &'static str,
     pub args: &'static str,
@@ -20,7 +21,7 @@ const fn f(name: &'static str, args: &'static str, about: &'static str, example:
     FuncInfo { name, args, about, example }
 }
 
-/// The functions of `sheaf-expr`, grouped as the Function menu shows them.
+/// The functions of `argos-expr`, grouped as the Function menu shows them.
 pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
     (
         "Math",
@@ -304,10 +305,10 @@ impl FunctionSearch {
                     ui.monospace(format!("Example: {}", function.example));
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Add Function")).clicked() {
+                    if ui.add_enabled(self.selected.is_some(), push(egui::Button::new("Add Function"))).clicked() {
                         picked = self.selected;
                     }
-                    if ui.button("Cancel Search").clicked() {
+                    if ui.push_button("Cancel Search").clicked() {
                         close = true;
                     }
                 });
@@ -487,7 +488,7 @@ impl SetValuesDialog {
                 return Ok(default);
             }
             match s.parse::<usize>() {
-                Ok(n) if n >= 1 => Ok(n.min(sheaf_core::formula::MAX_FORMULA_ROWS)),
+                Ok(n) if n >= 1 => Ok(n.min(argos_core::formula::MAX_FORMULA_ROWS)),
                 _ => Err(format!("\"{s}\" is not a row number")),
             }
         };
@@ -578,7 +579,7 @@ impl SetValuesDialog {
                     ui.menu_button("Formula", |ui| {
                         let multi: &[(&str, &str)] = if multiple { MULTI_SAMPLES } else { &[] };
                         for (label, sample) in multi.iter().chain(SAMPLES) {
-                            if ui.button(*label).clicked() {
+                            if ui.push_button(*label).clicked() {
                                 replace = Some(sample.replace("{}", &format!("col({sample_column})")));
                                 ui.close();
                             }
@@ -587,7 +588,7 @@ impl SetValuesDialog {
                     ui.menu_button("wcol(1)", |ui| {
                         if multiple {
                             for text in ["wcol(j-1)", "wcol(j+1)"] {
-                                if ui.button(text).clicked() {
+                                if ui.push_button(text).clicked() {
                                     inserted = Some(text.to_string());
                                     ui.close();
                                 }
@@ -595,7 +596,7 @@ impl SetValuesDialog {
                             ui.separator();
                         }
                         for n in 1..=ids.len() {
-                            if ui.button(format!("wcol({n})")).clicked() {
+                            if ui.push_button(format!("wcol({n})")).clicked() {
                                 inserted = Some(format!("wcol({n})"));
                                 ui.close();
                             }
@@ -603,7 +604,7 @@ impl SetValuesDialog {
                     });
                     ui.menu_button("Col(A)", |ui| {
                         for (short, label) in &others {
-                            let button = ui.button(format!("Col({short})"));
+                            let button = ui.push_button(format!("Col({short})"));
                             let button = if label.is_empty() { button } else { button.on_hover_text(label) };
                             if button.clicked() {
                                 inserted = Some(format!("col({short})"));
@@ -612,7 +613,7 @@ impl SetValuesDialog {
                         }
                     });
                     ui.menu_button("Function", |ui| {
-                        if ui.button("Search Functions...").clicked() {
+                        if ui.push_button("Search Functions...").clicked() {
                             self.search = Some(FunctionSearch { focus: true, ..Default::default() });
                             ui.close();
                         }
@@ -620,7 +621,7 @@ impl SetValuesDialog {
                         for (g, (group, funcs)) in FUNCTIONS.iter().enumerate() {
                             ui.menu_button(*group, |ui| {
                                 for (k, func) in funcs.iter().enumerate() {
-                                    let r = ui.button(func.name);
+                                    let r = ui.push_button(func.name);
                                     if r.hovered() {
                                         hover = Some((g, k));
                                     }
@@ -639,7 +640,7 @@ impl SetValuesDialog {
                         }
                         variables.extend([("pi", "3.14159..."), ("e", "2.71828...")]);
                         for (text, hint) in variables {
-                            if ui.button(text).on_hover_text(hint).clicked() {
+                            if ui.push_button(text).on_hover_text(hint).clicked() {
                                 inserted = Some(text.to_string());
                                 ui.close();
                             }
@@ -690,7 +691,7 @@ impl SetValuesDialog {
                         shown.on_hover_text(format!("Sets the columns {}", columns_text(&selected)));
                     }
                     ui.add_space(8.0);
-                    if ui.button("Find...").on_hover_text("Search and insert a function").clicked() {
+                    if ui.push_button("Find...").on_hover_text("Search and insert a function").clicked() {
                         self.search = Some(FunctionSearch { focus: true, ..Default::default() });
                     }
                     // First, previous, next, last column of the sheet. The window of several columns
@@ -703,7 +704,7 @@ impl SetValuesDialog {
                     ];
                     for &(text, hint, to) in navigation {
                         let on = !multiple && to.is_some_and(|t| t != position);
-                        let b = ui.add_enabled(on, egui::Button::new(text).small());
+                        let b = ui.add_enabled(on, push(egui::Button::new(text).small()));
                         if b.on_hover_text(hint).clicked() {
                             goto = to.map(|t| ids[t]);
                         }
@@ -758,23 +759,23 @@ impl SetValuesDialog {
                             }
                         });
                     ui.add_space(8.0);
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.is_dirty() || !self.fields.formula.trim().is_empty() {
                             apply = true;
                         }
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.add_enabled(self.is_dirty(), egui::Button::new("Apply")).clicked() {
+                    if ui.add_enabled(self.is_dirty(), push(egui::Button::new("Apply"))).clicked() {
                         apply = true;
                     }
                 });
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
                     let arrow = if self.show_scripts { "v" } else { ">" };
-                    if ui.small_button(arrow).on_hover_text("Show or hide the script box").clicked() {
+                    if ui.small_push_button(arrow).on_hover_text("Show or hide the script box").clicked() {
                         self.show_scripts = !self.show_scripts;
                     }
                     ui.label("Before Formula Scripts");
@@ -885,9 +886,9 @@ impl SetValuesDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argos_expr::{Expr, SimpleHost};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
-    use sheaf_expr::{Expr, SimpleHost};
 
     struct SearchState {
         doc: Document,
@@ -899,10 +900,10 @@ mod tests {
         let mut project = Project::new();
         let book = project.add_workbook("");
         project
-            .add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 4.0, 9.0]))
+            .add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![1.0, 4.0, 9.0]))
             .unwrap();
         let target =
-            project.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::default()).unwrap();
+            project.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::default()).unwrap();
         let dialog = SetValuesDialog::new(&project, target);
         let mut harness = Harness::builder().with_size(egui::vec2(1050.0, 800.0)).with_step_dt(0.02).build_state(
             |ctx, state: &mut SearchState| {

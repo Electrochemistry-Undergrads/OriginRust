@@ -1,5 +1,5 @@
 //! The AI link (T25 phase 2): Tools > AI Assistants (MCP) and what the UI thread does with the calls
-//! of `sheaf-mcp --attach`. The fake assistant is the real proxy code running in this process, talking
+//! of `argos-mcp --attach`. The fake assistant is the real proxy code running in this process, talking
 //! to the app over a real socket. Every test listens in its own folder under the temporary folder; none
 //! touches the user's real run folders (`Startup::default()` has no folder for the link).
 
@@ -7,12 +7,12 @@ mod app_context;
 mod undo_ai;
 
 use super::*;
+use argos_mcp::link::client::{self, ClientOptions};
+use argos_mcp::link::frame::{self, Line};
+use argos_mcp::link::proto::{CLOSED_FOR_ASSISTANT, Request};
+use argos_mcp::proxy::{self, ProxyConfig};
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_mcp::link::client::{self, ClientOptions};
-use sheaf_mcp::link::frame::{self, Line};
-use sheaf_mcp::link::proto::{CLOSED_FOR_ASSISTANT, Request};
-use sheaf_mcp::proxy::{self, ProxyConfig};
-use sheaf_mcp::roots::Roots;
 use std::io::{BufReader, Read, Write};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -55,17 +55,17 @@ impl Drop for Dirs {
 }
 
 /// The application with the link folder of `dirs`; `on` is the `--mcp` flag.
-fn start_link(dirs: &Dirs, on: bool) -> Harness<'static, SheafApp> {
+fn start_link(dirs: &Dirs, on: bool) -> Harness<'static, ArgosApp> {
     let startup = Startup { mcp: on, mcp_dirs: Some(vec![dirs.run()]), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
 
-fn tick_link(h: &mut Harness<'static, SheafApp>) {
+fn tick_link(h: &mut Harness<'static, ArgosApp>) {
     menu(h, "Tools", "AI Assistants (MCP)");
 }
 
@@ -74,7 +74,7 @@ fn tick_link(h: &mut Harness<'static, SheafApp>) {
 const LIVE_WAIT: Duration = Duration::from_secs(60);
 
 /// Runs frames until `cond` holds.
-fn until(h: &mut Harness<'static, SheafApp>, what: &str, mut cond: impl FnMut(&Harness<'static, SheafApp>) -> bool) {
+fn until(h: &mut Harness<'static, ArgosApp>, what: &str, mut cond: impl FnMut(&Harness<'static, ArgosApp>) -> bool) {
     let start = Instant::now();
     while start.elapsed() < LIVE_WAIT {
         if cond(h) {
@@ -123,7 +123,7 @@ impl Write for Sink {
     }
 }
 
-/// An MCP client talking to the real `sheaf-mcp --attach` code through pipes made of channels.
+/// An MCP client talking to the real `argos-mcp --attach` code through pipes made of channels.
 struct Assistant {
     tx: Option<Sender<Vec<u8>>>,
     out: Arc<Mutex<Vec<u8>>>,
@@ -165,7 +165,7 @@ impl Assistant {
     }
 
     /// The reply to `id` (the whole JSON-RPC message) once the app has answered, running its frames.
-    fn wait(&self, h: &mut Harness<'static, SheafApp>, id: u64) -> Value {
+    fn wait(&self, h: &mut Harness<'static, ArgosApp>, id: u64) -> Value {
         let mut reply = None;
         until(h, "the reply of the app", |_| {
             reply = self.find(id);
@@ -175,7 +175,7 @@ impl Assistant {
     }
 
     /// A call and its `result` (a tool error is a result with `isError`).
-    fn call(&mut self, h: &mut Harness<'static, SheafApp>, name: &str, args: Value) -> Value {
+    fn call(&mut self, h: &mut Harness<'static, ArgosApp>, name: &str, args: Value) -> Value {
         let id = self.request(name, args);
         let r = self.wait(h, id);
         assert!(r.get("error").is_none(), "{r}");
@@ -192,11 +192,11 @@ fn text(result: &Value) -> String {
     result["content"][0]["text"].as_str().unwrap_or_default().to_string()
 }
 
-fn log_has(h: &Harness<'static, SheafApp>, needle: &str) -> bool {
+fn log_has(h: &Harness<'static, ArgosApp>, needle: &str) -> bool {
     h.state().logs.messages.iter().any(|m| m.text.contains(needle))
 }
 
-fn graph_count(h: &Harness<'static, SheafApp>) -> usize {
+fn graph_count(h: &Harness<'static, ArgosApp>) -> usize {
     project(h).windows.iter().filter(|w| matches!(w, Window::Graph(_))).count()
 }
 
@@ -458,7 +458,7 @@ fn the_attached_app_refuses_to_save_a_project_for_the_assistant() {
     let dirs = Dirs::new("save");
     let mut h = start_link(&dirs, false);
     tick_link(&mut h);
-    let target = dirs.root().join("out.sheaf");
+    let target = dirs.root().join("out.argos");
     let options = ClientOptions::new("raw", vec![dirs.root().to_string_lossy().into_owned()]);
     let mut link = client::connect(&[dirs.run()], &options).unwrap();
     let call = Request::Call { id: 1, name: "save_project".into(), args: json!({"path": target}), structured: false };
@@ -529,7 +529,7 @@ fn the_tooltip_and_the_log_show_a_client_name_without_bidi_or_control_characters
     let tip = crate::live::tooltip(h.state().live.clients());
     assert!(tip.contains("evil-client"), "{tip}");
     assert!(!tip.contains('\u{202e}') && !tip.contains('\u{7}') && !tip.contains('\u{200b}'), "{tip:?}");
-    let displayed_root = sheaf_mcp::roots::plain(dirs.root());
+    let displayed_root = argos_mcp::roots::plain(dirs.root());
     assert!(tip.contains(displayed_root.to_string_lossy().as_ref()), "the tooltip names the folders: {tip}");
     assert!(log_has(&h, "evil-client"), "{:?}", h.state().logs.messages);
     assert!(

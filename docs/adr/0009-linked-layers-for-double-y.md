@@ -5,7 +5,7 @@ Status: accepted (2026-11-12)
 ## Context
 
 The owner needs figures with two Y axes over one X axis (current and charge against time, capacity
-and coulombic efficiency against cycle number). Until now a Sheaf layer had one X and one Y axis,
+and coulombic efficiency against cycle number). Until now an Argos layer had one X and one Y axis,
 and a graph with several layers drew each layer on its own.
 
 Origin makes a double-Y graph from two layers on one page: the second layer is linked to the
@@ -25,7 +25,7 @@ Two models were considered:
 
 ## Decision
 
-Sheaf uses linked layers (option 1), as Origin does.
+Argos uses linked layers (option 1), as Origin does.
 
 - `Layer.link: Option<LayerLink { parent, x, y }>` with `ScaleLink::None` or `Straight`.
   A link is valid only when the parent comes earlier and is not linked itself; an invalid link is
@@ -36,7 +36,7 @@ Sheaf uses linked layers (option 1), as Origin does.
   X axis whose automatic range covers every linked layer's data, and page fitting over the labels
   of the whole group.
 - The feel of a per-plot choice is offered on top of the model: `Project::add_right_y_layer`,
-  `Project::move_plot_to_layer`, the `--y2` option of `sheaf plot`, and later a "left axis / right
+  `Project::move_plot_to_layer`, the `--y2` option of `argos plot`, and later a "left axis / right
   axis" choice per plot in the app, all of which create the right layer the first time.
 - All new fields have serde defaults and are not written while they have their default value, so
   older project files load and draw unchanged, and graphs that do not use the feature are saved

@@ -1,6 +1,6 @@
 //! Statistics > Quality > Rare Event Chart (G/T) as a tool of `Project::analyze` (T364; Origin 2027's Quality
-//! improvement apps, not in Origin 2016, so the layout is Sheaf's own). The numerics are in
-//! `sheaf_calc::rarechart`; `docs/spec/statistics.md` section 35 says what is computed and written.
+//! improvement apps, not in Origin 2016, so the layout is Argos's own). The numerics are in
+//! `argos_calc::rarechart`; `docs/spec/statistics.md` section 35 says what is computed and written.
 //!
 //! Every chosen column is a chart of its own, in row order with missing values left out.
 

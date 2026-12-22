@@ -5,7 +5,7 @@
 //! of observations (per group) whose power reaches the wanted power. The rules and the numbers Origin gave are
 //! in `docs/spec/statistics.md` section 12.
 //!
-//! **Proportions and variances** (T415; Sheaf's own, not measured in Origin): the tests Sheaf runs in section 21.
+//! **Proportions and variances** (T415; Argos's own, not measured in Origin): the tests Argos runs in section 21.
 //! One proportion, the normal-approximation z test with the standard error at the hypothesized proportion: two-sided
 //! power `Phi((|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q)) + Phi((-|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))`
 //! with `z` the `1 - alpha/2` normal point, one-sided only the first term with `z` at `1 - alpha`. Two proportions of

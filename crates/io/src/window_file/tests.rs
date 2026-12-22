@@ -1,13 +1,13 @@
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, RecalcMode};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, RecalcMode};
 use std::io::Write;
 
 struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sheaf-io-winfile-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-io-winfile-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Scratch(dir)
@@ -52,7 +52,7 @@ fn a_workbook_file_round_trips_with_all_its_data() {
     let mut p = Project::new();
     let (b, x, y, t) = rich_book(&mut p, "demo \u{3b1}");
     rich_book(&mut p, "other");
-    let path = dir.file("demo.sheafbook");
+    let path = dir.file("demo.argosbook");
     let saved = save_window(&p, b, &path).unwrap();
     assert_eq!((saved.kind, saved.windows), (WindowFileKind::Book, 1));
     assert!(saved.notes.is_empty());
@@ -74,7 +74,7 @@ fn a_graph_file_holds_its_two_source_books_and_opens_with_its_data() {
     let (_b2, _, y2, _) = rich_book(&mut p, "second");
     let (_b3, _, _, _) = rich_book(&mut p, "not read by the graph");
     let g = p.plot_columns(Template::Line, &[y1, y2]).unwrap();
-    let path = dir.file("two.sheafgraph");
+    let path = dir.file("two.argosgraph");
     let saved = save_window(&p, g, &path).unwrap();
     assert_eq!((saved.kind, saved.windows), (WindowFileKind::Graph, 3));
 
@@ -108,7 +108,7 @@ fn a_formula_that_reads_a_book_outside_the_window_is_dropped_with_a_note() {
     let c = p.add_column(a, 0, Designation::Y, ColumnData::numeric(vec![0.0; 4])).unwrap();
     p.set_column_values_with(c, "[Book2]Sheet1!col(B) + 1", None, RecalcMode::Auto).unwrap();
     let before = p.column(c).unwrap().data.clone();
-    let path = dir.file("a.sheafbook");
+    let path = dir.file("a.argosbook");
     let saved = save_window(&p, a, &path).unwrap();
     assert_eq!(saved.notes.len(), 1, "{:?}", saved.notes);
     assert!(saved.notes[0].contains("Book2"));
@@ -121,7 +121,7 @@ fn a_formula_that_reads_a_book_outside_the_window_is_dropped_with_a_note() {
 #[test]
 fn a_file_of_garbage_or_a_cut_file_is_an_error_not_a_panic() {
     let dir = Scratch::new("corrupt");
-    let junk = dir.file("junk.sheafbook");
+    let junk = dir.file("junk.argosbook");
     std::fs::write(&junk, b"this is not a zip archive at all").unwrap();
     assert!(matches!(load_window(&junk), Err(IoError::Zip { .. })));
     assert!(!is_window_file(&dir.file("missing.txt")));
@@ -129,13 +129,13 @@ fn a_file_of_garbage_or_a_cut_file_is_an_error_not_a_panic() {
 
     let mut p = Project::new();
     let (b, _, _, _) = rich_book(&mut p, "");
-    let good = dir.file("good.sheafbook");
+    let good = dir.file("good.argosbook");
     save_window(&p, b, &good).unwrap();
     let bytes = std::fs::read(&good).unwrap();
-    let cut = dir.file("cut.sheafbook");
+    let cut = dir.file("cut.argosbook");
     std::fs::write(&cut, &bytes[..bytes.len() / 2]).unwrap();
     assert!(load_window(&cut).is_err());
-    assert!(matches!(load_window(&dir.file("absent.sheafbook")), Err(IoError::Io { .. })));
+    assert!(matches!(load_window(&dir.file("absent.argosbook")), Err(IoError::Io { .. })));
 }
 
 /// An archive with the given manifest and project descriptions.
@@ -156,27 +156,27 @@ fn archive(path: &Path, manifest: &str, project: Option<&str>) {
 fn a_marker_that_does_not_fit_the_content_is_reported() {
     let dir = Scratch::new("marker");
     let empty = serde_json::to_string(&Project::new()).unwrap();
-    let manifest = |marker: &str| format!(r#"{{"format":"sheaf-project","version":1,"window":"{marker}"}}"#);
+    let manifest = |marker: &str| format!(r#"{{"format":"argos-project","version":1,"window":"{marker}"}}"#);
 
-    let unknown = dir.file("unknown.sheafbook");
+    let unknown = dir.file("unknown.argosbook");
     archive(&unknown, &manifest("chart"), Some(&empty));
     let e = load_window(&unknown).unwrap_err();
     assert!(matches!(e, IoError::Corrupt { .. }) && e.to_string().contains("chart"), "{e}");
 
-    let nothing = dir.file("nothing.sheafgraph");
+    let nothing = dir.file("nothing.argosgraph");
     archive(&nothing, &manifest("graph"), Some(&empty));
     let e = load_window(&nothing).unwrap_err();
     assert!(matches!(e, IoError::Corrupt { .. }), "{e}");
 
-    let no_project = dir.file("noproject.sheafbook");
+    let no_project = dir.file("noproject.argosbook");
     archive(&no_project, &manifest("workbook"), None);
     assert!(matches!(load_window(&no_project), Err(IoError::Corrupt { .. })));
 
-    let newer = dir.file("newer.sheafbook");
-    archive(&newer, r#"{"format":"sheaf-project","version":99,"window":"workbook"}"#, Some(&empty));
+    let newer = dir.file("newer.argosbook");
+    archive(&newer, r#"{"format":"argos-project","version":99,"window":"workbook"}"#, Some(&empty));
     assert!(matches!(load_window(&newer), Err(IoError::UnsupportedVersion { .. })));
 
-    let foreign = dir.file("foreign.sheafbook");
+    let foreign = dir.file("foreign.argosbook");
     archive(&foreign, r#"{"format":"something-else","version":1,"window":"workbook"}"#, Some(&empty));
     assert!(load_window(&foreign).is_err());
 }
@@ -188,12 +188,12 @@ fn a_missing_column_data_member_is_an_error_naming_the_column() {
     let (b, _, _, _) = rich_book(&mut p, "");
     let extract = p.extract_window(b).unwrap();
     let json = serde_json::to_string(&extract.project).unwrap();
-    let path = dir.file("nodata.sheafbook");
-    archive(&path, r#"{"format":"sheaf-project","version":1,"window":"workbook"}"#, Some(&json));
+    let path = dir.file("nodata.argosbook");
+    archive(&path, r#"{"format":"argos-project","version":1,"window":"workbook"}"#, Some(&json));
     let error = load_window(&path).expect_err("a column without its data member is an error");
     assert!(matches!(error, IoError::MissingColumnData { .. }), "{error:?}");
     let shown = error.to_string();
-    assert!(shown.contains("nodata.sheafbook"), "the error names the file: {shown}");
+    assert!(shown.contains("nodata.argosbook"), "the error names the file: {shown}");
     let IoError::MissingColumnData { column, .. } = &error else { unreachable!() };
     assert!(!column.is_empty() && shown.contains(column.as_str()), "the error names the column: {shown}");
 }
@@ -203,9 +203,9 @@ fn a_window_file_is_never_taken_for_a_project_and_a_project_never_for_a_window_f
     let dir = Scratch::new("never");
     let mut p = Project::new();
     let (b, _, _, _) = rich_book(&mut p, "");
-    let window = dir.file("w.sheafbook");
+    let window = dir.file("w.argosbook");
     save_window(&p, b, &window).unwrap();
-    let project = dir.file("p.sheaf");
+    let project = dir.file("p.argos");
     project_file::save(&p, &project).unwrap();
 
     assert!(matches!(project_file::load(&window), Err(IoError::IsAWindowFile { .. })));
@@ -216,15 +216,15 @@ fn a_window_file_is_never_taken_for_a_project_and_a_project_never_for_a_window_f
     assert_eq!(window_file_kind(&window), Some(WindowFileKind::Book));
     assert_eq!(window_file_kind(&project), None);
 
-    // A window file renamed to .sheaf is still a window file.
-    let renamed = dir.file("renamed.sheaf");
+    // A window file renamed to .argos is still a window file.
+    let renamed = dir.file("renamed.argos");
     std::fs::copy(&window, &renamed).unwrap();
     assert!(is_window_file(&renamed) && !crate::is_project_file(&renamed));
     assert!(crate::open_project(&renamed).is_err());
     assert_eq!(load_window(&renamed).unwrap().kind, WindowFileKind::Book);
 
-    // A project renamed to .sheafbook is not accepted as a window file.
-    let disguised = dir.file("disguised.sheafbook");
+    // A project renamed to .argosbook is not accepted as a window file.
+    let disguised = dir.file("disguised.argosbook");
     std::fs::copy(&project, &disguised).unwrap();
     assert!(matches!(load_window(&disguised), Err(IoError::NotAWindowFile { .. })));
 
@@ -242,12 +242,12 @@ fn a_window_file_is_never_taken_for_a_project_and_a_project_never_for_a_window_f
 
 #[test]
 fn the_extension_names_the_kind_in_any_letter_case() {
-    assert_eq!(WindowFileKind::from_extension(Path::new("a.SheafBook")), Some(WindowFileKind::Book));
-    assert_eq!(WindowFileKind::from_extension(Path::new("a.sheafgraph")), Some(WindowFileKind::Graph));
-    assert_eq!(WindowFileKind::from_extension(Path::new("a.sheaf")), None);
+    assert_eq!(WindowFileKind::from_extension(Path::new("a.ArgosBook")), Some(WindowFileKind::Book));
+    assert_eq!(WindowFileKind::from_extension(Path::new("a.argosgraph")), Some(WindowFileKind::Graph));
+    assert_eq!(WindowFileKind::from_extension(Path::new("a.argos")), None);
     assert_eq!(WindowFileKind::from_extension(Path::new("a")), None);
-    assert!(is_window_file(Path::new("nowhere/a.SHEAFGRAPH")));
-    assert!(!is_window_file(Path::new("nowhere/a.sheaf")), "an unreadable .sheaf is no window file");
+    assert!(is_window_file(Path::new("nowhere/a.ARGOSGRAPH")));
+    assert!(!is_window_file(Path::new("nowhere/a.argos")), "an unreadable .argos is no window file");
     assert!(!is_window_file(Path::new("nowhere/a.opj")));
     for kind in [WindowFileKind::Book, WindowFileKind::Graph] {
         assert_eq!(WindowFileKind::from_marker(kind.marker()), Some(kind));
@@ -257,20 +257,20 @@ fn the_extension_names_the_kind_in_any_letter_case() {
 #[test]
 fn a_name_without_the_extension_of_its_kind_gets_it_added() {
     let book = default_extension(Path::new("/x/demo"), WindowFileKind::Book);
-    assert_eq!(book, Path::new("/x/demo.sheafbook"));
-    assert_eq!(default_extension(Path::new("/x/demo.v2"), WindowFileKind::Graph), Path::new("/x/demo.v2.sheafgraph"));
-    assert_eq!(default_extension(Path::new("/x/g"), WindowFileKind::Graph), Path::new("/x/g.sheafgraph"));
+    assert_eq!(book, Path::new("/x/demo.argosbook"));
+    assert_eq!(default_extension(Path::new("/x/demo.v2"), WindowFileKind::Graph), Path::new("/x/demo.v2.argosgraph"));
+    assert_eq!(default_extension(Path::new("/x/g"), WindowFileKind::Graph), Path::new("/x/g.argosgraph"));
     assert_eq!(
-        default_extension(Path::new("/x/keep.sheaf"), WindowFileKind::Graph),
-        Path::new("/x/keep.sheaf.sheafgraph"),
+        default_extension(Path::new("/x/keep.argos"), WindowFileKind::Graph),
+        Path::new("/x/keep.argos.argosgraph"),
         "a project name is never reused"
     );
     assert_eq!(
-        default_extension(Path::new("/x/g.sheafbook"), WindowFileKind::Graph),
-        Path::new("/x/g.sheafbook.sheafgraph"),
+        default_extension(Path::new("/x/g.argosbook"), WindowFileKind::Graph),
+        Path::new("/x/g.argosbook.argosgraph"),
         "the extension of the other kind is not reused"
     );
-    assert_eq!(default_extension(Path::new("/x/ok.SheafGraph"), WindowFileKind::Graph), Path::new("/x/ok.SheafGraph"));
+    assert_eq!(default_extension(Path::new("/x/ok.ArgosGraph"), WindowFileKind::Graph), Path::new("/x/ok.ArgosGraph"));
 }
 
 #[test]
@@ -278,7 +278,7 @@ fn saving_replaces_an_older_file_and_leaves_no_temporary_file() {
     let dir = Scratch::new("atomic");
     let mut p = Project::new();
     let (b, _, y, _) = rich_book(&mut p, "");
-    let path = dir.file("w.sheafbook");
+    let path = dir.file("w.argosbook");
     std::fs::write(&path, b"old").unwrap();
     save_window(&p, b, &path).unwrap();
     p.column_mut(y).unwrap().data = ColumnData::numeric(vec![42.0]);
@@ -286,7 +286,7 @@ fn saving_replaces_an_older_file_and_leaves_no_temporary_file() {
     assert_eq!(column_values(&load_window(&path).unwrap().project, y), [42.0]);
     let names: Vec<String> =
         std::fs::read_dir(&dir.0).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    assert_eq!(names, ["w.sheafbook"]);
+    assert_eq!(names, ["w.argosbook"]);
 }
 
 #[test]
@@ -294,10 +294,10 @@ fn a_failed_save_leaves_the_old_file_and_no_temporary_file() {
     let dir = Scratch::new("failed");
     let mut p = Project::new();
     let (b, _, _, _) = rich_book(&mut p, "");
-    let path = dir.file("w.sheafbook");
+    let path = dir.file("w.argosbook");
     save_window(&p, b, &path).unwrap();
     let before = std::fs::read(&path).unwrap();
-    let nowhere = dir.file("no-folder/w.sheafbook");
+    let nowhere = dir.file("no-folder/w.argosbook");
     assert!(save_window(&p, b, &nowhere).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), before);
     assert!(matches!(save_window(&p, WindowId(999), &path), Err(IoError::NoSuchWindow { id: 999 })));
@@ -309,7 +309,7 @@ fn opening_the_same_window_file_twice_adds_two_windows_with_different_names() {
     let dir = Scratch::new("twice");
     let mut p = Project::new();
     let (b, _, y, _) = rich_book(&mut p, "");
-    let path = dir.file("w.sheafbook");
+    let path = dir.file("w.argosbook");
     save_window(&p, b, &path).unwrap();
     let mut target = Project::new();
     for _ in 0..2 {

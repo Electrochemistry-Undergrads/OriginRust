@@ -1,7 +1,7 @@
 //! Literal blocks must protect automatic axis-title substitutions (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind};
-use sheaf_core::template::Template;
+use argos_core::template::Template;
 
 fn literal_title(raw: &str) -> (Project, WindowId) {
     let (mut p, g) = tests::project(Template::LineSymbol, vec![1.0, 2.0, 3.0], vec![vec![2.0, 3.0, 4.0]]);

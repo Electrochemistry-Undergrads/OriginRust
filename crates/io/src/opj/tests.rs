@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn into_project_keeps_window_names_and_drops_trailing_missing_cells() {
-    use sheaf_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook};
+    use argos_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook};
     let mut book = Workbook::new(WindowId(0), "Rates");
     let cols = &mut book.sheets[0].columns;
     cols.push(Column::new(
@@ -31,7 +31,7 @@ fn into_project_keeps_window_names_and_drops_trailing_missing_cells() {
     let lens: Vec<usize> = b.sheets[0].columns.iter().map(|c| c.len()).collect();
     assert_eq!(lens, [3, 1, 0], "a missing value inside the data stays; the padding at the end goes");
 }
-use sheaf_core::column::ColumnData;
+use argos_core::column::ColumnData;
 use std::io::Cursor;
 
 const MISSING_BYTES: f64 = dataset::MISSING;
@@ -401,8 +401,8 @@ fn local_origin_files_give_their_matrices() {
 /// 38-40 Month 1-3, 41-43 Day of Week 1-3.
 #[test]
 fn local_origin_file_gives_date_and_time_displays() {
-    use sheaf_core::datetime::{DatePattern, TimePattern};
-    use sheaf_core::format::{NameStyle, NumberFormat as F};
+    use argos_core::datetime::{DatePattern, TimePattern};
+    use argos_core::format::{NameStyle, NumberFormat as F};
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../re-workspace/scratch/t474/d1.opj");
     if !path.exists() {
         eprintln!("opj: {} not found; skipping", path.display());
@@ -471,7 +471,7 @@ fn local_origin_file_gives_the_sheet_long_name() {
 /// Origin 2016's own file with numeric displays (T337; `re-workspace/scratch/t337/f.opj`, local only).
 #[test]
 fn local_origin_file_gives_the_numeric_displays() {
-    use sheaf_core::format::NumberFormat as F;
+    use argos_core::format::NumberFormat as F;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../re-workspace/scratch/t337/f.opj");
     if !path.exists() {
         eprintln!("opj: {} not found; skipping", path.display());
@@ -553,7 +553,7 @@ fn local_figure_project_gives_a_column_graph() {
     let layer = &graphs[0].layers[0];
     assert_eq!(layer.plots.len(), 1, "the error column is attached to the bars");
     let plot = &layer.plots[0];
-    assert_eq!(plot.kind, sheaf_core::graph::PlotKind::Column);
+    assert_eq!(plot.kind, argos_core::graph::PlotKind::Column);
     assert!(plot.y_error.is_some() && project.numeric(plot.y).is_some());
     assert_eq!((layer.y_axis.min, layer.y_axis.max), (Some(0.0), Some(3.25)));
     assert!(layer.labels.len() >= 6);
@@ -632,22 +632,22 @@ fn local_pre_9_sample_has_one_graph() {
 
 #[test]
 fn into_project_renumbers_the_stack_offsets_with_the_columns() {
-    use sheaf_core::graph::{PlotOffset, Stack};
-    use sheaf_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook};
+    use argos_core::graph::{PlotOffset, Stack};
+    use argos_core::{Column, ColumnData, ColumnId, Designation, WindowId, Workbook};
     let mut book = Workbook::new(WindowId(0), "XRD");
     let cols = &mut book.sheets[0].columns;
     cols.push(Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric(vec![1.0, 2.0])));
     cols.push(Column::new(ColumnId(2), "B", Designation::Y, ColumnData::numeric(vec![3.0, 4.0])));
     cols.push(Column::new(ColumnId(3), "C", Designation::Y, ColumnData::numeric(vec![5.0, 6.0])));
-    let mut graph = sheaf_core::template::Template::Line.new_graph(WindowId(0), "Stacked");
+    let mut graph = argos_core::template::Template::Line.new_graph(WindowId(0), "Stacked");
     let layer = &mut graph.layers[0];
     for y in [2, 3] {
-        layer.plots.push(sheaf_core::graph::Plot {
+        layer.plots.push(argos_core::graph::Plot {
             x: Some(ColumnId(1)),
             y: ColumnId(y),
             y_error: None,
             rows: None,
-            kind: sheaf_core::graph::PlotKind::Line,
+            kind: argos_core::graph::PlotKind::Line,
             line: layer.default_line.clone(),
             symbol: layer.default_symbol.clone(),
             label: None,
@@ -656,7 +656,7 @@ fn into_project_renumbers_the_stack_offsets_with_the_columns() {
             group: None,
             x_error: None,
             y_base: None,
-            error: sheaf_core::graph::ErrorStyle::default(),
+            error: argos_core::graph::ErrorStyle::default(),
             hist: Default::default(),
             ridge: Default::default(),
             hexbin: Default::default(),
@@ -710,14 +710,14 @@ fn local_xrd_project_keeps_the_offsets_of_its_stacked_graphs() {
     let project = read_opj(&path).unwrap().into_project();
     let graph = project.graphs().find(|g| g.name == "AllDopantsXRD").expect("the graph is read");
     let layer = &graph.layers[0];
-    assert_eq!(layer.stack, sheaf_core::graph::Stack::Individual);
+    assert_eq!(layer.stack, argos_core::graph::Stack::Individual);
     let offsets: Vec<f64> = layer.plots.iter().map(|p| layer.plot_offset(p.y).map_or(f64::NAN, |o| o.y)).collect();
     assert_eq!(offsets.len(), 6);
     assert_eq!(offsets[0], 0.0);
     assert!(offsets.windows(2).all(|w| w[1] > w[0]), "each curve above the one before: {offsets:?}");
     // A graph whose curves are not moved has no stack.
     let plain = project.graphs().find(|g| g.name == "LMOafter100cycle").expect("the graph is read");
-    assert_eq!(plain.layers[0].stack, sheaf_core::graph::Stack::None);
+    assert_eq!(plain.layers[0].stack, argos_core::graph::Stack::None);
     assert!(plain.layers[0].plot_offsets.is_empty());
 }
 
@@ -735,11 +735,11 @@ fn masked_cells_are_read_from_the_mask_block() {
 }
 
 /// Projects saved by Origin 2016 with `wcellmask` (re-workspace/scratch/opjmask, local only):
-/// `SHEAF_OPJ_MASK_DIR=<that folder> cargo test -p sheaf-io -- --ignored origin_written_masks`.
+/// `ARGOS_OPJ_MASK_DIR=<that folder> cargo test -p argos-io -- --ignored origin_written_masks`.
 #[test]
 #[ignore]
 fn origin_written_masks() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_MASK_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_MASK_DIR") else { return };
     let rows = |file: &str, book: &str, col: &str| -> Vec<usize> {
         let imp = read_opj(&std::path::Path::new(&dir).join(file)).unwrap();
         let b = imp.workbooks.iter().find(|b| b.name == book).unwrap();

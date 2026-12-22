@@ -1,10 +1,10 @@
 //! The IIR Filter and FIR Filter tools of `Project::analyze` (Analysis > Signal Processing; T55,
-//! analysis-tools.md 17). The filters are designed and applied by `sheaf_calc::{iir, fir}`; this
+//! analysis-tools.md 17). The filters are designed and applied by `argos_calc::{iir, fir}`; this
 //! file reads the input, takes the sample frequency from the X column when the frequencies are in
 //! Hz and writes the filtered column next to the input, with the filter in its comment.
 
 use super::*;
-use sheaf_calc::{FirMethod, FirSpec, FreqUnit, IirSpec};
+use argos_calc::{FirMethod, FirSpec, FreqUnit, IirSpec};
 
 fn error(e: calc::FilterError, name: &str) -> AnalysisError {
     AnalysisError::BadOption(format!("{name}: {e}"))

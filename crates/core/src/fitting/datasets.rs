@@ -1,9 +1,9 @@
 //! Nonlinear Implicit Curve Fit and Compare Datasets on worksheet columns (`docs/spec/fitting.md`, sections 17 and
-//! 18). The numerics are in `sheaf_fit::implicit` and `sheaf_fit::compare_data`; this file gathers the columns and
+//! 18). The numerics are in `argos_fit::implicit` and `argos_fit::compare_data`; this file gathers the columns and
 //! places the results in the workbook. Nothing changes in the project when one of these fails.
 
-use sheaf_fit::compare_data::{ALPHA, DatasetComparison, compare_datasets};
-use sheaf_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
+use argos_fit::compare_data::{ALPHA, DatasetComparison, compare_datasets};
+use argos_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
 
 use super::{FitData, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
@@ -186,7 +186,7 @@ impl Project {
         let mut curve_ws = Worksheet::new(format!("FitImplicitCurve{n}"));
 
         let p = &report.params;
-        let numbers = |f: &dyn Fn(&sheaf_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
+        let numbers = |f: &dyn Fn(&argos_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
         let level = format!("{}%", (report.confidence_level * 100.0 * 1e6).round() / 1e6);
         let columns: Vec<(Designation, String, ColumnData)> = vec![
             (Designation::Label, "Parameter".into(), ColumnData::text(p.iter().map(|q| q.name.clone()).collect())),
@@ -279,8 +279,8 @@ impl Project {
     }
 
     /// Compares the fits of one model to two datasets (the Y columns of `a` and `b`, each with its X column): both
-    /// are fitted separately and pooled with all parameters shared, then compared with Sheaf's F-test
-    /// (`sheaf_fit::compare_data`; Origin's report was not measured). The report goes to a new sheet
+    /// are fitted separately and pooled with all parameters shared, then compared with Argos's F-test
+    /// (`argos_fit::compare_data`; Origin's report was not measured). The report goes to a new sheet
     /// `FitCompareData<n>` of the workbook of the first dataset.
     pub fn compare_datasets(
         &mut self,
@@ -351,7 +351,7 @@ impl Project {
             nan,
             &format!("both datasets fitted together with shared parameters ({} points)", c.n_shared),
         );
-        row("F value", c.f, nan, "F-test: one parameter set fits both datasets (Sheaf's test, not Origin's)");
+        row("F value", c.f, nan, "F-test: one parameter set fits both datasets (Argos's test, not Origin's)");
         row("F-test df1", c.df1 as f64, nan, "");
         row("F-test df2", c.df2 as f64, nan, "");
         row("Prob>F", c.prob, nan, &format!("significance level {ALPHA}"));

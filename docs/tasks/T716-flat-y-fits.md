@@ -6,5 +6,5 @@ with `fitlr`, `nlfit` (Line) and `fitpoly` on y = 5 at x 1..6 (`re-workspace/scr
 
 ## Result
 
-Origin leaves r, R-square and adjusted R-square missing for `fitlr` and the nonlinear fit, as Sheaf does; only
+Origin leaves r, R-square and adjusted R-square missing for `fitlr` and the nonlinear fit, as Argos does; only
 `fitpoly` reports r = 0.

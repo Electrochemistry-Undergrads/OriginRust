@@ -5,7 +5,7 @@
 //! the smallest to the largest Z of the layer's colour mapped plot. A bubble scale is Origin's measured
 //! size legend: four circles, the smallest Z and three equal steps up to the largest, labelled with two
 //! decimals, titled with the Z column. Where Origin puts them by default, and their other options, were
-//! not measured: Sheaf stacks them right of the frame until they are moved.
+//! not measured: Argos stacks them right of the frame until they are moved.
 
 use crate::LayerGeometry;
 use crate::data::PlotData;
@@ -15,9 +15,9 @@ use crate::hit;
 use crate::plots::{BUBBLE_MAX_PT, BUBBLE_MIN_PT, symbol_item, symbol_path, z_fraction, z_range};
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject};
 use crate::text::{self, ASCENT, DESCENT};
-use sheaf_core::Project;
-use sheaf_core::graph::Layer;
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::Project;
+use argos_core::graph::Layer;
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
 
 /// Circles of a bubble scale.
 const BUBBLES: usize = 4;

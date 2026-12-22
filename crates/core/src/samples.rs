@@ -1,7 +1,7 @@
 //! File > Open Sample Projects and Help > Open Sample Projects > Sample Projects (T133): small projects
-//! Sheaf builds on the spot, each a workbook of made-up data (from formulas and a fixed pseudo-random
+//! Argos builds on the spot, each a workbook of made-up data (from formulas and a fixed pseudo-random
 //! sequence, so every opening is the same) and a graph that shows one kind of plot. Origin ships sample
-//! `.opju` files; Sheaf has its own samples (`docs/spec/gui-look.md`, "Sample Projects").
+//! `.opju` files; Argos has its own samples (`docs/spec/gui-look.md`, "Sample Projects").
 
 use crate::column::{ColumnData, Designation};
 use crate::ids::ColumnId;

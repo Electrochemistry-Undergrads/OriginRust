@@ -21,7 +21,7 @@ o = ['//! Numbers copied from Origin reference runs of the one-way ANOVA means c
      '}', '', 'pub const HOLM: &[HolmCase] = &[']
 for ci, c in enumerate(cases):
     if c['name'] in ('const',):
-        continue  # 0/0 in Origin; Sheaf says p = 1 (documented in statistics.md)
+        continue  # 0/0 in Origin; Argos says p = 1 (documented in statistics.md)
     k = len(c['groups']); npair = k * (k - 1) // 2
     for m in c['methods']:
         rc, rows = res[(ci, m)]

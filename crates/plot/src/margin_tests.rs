@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::scene::{Anchor, Item, LayerScene, Scene, Stroke, TextItem};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn stroke(w: f64) -> Option<Stroke> {
     Some(Stroke::solid(Color::BLACK, w))
@@ -111,7 +111,7 @@ fn data_is_cut_at_the_frame_and_circles_use_their_full_extent() {
     near(view(&s, Margin::Tight, None, None), 10.0, 29.0, 60.0, 2.0);
     // A circle symbol made of two half arcs, 10 pt wide, centred on (50, 40).
     let mut d = String::new();
-    crate::plots::symbol_path(&mut d, sheaf_core::graph::SymbolShape::Circle, 50.0, 40.0, 10.0);
+    crate::plots::symbol_path(&mut d, argos_core::graph::SymbolShape::Circle, 50.0, 40.0, 10.0);
     let c = scene(vec![], vec![Item::Path { d, fill: Some(Color::BLACK), stroke: None }]);
     let b = view(&c, Margin::Tight, None, None);
     assert!((b.x - 45.0).abs() < 0.01 && (b.w - 10.0).abs() < 0.01, "{b:?}");

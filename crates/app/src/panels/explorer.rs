@@ -7,9 +7,9 @@ use super::PanelData;
 use crate::actions::Action;
 use crate::theme;
 use crate::workspace;
+use argos_core::project::{Folder, Window};
+use argos_core::{Project, WindowId};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use sheaf_core::project::{Folder, Window};
-use sheaf_core::{Project, WindowId};
 use std::cmp::Ordering;
 
 const ROW_H: f32 = 18.0;
@@ -203,7 +203,7 @@ pub fn windows_in(project: &Project, path: &[usize]) -> Vec<WindowId> {
 /// The windows the workspace shows for the active folder `path` under View > View Windows (T100);
 /// `None` when every window shows.
 pub fn shown_windows(project: &Project, path: &[usize]) -> Option<Vec<WindowId>> {
-    use sheaf_core::project::ViewWindows;
+    use argos_core::project::ViewWindows;
     match project.view_windows {
         ViewWindows::None => None,
         ViewWindows::ActiveFolder => Some(windows_in(project, path)),
@@ -712,7 +712,7 @@ fn row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::project::Folder;
+    use argos_core::project::Folder;
 
     fn project() -> (Project, WindowId, WindowId) {
         let mut p = Project::new();

@@ -6,7 +6,7 @@ list (pCLAMP, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::abf` reads ABF 1.x and 2.x files as Origin 2016's pCLAMP filter laid out its own samples: one sheet with a
+`argos_io::abf` reads ABF 1.x and 2.x files as Origin 2016's pCLAMP filter laid out its own samples: one sheet with a
 column per channel (gap-free) or per channel and sweep (Ch0Ep1, "<name> #ep1"), scaled to the channel's units in
 single precision, each with its sweep start and interval in ms as the sampling interval.
 

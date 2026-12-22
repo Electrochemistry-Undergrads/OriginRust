@@ -1,15 +1,15 @@
 //! A Format Cells draft belongs to the document snapshot that supplied its captured target.
 use super::*;
-use sheaf_core::cellformat::{CellFormat, FormatTarget};
+use argos_core::cellformat::{CellFormat, FormatTarget};
 
-fn book(tag: &str) -> Harness<'static, SheafApp> {
+fn book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu(h, "Format", "Cell...");
     assert!(h.state().cell_format.is_some());
 }
@@ -56,7 +56,7 @@ fn cell_lifetime_own_apply_refresh_control_keeps_two_steps_and_exact_captured_ta
     let mut first = before.clone();
     first.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         target.clone(),
-        CellFormat { fill: Some(sheaf_core::Color::rgb(255, 255, 153)), ..Default::default() },
+        CellFormat { fill: Some(argos_core::Color::rgb(255, 255, 153)), ..Default::default() },
     );
     assert_eq!(project(&h), &first);
     assert!(h.state().cell_format.is_some(), "own Apply must refresh its revision and remain usable");
@@ -72,7 +72,7 @@ fn cell_lifetime_own_apply_refresh_control_keeps_two_steps_and_exact_captured_ta
     let mut second = first.clone();
     second.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         target,
-        CellFormat { text_color: Some(sheaf_core::Color::rgb(17, 170, 51)), ..Default::default() },
+        CellFormat { text_color: Some(argos_core::Color::rgb(17, 170, 51)), ..Default::default() },
     );
     assert_eq!(project(&h), &second);
     assert!(h.state().cell_format.is_some());
@@ -130,7 +130,7 @@ fn cell_lifetime_numeric_draft_after_own_apply_cannot_leak_across_an_external_ed
     let mut applied = before.clone();
     applied.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         FormatTarget::Cells { columns: vec![b], rows: Some((1, Some(1))) },
-        CellFormat { fill: Some(sheaf_core::Color::rgb(255, 255, 153)), ..Default::default() },
+        CellFormat { fill: Some(argos_core::Color::rgb(255, 255, 153)), ..Default::default() },
     );
     assert_eq!(project(&h), &applied);
     click(&mut h, "Cell text color: RGB / HSL...");
@@ -144,13 +144,13 @@ fn cell_lifetime_numeric_draft_after_own_apply_cannot_leak_across_an_external_ed
     h.state_mut().doc.apply("Other edit", |p| p.workbook_mut(book).unwrap().name.push('x'));
     let expected = project(&h).clone();
     let revision = h.state().doc.revision();
-    let png = sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
+    let png = argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
     settle(&mut h);
     assert!(h.state().cell_format.is_none());
     assert_eq!(project(&h), &expected);
     assert_eq!(h.state().doc.revision(), revision);
     assert_eq!(h.state().doc.undo_label(), Some("Other edit"));
-    assert_eq!(sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), png);
+    assert_eq!(argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), png);
     menu(&mut h, "Edit", "Undo");
     assert_eq!(project(&h), &applied);
     menu(&mut h, "Edit", "Undo");

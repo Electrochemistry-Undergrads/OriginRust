@@ -7,9 +7,9 @@
 //! multiplied by `s`, the others stay. `Power` (`y = x^A`) has no prefactor, so y cannot be scaled
 //! through a parameter; instead its x range is scaled by `s^(1/A)`, which scales y by `s`.
 
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{FitOptions, fit};
-use sheaf_fit::report::FitStatus;
+use argos_fit::library;
+use argos_fit::nlsf::{FitOptions, fit};
+use argos_fit::report::FitStatus;
 
 struct Case {
     name: &'static str,

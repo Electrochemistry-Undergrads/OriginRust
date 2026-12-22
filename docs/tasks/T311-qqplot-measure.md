@@ -4,13 +4,13 @@
 data on X and the expected values on Y: the fitted quantiles at the scores, with the probability plot's
 estimates. Its reference line is `y = x` between the expected values' extremes, rounded out to the 1-2-5 step
 nearest a seventh of their range. Its band stands round that line on 51 even points, the probability plot's band
-at `p = F(x)`. Sheaf's Q-Q plot now does the same (`sheaf_calc::distfit::{qq_line_ends, qq_band}`) and matches
+at `p = F(x)`. Argos's Q-Q plot now does the same (`argos_calc::distfit::{qq_line_ends, qq_band}`) and matches
 nine Origin runs (five families, three scales).
 **Size:** S. **Follows:** T151, T308. **Spec:** statistics 16.2a.
 
 ## Left
 
-- Origin's sheet layout and Exchange X-Y Axes (Sheaf's "Data on X" tick does the swap).
+- Origin's sheet layout and Exchange X-Y Axes (Argos's "Data on X" tick does the swap).
 
 ## Tests
 

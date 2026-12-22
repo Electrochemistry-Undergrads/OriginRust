@@ -5,7 +5,7 @@
 #[path = "fixtures/expsmooth_init_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::expsmooth::{Damping, Init, SmoothModel, smooth_with_init};
+use argos_calc::expsmooth::{Damping, Init, SmoothModel, smooth_with_init};
 
 fn model(name: &str) -> SmoothModel {
     match name {

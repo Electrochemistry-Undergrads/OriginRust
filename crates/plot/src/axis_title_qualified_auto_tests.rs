@@ -1,7 +1,7 @@
 //! Qualified automatic titles reuse the target layer's existing automatic-title rules (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn automatic_titles() -> (Project, WindowId) {
     let (mut p, g) =
@@ -123,7 +123,7 @@ fn automatic_x_without_a_column_keeps_the_existing_row_fallback() {
 #[test]
 fn qualified_automatic_histogram_titles_reuse_the_count_and_data_column_rules() {
     let (mut p, g) = automatic_titles();
-    p.graph_mut(g).unwrap().layers[1].plots[1].kind = sheaf_core::graph::PlotKind::Histogram;
+    p.graph_mut(g).unwrap().layers[1].plots[1].kind = argos_core::graph::PlotKind::Histogram;
     for (kind, expected) in [(ObjectKind::XTitle, "Current 2"), (ObjectKind::YTitle, "Count")] {
         let items = title_items(&p, g, 0, kind);
         assert_eq!(title_text(&items), expected);

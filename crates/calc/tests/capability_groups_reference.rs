@@ -4,7 +4,7 @@
 #[path = "fixtures/capability_groups_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::capability::{CapModel, CapOptions, WithinSigma, capability_grouped};
+use argos_calc::capability::{CapModel, CapOptions, WithinSigma, capability_grouped};
 
 #[test]
 fn unequal_subgroups_match_numpy() {

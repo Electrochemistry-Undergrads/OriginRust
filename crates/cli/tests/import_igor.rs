@@ -1,17 +1,17 @@
-//! `sheaf import` of an Igor Pro binary wave (T652): a column named after the wave with its X scaling.
+//! `argos import` of an Igor Pro binary wave (T652): a column named after the wave with its X scaling.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-igor-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-igor-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -36,10 +36,10 @@ fn an_igor_wave_imports_with_its_scaling() {
     let dir = scratch("import");
     let path = dir.join("volts.ibw");
     std::fs::write(&path, b).unwrap();
-    let out_path = dir.join("volts.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("volts.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!(s.columns[0].long_name, "volts");
     assert_eq!(s.columns[0].numeric().unwrap(), [1.5, -2.0, 4.25]);

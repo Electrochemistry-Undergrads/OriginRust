@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::scene::{Item, ObjectKind, Scene};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project(n: usize) -> (Project, WindowId) {
     project_with_template(n, Template::Line)
@@ -72,7 +72,7 @@ fn custom_text_reorders_substitutes_and_adds_literal_text() {
 
 #[test]
 fn sample_size_options_resize_markers_without_moving_captions_or_changing_the_plot() {
-    use sheaf_core::graph::SymbolShape;
+    use argos_core::graph::SymbolShape;
 
     let (mut p, g) = project_with_template(1, Template::LineSymbol);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
@@ -114,7 +114,7 @@ fn sample_size_options_resize_markers_without_moving_captions_or_changing_the_pl
 
 #[test]
 fn legend_line_width_overrides_use_points_and_percentages_of_each_plot() {
-    use sheaf_core::graph::Dash;
+    use argos_core::graph::Dash;
 
     let (mut p, g) = project(2);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
@@ -146,7 +146,7 @@ fn legend_line_width_overrides_use_points_and_percentages_of_each_plot() {
 
 #[test]
 fn legend_line_length_moves_the_marker_caption_and_frame_together() {
-    use sheaf_core::graph::SymbolShape;
+    use argos_core::graph::SymbolShape;
 
     let (mut p, g) = project_with_template(1, Template::LineSymbol);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
@@ -201,7 +201,7 @@ fn legend_line_length_moves_the_marker_caption_and_frame_together() {
 
 #[test]
 fn line_symbol_legend_selects_and_positions_the_sample_components() {
-    use sheaf_core::graph::SymbolShape;
+    use argos_core::graph::SymbolShape;
 
     let (mut p, g) = project_with_template(1, Template::LineSymbol);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
@@ -298,7 +298,7 @@ fn line_size_options_leave_filled_samples_at_their_standard_size() {
 
 #[test]
 fn sample_rows_use_the_plot_marker_scales_and_follow_color() {
-    use sheaf_core::graph::SymbolShape;
+    use argos_core::graph::SymbolShape;
 
     let (mut p, g) = project_with_template(1, Template::Scatter);
     let y = p.graph(g).unwrap().layers[0].plots[0].y;
@@ -431,7 +431,7 @@ fn following_plot_color_restarts_each_row_and_tracks_the_sample_between_runs() {
 
 #[test]
 fn legend_plot_color_styles_substituted_text_at_its_measured_size() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
 
     let (mut p, g) = project(2);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
@@ -480,7 +480,7 @@ fn the_follow_color_uses_symbol_edges_and_sample_fills() {
 
 #[test]
 fn shared_frame_legend_plot_color_uses_the_owner_layer_and_follows_style_changes() {
-    use sheaf_core::graph::LegendScope;
+    use argos_core::graph::LegendScope;
 
     let (mut p, original) = project(2);
     let original = p.graph(original).unwrap();
@@ -567,7 +567,7 @@ fn an_unknown_plot_number_draws_nothing() {
 #[test]
 fn columns_fill_top_to_bottom_and_widen_the_legend() {
     let (mut p, g) = project(5);
-    p.graph_mut(g).unwrap().layers[0].legend.position = sheaf_core::graph::LegendPosition::TopRight;
+    p.graph_mut(g).unwrap().layers[0].legend.position = argos_core::graph::LegendPosition::TopRight;
     let one = legend_items(&scene(&p, g));
     p.graph_mut(g).unwrap().layers[0].legend.columns = 2;
     let (two, samples) = legend_items(&scene(&p, g));
@@ -769,7 +769,7 @@ fn the_legend_of_a_double_y_graph_names_plots_by_layer_and_plot() {
     let a = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x.clone())).unwrap();
     let b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(x.clone())).unwrap();
     let g = p.plot_columns_double_y(Template::DoubleY, &[a], &[b]).unwrap();
-    p.graph_mut(g).unwrap().layers[0].legend.scope = sheaf_core::graph::LegendScope::Graph;
+    p.graph_mut(g).unwrap().layers[0].legend.scope = argos_core::graph::LegendScope::Graph;
     assert_eq!(legend_automatic_text(&p, g, 0).unwrap(), "\\l(1.1) %(1.1)\n\\l(2.1) %(2.1)");
 }
 
@@ -783,7 +783,7 @@ fn automatic_legend_box(p: &Project, g: WindowId) -> Rect {
         .iter()
         .find_map(|item| match item {
             Item::Rect { rect, fill, .. } => {
-                assert_eq!(*fill, Some(sheaf_core::color::Color::WHITE), "opaque stock legend");
+                assert_eq!(*fill, Some(argos_core::color::Color::WHITE), "opaque stock legend");
                 Some(*rect)
             }
             _ => None,
@@ -805,7 +805,7 @@ fn check_origin_anchor(p: &Project, g: WindowId) -> Rect {
 
 #[test]
 fn automatic_legend_anchor_matches_the_four_measured_stock_templates() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
     for template in [Template::Line, Template::Scatter, Template::LineSymbol, Template::Column] {
         let (p, g) = project_with_template(2, template);
         assert_eq!(p.graph(g).unwrap().layers[0].legend.position, LegendPosition::Automatic);
@@ -820,7 +820,7 @@ fn automatic_legend_anchor_matches_the_four_measured_stock_templates() {
 
 #[test]
 fn automatic_legend_anchor_stays_fixed_as_content_and_geometry_change() {
-    use sheaf_core::graph::{Frame, Page};
+    use argos_core::graph::{Frame, Page};
     let (mut p, g) = project(4);
     let initial = check_origin_anchor(&p, g);
     {
@@ -858,7 +858,7 @@ fn label_items(s: &Scene, k: usize) -> (Vec<(f64, f64, String)>, usize, crate::R
 
 #[test]
 fn a_free_label_draws_plot_symbols_and_names_like_the_legend_without_its_frame() {
-    use sheaf_core::graph::TextLabel;
+    use argos_core::graph::TextLabel;
     let (mut p, g) = project(2);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     let font = layer.legend.font.clone();

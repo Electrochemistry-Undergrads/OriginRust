@@ -13,11 +13,11 @@ fn the_segment_plots_are_in_the_line_and_symbol_menu() {
 
 #[test]
 fn line_series_makes_one_plot_and_a_helper_sheet_in_one_undo_step() {
-    use sheaf_core::graph::Connect;
+    use argos_core::graph::Connect;
     let mut h = start(vec![data_file("line-series")]);
     select_b_and_c(&mut h);
     let graphs = project(&h).graphs().count();
-    let sheets = |h: &Harness<'static, SheafApp>| project(h).workbooks().next().unwrap().sheets.len();
+    let sheets = |h: &Harness<'static, ArgosApp>| project(h).workbooks().next().unwrap().sheets.len();
     let before = sheets(&h);
     menu_path(&mut h, &["Plot", "Line + Symbol", "Line Series"]);
     let g: Vec<_> = project(&h).graphs().collect();

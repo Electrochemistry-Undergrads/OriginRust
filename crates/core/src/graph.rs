@@ -1,6 +1,6 @@
 //! The graph (figure) model. It describes *what* a figure shows and how it is
 //! styled. It holds no pixels and no data: plots refer to worksheet columns
-//! by [`ColumnId`]. The `sheaf-plot` crate turns a graph plus the project's
+//! by [`ColumnId`]. The `argos-plot` crate turns a graph plus the project's
 //! data into drawing commands.
 //!
 //! All sizes are in points (1/72 inch) so that a figure has the same
@@ -714,7 +714,7 @@ pub enum Coords {
     Space3d(Space3dCoords),
 }
 
-/// The view of a 3D layer (T155; Sheaf's default angles, Origin's are not measured).
+/// The view of a 3D layer (T155; Argos's default angles, Origin's are not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Space3dCoords {
     /// Turn about the vertical Z axis, in degrees.
@@ -1028,7 +1028,7 @@ pub enum Stack {
 }
 
 /// How the curves of a waterfall layer are coloured (Origin's Waterfall Y:Color Mapping and Waterfall Z:Color
-/// Mapping). Sheaf's rules are in graphing spec 13.17.
+/// Mapping). Argos's rules are in graphing spec 13.17.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum WaterfallColor {
@@ -1491,7 +1491,7 @@ pub struct Axis {
     /// middle (measured in Origin 2016).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_rotation_deg: Option<f64>,
-    /// How far the title is moved from where Sheaf puts it, in points (right, down) (T291): Origin
+    /// How far the title is moved from where Argos puts it, in points (right, down) (T291): Origin
     /// keeps a dragged title where it was put.
     #[serde(default, skip_serializing_if = "is_zero_pair")]
     pub title_offset_pt: (f64, f64),
@@ -1575,7 +1575,7 @@ pub struct Axis {
 
 /// Origin's Rug tab of the Axis dialog (2019b, graphing spec 18.10): a strip beside an axis edge with one
 /// short line per plotted point, projected onto that axis. [`Rug::default`] is "no rug"; the numbers
-/// are Sheaf's own choices (Origin's are unmeasured).
+/// are Argos's own choices (Origin's are unmeasured).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Rug {
@@ -1883,7 +1883,7 @@ impl SymbolShape {
         Self::ORIGIN.iter().find(|(_, s)| *s == self).map_or(1, |(c, _)| *c)
     }
 
-    /// The shape of an Origin number, if Sheaf draws it.
+    /// The shape of an Origin number, if Argos draws it.
     pub fn from_origin_code(code: u8) -> Option<SymbolShape> {
         Self::ORIGIN.iter().find(|(c, _)| *c == code).map(|(_, s)| *s)
     }
@@ -2017,7 +2017,7 @@ pub struct SymbolStyle {
     pub interior: Option<SymbolInterior>,
     /// Origin's Fill Color: the colour of the open part of an Open, centre or half interior;
     /// `None` is white (Origin 2016's default; `set -cf` did not change it, so other colours are
-    /// Sheaf's reading of the dialog).
+    /// Argos's reading of the dialog).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_color: Option<Color>,
     pub edge_width_pt: f64,
@@ -2323,7 +2323,7 @@ impl PlotKind {
 }
 
 /// How the values of a [`PlotKind::Histogram`] plot are binned. `None` takes Origin's automatic
-/// choice (see `sheaf_calc::freq`).
+/// choice (see `argos_calc::freq`).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct HistogramStyle {
     pub bin_size: Option<f64>,
@@ -2474,7 +2474,7 @@ pub struct PlotDecor {
     pub markers: Option<(usize, usize)>,
 }
 
-pub use sheaf_calc::trend::TrendKind;
+pub use argos_calc::trend::TrendKind;
 
 /// One on-graph trendline of a plot (Origin 2025b's Add Trend Line, graphing spec 18.11).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -2706,7 +2706,7 @@ pub enum DropColorMode {
     #[default]
     Auto,
     /// By the sign of the Y value: [`PLUS_MINUS_POSITIVE`] for values of zero and above and
-    /// [`PLUS_MINUS_NEGATIVE`] for negative values (Sheaf's own pair, not measured).
+    /// [`PLUS_MINUS_NEGATIVE`] for negative values (Argos's own pair, not measured).
     PlusMinus,
 }
 
@@ -2716,10 +2716,10 @@ impl DropColorMode {
     }
 }
 
-/// The drop line colour of values of zero and above in the "Y Value: Plus-Minus" mode (Sheaf's own
+/// The drop line colour of values of zero and above in the "Y Value: Plus-Minus" mode (Argos's own
 /// choice, not measured in Origin): a blue.
 pub const PLUS_MINUS_POSITIVE: Color = Color { r: 0, g: 114, b: 178, a: 255 };
-/// The drop line colour of negative values in the "Y Value: Plus-Minus" mode (Sheaf's own choice,
+/// The drop line colour of negative values in the "Y Value: Plus-Minus" mode (Argos's own choice,
 /// not measured in Origin): a vermilion red.
 pub const PLUS_MINUS_NEGATIVE: Color = Color { r: 213, g: 94, b: 0, a: 255 };
 
@@ -3840,7 +3840,7 @@ mod xy_ratio_tests {
         assert_eq!(layer.xy_ratio, Some(1.0));
         let linked = layer.clone();
         layer.fit_xy_ratio(2.0, page, 15.0, 24.0);
-        // Origin showed 35.91 (it works from its own rounded width); Sheaf gets 35.915.
+        // Origin showed 35.91 (it works from its own rounded width); Argos gets 35.915.
         assert_eq!(pct(layer.frame.width), 34.36);
         assert!((pct(layer.frame.height) - 35.91).abs() <= 0.011, "{:?}", layer.frame);
         let mut layer = linked;

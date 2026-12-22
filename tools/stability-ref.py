@@ -1,4 +1,4 @@
-"""Prints crates/calc/tests/fixtures/stability_reference.rs: ICH Q1E stability studies for `sheaf_calc::stability`
+"""Prints crates/calc/tests/fixtures/stability_reference.rs: ICH Q1E stability studies for `argos_calc::stability`
 (T368), from numpy and scipy.
 
 The three ANCOVA models are fitted with numpy.linalg.lstsq, poolability F tests use scipy.stats.f, the bounds

@@ -17,7 +17,7 @@ Origin 2016's.
 
 The 2016 fixture shows the row below F(x)= after setting B's step to 0.5 s. B shows `0.5 (s)`,
 and A and C are empty. The corner switch hides the row. Origin documents the row as read-only.
-Workbook-model 13i records Sheaf's saved visibility override, nonzero offset display and remaining
+Workbook-model 13i records Argos's saved visibility override, nonzero offset display and remaining
 column heading and export work.
 
 ## Done when

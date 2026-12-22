@@ -1,9 +1,9 @@
 //! `export_graph` with several graphs writes one multi-page PDF (T32, mcp.md 5.2), driven over
 //! the protocol as an assistant would.
 
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
 use std::path::PathBuf;
 
 struct Dirs {
@@ -13,7 +13,7 @@ struct Dirs {
 
 impl Dirs {
     fn new(tag: &str) -> Dirs {
-        let base = std::env::temp_dir().join(format!("sheaf-mcp-multipdf-{tag}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("argos-mcp-multipdf-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let base = base.canonicalize().unwrap();

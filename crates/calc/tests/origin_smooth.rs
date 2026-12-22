@@ -4,7 +4,7 @@
 //! Input: x = 0..10 step 0.1 (101 points), y = sin(x) + 0.3 cos(7x) + 0.05 x^2 (the row-20 copy has
 //! a missing value). Tolerance: relative 1e-10. The FFT filter is in `origin_smooth_fft.rs`.
 
-use sheaf_calc::{Boundary, SmoothMethod, SmoothOptions, smooth};
+use argos_calc::{Boundary, SmoothMethod, SmoothOptions, smooth};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

@@ -3,11 +3,12 @@
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
 
+use crate::buttons::PushButton as _;
+use argos_core::graph::{Font, Graph, LegendScope, TextLabel};
+use argos_core::{Document, WindowId};
+use argos_plot::scene::ObjectKind;
 use eframe::egui::{self, DragValue};
 use egui::text::{CCursor, CCursorRange};
-use sheaf_core::graph::{Font, Graph, LegendScope, TextLabel};
-use sheaf_core::{Document, WindowId};
-use sheaf_plot::scene::ObjectKind;
 
 mod editor;
 mod family;
@@ -145,8 +146,8 @@ impl TextDialog {
     /// legend that already has a title gets no second one: its own is selected.
     pub fn legend_title(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
         let mut dialog = Self::legend(doc, graph, layer)?;
-        if sheaf_plot::legend_title(&dialog.text).is_none() {
-            let first = sheaf_plot::legend_first_line(&dialog.text);
+        if argos_plot::legend_title(&dialog.text).is_none() {
+            let first = argos_plot::legend_first_line(&dialog.text);
             // An empty first line is the place of the title.
             dialog.text = if first.trim().is_empty() {
                 format!("{NEW_LEGEND_TITLE}{}", &dialog.text[first.len()..])
@@ -157,7 +158,7 @@ impl TextDialog {
         }
         dialog.title_row = true;
         dialog.visible = true;
-        let title = sheaf_plot::legend_first_line(&dialog.text).chars().count();
+        let title = argos_plot::legend_first_line(&dialog.text).chars().count();
         dialog.selection = CCursorRange::two(CCursor::new(0), CCursor::new(title));
         Some(dialog)
     }
@@ -169,14 +170,14 @@ impl TextDialog {
                 let vertical = object == ObjectKind::YTitle;
                 let axis = if vertical { &l.y_axis } else { &l.x_axis };
                 (
-                    sheaf_plot::axis_title(doc.project(), graph, layer, vertical).ok()?,
+                    argos_plot::axis_title(doc.project(), graph, layer, vertical).ok()?,
                     axis.title_font.clone(),
                     axis.title.is_none(),
                     axis.show_title,
                 )
             }
             ObjectKind::Legend => (
-                sheaf_plot::legend_text(doc.project(), graph, layer).ok()?,
+                argos_plot::legend_text(doc.project(), graph, layer).ok()?,
                 l.legend.font.clone(),
                 l.legend.text.is_none(),
                 l.legend.visible,
@@ -200,7 +201,7 @@ impl TextDialog {
 
     fn automatic_text(&self, doc: &Document) -> Option<String> {
         match self.object? {
-            ObjectKind::Legend => sheaf_plot::legend_automatic_text(doc.project(), self.graph, self.layer).ok(),
+            ObjectKind::Legend => argos_plot::legend_automatic_text(doc.project(), self.graph, self.layer).ok(),
             ObjectKind::XTitle | ObjectKind::YTitle => {
                 let vertical = self.object == Some(ObjectKind::YTitle);
                 let mut project = doc.project().clone();
@@ -210,7 +211,7 @@ impl TextDialog {
                 } else {
                     l.x_axis.title = None
                 }
-                sheaf_plot::axis_title(&project, self.graph, self.layer, vertical).ok()
+                argos_plot::axis_title(&project, self.graph, self.layer, vertical).ok()
             }
             _ => None,
         }
@@ -284,7 +285,7 @@ impl TextDialog {
                 }
                 ui.horizontal(|ui| {
                     for format in Format::ALL {
-                        let button = ui.button(format.icon()).on_hover_text(format.tip());
+                        let button = ui.push_button(format.icon()).on_hover_text(format.tip());
                         button.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
                         });
@@ -428,17 +429,17 @@ impl TextDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.is_empty() && self.is_new_label() {
                             close = true; // an empty new label cancels
                         } else if self.apply(doc) {
                             close = true;
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
+                    if ui.push_button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
                         self.apply(doc);
                     }
                 });
@@ -447,7 +448,7 @@ impl TextDialog {
     }
 
     fn is_empty(&self) -> bool {
-        sheaf_plot::markup::plain(&self.text).trim().is_empty()
+        argos_plot::markup::plain(&self.text).trim().is_empty()
     }
 
     /// Writes the fields to the label (adding it when it is new). Returns `false` when they are
@@ -466,7 +467,7 @@ impl TextDialog {
         if let Some(object) = self.object {
             let (automatic, visible) = (self.automatic, self.visible);
             // Without a title line there is no title any more.
-            self.title_row &= !automatic && sheaf_plot::legend_title(&text).is_some();
+            self.title_row &= !automatic && argos_plot::legend_title(&text).is_some();
             let title_row = self.title_row;
             let label = if object == ObjectKind::Legend { "Edit legend text" } else { "Edit axis title" };
             doc.apply(label, |p| {

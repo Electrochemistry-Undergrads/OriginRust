@@ -1,8 +1,8 @@
 use super::*;
 use crate::text_format::Change;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, LabelKind};
+use argos_core::cellformat::{CellFormat, FormatTarget, LabelKind};
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = project(&h).workbooks().next().unwrap().id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -10,7 +10,7 @@ fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn enter_size(h: &mut Harness<'static, SheafApp>, value: &str) {
+fn enter_size(h: &mut Harness<'static, ArgosApp>, value: &str) {
     click(h, "Format toolbar: Font Size");
     ctrl(h, egui::Key::A);
     h.event(egui::Event::Text(value.into()));
@@ -19,14 +19,14 @@ fn enter_size(h: &mut Harness<'static, SheafApp>, value: &str) {
     settle(h);
 }
 
-fn apply(h: &mut Harness<'static, SheafApp>, change: Change) {
+fn apply(h: &mut Harness<'static, ArgosApp>, change: Change) {
     let request = h.state().text_format().unwrap().request(change);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::FormatText(request), &ctx);
     settle(h);
 }
 
-fn column_id(h: &Harness<'static, SheafApp>, name: &str) -> ColumnId {
+fn column_id(h: &Harness<'static, ArgosApp>, name: &str) -> ColumnId {
     sheet(h).column_by_name(name).unwrap().id
 }
 
@@ -70,7 +70,7 @@ fn worksheet_size_and_color_keep_data_undo_and_no_ops() {
     assert_eq!(project(&h), &formatted);
     click(&mut h, "Format toolbar: Font Color");
     click(&mut h, "Font Color: Red");
-    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(sheaf_core::Color::rgb(255, 0, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(255, 0, 0)));
     assert_eq!(sheet(&h).cell_format_at(b, 0).text_color, None);
     enter_size(&mut h, "0");
     assert_eq!(sheet(&h).cell_format_at(b, 1).size_pt, None);
@@ -145,7 +145,7 @@ fn worksheet_font_and_size_change_painted_cells_and_only_their_row_geometry() {
 fn manual_data_font_reduction_retains_height_with_undo_and_project_reopen() {
     let mut h = start_sheet("worksheet-sticky-font-height");
     click_text(&mut h, "4.5");
-    let span = |h: &Harness<'static, SheafApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
+    let span = |h: &Harness<'static, ArgosApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
     let original = project(&h).clone();
     let small = span(&h);
     enter_size(&mut h, "20");
@@ -172,7 +172,7 @@ fn manual_data_font_reduction_retains_height_with_undo_and_project_reopen() {
 
     let expected = sheet(&h).clone();
     let dir = save_dir("worksheet-sticky-font-height");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let file = dir.join(format!("sticky.{ext}"));
         h.state_mut().save_to(file.clone());
         let mut back = start(vec![file]);
@@ -203,7 +203,7 @@ fn sticky_font_geometry_keeps_whole_columns_compact_and_explicit_sizes_authorita
         project.workbook_mut(book).unwrap().sheet_mut().view.cell_measurements.row_height = Some(100);
     });
     settle(&mut h);
-    let span = |h: &Harness<'static, SheafApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
+    let span = |h: &Harness<'static, ArgosApp>| grid_text(h, "6.5").rect().top() - grid_text(h, "2.5").rect().top();
     assert!((span(&h) - 32.0).abs() < 1.0, "explicit global height overrides a saved font minimum");
     let minima = sheet(&h).font_row_sizes.clone();
     enter_size(&mut h, "24");
@@ -280,7 +280,7 @@ fn worksheet_toolbar_formats_survive_project_and_companion_reopen() {
     apply(&mut h, Change::Family("Courier New".into()));
     let expected = sheet(&h).cell_formats.clone();
     let dir = save_dir("worksheet-toolbar-save");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let file = dir.join(format!("formatted.{ext}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
@@ -296,7 +296,7 @@ fn million_row_worksheet_toolbar_stays_one_range_and_draws_only_visible_cells() 
     let b = column_id(&h, "B");
     h.state_mut().doc.apply("Seed large column", |p| {
         p.workbook_mut(id).unwrap().sheet_mut().columns[1].data =
-            sheaf_core::column::ColumnData::numeric(vec![1.0; 1_000_000]);
+            argos_core::column::ColumnData::numeric(vec![1.0; 1_000_000]);
     });
     let state = h.state_mut().books.get_mut(&id).unwrap();
     state.sel = Sel::Columns;
@@ -324,7 +324,7 @@ fn worksheet_font_picker_treats_current_default_as_no_op_and_applies_an_installe
     assert_eq!(project(&h), &original);
     assert_eq!(h.state().doc.revision(), revision);
     assert!(!h.get_by_label("Format toolbar: Font").accesskit_node().is_disabled());
-    let family = sheaf_plot::SystemFonts::shared()
+    let family = argos_plot::SystemFonts::shared()
         .database()
         .faces()
         .flat_map(|f| f.families.iter().map(|(n, _)| n.clone()))

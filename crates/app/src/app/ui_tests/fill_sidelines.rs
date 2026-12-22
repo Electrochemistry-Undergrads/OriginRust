@@ -1,14 +1,14 @@
 use super::*;
-use sheaf_core::graph::FillUnderMode;
+use argos_core::graph::FillUnderMode;
 
 #[test]
 fn fill_sidelines_keep_group_modes_and_support_apply_cancel_and_history() {
     let mut h = start(vec![data_file("fill-sidelines")]);
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         open_props(h, 0, PropsTab::Plots, Some(0));
         click(h, "Line");
     };
-    let pick = |h: &mut Harness<'static, SheafApp>, label: &str| {
+    let pick = |h: &mut Harness<'static, ArgosApp>, label: &str| {
         click(h, "Fill mode");
         click(h, label);
     };

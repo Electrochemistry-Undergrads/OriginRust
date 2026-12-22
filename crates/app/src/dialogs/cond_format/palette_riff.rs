@@ -1,6 +1,6 @@
 //! Simple RGB PAL, IBM/Microsoft Multimedia Programming Interface and Data Specifications 1.0:
 //! <https://mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/riffmci.pdf>, pages 3-18–3-19.
-use sheaf_core::color::Color;
+use argos_core::color::Color;
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Vec<Color>, String> {
     if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"PAL " {

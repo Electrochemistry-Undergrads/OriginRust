@@ -1,9 +1,9 @@
 //! Hexbin plots (graphing spec 14.24): the X and Y columns binned into pointy-top hexagons
-//! (`sheaf_calc::hexbin`), each non-empty hexagon filled with a colour of the count, and a colour scale
+//! (`argos_calc::hexbin`), each non-empty hexagon filled with a colour of the count, and a colour scale
 //! beside the layer.
 //!
 //! Origin documents the bin controls and that the colour stands for the number of points; the rest is
-//! Sheaf's own and unmeasured, and is named below and listed in the spec:
+//! Argos's own and unmeasured, and is named below and listed in the spec:
 //!
 //! - Colour: `ramp(count / max count)`, linear from 0 to the largest count, with the colour ramp of the
 //!   colour mapped scatter (`plots::map_color`: blue, cyan, green, yellow, red). Empty bins are not drawn.
@@ -29,9 +29,9 @@ use crate::data::PlotData;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::{LayerGeometry, Rect, TextMeasurer};
-use sheaf_calc::hexbin::{Hexbin, hexbin};
-use sheaf_core::Color;
-use sheaf_core::graph::{HexbinStyle, Layer, ScaleKind};
+use argos_calc::hexbin::{Hexbin, hexbin};
+use argos_core::Color;
+use argos_core::graph::{HexbinStyle, Layer, ScaleKind};
 use std::cell::Cell;
 
 /// Width of the stroke in the fill's colour that hides seams, in pt.
@@ -103,7 +103,7 @@ impl HexData {
 
     /// The binning setting in transformed coordinates: Min and Max Center are given in data units and move
     /// with the scale; a spacing is in the units of the scale (decades on a log10 axis).
-    fn setup(&self, style: &HexbinStyle, aspect: f64) -> sheaf_calc::hexbin::HexSetup {
+    fn setup(&self, style: &HexbinStyle, aspect: f64) -> argos_calc::hexbin::HexSetup {
         let mut s = style.to_calc(aspect);
         let map = |v: Option<f64>, k: ScaleKind| v.map(|v| k.forward(v)).filter(|v| v.is_finite());
         s.x.min_center = map(s.x.min_center, self.x_scale);
@@ -121,7 +121,7 @@ impl HexData {
     /// The binning for the drawn frame `w` x `h` pt and the axis spans (in axis scale units).
     pub fn bin_for(&self, style: &HexbinStyle, w: f64, h: f64, x_span: f64, y_span: f64) -> Option<Hexbin> {
         let setup = self.setup(style, 1.0);
-        let (xr, yr) = sheaf_calc::hexbin::centre_ranges(&self.xs, &self.ys, &setup)?;
+        let (xr, yr) = argos_calc::hexbin::centre_ranges(&self.xs, &self.ys, &setup)?;
         let (xr, yr) = (xr.1 - xr.0, yr.1 - yr.0);
         // The lattice derives `dy = sx * a * (yr / xr) * sqrt(3) / 2`; regular on the page needs
         // `a (yr / xr) = (w / h) (y_span / x_span)`.
@@ -131,7 +131,7 @@ impl HexData {
     }
 
     /// A corner of the lattice in data units.
-    pub fn corners(&self, h: &Hexbin, b: &sheaf_calc::hexbin::HexBin) -> [(f64, f64); 6] {
+    pub fn corners(&self, h: &Hexbin, b: &argos_calc::hexbin::HexBin) -> [(f64, f64); 6] {
         h.lattice.corners(b.x, b.y).map(|(x, y)| (self.x_scale.inverse(x), self.y_scale.inverse(y)))
     }
 
@@ -301,7 +301,7 @@ pub(crate) fn draw_color_bar_with_ramp(
     m: &dyn TextMeasurer,
     (title, ticks): (&str, &[(f64, String)]),
     shift: (f64, f64),
-    ramp: fn(f64) -> sheaf_core::Color,
+    ramp: fn(f64) -> argos_core::Color,
 ) {
     let paint = |out: &mut Vec<Item>, bar: Rect| {
         // The gradient: strips from the top (the largest value) down to the bottom.
@@ -329,7 +329,7 @@ pub(crate) fn draw_level_bar(
     shift: (f64, f64),
 ) {
     // All values equal: Origin 2016 widens the levels to 10 % of the value on each side (Z 4: 3.6 to 4.4, T737); a
-    // zero gets -1 to 1 (Sheaf's choice, not measured).
+    // zero gets -1 to 1 (Argos's choice, not measured).
     let (lo, hi) = if hi > lo {
         (lo, hi)
     } else if lo != 0.0 {
@@ -342,7 +342,7 @@ pub(crate) fn draw_level_bar(
     let ticks: Vec<(f64, String)> = (0..=levels)
         .map(|k| {
             let v = lo + (hi - lo) * k as f64 / levels as f64;
-            ((k + 1) as f64 / blocks as f64, sheaf_core::format::format_significant(v, 4))
+            ((k + 1) as f64 / blocks as f64, argos_core::format::format_significant(v, 4))
         })
         .collect();
     let paint = |out: &mut Vec<Item>, bar: Rect| {

@@ -5,8 +5,9 @@
 //! Export Report... writes it as HTML or Markdown with the figures' graphs as PNG files beside it.
 
 use crate::actions::Action;
+use crate::buttons::PushButton as _;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::{Document, WindowId};
 
 /// What a Notes window keeps between frames.
 #[derive(Default)]
@@ -39,8 +40,8 @@ fn figure_texture(
     }
     let page = doc.project().graph(graph)?.page.width_pt;
     let scale = f64::from(width) * f64::from(ui.ctx().pixels_per_point()) / page.max(1.0);
-    let scene = sheaf_plot::graph_scene(doc.project(), graph).ok()?;
-    let raster = sheaf_plot::render_scene_raster(&scene, scale).ok()?;
+    let scene = argos_plot::graph_scene(doc.project(), graph).ok()?;
+    let raster = argos_plot::render_scene_raster(&scene, scale).ok()?;
     let image = egui::ColorImage::from_rgba_unmultiplied([raster.width as usize, raster.height as usize], &raster.rgba);
     let texture = ui.ctx().load_texture(format!("report-figure-{}", graph.0), image, egui::TextureOptions::LINEAR);
     cache.insert(graph, (doc.revision(), key, texture.clone()));
@@ -49,19 +50,19 @@ fn figure_texture(
 
 /// Writes the report of Notes window `id` to `path`: Markdown for a `.md` or `.markdown` name, else HTML. Each
 /// figure's graph goes beside it as `<name>_<graph>.png` (150 dpi). Returns how many pictures were written.
-pub fn export_report(project: &sheaf_core::Project, id: WindowId, path: &std::path::Path) -> Result<usize, String> {
+pub fn export_report(project: &argos_core::Project, id: WindowId, path: &std::path::Path) -> Result<usize, String> {
     let notes = project.notes_window(id).ok_or("the Notes window is gone")?;
     export_report_text(project, &notes.title(), &notes.text, path)
 }
 
 /// [`export_report`] of a report `text` titled `title` (T583: Batch Processing writes a re-pointed report this way).
 pub fn export_report_text(
-    project: &sheaf_core::Project,
+    project: &argos_core::Project,
     title: &str,
     text: &str,
     path: &std::path::Path,
 ) -> Result<usize, String> {
-    use sheaf_core::report::{ReportPart, to_html, to_markdown};
+    use argos_core::report::{ReportPart, to_html, to_markdown};
     let parts = project.report_parts(text);
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("report").to_string();
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -69,7 +70,7 @@ pub fn export_report_text(
     let mut written = 0;
     for p in &parts {
         if let ReportPart::Figure { name, graph: Some(g), .. } = p {
-            let png = sheaf_plot::render_png(project, *g, 150.0).map_err(|e| e.to_string())?;
+            let png = argos_plot::render_png(project, *g, 150.0).map_err(|e| e.to_string())?;
             std::fs::write(dir.join(picture(name)), png).map_err(|e| e.to_string())?;
             written += 1;
         }
@@ -85,7 +86,7 @@ pub fn export_report_text(
 
 /// The report, resolved, as it will read.
 fn preview(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut NotesUi) {
-    use sheaf_core::report::ReportPart;
+    use argos_core::report::ReportPart;
     let Some(notes) = doc.project().notes_window(id) else { return };
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         for part in doc.project().report_parts(&notes.text) {
@@ -128,7 +129,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut NotesUi
     ui.horizontal(|ui| {
         ui.selectable_value(&mut state.preview, false, "Edit");
         ui.selectable_value(&mut state.preview, true, "Preview");
-        if ui.button("Export Report...").clicked() {
+        if ui.push_button("Export Report...").clicked() {
             actions.push(Action::ExportReport(id));
         }
     });

@@ -1,6 +1,6 @@
-use sheaf_core::graph::{PlotDecor, SymbolLineInterface};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::graph::{PlotDecor, SymbolLineInterface};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn symbol_line_gaps_load_unchecked_and_follow_dependent_group_edits() {

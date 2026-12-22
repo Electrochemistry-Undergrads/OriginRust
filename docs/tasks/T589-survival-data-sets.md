@@ -4,7 +4,7 @@
 (censored) against the sheet's X times become survival data sets (`Role` `Survival`, as Prism survival tables, which
 now import with that role). Worksheet > Data Sets > Kaplan-Meier of Survival Data Sets stacks their subjects into time,
 censor and group columns and shows the Kaplan-Meier report and curves (log-rank test for two or more sets), in one
-undo step. Sheaf's own design. **Size:** S. **Source:** T533/T588 "Left".
+undo step. Argos's own design. **Size:** S. **Source:** T533/T588 "Left".
 
 ## Left
 

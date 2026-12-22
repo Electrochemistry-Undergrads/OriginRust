@@ -198,8 +198,8 @@ fn check(r: &crate::netcdf::NetcdfImport) {
     assert_eq!(names, ["P", "time", "T", "Q"]);
     assert_eq!(s.name, "Q");
     let c = |i: usize| &s.columns[i];
-    assert_eq!(c(1).designation, sheaf_core::column::Designation::X);
-    assert_eq!(c(0).designation, sheaf_core::column::Designation::Y);
+    assert_eq!(c(1).designation, argos_core::column::Designation::X);
+    assert_eq!(c(0).designation, argos_core::column::Designation::Y);
     assert_eq!((c(1).units.as_str(), c(0).units.as_str()), ("s", "None"));
     assert_eq!((c(2).units.as_str(), c(2).comments.as_str()), ("degC", "Temperature"));
     let t = c(2).numeric().unwrap();

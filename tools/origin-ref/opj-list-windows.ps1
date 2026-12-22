@@ -14,7 +14,7 @@
 
   It is used to check which windows our .opj reader should call graphs (see section 10 of
   docs/spec/opj-format.md). The projects are never saved. Like run-labtalk.ps1 this takes the
-  system-wide lock Global\SheafOriginReference, and Origin is closed in a finally block.
+  system-wide lock Global\ArgosOriginReference, and Origin is closed in a finally block.
 
 .EXAMPLE
   .\opj-list-windows.ps1 -Projects "C:\data\a.opj","C:\data\b.opj" -Out windows.txt
@@ -25,7 +25,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 30 minutes.' }
 $w = New-Object IO.StreamWriter($Out, $false, (New-Object Text.UTF8Encoding($false)))

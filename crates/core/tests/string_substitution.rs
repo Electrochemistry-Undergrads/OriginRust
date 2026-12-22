@@ -1,4 +1,4 @@
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 fn col(p: &mut Project, book: WindowId, data: ColumnData) -> ColumnId {
     p.add_column(book, 0, Designation::Y, data).unwrap()

@@ -291,7 +291,7 @@ pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> 
     chars.splice(start..end, replacement.chars());
     let candidate: String = chars.into_iter().collect();
     if !matches!(format, Format::Normal | Format::Greek | Format::Family(_))
-        && sheaf_plot::markup::plain(&candidate) != sheaf_plot::markup::plain(&original)
+        && argos_plot::markup::plain(&candidate) != argos_plot::markup::plain(&original)
     {
         return cursor;
     }
@@ -369,22 +369,22 @@ mod tests {
     #[test]
     fn custom_rgb_preserves_paired_scripts_and_font_family_groups() {
         let mut text = r"\f:Courier New(P\=(\c4(i),\c2(2))Q)".to_string();
-        let plain = sheaf_plot::markup::plain(&text);
+        let plain = argos_plot::markup::plain(&text);
         let end = text.chars().count();
         apply(
             &mut text,
             CCursorRange::two(CCursor::new(0), CCursor::new(end)),
             Format::Color(TextColor::Rgb([13, 99, 201])),
         );
-        assert_eq!(sheaf_plot::markup::plain(&text), plain);
+        assert_eq!(argos_plot::markup::plain(&text), plain);
         assert!(text.contains(r"\f:Courier New(P\=(i,2)Q)"), "{text}");
-        assert!(sheaf_plot::markup::parse(&text).iter().all(|r| r.color == Some(sheaf_core::Color::rgb(13, 99, 201))));
+        assert!(argos_plot::markup::parse(&text).iter().all(|r| r.color == Some(argos_core::Color::rgb(13, 99, 201))));
     }
 
     #[test]
     fn custom_rgb_recolors_styles_and_literals_without_growing_repeated_groups() {
         let mut text = r"\b(\c4(\g(m))) cm\+(-2) \v(\c2(raw))".to_string();
-        let plain = sheaf_plot::markup::plain(&text);
+        let plain = argos_plot::markup::plain(&text);
         let end = text.chars().count();
         let cursor = apply(
             &mut text,
@@ -394,26 +394,26 @@ mod tests {
         let applied = text.clone();
         let cursor = apply(&mut text, cursor, Format::Color(TextColor::Rgb([17, 34, 51])));
         assert_eq!(text, applied);
-        assert_eq!(sheaf_plot::markup::plain(&text), plain);
+        assert_eq!(argos_plot::markup::plain(&text), plain);
         assert!(text.contains(r"\v(\c2(raw))"));
-        let runs = sheaf_plot::markup::parse(&text);
-        assert!(runs.iter().all(|r| r.color == Some(sheaf_core::Color::rgb(17, 34, 51))));
+        let runs = argos_plot::markup::parse(&text);
+        assert!(runs.iter().all(|r| r.color == Some(argos_core::Color::rgb(17, 34, 51))));
         assert!(runs.iter().any(|r| r.text == "μ" && r.bold));
         assert!(runs.iter().any(|r| r.text == "-2" && r.scale < 1.0));
         apply(&mut text, cursor, Format::Color(TextColor::Blue));
-        assert!(sheaf_plot::markup::parse(&text).iter().all(|r| r.color == Some(sheaf_core::Color::BLUE)));
+        assert!(argos_plot::markup::parse(&text).iter().all(|r| r.color == Some(argos_core::Color::BLUE)));
     }
 
     #[test]
     fn recoloring_preserves_nested_styles_and_literal_blocks() {
         let mut text = r"\b(\c4(j)) / \g(m) cm\+(\c16908545(-2)) \v(\c4(raw))".to_string();
-        let plain = sheaf_plot::markup::plain(&text);
+        let plain = argos_plot::markup::plain(&text);
         let cursor = CCursorRange::two(CCursor::new(0), CCursor::new(text.chars().count()));
         apply(&mut text, cursor, Format::Color(TextColor::Red));
-        assert_eq!(sheaf_plot::markup::plain(&text), plain);
+        assert_eq!(argos_plot::markup::plain(&text), plain);
         assert!(text.contains(r"\v(\c4(raw))"), "literal syntax stays literal: {text}");
-        let runs = sheaf_plot::markup::parse(&text);
-        assert!(runs.iter().all(|run| run.color == Some(sheaf_core::Color::RED)), "{runs:?}");
+        let runs = argos_plot::markup::parse(&text);
+        assert!(runs.iter().all(|run| run.color == Some(argos_core::Color::RED)), "{runs:?}");
         assert!(runs.iter().any(|run| run.text == "j" && run.bold));
         assert!(runs.iter().any(|run| run.text == "-2" && run.scale < 1.0));
     }
@@ -435,9 +435,9 @@ mod tests {
     fn white_uses_the_published_classic_white_entry_instead_of_olive() {
         let mut text = "White".to_string();
         apply(&mut text, CCursorRange::two(CCursor::new(0), CCursor::new(5)), Format::Color(TextColor::White));
-        let runs = sheaf_plot::markup::parse(&text);
-        assert_eq!(runs[0].color, Some(sheaf_core::Color::WHITE));
-        assert_eq!(sheaf_plot::markup::plain(&text), "White");
+        let runs = argos_plot::markup::parse(&text);
+        assert_eq!(runs[0].color, Some(argos_core::Color::WHITE));
+        assert_eq!(argos_plot::markup::plain(&text), "White");
     }
 
     #[test]
@@ -445,7 +445,7 @@ mod tests {
         for range in [3..4, 5..6] {
             let mut text = "cm (V)".to_string();
             apply(&mut text, CCursorRange::two(CCursor::new(range.start), CCursor::new(range.end)), Format::Bold);
-            assert_eq!(sheaf_plot::markup::plain(&text), "cm (V)", "{text}");
+            assert_eq!(argos_plot::markup::plain(&text), "cm (V)", "{text}");
         }
     }
 

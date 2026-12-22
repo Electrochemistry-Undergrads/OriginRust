@@ -1,21 +1,21 @@
 //! Writes sample projects for the graph features that are stored in the .opj file itself (stacked
 //! curve offsets, the right Y axis of a double-Y graph, bar spacing, axis sides and axis colours),
 //! for checking them in Origin with `tools/origin-ref/opj-verify-graph-features.ps1` and for
-//! comparing the pictures with `sheaf export`.
+//! comparing the pictures with `argos export`.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_graph_features -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_graph_features -- <output folder>`
 //!
 //! - `gf-doubley.opj`: a double-Y graph (one curve on each side) and one with two curves per side.
 //! - `gf-stack.opj`: stacked lines in the Auto, Constant and Individual modes.
 //! - `gf-bars.opj`: column plots with gaps of 0, 20 and 60 percent and an overlap.
 //! - `gf-axes.opj`: a top X axis, a right Y axis, hidden axes and axes in the colour of the plot.
 
-use sheaf_core::Project;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::template::Template;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::path::Path;
 
 fn col(short: &str, d: Designation, data: Vec<f64>, long: &str, units: &str) -> Column {
@@ -139,7 +139,7 @@ fn main() {
     for (name, project) in [("gf-doubley", doubley()), ("gf-stack", stack()), ("gf-bars", bars()), ("gf-axes", axes())]
     {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("wrote {}", path.display());
                 for w in warnings {

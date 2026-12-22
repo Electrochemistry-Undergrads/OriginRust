@@ -1,7 +1,7 @@
 """Prints crates/calc/tests/fixtures/turnbull_reference.rs: Turnbull's nonparametric estimate for arbitrarily
-censored rows, for `sheaf_calc::turnbull` (T409), from numpy and scipy.
+censored rows, for `argos_calc::turnbull` (T409), from numpy and scipy.
 
-Independent of Sheaf's code: the innermost intervals come from the definition (a left end and a right end with no
+Independent of Argos's code: the innermost intervals come from the definition (a left end and a right end with no
 other end strictly between them, tested pair by pair), the probabilities from a dense self-consistency iteration with
 the full row-by-interval matrix run until the Kuhn-Tucker gap is below 1e-14, and the maximum log-likelihood is
 confirmed by scipy.optimize.minimize (SLSQP on the simplex), which must not find a higher value.

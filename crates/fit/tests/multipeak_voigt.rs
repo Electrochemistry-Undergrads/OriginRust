@@ -3,9 +3,9 @@
 //! Origin's numbers come from `re-workspace/scratch/t04v/v1.lines.txt` (local only): the data are
 //! made by Origin's own `nlf_Voigt`, then fitted with `nlbegin func:=Voigt; nlfit`.
 
-use sheaf_fit::library::voigt;
-use sheaf_fit::multipeak::{FitBaseline, PeakShape, PeakStart, multi_peak_function, peak_summaries, voigt_fwhm};
-use sheaf_fit::nlsf::{FitOptions, fit};
+use argos_fit::library::voigt;
+use argos_fit::multipeak::{FitBaseline, PeakShape, PeakStart, multi_peak_function, peak_summaries, voigt_fwhm};
+use argos_fit::nlsf::{FitOptions, fit};
 
 fn close(got: f64, want: f64, rel: f64) -> bool {
     (got - want).abs() <= rel * want.abs().max(1e-300)
@@ -13,7 +13,7 @@ fn close(got: f64, want: f64, rel: f64) -> bool {
 
 #[test]
 fn the_voigt_function_is_exact_and_within_origins_approximation() {
-    // Sheaf evaluates the Faddeeva function: scipy's `wofz` gives the same digits.
+    // Argos evaluates the Faddeeva function: scipy's `wofz` gives the same digits.
     for (x, y0, xc, a, wg, wl, exact) in [
         (0.0, 0.2, 5.0, 4.0, 1.2, 0.8, 0.220_897_721_635_662_65),
         (2.0, 0.2, 5.0, 4.0, 1.2, 0.8, 0.260_994_918_233_220_74),
@@ -76,7 +76,7 @@ fn a_single_voigt_peak_fits_to_origins_parameters() {
     let v = |n: &str| r.param(n).unwrap().value;
     // Origin: y0 0.199772863732606, xc 4.99999967995525, A 4.00225088185448, wG 1.19892425718239,
     // wL 0.801615491802901, reduced chi-square 7.8673486183435684e-05. Origin fits with its
-    // approximate Voigt (within 2e-6 of the height, above) and Sheaf with the exact one, so the
+    // approximate Voigt (within 2e-6 of the height, above) and Argos with the exact one, so the
     // parameters agree to about 6e-6 relative (measured 2026-11-15: y0 3.7e-6, A 3.0e-6, wG 3.4e-6,
     // wL 5.5e-6, xc 2.3e-9 absolute) and the reduced chi-square to 2e-7.
     for (name, want, rel) in [
@@ -134,7 +134,7 @@ fn a_voigt_start_has_the_found_height_and_fwhm() {
 
 #[test]
 fn a_gauss_and_a_voigt_peak_are_fitted_each_with_its_own_function() {
-    use sheaf_fit::multipeak::{multi_peak_function_of, peak_summaries_of, shapes_name};
+    use argos_fit::multipeak::{multi_peak_function_of, peak_summaries_of, shapes_name};
     let gauss = |x: f64| 1.5 / (0.8 * (std::f64::consts::PI / 2.0).sqrt()) * (-2.0 * ((x - 6.0) / 0.8).powi(2)).exp();
     let x: Vec<f64> = (0..500).map(|i| i as f64 * 0.04).collect();
     let y: Vec<f64> = x.iter().map(|&x| 0.2 + gauss(x) + voigt(x, 0.0, 11.0, 2.0, 0.9, 0.5)).collect();

@@ -25,7 +25,7 @@ the bottom and left axes.
   Overlap is cleared), Margin(%) (below 50), Show Perpendicular Border, Show Parallel Border.
   [W:origin-help/axesref-rug]
 - Not stated: default Size, Thickness, Transparency, Margin; inside/outside placement; ticks/labels
-  shift. Sheaf's choices labelled unmeasured in graphing.md.
+  shift. Argos's choices labelled unmeasured in graphing.md.
 
 ## Where
 
@@ -41,7 +41,7 @@ the bottom and left axes.
 ## Done when
 
 Rugs draw from the Axis dialog and the template, in the app, exports and CLI; settings save in
-`.sheaf`; geometry, dialog and template tests; graphing.md records Origin's facts and choices.
+`.argos`; geometry, dialog and template tests; graphing.md records Origin's facts and choices.
 
 ## Don't
 

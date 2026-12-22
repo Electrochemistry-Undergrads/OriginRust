@@ -40,7 +40,7 @@ pub enum FitError {
 
 impl Graph {
     /// Fits the page to `content`, the box `(x, y, width, height)` in points from the page's top left
-    /// corner round everything the graph draws (`sheaf_plot::drawn_bounds` of its scene). Layers that
+    /// corner round everything the graph draws (`argos_plot::drawn_bounds` of its scene). Layers that
     /// stand on the page get new frames so that their size and place relative to the content stay the
     /// same in points; linked layers are fractions of their parents and need no change.
     pub fn fit_page_to_content(

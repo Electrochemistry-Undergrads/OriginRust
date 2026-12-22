@@ -2,9 +2,10 @@
 //! `colcopy`. The copy is `Project::copy_columns_to`; rules in `docs/spec/workbook-model.md`, "Copy
 //! Columns to".
 
+use crate::buttons::PushButton as _;
+use argos_core::copy_columns::{CopyDestination, CopyParts};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::copy_columns::{CopyDestination, CopyParts};
-use sheaf_core::{ColumnId, Project, WindowId};
 
 pub enum CopyColumnsOutcome {
     Open,
@@ -145,7 +146,7 @@ impl CopyColumnsDialog {
                 }
                 ui.separator();
                 ui.checkbox(&mut self.mirror, "Mirror (live): the copies follow their source columns").on_hover_text(
-                    "Each copy gets a reference to its source with Recalculate Auto (Sheaf's mirror columns).",
+                    "Each copy gets a reference to its source with Recalculate Auto (Argos's mirror columns).",
                 );
                 ui.add_enabled(!self.mirror, egui::Checkbox::new(&mut self.parts.data, "Copy Data"));
                 ui.add_enabled(
@@ -161,7 +162,7 @@ impl CopyColumnsDialog {
                     ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         match self.destination() {
                             Ok(dest) => {
                                 let (columns, parts) = (self.columns.clone(), self.parts);
@@ -174,7 +175,7 @@ impl CopyColumnsDialog {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = CopyColumnsOutcome::Closed;
                     }
                 });

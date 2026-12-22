@@ -5,8 +5,8 @@ use crate::gadget::GadgetKind;
 use crate::gadget_cluster as cl;
 
 /// X = 1 to 20 of Y = (X - 10)^2 / 5 + sin(2 X): the data Origin's gadget was measured on.
-fn open_parabola(name: &str) -> (Harness<'static, SheafApp>, WindowId, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-cluster-{name}-{}", std::process::id()));
+fn open_parabola(name: &str) -> (Harness<'static, ArgosApp>, WindowId, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-cluster-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("parabola.csv");
@@ -24,7 +24,7 @@ fn open_parabola(name: &str) -> (Harness<'static, SheafApp>, WindowId, std::path
     (h, graph, dir)
 }
 
-fn set_rect(h: &mut Harness<'static, SheafApp>, graph: WindowId, rect: [f64; 4]) {
+fn set_rect(h: &mut Harness<'static, ArgosApp>, graph: WindowId, rect: [f64; 4]) {
     let state = h.state_mut().graphs.get_mut(&graph).unwrap();
     let g = state.gadget.as_mut().unwrap();
     [g.x0, g.x1, g.y0, g.y1] = rect;
@@ -37,8 +37,8 @@ fn the_cluster_gadget_opens_over_20_to_80_percent_of_both_axes() {
     let (h, graph, dir) = open_parabola("open");
     let g = h.state().graphs[&graph].gadget.expect("the gadget is open");
     assert_eq!(g.kind, GadgetKind::Cluster);
-    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
-    let place = sheaf_plot::stack_places(project(&h), graph, 0).unwrap()[g.plot];
+    let geom = argos_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
+    let place = argos_plot::stack_places(project(&h), graph, 0).unwrap()[g.plot];
     for (v, u) in [(g.x0, 0.2), (g.x1, 0.8)] {
         assert!((place.x(v) - geom.x.from_unit(u)).abs() < 1e-9 * geom.x.from_unit(u).abs().max(1.0), "{v} at {u}");
     }

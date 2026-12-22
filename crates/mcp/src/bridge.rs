@@ -1,12 +1,12 @@
 //! From the command line's clap definitions to a JSON Schema, and from a JSON object back to a
-//! command line that clap parses. `analyze` reaches every `sheaf analyze` tool this way: a new
+//! command line that clap parses. `analyze` reaches every `argos analyze` tool this way: a new
 //! option of the command line appears here without new code, and the values are checked by the
 //! same clap types the command line uses.
 
 use anyhow::{Result, anyhow, bail};
+use argos_ops::args::Cli;
 use clap::{Arg, ArgAction, Command, CommandFactory, FromArgMatches};
 use serde_json::{Map, Value, json};
-use sheaf_ops::args::Cli;
 use std::any::TypeId;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -48,7 +48,7 @@ pub fn ids_of<A: clap::Args>() -> Vec<String> {
     A::augment_args(Command::new("x")).get_arguments().map(|a| a.get_id().to_string()).collect()
 }
 
-/// The subcommand at `path` (for example `["analyze", "integrate"]`) of the `sheaf` command line.
+/// The subcommand at `path` (for example `["analyze", "integrate"]`) of the `argos` command line.
 pub fn subcommand(path: &[&str]) -> Result<Command> {
     let mut cmd = Cli::command();
     for name in path {
@@ -109,7 +109,7 @@ pub fn key_of(long: &str) -> String {
 /// remark about project inputs is dropped.
 pub fn tool_text(text: &str) -> String {
     let text = text
-        .replace("sheaf fit --list", "list_fit_models")
+        .replace("argos fit --list", "list_fit_models")
         .replace("For a project input: the workbook", "The workbook")
         .replace("For a project input: ", "");
     let chars: Vec<char> = text.chars().collect();
@@ -359,7 +359,7 @@ pub fn session_filter(command: &str) -> Filter {
     } else {
         vec!["input", "list", "plot", "dpi", "save", "export"]
     };
-    Filter::excluding(excluded).and_excluding(ids_of::<sheaf_ops::args::ReadOptions>())
+    Filter::excluding(excluded).and_excluding(ids_of::<argos_ops::args::ReadOptions>())
 }
 
 /// Parse a session operation, providing placeholders for required CLI files.
@@ -369,7 +369,7 @@ pub fn parse_session(
     resolve: &mut dyn FnMut(&str) -> Result<String>,
 ) -> Result<Cli> {
     let cmd = subcommand(&[command])?;
-    let mut argv = vec!["sheaf".to_string(), command.to_string(), "@session".to_string()];
+    let mut argv = vec!["argos".to_string(), command.to_string(), "@session".to_string()];
     if command == "plot" {
         argv.push("--output=@session.png".to_string());
     }
@@ -423,7 +423,7 @@ pub fn parse(
     resolve: &mut dyn FnMut(&str) -> Result<String>,
 ) -> Result<Cli> {
     let cmd = subcommand(path)?;
-    let mut argv: Vec<String> = vec!["sheaf".into()];
+    let mut argv: Vec<String> = vec!["argos".into()];
     argv.extend(path.iter().map(|s| s.to_string()));
     let takes_data = cmd.get_arguments().any(|a| a.is_positional());
     if takes_data {
@@ -444,7 +444,7 @@ pub fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_ops::args::{AnalyzeTool, Command as Cmd};
+    use argos_ops::args::{AnalyzeTool, Command as Cmd};
 
     fn no_paths(p: &str) -> Result<String> {
         Ok(p.to_string())
@@ -452,7 +452,7 @@ mod tests {
 
     fn analyze_filter() -> Filter {
         Filter::excluding(["input", "y", "book", "sheet", "rows", "x_range", "export", "save"])
-            .and_excluding(ids_of::<sheaf_ops::args::ReadOptions>())
+            .and_excluding(ids_of::<argos_ops::args::ReadOptions>())
     }
 
     fn obj(v: Value) -> Map<String, Value> {

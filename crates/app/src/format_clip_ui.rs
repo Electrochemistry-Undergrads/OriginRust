@@ -5,9 +5,10 @@
 //! The clipboard is inside the program: Origin does not use the system clipboard for formats.
 //! A private profile file remembers it across a restart and shares subsequent copies (26.10).
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::format_clip::{self, AxisPart, FormatClip, GraphPart, Group};
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::format_clip::{self, AxisPart, FormatClip, GraphPart, Group};
-use sheaf_core::{Document, WindowId};
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -69,7 +70,7 @@ thread_local! {
 
 /// The format clipboard in the existing profile folder, independent of recovery files.
 pub fn default_path() -> Option<PathBuf> {
-    sheaf_io::recovery::default_settings_path().map(|p| p.with_file_name(storage::FILE_NAME))
+    argos_io::recovery::default_settings_path().map(|p| p.with_file_name(storage::FILE_NAME))
 }
 
 /// Loads at startup; subsequent queries refresh external copies. None remains memory-only.
@@ -167,7 +168,7 @@ pub fn copy_legend_styles(doc: &Document, graph: WindowId, layer: usize) -> bool
 
 /// Applies `change` to a copy of the graph first and records an undo step only when it changes
 /// something.
-fn apply(doc: &mut Document, graph: WindowId, change: impl Fn(&mut sheaf_core::Graph) -> bool) -> bool {
+fn apply(doc: &mut Document, graph: WindowId, change: impl Fn(&mut argos_core::Graph) -> bool) -> bool {
     let Some(mut probe) = doc.project().graph(graph).cloned() else { return false };
     let before = probe.clone();
     if !change(&mut probe) || probe == before {
@@ -328,15 +329,15 @@ impl ApplyFormats {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let can_undo = self.applied && doc.undo_label() == Some(APPLY_UNDO);
-                    if ui.add_enabled(can_undo, egui::Button::new("Undo Apply")).clicked() {
+                    if ui.add_enabled(can_undo, push(egui::Button::new("Undo Apply"))).clicked() {
                         doc.undo();
                         self.applied = false;
                     }
                     let can_apply = matches!(kind(), Some(ClipKind::Graph | ClipKind::Axis));
-                    if ui.add_enabled(can_apply, egui::Button::new("Apply")).clicked() {
+                    if ui.add_enabled(can_apply, push(egui::Button::new("Apply"))).clicked() {
                         self.apply(doc);
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         close = true;
                     }
                 });

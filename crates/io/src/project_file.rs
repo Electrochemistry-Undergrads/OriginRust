@@ -1,10 +1,10 @@
-//! The `.sheaf` project file: a ZIP archive with JSON descriptions and one
+//! The `.argos` project file: a ZIP archive with JSON descriptions and one
 //! raw data member per column. The layout is specified in
 //! `docs/spec/project-file-format.md`.
 
 use crate::error::IoError;
+use argos_core::{ColumnData, Project, Window};
 use serde::{Deserialize, Serialize};
-use sheaf_core::{ColumnData, Project, Window};
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Cursor, Read, Write};
@@ -14,11 +14,11 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 /// File extension of project files, without the dot.
-pub const EXTENSION: &str = "sheaf";
+pub const EXTENSION: &str = "argos";
 /// The newest format version this program reads and writes.
 pub const FORMAT_VERSION: u32 = 1;
 
-const FORMAT_NAME: &str = "sheaf-project";
+const FORMAT_NAME: &str = "argos-project";
 const MANIFEST: &str = "manifest.json";
 const PROJECT: &str = "project.json";
 
@@ -28,7 +28,7 @@ struct Manifest {
     version: u32,
     #[serde(default)]
     app: String,
-    /// Set on a companion file that Sheaf wrote next to an `.opj` (see `crate::save`).
+    /// Set on a companion file that Argos wrote next to an `.opj` (see `crate::save`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     companion: bool,
     /// Set on a window file (File > Save Window As): `workbook` or `graph`. See `crate::window_file`.
@@ -82,7 +82,7 @@ pub fn save(project: &Project, path: &Path) -> Result<(), IoError> {
     save_marked(project, path, Marker::Project)
 }
 
-/// Like [`save`], and marks the file as a companion of an `.opj` that Sheaf wrote, so that Sheaf
+/// Like [`save`], and marks the file as a companion of an `.opj` that Argos wrote, so that Argos
 /// can tell it from a project the user made and delete it when it is no longer needed.
 pub fn save_companion(project: &Project, path: &Path) -> Result<(), IoError> {
     save_marked(project, path, Marker::Companion)
@@ -100,8 +100,8 @@ pub(crate) fn save_template_file(project: &Project, path: &Path, template: &str)
     save_marked(project, path, Marker::Template(template))
 }
 
-/// The manifest of `path`; `None` for a file that is not a Sheaf archive and a file that cannot be read.
-fn sheaf_manifest(path: &Path) -> Option<Manifest> {
+/// The manifest of `path`; `None` for a file that is not an Argos archive and a file that cannot be read.
+fn argos_manifest(path: &Path) -> Option<Manifest> {
     let file = File::open(path).ok()?;
     let mut archive = ZipArchive::new(BufReader::new(file)).ok()?;
     let bytes = read_member(&mut archive, path, MANIFEST).ok()??;
@@ -110,18 +110,18 @@ fn sheaf_manifest(path: &Path) -> Option<Manifest> {
 }
 
 /// The `window` marker of the manifest of `path`: `None` for a project, a companion, a file that is
-/// not a Sheaf archive and a file that cannot be read.
+/// not an Argos archive and a file that cannot be read.
 pub(crate) fn window_marker(path: &Path) -> Option<String> {
-    sheaf_manifest(path)?.window
+    argos_manifest(path)?.window
 }
 
 /// The `template` marker of the manifest of `path`: `None` for a project, a window file, a file that
-/// is not a Sheaf archive and a file that cannot be read.
+/// is not an Argos archive and a file that cannot be read.
 pub(crate) fn template_marker(path: &Path) -> Option<String> {
-    sheaf_manifest(path)?.template
+    argos_manifest(path)?.template
 }
 
-/// True when `path` is a project file that Sheaf wrote as a companion of an `.opj`. False for any
+/// True when `path` is a project file that Argos wrote as a companion of an `.opj`. False for any
 /// other file, including one that cannot be read.
 pub fn is_companion(path: &Path) -> bool {
     let Ok(file) = File::open(path) else { return false };
@@ -271,10 +271,10 @@ const PARALLEL_FROM: usize = 4 << 20;
 
 /// One window's data that goes to the archive as one or two members.
 enum DataMember<'a> {
-    Matrix(&'a sheaf_core::matrix::MatrixSheet),
-    Column(&'a sheaf_core::Column),
+    Matrix(&'a argos_core::matrix::MatrixSheet),
+    Column(&'a argos_core::Column),
     /// A column of a book that keeps its data out of the file (T534): written empty, of the same kind.
-    Skipped(&'a sheaf_core::Column),
+    Skipped(&'a argos_core::Column),
 }
 
 impl DataMember<'_> {
@@ -428,7 +428,7 @@ fn load_from<R: Read + std::io::Seek>(
     for w in &mut project.windows {
         if let Window::Matrix(book) = w {
             if book.sheets.is_empty() {
-                book.sheets.push(sheaf_core::MatrixSheet::new("MSheet1", 0, 1, 1));
+                book.sheets.push(argos_core::MatrixSheet::new("MSheet1", 0, 1, 1));
                 book.active_sheet = 0;
             }
             for sheet in &mut book.sheets {
@@ -462,7 +462,7 @@ fn load_from<R: Read + std::io::Seek>(
         // A damaged or hand-edited file may list no sheets; the rest of the program assumes at
         // least one, so an empty first sheet is added.
         if book.sheets.is_empty() {
-            book.sheets.push(sheaf_core::Worksheet::new("Sheet1"));
+            book.sheets.push(argos_core::Worksheet::new("Sheet1"));
             book.active_sheet = 0;
         }
         for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {
@@ -540,13 +540,13 @@ fn read_member<R: Read + std::io::Seek>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{Column, ColumnId, Designation};
+    use argos_core::template::Template;
+    use argos_core::{Column, ColumnId, Designation};
 
     struct TempDir(PathBuf);
     impl TempDir {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("sheaf-io-{tag}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("argos-io-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             TempDir(dir)
@@ -592,7 +592,7 @@ mod tests {
         // Every byte of a saved project set to 0x00 and 0xFF in turn, read from memory (T720): an error or a
         // project, never a panic. (Writing each copy to disk instead took seconds a file here: the scanner.)
         let dir = TempDir::new("damaged");
-        let path = dir.file("demo.sheaf");
+        let path = dir.file("demo.argos");
         save(&sample(), &path).unwrap();
         let file = std::fs::read(&path).unwrap();
         let hook = std::panic::take_hook();
@@ -614,7 +614,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_columns_graphs_and_ids() {
         let dir = TempDir::new("roundtrip");
-        let path = dir.file("demo.sheaf");
+        let path = dir.file("demo.argos");
         let p = sample();
         save(&p, &path).unwrap();
         let mut back = load(&path).unwrap();
@@ -637,7 +637,7 @@ mod tests {
     #[test]
     fn a_large_project_saved_on_several_threads_reads_back_the_same() {
         let dir = TempDir::new("parallel");
-        let path = dir.file("big.sheaf");
+        let path = dir.file("big.argos");
         let mut p = sample();
         let book = p.add_workbook("big");
         for c in 0..6 {
@@ -703,7 +703,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_matrix_books_and_their_labels() {
         let dir = TempDir::new("matrix");
-        let path = dir.file("m.sheaf");
+        let path = dir.file("m.argos");
         let mut p = sample();
         let m = p.add_matrix_book("field");
         {
@@ -716,7 +716,7 @@ mod tests {
             s.z.comments = "current density".into();
         }
         let second = {
-            let mut sh = sheaf_core::MatrixSheet::new("MSheet2", 0, 2, 2);
+            let mut sh = argos_core::MatrixSheet::new("MSheet2", 0, 2, 2);
             sh.set_values("x+y").unwrap();
             sh
         };
@@ -734,9 +734,9 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_heat_map_and_contour_graphs() {
-        use sheaf_core::template::FieldTemplate;
+        use argos_core::template::FieldTemplate;
         let dir = TempDir::new("field-graphs");
-        let path = dir.file("f.sheaf");
+        let path = dir.file("f.argos");
         let mut p = sample();
         let m = p.add_matrix_book("field");
         p.matrix_book_mut(m).unwrap().sheets[0].set_values("i+j").unwrap();
@@ -759,7 +759,7 @@ mod tests {
     fn a_project_file_without_matrices_still_loads() {
         // Files written before matrix windows existed have no matrix members and no matrix windows.
         let dir = TempDir::new("nomatrix");
-        let path = dir.file("old.sheaf");
+        let path = dir.file("old.argos");
         save(&sample(), &path).unwrap();
         assert!(load(&path).unwrap().matrix_books().next().is_none());
     }
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn a_matrix_member_of_the_wrong_size_is_refused() {
         let dir = TempDir::new("badmatrix");
-        let path = dir.file("bad.sheaf");
+        let path = dir.file("bad.argos");
         let mut p = Project::new();
         let m = p.add_matrix_book("");
         p.matrix_book_mut(m).unwrap().sheets[0].rows = 40; // data (32 x 32) no longer fits
@@ -778,7 +778,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_a_double_y_graph() {
         let dir = TempDir::new("double-y");
-        let path = dir.file("dy.sheaf");
+        let path = dir.file("dy.argos");
         let mut p = sample();
         let book = p.workbooks().next().unwrap().id;
         let charge = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.5, 1.5, 3.0])).unwrap();
@@ -795,9 +795,9 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_a_stack_of_panels() {
-        use sheaf_core::panels::PanelLayout;
+        use argos_core::panels::PanelLayout;
         let dir = TempDir::new("panels");
-        let path = dir.file("stack.sheaf");
+        let path = dir.file("stack.argos");
         let mut p = sample();
         let book = p.workbooks().next().unwrap().id;
         let second = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 6.0, 7.0, 8.0])).unwrap();
@@ -817,7 +817,7 @@ mod tests {
     #[test]
     fn round_trip_keeps_stack_settings() {
         let dir = TempDir::new("stack");
-        let path = dir.file("stack.sheaf");
+        let path = dir.file("stack.argos");
         let mut p = sample();
         let book = p.workbooks().next().unwrap().id;
         let second = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![5.0, 6.0, 7.0, 8.0])).unwrap();
@@ -832,7 +832,7 @@ mod tests {
         let back = load(&path).unwrap();
         same_data(&p, &back);
         let layer = &back.graph(g).unwrap().layers[0];
-        assert_eq!(layer.stack, sheaf_core::graph::Stack::Auto { gap_percent: 10.0 });
+        assert_eq!(layer.stack, argos_core::graph::Stack::Auto { gap_percent: 10.0 });
         assert_eq!(layer.plot_offset(second).map(|o| o.y), Some(250.0));
         assert_eq!(layer.follows(first), Some(second));
         assert_eq!(back.graph(g), p.graph(g));
@@ -840,10 +840,10 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_the_plot_details_layer_and_page_settings() {
-        use sheaf_core::Color;
-        use sheaf_core::graph::*;
+        use argos_core::Color;
+        use argos_core::graph::*;
         let dir = TempDir::new("details");
-        let path = dir.file("details.sheaf");
+        let path = dir.file("details.argos");
         let mut p = sample();
         let book = p.workbooks().next().unwrap();
         let (y, names) = (book.sheets[0].columns[1].id, book.sheets[0].columns[2].id);
@@ -879,9 +879,9 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_tick_label_sources_and_bar_spacing() {
-        use sheaf_core::graph::{BarSpacing, TickLabelSource};
+        use argos_core::graph::{BarSpacing, TickLabelSource};
         let dir = TempDir::new("column");
-        let path = dir.file("column.sheaf");
+        let path = dir.file("column.argos");
         let mut p = sample();
         let book = p.workbooks().next().unwrap();
         let (y, names) = (book.sheets[0].columns[1].id, book.sheets[0].columns[2].id);
@@ -904,9 +904,9 @@ mod tests {
 
     #[test]
     fn a_recalculating_column_keeps_its_mode_and_pending_mark_in_a_saved_project() {
-        use sheaf_core::{Document, FormulaState, RecalcMode};
+        use argos_core::{Document, FormulaState, RecalcMode};
         let dir = TempDir::new("recalc");
-        let path = dir.file("demo.sheaf");
+        let path = dir.file("demo.argos");
         let mut doc = Document::new(sample());
         let (a, b) = {
             let cols = &doc.project().workbooks().next().unwrap().sheets[0].columns;
@@ -930,9 +930,9 @@ mod tests {
 
     #[test]
     fn a_formula_with_j_set_on_several_columns_survives_saving_and_still_recalculates_by_column() {
-        use sheaf_core::{Document, RecalcMode};
+        use argos_core::{Document, RecalcMode};
         let dir = TempDir::new("multicol");
-        let path = dir.file("multi.sheaf");
+        let path = dir.file("multi.argos");
         let mut p = Project::new();
         let book = p.add_workbook("");
         let a = p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0])).unwrap();
@@ -954,10 +954,10 @@ mod tests {
 
     #[test]
     fn an_analysis_that_recalculates_survives_saving_and_loading() {
-        use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool};
-        use sheaf_core::column::RecalcMode;
+        use argos_core::analysis::{OutputTarget, Request, RowRange, Tool};
+        use argos_core::column::RecalcMode;
         let dir = TempDir::new("analysis-link");
-        let path = dir.file("link.sheaf");
+        let path = dir.file("link.argos");
         let mut p = sample();
         let y = p.workbooks().next().unwrap().sheets[0].columns[1].id;
         let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(Default::default()) };
@@ -973,7 +973,7 @@ mod tests {
     #[test]
     fn text_and_numeric_columns_keep_their_text_cells() {
         let dir = TempDir::new("mixed");
-        let path = dir.file("mixed.sheaf");
+        let path = dir.file("mixed.argos");
         let mut p = Project::new();
         let book = p.add_workbook("m");
         let texts = [(1, "<LOD".to_string()), (5, "four".to_string())].into_iter().collect();
@@ -992,7 +992,7 @@ mod tests {
     #[test]
     fn member_names_follow_the_spec() {
         let dir = TempDir::new("members");
-        let path = dir.file("demo.sheaf");
+        let path = dir.file("demo.argos");
         let p = sample();
         save(&p, &path).unwrap();
         let mut zip = ZipArchive::new(File::open(&path).unwrap()).unwrap();
@@ -1012,7 +1012,7 @@ mod tests {
         let mut manifest = String::new();
         zip.by_name("manifest.json").unwrap().read_to_string(&mut manifest).unwrap();
         let m: serde_json::Value = serde_json::from_str(&manifest).unwrap();
-        assert_eq!(m["format"], "sheaf-project");
+        assert_eq!(m["format"], "argos-project");
         assert_eq!(m["version"], 1);
         assert!(manifest.contains("\n  \"format\""), "pretty-printed with two spaces");
         let mut raw = Vec::new();
@@ -1034,49 +1034,49 @@ mod tests {
     #[test]
     fn newer_version_is_refused_with_both_numbers() {
         let dir = TempDir::new("version");
-        let path = dir.file("future.sheaf");
-        archive(&path, &[("manifest.json", br#"{"format":"sheaf-project","version":99,"app":"9.9"}"#)]);
+        let path = dir.file("future.argos");
+        archive(&path, &[("manifest.json", br#"{"format":"argos-project","version":99,"app":"9.9"}"#)]);
         let e = load(&path).unwrap_err();
         assert!(matches!(e, IoError::UnsupportedVersion { found: 99, supported: 1, .. }));
         let msg = e.to_string();
-        assert!(msg.contains("99") && msg.contains('1') && msg.contains("future.sheaf"), "{msg}");
+        assert!(msg.contains("99") && msg.contains('1') && msg.contains("future.argos"), "{msg}");
     }
 
     #[test]
     fn wrong_format_and_damaged_files_are_errors() {
         let dir = TempDir::new("damaged");
-        let other = dir.file("other.sheaf");
+        let other = dir.file("other.argos");
         archive(&other, &[("manifest.json", br#"{"format":"something","version":1}"#)]);
         assert!(matches!(load(&other).unwrap_err(), IoError::NotAProject { .. }));
-        let no_manifest = dir.file("nomanifest.sheaf");
+        let no_manifest = dir.file("nomanifest.argos");
         archive(&no_manifest, &[("readme.txt", b"hi")]);
         assert!(matches!(load(&no_manifest).unwrap_err(), IoError::NotAProject { .. }));
 
-        let garbage = dir.file("garbage.sheaf");
+        let garbage = dir.file("garbage.argos");
         std::fs::write(&garbage, b"this is not a zip file at all").unwrap();
         let e = load(&garbage).unwrap_err();
-        assert!(matches!(e, IoError::Zip { .. }) && e.to_string().contains("garbage.sheaf"), "{e}");
+        assert!(matches!(e, IoError::Zip { .. }) && e.to_string().contains("garbage.argos"), "{e}");
 
-        let good = dir.file("good.sheaf");
+        let good = dir.file("good.argos");
         save(&sample(), &good).unwrap();
         let bytes = std::fs::read(&good).unwrap();
-        let truncated = dir.file("truncated.sheaf");
+        let truncated = dir.file("truncated.argos");
         std::fs::write(&truncated, &bytes[..bytes.len() / 2]).unwrap();
         assert!(load(&truncated).is_err());
         std::fs::write(&truncated, b"").unwrap();
         assert!(load(&truncated).is_err());
-        assert!(matches!(load(&dir.file("missing.sheaf")).unwrap_err(), IoError::Io { .. }));
+        assert!(matches!(load(&dir.file("missing.argos")).unwrap_err(), IoError::Io { .. }));
     }
 
     #[test]
     fn a_column_without_data_names_the_column() {
         let dir = TempDir::new("nodata");
-        let good = dir.file("good.sheaf");
+        let good = dir.file("good.argos");
         let p = sample();
         save(&p, &good).unwrap();
         // Rebuild the archive without the text column's member.
         let mut src = ZipArchive::new(File::open(&good).unwrap()).unwrap();
-        let bad = dir.file("bad.sheaf");
+        let bad = dir.file("bad.argos");
         let mut out = ZipWriter::new(File::create(&bad).unwrap());
         for i in 0..src.len() {
             let mut m = src.by_index(i).unwrap();
@@ -1097,7 +1097,7 @@ mod tests {
     #[test]
     fn odd_sized_numeric_member_is_corrupt() {
         let dir = TempDir::new("odd");
-        let path = dir.file("odd.sheaf");
+        let path = dir.file("odd.argos");
         let mut p = Project::new();
         let b = p.add_workbook("");
         let id = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
@@ -1105,7 +1105,7 @@ mod tests {
         archive(
             &path,
             &[
-                ("manifest.json", br#"{"format":"sheaf-project","version":1}"#),
+                ("manifest.json", br#"{"format":"argos-project","version":1}"#),
                 ("project.json", &project_json),
                 (&format!("data/{}.f64", id.0), &[1, 2, 3]),
             ],
@@ -1119,7 +1119,7 @@ mod tests {
         let mut p = Project::new();
         let b = p.add_workbook("");
         p.workbook_mut(b).unwrap().sheets.clear();
-        let path = dir.file("nosheets.sheaf");
+        let path = dir.file("nosheets.argos");
         save(&p, &path).unwrap();
         let back = load(&path).unwrap();
         let wb = back.workbooks().next().unwrap();
@@ -1136,7 +1136,7 @@ mod tests {
         for name in ["A", "B"] {
             wb.sheets[0].columns.push(Column::new(ColumnId(7), name, Designation::Y, ColumnData::numeric(vec![1.0])));
         }
-        let path = dir.file("dup.sheaf");
+        let path = dir.file("dup.argos");
         assert!(matches!(save(&p, &path).unwrap_err(), IoError::DuplicateColumnId { id: 7, .. }));
         assert!(!path.exists());
     }
@@ -1149,10 +1149,10 @@ mod tests {
         let b = p.add_workbook("");
         let src = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.5, 2.5, 3.5])).unwrap();
         let (_, ids) = p
-            .mirror_columns_to(&[src], sheaf_core::copy_columns::CopyDestination::NewBook, Default::default())
+            .mirror_columns_to(&[src], argos_core::copy_columns::CopyDestination::NewBook, Default::default())
             .unwrap();
         let mirror = ids[0];
-        let file = dir.file("m.sheaf");
+        let file = dir.file("m.argos");
         save(&p, &file).unwrap();
         let mut zip = ZipArchive::new(File::open(&file).unwrap()).unwrap();
         assert_eq!(zip.by_name(&numeric_member(mirror.0)).unwrap().size(), 0, "the mirror's values are not stored");
@@ -1170,7 +1170,7 @@ mod tests {
     #[test]
     fn a_book_that_skips_its_data_is_saved_empty_and_read_again_on_open() {
         // T534: the data members are empty in the file; opening the project imports the source again.
-        let dir = std::env::temp_dir().join(format!("sheaf-skip-data-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-skip-data-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let csv = dir.join("live.csv");
@@ -1180,7 +1180,7 @@ mod tests {
         let mut p = Project::new();
         let id = p.adopt_workbook(imported.workbook);
         p.workbook_mut(id).unwrap().skip_saving_data = true;
-        let file = dir.join("p.sheaf");
+        let file = dir.join("p.argos");
         save(&p, &file).unwrap();
         let raw = load(&file).unwrap();
         let b = raw.workbook(id).unwrap();

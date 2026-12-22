@@ -2,7 +2,7 @@
 //! smooth, normalize, subtract a baseline, interpolate, find peaks and
 //! descriptive statistics, plus sorting and filtering of worksheet rows.
 //!
-//! The numerics are in the `sheaf-calc` crate (checked against Origin, see
+//! The numerics are in the `argos-calc` crate (checked against Origin, see
 //! `docs/spec/analysis-tools.md`). This module connects them to worksheets:
 //! it finds the X column of each chosen Y column, restricts the rows, and
 //! puts the results where the user can see and plot them.
@@ -26,35 +26,48 @@ use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
+use argos_calc as calc;
+use argos_expr::Expr;
 use serde::{Deserialize, Serialize};
-use sheaf_calc as calc;
-use sheaf_expr::Expr;
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
-pub use sheaf_calc::{
+pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
     FsdOptions, LimitMode,
 };
-pub use sheaf_calc::{
+pub use argos_calc::{
     AreaType, Boundary, CurveOp, DiffOptions, Extrapolation, InterpMethod, LocalSpan, NormalizeMethod, PeakDirection,
     PeakFilter, PeakOptions, RefStat, SmoothMethod, SmoothOptions, SplineBoundary, StemLeafOptions,
 };
-pub use sheaf_calc::{AxisBins, Bin2dOptions, Bin2dStat, BinSize, DiscSort, FreqOptions, MeansComparison, Tail};
-pub use sheaf_calc::{
+pub use argos_calc::{AxisBins, Bin2dOptions, Bin2dStat, BinSize, DiscSort, FreqOptions, MeansComparison, Tail};
+pub use argos_calc::{
     CoherenceOptions, CoherenceWindow, DecimateFilter, DecimateOptions, FftFilterOptions, FftFilterType, FftOptions,
     FftWindow, IfftOptions, PowerNorm, TraceMethod, WindowCorrection,
 };
-pub use sheaf_calc::{EnvelopeOptions, EnvelopeType};
-pub use sheaf_calc::{
+pub use argos_calc::{EnvelopeOptions, EnvelopeType};
+pub use argos_calc::{
     FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirSpec,
     MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
 };
-pub use sheaf_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
-pub use sheaf_calc::{StftOptions, StftOutput};
-pub use sheaf_fit::multipeak::{FitBaseline, PeakShape};
+pub use argos_calc::{RmTerm, ThreeWayEffect, ThreeWayTerms};
+pub use argos_calc::{StftOptions, StftOutput};
+pub use argos_fit::multipeak::{FitBaseline, PeakShape};
 
 pub use acf::AcfSpec;
+pub use argos_calc::Family as DistFamily;
+pub use argos_calc::PlotScores;
+pub use argos_calc::cox::PhTransform;
+/// What [`Tool::MixtureDesign`] makes (T386).
+pub use argos_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
+pub use argos_calc::montecarlo::{
+    InputDist, McControl, McGoal, parse_controls as parse_monte_carlo_controls,
+    parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
+};
+pub use argos_calc::quantreg::SeKind as QuantRegSe;
+pub use argos_calc::{AverageMethod, AverageOptions, CommonX, XRange};
+pub use argos_calc::{CwtWavelet, Wavelet, WaveletExtension};
+pub use argos_fit::simulate::Spacing as SimulateSpacing;
 pub use arima::ArimaSpec;
 pub use arima::{ArimaMethod, ArimaSeasonal};
 pub use binscatter::{BinError, BinScatterSpec};
@@ -76,19 +89,6 @@ pub use qpcr::{QpcrCurveSpec, QpcrSpec};
 pub use quantreg::QuantRegSpec;
 pub use rarechart::{GLimits, RareChartKind, RareChartSpec, TDistribution};
 pub use roc::RocSpec;
-pub use sheaf_calc::Family as DistFamily;
-pub use sheaf_calc::PlotScores;
-pub use sheaf_calc::cox::PhTransform;
-/// What [`Tool::MixtureDesign`] makes (T386).
-pub use sheaf_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
-pub use sheaf_calc::montecarlo::{
-    InputDist, McControl, McGoal, parse_controls as parse_monte_carlo_controls,
-    parse_correlations as parse_monte_carlo_correlations, parse_input as parse_monte_carlo_input,
-};
-pub use sheaf_calc::quantreg::SeKind as QuantRegSe;
-pub use sheaf_calc::{AverageMethod, AverageOptions, CommonX, XRange};
-pub use sheaf_calc::{CwtWavelet, Wavelet, WaveletExtension};
-pub use sheaf_fit::simulate::Spacing as SimulateSpacing;
 pub use simsurface::SimulateSurfaceSpec;
 pub use simulate::{SimulateCurveSpec, SimulateX};
 pub use stability::StabilitySpec;
@@ -209,7 +209,7 @@ pub struct InterpSpec {
     /// X range of the result; `None` is the X range of the data.
     pub range: Option<(f64, f64)>,
     /// Smoothing factor of the B-spline method: the allowed sum of squared residuals (Origin's
-    /// `sf`). 0 chooses the factor from the data as Origin does (`sheaf_calc::automatic_smoothing`).
+    /// `sf`). 0 chooses the factor from the data as Origin does (`argos_calc::automatic_smoothing`).
     pub smoothing: f64,
     /// Interpolate onto the values of this column instead of an even grid (Mathematics >
     /// Interpolate/Extrapolate Y from X, Origin's `interp1` with `ix` given); `npts` and `range` are
@@ -267,7 +267,7 @@ impl Default for CvChargeSpec {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CurveOperand {
     Constant(f64),
-    /// A reference curve: this Y column, with the X column Sheaf finds for it (the nearest X
+    /// A reference curve: this Y column, with the X column Argos finds for it (the nearest X
     /// column to its left, row numbers if there is none). It may be in any sheet of the project.
     Reference(ColumnId),
 }
@@ -584,7 +584,7 @@ pub enum PoissonTestKind {
 }
 
 /// What [`Tool::PoissonTest`] does (Origin 2026b's One-Sample and Two-Sample Poisson Rate Test, T267; the
-/// formulas are the textbook ones, see `sheaf_calc::poisson`). It reads no data: the chosen column only
+/// formulas are the textbook ones, see `argos_calc::poisson`). It reads no data: the chosen column only
 /// says which workbook the result sheet goes to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PoissonTestSpec {
@@ -786,7 +786,7 @@ pub struct ThreeWayAnovaSpec {
 }
 
 impl Default for ThreeWayAnovaSpec {
-    /// Sheaf's own defaults (Origin's were not read from its dialog): all descriptive statistics, Tukey, no
+    /// Argos's own defaults (Origin's were not read from its dialog): all descriptive statistics, Tukey, no
     /// Levene and no power.
     fn default() -> Self {
         ThreeWayAnovaSpec {
@@ -825,7 +825,7 @@ pub struct RmAnovaSpec {
 
 impl RmAnovaSpec {
     /// Origin's defaults as far as measured: the one-way run lists the descriptive statistics and Origin's
-    /// two-way dialog starts with Interactions off; the comparison methods start with Tukey (Sheaf's own).
+    /// two-way dialog starts with Interactions off; the comparison methods start with Tukey (Argos's own).
     pub fn new(two_way: bool) -> Self {
         RmAnovaSpec {
             two_way,
@@ -894,7 +894,7 @@ impl Default for KruskalWallisSpec {
 }
 
 /// What [`Tool::Statistics`] (Origin's Statistics on Columns) writes: one flag per column of the result
-/// table. The default is the original eleven columns; the others are the quantities that `sheaf_calc::stats`
+/// table. The default is the original eleven columns; the others are the quantities that `argos_calc::stats`
 /// computes as well and the confidence limits of the mean.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatisticsSpec {
@@ -921,7 +921,7 @@ pub struct StatisticsSpec {
     pub level: f64,
     /// Percentiles in percent (0 to 100), one result column each, `P5`, `P97.5`, ... in the order given,
     /// after the other quantities (T244; Origin's quartile rule applied to any p, see
-    /// [`sheaf_calc::quantile_origin`]).
+    /// [`argos_calc::quantile_origin`]).
     pub percentiles: Vec<f64>,
 }
 
@@ -1134,7 +1134,7 @@ pub enum Tool {
     Translate(TranslateSpec),
     /// Mathematics: running median.
     MedianFilter(MedianFilterSpec),
-    /// Fourier self-deconvolution: narrower bands beside each curve (T341, Sheaf's own).
+    /// Fourier self-deconvolution: narrower bands beside each curve (T341, Argos's own).
     Fsd(FsdOptions),
     Differentiate(DiffOptions),
     Smooth(SmoothOptions),
@@ -1751,7 +1751,7 @@ fn local_span_text(span: calc::LocalSpan, npts: usize) -> String {
 
 /// The words Origin 2016 writes for a normalize method in the result's comments (T300, measured with
 /// `rnormalize method:=0..10`): "Divided by 1", "Normalize to [0, 1]", "Transfer to N(0, 1)",
-/// "Divided by Max", ... The [0, 100] wording is Sheaf's (that method was not in the probe).
+/// "Divided by Max", ... The [0, 100] wording is Argos's (that method was not in the probe).
 fn normalize_method_text(method: NormalizeMethod) -> String {
     match method {
         NormalizeMethod::Divide(v) => format!("Divided by {v}"),
@@ -1854,7 +1854,7 @@ fn put_back(values: &[f64], kept: &[usize], len: usize) -> Vec<f64> {
 }
 
 /// The values of a signal for the other signal processing tools: trailing missing values dropped, a missing value
-/// inside refused (Sheaf's choice where Origin was not measured; Origin's FFT refuses them too, T673).
+/// inside refused (Argos's choice where Origin was not measured; Origin's FFT refuses them too, T673).
 fn signal_values(v: &[f64], name: &str) -> Result<Vec<f64>, AnalysisError> {
     let end = v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
     let v = &v[..end];
@@ -2248,7 +2248,7 @@ fn next_numbered(sheet: &Worksheet, prefix: &str) -> usize {
 }
 
 /// The Create Baseline and Subtract Baseline goals: Origin's column names and comments (measured,
-/// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Sheaf's columns use
+/// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Argos's columns use
 /// the input's X.
 fn run_peak_baseline(
     spec: &PeakBaselineSpec,
@@ -2536,10 +2536,10 @@ fn run_peak_chain(
             };
             let finite_x = xs.iter().copied().filter(|v| v.is_finite());
             let span = finite_x.clone().fold(f64::NEG_INFINITY, f64::max) - finite_x.fold(f64::INFINITY, f64::min);
-            let starts: Vec<sheaf_fit::multipeak::PeakStart> = result
+            let starts: Vec<argos_fit::multipeak::PeakStart> = result
                 .peaks
                 .iter()
-                .map(|p| sheaf_fit::multipeak::PeakStart {
+                .map(|p| argos_fit::multipeak::PeakStart {
                     center: p.center,
                     fwhm: if p.fwhm > 0.0 { p.fwhm } else { span / 20.0 },
                     height: ys[p.index] - (y0 + m * p.center),
@@ -2547,11 +2547,11 @@ fn run_peak_chain(
                 .collect();
             let shapes = fs.shapes_for(starts.len());
             let mut func =
-                sheaf_fit::multipeak::multi_peak_function_of(&shapes, fs.baseline, &starts).with_initial("y0", y0);
+                argos_fit::multipeak::multi_peak_function_of(&shapes, fs.baseline, &starts).with_initial("y0", y0);
             if fs.baseline == FitBaseline::Linear {
                 func = func.with_initial("m", m);
             }
-            let report = sheaf_fit::nlsf::fit(&func, xs, ys, &sheaf_fit::nlsf::FitOptions::default()).map_err(|e| {
+            let report = argos_fit::nlsf::fit(&func, xs, ys, &argos_fit::nlsf::FitOptions::default()).map_err(|e| {
                 AnalysisError::BadOption(format!("column {}: the multi-peak fit failed: {e}", inp.short))
             })?;
             let get = |name: String| report.param(&name).map_or(f64::NAN, |p| p.value);
@@ -2568,7 +2568,7 @@ fn run_peak_chain(
             notes.push(format!(
                 "{}: {} fit of {} peaks, R^2 = {:.6}, reduced chi-square = {:.6e}, {} iterations{}",
                 inp.label,
-                sheaf_fit::multipeak::shapes_name(&shapes, "+"),
+                argos_fit::multipeak::shapes_name(&shapes, "+"),
                 starts.len(),
                 report.stats.r_squared,
                 report.stats.reduced_chi_sqr,
@@ -2581,7 +2581,7 @@ fn run_peak_chain(
                 units: inp.units.clone(),
                 comments: format!(
                     "{} multi-peak fit of {}{}",
-                    sheaf_fit::multipeak::shapes_name(&shapes, "+"),
+                    argos_fit::multipeak::shapes_name(&shapes, "+"),
                     inp.short,
                     inp.range_note()
                 ),
@@ -2670,13 +2670,13 @@ mod wavelet;
 mod western;
 mod xyzarea;
 pub use acceptance::{AcceptanceOutput, AcceptanceSpec, acceptance_sampling};
+pub use argos_calc::{
+    DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
+};
 pub use manip::{
     MedianFilterSpec, ReduceDupSpec, Shift, SubtractLineSpec, TranslateAxis, TranslateSpec, dup_method_name,
 };
 pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSpec, power_analysis};
-pub use sheaf_calc::{
-    DUP_TOL, DupMethod, EvenGrid, LinePoint, MedianEdge, REDUCE_AUTO_FACTOR, ReduceGroup, ReduceMethod, ReduceOptions,
-};
 
 impl Project {
     /// A new graph with a column plot of each (bin centre, count) pair of columns.
@@ -6192,7 +6192,7 @@ mod tests {
         assert_eq!(ws.columns[3].id, r.new_columns[0], "right behind its source column");
         assert_eq!(ws.columns[3].comments, "Hilbert transform of C");
         let h = p.numeric(r.new_columns[0]).unwrap();
-        let want = sheaf_calc::hilbert(&(0..=10).map(f64::from).collect::<Vec<_>>());
+        let want = argos_calc::hilbert(&(0..=10).map(f64::from).collect::<Vec<_>>());
         assert_eq!(h, want);
         assert!(r.message.starts_with("Hilbert transform"), "{}", r.message);
     }
@@ -6451,7 +6451,7 @@ mod tests {
 
     /// T333: the Integrate goal on the data Origin 2016 was measured on (analysis-tools 11.8,
     /// `re-workspace/scratch/baseline-als/i4.out`): the sheets' names, columns, comments and the
-    /// numbers that do not depend on the outer limits (Sheaf's limits still walk to the baseline).
+    /// numbers that do not depend on the outer limits (Argos's limits still walk to the baseline).
     #[test]
     fn the_integrate_goal_writes_origins_three_sheets() {
         let mut p = Project::new();

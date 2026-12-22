@@ -3,7 +3,7 @@
 **Status:** done 2026-11-20 (Claude Windows "claude:1"), **not measured** beyond the list of the impASC
 window. Import Options > Add Sparklines (`No`, `Yes`, `Yes(if less than 50 columns)`) marks the imported
 columns for sparklines and turns the sheet's Sparklines row on; in the import window, dialog themes and
-`sheaf import --sparklines no|yes|auto`. Sheaf's default is No (Origin's is the third) because the `.opj`
+`argos import --sparklines no|yes|auto`. Argos's default is No (Origin's is the third) because the `.opj`
 writer does not keep sparklines yet.
 **Size:** S. **Source:** feature-parity "Sparklines, auto width, write protection on import".
 **Spec:** `docs/spec/import-ascii.md` 10 ("Add Sparklines").

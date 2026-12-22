@@ -1,6 +1,7 @@
 //! Column checkboxes belong to the current import, not to a saved dialog theme.
 //! The preview stays unfiltered; only the final import applies these exclusions.
 
+use crate::buttons::PushButton as _;
 use eframe::egui;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -107,10 +108,10 @@ impl ImportColumns {
         self.remember(path, sheet, count);
         ui.horizontal_wrapped(|ui| {
             ui.label("Columns to import:");
-            if ui.small_button("Select all").clicked() {
+            if ui.small_push_button("Select all").clicked() {
                 self.exclusions_mut(path, sheet).clear();
             }
-            if ui.small_button("Deselect all").clicked() {
+            if ui.small_push_button("Deselect all").clicked() {
                 *self.exclusions_mut(path, sheet) = (0..count).collect();
             }
             let selected = (0..count).filter(|&col| self.selected(path, sheet, col)).count();

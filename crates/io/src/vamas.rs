@@ -2,9 +2,9 @@
 //! Each block becomes a sheet. Values, units and kinetic/binding energy orientation are kept as stored.
 
 use crate::IoError;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{ColumnId, WindowId, Workbook, Worksheet};
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{ColumnId, WindowId, Workbook, Worksheet};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 

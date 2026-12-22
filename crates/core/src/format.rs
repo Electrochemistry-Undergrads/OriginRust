@@ -62,7 +62,7 @@ pub enum NumberFormat {
     /// A fixed number of significant digits.
     Significant(u8),
     /// Origin's Engineering display with this many digits after the point of the mantissa
-    /// (`15.0k`, `2.50m`, `3.3M`); same as [`NumberFormat::EngineeringSi`]. An older Sheaf build
+    /// (`15.0k`, `2.50m`, `3.3M`); same as [`NumberFormat::EngineeringSi`]. An older Argos build
     /// wrote exponents such as `15.0E3` for this variant; project files that hold it now show the
     /// SI letters.
     Engineering(u8),
@@ -720,8 +720,8 @@ mod tests {
     fn significant_and_scientific_give_what_origin_2016_shows() {
         // T314: Origin 2016's cell text (cell(r,c)$) for a plain Decimal:1000 column with Significant Digits=
         // and for Scientific with Set Decimal Places= (re-workspace/scratch/t314/sig.out.txt). Not matched and
-        // left out: 0.995 with 2 significant digits (Origin 1.00, Sheaf 0.99) and in Scientific with 1 decimal
-        // (Origin 1.0E+00, Sheaf 9.9E-01); 0.995 is stored just below the tie.
+        // left out: 0.995 with 2 significant digits (Origin 1.00, Argos 0.99) and in Scientific with 1 decimal
+        // (Origin 1.0E+00, Argos 9.9E-01); 0.995 is stored just below the tie.
         use NumberFormat::{Scientific, Significant};
         let cases = [
             (Significant(1), 100.0, "1E+02"),

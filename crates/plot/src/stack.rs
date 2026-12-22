@@ -1,9 +1,9 @@
 //! The waterfall and the places of stacked curves (graphing spec section 13). The offsets of a
-//! stack are worked out in `sheaf_core::stack`.
+//! stack are worked out in `argos_core::stack`.
 
 use crate::Rect;
-use sheaf_core::graph::{Graph, Stack};
-pub(crate) use sheaf_core::stack::places;
+use argos_core::graph::{Graph, Stack};
+pub(crate) use argos_core::stack::places;
 
 /// The waterfall shift of layer `index` as fractions of the front frame `(sx, sy)`, when the layer
 /// is drawn as a waterfall: its mode is [`Stack::Waterfall`] and it is neither linked to another
@@ -36,13 +36,13 @@ pub(crate) fn front_frame(f: Rect, n: usize, sx: f64, sy: f64) -> Rect {
 /// layer's whole frame (the back curve's end), titled Y or Z, ticks at nice values of the scale.
 pub(crate) fn draw_scale(
     out: &mut Vec<crate::scene::Item>,
-    layer: &sheaf_core::graph::Layer,
+    layer: &argos_core::graph::Layer,
     pds: &[crate::data::PlotData],
     geom: &crate::LayerGeometry,
     m: &dyn crate::fonts::TextMeasurer,
 ) {
     let Some(wf) = pds.iter().find_map(|pd| pd.wf) else { return };
-    let title = if wf.mode == sheaf_core::graph::WaterfallColor::Z { "Z" } else { "Y" };
+    let title = if wf.mode == argos_core::graph::WaterfallColor::Z { "Z" } else { "Y" };
     let mut whole = geom.clone();
     whole.frame = geom.clip;
     crate::hexbin::draw_color_bar_with_ramp(

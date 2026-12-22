@@ -13,6 +13,6 @@ rows); on noisy data Origin keeps only some rows, in adjacent pairs, by a rule n
   `ocmath_create_baseline_end_weighted_linear`, callable from Origin C without the dialog
   (`tools/origin-ref/epw/epw-ref.c`). Built 2026-12-15 with the rule's shape (residual against a
   floor(P)-row mean, three rows within 0.0011 x range): exact on smooth data, outliers and steps.
-- Left: how Origin raises the tolerance on rippled or noisy data (Sheaf raises it until five rows pass)
+- Left: how Origin raises the tolerance on rippled or noisy data (Argos raises it until five rows pass)
   and how it continues the baseline beyond the outermost anchors there; the right stretch's first row
-  on some curves (one or two rows earlier than Sheaf). Score a candidate with `evalrule.py`.
+  on some curves (one or two rows earlier than Argos). Score a candidate with `evalrule.py`.

@@ -17,7 +17,7 @@
 //!   is above 0.5 (checked from 0.501 up to steps of 2, and `d` from 1 to 3). At 0.5 or below
 //!   (60 points, `d = 1` at step 0.5, 0.25 and 0.1; `d = 2` at step 0.25) Origin's FIR result
 //!   is another, oscillating filter that depends on that product and is not reproduced here:
-//!   Sheaf refuses it instead of returning the triangle. The moving average is not affected.
+//!   Argos refuses it instead of returning the triangle. The moving average is not affected.
 //! * At the end the second pass reads the first pass only up to the last row, so the kept row
 //!   whose window reaches past the end (the last one, when `n` is a multiple of `d`) loses the
 //!   weight of the rows past the end: the filtered value of row `i` is the mean of

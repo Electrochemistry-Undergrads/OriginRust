@@ -745,7 +745,7 @@ fn day(v: f64) -> f64 {
 }
 
 /// The time of day of a date-time number in milliseconds, rounded to the nearest one so that a
-/// value such as `date(2020,1,1) + 0.75` is 18:00 and not 17:59:59.999... (T239, Sheaf's rule: Origin
+/// value such as `date(2020,1,1) + 0.75` is 18:00 and not 17:59:59.999... (T239, Argos's rule: Origin
 /// was not available to measure). A time that rounds up to midnight is the start of the next day.
 ///
 /// Which numbers have a time (measured in Origin 2016, T262): a date in the range of the date
@@ -753,7 +753,7 @@ fn day(v: f64) -> f64 {
 /// today; a number from 1 up to the first date, or past the last, has none. A day before
 /// 1899-12-30 reads its fraction backwards. Because of "today", Origin's answer for a large
 /// negative time (below about -46000 the fraction turns, below about -704000 it is -1, in 2026)
-/// moves with the current date; Sheaf does the same with the system date.
+/// moves with the current date; Argos does the same with the system date.
 fn day_millis(v: f64) -> Option<i64> {
     let x = if v < 1.0 { v + system_now().floor() } else { v };
     civil_of(x)?;

@@ -4,7 +4,7 @@
 #[path = "fixtures/splitplot_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::doe::split_plot_effects;
+use argos_calc::doe::split_plot_effects;
 
 fn close(a: f64, b: f64, what: &str) {
     if b.is_nan() {

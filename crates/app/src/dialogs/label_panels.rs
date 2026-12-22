@@ -1,9 +1,10 @@
 //! Multiple Panels by Label over the existing panel builder (graphing 15.7b).
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::panels::{MAX_PANELS, PanelLayout};
+use argos_core::template::Template;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::panels::{MAX_PANELS, PanelLayout};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 use std::collections::BTreeSet;
 
 pub enum Outcome {
@@ -30,7 +31,7 @@ impl Identifier {
         }
     }
 
-    fn value(&self, column: &sheaf_core::Column) -> String {
+    fn value(&self, column: &argos_core::Column) -> String {
         match self {
             Self::LongName => column.long_name.clone(),
             Self::Units => column.units.clone(),
@@ -226,9 +227,9 @@ impl LabelPanelsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add_enabled(false, egui::Button::new("Auto Preview"));
-                    ui.add_enabled(false, egui::Button::new("Preview"));
-                    if ui.add_enabled(prepared.is_ok(), egui::Button::new("OK")).clicked() {
+                    ui.add_enabled(false, push(egui::Button::new("Auto Preview")));
+                    ui.add_enabled(false, push(egui::Button::new("Preview")));
+                    if ui.add_enabled(prepared.is_ok(), push(egui::Button::new("OK"))).clicked() {
                         let (groups, layout) = prepared.unwrap();
                         let columns: Vec<_> = groups.iter().map(|(_, columns)| columns.clone()).collect();
                         match doc.edit("Panels by label", |p| {
@@ -239,13 +240,13 @@ impl LabelPanelsDialog {
                                     plot.rows = self.input_rows;
                                 }
                             }
-                            Ok::<_, sheaf_core::project::ProjectError>(id)
+                            Ok::<_, argos_core::project::ProjectError>(id)
                         }) {
                             Ok(graph) => outcome = Outcome::Created(graph),
                             Err(e) => self.problem = Some(e.to_string()),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });

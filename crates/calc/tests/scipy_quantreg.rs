@@ -7,7 +7,7 @@
 #[path = "fixtures/scipy_quantreg.rs"]
 mod fixtures;
 
-use sheaf_calc::quantreg::quantile_regression;
+use argos_calc::quantreg::quantile_regression;
 
 #[test]
 fn coefficients_and_losses_match_the_exact_linear_programme() {

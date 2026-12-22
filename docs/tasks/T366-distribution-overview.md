@@ -1,7 +1,7 @@
 # T366: Distribution Overview plot (right-censored life data)
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 37). HANDOFF C (Origin 2026b "Distribution
-Overview plot for right-censored data"): Statistics > Survival Analysis > Distribution Overview Plot... and `sheaf
+Overview plot for right-censored data"): Statistics > Survival Analysis > Distribution Overview Plot... and `argos
 analyze lifedist` fit a Weibull, lognormal, exponential or normal distribution by maximum likelihood to time and censor
 columns, write the parameters, log-likelihood, AIC, mean and median, and draw four graphs: a probability plot with the
 modified Kaplan-Meier points, the density, the survival with the Kaplan-Meier points, and the hazard. Not measured in

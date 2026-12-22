@@ -5,7 +5,7 @@
 #[path = "fixtures/acceptance_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::acceptance::{SamplingPlan, accept_probability, aoq, aoql, ati, design};
+use argos_calc::acceptance::{SamplingPlan, accept_probability, aoq, aoql, ati, design};
 
 fn close(a: f64, b: f64, rel: f64, what: &str) {
     assert!((a - b).abs() <= rel * b.abs().max(1e-300) || (a - b).abs() < 1e-300, "{what}: {a} vs {b}");

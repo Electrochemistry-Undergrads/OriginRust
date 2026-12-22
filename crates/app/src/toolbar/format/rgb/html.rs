@@ -1,6 +1,6 @@
 //! Two editable representations of an opaque graph-font colour draft.
 
-use sheaf_core::Color;
+use argos_core::Color;
 
 #[derive(Clone)]
 pub(super) struct Draft {

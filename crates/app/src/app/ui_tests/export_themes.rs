@@ -1,11 +1,11 @@
 use super::*;
 
-fn open(file: PathBuf, themes_dir: PathBuf) -> Harness<'static, SheafApp> {
+fn open(file: PathBuf, themes_dir: PathBuf) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths: vec![file], themes_dir: Some(themes_dir), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Graph1 - sample");
@@ -14,18 +14,18 @@ fn open(file: PathBuf, themes_dir: PathBuf) -> Harness<'static, SheafApp> {
     h
 }
 
-fn theme_menu(h: &mut Harness<'static, SheafApp>, item: &str) {
+fn theme_menu(h: &mut Harness<'static, ArgosApp>, item: &str) {
     click(h, "▶");
     click(h, item);
 }
 
-fn svg(h: &mut Harness<'static, SheafApp>) {
+fn svg(h: &mut Harness<'static, ArgosApp>) {
     h.get_by_value("Portable Network Graphics (*.png)").click();
     settle(h);
     click(h, "Scalable Vector Graphics (*.svg)");
 }
 
-fn save_as(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn save_as(h: &mut Harness<'static, ArgosApp>, name: &str) {
     theme_menu(h, "Save As...");
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(name.into()));

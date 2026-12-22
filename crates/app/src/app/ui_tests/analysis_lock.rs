@@ -1,26 +1,26 @@
 //! Graph analysis locks and Data > Lock Position (T186, graphing "Analysis markers").
 
 use super::*;
-use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool};
-use sheaf_core::column::RecalcMode;
-use sheaf_core::graph::LockPosition;
+use argos_core::analysis::{OutputTarget, Request, RowRange, Tool};
+use argos_core::column::RecalcMode;
+use argos_core::graph::LockPosition;
 
 #[test]
 fn lock_position_places_the_lock_of_a_linked_analysis() {
     let mut h = start(vec![data_file("analysis-lock")]);
     let g = graph(&h).id;
     let y = graph(&h).layers[0].plots[0].y;
-    let places = |h: &Harness<'static, SheafApp>| {
+    let places = |h: &Harness<'static, ArgosApp>| {
         let p = project(h);
-        let geometry = sheaf_plot::layout_geometry(p, g).unwrap();
+        let geometry = argos_plot::layout_geometry(p, g).unwrap();
         let to_screen = |(x, y): (f64, f64)| egui::pos2(x as f32, y as f32);
         crate::graph_view::analysis_lock_places(p, g, &geometry, &to_screen, egui::Rect::ZERO)
     };
     assert!(places(&h).is_empty(), "no lock without a linked analysis");
-    let o = sheaf_calc::SmoothOptions {
-        method: sheaf_calc::SmoothMethod::AdjacentAveraging { weighted: false },
+    let o = argos_calc::SmoothOptions {
+        method: argos_calc::SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
-        boundary: sheaf_calc::Boundary::None,
+        boundary: argos_calc::Boundary::None,
     };
     h.state_mut().doc.apply("Smooth", |p| {
         let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
@@ -50,10 +50,10 @@ fn a_click_on_the_lock_recalculates_or_goes_to_the_results() {
     let mut h = start(vec![data_file("analysis-lock-menu")]);
     let g = graph(&h).id;
     let y = graph(&h).layers[0].plots[0].y;
-    let o = sheaf_calc::SmoothOptions {
-        method: sheaf_calc::SmoothMethod::AdjacentAveraging { weighted: false },
+    let o = argos_calc::SmoothOptions {
+        method: argos_calc::SmoothMethod::AdjacentAveraging { weighted: false },
         npts: 3,
-        boundary: sheaf_calc::Boundary::None,
+        boundary: argos_calc::Boundary::None,
     };
     let out = h.state_mut().doc.apply("Smooth", |p| {
         let request = Request { columns: vec![y], rows: RowRange::All, tool: Tool::Smooth(o) };
@@ -62,7 +62,7 @@ fn a_click_on_the_lock_recalculates_or_goes_to_the_results() {
     // An input changes: the result waits (yellow lock).
     h.state_mut().doc.apply("Edit", |p| {
         let before = p.clone();
-        p.column_mut(y).unwrap().data = sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]);
+        p.column_mut(y).unwrap().data = argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]);
         p.update_analysis_links(&before);
     });
     settle(&mut h);
@@ -73,7 +73,7 @@ fn a_click_on_the_lock_recalculates_or_goes_to_the_results() {
     settle(&mut h);
     let layer = project(&h).graph(g).unwrap().layers[0].clone();
     assert!(!project(&h).layer_analysis_lock(&layer).unwrap().pending, "green again");
-    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, sheaf_core::column::FormulaState::Current);
+    assert_eq!(project(&h).column(out).unwrap().analysis.unwrap().state, argos_core::column::FormulaState::Current);
     assert_eq!(h.state().doc.undo_label(), Some("Recalculate"));
     // Go to Results shows the result's workbook.
     let (book, _, _) = project(&h).locate(out).unwrap();

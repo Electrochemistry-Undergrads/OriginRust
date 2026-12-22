@@ -3,7 +3,7 @@ use super::*;
 use crate::dialogs::worksheet_image::write_worksheet_image;
 
 fn output_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-wks-formats-{}-{tag}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-wks-formats-{}-{tag}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -59,5 +59,5 @@ fn extensionless_worksheet_export_still_defaults_to_the_original_png() {
     let dir = output_dir("default");
     let path = write_worksheet_image(source, &dir.join("default"), None).unwrap();
     assert_eq!(path, dir.join("default.png"));
-    assert_eq!(std::fs::read(path).unwrap(), sheaf_plot::sheet_image_png(source, 300.).unwrap());
+    assert_eq!(std::fs::read(path).unwrap(), argos_plot::sheet_image_png(source, 300.).unwrap());
 }

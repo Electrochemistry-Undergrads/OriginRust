@@ -1,14 +1,15 @@
 //! The sheet tab's Navigate... (T93): Origin 2016's "Navigate Worksheets - Book1" window lists the
 //! workbook's sheets in a table (Index, Creation Index, Name, Columns, Size(KB), Comments, Type, Source),
-//! the active one selected; OK goes to the selected sheet, Close closes. Sheaf shows the columns it can
+//! the active one selected; OK goes to the selected sheet, Close closes. Argos shows the columns it can
 //! fill: Index, Name, Long Name, Columns, Rows and Comments. Rules in `docs/spec/workbook-model.md` 13h.
 //! The Actions menu and a row's right-click menu (T180) act on the selected sheets: Ctrl+click adds or
 //! removes a sheet, Shift+click selects the run from the last click. Their items, greying and effects
 //! follow Origin 2016's (T93, measured 2026-12-02); a right-click does not change the selection.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::sheet_tab::SheetMove;
+use argos_core::{Project, WindowId, Workbook, Worksheet};
 use eframe::egui::{self, RichText};
-use sheaf_core::sheet_tab::SheetMove;
-use sheaf_core::{Project, WindowId, Workbook, Worksheet};
 use std::collections::BTreeSet;
 
 pub enum NavigateOutcome {
@@ -44,7 +45,7 @@ pub enum NavAction {
     /// workbook.
     MoveToNewBook,
     DuplicateToNewBook,
-    /// Move to Book > a workbook (T191, Sheaf's, after later Origins' Move to Selected Book): the sheets
+    /// Move to Book > a workbook (T191, Argos's, after later Origins' Move to Selected Book): the sheets
     /// go to the end of that workbook.
     MoveToBook(WindowId),
     /// Exclude from Plotting dialogs (T184): set on every sheet, or cleared when all have it.
@@ -137,13 +138,13 @@ impl SheetNavigateDialog {
     /// The Actions items in Origin 2016's order and greying (T93): Activate for one sheet; Move Before
     /// lists the sheets ("1 Sheet1"), and it, Move to Begin and Move to End are greyed where they would
     /// change nothing; Delete stays enabled with every sheet selected (the workbook goes). Move to Book and
-    /// Exclude from Plotting dialogs are Sheaf's, after later Origins. The chosen one ends in `outcome`.
+    /// Exclude from Plotting dialogs are Argos's, after later Origins. The chosen one ends in `outcome`.
     fn actions_menu(&self, ui: &mut egui::Ui, book: &Workbook, order: &[usize], outcome: &mut NavigateOutcome) {
         let sheets = book.sheets.len();
         let targets = self.targets();
         let mut chosen = None;
         let mut act = |ui: &mut egui::Ui, label: &str, enabled: bool, action: NavAction| {
-            if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+            if ui.add_enabled(enabled, push(egui::Button::new(label))).clicked() {
                 chosen = Some(action);
                 ui.close();
             }
@@ -170,7 +171,7 @@ impl SheetNavigateDialog {
         for (label, to) in [("Move to Begin", SheetMove::Begin), ("Move to End", SheetMove::End)] {
             act(ui, label, book.move_changes_order(&targets, to), NavAction::Move(to));
         }
-        if ui.button("Set Current Order as Sheet Order").clicked() {
+        if ui.push_button("Set Current Order as Sheet Order").clicked() {
             *outcome = NavigateOutcome::Reorder { book: self.book, order: order.to_vec() };
             ui.close();
         }
@@ -242,17 +243,18 @@ impl SheetNavigateDialog {
                     .inner;
                 ui.horizontal(|ui| {
                     let has_reorder = order.iter().copied().ne(0..book.sheets.len());
-                    let mut apply = ui.add_enabled(has_reorder && can_reorder, egui::Button::new("Apply Reorder"));
+                    let mut apply =
+                        ui.add_enabled(has_reorder && can_reorder, push(egui::Button::new("Apply Reorder")));
                     if has_reorder && !can_reorder {
                         apply = apply.on_disabled_hover_text("Close the other dialog before reordering worksheets.");
                     }
                     if apply.clicked() {
                         outcome = NavigateOutcome::Reorder { book: self.book, order };
                     }
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = NavigateOutcome::Go { book: self.book, sheet: self.selected };
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = NavigateOutcome::Closed;
                     }
                 });
@@ -274,10 +276,10 @@ impl SheetNavigateDialog {
                 .show(ctx, |ui| {
                     ui.label("Do you want to delete the selected worksheets?");
                     ui.horizontal(|ui| {
-                        if ui.button("Yes").clicked() {
+                        if ui.push_button("Yes").clicked() {
                             answer = Some(true);
                         }
-                        if ui.button("No").clicked() {
+                        if ui.push_button("No").clicked() {
                             answer = Some(false);
                         }
                     });

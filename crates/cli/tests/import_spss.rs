@@ -1,10 +1,10 @@
-//! `sheaf import` of an SPSS system file (T659): a column per variable, labels as long names, as Origin 2016.
+//! `argos import` of an SPSS system file (T659): a column per variable, labels as long names, as Origin 2016.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-spss-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-spss-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -39,13 +39,13 @@ fn an_spss_file_imports_as_one_sheet() {
     let dir = scratch("import");
     let path = dir.join("survey.sav");
     std::fs::write(&path, f).unwrap();
-    let out_path = dir.join("survey.sheaf");
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let out_path = dir.join("survey.argos");
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()])
         .output()
         .expect("the program starts");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!(
         (s.name.as_str(), s.columns[0].long_name.as_str(), s.columns[1].long_name.as_str()),

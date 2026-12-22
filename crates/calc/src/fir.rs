@@ -12,7 +12,7 @@
 //! (Least Squares); the magnitude specification in dB or linear (Window, minimum order);
 //! Forward-Backward Filtering.
 //!
-//! Sheaf's choices, unmeasured: the filter has `order + 1` coefficients (as MATLAB's `fir1`); high
+//! Argos's choices, unmeasured: the filter has `order + 1` coefficients (as MATLAB's `fir1`); high
 //! pass and band stop need an even order; the Window method is `firwin` (ideal response times the
 //! window), Least Squares is `firls` (constant desired gain per band, weights per band, both
 //! generalized to an even number of coefficients); the minimum order is `kaiserord` on the
@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::iir::{FilterError, FilterResponse, FreqUnit, cutoffs, odd_ext, pass_stop};
 
-/// The largest filter order Sheaf designs.
+/// The largest filter order Argos designs.
 pub const MAX_FIR_ORDER: usize = 1000;
 
 /// Origin's Method.

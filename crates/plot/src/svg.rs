@@ -2,7 +2,7 @@
 
 use crate::fonts::css_family;
 use crate::scene::{Anchor, Cap, Item, Join, LayerScene, Scene, Stroke, push_num};
-use sheaf_core::Color;
+use argos_core::Color;
 use std::fmt::Write;
 
 /// Writes the scene as an SVG document.
@@ -121,7 +121,7 @@ fn write_item(s: &mut String, item: &Item) {
             s.push_str("\" height=\"");
             push_num(s, rect.h);
             s.push_str("\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,");
-            s.push_str(&sheaf_core::worksheet::encode_base64(png));
+            s.push_str(&argos_core::worksheet::encode_base64(png));
             s.push_str("\"/>\n");
         }
         Item::Rect { rect, fill, stroke } => {

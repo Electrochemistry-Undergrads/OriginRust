@@ -1,4 +1,4 @@
-# ADR 0013: MCP attach mode, a live link from `sheaf-mcp` to the open desktop app
+# ADR 0013: MCP attach mode, a live link from `argos-mcp` to the open desktop app
 
 Status: accepted (2026-11-15, macOS and Windows). Windows live-app checks and effective-access evaluations for two non-owner accounts exposed inherited token-file access; the runtime permissions repair and validation are recorded in the Windows amendment below. Task T25, phase 2.
 Builds on ADR 0011.
@@ -26,10 +26,10 @@ Facts from the code (checked again against `main` on 2026-11-15):
   it. A failed plot write leaves a half-done fit in the project.
 - `export_graph` (also the multi-page PDF), `export_data` and the plot path of `fit` write with
   `std::fs::write` or a writer that takes a path (`write_xlsx`, `write_graph`). They replace an existing
-  file. `sheaf_io::save::write_atomically` is `pub(crate)`.
+  file. `argos_io::save::write_atomically` is `pub(crate)`.
 - An omitted sheet means the workbook's `active_sheet`, which is view state inside the project: the
   owner changes it by clicking a sheet tab (`Document::adjust_view`, no undo step). An omitted book means
-  the first workbook in project order (`sheaf_ops::pick::pick_book`), not the active window.
+  the first workbook in project order (`argos_ops::pick::pick_book`), not the active window.
 - The results of `set_column_values`, `export_data`, `plot`, `sort_sheet` and `filter_sheet` do not name
   the book (and mostly not the sheet) they used.
 - `sync_windows` already opens every new window it finds in the project. A window the assistant adds
@@ -37,9 +37,9 @@ Facts from the code (checked again against `main` on 2026-11-15):
 - The UI thread owns the `Document`. Dialogs hold ids and indices of windows and columns, and some
   preview live through `apply_merging`. A cell being edited holds the cell's old text
   (`BookUi.editing`, `editing_label`).
-- The app (binary `sheaf-app`) depends on `sheaf-core`, `sheaf-io`, `sheaf-plot` and `sheaf-calc`. It does
-  not depend on `sheaf-ops` or `sheaf-mcp`. `sheaf-mcp` has no egui dependency and depends only on
-  `sheaf-core`, `sheaf-io`, `sheaf-plot` and `sheaf-ops`, so the layering "app depends on the library"
+- The app (binary `argos-app`) depends on `argos-core`, `argos-io`, `argos-plot` and `argos-calc`. It does
+  not depend on `argos-ops` or `argos-mcp`. `argos-mcp` has no egui dependency and depends only on
+  `argos-core`, `argos-io`, `argos-plot` and `argos-ops`, so the layering "app depends on the library"
   holds as it stands.
 - `UnixStream::peer_cred` is still unstable (rust issue 42839), and `getpeereid` needs `libc` or
   `unsafe`. `File::try_lock` and `try_lock_shared` are stable in `rust-version` 1.90. `getrandom` 0.3.4
@@ -93,7 +93,7 @@ takes it up front): the book, the columns as `B(Y)` (designation read from the p
 `import_files`. Examples: `AI: plot Book1 B(Y)`, `AI: fit Gauss Book1 B(Y)`.
 
 Every string that came over the wire and is shown in the interface goes through one function,
-`sheaf_mcp::link::sanitize(text, max_chars)`: it removes control characters, bidi controls and the other
+`argos_mcp::link::sanitize(text, max_chars)`: it removes control characters, bidi controls and the other
 format characters (Unicode Cc and Cf, plus U+2028 and U+2029), turns runs of white space into one space,
 and cuts at a character boundary. It is used for the label (60 characters), the client name (40), the
 roots in the tooltip, the file names and error text in the status bar and the Messages Log. These are
@@ -112,17 +112,17 @@ imported.
   id, because `peer_cred` is unstable and `getpeereid` needs `unsafe`; the 0700 folder is the access
   control, and this is stated in the spec.
 - **Windows: loopback TCP** on `127.0.0.1`, an ephemeral port, and a 256-bit random token (64 hex digits
-  from `getrandom` 0.3, added as a direct dependency of `sheaf-mcp` for all targets so the code is built
+  from `getrandom` 0.3, added as a direct dependency of `argos-mcp` for all targets so the code is built
   and tested everywhere). The token travels in the hello and is compared in constant time. There is no
   named-pipe code and no `unsafe`.
-- **Run folder candidates**, in order: `SHEAF_MCP_RUN_DIR`; on Linux `$XDG_RUNTIME_DIR/sheaf` when that
-  is set and absolute; the data-directory fallback (`~/Library/Application Support/Sheaf/run` on macOS,
-  `<XDG data>/sheaf/run` on Linux, `%LOCALAPPDATA%\Sheaf\run` on Windows), from a new
-  `sheaf_io::recovery::run_dir_candidates()`. There is no `/tmp` fallback. The app uses the first
+- **Run folder candidates**, in order: `ARGOS_MCP_RUN_DIR`; on Linux `$XDG_RUNTIME_DIR/argos` when that
+  is set and absolute; the data-directory fallback (`~/Library/Application Support/Argos/run` on macOS,
+  `<XDG data>/argos/run` on Linux, `%LOCALAPPDATA%\Argos\run` on Windows), from a new
+  `argos_io::recovery::run_dir_candidates()`. There is no `/tmp` fallback. The app uses the first
   candidate that passes the folder checks. The client probes every candidate, because an assistant
   started by another program may have another environment than the app.
 - **Files in the run folder**: `mcp.lock` (an exclusive `File::try_lock` held while the app listens, as
-  `sheaf_io::recovery::Session` does), `mcp.json` (atomically written after the endpoint is bound:
+  `argos_io::recovery::Session` does), `mcp.json` (atomically written after the endpoint is bound:
   `{v, pid, app, endpoint}`, with the token on Windows; mode 0600) and `mcp.sock` on Unix.
 - **One endpoint per user.** A second app instance cannot take the lock, shows a warning and its menu
   item stays unticked. The process that takes the lock removes an old `mcp.sock` and `mcp.json` first.
@@ -139,12 +139,12 @@ is at most 64 KiB, and a hello names at most 16 different roots). Anything else,
 connection. Then four operations: `call`, `cancel`, `resources_list`, `resource_read`. A reply is
 `{id, result}`, where `result` is exactly what `ToolOut::into_result` gives, or `{id, error:{code,
 message}}`. One call may be in flight per connection. The app may also send a `notice` line, used for
-"the project in Sheaf was replaced" and "the owner turned the link off". `initialize`, `ping`,
+"the project in Argos was replaced" and "the owner turned the link off". `initialize`, `ping`,
 `tools/list`, `prompts/*`, `resources/templates/list` and notifications are answered by the proxy.
 
 ### 7. Roots are client-chosen and sent as absolute paths
 
-The `sheaf-mcp` proxy canonicalises its `--root` values with the same code as phase 1 (`Roots::new`) and
+The `argos-mcp` proxy canonicalises its `--root` values with the same code as phase 1 (`Roots::new`) and
 sends only absolute paths. The app rejects a hello that holds a non-absolute root, then builds a
 per-connection `Roots` with `Roots::new` (so a root that does not exist is an error). No roots means the
 phase-1 refusal "no folder is allowed". The owner's consent is the menu tick, not the roots: the client
@@ -161,12 +161,12 @@ user that can reach the endpoint (see "What this protects against").
   name keeps the extension because the writers choose the format from it), then is published without
   replacing: `hard_link` to the final name (it fails if the name exists) and the temporary file is
   removed. Where the file system has no hard links the write falls back to a second check and `rename`,
-  which leaves a small race. The write lives in `sheaf-mcp`'s `files` module and follows the pattern of
-  `sheaf_io::save::write_atomically`, which stays private to `sheaf-io`.
+  which leaves a small race. The write lives in `argos-mcp`'s `files` module and follows the pattern of
+  `argos_io::save::write_atomically`, which stays private to `argos-io`.
 - The **protected set** is computed per call from the live document and refuses a new file with any of
-  these names: the open project's path, its `.sheaf` companion and `.bak`, the Origin file it was read
+  these names: the open project's path, its `.argos` companion and `.bak`, the Origin file it was read
   from (with its companion and `.bak`), the original path of a recovered project, the temporary names of
-  those files, any name with a project extension (`.opj`, `.opju`, `.sheaf`, `.bak`, `.lock`), and
+  those files, any name with a project extension (`.opj`, `.opju`, `.argos`, `.bak`, `.lock`), and
   anything inside the recovery folder or the run folder. Names are compared by canonical parent plus
   file name, case-insensitively on macOS and Windows. This matters even though nothing is replaced: a
   planted `.bak` would stop the app's Origin backup, and a planted file in the recovery folder would be
@@ -175,15 +175,15 @@ user that can reach the endpoint (see "What this protects against").
 
 ### 9. The proxy
 
-`sheaf-mcp --attach` runs a reader thread on stdin and a reader thread on the link, feeding one event
+`argos-mcp --attach` runs a reader thread on stdin and a reader thread on the link, feeding one event
 queue, so `ping` and `notifications/cancelled` are handled while a call waits. A `notifications/cancelled` for a request that waits behind the call in flight, or that has not arrived
 yet, is remembered and the request is dropped instead of sent. At the end of stdin every line already read
 is still answered, the waiting call included. On `notifications/
 cancelled` for the waiting call the proxy sends a `cancel` operation, and the app moves the job QUEUED to CANCELLED with a
 compare-and-swap (if the job has started, nothing is cancelled). The proxy waits at most 50 seconds for
-a reply. Then it sends `cancel`, waits two seconds, and answers with `still running in Sheaf; check
+a reply. Then it sends `cancel`, waits two seconds, and answers with `still running in Argos; check
 list_contents before retrying` (or, when the app confirms the job never started, `the owner is busy or
-has a dialog open in Sheaf; the call did not run; try again`). It closes that connection and uses a new
+has a dialog open in Argos; the call did not run; try again`). It closes that connection and uses a new
 one for the next call, and it ignores any reply that comes late. It never retries a mutating call by
 itself.
 
@@ -203,7 +203,7 @@ CANCELLED), shuts down every connection, joins the threads with a bounded wait (
 hangs; a thread that does not end is left to end by itself), removes `mcp.sock` and `mcp.json` and drops
 the lock. The toggle runs on the UI thread, so no job is running at that moment. Off then on works. When the
 owner replaces the project (New, Open, Recover; counted by a new `Document::generation`, which
-`replace` bumps) the app sends the notice "the project in Sheaf was replaced" to every connection and
+`replace` bumps) the app sends the notice "the project in Argos was replaced" to every connection and
 closes it, so the assistant is told once to look again before it acts on names from the old project.
 
 ### 11. The UI thread
@@ -233,12 +233,12 @@ one was used.
 
 ### 14. Dependency direction
 
-The app depends on `sheaf-mcp` as a library for the executor and the link. `sheaf-mcp` never depends on
-the app or egui. The shared pieces live in modules of the `sheaf-mcp` library: `exec`, `link` (frame
+The app depends on `argos-mcp` as a library for the executor and the link. `argos-mcp` never depends on
+the app or egui. The shared pieces live in modules of the `argos-mcp` library: `exec`, `link` (frame
 reader, hello and operations, sanitizer, discovery, the transports, the host that accepts connections and
 queues jobs, the client) and `proxy`. The binary `main.rs` stays thin. The host hands the app plain
 data: a job (client, roots, name, arguments, a reply sender); the app code is `crates/app/src/live.rs`.
-A `sheaf-mcp` entry is added to the root `[workspace.dependencies]`.
+An `argos-mcp` entry is added to the root `[workspace.dependencies]`.
 
 ## What this protects against
 
@@ -297,7 +297,7 @@ parts of the other two. The design critique then changed the transport.
   owns the folder, and a replace cannot be undone.
 - **Reads on a snapshot worker thread.** Keeps the UI smooth during a long export. More threading for
   a rare case. Follow-up.
-- **A new crate for the executor and the link.** `sheaf-mcp` already holds the tool code, and a new crate
+- **A new crate for the executor and the link.** `argos-mcp` already holds the tool code, and a new crate
   would split `tools.rs` from the schemas it shares with it.
 
 ## Consequences
@@ -309,10 +309,10 @@ parts of the other two. The design critique then changed the transport.
   to their results. A headless test pins the formula column, and another pins that opening a project
   with a formula column leaves its data unchanged.
 - `Document` gains `set_limit` and `generation`, and `Document::edit` restores the project when the change
-  or the recalculation after it panics. `sheaf-io` gains `run_dir_candidates()`; the no-replace write is in
-  `sheaf-mcp`. `sheaf-mcp` gains `getrandom` as a direct dependency (an edge in
+  or the recalculation after it panics. `argos-io` gains `run_dir_candidates()`; the no-replace write is in
+  `argos-mcp`. `argos-mcp` gains `getrandom` as a direct dependency (an edge in
   `Cargo.lock`, no new package). No `unsafe` code is added.
-- The app gains a dependency on `sheaf-mcp` (and through it `sheaf-ops`), so it compiles more code.
+- The app gains a dependency on `argos-mcp` (and through it `argos-ops`), so it compiles more code.
 - A read sees the project as drawn, including the live preview of an open dialog; a mutating call waits
   for the dialog to close. A heavy tool (fit, a big import, a large render) blocks the UI for its run.
 - An omitted sheet follows the owner's sheet tab. The result names the sheet used.
@@ -327,7 +327,7 @@ parts of the other two. The design critique then changed the transport.
 
 ## Amendment: read-only app context (2026-11-15)
 
-The desktop host advertises and serves `sheaf://app`, describing its active window and worksheet,
+The desktop host advertises and serves `argos://app`, describing its active window and worksheet,
 cell/row/column/label or graph-object selection, Data Reader pin, and dialog/edit state (mcp.md 11.18).
 The existing `resources_list` / `resource_read` operations are sufficient; link version 1 stays intact.
 Headless hosts omit this resource and retain resource-not-found behavior for its URI.

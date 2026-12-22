@@ -1,7 +1,7 @@
 use crate::fonts::{FixedMetrics, TextLineMetrics, TextMeasurer};
 use crate::scene::{Anchor, Item, LayerScene, Scene, TextItem};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 
 fn placed(source: &str, anchor: Anchor, angle: f64) -> Vec<Item> {
     let mut items = Vec::new();
@@ -197,7 +197,7 @@ fn paired_glyph_svg_and_font_independent_stroke_png_goldens() {
     scene.layers[0].overlay.retain(|i| !matches!(i, Item::Text(_)));
     let raster = crate::render_scene_raster(&scene, 3.0).unwrap();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/text-script-pairs.png");
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, crate::raster::encode_png(&raster, 216.0).unwrap()).unwrap();
     }
     let decoder = png::Decoder::new(std::io::Cursor::new(std::fs::read(path).unwrap()));
@@ -241,7 +241,7 @@ fn paired_positions_survive_vector_and_pdf_exports() {
 #[test]
 fn legend_tick_labels_and_rotated_axis_title_use_the_shared_pair_columns() {
     let (mut project, graph) =
-        crate::tests::project(sheaf_core::template::Template::Line, vec![0.0, 1.0], vec![vec![0.0, 1.0]]);
+        crate::tests::project(argos_core::template::Template::Line, vec![0.0, 1.0], vec![vec![0.0, 1.0]]);
     let layer = &mut project.graph_mut(graph).unwrap().layers[0];
     layer.legend.text = Some(r"L\=(1234,5)R".into());
     layer.legend.font = Font::new("Arial", 20.0);

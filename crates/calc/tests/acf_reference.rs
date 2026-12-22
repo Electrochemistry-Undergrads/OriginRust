@@ -5,7 +5,7 @@
 #[path = "fixtures/acf_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::acf::autocorrelation;
+use argos_calc::acf::autocorrelation;
 
 #[test]
 fn autocorrelations_match_numpy_and_scipy() {

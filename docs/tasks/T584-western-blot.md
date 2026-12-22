@@ -1,7 +1,7 @@
 # T584: Western blot quantification (Origin 2027 Pro assay apps, "analyze Western blot experiments")
 
 **Status:** done 2026-11-30 (Claude Windows "claude:3", statistics 54). Statistics > Quantitative Assays > Western Blot Quantification... /
-`sheaf analyze western --y GROUP,TARGET_BAND,LOADING_BAND` take band intensities one lane per row: each lane's target
+`argos analyze western --y GROUP,TARGET_BAND,LOADING_BAND` take band intensities one lane per row: each lane's target
 band over its loading-control band (after an optional background), the fold change against the control group's mean
 ratio, and per group the mean, SD, SEM, t interval and Welch test against the control, with a bar graph (SEM error
 bars, the lanes as points). Not measured in Origin (Origin 2016 has no assay apps).

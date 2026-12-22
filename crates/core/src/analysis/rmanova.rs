@@ -1,6 +1,6 @@
 //! One-way and two-way repeated measures ANOVA (Origin's Statistics > ANOVA > One-Way and Two-Way Repeated
 //! Measures ANOVA): reads the level, data and subject columns itself (levels and subjects may be text), lays the
-//! report out and leaves the numbers to `sheaf_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
+//! report out and leaves the numbers to `argos_calc::rm_anova`. See `docs/spec/statistics.md`, section 26.
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;
@@ -117,7 +117,7 @@ pub(super) fn rm_anova(
         }
         *slot = Some(v);
     }
-    // Subjects without a number in every cell are left out (Sheaf's own rule: Origin's was not measured).
+    // Subjects without a number in every cell are left out (Argos's own rule: Origin's was not measured).
     let (mut data, mut kept) = (Vec::new(), Vec::new());
     for (s, row) in grid.iter().enumerate() {
         if row.iter().all(Option::is_some) {
@@ -284,7 +284,7 @@ pub(super) fn rm_anova(
     );
     if spec.two_way && !spec.interaction {
         notes.push(
-            "The interaction is not in the model (Origin's default). With the interaction off the error terms of A and B are those of the full design (Sheaf's own rule, not measured in Origin).".to_string(),
+            "The interaction is not in the model (Origin's default). With the interaction off the error terms of A and B are those of the full design (Argos's own rule, not measured in Origin).".to_string(),
         );
     }
     if left_out > 0 {
@@ -292,7 +292,7 @@ pub(super) fn rm_anova(
     }
     if dropped_subjects > 0 {
         notes.push(format!(
-            "{dropped_subjects} subjects without a number in every cell were left out (Sheaf's own rule: Origin's treatment of missing values was not measured)."
+            "{dropped_subjects} subjects without a number in every cell were left out (Argos's own rule: Origin's treatment of missing values was not measured)."
         ));
     }
 

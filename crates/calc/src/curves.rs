@@ -2,7 +2,7 @@
 //! closed curve.
 //!
 //! The defaults of the average and the rules of Polygon Area and Intersect were measured in Origin
-//! (`docs/spec/analysis-curve-math.md` section 4); the other choices are Sheaf's (section
+//! (`docs/spec/analysis-curve-math.md` section 4); the other choices are Argos's (section
 //! "Unmeasured").
 //!
 //! All functions take parallel `x` and `y` slices. A point with a missing (non-finite) X or Y is
@@ -809,7 +809,7 @@ mod tests {
 
     /// Every X value (or row by row for a shared X) over the range covered by every curve: the
     /// choices the tests below exercise (Origin's defaults are tested in `average_matches_origin`).
-    fn sheaf_points() -> AverageOptions {
+    fn argos_points() -> AverageOptions {
         AverageOptions { x: CommonX::Points, range: XRange::Intersection, method: AverageMethod::Linear }
     }
 
@@ -1086,7 +1086,7 @@ mod tests {
         let x = [0.0, 1.0, 2.0, 1.0, 0.0];
         let a = [1.0, 2.0, 3.0, 2.0, 1.0];
         let b = [3.0, 4.0, 7.0, 4.0, 3.0];
-        let r = average_curves(&[(&x, &a), (&x, &b)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&x, &a), (&x, &b)], &argos_points()).unwrap();
         assert_eq!(r.x, x);
         assert_eq!(r.mean, [2.0, 3.0, 5.0, 3.0, 2.0]);
         assert!(close(r.sd[2], (8.0_f64).sqrt())); // values 3 and 7: SD = 4/sqrt(2)
@@ -1157,12 +1157,12 @@ mod tests {
         // and 0.5..4.5 lists every X with the one curve that has it; X 3 and 3.0000000001 are one X.
         let (xa, ya) = ([0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 2.0, 5.0, 4.0]);
         let (xb, yb) = ([0.5, 1.5, 2.5, 3.5, 4.5], [2.0, 2.0, 6.0, 6.0, 2.0]);
-        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &argos_points()).unwrap();
         assert_eq!(r.x, [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]);
         assert_eq!(r.mean, [1.0, 2.0, 3.0, 2.0, 2.0, 6.0, 5.0, 6.0, 4.0, 2.0]);
         assert_eq!(r.n, [1; 10]);
         let (xc, yc) = ([0.0, 1.0, 2.0, 3.0000000001, 4.0], [5.0; 5]);
-        let r = average_curves(&[(&xa, &ya), (&xc, &yc)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&xa, &ya), (&xc, &yc)], &argos_points()).unwrap();
         assert_eq!(r.x.len(), 5);
         assert!(close(r.x[3], 3.00000000005));
         assert_eq!(r.mean, [3.0, 4.0, 3.5, 5.0, 4.5]);
@@ -1173,7 +1173,7 @@ mod tests {
     fn union_range_uses_fewer_curves_at_the_ends() {
         let (xa, ya) = ([0.0, 2.0, 4.0], [0.0, 4.0, 8.0]);
         let (xb, yb) = ([1.0, 3.0, 5.0], [4.0, 8.0, 12.0]);
-        let o = AverageOptions { x: CommonX::Evenly(6), range: XRange::Union, ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(6), range: XRange::Union, ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
         assert_eq!(r.n, [1, 2, 2, 2, 2, 1]);
@@ -1185,15 +1185,15 @@ mod tests {
     fn evenly_spaced_and_reference_grids() {
         let (xa, ya) = ([0.0, 4.0], [0.0, 8.0]);
         let (xb, yb) = ([0.0, 2.0, 4.0], [2.0, 2.0, 2.0]);
-        let o = AverageOptions { x: CommonX::Evenly(5), ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(5), ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 1.0, 2.0, 3.0, 4.0]);
         assert_eq!(r.mean, [1.0, 2.0, 3.0, 4.0, 5.0]);
-        let o = AverageOptions { x: CommonX::Reference(1), ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Reference(1), ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 2.0, 4.0]);
         assert_eq!(r.mean, [1.0, 3.0, 5.0]);
-        let o = AverageOptions { x: CommonX::Reference(2), ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Reference(2), ..argos_points() };
         assert_eq!(average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap_err(), CurveError::NoReference(2));
     }
 
@@ -1202,7 +1202,7 @@ mod tests {
         // A reverse sweep: X from 1 down to 0 on one curve, up on the other.
         let (xa, ya) = ([1.0, 0.5, 0.0], [10.0, 5.0, 0.0]);
         let (xb, yb) = ([0.0, 0.25, 0.5, 1.0], [2.0, 2.0, 2.0, 2.0]);
-        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &argos_points()).unwrap();
         assert_eq!(r.x, [0.0, 0.25, 0.5, 1.0]);
         // At 0.25 only the second curve has a point (no interpolation in Same as Source X).
         assert_eq!(r.mean, [1.0, 2.0, 3.5, 6.0]);
@@ -1225,7 +1225,7 @@ mod tests {
         // Two Y values at x = 1 become their mean.
         let (xa, ya) = ([0.0, 1.0, 1.0, 2.0], [0.0, 1.0, 3.0, 4.0]);
         let (xb, yb) = ([0.0, 2.0], [0.0, 0.0]);
-        let o = AverageOptions { x: CommonX::Evenly(3), ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(3), ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.mean, [0.0, 1.0, 2.0]);
         assert_eq!(average_curves(&[(&xa, &ya)], &o).unwrap_err(), CurveError::TooFewCurves);
@@ -1245,7 +1245,7 @@ mod tests {
         let xb: Vec<f64> = (0..=6).map(|k| f64::from(k) * 0.7).collect();
         let line = |x: &f64| 3.0 * x - 1.0;
         let (ya, yb): (Vec<f64>, Vec<f64>) = (xa.iter().map(line).collect(), xb.iter().map(line).collect());
-        let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::CubicSpline, ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::CubicSpline, ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         for (x, m) in r.x.iter().zip(&r.mean) {
             assert!((m - line(x)).abs() < 1e-12, "{x} {m}");
@@ -1265,7 +1265,7 @@ mod tests {
         let xb: Vec<f64> = (0..=6).map(|k| f64::from(k) * 0.7).collect();
         let ya: Vec<f64> = xa.iter().map(|x| 2.0 * x + 1.0).collect();
         let yb: Vec<f64> = xb.iter().map(|x| 2.0 * x + 3.0).collect();
-        let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::Akima, ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::Akima, ..argos_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.n, [2; 5]);
         for (x, m) in r.x.iter().zip(&r.mean) {
@@ -1312,23 +1312,23 @@ mod tests {
         let x = [0.0, 1.0, 2.0, 1.0, 0.0];
         let a = [1.0, 2.0, 3.0, 2.0, 1.0];
         let b = [3.0, 4.0, 7.0, 4.0, f64::NAN];
-        let r = average_curves(&[(&x, &a), (&x, &b)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&x, &a), (&x, &b)], &argos_points()).unwrap();
         assert_eq!(r.x, x);
         assert_eq!(r.n, [2, 2, 2, 2, 1]);
         assert_eq!(r.mean, [2.0, 3.0, 5.0, 3.0, 1.0]);
         assert!(r.sd[4].is_nan());
         // The second curve is one row shorter (its X column is cut to its own length).
-        let r = average_curves(&[(&x, &a), (&x[..4], &b[..4])], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&x, &a), (&x[..4], &b[..4])], &argos_points()).unwrap();
         assert_eq!(r.x, x);
         assert_eq!(r.n, [2, 2, 2, 2, 1]);
         // A missing Y in the middle of the first curve.
         let a2 = [1.0, f64::NAN, 3.0, 2.0, 1.0];
-        let r = average_curves(&[(&x, &a2), (&x, &b)], &sheaf_points()).unwrap();
+        let r = average_curves(&[(&x, &a2), (&x, &b)], &argos_points()).unwrap();
         assert_eq!(r.n, [2, 1, 2, 2, 1]);
         assert_eq!(r.mean[1], 4.0);
         // A turning curve with other X values is sorted by X (T325).
         let x2 = [0.0, 1.0, 2.0, 1.5, 0.0];
-        assert!(average_curves(&[(&x, &a), (&x2, &b)], &sheaf_points()).is_ok());
+        assert!(average_curves(&[(&x, &a), (&x2, &b)], &argos_points()).is_ok());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Surface fits on XYZ worksheet columns (`docs/spec/fitting.md`, section 15).
 
-use sheaf_core::fitting::{FitModel, FitRequest, SurfaceColumns, surface_columns, surface_functions};
-use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+use argos_core::fitting::{FitModel, FitRequest, SurfaceColumns, surface_columns, surface_functions};
+use argos_core::{ColumnData, ColumnId, Designation, Project};
 
 /// An 11 x 11 grid with X, Y, Z columns: z = 1.5 + 0.8 x - 0.6 y plus a little fixed noise.
 fn xyz_sheet() -> (Project, ColumnId, ColumnId, ColumnId) {
@@ -85,7 +85,7 @@ fn chosen_columns_rows_and_missing_values_work_like_curve_fits() {
 fn start_values_and_a_fixed_parameter_apply() {
     let (mut p, _, _, z) = xyz_sheet();
     let mut r = request(z, "Plane");
-    r.params = vec![sheaf_core::fitting::ParamSetting {
+    r.params = vec![argos_core::fitting::ParamSetting {
         name: "z0".into(),
         initial: Some(2.0),
         fixed: true,
@@ -134,11 +134,11 @@ fn the_surface_function_list_has_origins_category() {
 fn an_x_range_keeps_every_row_in_range_although_x_cycles() {
     let (mut p, _, _, z) = xyz_sheet();
     let mut r = request(z, "Plane");
-    r.rows = sheaf_core::analysis::RowRange::XBetween(0.0, 1.0);
+    r.rows = argos_core::analysis::RowRange::XBetween(0.0, 1.0);
     let out = p.fit(&r).unwrap();
     // x in {0, 0.5, 1} for each of the 11 Y values.
     assert_eq!(out.report.stats.n_points, 33);
     let mut none = request(z, "Plane");
-    none.rows = sheaf_core::analysis::RowRange::XBetween(100.0, 200.0);
+    none.rows = argos_core::analysis::RowRange::XBetween(100.0, 200.0);
     assert!(p.fit(&none).is_err());
 }

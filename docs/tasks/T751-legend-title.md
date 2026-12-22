@@ -12,9 +12,9 @@ selected, so typing replaces it. Nothing changes until OK or Apply.
 - On the OriginLab forum ([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919), 2023)
   a user who wants a legend title is told to put a line above the entries of the legend text.
 - So the title is that line here, in Origin's own legend notation. The editor, the proposed text and the
-  handling of a legend that has a title are Sheaf's design.
+  handling of a legend that has a title are Argos's design.
 
-## Decided here (Sheaf's choices)
+## Decided here (Argos's choices)
 
 - A title is the first line when it has text and refers to no plot. `50 %(v/v)` is not such a reference.
   A second use selects that line instead of adding another one. An empty first line becomes the title.
@@ -45,8 +45,8 @@ This was the other B3 item of the Graph menu. In Origin it converts the font siz
 versions only. OriginLab's [FAQ-452](https://www.originlab.com/doc/Quick-Help/font_size_does_not_match_font_text)
 says it is available only for graphs created before 8.5.1 SR0 and opened later, and that newer graphs have
 the standard size already. Staff say the same on the forum: grey means that the graph is already converted.
-Graphs made in Sheaf would keep it grey for ever. Whether an .opj file of such an old version needs the
-conversion when Sheaf imports it was not looked at. (FAQ and forum were read as search extracts on
+Graphs made in Argos would keep it grey for ever. Whether an .opj file of such an old version needs the
+conversion when Argos imports it was not looked at. (FAQ and forum were read as search extracts on
 2026-12-22; the pages could not be opened from here.)
 
 ## Left

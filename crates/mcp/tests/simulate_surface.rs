@@ -1,17 +1,17 @@
-//! `simulate_surface`: the numbers are those of the shared operation behind `sheaf simulate-surface`, a request that
+//! `simulate_surface`: the numbers are those of the shared operation behind `argos simulate-surface`, a request that
 //! fails changes nothing, and the new sheet is one undo step of the session.
 
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
+use argos_ops::simulate_surface::{SimulateSurfaceOps, run_standalone};
 use serde_json::{Value, json};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
-use sheaf_ops::simulate_surface::{SimulateSurfaceOps, run_standalone};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-simsurface-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-simsurface-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p.canonicalize().unwrap())

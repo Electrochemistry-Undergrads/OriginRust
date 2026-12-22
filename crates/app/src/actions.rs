@@ -10,9 +10,9 @@ use crate::dialogs::fit::FitKind;
 use crate::dialogs::fit_more::FitMoreKind;
 use crate::dialogs::graph_props::PropsTab;
 use crate::panels::PanelId;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Designation, WindowId};
+use argos_core::graph::PlotKind;
+use argos_core::template::Template;
+use argos_core::{ColumnId, Designation, WindowId};
 use std::path::PathBuf;
 
 /// How Copy writes the cells (the Copy submenu of the Edit menu).
@@ -26,7 +26,7 @@ pub enum CopyKind {
     WithLabels,
     /// Copy (formula), Copy (label rows), Copy (formula and label rows), Copy All (T88): whole
     /// columns only, as Origin's.
-    Part(sheaf_core::clipboard::CopyPart),
+    Part(argos_core::clipboard::CopyPart),
 }
 
 /// What to do with the selected cells of a worksheet.
@@ -41,13 +41,13 @@ pub enum CellOp {
     PasteText(String),
     /// Edit > Set As Begin / Set As End: the top (or bottom) selected row becomes the first (or
     /// last) row of each selected column's data range.
-    SetRangeEnd(sheaf_core::data_range::RangeEnd),
+    SetRangeEnd(argos_core::data_range::RangeEnd),
     /// Empty the cells (the Delete key).
     Clear,
     /// Store the same text in every selected cell (Ctrl+Enter in the cell editor).
     Fill(String),
     /// Column > Mask > Apply, Remove or Swap on the selected cells.
-    Mask(sheaf_core::sheetops::MaskOp),
+    Mask(argos_core::sheetops::MaskOp),
     /// Edit > Insert: blank rows above the selected rows (only in the selected columns for a
     /// block of cells), or new columns left of the selected columns.
     Insert,
@@ -93,9 +93,9 @@ pub enum SheetOp {
     /// Mirror Sheet: a new last sheet whose columns follow the sheet's columns (T586).
     Mirror,
     /// Sheet Name to Show: what the sheet's tab shows (T90).
-    ShowName(sheaf_core::sheet_tab::SheetLabel),
+    ShowName(argos_core::sheet_tab::SheetLabel),
     /// The corner menu's View switches: show or hide a label row, the row labels or grid lines (T92).
-    ToggleView(sheaf_core::sheet_view::ViewSwitch),
+    ToggleView(argos_core::sheet_view::ViewSwitch),
     /// Navigate...: the window that lists the sheets and goes to one (T93).
     Navigate,
     /// Open the window that asks for a new name.
@@ -125,7 +125,7 @@ pub enum GraphOp {
     HidePlot { layer: usize, plot: usize },
     /// Change X / Change Y: the plot reads another column of its sheet (`y` false for X). The axis
     /// limits are not touched.
-    SetPlotColumn { layer: usize, plot: usize, y: bool, column: sheaf_core::ColumnId },
+    SetPlotColumn { layer: usize, plot: usize, y: bool, column: argos_core::ColumnId },
     /// Ungroup: the plots of the plot's group become single plots, keeping their look.
     Ungroup { layer: usize, plot: usize },
     /// Remove Trendline: the plot's last trendline goes.
@@ -141,7 +141,7 @@ pub enum GraphOp {
     ExchangeAxes { layer: usize },
     /// Graph > Offset Grouped Data in Layer: the layer's stack mode. Choosing the mode the layer
     /// already has changes nothing and makes no undo step.
-    SetStack { layer: usize, stack: sheaf_core::graph::Stack },
+    SetStack { layer: usize, stack: argos_core::graph::Stack },
     /// Axis Zoom In and Axis Zoom Out: the axis range shrinks or grows about its middle.
     AxisZoom { layer: usize, y: bool, zoom_in: bool },
     /// Axis Center: the axis keeps its span and moves so that the value at `page` (the right-clicked
@@ -176,7 +176,7 @@ pub enum GraphOp {
     /// Delete on a straight line.
     DeleteStraightLine { layer: usize, line: usize },
     /// Add Color Scale / Add Bubble Scale (T80): a scale of the layer's mapped plot beside the frame.
-    AddScale { layer: usize, kind: sheaf_core::layer_scale::LayerScaleKind },
+    AddScale { layer: usize, kind: argos_core::layer_scale::LayerScaleKind },
     /// Delete on a colour scale or bubble scale.
     DeleteScale { layer: usize, scale: usize },
     /// Move a drawn object to the top or bottom of its own layer's shape stack.
@@ -191,7 +191,7 @@ pub enum GraphOp {
     /// The Data menu's data markers and display range (T118); `layer` is the active layer.
     DataMarkers { layer: usize, op: MarkerOp },
     /// Graph > New Layer(Axes) and the Graph toolbar: a layer of `kind` next to the active layer `layer`.
-    AddLayer { layer: usize, kind: sheaf_core::layers::NewLayerKind },
+    AddLayer { layer: usize, kind: argos_core::layers::NewLayerKind },
     /// Delete Layer of the layer icon: the layer goes, its children become independent.
     DeleteLayer { layer: usize },
 }
@@ -206,7 +206,7 @@ pub enum GraphTool {
     /// The Text tool: the next click on the page places a text label.
     Text,
     /// A drawing tool (Line, Arrow, Rectangle, Circle): a drag on the graph draws one object.
-    Draw(sheaf_core::shape::ShapeKind),
+    Draw(argos_core::shape::ShapeKind),
     /// The Slope tool: two clicks on data points of one plot mark the slope between them.
     Slope,
     /// One of the Data menu's tools (Mask, Move, Remove Bad Data Points).
@@ -262,20 +262,20 @@ pub enum MarkerOp {
     /// Reset to Full Range.
     ResetRange,
     /// Data > Analysis Markers > Hide, Show Partial Ranges, Show All (T135), for every layer of the graph.
-    Show(sheaf_core::data_markers::MarkerShow),
+    Show(argos_core::data_markers::MarkerShow),
     /// Data > Analysis Markers > Tiny, Small, Medium, Large (T135).
-    Size(sheaf_core::data_markers::MarkerSize),
+    Size(argos_core::data_markers::MarkerSize),
 }
 
 /// A change of worksheet cells made from a graph's Data menu tools (one undo step each).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DataEdit {
     /// Masks or unmasks the Y cells of points.
-    Mask { cells: Vec<sheaf_core::DataCell>, masked: bool },
+    Mask { cells: Vec<argos_core::DataCell>, masked: bool },
     /// Sets the Y cells of points missing.
-    RemoveBad { cells: Vec<sheaf_core::DataCell> },
+    RemoveBad { cells: Vec<argos_core::DataCell> },
     /// Moves a point: its Y cell and, when the plot has an X column, its X cell.
-    Move { y: (sheaf_core::DataCell, f64), x: Option<(sheaf_core::DataCell, f64)> },
+    Move { y: (argos_core::DataCell, f64), x: Option<(argos_core::DataCell, f64)> },
 }
 
 /// Which File > Import item opened the file chooser.
@@ -297,7 +297,7 @@ pub enum ImportPick {
 #[derive(Debug, Clone, PartialEq)]
 pub enum StickyChange {
     Text(String),
-    Color(sheaf_core::sticky::NoteColor),
+    Color(argos_core::sticky::NoteColor),
     Collapsed(bool),
 }
 
@@ -310,12 +310,12 @@ pub enum Action {
     },
     /// A sticky note's strip: change its text, colour or collapsed state (T421).
     EditStickyNote {
-        target: sheaf_core::sticky::NoteTarget,
+        target: argos_core::sticky::NoteTarget,
         change: StickyChange,
     },
     /// A sticky note's Delete Note button (T421).
     RemoveStickyNote {
-        target: sheaf_core::sticky::NoteTarget,
+        target: argos_core::sticky::NoteTarget,
     },
     NewProject,
     /// File > New > Graph and the Standard toolbar button: an empty graph.
@@ -375,7 +375,7 @@ pub enum Action {
     /// Layout > Add Rectangle / Ellipse / Line (T237 slice 11): one undo step.
     LayoutAddShape {
         layout: WindowId,
-        shape: sheaf_core::layout_page::LayoutShape,
+        shape: argos_core::layout_page::LayoutShape,
         arrow: bool,
     },
     /// A double-click on a drawn layout object (T237 slice 11): its properties window.
@@ -412,16 +412,16 @@ pub enum Action {
     },
     /// Plot > Contour/Heat Map > Ternary Contour (T226).
     TernaryContour {
-        a: sheaf_core::ColumnId,
-        b: sheaf_core::ColumnId,
-        c: sheaf_core::ColumnId,
-        z: sheaf_core::ColumnId,
+        a: argos_core::ColumnId,
+        b: argos_core::ColumnId,
+        c: argos_core::ColumnId,
+        z: argos_core::ColumnId,
     },
     /// Plot > Contour/Heat Map > Polar Contour (T225): a polar contour of `z` over `theta` and `r`.
     PolarContour {
-        theta: sheaf_core::ColumnId,
-        r: sheaf_core::ColumnId,
-        z: sheaf_core::ColumnId,
+        theta: argos_core::ColumnId,
+        r: argos_core::ColumnId,
+        z: argos_core::ColumnId,
     },
     /// A typed matrix cell (T192): `None` clears it (missing). One undo step.
     SetMatrixCell {
@@ -435,7 +435,7 @@ pub enum Action {
     /// sheet when empty); XYZ Gridding takes the three columns as X, Y and Z. One undo step.
     ConvertToMatrix {
         book: WindowId,
-        columns: Vec<sheaf_core::ColumnId>,
+        columns: Vec<argos_core::ColumnId>,
         xyz: bool,
     },
     /// An Image menu command on the active sheet of matrix book `id` (T207).
@@ -450,9 +450,9 @@ pub enum Action {
     },
     /// A heat map or contour graph of a matrix sheet (its active one) or of XYZ columns (T192).
     PlotField {
-        template: sheaf_core::template::FieldTemplate,
+        template: argos_core::template::FieldTemplate,
         matrix: Option<WindowId>,
-        xyz: Option<(sheaf_core::ColumnId, sheaf_core::ColumnId, sheaf_core::ColumnId)>,
+        xyz: Option<(argos_core::ColumnId, argos_core::ColumnId, argos_core::ColumnId)>,
     },
     /// A matrix book's sheet tab was clicked (view state, no undo step).
     SetMatrixSheet {
@@ -631,7 +631,7 @@ pub enum Action {
     /// Column > Fill Column With > Row Numbers / Uniform / Normal Random Numbers: fill these columns
     /// at once, one undo step.
     QuickFill {
-        kind: sheaf_core::fill_pattern::QuickFill,
+        kind: argos_core::fill_pattern::QuickFill,
         columns: Vec<ColumnId>,
     },
     /// Column > Set Sampling Interval...: open its window for these columns.
@@ -659,7 +659,7 @@ pub enum Action {
     /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
-    Power(sheaf_core::analysis::PowerKind),
+    Power(argos_core::analysis::PowerKind),
     /// Edit > Find in Sheets... in this workbook.
     FindInSheets(WindowId),
     /// Edit > Replace... in this workbook.
@@ -704,7 +704,7 @@ pub enum Action {
     /// Column > Move Columns: these columns go to the first or last position or one step left or right.
     MoveColumns {
         columns: Vec<ColumnId>,
-        to: sheaf_core::sheetops::MoveTo,
+        to: argos_core::sheetops::MoveTo,
     },
     /// The column header's Swap Columns...: the two columns exchange places.
     SwapColumns(ColumnId, ColumnId),
@@ -715,12 +715,12 @@ pub enum Action {
     /// The operation tree (T443): switch an analysis link to Auto or Manual, or stop it (None).
     SetAnalysisMode {
         index: usize,
-        mode: sheaf_core::column::RecalcMode,
+        mode: argos_core::column::RecalcMode,
     },
     /// The operation tree's Parameters...: edit operation `index`'s settings (T469).
     OperationParams(usize),
     /// Open the sheet of a column and select the column (T443).
-    GoToColumn(sheaf_core::ColumnId),
+    GoToColumn(argos_core::ColumnId),
     /// A Notes window's Export Report...: ask where, then write it (T439).
     ExportReport(WindowId),
     /// Write Notes window `notes`'s report to `path` (T439).
@@ -733,7 +733,7 @@ pub enum Action {
     /// File > Export > Worksheet as Image...: save the active sheet as a picture.
     ExportWorksheetImage(WindowId),
     /// View > View Windows (T100).
-    ViewWindows(sheaf_core::project::ViewWindows),
+    ViewWindows(argos_core::project::ViewWindows),
     /// An axis's Save Format as Theme...: ask for a name and save the axis's format as a graph theme.
     SaveAxisTheme {
         graph: WindowId,
@@ -890,7 +890,7 @@ pub enum Action {
     InterpolateWith {
         book: WindowId,
         columns: Vec<ColumnId>,
-        method: sheaf_core::analysis::InterpMethod,
+        method: argos_core::analysis::InterpMethod,
     },
     Analyze {
         book: WindowId,
@@ -1030,7 +1030,7 @@ pub enum Action {
         book: WindowId,
         sheet: usize,
         minimum_rows: usize,
-        fitted: Option<sheaf_core::sheet_view::FittedCells>,
+        fitted: Option<argos_core::sheet_view::FittedCells>,
     },
     /// Cell menu > Add Note... / Edit Note...: the note editor for the single selected cell.
     NoteDialog(WindowId),
@@ -1128,7 +1128,7 @@ pub enum Action {
     AddPlotToLayer {
         graph: WindowId,
         layer: usize,
-        kind: sheaf_core::graph::PlotKind,
+        kind: argos_core::graph::PlotKind,
     },
     /// Opens Layer Contents (Origin's add, remove, group and order window) for one layer.
     LayerContents {
@@ -1186,7 +1186,7 @@ pub enum Action {
     /// View > Print View, Page View, Window View, Draft View: the graph window's mode (view state, no undo step).
     SetViewMode {
         graph: WindowId,
-        mode: sheaf_core::project::ViewMode,
+        mode: argos_core::project::ViewMode,
     },
     /// View > Show > Layer Icons.
     /// View > Show > Labels or Data (T177): sets the flag on every layer of the graph, one undo step.
@@ -1198,7 +1198,7 @@ pub enum Action {
     /// Data > Lock Position (T186): one undo step.
     SetLockPosition {
         graph: WindowId,
-        position: sheaf_core::graph::LockPosition,
+        position: argos_core::graph::LockPosition,
     },
     SetLayerIcons {
         graph: WindowId,
@@ -1241,7 +1241,7 @@ pub enum Action {
     RemoveFavorite(WindowId),
     /// Column header > Slide Show of Dependent Graphs (T129): the graphs that plot any of the columns, one
     /// after another over the whole screen.
-    SlideShow(Vec<sheaf_core::ColumnId>),
+    SlideShow(Vec<argos_core::ColumnId>),
     /// Zoom Out or Whole Page of a graph window.
     GraphView {
         graph: WindowId,
@@ -1302,7 +1302,7 @@ pub enum Action {
     AddShape {
         graph: WindowId,
         layer: usize,
-        shape: sheaf_core::shape::Shape,
+        shape: argos_core::shape::Shape,
     },
     /// Object Edit Align / Make Same Width / Make Same Height on the graph's selected drawn objects
     /// and text labels (T159): one undo step.
@@ -1334,7 +1334,7 @@ pub enum Action {
     AddSlope {
         graph: WindowId,
         layer: usize,
-        slope: sheaf_core::graph::SlopeAnnotation,
+        slope: argos_core::graph::SlopeAnnotation,
     },
     /// Opens the properties window of a slope annotation (double click, Properties).
     EditSlope {
@@ -1382,8 +1382,8 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
         shape: usize,
-        before: sheaf_core::shape::Shape,
-        after: sheaf_core::shape::Shape,
+        before: argos_core::shape::Shape,
+        after: argos_core::shape::Shape,
     },
     /// Opens the properties window of a drawn object (double click, Properties).
     EditShape {
@@ -1436,20 +1436,20 @@ pub enum Action {
     /// Copy Format of a whole graph (T72).
     CopyGraphFormat {
         graph: WindowId,
-        part: sheaf_core::format_clip::GraphPart,
+        part: argos_core::format_clip::GraphPart,
     },
     /// Edit > Copy Format: the format of the selected axis when an axis is selected (Origin does
     /// the same), else of the whole graph.
     EditCopyFormat {
         graph: WindowId,
-        part: sheaf_core::format_clip::GraphPart,
+        part: argos_core::format_clip::GraphPart,
     },
     /// Copy Format of one axis.
     CopyAxisFormat {
         graph: WindowId,
         layer: usize,
         y: bool,
-        part: sheaf_core::format_clip::AxisPart,
+        part: argos_core::format_clip::AxisPart,
     },
     /// Paste Format of a graph format onto the graph, every group it holds.
     PasteGraphFormat {
@@ -1458,15 +1458,15 @@ pub enum Action {
     /// The page's Paste Format To: an axis format onto several axes of the graph (T174).
     PasteAxesFormat {
         graph: WindowId,
-        targets: sheaf_core::format_clip::AxisTargets,
-        part: sheaf_core::format_clip::AxisPart,
+        targets: argos_core::format_clip::AxisTargets,
+        part: argos_core::format_clip::AxisPart,
     },
     /// Paste Format To: an axis format onto one axis.
     PasteAxisFormat {
         graph: WindowId,
         layer: usize,
         y: bool,
-        part: sheaf_core::format_clip::AxisPart,
+        part: argos_core::format_clip::AxisPart,
     },
     CopyLegendStyles {
         graph: WindowId,
@@ -1480,13 +1480,13 @@ pub enum Action {
     CopyLegendFormat {
         graph: WindowId,
         layer: usize,
-        part: sheaf_core::format_clip::LegendPart,
+        part: argos_core::format_clip::LegendPart,
     },
     /// A legend's Paste Format To > Dimensions or All (T179).
     PasteLegendFormat {
         graph: WindowId,
         layer: usize,
-        part: sheaf_core::format_clip::LegendPart,
+        part: argos_core::format_clip::LegendPart,
     },
     /// Edit > Paste Format...: the Apply Formats window.
     PasteFormatDialog {
@@ -1599,7 +1599,7 @@ pub enum Action {
         cmd: crate::menus::Cmd,
     },
     /// File > Export > Recent Exports: open the export of that file again on its window.
-    OpenRecentExport(sheaf_io::recent::ExportEntry),
+    OpenRecentExport(argos_io::recent::ExportEntry),
     /// Clear Recent Exports.
     ClearRecentExports,
     /// Remove a window from the project.
@@ -1671,7 +1671,7 @@ pub enum Action {
     },
     /// View > Formula Bar: show or hide the Formula Bar above the workbooks' grids (T448).
     ToggleFormulaBar,
-    /// Tools > AI Assistants (MCP): turn the endpoint of `sheaf-mcp --attach` on or off.
+    /// Tools > AI Assistants (MCP): turn the endpoint of `argos-mcp --attach` on or off.
     ToggleAiLink,
     Quit,
 }

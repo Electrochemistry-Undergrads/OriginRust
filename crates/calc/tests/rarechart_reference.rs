@@ -4,7 +4,7 @@
 #[path = "fixtures/rarechart_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::rarechart::{GLimits, TDistribution, g_chart, t_chart};
+use argos_calc::rarechart::{GLimits, TDistribution, g_chart, t_chart};
 
 fn close(a: f64, b: f64, rel: f64, what: &str) {
     assert!((a - b).abs() <= rel * b.abs().max(1.0), "{what}: {a} vs {b}");

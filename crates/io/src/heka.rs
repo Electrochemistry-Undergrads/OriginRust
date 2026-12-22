@@ -11,19 +11,19 @@
 //! X start 112, X unit 120.
 //!
 //! Origin's default makes a project folder with a book per group (long name "1_Exp1") and a sheet per series
-//! ("1_IV"). A Sheaf import is one book, so the book's long name is the file name and each series is a sheet named as
+//! ("1_IV"). An Argos import is one book, so the book's long name is the file name and each series is a sheet named as
 //! Origin names it ("<series>_<label>", with "<group>_" in front when the file has several groups). As Origin: a
 //! column per trace of each sweep, the first named after the series ("IV") and the rest "IV_2", "IV_3" ... by column;
 //! units the trace's Y unit, comment the trace label; values raw × scaler − zero; each column's sampling interval the
-//! trace's X start and interval in its X unit. Origin reads every sample as int16 whatever the data format; Sheaf
+//! trace's X start and interval in its X unit. Origin reads every sample as int16 whatever the data format; Argos
 //! reads the format the trace gives.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::sampling::SamplingInterval;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::sampling::SamplingInterval;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most records in a tree, and samples per trace.

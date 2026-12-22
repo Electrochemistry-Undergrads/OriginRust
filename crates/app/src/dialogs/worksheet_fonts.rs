@@ -3,13 +3,13 @@ mod resize_cells;
 
 use super::cell_format::custom::{Picker as ColorPicker, optional_color};
 use super::frame::{DialogButton, ok_cancel_apply};
+use argos_core::cellformat::{CategoryColors, LabelColors, LabelKind};
+use argos_core::color::Color;
+use argos_core::sheet_fonts::ColumnLabelFont;
+use argos_core::sheet_view::SheetView;
+use argos_core::{Document, Project, WindowId, Worksheet};
 use eframe::egui;
 use resize_cells::ResizeCells;
-use sheaf_core::cellformat::{CategoryColors, LabelColors, LabelKind};
-use sheaf_core::color::Color;
-use sheaf_core::sheet_fonts::ColumnLabelFont;
-use sheaf_core::sheet_view::SheetView;
-use sheaf_core::{Document, Project, WindowId, Worksheet};
 
 const DATA: usize = 0;
 const LONG_NAME: usize = 1;
@@ -123,7 +123,7 @@ impl WorksheetFontsDialog {
             worksheet.standard_colors,
             labels.formula,
         ];
-        let mut fonts: Vec<_> = sheaf_plot::SystemFonts::shared()
+        let mut fonts: Vec<_> = argos_plot::SystemFonts::shared()
             .database()
             .faces()
             .filter_map(|f| f.families.first().map(|(n, _)| n.clone()))

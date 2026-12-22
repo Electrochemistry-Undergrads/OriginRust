@@ -11,7 +11,7 @@
 
 use crate::scene::{Anchor, Cap, Item, Join, Scene, Stroke, TextItem, push_num};
 use crate::vector::{Seg, flatten, item_segs, latin1_stand_in, ps_font_name, standard_family, symbol_byte};
-use sheaf_core::Color;
+use argos_core::Color;
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
@@ -66,7 +66,7 @@ pub fn write_eps_view(scene: &Scene, scale: f64, view: crate::Rect) -> EpsOutput
 
     let (pw, ph) = (view.w * scale, view.h * scale);
     let mut s = String::with_capacity(w.body.len() + 2048);
-    s.push_str("%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: Sheaf\n%%Title: Sheaf figure\n");
+    s.push_str("%!PS-Adobe-3.0 EPSF-3.0\n%%Creator: Argos\n%%Title: Argos figure\n");
     let _ = writeln!(s, "%%BoundingBox: 0 0 {} {}", pw.ceil() as i64, ph.ceil() as i64);
     s.push_str("%%HiResBoundingBox: 0 0 ");
     push_num(&mut s, pw);

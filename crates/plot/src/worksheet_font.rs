@@ -5,7 +5,7 @@ use fontdb::{Family, Query, Stretch, Style, Weight};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// A face loaded from the system, never bundled in a project or distributed with Sheaf.
+/// A face loaded from the system, never bundled in a project or distributed with Argos.
 #[derive(Debug)]
 pub struct WorksheetFont {
     pub data: Vec<u8>,

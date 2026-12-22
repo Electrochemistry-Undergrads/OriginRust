@@ -3,23 +3,23 @@
 
 use super::*;
 
-fn settle(h: &mut Harness<'static, SheafApp>) {
+fn settle(h: &mut Harness<'static, ArgosApp>) {
     h.run_steps(30);
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-nodata-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-nodata-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn start_with(paths: Vec<PathBuf>, recent_path: PathBuf) -> Harness<'static, SheafApp> {
+fn start_with(paths: Vec<PathBuf>, recent_path: PathBuf) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths, recent_path: Some(recent_path), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
@@ -30,7 +30,7 @@ fn csv_in(dir: &Path) -> PathBuf {
     path
 }
 
-fn graphs(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn graphs(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     project(h).windows.iter().filter(|w| matches!(w, Window::Graph(_))).map(|w| w.name().to_string()).collect()
 }
 
@@ -128,10 +128,10 @@ fn saving_without_data_writes_a_copy_and_leaves_the_open_project_alone() {
     let mut h = start_with(vec![csv_in(&dir)], dir.join("recent.json"));
     let before = project(&h).clone();
     let dirty = h.state().doc.dirty;
-    for name in ["a.sheaf", "b.opj"] {
+    for name in ["a.argos", "b.opj"] {
         let file = dir.join(name);
         assert!(h.state_mut().save_project_without_data_to(file.clone()));
-        let back = sheaf_io::open_project(&file).unwrap().project;
+        let back = argos_io::open_project(&file).unwrap().project;
         let book = back.workbooks().next().unwrap();
         assert!(book.sheets[0].columns.len() >= 2, "{name}");
         assert!(book.sheets[0].columns.iter().all(|c| c.is_empty()), "{name}");
@@ -145,7 +145,7 @@ fn saving_without_data_writes_a_copy_and_leaves_the_open_project_alone() {
 fn saving_without_data_refuses_the_open_projects_own_file() {
     let dir = scratch("clash");
     let mut h = start_with(vec![csv_in(&dir)], dir.join("recent.json"));
-    let file = dir.join("own.sheaf");
+    let file = dir.join("own.argos");
     h.state_mut().path = Some(file.clone());
     std::fs::write(&file, b"keep").unwrap();
     assert!(!h.state_mut().save_project_without_data_to(file.clone()));
@@ -186,7 +186,7 @@ fn duplicating_a_changed_project_asks_about_the_changes_first() {
 
 #[test]
 fn saving_and_duplicating_without_data_clear_matrix_cells_and_keep_the_source() {
-    use sheaf_core::matrix::MatrixSheet;
+    use argos_core::matrix::MatrixSheet;
     let dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
@@ -212,12 +212,12 @@ fn saving_and_duplicating_without_data_clear_matrix_cells_and_keep_the_source() 
     let dirty = h.state().doc.dirty;
     let undo = h.state().doc.undo_label().map(str::to_string);
     let graph = before.graphs().next().unwrap().id;
-    let svg = sheaf_plot::render_svg(&before, graph).unwrap();
+    let svg = argos_plot::render_svg(&before, graph).unwrap();
     let metadata = serde_json::to_value(before.matrix_book(matrix).unwrap()).unwrap();
-    for name in ["matrix-empty.sheaf", "matrix-empty.opj"] {
+    for name in ["matrix-empty.argos", "matrix-empty.opj"] {
         let path = dir.join(name);
         assert!(h.state_mut().save_project_without_data_to(path.clone()), "{name}");
-        let loaded = sheaf_io::open_project(&path).unwrap().project;
+        let loaded = argos_io::open_project(&path).unwrap().project;
         assert_eq!(loaded.matrix_books().count(), 1, "{name}");
         let book = loaded.matrix_books().next().unwrap();
         assert_eq!(book.sheets.len(), 2, "{name}");
@@ -227,8 +227,8 @@ fn saving_and_duplicating_without_data_clear_matrix_cells_and_keep_the_source() 
             assert_eq!(sheet.values().len(), sheet.rows * sheet.cols, "{name}");
             assert!(sheet.values().iter().all(|v| v.is_nan()), "{name}: {} still contains matrix values", sheet.name);
         }
-        if name.ends_with(".sheaf") {
-            assert_eq!(serde_json::to_value(book).unwrap(), metadata, "Sheaf archive retains all matrix metadata");
+        if name.ends_with(".argos") {
+            assert_eq!(serde_json::to_value(book).unwrap(), metadata, "Argos archive retains all matrix metadata");
         }
         assert!(loaded.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).all(|c| c.is_empty()));
         assert_eq!(
@@ -240,7 +240,7 @@ fn saving_and_duplicating_without_data_clear_matrix_cells_and_keep_the_source() 
         assert_eq!(h.state().doc.dirty, dirty);
         assert!(h.state().path.is_none());
     }
-    assert_eq!(sheaf_plot::render_svg(project(&h), graph).unwrap(), svg);
+    assert_eq!(argos_plot::render_svg(project(&h), graph).unwrap(), svg);
     let ctx = h.ctx.clone();
     h.state_mut().do_pending(Pending::DuplicateNoData, &ctx);
     settle(&mut h);

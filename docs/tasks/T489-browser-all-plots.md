@@ -1,7 +1,7 @@
 # T489: Browser Graph steps every plot of the layer
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "Browser Graph"). Left item of T410/T456 (claude:work's,
-unclaimed); Origin 2020b's Browser Graph, Sheaf's own design.
+unclaimed); Origin 2020b's Browser Graph, Argos's own design.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Browser Graph": several browsed plots remain.
 
 ## What it does

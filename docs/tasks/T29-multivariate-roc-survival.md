@@ -2,7 +2,7 @@
 
 **Status:** done on branch `stats-multi` (2026-11-15, not yet merged into main). PCA (spec section 17) and k-means
 (section 18) and Kaplan-Meier (section 20) are measured against Origin 2016 with `tools/origin-ref`; ROC (section 19)
-is scipy-checked, not Origin (its X-Function is menu-only). Each has a dialog, an enabled menu item, `sheaf analyze`
+is scipy-checked, not Origin (its X-Function is menu-only). Each has a dialog, an enabled menu item, `argos analyze`
 and a graph (scree, cluster scatter, survival curves with censor marks; ROC curve). Leftovers done on branch
 `pca-plots` (2026-11-15): loading plot, score plot and biplot as Origin draws them (spec section 17.1, axes of the
 biplot measured in seven runs), Origin's report tables as the layout of the result sheets of PCA, k-means and
@@ -14,7 +14,7 @@ rows "Multivariate analysis" and "Survival, power, ROC", both P2).
 **Size:** L (four tools; each can merge on its own, in the order below). **Branch:** `stats-multi`.
 **Model:** Sonnet.
 **Detail:** audit D (Kaplan-Meier, PCA, k-means, ROC missing).
-**Spec:** `docs/spec/statistics.md`: copy the layout of sections 12-16 (what Origin does, what Sheaf
+**Spec:** `docs/spec/statistics.md`: copy the layout of sections 12-16 (what Origin does, what Argos
 does, fixtures, what was not measured) into new sections 17 (PCA), 18 (k-means), 19 (ROC), 20
 (Kaplan-Meier). Section 5 (where results go, ADR 0005) applies unchanged.
 
@@ -23,7 +23,7 @@ does, fixtures, what was not measured) into new sections 17 (PCA), 18 (k-means),
 Statistics > Multivariate Analysis > Principal Component Analysis and K-Means Cluster Analysis,
 Statistics > ROC Curve and Statistics > Survival Analysis > Kaplan-Meier Estimator work as tools of the
 shared analysis frame: results in report and result sheets as the other statistics tools, plots
-(scree, loadings, biplot; ROC curve; survival curve with censor marks) as graphs, `sheaf analyze`
+(scree, loadings, biplot; ROC curve; survival curve with censor marks) as graphs, `argos analyze`
 subcommands, recalculation links.
 
 ## Origin facts
@@ -64,7 +64,7 @@ spectra/XRD sets):
 ## Done when
 
 Each of the four menu items opens a working dialog whose report matches Origin (or the reference
-library, said in the spec) within fixture tolerances; `sheaf analyze` gives the same numbers; fmt,
+library, said in the spec) within fixture tolerances; `argos analyze` gives the same numbers; fmt,
 clippy and tests pass.
 
 ## Don't

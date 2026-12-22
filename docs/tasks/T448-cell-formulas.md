@@ -6,7 +6,7 @@ edit's undo step, as cell links are. Spreadsheet references are A1-style column-
 and other sheets of the book. `sum` is the total, as in a spreadsheet. The Formula Bar (View > Formula Bar, off to start
 with) above each workbook's grid names the current cell and shows its formula (or its value) for editing; Enter writes it. Typing a value over a
 formula cell drops the formula, and a formula that cannot be read is refused. Cell formulas save with the project.
-Sheaf's own rules (Origin 2016 has neither).
+Argos's own rules (Origin 2016 has neither).
 **Size:** M. **Source:** origin-2026-2027-gaps.md, "Cell formulas and Formula Bar".
 
 ## Left

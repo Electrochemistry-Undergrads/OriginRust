@@ -5,7 +5,7 @@ const A: &str = "[Book1]sample!A(X)";
 const B: &str = "[Book1]sample!B(Y)";
 const C: &str = "[Book1]sample!C(Y)";
 
-fn open_plot_menu(h: &mut Harness<'static, SheafApp>, plot: usize) {
+fn open_plot_menu(h: &mut Harness<'static, ArgosApp>, plot: usize) {
     let at = on(h, 0, ObjectKind::Plot(plot));
     click_at(h, at);
     right_click_at(h, at);
@@ -19,7 +19,7 @@ fn change_y_replaces_the_y_column_and_leaves_the_axis_ranges() {
     let x = before.layers[0].plots[0].x;
     assert_eq!(project(&h).plot_label(&before.layers[0].plots[0]), "up");
     let id = *h.state().graphs.keys().next().unwrap();
-    let geo = sheaf_plot::layout_geometry(project(&h), id).unwrap().remove(0);
+    let geo = argos_plot::layout_geometry(project(&h), id).unwrap().remove(0);
     let drawn_y = (geo.y.from_unit(0.0).min(geo.y.from_unit(1.0)), geo.y.from_unit(0.0).max(geo.y.from_unit(1.0)));
     open_plot_menu(&mut h, 0);
     menu_path(&mut h, &["Change Y"]);
@@ -60,7 +60,7 @@ fn change_x_sets_the_x_column_and_undo_restores() {
     assert_eq!(*graph(&h), before);
 }
 
-fn group_both(h: &mut Harness<'static, SheafApp>) {
+fn group_both(h: &mut Harness<'static, ArgosApp>) {
     h.state_mut().doc.apply("Group", |p| {
         let id = p.graphs().next().unwrap().id;
         for pl in &mut p.graph_mut(id).unwrap().layers[0].plots {

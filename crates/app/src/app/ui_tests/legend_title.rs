@@ -1,33 +1,33 @@
 //! Graph > Legend > Add Legend Title... and the same entry of the legend's right-click menu (T751).
 use super::*;
-use sheaf_core::graph::LegendScope;
-use sheaf_core::template::Template;
+use argos_core::graph::LegendScope;
+use argos_core::template::Template;
 
 const ENTRIES: &str = "\\l(1) %(1)\n\\l(2) %(2)";
 
-fn from_graph_menu(h: &mut Harness<'static, SheafApp>) {
+fn from_graph_menu(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "Legend", "Add Legend Title..."]);
 }
 
-fn from_legend_menu(h: &mut Harness<'static, SheafApp>, layer: usize) {
+fn from_legend_menu(h: &mut Harness<'static, ArgosApp>, layer: usize) {
     let at = on(h, layer, ObjectKind::Legend);
     right_click_at(h, at);
     menu_path(h, &["Legend", "Add Legend Title..."]);
 }
 
-fn text<'a>(h: &'a Harness<'static, SheafApp>, layer: usize) -> Option<&'a str> {
+fn text<'a>(h: &'a Harness<'static, ArgosApp>, layer: usize) -> Option<&'a str> {
     graph(h).layers[layer].legend.text.as_deref()
 }
 
 /// Changes the legend of layer 0 of the only graph.
-fn set_legend(h: &mut Harness<'static, SheafApp>, edit: impl FnOnce(&mut sheaf_core::graph::Legend)) {
+fn set_legend(h: &mut Harness<'static, ArgosApp>, edit: impl FnOnce(&mut argos_core::graph::Legend)) {
     let id = graph(h).id;
     h.state_mut().doc.apply("Legend", |p| edit(&mut p.graph_mut(id).unwrap().layers[0].legend));
     settle(h);
 }
 
 /// Whether Graph > Legend > Add Legend Title... would open the editor now.
-fn enabled(h: &Harness<'static, SheafApp>) -> bool {
+fn enabled(h: &Harness<'static, ArgosApp>) -> bool {
     menus::resolve(&menus::Cmd::AddLegendTitle { layer: None }, &h.state().menu_context()).is_ok()
 }
 
@@ -36,7 +36,7 @@ fn both_menus_propose_a_title_that_typing_replaces_in_one_undo_step() {
     for from_graph in [true, false] {
         let mut h = start(vec![data_file("legend-title")]);
         let before = project(&h).clone();
-        let open = |h: &mut Harness<'static, SheafApp>| {
+        let open = |h: &mut Harness<'static, ArgosApp>| {
             if from_graph { from_graph_menu(h) } else { from_legend_menu(h, 0) }
         };
         open(&mut h);
@@ -81,7 +81,7 @@ fn update_legend_keeps_the_title_and_reconstruct_legend_removes_it() {
     type_into_text_window(&mut h, "Water, 50 %(v/v)", false);
     click(&mut h, "OK");
     let id = graph(&h).id;
-    let set_plots = |h: &mut Harness<'static, SheafApp>, edit: &dyn Fn(&mut Vec<sheaf_core::graph::Plot>)| {
+    let set_plots = |h: &mut Harness<'static, ArgosApp>, edit: &dyn Fn(&mut Vec<argos_core::graph::Plot>)| {
         h.state_mut().doc.apply("Plots", |p| edit(&mut p.graph_mut(id).unwrap().layers[0].plots));
         settle(h);
         menu_path(h, &["Graph", "Legend", "Update Legend"]);
@@ -102,8 +102,8 @@ fn update_legend_keeps_the_title_and_reconstruct_legend_removes_it() {
 #[test]
 fn only_add_legend_title_makes_a_title_and_it_is_saved_edited_and_removed() {
     let mut h = start(vec![data_file("legend-title-flag")]);
-    let title_row = |h: &Harness<'static, SheafApp>| graph(h).layers[0].legend.title_row;
-    let edit = |h: &mut Harness<'static, SheafApp>| menu_path(h, &["Graph", "Legend", "Edit Legend Text..."]);
+    let title_row = |h: &Harness<'static, ArgosApp>| graph(h).layers[0].legend.title_row;
+    let edit = |h: &mut Harness<'static, ArgosApp>| menu_path(h, &["Graph", "Legend", "Edit Legend Text..."]);
     let first_line = format!("Heading\n{ENTRIES}");
     edit(&mut h);
     type_into_text_window(&mut h, &first_line, true);
@@ -114,9 +114,9 @@ fn only_add_legend_title_makes_a_title_and_it_is_saved_edited_and_removed() {
     from_graph_menu(&mut h);
     click(&mut h, "OK");
     assert!(title_row(&h));
-    let path = data_file("legend-title-saved").with_file_name("titled.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
-    let back = sheaf_io::open_project(&path).unwrap().project;
+    let path = data_file("legend-title-saved").with_file_name("titled.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
+    let back = argos_io::open_project(&path).unwrap().project;
     assert_eq!(back.graphs().next().unwrap().layers[0].legend, graph(&h).layers[0].legend);
 
     edit(&mut h);
@@ -207,11 +207,11 @@ fn a_right_y_layer_titles_the_legend_that_lists_its_plots() {
 
 #[test]
 fn every_layer_of_a_stock_3ys_graph_titles_its_one_legend() {
-    let mut p = sheaf_core::Project::new();
+    let mut p = argos_core::Project::new();
     let book = p.add_workbook("data");
-    let values = || sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]);
-    p.add_column(book, 0, sheaf_core::Designation::X, values()).unwrap();
-    let ys: Vec<_> = (0..3).map(|_| p.add_column(book, 0, sheaf_core::Designation::Y, values()).unwrap()).collect();
+    let values = || argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0]);
+    p.add_column(book, 0, argos_core::Designation::X, values()).unwrap();
+    let ys: Vec<_> = (0..3).map(|_| p.add_column(book, 0, argos_core::Designation::Y, values()).unwrap()).collect();
     let id = p.plot_columns(Template::Multi3YYY, &ys).unwrap();
     let g = p.graph(id).unwrap();
     assert!(g.layers.len() == 3 && g.layers[0].legend.stock_multi_y);

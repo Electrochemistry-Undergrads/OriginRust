@@ -2,8 +2,8 @@
 //! its name, and the ids those numbers refer to.
 
 use crate::data::PlotData;
-use sheaf_core::Project;
-use sheaf_core::graph::{Graph, Layer, Legend, Plot, PlotKind};
+use argos_core::Project;
+use argos_core::graph::{Graph, Layer, Legend, Plot, PlotKind};
 
 /// Substitutes plot names and metadata in plain text, as used by batch graph names.
 /// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.

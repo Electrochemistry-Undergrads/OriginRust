@@ -7224,6 +7224,8 @@ These pages were read through a search service, not opened.
   The least width and height are 4 % of the page.
 - Hidden layers cannot be selected. Polar, ternary, 3D and pie layers move and resize by their frame like
   the others.
+- An edge follows its handle once the pointer has gone 3 screen points along that edge's direction, so a side
+  handle dragged up or down changes nothing. Hidden linked layers follow but do not count for the page edge.
 - Snap uses the 25 intervals of 22.13, shown or not. A move brings the top left corner to the nearest
   lines and a resize only the dragged edges. With Ctrl the leading edge snaps and the other one follows
   the proportions. The switch is saved with the graph in `.argos` (`PageStyle::snap_layers`, off by

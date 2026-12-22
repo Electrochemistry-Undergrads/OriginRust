@@ -24,6 +24,9 @@ use crate::page_snap::Snap;
 const MIN_SIDE: f64 = 0.04;
 /// How far from the middle of a handle, in screen points, a press still takes it.
 const HANDLE_REACH: f32 = 7.0;
+/// A resize along an axis begins when the pointer has gone this far along it, in screen points: a handle
+/// dragged straight down does not move its left or right edge.
+const JITTER: f64 = 3.0;
 /// A drawn frame that differs less than this (page points) from the stored one is the stored one.
 const SAME_PT: f64 = 1e-6;
 
@@ -275,9 +278,10 @@ fn dragged(v: &View, layer: usize, grip: Grip, delta: (f64, f64), keys: egui::Mo
     if delta == (0.0, 0.0) {
         return from;
     }
-    // The box round the layer and the layers that follow it stays on the page.
+    // The box round the layer and the layers that are seen to follow it stays on the page.
     let seen = drawn(v, layer);
-    let all = followers(v, layer).map(|i| carried(drawn(v, i), seen, from)).fold(from, union);
+    let shown = followers(v, layer).filter(|&i| !v.graph.layers[i].display.hidden);
+    let all = shown.map(|i| carried(drawn(v, i), seen, from)).fold(from, union);
     let across = Side { at: from.x, len: from.w, low: all.x, high: all.x + all.w, page: v.page.0 };
     let down = Side { at: from.y, len: from.h, low: all.y, high: all.y + all.h, page: v.page.1 };
     let line = |vertical: bool| move |at: f64, range: (f64, f64)| v.snap?.line(vertical, at, range);
@@ -290,6 +294,9 @@ fn dragged(v: &View, layer: usize, grip: Grip, delta: (f64, f64), keys: egui::Mo
             ..from
         };
     }
+    let zoom = f64::from((v.to_screen)((1.0, 0.0)).x - (v.to_screen)((0.0, 0.0)).x);
+    let real = |by: f64| if (by * zoom).abs() < JITTER { 0.0 } else { by };
+    let delta = (real(delta.0), real(delta.1));
     let (mut kx, mut ky) = (across.factor(grip.0, delta.0, &line(true)), down.factor(grip.1, delta.1, &line(false)));
     if keys.command || keys.ctrl || v.graph.layers[layer].xy_ratio.is_some() {
         let k = if grip.1 == 0 || (grip.0 != 0 && (kx - 1.0).abs() >= (ky - 1.0).abs()) { kx } else { ky };
@@ -340,7 +347,7 @@ impl Side {
 
     /// The factor by which dragging an edge by `by` scales the frame.
     fn factor(self, grip: i8, by: f64, line: Line) -> f64 {
-        if grip == 0 {
+        if grip == 0 || by == 0.0 {
             return 1.0;
         }
         let (edge, fixed) = self.edges(grip);

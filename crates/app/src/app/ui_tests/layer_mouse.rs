@@ -227,6 +227,10 @@ fn a_click_that_makes_another_layer_active_does_only_that() {
     assert_eq!((selected(&h), graph_ui(&h).selected), (Some(0), None));
     click_at(&mut h, on_plot);
     assert_eq!((selected(&h), graph_ui(&h).selected), (None, Some((0, ObjectKind::Plot(0)))));
+    // One click on the empty part drops the object and selects the active layer.
+    let other = layer_at(&h, 0, BLANK.0, BLANK.1);
+    click_at(&mut h, other);
+    assert_eq!((selected(&h), graph_ui(&h).selected), (Some(0), None));
     click_with(&mut h, at, egui::Modifiers::ALT);
     assert_eq!((graph_ui(&h).active_layer, selected(&h)), (1, Some(1)));
     let beside = page_at(&h, 0.5, 0.99);
@@ -251,7 +255,7 @@ fn objects_tools_and_gadgets_keep_their_own_drags() {
     h.get_by_label("Tools toolbar: Rectangle").click();
     settle(&mut h);
     assert_eq!(selected(&h), None);
-    drag_frame(&mut h, (0.2, 0.2), (0.5, 0.4));
+    drag_frame(&mut h, (0.1, 0.5), (0.3, 0.7));
     assert_eq!((shapes(&h).len(), frame(&h, 0)), (1, PLACE));
 
     let id = graph(&h).id;
@@ -259,10 +263,12 @@ fn objects_tools_and_gadgets_keep_their_own_drags() {
     for tool in
         [GraphTool::Pan, GraphTool::ScaleIn, GraphTool::Reader, GraphTool::Data(crate::actions::DataTool::MarkRange)]
     {
-        select(&mut h);
+        // (Alt: Scale In changes what lies under this point)
+        let at = frame_point(&h, BLANK.0, BLANK.1);
+        click_with(&mut h, at, egui::Modifiers::ALT);
+        assert_eq!(selected(&h), Some(0));
         h.state_mut().apply(Action::GraphTool { graph: id, tool }, &ctx);
         settle(&mut h);
-        let at = frame_point(&h, BLANK.0, BLANK.1);
         click_at(&mut h, at);
         drag(&mut h, at, at + egui::vec2(40.0, 20.0));
         assert_eq!((selected(&h), frame(&h, 0)), (None, PLACE), "{tool:?}");
@@ -348,6 +354,96 @@ fn snap_layers_to_grid_puts_the_corner_or_the_dragged_edges_on_the_layer_grid() 
     let to = at + by(&h, -0.09, 0.0);
     drag(&mut h, at, to);
     near(frame(&h, 0), Frame { left: 0.31, ..wide });
+}
+
+#[test]
+fn a_handle_snaps_only_the_edges_the_pointer_moved() {
+    let mut h = setup("snap-edges");
+    edit_graph(&mut h, |g| g.page.style.snap_layers = true);
+    select(&mut h);
+    let revision = h.state().doc.revision();
+    // The right edge handle straight down, with a point of jitter: nothing changes.
+    let from = layer_at(&h, 0, 1.0, 0.5);
+    drag(&mut h, from, from + egui::vec2(1.5, 40.0));
+    assert_eq!((h.state().doc.revision(), frame(&h, 0)), (revision, PLACE));
+    // A corner dragged down: its side edge stays between the grid lines.
+    let from = layer_at(&h, 0, 1.0, 1.0);
+    let to = from + by(&h, 0.0, 0.05) + egui::vec2(-1.5, 0.0);
+    drag(&mut h, from, to);
+    let f = frame(&h, 0);
+    near(f, Frame { height: 0.76 - PLACE.top, ..PLACE });
+    assert!(on_grid(f.top + f.height), "{f:?}");
+    ctrl(&mut h, egui::Key::Z);
+    // The top left corner: both its edges snap and the other two stay.
+    let from = layer_at(&h, 0, 0.0, 0.0);
+    let to = from + by(&h, 0.06, -0.05);
+    drag(&mut h, from, to);
+    let f = frame(&h, 0);
+    near(f, Frame { left: 0.36, top: 0.2, width: 0.76 - 0.36, height: 0.7 - 0.2 });
+    assert!(on_grid(f.left) && on_grid(f.top), "{f:?}");
+}
+
+/// The frame of the first layer as it is drawn, in page fractions.
+fn drawn(h: &Harness<'static, ArgosApp>) -> Frame {
+    let g = graph(h);
+    let f = argos_plot::layout_geometry(project(h), g.id).unwrap()[0].frame;
+    let (w, t) = (g.page.width_pt, g.page.height_pt);
+    Frame { left: f.x / w, top: f.y / t, width: f.w / w, height: f.h / t }
+}
+
+#[test]
+fn a_layer_drawn_smaller_for_its_labels_snaps_by_the_edges_that_are_seen() {
+    let mut h = setup("snap-small");
+    let real = Frame { left: 0.01, ..PLACE };
+    edit_graph(&mut h, move |g| {
+        g.page.style.snap_layers = true;
+        g.layers[0].frame = real;
+    });
+    let seen = drawn(&h);
+    assert!(seen.left > real.left + 0.02 && seen.width < real.width - 0.02, "{seen:?}");
+    select(&mut h);
+    // A move puts the corner that is seen on the grid and keeps the stored size.
+    let at = page_at(&h, seen.left + BLANK.0 * seen.width, seen.top + BLANK.1 * seen.height);
+    let to = at + by(&h, 0.2, 0.0);
+    drag(&mut h, at, to);
+    let f = frame(&h, 0);
+    assert!(on_grid(f.left) && (f.left - seen.left - 0.2).abs() < 0.021, "{f:?}");
+    assert_eq!((f.width, f.height), (real.width, real.height));
+    near(drawn(&h), f);
+    ctrl(&mut h, egui::Key::Z);
+    // A resize goes on from what is seen: the right edge snaps, the left one stays where it was drawn.
+    let from = page_at(&h, seen.left + seen.width, seen.top + seen.height / 2.0);
+    let to = from + by(&h, 0.1, 0.0);
+    drag(&mut h, from, to);
+    let f = frame(&h, 0);
+    assert!(on_grid(f.left + f.width) && (f.left - seen.left).abs() < 1e-3, "{f:?}");
+    assert!((f.left + f.width - seen.left - seen.width - 0.1).abs() < 0.021, "{f:?}");
+}
+
+#[test]
+fn a_hidden_linked_layer_follows_without_stopping_the_drag_at_the_page_edge() {
+    for hidden in [false, true] {
+        let mut h = setup("hidden-follower");
+        edit_graph(&mut h, move |g| {
+            g.add_layer(NewLayerKind::Inset, 0).unwrap();
+            g.layers[1].frame = Frame { left: 1.1, top: 0.4, width: 0.3, height: 0.25 };
+            g.layers[1].display.hidden = hidden;
+        });
+        let inset = graph(&h).layers[1].frame;
+        // (the group is drawn smaller to keep the labels of the inset on the page)
+        let seen = drawn(&h);
+        let at = page_at(&h, seen.left + BLANK.0 * seen.width, seen.top + BLANK.1 * seen.height);
+        click_with(&mut h, at, egui::Modifiers::ALT);
+        let to = at + by(&h, 0.2, 0.0);
+        drag(&mut h, at, to);
+        let gone = frame(&h, 0).left - seen.left;
+        if hidden {
+            assert!((gone - 0.2).abs() < 1e-3, "{gone}");
+        } else {
+            assert!(gone > 0.0 && gone < 0.15, "{gone}");
+        }
+        assert_eq!(graph(&h).layers[1].frame, inset, "it keeps its place in the parent");
+    }
 }
 
 #[test]

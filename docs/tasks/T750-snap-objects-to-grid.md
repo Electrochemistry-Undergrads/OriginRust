@@ -1,4 +1,4 @@
-# T743: Format > Snap Objects to Grid (B2 slice)
+# T750: Format > Snap Objects to Grid (B2 slice)
 
 **Status:** done 2026-12-22, from Origin's help, **not measured**. With the switch on, a graph object
 moved with the mouse puts its top-left corner on the nearest point of the page's object grid, and a

@@ -1,4 +1,4 @@
-//! Format > Snap Objects to Grid (T743, graphing 22.16).
+//! Format > Snap Objects to Grid (T750, graphing 22.16).
 //!
 //! Origin's help: while the switch is on, a graph object that is moved or resized snaps to the grid
 //! lines, and the point that snaps is the object's top-left corner unless its Position tab says

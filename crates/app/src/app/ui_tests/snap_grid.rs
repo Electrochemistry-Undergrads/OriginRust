@@ -1,4 +1,4 @@
-//! Format > Snap Objects to Grid (T743, graphing 22.16).
+//! Format > Snap Objects to Grid (T750, graphing 22.16).
 
 use super::*;
 use sheaf_core::graph::{PageGrid, TextLabel, TrendKind, Trendline};

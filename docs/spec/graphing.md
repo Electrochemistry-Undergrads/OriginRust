@@ -7426,7 +7426,7 @@ and crosshair. This is the default Data Reader report. Configurable
 report layouts and the separate Annotation and Data Cursor tools are
 outside this slice.
 
-### 22.16 Format > Snap Objects to Grid (T743, 2026-12-22, documentation contract, not measured)
+### 22.16 Format > Snap Objects to Grid (T750, 2026-12-22, documentation contract, not measured)
 
 Origin's help says the option, available in Format while a graph is active, snaps graph objects to the
 grid lines when they are moved or resized. The point that snaps is the object's top-left corner by

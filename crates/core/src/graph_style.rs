@@ -473,7 +473,7 @@ pub struct PageStyle {
     /// The page's object or layer alignment grid in the graph window.
     #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
     pub grid: PageGrid,
-    /// Format > Snap Objects to Grid (T743): objects moved or resized with the mouse go to the object grid.
+    /// Format > Snap Objects to Grid (T750): objects moved or resized with the mouse go to the object grid.
     #[serde(default, skip_serializing_if = "is_false")]
     pub snap_objects: bool,
     /// Include the project's Master page annotations in this page's output.

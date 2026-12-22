@@ -1,7 +1,7 @@
 # T522: Confidence intervals of Cp, Cpk and Cpm
 
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 36). T425's "Left" (Origin 2027 Quality apps):
-Statistics > Process Capability... and `sheaf analyze capability --confidence P` give the intervals of the within
+Statistics > Process Capability... and `argos analyze capability --confidence P` give the intervals of the within
 indices Cp (chi-square) and Cpk (Bissell) with the degrees of freedom of the within sigma (subgroup ranges: Patnaik's
 `k d2^2 / (2 d3^2)`; moving ranges: from the correlation of neighbouring ranges), and of Cpm with a target (Boyles).
 Not measured in Origin.

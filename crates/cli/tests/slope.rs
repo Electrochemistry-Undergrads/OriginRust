@@ -1,18 +1,18 @@
-//! Checks of `sheaf plot --slope ROW_A,ROW_B`: slope annotations between two data points.
+//! Checks of `argos plot --slope ROW_A,ROW_B`: slope annotations between two data points.
 
-use sheaf_core::Project;
+use argos_core::Project;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-slope-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-slope-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -21,7 +21,7 @@ fn slope_adds_annotations_to_the_figure_and_the_project() {
     let dir = scratch("ok");
     let data = dir.join("d.csv");
     std::fs::write(&data, "X,A\n0,0\n1,2\n2,4\n3,6\n").unwrap();
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let args = [
         "plot",
         data.to_str().unwrap(),
@@ -34,9 +34,9 @@ fn slope_adds_annotations_to_the_figure_and_the_project() {
         "--slope",
         "2,3",
     ];
-    let (ok, err) = sheaf(&args);
+    let (ok, err) = argos(&args);
     assert!(ok, "{err}");
-    let p: Project = sheaf_io::project_file::load(&saved).unwrap();
+    let p: Project = argos_io::project_file::load(&saved).unwrap();
     let slopes = &p.graphs().next().unwrap().layers[0].slopes;
     assert_eq!(slopes.len(), 2);
     assert_eq!((slopes[0].row_a, slopes[0].row_b), (0, 3), "rows are 1-based on the command line");
@@ -53,7 +53,7 @@ fn slope_rejects_a_bad_value_and_writes_nothing() {
     std::fs::write(&data, "X,A\n0,0\n1,1\n2,2\n").unwrap();
     let svg = dir.join("o.svg");
     for bad in ["1", "0,2", "a,b", "2,2", "1,2,3", "1,9"] {
-        let (ok, err) = sheaf(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", bad]);
+        let (ok, err) = argos(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", bad]);
         assert!(!ok && err.contains("--slope"), "{bad}: {err}");
         assert!(!svg.exists());
     }
@@ -65,7 +65,7 @@ fn slope_on_a_plot_without_one_point_per_row_is_an_error() {
     let data = dir.join("d.csv");
     std::fs::write(&data, "X,A\n0,0\n1,2\n2,4\n3,6\n").unwrap();
     let svg = dir.join("o.svg");
-    let (ok, err) = sheaf(&[
+    let (ok, err) = argos(&[
         "plot",
         data.to_str().unwrap(),
         "--template",
@@ -85,10 +85,10 @@ fn slope_on_a_row_that_is_not_a_number_is_an_error() {
     let data = dir.join("d.csv");
     std::fs::write(&data, "X,A\n0,0\n1,\n2,4\n3,6\n").unwrap();
     let svg = dir.join("o.svg");
-    let (ok, err) = sheaf(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", "1,2"]);
+    let (ok, err) = argos(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", "1,2"]);
     assert!(!ok && err.contains("--slope") && err.contains("Row 2"), "{err}");
     assert!(!svg.exists());
-    let (ok, err) = sheaf(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", "1,3"]);
+    let (ok, err) = argos(&["plot", data.to_str().unwrap(), "-o", svg.to_str().unwrap(), "--slope", "1,3"]);
     assert!(ok, "{err}");
 }
 
@@ -97,8 +97,8 @@ fn slope_is_tied_to_the_x_column_of_the_plot() {
     let dir = scratch("x");
     let data = dir.join("d.csv");
     std::fs::write(&data, "X,A\n0,0\n1,2\n2,4\n").unwrap();
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, err) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, err) = argos(&[
         "plot",
         data.to_str().unwrap(),
         "-o",
@@ -109,7 +109,7 @@ fn slope_is_tied_to_the_x_column_of_the_plot() {
         "1,3",
     ]);
     assert!(ok, "{err}");
-    let p: Project = sheaf_io::project_file::load(&saved).unwrap();
+    let p: Project = argos_io::project_file::load(&saved).unwrap();
     let l = &p.graphs().next().unwrap().layers[0];
     assert!(l.plots[0].x.is_some());
     assert_eq!(l.slopes[0].x, l.plots[0].x);

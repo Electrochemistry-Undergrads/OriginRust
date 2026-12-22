@@ -1,8 +1,8 @@
 //! Which columns a column formula reads, and the text that goes into the file for it (spec
 //! section 13.10).
 
-use sheaf_core::worksheet::Worksheet;
-use sheaf_expr::{ColumnRef, Expr};
+use argos_core::worksheet::Worksheet;
+use argos_expr::{ColumnRef, Expr};
 
 /// The positions of the columns of `sheet` that `formula` reads, in order of first use. `None`
 /// when the formula does not parse or reads a column the sheet does not have.
@@ -20,7 +20,7 @@ pub(super) fn inputs_of(sheet: &Worksheet, formula: &str) -> Option<Vec<usize>> 
 
 /// The column a reference means: a short name ignoring case, then a long name; a long name as
 /// written; a 1-based position. A bare `col(j)` is read like any name, as in the sheet host of
-/// `sheaf-core`; when no column is called j it means the position of the formula column, which
+/// `argos-core`; when no column is called j it means the position of the formula column, which
 /// is not known here, so it finds nothing.
 fn find(sheet: &Worksheet, r: &ColumnRef) -> Option<usize> {
     let cols = &sheet.columns;
@@ -54,7 +54,7 @@ pub(super) fn stored_text(formula: &str, rows: Option<&std::ops::Range<usize>>) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     fn sheet_of(count: usize) -> Project {
         let mut p = Project::new();

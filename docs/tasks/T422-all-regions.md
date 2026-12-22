@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-24 (Claude Windows "claude:1", graphing 17.12), not measured (Origin 2024b feature). With two
 or more drawn rectangles or ellipses in a layer, their menu has Extract Data in All Regions, Mask Data in All Regions
-and Unmask Data in All Regions: the points inside any of them, each once. `sheaf_plot::region::points_in_shapes`,
+and Unmask Data in All Regions: the points inside any of them, each once. `argos_plot::region::points_in_shapes`,
 `region_shapes`.
 **Size:** S. **Source:** HANDOFF C, the rest of T355 and T413.
 

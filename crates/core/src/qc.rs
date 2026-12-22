@@ -19,7 +19,7 @@ use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::straight_line::StraightLine;
 use crate::template::Template;
-use sheaf_calc::qc::XbarR;
+use argos_calc::qc::XbarR;
 
 /// Origin's default subgroup size.
 pub const DEFAULT_GROUP: usize = 3;
@@ -43,7 +43,7 @@ impl Project {
     /// Mean, R and Sigma, and the two-layer graph. Returns the workbook and the graph.
     pub fn plot_qc_xbar_r(&mut self, y: ColumnId, n: usize) -> Result<(WindowId, WindowId), ProjectError> {
         let values = self.numeric(y).ok_or(ProjectError::NoSuchColumn(y))?.to_vec();
-        let q = sheaf_calc::qc::xbar_r(&values, n, NUM_SIGMA).ok_or(ProjectError::QcSubgroup(n))?;
+        let q = argos_calc::qc::xbar_r(&values, n, NUM_SIGMA).ok_or(ProjectError::QcSubgroup(n))?;
         let book = self.add_workbook("");
         let name = self.unique_name("QC");
         if let Some(b) = self.workbook_mut(book) {

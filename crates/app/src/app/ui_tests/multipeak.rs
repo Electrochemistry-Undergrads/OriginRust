@@ -4,7 +4,7 @@ use super::*;
 
 /// A CSV of two Gauss peaks (centres 3 and 7) on an offset of 1.
 fn peaks_file() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-multipeak-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-multipeak-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("peaks.csv");
@@ -52,10 +52,10 @@ fn multiple_peak_fit_picks_centres_with_the_data_reader_and_fits_them() {
     let g = project(&h).graph(graph).unwrap();
     let plots = &g.layers[0].plots;
     assert_eq!(plots.len(), 4);
-    assert!(plots[1..].iter().all(|p| p.kind == sheaf_core::graph::PlotKind::Line));
+    assert!(plots[1..].iter().all(|p| p.kind == argos_core::graph::PlotKind::Line));
     let name = |i: usize| project(&h).column(plots[i].y).unwrap().long_name.clone();
     assert_eq!((name(1), name(2), name(3)), ("Peak 1 of y".into(), "Peak 2 of y".into(), "Peak fit of y".into()));
-    assert_eq!(plots[3].line.color, sheaf_core::color::Color::rgb(220, 30, 30));
+    assert_eq!(plots[3].line.color, argos_core::color::Color::rgb(220, 30, 30));
     assert_ne!(plots[1].line.color, plots[2].line.color);
     // The results sheet has one row per peak with the fitted centres.
     let b = project(&h).workbooks().next().unwrap();

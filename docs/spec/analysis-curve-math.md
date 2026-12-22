@@ -1,6 +1,6 @@
 # Curve mathematics: Average Multiple Curves, Intersect, Polygon Area
 
-Summary: how Sheaf's three Analysis > Mathematics curve tools behave. **Nothing here was measured in
+Summary: how Argos's three Analysis > Mathematics curve tools behave. **Nothing here was measured in
 Origin.** The build machine runs macOS and has no Origin; the rules come from the generally known
 mathematics (shoelace formula, segment intersection, linear interpolation) and from the paraphrased
 public description of the X-functions `avecurves`, `intersect` and `polyarea`. Every rule that depends on
@@ -11,7 +11,7 @@ help text. Task: `docs/tasks/T22-curve-mathematics.md`.
 Code: numerics in `crates/calc/src/curves.rs` (tests with hand-worked values), tools in
 `crates/core/src/analysis/curves.rs`, recalculation links in `crates/core/src/analysis_link.rs`, option
 controls in `crates/app/src/dialogs/math_curves.rs`, command line in `crates/cli/src/analyze.rs`
-(`sheaf analyze average | intersect | polygon-area`). Menu: Analysis > Mathematics (`ui-command-map.md`);
+(`argos analyze average | intersect | polygon-area`). Menu: Analysis > Mathematics (`ui-command-map.md`);
 X-function names in `xfunction-index.md`.
 
 Common rules: a point with a missing or non-finite X or Y is dropped before anything else. The tools work on
@@ -31,7 +31,7 @@ Choices (defaults in bold, Origin's names):
   value of every curve, sorted, over the whole range and without interpolation: at each X only the curves with a
   point there count, and X values closer than 1e-8 are one X, their mean), Common X Range (evenly spaced over the range every
   curve covers), **Full X Range** (evenly spaced from the smallest start to the largest end, each curve
-  continued along its end segments), and Sheaf's own: the X values of one chosen curve (counted from 1), or
+  continued along its end segments), and Argos's own: the X values of one chosen curve (counted from 1), or
   `--x any` on the command line (the full range without continuation; a curve counts only where it has data).
 - Number of points of the evenly spaced choices: **Auto** (five times the mean number of points per curve,
   at most 1000), or a number.
@@ -42,7 +42,7 @@ Choices (defaults in bold, Origin's names):
   and 19 at 6: the natural spline through the curve's own points, continued past its end by its end cubic; a
   not-a-knot spline gives 4.875 and a straight continuation 17.105). The common range gives the same values at its points,
   and y = x^3 with the same line matched to 1e-12 as well (`re-workspace/scratch/t729/cm3.out.txt`, script
-  `tools/origin-ref/curvemath-suite5.lines.txt`). Origin's B-Spline (`interp:=2`) has no Sheaf counterpart (Sheaf
+  `tools/origin-ref/curvemath-suite5.lines.txt`). Origin's B-Spline (`interp:=2`) has no Argos counterpart (Argos
   offers Akima): for the y = x^2 case it gave 4.875 at 0.5 (exact inside the curve) and 17 at 5.5 (the curve
   continued along a straight line). `extrap:=` was refused by Origin 2016's `avecurves` (the call returned false).
   After a run the result sheet is the active one, so a second call with `iy:=((1,2),(3,4))` reads that sheet's
@@ -91,7 +91,7 @@ Input: one or more curves; each is taken as a closed polygon, the last point joi
 equal to the first is not counted twice). One or two points, or points on a line, have the area 0, as Origin's
 `polyarea` gives (T729); a column with no point that has numbers refuses the whole run, with a message that names
 that column (no partial table). Origin's `polyarea` takes one curve: given several ranges it returned the area of
-the first; Sheaf's table with a row per curve is its own.
+the first; Argos's table with a row per curve is its own.
 
 Output: a table with one row per input column: `Area` (absolute value), `Signed area` (positive when the curve
 runs counterclockwise with Y up), `Centroid X`, `Centroid Y`, `Perimeter` (length of the closed boundary),
@@ -127,8 +127,8 @@ Average Multiple Curves (`avecurves`):
   of B, D"), and when ticked "Standard Deviation", "Standard Error", "Count", "Minimum", "Maximum"; all five
   are off by default.
 
-Sheaf copies these (`CommonX::Auto`, `XRange::Full`, `AverageSpec` with Origin's names and defaults);
-Sheaf's row-by-row average of a shared X is offered as Same as Source X, and Sheaf keeps its extra choices
+Argos copies these (`CommonX::Auto`, `XRange::Full`, `AverageSpec` with Origin's names and defaults);
+Argos's row-by-row average of a shared X is offered as Same as Source X, and Argos keeps its extra choices
 (the X values of one curve; any curve's range without continuation, `--x any`).
 
 Intersect (`intersect`, Method Linear, Sampling Points 1000):
@@ -137,27 +137,27 @@ Intersect (`intersect`, Method Linear, Sampling Points 1000):
   2.25, in increasing X, the same with the curves swapped).
 - A touch that does not fall on one of the 1000 sample points is not reported: a zigzag 0, 2, 0, 2, 0 on X
   0..4 against y = 2 gave nothing, against y = 0 gave only its two ends (0, 0) and (4, 0) and not the valley
-  at X = 2. Sheaf reports no touching point unless asked, so it gives nothing in the first case and nothing
+  at X = 2. Argos reports no touching point unless asked, so it gives nothing in the first case and nothing
   in the second (Origin's two end points are not copied).
 - Output columns "Intersection X1" (X) and "Intersection Y1" (Y) at the end of the input sheet, without
   comments; a second run adds "Intersection X2" and "Intersection Y2" (measured again on 2026-11-21, T322,
-  `re-workspace/scratch/t322`). Sheaf writes them there since T322 for the default output (Next to Input);
+  `re-workspace/scratch/t322`). Argos writes them there since T322 for the default output (Next to Input);
   "New sheet" in the window's Output and the touching-points option (which adds a text Type column) still
   write a new sheet.
 - `polyarea` writes nothing to the sheet: its result is a number (`polyarea.area` read 12 for the 4 x 3
   rectangle). Measured T729 (`area:=` output): one point 0, two points 0, three points on a line 0, the rectangle
-  with one Y missing 6 (the point is left out), the ranges `((1,2),(5,6))` 12 (the first range only). Sheaf's table of area, centroid and perimeter on a result sheet is its own addition.
+  with one Y missing 6 (the point is left out), the ranges `((1,2),(5,6))` 12 (the first range only). Argos's table of area, centroid and perimeter on a result sheet is its own addition.
 
 Polygon Area (`polyarea`, Area Type Mathematical Area or Absolute Area (default)):
 
 - Mathematical area is the signed shoelace area: +12 for (0,0) (4,0) (4,3) (0,3), -12 for the same
   rectangle clockwise; a last point equal to the first changes nothing. Absolute area is the size of the
-  signed area, so a bow-tie (0,0) (2,2) (2,0) (0,2) gives 0 for both. Sheaf's Area is the absolute and its
+  signed area, so a bow-tie (0,0) (2,2) (2,0) (0,2) gives 0 for both. Argos's Area is the absolute and its
   Signed Area the mathematical value, as measured.
 
 ## Unmeasured
 
-Each item is what Origin has to be asked; Sheaf's current choice is stated above.
+Each item is what Origin has to be asked; Argos's current choice is stated above.
 
 1-6. Average: measured, see section 4 (Same as Source X with X values that are not shared, and the spline next to
    a curve's end: T729). Still open: Origin's B-Spline numbers, Origin's Custom X choice and Follow Curve Trace (an X that turns
@@ -167,7 +167,7 @@ Each item is what Origin has to be asked; Sheaf's current choice is stated above
    for a curve whose X falls; it leaves out a touch such as a peak on the other curve, but lists an end of a curve
    that lies on the other; a crossing at a vertex of both curves comes once; a coincident stretch comes out as a
    point at every one of its sample points, 4/999 apart over 0..4, which shows that Origin intersects the curves on
-   an interpolation grid. Sheaf now lists by X when the first curve's X runs one way and lists the ends that lie on
+   an interpolation grid. Argos now lists by X when the first curve's X runs one way and lists the ends that lie on
    the other curve; it keeps the stretch's two ends, and its own order along the first curve for curves that turn
    back, such as cyclic voltammograms.)
 8-9. Intersect output names and Polygon Area sign and self-crossing rule: measured, section 4. Still open:

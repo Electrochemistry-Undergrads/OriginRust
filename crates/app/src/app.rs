@@ -6,6 +6,7 @@ use crate::actions::{
     Action, CellOp, CopyKind, DataEdit, DataTool, GraphOp, GraphTool, ImportPick, LabelRow, SheetOp, ViewOp,
 };
 use crate::autosave::{Autosave, Due};
+use crate::buttons::PushButton as _;
 use crate::dialogs::add_layer::LayerChoice;
 use crate::dialogs::analysis::{AnalysisDialog, AnalysisKind, AnalysisOutcome, FilterDialog, FilterOutcome};
 use crate::dialogs::autosave::{AutosaveDialog, AutosaveOutcome};
@@ -24,7 +25,7 @@ pub(crate) struct ColumnAcross {
     pub long_name: String,
     pub units: String,
     pub formula: String,
-    pub recalc: sheaf_core::column::RecalcMode,
+    pub recalc: argos_core::column::RecalcMode,
     /// Every workbook of the project instead of this one.
     pub project: bool,
     /// Every workbook of this book's project folder and its subfolders (T412); wins over `project`.
@@ -43,7 +44,7 @@ impl ColumnAcross {
             long_name: String::new(),
             units: String::new(),
             formula: String::new(),
-            recalc: sheaf_core::column::RecalcMode::None,
+            recalc: argos_core::column::RecalcMode::None,
             project: false,
             folder: false,
             after: String::new(),
@@ -118,27 +119,27 @@ use crate::recent::{self, Recent, RecentKind};
 use crate::theme;
 use crate::toolbar::{self, Bar, Toolbars};
 use crate::workspace::{WindowInfo, Workspace};
+use argos_core::clipboard::CopyOptions;
 use eframe::egui::{self, RichText};
-use sheaf_core::clipboard::CopyOptions;
 
 /// Copy Page's size factor: the picture is this fraction of the page size. Origin's option is
 /// 40 % up to 2021a and 100 % from 2021b, so 40 % is the 2016 default (graphing.md 9.6).
 const COPY_PAGE_SIZE_FACTOR: f64 = 0.4;
-use sheaf_core::graph::{LabelForm, PageGrid, TickLabelSource};
-use sheaf_core::project::{Folder, Window};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
-use sheaf_io::batch::{ImportMode, PlaceOptions, Target, place_workbook_with};
-use sheaf_io::project_file;
-use sheaf_io::recent::{ExportEntry, ExportKind};
-use sheaf_io::recovery::{self, AutosaveSettings, Session};
-use sheaf_io::window_file::{self, WindowFileKind};
+use argos_core::graph::{LabelForm, PageGrid, TickLabelSource};
+use argos_core::project::{Folder, Window};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
+use argos_io::batch::{ImportMode, PlaceOptions, Target, place_workbook_with};
+use argos_io::project_file;
+use argos_io::recent::{ExportEntry, ExportKind};
+use argos_io::recovery::{self, AutosaveSettings, Session};
+use argos_io::window_file::{self, WindowFileKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod no_data;
 
-pub const APP_NAME: &str = "Sheaf";
+pub const APP_NAME: &str = "Argos";
 
 /// What to do at start-up, from the command line.
 #[derive(Default, Debug)]
@@ -224,7 +225,7 @@ struct SheetNameDialog {
     comments: String,
 }
 
-pub struct SheafApp {
+pub struct ArgosApp {
     doc: Document,
     path: Option<PathBuf>,
     /// Find in Project Files' Open (T449): the file and the search, to go to its first hit once it has opened.
@@ -287,6 +288,8 @@ pub struct SheafApp {
     set_values: Option<SetValuesDialog>,
     /// Each workbook's selection while Set Column Values is open (T423): a new selection is a picked reference.
     formula_pick: Option<std::collections::HashMap<WindowId, (crate::grid::Sel, Vec<ColumnId>, usize)>>,
+    /// The book, format sheet, active sheet and selection while a range is edited in the Conditional Format Manager.
+    cond_range_pick: Option<(WindowId, usize, usize, crate::grid::Sel, Vec<ColumnId>)>,
     analysis: Option<AnalysisDialog>,
     fit: Option<FitDialog>,
     fit_more: Option<FitMoreDialog>,
@@ -307,7 +310,7 @@ pub struct SheafApp {
     /// File > Find in Project Files... (T361).
     pub(crate) find_files: Option<crate::dialogs::find_files::FindFilesDialog>,
     /// The last analysis run from its window, with its menu label, for Repeat Last Analysis (T360).
-    last_analysis: Option<(sheaf_core::analysis::Tool, &'static str)>,
+    last_analysis: Option<(argos_core::analysis::Tool, &'static str)>,
     /// Column > Add Column to All Sheets... (T359).
     pub(crate) column_across: Option<ColumnAcross>,
     /// The Integrate gadget's Preferences window (T357).
@@ -366,7 +369,7 @@ pub struct SheafApp {
     pub(crate) browser_graph: Option<crate::dialogs::browser_graph::BrowserGraphDialog>,
     pub(crate) flash_fill: Option<crate::dialogs::flash_fill::FlashFillDialog>,
     /// Flash Fill as you type (T602): the column and the fill offered after a second typed text example.
-    pub(crate) flash_hint: Option<(ColumnId, sheaf_core::flash_fill::FlashFill)>,
+    pub(crate) flash_hint: Option<(ColumnId, argos_core::flash_fill::FlashFill)>,
     pub(crate) project_browser: Option<crate::dialogs::project_browser::ProjectBrowserDialog>,
     pub(crate) op_params: Option<crate::dialogs::op_params::OpParamsDialog>,
     pub(crate) data_set: Option<crate::dialogs::data_set::DataSetDialog>,
@@ -393,7 +396,7 @@ pub struct SheafApp {
     /// The explorer folder's Properties....
     folder_props: Option<crate::dialogs::folder_props::FolderPropsDialog>,
     /// Save Format as Theme (with the copied axis format) and the Theme Organizer (T102).
-    save_theme: Option<(crate::dialogs::graph_themes::SaveThemeDialog, sheaf_core::format_clip::FormatClip)>,
+    save_theme: Option<(crate::dialogs::graph_themes::SaveThemeDialog, argos_core::format_clip::FormatClip)>,
     theme_organizer: Option<crate::dialogs::graph_themes::ThemeOrganizer>,
     /// Plot > System Templates....
     system_templates: Option<crate::dialogs::system_templates::SystemTemplatesDialog>,
@@ -401,7 +404,7 @@ pub struct SheafApp {
     fit_organizer: Option<crate::dialogs::fit_organizer::FitOrganizer>,
     /// Tools > Import Filters Manager.
     filter_manager: Option<FilterManager>,
-    drop_import_settings: sheaf_io::import_filters::DropSettings,
+    drop_import_settings: argos_io::import_filters::DropSettings,
     /// The Project Explorer's active folder when last checked, so that a change brings a window of the
     /// new folder forward (View Windows, T100).
     last_folder: Vec<usize>,
@@ -423,7 +426,7 @@ pub struct SheafApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
-    /// The block last copied in Sheaf (columns and rows), for Paste Link (T211).
+    /// The block last copied in Argos (columns and rows), for Paste Link (T211).
     copied_cells: Option<(Vec<ColumnId>, std::ops::Range<usize>)>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
@@ -473,7 +476,7 @@ pub struct SheafApp {
     recovery_offer: Option<RecoveryOffer>,
     /// The file the recovered project belonged to: suggested by Save, since the project has no name.
     recovered_from: Option<PathBuf>,
-    /// The endpoint of `sheaf-mcp --attach`, when Tools > AI Assistants (MCP) is ticked.
+    /// The endpoint of `argos-mcp --attach`, when Tools > AI Assistants (MCP) is ticked.
     live: Live,
     /// The recent projects and imports (File > Recent Projects, File > Import > Recent Imports).
     recent: Recent,
@@ -481,16 +484,16 @@ pub struct SheafApp {
     switcher: Option<crate::switcher::Switcher>,
 }
 
-type ShapeLayerSnapshot = (WindowId, usize, Option<Vec<sheaf_core::shape::Shape>>);
+type ShapeLayerSnapshot = (WindowId, usize, Option<Vec<argos_core::shape::Shape>>);
 
-impl SheafApp {
+impl ArgosApp {
     pub fn new(cc: &eframe::CreationContext<'_>, startup: Startup) -> Self {
         crate::format_clip_ui::initialize(startup.format_clipboard_path.clone());
         crate::custom_colors::initialize(startup.custom_colors_path.clone());
         theme::apply(&cc.egui_ctx);
         let startup_dirs = startup.mcp_dirs.clone().unwrap_or_default();
         let recent_path = startup.recent_path.clone();
-        let mut app = SheafApp {
+        let mut app = ArgosApp {
             doc: Document::default(),
             path: None,
             jump_after_open: None,
@@ -539,6 +542,7 @@ impl SheafApp {
             multi_y: None,
             set_values: None,
             formula_pick: None,
+            cond_range_pick: None,
             analysis: None,
             fit: None,
             fit_more: None,
@@ -619,15 +623,15 @@ impl SheafApp {
             drop_import_settings: startup
                 .import_filters_path
                 .as_deref()
-                .map(sheaf_io::import_filters::DropSettings::load)
+                .map(argos_io::import_filters::DropSettings::load)
                 .unwrap_or_default(),
             last_folder: Vec::new(),
             show_x: None,
-            user_templates: startup.templates_dir.as_deref().map(sheaf_io::user_templates::names).unwrap_or_default(),
+            user_templates: startup.templates_dir.as_deref().map(argos_io::user_templates::names).unwrap_or_default(),
             user_book_templates: startup
                 .templates_dir
                 .as_deref()
-                .map(|d| sheaf_io::user_templates::names_of(d, sheaf_io::user_templates::TemplateKind::Workbook))
+                .map(|d| argos_io::user_templates::names_of(d, argos_io::user_templates::TemplateKind::Workbook))
                 .unwrap_or_default(),
             power: None,
             acceptance: None,
@@ -853,7 +857,7 @@ impl SheafApp {
         // It is routed before the project check, which refuses a window file.
         let (windows, paths): (Vec<PathBuf>, Vec<PathBuf>) =
             paths.into_iter().partition(|p| window_file::is_window_file(p));
-        if let Some(project) = paths.iter().find(|p| sheaf_io::is_project_file(p)) {
+        if let Some(project) = paths.iter().find(|p| argos_io::is_project_file(p)) {
             if self.doc.dirty {
                 self.pending_path = Some(project.clone());
                 self.pending_windows = windows;
@@ -895,11 +899,11 @@ impl SheafApp {
     /// Imports `files` with the default settings into new workbooks, graphing them when `plot`.
     /// Imports PDFs reading only the pages listed in `pages` (T601; empty: every page).
     fn import_pdf_pages(&mut self, files: Vec<PathBuf>, pages: String) {
-        let options = sheaf_io::pdf_tables::PdfOptions { pages };
+        let options = argos_io::pdf_tables::PdfOptions { pages };
         let mut items = Vec::new();
         let mut errors = Vec::new();
         for p in &files {
-            match sheaf_io::import_pdf(p, &options) {
+            match argos_io::import_pdf(p, &options) {
                 Ok(i) => items.push(i),
                 Err(e) => errors.push(e.to_string()),
             }
@@ -915,11 +919,11 @@ impl SheafApp {
     }
 
     fn import_now(&mut self, files: Vec<PathBuf>, plot: bool) {
-        let (chi, ascii) = (sheaf_io::chi::ChiOptions::default(), sheaf_io::ascii::AsciiOptions::default());
+        let (chi, ascii) = (argos_io::chi::ChiOptions::default(), argos_io::ascii::AsciiOptions::default());
         let mut items = Vec::new();
         let mut errors = Vec::new();
         for p in &files {
-            match sheaf_io::import_file(p, sheaf_io::ImportKind::Auto, &chi, &ascii) {
+            match argos_io::import_file(p, argos_io::ImportKind::Auto, &chi, &ascii) {
                 Ok(i) => items.push(i),
                 Err(e) => errors.push(e.to_string()),
             }
@@ -934,15 +938,15 @@ impl SheafApp {
         });
     }
 
-    /// Opens a `.sheaf` project or imports an Origin `.opj` project, replacing the current one.
+    /// Opens a `.argos` project or imports an Origin `.opj` project, replacing the current one.
     /// File > Append: the windows of the project in `path` join this project in a folder named
-    /// after the file, in one undo step. A window file goes to [`SheafApp::append_window_file`].
+    /// after the file, in one undo step. A window file goes to [`ArgosApp::append_window_file`].
     fn append_project_file(&mut self, path: &Path) {
         if window_file::is_window_file(path) {
             self.append_window_file(path);
             return;
         }
-        match sheaf_io::open_project(path) {
+        match argos_io::open_project(path) {
             Ok(opened) => {
                 let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Appended").to_string();
                 let mut added = (Vec::new(), 0);
@@ -972,7 +976,7 @@ impl SheafApp {
         }
     }
 
-    /// Opening a window file (`.sheafbook`, `.sheafgraph`; `docs/spec/window-files.md`): its windows join
+    /// Opening a window file (`.argosbook`, `.argosgraph`; `docs/spec/window-files.md`): its windows join
     /// the project in the root folder in one undo step, renamed where a name is taken, and the saved
     /// window comes to the front. Never replaces the project. The file goes to the top of Recent
     /// Books or Recent Graphs.
@@ -1024,8 +1028,8 @@ impl SheafApp {
             return;
         };
         let (title, filter) = match kind {
-            WindowFileKind::Book => ("Save workbook as", "Sheaf workbook (*.sheafbook)"),
-            WindowFileKind::Graph => ("Save graph as", "Sheaf graph (*.sheafgraph)"),
+            WindowFileKind::Book => ("Save workbook as", "Argos workbook (*.argosbook)"),
+            WindowFileKind::Graph => ("Save graph as", "Argos graph (*.argosgraph)"),
         };
         let suggested = format!("{}.{}", window.name(), kind.extension());
         let mut chooser = crate::file_dialog::FileDialog::new()
@@ -1076,7 +1080,7 @@ impl SheafApp {
     /// Replaces the project with the one in `path`. Returns `false` (and keeps the project) when the
     /// file cannot be opened.
     fn load_project(&mut self, path: PathBuf) -> bool {
-        match sheaf_io::open_project(&path) {
+        match argos_io::open_project(&path) {
             Ok(opened) => {
                 // Opened from Find in Project Files (T449): its search runs on this project next.
                 if let Some((p, spec)) = self.jump_after_open.take()
@@ -1090,7 +1094,7 @@ impl SheafApp {
                 self.recovered_from = None;
                 self.foreign_source = opened.foreign.then(|| path.clone());
                 if opened.foreign {
-                    // Not saved back to the Origin file by itself (Sheaf reads only part of what
+                    // Not saved back to the Origin file by itself (Argos reads only part of what
                     // Origin keeps there): the project has no file name yet.
                     self.say(format!(
                         "Imported {}; use Save Project As to keep changes as an Origin project",
@@ -1138,11 +1142,11 @@ impl SheafApp {
                     WindowFileKind::Graph.extension(),
                 ],
             )
-            .add_filter("Projects (Sheaf, Origin)", &[project_file::EXTENSION, "opj", "opju"])
-            .add_filter("Sheaf window files", &[WindowFileKind::Book.extension(), WindowFileKind::Graph.extension()])
-            .add_filter("Sheaf project", &[project_file::EXTENSION])
+            .add_filter("Projects (Argos, Origin)", &[project_file::EXTENSION, "opj", "opju"])
+            .add_filter("Argos window files", &[WindowFileKind::Book.extension(), WindowFileKind::Graph.extension()])
+            .add_filter("Argos project", &[project_file::EXTENSION])
             .add_filter("Origin project", &["opj"])
-            .add_filter("Origin Unicode project (workbooks only)", &["opju"]);
+            .add_filter("Origin Unicode project", &["opju"]);
         if let Some(dir) = self.folder() {
             chooser = chooser.set_directory(dir);
         }
@@ -1233,12 +1237,12 @@ impl SheafApp {
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| "Untitled.opj".to_string());
-                // The default format is .opj; a project that came from a .sheaf file offers
-                // .sheaf first because it keeps saving there.
-                let keeps_sheaf = named.and_then(|p| p.extension()).is_some_and(|e| e.eq_ignore_ascii_case("sheaf"));
+                // The default format is .opj; a project that came from a .argos file offers
+                // .argos first because it keeps saving there.
+                let keeps_argos = named.and_then(|p| p.extension()).is_some_and(|e| e.eq_ignore_ascii_case("argos"));
                 let origin = ("Origin project (*.opj)", "opj");
-                let sheaf = ("Sheaf project (*.sheaf)", project_file::EXTENSION);
-                let (first, second) = if keeps_sheaf { (sheaf, origin) } else { (origin, sheaf) };
+                let argos = ("Argos project (*.argos)", project_file::EXTENSION);
+                let (first, second) = if keeps_argos { (argos, origin) } else { (origin, argos) };
                 let mut chooser = crate::file_dialog::FileDialog::new()
                     .set_title("Save project")
                     .add_filter(first.0, &[first.1])
@@ -1256,9 +1260,9 @@ impl SheafApp {
         self.save_to(path)
     }
 
-    /// Writes the project to `path`. Only `.opj` and `.sheaf` names are written as they are; any
+    /// Writes the project to `path`. Only `.opj` and `.argos` names are written as they are; any
     /// other name gets `.opj` added, so a file of another program is never written over. The
-    /// rules (companion file, refusal) are in `sheaf_io::save`.
+    /// rules (companion file, refusal) are in `argos_io::save`.
     fn save_to(&mut self, mut path: PathBuf) -> bool {
         let known = path
             .extension()
@@ -1271,7 +1275,7 @@ impl SheafApp {
         }
         let mut backup = None;
         if self.foreign_source.as_ref().is_some_and(|src| same_file(src, &path)) {
-            match sheaf_io::save::backup_original(&path) {
+            match argos_io::save::backup_original(&path) {
                 Ok(b) => backup = b,
                 Err(e) => {
                     self.message = Some(("Could not keep a copy of the original".to_string(), e.to_string()));
@@ -1284,7 +1288,7 @@ impl SheafApp {
         if self.doc.project().window_places != places {
             self.doc.adjust_view(|p| p.window_places = places);
         }
-        match sheaf_io::save::save_project(self.doc.project(), &path) {
+        match argos_io::save::save_project(self.doc.project(), &path) {
             Ok(outcome) => {
                 // The project is safe on disk either way: in the .opj, or in the companion when
                 // the .opj was refused.
@@ -1457,12 +1461,12 @@ impl SheafApp {
     /// (`AddEMFInCopyPage=1`), so a vector editor pastes lines and text, not pixels.
     fn copy_page(&mut self, graph: WindowId, ctx: &egui::Context) {
         const DPI: f64 = 300.0;
-        let size = sheaf_plot::ExportSize { ratio: Some(COPY_PAGE_SIZE_FACTOR), ..sheaf_plot::ExportSize::default() };
-        let layout = sheaf_plot::ExportLayout { margin: sheaf_plot::Margin::Auto, border_px: None };
-        match sheaf_plot::export_raster(self.doc.project(), graph, DPI, size, layout) {
+        let size = argos_plot::ExportSize { ratio: Some(COPY_PAGE_SIZE_FACTOR), ..argos_plot::ExportSize::default() };
+        let layout = argos_plot::ExportLayout { margin: argos_plot::Margin::Auto, border_px: None };
+        match argos_plot::export_raster(self.doc.project(), graph, DPI, size, layout) {
             Ok(r) => {
                 let px = [r.width as usize, r.height as usize];
-                let metafile = sheaf_plot::export_bytes_with(self.doc.project(), graph, "emf", DPI, size, layout);
+                let metafile = argos_plot::export_bytes_with(self.doc.project(), graph, "emf", DPI, size, layout);
                 // Under test the real clipboard is left alone.
                 let both = match &metafile {
                     Ok(emf) if cfg!(windows) && !cfg!(test) => crate::winclip::put_bitmap_and_emf(
@@ -1543,7 +1547,7 @@ impl SheafApp {
             // A sheet's orientation follows the paper (Automatic means portrait, as in Print
             // Preview), never the printed area, which can be wider than tall.
             setup.orientation = setup.orientation_for(0.0, 1.0);
-            let area = sheaf_plot::sheet_pages(b.sheet(), &setup).map(|p| p.area).unwrap_or((0.0, 0.0));
+            let area = argos_plot::sheet_pages(b.sheet(), &setup).map(|p| p.area).unwrap_or((0.0, 0.0));
             (b.name.clone(), area, "sheet")
         } else {
             return;
@@ -1557,13 +1561,13 @@ impl SheafApp {
         #[cfg(windows)]
         {
             let pages = if is_graph {
-                sheaf_plot::render_emf(project, window).map(|e| vec![e])
+                argos_plot::render_emf(project, window).map(|e| vec![e])
             } else if what == "layout page" {
-                sheaf_plot::render_layout_emf(project, window, 300.0).map(|e| vec![e])
+                argos_plot::render_layout_emf(project, window, 300.0).map(|e| vec![e])
             } else {
                 project
                     .workbook(window)
-                    .map_or(Ok(Vec::new()), |b| sheaf_plot::render_sheet_emf_pages(b.sheet(), &setup))
+                    .map_or(Ok(Vec::new()), |b| argos_plot::render_sheet_emf_pages(b.sheet(), &setup))
             };
             match pages {
                 Ok(pages) => match crate::winprint::print_with_dialog(&pages, page, &setup, &title) {
@@ -1576,7 +1580,7 @@ impl SheafApp {
         }
         #[cfg(target_os = "macos")]
         if is_graph {
-            match sheaf_plot::render_print_pdf(project, window) {
+            match argos_plot::render_print_pdf(project, window) {
                 Ok(pdf) => match crate::macprint::print_with_dialog(&pdf, &setup, page, &title) {
                     Ok(crate::macprint::Outcome::Printed) => self.say(format!("Printed {title}")),
                     Ok(crate::macprint::Outcome::CancelledOrFailed) => {}
@@ -1589,11 +1593,11 @@ impl SheafApp {
         #[cfg(not(windows))]
         {
             let pdf = if is_graph {
-                sheaf_plot::render_pdf(project, window)
+                argos_plot::render_pdf(project, window)
             } else if what == "layout page" {
-                sheaf_plot::render_layout_image(project, window, "pdf", 300.0)
+                argos_plot::render_layout_image(project, window, "pdf", 300.0)
             } else {
-                project.workbook(window).map_or(Ok(Vec::new()), |b| sheaf_plot::render_sheet_pdf(b.sheet(), &setup))
+                project.workbook(window).map_or(Ok(Vec::new()), |b| argos_plot::render_sheet_pdf(b.sheet(), &setup))
             };
             match pdf {
                 Ok(pdf) => match crate::winprint::print_pdf(&pdf, &setup, page, &title) {
@@ -1619,7 +1623,7 @@ impl SheafApp {
                 self.warn("2D Integrate needs a contour or heat map plot".to_string());
                 return;
             };
-            let Some(geom) = sheaf_plot::layout_geometry(project, graph).ok().and_then(|v| v.into_iter().nth(layer))
+            let Some(geom) = argos_plot::layout_geometry(project, graph).ok().and_then(|v| v.into_iter().nth(layer))
             else {
                 return;
             };
@@ -1650,7 +1654,7 @@ impl SheafApp {
                 .is_some_and(|p| p.visible && project.column(p.y).is_some_and(|c| c.numeric().is_some()))
         };
         let selected = match state.selected {
-            Some((l, sheaf_plot::scene::ObjectKind::Plot(p))) if l == layer => Some(p).filter(numeric),
+            Some((l, argos_plot::scene::ObjectKind::Plot(p))) if l == layer => Some(p).filter(numeric),
             _ => None,
         };
         let count = g.layers.get(layer).map_or(0, |l| l.plots.len());
@@ -1658,11 +1662,11 @@ impl SheafApp {
             self.warn("Nothing to measure: the active layer has no plot of numbers".to_string());
             return;
         };
-        let Some(geom) = sheaf_plot::layout_geometry(project, graph).ok().and_then(|v| v.into_iter().nth(layer)) else {
+        let Some(geom) = argos_plot::layout_geometry(project, graph).ok().and_then(|v| v.into_iter().nth(layer)) else {
             return;
         };
         let placement =
-            sheaf_plot::stack_places(project, graph, layer).ok().and_then(|p| p.get(plot).copied()).unwrap_or_default();
+            argos_plot::stack_places(project, graph, layer).ok().and_then(|p| p.get(plot).copied()).unwrap_or_default();
         // A Vertical Cursor (T144, measured 2026-12-11) opens in the middle of the X axis, on the nearest X of the data.
         // Quick Peaks (T140, measured) opens from 20 % to 70 % of the X axis.
         let (u0, u1) = match kind {
@@ -1888,14 +1892,14 @@ impl SheafApp {
                     .and_then(|l| l.plots.get(g.plot))
                     .map(|p| p.y);
                 let Some(column) = column else { return };
-                let request = sheaf_core::analysis::Request {
+                let request = argos_core::analysis::Request {
                     columns: vec![column],
-                    rows: sheaf_core::analysis::RowRange::XBetween(g.x0, g.x1),
-                    tool: sheaf_core::analysis::Tool::Integrate(sheaf_core::analysis::IntegrateSpec {
+                    rows: argos_core::analysis::RowRange::XBetween(g.x0, g.x1),
+                    tool: argos_core::analysis::Tool::Integrate(argos_core::analysis::IntegrateSpec {
                         area_type: if g.absolute {
-                            sheaf_core::analysis::AreaType::Absolute
+                            argos_core::analysis::AreaType::Absolute
                         } else {
-                            sheaf_core::analysis::AreaType::Mathematical
+                            argos_core::analysis::AreaType::Mathematical
                         },
                         end_point_baseline: g.end_point_baseline,
                         cumulative: false,
@@ -1911,7 +1915,7 @@ impl SheafApp {
 
     /// Graph > New Layer(Axes): add one layer in a single undo step.
     fn add_layer(&mut self, graph: WindowId, active: usize, choice: LayerChoice, activate: bool, auto_offset: bool) {
-        let Some(added) = self.doc.apply(sheaf_core::layers::ADD_LAYER_UNDO, |p| {
+        let Some(added) = self.doc.apply(argos_core::layers::ADD_LAYER_UNDO, |p| {
             let g = p.graph_mut(graph)?;
             match choice {
                 LayerChoice::Preset(kind) if auto_offset => g.add_layer_with_auto_offset(kind, active),
@@ -1933,19 +1937,19 @@ impl SheafApp {
         if layer >= g.layers.len() || g.layers.len() < 2 {
             return;
         }
-        let resolved = sheaf_plot::layout_geometry(self.doc.project(), graph).ok();
-        self.doc.apply(sheaf_core::layers::DELETE_LAYER_UNDO, |p| {
+        let resolved = argos_plot::layout_geometry(self.doc.project(), graph).ok();
+        self.doc.apply(argos_core::layers::DELETE_LAYER_UNDO, |p| {
             graph_view::apply_op(p, graph, GraphOp::DeleteLayer { layer }, resolved.as_deref())
         });
         let remaining = self.doc.project().graph(graph).map_or(1, |g| g.layers.len());
         let state = self.graphs.entry(graph).or_default();
         state.active_layer = if state.active_layer == layer {
-            sheaf_core::layers::active_after_delete(layer, remaining)
+            argos_core::layers::active_after_delete(layer, remaining)
         } else {
-            sheaf_core::layers::index_after_delete(state.active_layer, layer).unwrap_or(0)
+            argos_core::layers::index_after_delete(state.active_layer, layer).unwrap_or(0)
         };
         state.selected =
-            state.selected.and_then(|(l, kind)| sheaf_core::layers::index_after_delete(l, layer).map(|l| (l, kind)));
+            state.selected.and_then(|(l, kind)| argos_core::layers::index_after_delete(l, layer).map(|l| (l, kind)));
         state.reset_layer_interactions();
         // Windows that edit a layer by its index close rather than edit the wrong layer.
         if self.graph_props.as_ref().is_some_and(|d| d.graph == graph) {
@@ -2006,8 +2010,8 @@ impl SheafApp {
             GraphOp::DeleteSlope { .. } => "Delete slope annotation",
             GraphOp::DeleteStraightLine { .. } => "Delete straight line",
             GraphOp::AddScale { kind, .. } => match kind {
-                sheaf_core::layer_scale::LayerScaleKind::Color => "Add color scale",
-                sheaf_core::layer_scale::LayerScaleKind::Bubble => "Add bubble scale",
+                argos_core::layer_scale::LayerScaleKind::Color => "Add color scale",
+                argos_core::layer_scale::LayerScaleKind::Bubble => "Add bubble scale",
             },
             GraphOp::DeleteScale { .. } => "Delete scale",
             GraphOp::OrderShape { front: true, .. } => "Bring drawn object to front",
@@ -2024,8 +2028,8 @@ impl SheafApp {
                 crate::actions::MarkerOp::ResetRange => "Reset to full range",
                 crate::actions::MarkerOp::Show(_) | crate::actions::MarkerOp::Size(_) => "Analysis markers",
             },
-            GraphOp::AddLayer { .. } => sheaf_core::layers::ADD_LAYER_UNDO,
-            GraphOp::DeleteLayer { .. } => sheaf_core::layers::DELETE_LAYER_UNDO,
+            GraphOp::AddLayer { .. } => argos_core::layers::ADD_LAYER_UNDO,
+            GraphOp::DeleteLayer { .. } => argos_core::layers::DELETE_LAYER_UNDO,
             GraphOp::MovePlotToAxis { right: true, .. } => "Move plot to right Y axis",
             GraphOp::MovePlotToAxis { .. } => "Move plot to left Y axis",
             GraphOp::MovePlotToLayer { .. } => "Move plot to layer",
@@ -2044,7 +2048,7 @@ impl SheafApp {
             return;
         }
         // The present axis ranges, for the zoom (an automatic axis has no stored limits).
-        let resolved = sheaf_plot::layout_geometry(self.doc.project(), graph).ok();
+        let resolved = argos_plot::layout_geometry(self.doc.project(), graph).ok();
         let shapes = self.shape_dialog_shapes();
         let selected = self.snapshot_shape_interactions();
         self.doc.apply(label, |p| graph_view::apply_op(p, graph, op, resolved.as_deref()));
@@ -2057,16 +2061,16 @@ impl SheafApp {
             && before != after
             && shape < before.len()
             && let Some(state) = self.graphs.get_mut(&graph)
-            && state.selected == Some((layer, sheaf_plot::scene::ObjectKind::Shape(shape)))
+            && state.selected == Some((layer, argos_plot::scene::ObjectKind::Shape(shape)))
         {
             state.selected =
-                Some((layer, sheaf_plot::scene::ObjectKind::Shape(if front { after.len() - 1 } else { 0 })));
+                Some((layer, argos_plot::scene::ObjectKind::Shape(if front { after.len() - 1 } else { 0 })));
             preserved = Some((graph, layer));
         }
         // A label moved in its layer's list: a selected label of that layer keeps pointing at the same label.
         if let GraphOp::OrderLabel { layer, label, front } = op
             && let Some(state) = self.graphs.get_mut(&graph)
-            && let Some((l, sheaf_plot::scene::ObjectKind::Label(k))) = state.selected
+            && let Some((l, argos_plot::scene::ObjectKind::Label(k))) = state.selected
             && l == layer
         {
             let len = self.doc.project().graph(graph).and_then(|g| g.layers.get(layer)).map_or(0, |l| l.labels.len());
@@ -2077,7 +2081,7 @@ impl SheafApp {
                 (false, false) if k < label => k + 1,
                 _ => k,
             };
-            state.selected = Some((layer, sheaf_plot::scene::ObjectKind::Label(moved(k))));
+            state.selected = Some((layer, argos_plot::scene::ObjectKind::Label(moved(k))));
         }
         self.clear_changed_shape_selections(selected, preserved);
         self.close_shape_dialog_if_changed(shapes);
@@ -2114,13 +2118,13 @@ impl SheafApp {
     }
 
     /// The drawn objects of the layer the drawn-object window edits, if it is open.
-    fn shape_dialog_shapes(&self) -> Option<Vec<sheaf_core::shape::Shape>> {
+    fn shape_dialog_shapes(&self) -> Option<Vec<argos_core::shape::Shape>> {
         self.shape_dialog.as_ref().and_then(|d| d.layer_shapes(&self.doc)).map(<[_]>::to_vec)
     }
 
     /// Closes the drawn-object window when Delete, Undo or Redo changed the objects of its layer:
     /// its index may now name another object, and Apply would edit that one.
-    fn close_shape_dialog_if_changed(&mut self, before: Option<Vec<sheaf_core::shape::Shape>>) {
+    fn close_shape_dialog_if_changed(&mut self, before: Option<Vec<argos_core::shape::Shape>>) {
         if let Some(d) = &self.shape_dialog
             && d.layer_shapes(&self.doc) != before.as_deref()
         {
@@ -2211,7 +2215,7 @@ impl SheafApp {
         self.status = text;
     }
 
-    /// Like [`SheafApp::say`] for something that did not work or was left out.
+    /// Like [`ArgosApp::say`] for something that did not work or was left out.
     fn warn(&mut self, text: impl Into<String>) {
         let text = text.into();
         self.logs.warn(text.clone());
@@ -2220,15 +2224,15 @@ impl SheafApp {
 
     // ----- the AI link ---------------------------------------------------
 
-    /// Turns the endpoint of `sheaf-mcp --attach` on or off (Tools > AI Assistants (MCP)). A start
-    /// that fails (another Sheaf has it, no folder can be used) is a warning, and the link stays off.
+    /// Turns the endpoint of `argos-mcp --attach` on or off (Tools > AI Assistants (MCP)). A start
+    /// that fails (another Argos has it, no folder can be used) is a warning, and the link stays off.
     fn set_link(&mut self, on: bool) {
         if on == self.live.active() {
             return;
         }
         if on {
             match self.live.start(self.doc.generation()) {
-                Ok(()) => self.say("AI link on: an assistant started with sheaf-mcp --attach can connect"),
+                Ok(()) => self.say("AI link on: an assistant started with argos-mcp --attach can connect"),
                 Err(e) => self.warn(format!("The AI link could not start: {e}")),
             }
         } else {
@@ -2249,7 +2253,7 @@ impl SheafApp {
         let blocked = editing || dialog_open;
         let context = live::Context::new(self.active, &self.doc, &self.books, &self.graphs, editing, dialog_open);
         let app_context = |doc: &Document| context.snapshot(doc);
-        let files = sheaf_mcp::files::OpenFiles {
+        let files = argos_mcp::files::OpenFiles {
             project: self.path.clone(),
             origin: self.foreign_source.clone(),
             recovered_from: self.recovered_from.clone(),
@@ -2403,7 +2407,7 @@ impl SheafApp {
             Action::ImportImage => {
                 let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Import Image")
-                    .add_filter("Pictures", &sheaf_io::image_import::EXTENSIONS)
+                    .add_filter("Pictures", &argos_io::image_import::EXTENSIONS)
                     .pick_file();
                 if let Some(path) = picked {
                     match crate::matrix_view::import_image(&mut self.doc, &path) {
@@ -2523,7 +2527,7 @@ impl SheafApp {
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let made = self.doc.edit("Convert to Matrix", |p| match (xyz, columns.as_slice()) {
                     (true, [x, y, z]) => p.xyz_to_matrix(*x, *y, *z),
-                    (true, _) => Err(sheaf_core::project::ProjectError::NoSuchWindow(book)),
+                    (true, _) => Err(argos_core::project::ProjectError::NoSuchWindow(book)),
                     (false, []) => p.worksheet_to_matrix(book, sheet, None, &Default::default()),
                     (false, cols) => p.worksheet_to_matrix(book, sheet, Some(cols), &Default::default()),
                 });
@@ -2539,7 +2543,7 @@ impl SheafApp {
                         p.plot_matrix(template, id, sheet)
                     }
                     (None, Some((x, y, z))) => p.plot_xyz(template, x, y, z),
-                    (None, None) => Err(sheaf_core::project::ProjectError::NoSuchWindow(sheaf_core::WindowId(0))),
+                    (None, None) => Err(argos_core::project::ProjectError::NoSuchWindow(argos_core::WindowId(0))),
                 });
                 if let Err(e) = made {
                     self.warn(e.to_string());
@@ -2581,7 +2585,7 @@ impl SheafApp {
                 let done = self.doc.edit(label, |p| {
                     let (at, means) = p.summarize_replicates_with(book, sheet, sem)?;
                     let graph = if plot { Some(p.plot_columns(Template::LineSymbol, &means)?) } else { None };
-                    Ok::<_, sheaf_core::project::ProjectError>((at, graph))
+                    Ok::<_, argos_core::project::ProjectError>((at, graph))
                 });
                 match done {
                     Ok((at, graph)) => {
@@ -2603,7 +2607,7 @@ impl SheafApp {
             }
             Action::CompareDataSets(book) => {
                 // The pooled values of each data set on a sheet of their own, then the ANOVA report of them.
-                use sheaf_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
+                use argos_core::analysis::{AnovaSpec, OutputTarget, Request, RowRange, Tool};
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let done = self.doc.edit("Compare Data Sets", |p| {
                     let (values, columns) = p.pool_data_sets(book, sheet).map_err(|e| e.to_string())?;
@@ -2622,7 +2626,7 @@ impl SheafApp {
             Action::DataSetStatistics(book) => {
                 // Each data set's values pooled on a sheet of their own, then Statistics on Columns of them with the
                 // confidence limits of the mean.
-                use sheaf_core::analysis::{OutputTarget, Request, RowRange, StatisticsSpec, Tool};
+                use argos_core::analysis::{OutputTarget, Request, RowRange, StatisticsSpec, Tool};
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let done = self.doc.edit("Column Statistics of Data Sets", |p| {
                     let (values, columns) = p.pool_any_data_sets(book, sheet).map_err(|e| e.to_string())?;
@@ -2642,7 +2646,7 @@ impl SheafApp {
             Action::TwoWayDataSets(book) => {
                 // The values stacked into indexed data (data set, row, value), then the two-way ANOVA report; the
                 // interaction is fitted when some cell holds two or more values.
-                use sheaf_core::analysis::{OutputTarget, Request, RowRange, Tool, TwoWayAnovaSpec};
+                use argos_core::analysis::{OutputTarget, Request, RowRange, Tool, TwoWayAnovaSpec};
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let done = self.doc.edit("Two-Way ANOVA of Data Sets", |p| {
                     let (stacked, columns, repeated) =
@@ -2664,7 +2668,7 @@ impl SheafApp {
             Action::SurvivalDataSets(book) => {
                 // The subjects stacked into time, censor and group columns, then the Kaplan-Meier report of them
                 // (with the log-rank test when there are two or more data sets).
-                use sheaf_core::analysis::{KaplanMeierSpec, OutputTarget, Request, RowRange, Tool};
+                use argos_core::analysis::{KaplanMeierSpec, OutputTarget, Request, RowRange, Tool};
                 let sheet = self.doc.project().workbook(book).map_or(0, |b| b.active_sheet);
                 let done = self.doc.edit("Kaplan-Meier of Survival Data Sets", |p| {
                     let (stacked, [t, c, g], groups) = p.stack_survival_sets(book, sheet).map_err(|e| e.to_string())?;
@@ -2727,7 +2731,7 @@ impl SheafApp {
                         let png = Some(std::sync::Arc::new(bytes));
                         self.apply(Action::SetCellImage { column, row, png }, ctx);
                     }
-                    Ok(_) => self.warn(format!("{} is not a PNG picture Sheaf can read", path.display())),
+                    Ok(_) => self.warn(format!("{} is not a PNG picture Argos can read", path.display())),
                     Err(e) => self.warn(format!("{}: {e}", path.display())),
                 }
             }
@@ -2738,7 +2742,7 @@ impl SheafApp {
                             let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
                             if let Some(ws) = b.sheets.get_mut(at) {
                                 let style =
-                                    sheaf_core::cellformat::CellFormat { rich_text: Some(on), ..Default::default() };
+                                    argos_core::cellformat::CellFormat { rich_text: Some(on), ..Default::default() };
                                 ws.apply_cell_format(target, style);
                             }
                         }
@@ -2753,7 +2757,7 @@ impl SheafApp {
                             let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
                             if let Some(ws) = b.sheets.get_mut(at) {
                                 let style =
-                                    sheaf_core::cellformat::CellFormat { float: Some(on), ..Default::default() };
+                                    argos_core::cellformat::CellFormat { float: Some(on), ..Default::default() };
                                 ws.apply_cell_format(target, style);
                             }
                         }
@@ -2934,30 +2938,30 @@ impl SheafApp {
             }
             Action::SaveAxisTheme { .. } | Action::SaveLegendTheme { .. } => {
                 let Some(dir) = self.startup.graph_themes_dir.clone() else {
-                    self.warn("Sheaf has no settings folder for graph themes");
+                    self.warn("Argos has no settings folder for graph themes");
                     return;
                 };
                 let clip = match action {
                     Action::SaveAxisTheme { graph, layer, y } => self.doc.project().graph(graph).and_then(|g| {
-                        sheaf_core::format_clip::copy_axis(g, layer, y, sheaf_core::format_clip::AxisPart::All)
+                        argos_core::format_clip::copy_axis(g, layer, y, argos_core::format_clip::AxisPart::All)
                     }),
                     Action::SaveLegendTheme { graph, layer } => self
                         .doc
                         .project()
                         .graph(graph)
-                        .and_then(|g| sheaf_core::format_clip::copy_legend_styles(g, layer)),
+                        .and_then(|g| argos_core::format_clip::copy_legend_styles(g, layer)),
                     _ => None,
                 };
                 if let Some(clip) = clip {
-                    let existing = sheaf_io::graph_themes::list(&dir).into_iter().map(|e| e.name).collect();
-                    let name = sheaf_io::graph_themes::next_name(&dir);
+                    let existing = argos_io::graph_themes::list(&dir).into_iter().map(|e| e.name).collect();
+                    let name = argos_io::graph_themes::next_name(&dir);
                     self.save_theme = Some((crate::dialogs::graph_themes::SaveThemeDialog::new(name, existing), clip));
                 }
             }
             Action::NewFromTemplate(name) => self.new_from_template(name),
             Action::NewBookFromTemplate(name) => {
                 let Some(dir) = self.startup.templates_dir.clone() else { return };
-                match sheaf_io::user_templates::load_book(&dir, &name) {
+                match argos_io::user_templates::load_book(&dir, &name) {
                     Ok(t) => self.new_book_from_template(&t),
                     Err(e) => self.message = Some(("Could not read the template".to_string(), e.to_string())),
                 }
@@ -2976,7 +2980,7 @@ impl SheafApp {
             }
             Action::ThemeOrganizer => {
                 let entries =
-                    self.startup.graph_themes_dir.as_deref().map(sheaf_io::graph_themes::list).unwrap_or_default();
+                    self.startup.graph_themes_dir.as_deref().map(argos_io::graph_themes::list).unwrap_or_default();
                 let graph = self.active.is_some_and(|a| self.doc.project().graph(a).is_some());
                 self.theme_organizer =
                     Some(crate::dialogs::graph_themes::ThemeOrganizer { entries, selected: None, graph });
@@ -3065,7 +3069,7 @@ impl SheafApp {
             }
             Action::AddFunctionGraph { graph, layer } => {
                 // Origin's Auto From/To: the range the layer's X axis shows (T322).
-                let range = sheaf_plot::layout_geometry(self.doc.project(), graph)
+                let range = argos_plot::layout_geometry(self.doc.project(), graph)
                     .ok()
                     .and_then(|geoms| geoms.get(layer).map(|g| (g.x.min, g.x.max)));
                 self.function_graph =
@@ -3078,7 +3082,7 @@ impl SheafApp {
                 let target = book.map(|b| (b, None)).or_else(|| {
                     let g = self.doc.project().graph(graph?)?;
                     g.layers.iter().find_map(|l| match l.field.as_ref()?.source {
-                        sheaf_core::graph::FieldSource::Matrix { window, sheet } => Some((window, Some(sheet))),
+                        argos_core::graph::FieldSource::Matrix { window, sheet } => Some((window, Some(sheet))),
                         _ => None,
                     })
                 });
@@ -3128,7 +3132,7 @@ impl SheafApp {
             }
             Action::SetAnalysisMode { index, mode } => {
                 let label = match mode {
-                    sheaf_core::column::RecalcMode::None => "Stop Following",
+                    argos_core::column::RecalcMode::None => "Stop Following",
                     _ => "Recalculate Mode",
                 };
                 if let Err(e) = self.doc.edit(label, |p| p.set_analysis_mode(index, mode)) {
@@ -3140,7 +3144,7 @@ impl SheafApp {
                 self.op_params = link.and_then(|l| {
                     crate::dialogs::op_params::OpParamsDialog::new(
                         index,
-                        sheaf_core::operations::tool_name(&l.tool),
+                        argos_core::operations::tool_name(&l.tool),
                         &l.tool,
                     )
                 });
@@ -3148,7 +3152,7 @@ impl SheafApp {
             Action::GoToColumn(column) => {
                 if let Some(t) = crate::dialogs::project_browser::target(
                     self.doc.project(),
-                    sheaf_core::project_browser::ItemRef::Column(column),
+                    argos_core::project_browser::ItemRef::Column(column),
                 ) {
                     self.go_to_found(t, ctx);
                 }
@@ -3387,7 +3391,7 @@ impl SheafApp {
                         .get(b.active_sheet)?
                         .columns
                         .iter()
-                        .find(|c| c.designation == sheaf_core::Designation::Y && c.data.is_numeric())
+                        .find(|c| c.designation == argos_core::Designation::Y && c.data.is_numeric())
                         .map(|c| c.id)
                 });
                 match column.and_then(|c| crate::dialogs::run_chart::RunChartDialog::new(project, c)) {
@@ -3484,11 +3488,11 @@ impl SheafApp {
             Action::ExtractRegion { graph, layer, shape } => self.extract_region(graph, layer, vec![shape]),
             Action::MaskRegion { graph, layer, shape, mask } => self.mask_region(graph, layer, vec![shape], mask),
             Action::ExtractAllRegions { graph, layer } => {
-                let shapes = sheaf_plot::region::region_shapes(self.doc.project(), graph, layer);
+                let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
                 self.extract_region(graph, layer, shapes)
             }
             Action::MaskAllRegions { graph, layer, mask } => {
-                let shapes = sheaf_plot::region::region_shapes(self.doc.project(), graph, layer);
+                let shapes = argos_plot::region::region_shapes(self.doc.project(), graph, layer);
                 self.mask_region(graph, layer, shapes, mask)
             }
             Action::MultiPeakFit { graph, y, layer } => {
@@ -3497,7 +3501,7 @@ impl SheafApp {
                     // From a worksheet: a line graph of the column first, as Origin makes one.
                     None => self
                         .doc
-                        .edit("Plot", |p| p.plot_columns(sheaf_core::template::Template::Line, &[y]))
+                        .edit("Plot", |p| p.plot_columns(argos_core::template::Template::Line, &[y]))
                         .map_err(|e| self.warn(e.to_string()))
                         .ok(),
                 };
@@ -3518,7 +3522,7 @@ impl SheafApp {
                 }
             }
             Action::CvChargePick { graph, y, layer } => {
-                let rate = sheaf_core::analysis::CvChargeSpec::default().scan_rate;
+                let rate = argos_core::analysis::CvChargeSpec::default().scan_rate;
                 self.cv_pick = CvPickDialog::new(self.doc.project(), graph, y, layer, rate);
                 if self.cv_pick.is_none() {
                     self.warn("The graph has no plot of that column");
@@ -3695,7 +3699,7 @@ impl SheafApp {
                         None => return,
                     }
                 } else {
-                    (sheaf_core::Frozen::default(), "Unfreeze panes")
+                    (argos_core::Frozen::default(), "Unfreeze panes")
                 };
                 self.doc.apply(label, |p| {
                     if let Some(b) = p.workbook_mut(book) {
@@ -4149,7 +4153,7 @@ impl SheafApp {
             Action::MoveLegend { graph, layer, x, y } => {
                 self.doc.apply("Move legend", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                        l.legend.position = sheaf_core::graph::LegendPosition::Manual { x, y };
+                        l.legend.position = argos_core::graph::LegendPosition::Manual { x, y };
                     }
                 });
             }
@@ -4160,8 +4164,8 @@ impl SheafApp {
                 }
             }
             Action::EditCopyFormat { graph, part } => {
-                use sheaf_core::format_clip::{AxisPart, GraphPart};
-                use sheaf_plot::scene::ObjectKind;
+                use argos_core::format_clip::{AxisPart, GraphPart};
+                use argos_plot::scene::ObjectKind;
                 let axis = match self.graphs.get(&graph).and_then(|s| s.selected) {
                     Some((layer, ObjectKind::XAxis)) => Some((layer, false)),
                     Some((layer, ObjectKind::YAxis)) => Some((layer, true)),
@@ -4189,7 +4193,7 @@ impl SheafApp {
             }
             Action::PasteGraphFormat { graph } => {
                 // Every group the clipboard holds (a Page Background copy holds only the page colour).
-                crate::format_clip_ui::paste_graph(&mut self.doc, graph, sheaf_core::format_clip::EVERY_GROUP);
+                crate::format_clip_ui::paste_graph(&mut self.doc, graph, argos_core::format_clip::EVERY_GROUP);
             }
             Action::PasteAxesFormat { graph, targets, part } => {
                 crate::format_clip_ui::paste_axes(&mut self.doc, graph, targets, part);
@@ -4251,7 +4255,7 @@ impl SheafApp {
                 let pictures = graphs
                     .iter()
                     .map(|&g| {
-                        let png = sheaf_plot::render_png(project, g, 300.0).map_err(|e| e.to_string())?;
+                        let png = argos_plot::render_png(project, g, 300.0).map_err(|e| e.to_string())?;
                         let name = project.graph(g).map(|g| g.name.clone()).unwrap_or_default();
                         Ok((png, name))
                     })
@@ -4261,12 +4265,12 @@ impl SheafApp {
                     .and_then(|p| {
                         if word {
                             let p: Vec<_> =
-                                p.into_iter().map(|(png, name)| sheaf_io::docx::DocxPicture { png, name }).collect();
-                            sheaf_io::docx::docx_bytes(&p)
+                                p.into_iter().map(|(png, name)| argos_io::docx::DocxPicture { png, name }).collect();
+                            argos_io::docx::docx_bytes(&p)
                         } else {
                             let p: Vec<_> =
-                                p.into_iter().map(|(png, name)| sheaf_io::pptx::PptxSlide { png, name }).collect();
-                            sheaf_io::pptx::pptx_bytes(&p)
+                                p.into_iter().map(|(png, name)| argos_io::pptx::PptxSlide { png, name }).collect();
+                            argos_io::pptx::pptx_bytes(&p)
                         }
                     })
                     .and_then(|bytes| std::fs::write(&path, bytes).map_err(|e| e.to_string()));
@@ -4335,7 +4339,7 @@ impl SheafApp {
             }
             Action::SaveWindowAs(id) => self.save_window_as(id),
             Action::SaveTemplateAs(window) => {
-                use sheaf_io::user_templates::TemplateKind;
+                use argos_io::user_templates::TemplateKind;
                 let project = self.doc.project();
                 let (kind, name, existing) = if let Some(b) = project.workbook(window) {
                     (TemplateKind::Workbook, b.name.clone(), &self.user_book_templates)
@@ -4369,7 +4373,7 @@ impl SheafApp {
                     .map(|name| {
                         let sheets = dir
                             .as_deref()
-                            .and_then(|d| sheaf_io::user_templates::load_book(d, name).ok())
+                            .and_then(|d| argos_io::user_templates::load_book(d, name).ok())
                             .map(|t| t.book.sheets.iter().map(|s| s.name.clone()).collect())
                             .unwrap_or_default();
                         (name.clone(), sheets)
@@ -4381,7 +4385,7 @@ impl SheafApp {
                     self.doc
                         .project()
                         .notes()
-                        .map(|n| (n.id, n.title(), sheaf_core::report::first_book(&n.text).unwrap_or_default()))
+                        .map(|n| (n.id, n.title(), argos_core::report::first_book(&n.text).unwrap_or_default()))
                         .collect(),
                 );
                 self.batch = Some(dialog);
@@ -4409,7 +4413,7 @@ impl SheafApp {
             }
             Action::GraphClipboard { graph, op } => {
                 use crate::menus::GraphClip;
-                use sheaf_plot::scene::ObjectKind as K;
+                use argos_plot::scene::ObjectKind as K;
                 let Some(state) = self.graphs.get_mut(&graph) else { return };
                 match op {
                     GraphClip::Cut | GraphClip::Copy => {
@@ -4453,7 +4457,7 @@ impl SheafApp {
             }
             Action::CopyTitle { graph, layer, y, cut } => {
                 let project = self.doc.project();
-                let copied = sheaf_plot::axis_title(project, graph, layer, y).ok().is_some_and(|text| {
+                let copied = argos_plot::axis_title(project, graph, layer, y).ok().is_some_and(|text| {
                     project.graph(graph).is_some_and(|g| crate::shape_clip::copy_title(g, layer, y, text))
                 });
                 if copied && cut {
@@ -4462,7 +4466,7 @@ impl SheafApp {
             }
             Action::CopyLegend { graph, layer, cut } => {
                 let project = self.doc.project();
-                let copied = sheaf_plot::legend_text(project, graph, layer).ok().is_some_and(|text| {
+                let copied = argos_plot::legend_text(project, graph, layer).ok().is_some_and(|text| {
                     project.graph(graph).is_some_and(|g| crate::shape_clip::copy_legend(g, layer, text))
                 });
                 if copied && cut {
@@ -4492,10 +4496,10 @@ impl SheafApp {
             }
             Action::InsertGraphImage { graph, layer, page, png } => {
                 let Ok(img) = image::load_from_memory_with_format(&png, image::ImageFormat::Png) else {
-                    self.warn("That file is not a PNG picture Sheaf can read".to_string());
+                    self.warn("That file is not a PNG picture Argos can read".to_string());
                     return;
                 };
-                let picture = sheaf_core::shape::Picture { png, width_px: img.width(), height_px: img.height() };
+                let picture = argos_core::shape::Picture { png, width_px: img.width(), height_px: img.height() };
                 let shape = self
                     .doc
                     .project()
@@ -4544,7 +4548,7 @@ impl SheafApp {
                             None => p.fill_quick(*c, kind, seed)?,
                         };
                     }
-                    Ok::<usize, sheaf_core::fill_pattern::FillError>(rows)
+                    Ok::<usize, argos_core::fill_pattern::FillError>(rows)
                 });
                 match filled {
                     Ok(rows) => self.say(format!("{}: {} column(s), {rows} rows each", kind.label(), columns.len())),
@@ -4698,7 +4702,7 @@ impl SheafApp {
                 });
             }
             Action::AddStickyNote { window, sheet } => {
-                use sheaf_core::sticky::NoteTarget;
+                use argos_core::sticky::NoteTarget;
                 let target = match self.doc.project().workbook(window) {
                     Some(b) if sheet => NoteTarget::Sheet(window, b.active_sheet.min(b.sheets.len().saturating_sub(1))),
                     _ => NoteTarget::Window(window),
@@ -4839,7 +4843,7 @@ impl SheafApp {
             Pending::DuplicateNoData => self.duplicate_project_without_data(),
             Pending::Sample => {
                 let name = self.pending_sample.take().unwrap_or_default();
-                match sheaf_core::samples::sample_project(&name) {
+                match argos_core::samples::sample_project(&name) {
                     Some(project) => {
                         self.doc.replace(project);
                         self.path = None;
@@ -4919,9 +4923,9 @@ impl SheafApp {
         match op {
             CellOp::Copy(_) | CellOp::Cut => {
                 let kind = if let CellOp::Copy(k) = op { k } else { CopyKind::Plain };
-                let part = if let CopyKind::Part(p) = kind { p } else { sheaf_core::clipboard::CopyPart::Values };
+                let part = if let CopyKind::Part(p) = kind { p } else { argos_core::clipboard::CopyPart::Values };
                 let options = CopyOptions {
-                    // Copy never drops digits: a copy and paste inside Sheaf must give back the same numbers.
+                    // Copy never drops digits: a copy and paste inside Argos must give back the same numbers.
                     full_precision: true,
                     label_rows: kind == CopyKind::WithLabels,
                     part,
@@ -5033,12 +5037,12 @@ impl SheafApp {
             CellOp::SetRangeEnd(which) => {
                 let ids: Vec<ColumnId> = t.columns.iter().filter_map(|&i| sheet.columns.get(i).map(|c| c.id)).collect();
                 let row = match which {
-                    sheaf_core::data_range::RangeEnd::Begin => t.rows.start,
-                    sheaf_core::data_range::RangeEnd::End => t.rows.end.saturating_sub(1),
+                    argos_core::data_range::RangeEnd::Begin => t.rows.start,
+                    argos_core::data_range::RangeEnd::End => t.rows.end.saturating_sub(1),
                 };
                 let label = match which {
-                    sheaf_core::data_range::RangeEnd::Begin => "Set as begin",
-                    sheaf_core::data_range::RangeEnd::End => "Set as end",
+                    argos_core::data_range::RangeEnd::Begin => "Set as begin",
+                    argos_core::data_range::RangeEnd::End => "Set as end",
                 };
                 match self.doc.edit(label, |p| p.set_data_range_end(&ids, which, row)) {
                     Ok(()) => self.say(format!(
@@ -5177,7 +5181,7 @@ impl SheafApp {
 
     /// Add, insert, delete, duplicate and rename sheets of a workbook (the sheet tab's menu).
     fn sheet_op(&mut self, book: WindowId, op: SheetOp) {
-        use sheaf_core::Worksheet;
+        use argos_core::Worksheet;
         let Some(b) = self.doc.project().workbook(book) else {
             return;
         };
@@ -5233,7 +5237,7 @@ impl SheafApp {
                     if let Some(b) = p.workbook_mut(book) {
                         b.active_sheet = at;
                     }
-                    Ok::<_, sheaf_core::project::ProjectError>(())
+                    Ok::<_, argos_core::project::ProjectError>(())
                 }) {
                     self.warn(e.to_string());
                 }
@@ -5410,7 +5414,7 @@ impl SheafApp {
                 project
                     .workbook(book)
                     .and_then(|b| b.sheets.get(b.active_sheet))
-                    .map(sheaf_core::project::flag_columns)
+                    .map(argos_core::project::flag_columns)
                     .unwrap_or_default()
             };
             match self.doc.edit("Plot columns", |p| p.plot_upset(&sets)) {
@@ -5451,7 +5455,7 @@ impl SheafApp {
                     self.doc.edit("Plot columns", |p| p.plot_chord(source, target, weight))
                 }
                 [source, target, ..] => self.doc.edit("Plot columns", |p| p.plot_network(source, target, weight)),
-                _ => Err(sheaf_core::project::ProjectError::NetworkColumns),
+                _ => Err(argos_core::project::ProjectError::NetworkColumns),
             };
             match made {
                 Ok(_) => self.say(template.label().to_string()),
@@ -5494,7 +5498,7 @@ impl SheafApp {
                 columns
             };
             let n = categories.len();
-            match self.doc.edit("Plot columns", |p| p.plot_fishbone(&categories, sheaf_core::fishbone::DEFAULT_EFFECT))
+            match self.doc.edit("Plot columns", |p| p.plot_fishbone(&categories, argos_core::fishbone::DEFAULT_EFFECT))
             {
                 Ok(_) => self.say(format!("Cause-and-effect diagram of {n} categories")),
                 Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
@@ -5537,7 +5541,7 @@ impl SheafApp {
             }
             let numeric: Vec<ColumnId> =
                 if columns.is_empty() { self.plot_y_columns(book, columns, template) } else { columns };
-            let max = sheaf_core::scatter_matrix::MAX_VARIABLES;
+            let max = argos_core::scatter_matrix::MAX_VARIABLES;
             if (2..=max).contains(&numeric.len()) {
                 self.scatter_matrix = Some(crate::dialogs::scatter_matrix::ScatterMatrixDialog::new(project, numeric));
             } else {
@@ -5607,7 +5611,7 @@ impl SheafApp {
             None if matches!(template, Template::Treemap | Template::Sunburst | Template::Sankey) => {
                 p.plot_columns(template, &[categories.as_slice(), &ys].concat())
             }
-            None => p.plot_columns(template, &ys).inspect(|g| sheaf_plot::place_zoom_regions(p, *g)),
+            None => p.plot_columns(template, &ys).inspect(|g| argos_plot::place_zoom_regions(p, *g)),
         });
         match made {
             Ok(graph) => {
@@ -5628,7 +5632,7 @@ impl SheafApp {
         };
         let Some((book, sheet, column)) = project.locate(plot.y) else { return };
         let Some(numbers) = column.numeric() else { return };
-        let (start, end) = sheaf_core::stack::row_range(plot, numbers.len());
+        let (start, end) = argos_core::stack::row_range(plot, numbers.len());
         let (start, end) = column.data_range.map_or((start, end), |r| r.clip(start, end));
         let filters = project.plot_row_filters(plot);
         let mask = column.active_mask().filter(|_| project.hide_masked);
@@ -5637,8 +5641,8 @@ impl SheafApp {
             .map(|r| numbers[r])
             .filter(|v| v.is_finite())
             .collect();
-        let stats = sheaf_calc::stats::row_stats(&values);
-        let number = |v: f64| if v.is_finite() { sheaf_core::format::format_general(v, 8) } else { "--".to_string() };
+        let stats = argos_calc::stats::row_stats(&values);
+        let number = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 8) } else { "--".to_string() };
         let lines = vec![
             format!("Mean     {}", number(stats.mean)),
             format!("SD       {}", number(stats.sd)),
@@ -5662,27 +5666,27 @@ impl SheafApp {
         let template = match name {
             Some(name) => {
                 let Some(dir) = self.startup.templates_dir.clone() else { return };
-                sheaf_io::user_templates::load(&dir, &name).map_err(|e| e.to_string())
+                argos_io::user_templates::load(&dir, &name).map_err(|e| e.to_string())
             }
             None => {
-                use sheaf_io::user_templates::{BOOK_EXTENSION, EXTENSION, TemplateKind};
+                use argos_io::user_templates::{BOOK_EXTENSION, EXTENSION, TemplateKind};
                 let mut chooser = crate::file_dialog::FileDialog::new()
                     .set_title("New from template")
-                    .add_filter("Sheaf template", &[EXTENSION, BOOK_EXTENSION])
-                    .add_filter("Sheaf graph template", &[EXTENSION])
-                    .add_filter("Sheaf workbook template", &[BOOK_EXTENSION]);
+                    .add_filter("Argos template", &[EXTENSION, BOOK_EXTENSION])
+                    .add_filter("Argos graph template", &[EXTENSION])
+                    .add_filter("Argos workbook template", &[BOOK_EXTENSION]);
                 if let Some(dir) = self.startup.templates_dir.as_deref().filter(|d| d.is_dir()) {
                     chooser = chooser.set_directory(dir);
                 }
                 let Some(path) = chooser.pick_file() else { return };
-                if sheaf_io::user_templates::kind_of_file(&path) == Some(TemplateKind::Workbook) {
-                    match sheaf_io::user_templates::load_book_file(&path) {
+                if argos_io::user_templates::kind_of_file(&path) == Some(TemplateKind::Workbook) {
+                    match argos_io::user_templates::load_book_file(&path) {
                         Ok(t) => self.new_book_from_template(&t),
                         Err(e) => self.message = Some(("Could not read the template".to_string(), e.to_string())),
                     }
                     return;
                 }
-                sheaf_io::user_templates::load_file(&path).map_err(|e| e.to_string())
+                argos_io::user_templates::load_file(&path).map_err(|e| e.to_string())
             }
         };
         let template = match template {
@@ -5703,7 +5707,7 @@ impl SheafApp {
 
     /// File > New > From Template with a workbook template (T160): an empty workbook built like the
     /// template, one undo step.
-    fn new_book_from_template(&mut self, template: &sheaf_core::BookTemplate) {
+    fn new_book_from_template(&mut self, template: &argos_core::BookTemplate) {
         let id = self.doc.apply("New workbook from template", |p| p.new_workbook_from_template(template));
         self.focus(id);
         self.say(format!("New workbook from the template {}", template.name));
@@ -5711,7 +5715,7 @@ impl SheafApp {
 
     fn plot_user_template(&mut self, book: WindowId, columns: Vec<ColumnId>, name: &str) {
         let Some(dir) = self.startup.templates_dir.clone() else { return };
-        let template = match sheaf_io::user_templates::load(&dir, name) {
+        let template = match argos_io::user_templates::load(&dir, name) {
             Ok(t) => t,
             Err(e) => {
                 self.message = Some(("Could not read the template".to_string(), e.to_string()));
@@ -5751,13 +5755,13 @@ impl SheafApp {
                 SaveThemeOutcome::Open => {}
                 SaveThemeOutcome::Closed => self.save_theme = None,
                 SaveThemeOutcome::Save { name, description } => {
-                    let theme = sheaf_io::graph_themes::GraphTheme {
+                    let theme = argos_io::graph_themes::GraphTheme {
                         name,
                         description,
                         saved: String::new(),
                         format: clip.clone(),
                     };
-                    match dir.as_deref().map(|dir| sheaf_io::graph_themes::save(dir, theme)) {
+                    match dir.as_deref().map(|dir| argos_io::graph_themes::save(dir, theme)) {
                         Some(Ok(path)) => {
                             self.save_theme = None;
                             self.say(format!("Saved the theme {}", path.display()));
@@ -5774,8 +5778,8 @@ impl SheafApp {
             OrganizerOutcome::Closed => self.theme_organizer = None,
             OrganizerOutcome::Delete(name) => {
                 if let Some(dir) = dir.as_deref() {
-                    sheaf_io::graph_themes::delete(dir, &name);
-                    o.entries = sheaf_io::graph_themes::list(dir);
+                    argos_io::graph_themes::delete(dir, &name);
+                    o.entries = argos_io::graph_themes::list(dir);
                     o.selected = None;
                 }
             }
@@ -5784,7 +5788,7 @@ impl SheafApp {
                 let theme = dir
                     .as_deref()
                     .ok_or_else(|| "no theme folder".to_string())
-                    .and_then(|d| sheaf_io::graph_themes::load(d, &name));
+                    .and_then(|d| argos_io::graph_themes::load(d, &name));
                 match theme {
                     Ok(t) => {
                         self.doc.apply("Apply theme", |p| {
@@ -5845,7 +5849,7 @@ impl SheafApp {
             BuilderOutcome::Closed => self.fit_builder = None,
             BuilderOutcome::Save { name, text } => {
                 let Some(dir) = self.startup.fit_functions_dir.clone() else {
-                    self.warn("Sheaf has no folder for fitting functions".to_string());
+                    self.warn("Argos has no folder for fitting functions".to_string());
                     return;
                 };
                 let path = dir.join(format!("{name}.FDF"));
@@ -5885,7 +5889,7 @@ impl SheafApp {
                                 ui.strong("Change");
                                 ui.end_row();
                                 for e in &log.entries {
-                                    ui.label(sheaf_core::audit::format_time(e.time));
+                                    ui.label(argos_core::audit::format_time(e.time));
                                     ui.label(&e.change);
                                     ui.end_row();
                                 }
@@ -5919,7 +5923,7 @@ impl SheafApp {
                     if let Some(b) = p.workbook_mut(book) {
                         b.skip_saving_data = skip_data;
                     }
-                    Ok::<_, sheaf_core::project::ProjectError>(())
+                    Ok::<_, argos_core::project::ProjectError>(())
                 }) {
                     Ok(()) => self.say(match refresh {
                         Some(r) if r.paused => "Auto refresh is paused".to_string(),
@@ -5938,7 +5942,7 @@ impl SheafApp {
     pub(crate) fn run_auto_refresh(&mut self, now: f64) -> Option<f64> {
         let books = self.doc.project().refreshing_books();
         self.refresh_clock.retain(|id, _| books.iter().any(|(b, _)| b == id));
-        let modified = |project: &sheaf_core::Project, book: WindowId| {
+        let modified = |project: &argos_core::Project, book: WindowId| {
             let path = project.workbook(book)?.source.as_ref()?.path.clone();
             std::fs::metadata(path).and_then(|m| m.modified()).ok()
         };
@@ -5961,7 +5965,7 @@ impl SheafApp {
             match reimport_book(&mut self.doc, book, Path::new(&source.path), kind) {
                 Ok(rep) => self.say(format!("Auto refresh: re-imported {} ({} row(s))", source.path, rep.rows)),
                 Err(e) => {
-                    let paused = Some(sheaf_core::auto_refresh::AutoRefresh { paused: true, ..r });
+                    let paused = Some(argos_core::auto_refresh::AutoRefresh { paused: true, ..r });
                     let _ = self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, paused));
                     self.warn(format!("Auto refresh paused: could not read {}: {e}", source.path));
                 }
@@ -5995,8 +5999,8 @@ impl SheafApp {
                     .collect();
                 ui.label(egui::RichText::new(format!("{} ...", preview.join(", "))).weak());
                 ui.horizontal(|ui| {
-                    accept = ui.button("Fill Suggested Rows").clicked();
-                    close = ui.button("No Thanks").clicked();
+                    accept = ui.push_button("Fill Suggested Rows").clicked();
+                    close = ui.push_button("No Thanks").clicked();
                 });
             });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -6031,7 +6035,7 @@ impl SheafApp {
                     let pages = s
                         .options
                         .as_deref()
-                        .and_then(|o| serde_json::from_str::<sheaf_io::pdf_tables::PdfOptions>(o).ok())
+                        .and_then(|o| serde_json::from_str::<argos_io::pdf_tables::PdfOptions>(o).ok())
                         .map(|o| o.pages)
                         .unwrap_or_default();
                     self.pdf_pages = Some(crate::dialogs::pdf_pages::PdfPagesDialog {
@@ -6044,7 +6048,7 @@ impl SheafApp {
                     self.reimport_with_options(book, PathBuf::from(&s.path));
                 }
                 // An Excel book (T626): the Excel import window from its saved settings and sheets.
-                Some(s) if s.importer == "excel" => match sheaf_io::saved_options(&s) {
+                Some(s) if s.importer == "excel" => match argos_io::saved_options(&s) {
                     Ok((_, _, excel)) => {
                         let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
                         d.start_from_saved(excel, book);
@@ -6083,9 +6087,9 @@ impl SheafApp {
                 match into {
                     // Data Connector > Change Subset... (T625): the chosen pages replace the book's data.
                     Some(book) => {
-                        let options = sheaf_io::pdf_tables::PdfOptions { pages };
+                        let options = argos_io::pdf_tables::PdfOptions { pages };
                         let (mut items, mut errors) = (Vec::new(), Vec::new());
-                        match files.first().map(|f| sheaf_io::import_pdf(f, &options)) {
+                        match files.first().map(|f| argos_io::import_pdf(f, &options)) {
                             Some(Ok(i)) => items.push(i),
                             Some(Err(e)) => errors.push(e.to_string()),
                             None => {}
@@ -6178,7 +6182,7 @@ impl SheafApp {
             }
             FlashOutcome::Formula { column, formula } => {
                 self.flash_fill = None;
-                let mode = sheaf_core::column::RecalcMode::Auto;
+                let mode = argos_core::column::RecalcMode::Auto;
                 match self.doc.edit("Flash Fill", |p| p.set_column_values_with(column, &formula, None, mode)) {
                     Ok(()) => self.say(format!("Flash Fill set the formula {formula}")),
                     Err(e) => self.warn(e.to_string()),
@@ -6266,8 +6270,8 @@ impl SheafApp {
         };
         let new = std::mem::take(&mut self.function_graph_new);
         let label = if new { "New function plot" } else { "Add function graph" };
-        let made = self.doc.edit(label, |p| -> Result<WindowId, sheaf_core::project::ProjectError> {
-            let graph = if new { p.add_graph(sheaf_core::template::Template::default()) } else { graph };
+        let made = self.doc.edit(label, |p| -> Result<WindowId, argos_core::project::ProjectError> {
+            let graph = if new { p.add_graph(argos_core::template::Template::default()) } else { graph };
             p.add_function_graph(graph, layer, &expr, (from, to), points)?;
             if let Some(plot) =
                 p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).and_then(|l| l.plots.last_mut())
@@ -6553,7 +6557,7 @@ impl SheafApp {
                     if let Some(w) = p.workbook_mut(book) {
                         w.active_sheet = active;
                     }
-                    Ok::<_, sheaf_core::project::ProjectError>(())
+                    Ok::<_, argos_core::project::ProjectError>(())
                 }) {
                     self.warn(e.to_string());
                 }
@@ -6715,7 +6719,7 @@ impl SheafApp {
                         for c in &columns {
                             p.show_x_column(*c, clear)?;
                         }
-                        Ok::<(), sheaf_core::sampling::SamplingError>(())
+                        Ok::<(), argos_core::sampling::SamplingError>(())
                     });
                     match shown {
                         Ok(()) => {
@@ -6745,7 +6749,7 @@ impl SheafApp {
                     for (k, c) in columns.iter().enumerate() {
                         rows = p.fill_pattern(*c, &pattern, seed.wrapping_add(k as u64))?;
                     }
-                    Ok::<usize, sheaf_core::fill_pattern::FillError>(rows)
+                    Ok::<usize, argos_core::fill_pattern::FillError>(rows)
                 });
                 match filled {
                     Ok(rows) => {
@@ -6760,7 +6764,7 @@ impl SheafApp {
 
     /// Reads the template names again after a change.
     fn refresh_user_templates(&mut self) {
-        use sheaf_io::user_templates::{TemplateKind, names_of};
+        use argos_io::user_templates::{TemplateKind, names_of};
         let dir = self.startup.templates_dir.as_deref();
         self.user_templates = dir.map(|d| names_of(d, TemplateKind::Graph)).unwrap_or_default();
         self.user_book_templates = dir.map(|d| names_of(d, TemplateKind::Workbook)).unwrap_or_default();
@@ -6779,7 +6783,7 @@ impl SheafApp {
         };
         let names: Vec<String> =
             columns.iter().filter_map(|id| project.column(*id).map(|c| c.short_name.clone())).collect();
-        let themes = self.startup.peak_themes_path.as_deref().map(sheaf_io::peak_themes::names).unwrap_or_default();
+        let themes = self.startup.peak_themes_path.as_deref().map(argos_io::peak_themes::names).unwrap_or_default();
         self.batch_peaks = Some(crate::dialogs::batch_peaks::BatchPeaksDialog::new(themes, columns, names.join(", ")));
     }
 
@@ -6792,18 +6796,18 @@ impl SheafApp {
             BatchPeaksOutcome::Run(name) => {
                 let columns = d.columns.clone();
                 let theme =
-                    self.startup.peak_themes_path.as_deref().and_then(|p| sheaf_io::peak_themes::load(p, &name));
+                    self.startup.peak_themes_path.as_deref().and_then(|p| argos_io::peak_themes::load(p, &name));
                 let Some(theme) = theme else {
                     d.set_error(format!("The theme {name} is no longer saved"));
                     return;
                 };
-                let request = sheaf_core::analysis::Request {
+                let request = argos_core::analysis::Request {
                     columns,
-                    rows: sheaf_core::analysis::RowRange::All,
-                    tool: sheaf_core::analysis::Tool::PeakChain(theme.spec),
+                    rows: argos_core::analysis::RowRange::All,
+                    tool: argos_core::analysis::Tool::PeakChain(theme.spec),
                 };
                 let made = self.doc.edit("Batch peak analysis", |p| {
-                    p.analyze_to(&request, &sheaf_core::analysis::OutputTarget::default())
+                    p.analyze_to(&request, &argos_core::analysis::OutputTarget::default())
                 });
                 match made {
                     Ok(report) => {
@@ -6970,11 +6974,11 @@ impl SheafApp {
         report: Option<&crate::dialogs::batch_process::BatchReport>,
     ) -> Result<(), String> {
         let dir = self.startup.templates_dir.clone().ok_or("there is no template folder")?;
-        let template = sheaf_io::user_templates::load_book(&dir, name).map_err(|e| e.to_string())?;
+        let template = argos_io::user_templates::load_book(&dir, name).map_err(|e| e.to_string())?;
         let mut read = Vec::new();
         let mut failed = Vec::new();
         for path in files {
-            match sheaf_io::import_file(path, sheaf_io::ImportKind::Auto, &Default::default(), &Default::default()) {
+            match argos_io::import_file(path, argos_io::ImportKind::Auto, &Default::default(), &Default::default()) {
                 Ok(imported) => {
                     let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     read.push((title, imported.workbook));
@@ -6985,7 +6989,7 @@ impl SheafApp {
         if read.is_empty() {
             return Err(format!("No file could be read. {}", failed.join("; ")));
         }
-        let request = summary.map(|s| sheaf_core::BatchSummaryRequest {
+        let request = summary.map(|s| argos_core::BatchSummaryRequest {
             sheet: s.sheet.clone(),
             identifier: s.identifier.clone(),
             delete_books: s.delete_books,
@@ -7023,7 +7027,7 @@ impl SheafApp {
                             .file_stem()
                             .map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
                         let path = r.folder.join(format!("{stem}.{}", if r.markdown { "md" } else { "html" }));
-                        let text_for = sheaf_core::report::rebind_book(&notes.text, &r.book, &book.name);
+                        let text_for = argos_core::report::rebind_book(&notes.text, &r.book, &book.name);
                         match crate::notes_view::export_report_text(project, title, &text_for, &path) {
                             Ok(_) => written += 1,
                             Err(e) => report_problems.push(format!("{}: {e}", path.display())),
@@ -7063,7 +7067,7 @@ impl SheafApp {
                 PromptOutcome::Closed => self.template_prompt = None,
                 PromptOutcome::Save(name) => {
                     let window = prompt.window;
-                    let book = prompt.kind == sheaf_io::user_templates::TemplateKind::Workbook;
+                    let book = prompt.kind == argos_io::user_templates::TemplateKind::Workbook;
                     let analysis = prompt.analysis;
                     let mut runs = 0;
                     let project = self.doc.project();
@@ -7072,17 +7076,17 @@ impl SheafApp {
                             if book {
                                 let b = project.workbook(window).ok_or("the workbook was closed")?;
                                 let t = if analysis {
-                                    sheaf_core::BookTemplate::analysis_from_workbook(&name, project, window)
+                                    argos_core::BookTemplate::analysis_from_workbook(&name, project, window)
                                         .ok_or("the workbook was closed")?
                                 } else {
-                                    sheaf_core::BookTemplate::from_workbook(&name, b)
+                                    argos_core::BookTemplate::from_workbook(&name, b)
                                 };
                                 runs = t.links.len();
-                                sheaf_io::user_templates::save_book(dir, &t).map_err(|e| e.to_string())
+                                argos_io::user_templates::save_book(dir, &t).map_err(|e| e.to_string())
                             } else {
                                 let g = project.graph(window).ok_or("the graph was closed")?;
-                                let t = sheaf_core::UserTemplate::from_graph(&name, g).map_err(|e| e.to_string())?;
-                                sheaf_io::user_templates::save(dir, &t).map_err(|e| e.to_string())
+                                let t = argos_core::UserTemplate::from_graph(&name, g).map_err(|e| e.to_string())?;
+                                argos_io::user_templates::save(dir, &t).map_err(|e| e.to_string())
                             }
                         });
                     match made {
@@ -7112,7 +7116,7 @@ impl SheafApp {
                 ManagerOutcome::Open => {}
                 ManagerOutcome::Closed => self.template_manager = None,
                 ManagerOutcome::Rename { kind, from, to } => {
-                    match sheaf_io::user_templates::rename_of(&dir, &from, &to, kind) {
+                    match argos_io::user_templates::rename_of(&dir, &from, &to, kind) {
                         Ok(new) => {
                             self.refresh_user_templates();
                             if let Some(m) = &mut self.template_manager {
@@ -7123,7 +7127,7 @@ impl SheafApp {
                         Err(e) => m.set_error(e.to_string()),
                     }
                 }
-                ManagerOutcome::Delete(kind, name) => match sheaf_io::user_templates::delete_of(&dir, &name, kind) {
+                ManagerOutcome::Delete(kind, name) => match argos_io::user_templates::delete_of(&dir, &name, kind) {
                     Ok(_) => {
                         self.refresh_user_templates();
                         if let Some(m) = &mut self.template_manager {
@@ -7176,7 +7180,7 @@ impl SheafApp {
                     g.layers.iter_mut().flat_map(|l| l.plots.iter_mut()).for_each(|pl| pl.x_error = None);
                 }
             }
-            Ok::<_, sheaf_core::project::ProjectError>(graph)
+            Ok::<_, argos_core::project::ProjectError>(graph)
         });
         match made {
             Ok(_) if with_y + with_x == 0 => {
@@ -7198,7 +7202,7 @@ impl SheafApp {
             return;
         }
         let frame = Template::Line.new_graph(WindowId(0), "").layers[0].frame;
-        let layout = sheaf_core::panels::PanelLayout::grid(rows, cols, &frame);
+        let layout = argos_core::panels::PanelLayout::grid(rows, cols, &frame);
         let groups: Vec<Vec<ColumnId>> = ys.iter().map(|y| vec![*y]).collect();
         match self.doc.edit("Plot panels", |p| p.plot_panels(Template::Line, &groups, &layout)) {
             Ok(_) => self.say(format!("Plotted {} column(s) in a {rows} x {cols} grid of panels", ys.len())),
@@ -7210,7 +7214,7 @@ impl SheafApp {
     /// any other plot of the layer.
     fn add_error_bars(&mut self, graph: WindowId, layer: usize) {
         let selected = self.graphs.get(&graph).and_then(|state| match state.selected {
-            Some((l, sheaf_plot::scene::ObjectKind::Plot(i))) if l == layer => Some(i),
+            Some((l, argos_plot::scene::ObjectKind::Plot(i))) if l == layer => Some(i),
             _ => None,
         });
         self.error_bars = ErrorBarsDialog::new(self.doc.project(), graph, layer, selected);
@@ -7229,8 +7233,8 @@ impl SheafApp {
         let pending = self.doc.project().workbook(book).is_some_and(|b| {
             b.sheets.iter().any(|s| {
                 s.columns.iter().any(|c| {
-                    c.formula_state == sheaf_core::column::FormulaState::Pending
-                        || c.analysis.is_some_and(|m| m.state != sheaf_core::column::FormulaState::Current)
+                    c.formula_state == argos_core::column::FormulaState::Pending
+                        || c.analysis.is_some_and(|m| m.state != argos_core::column::FormulaState::Current)
                 })
             })
         });
@@ -7317,7 +7321,7 @@ impl SheafApp {
                 // The response (last) may be a text column of classes, which an import makes a Label column: every
                 // Y and Label column of the sheet, in order (T377).
                 let all = project.workbook(book).and_then(|b| b.sheets.get(sheet)).map(|s| &s.columns);
-                let wanted = |c: &&sheaf_core::Column| matches!(c.designation, Designation::Y | Designation::Label);
+                let wanted = |c: &&argos_core::Column| matches!(c.designation, Designation::Y | Designation::Label);
                 all.map(|c| c.iter().filter(wanted).map(|c| c.id).collect()).unwrap_or_default()
             } else {
                 project.default_plot_columns(book, sheet, Template::Line)
@@ -7369,13 +7373,13 @@ impl SheafApp {
 
     /// Shows a sheet of a workbook (a result sheet that a tool just added).
     /// The range of the selection of a workbook's grid, for conditional formatting.
-    fn cond_range(&self, book: WindowId) -> Result<sheaf_core::condformat::CondRange, &'static str> {
+    fn cond_range(&self, book: WindowId) -> Result<argos_core::condformat::CondRange, &'static str> {
         let sheet = self.doc.project().workbook(book).map(|b| b.sheet()).ok_or("This workbook no longer exists")?;
         let state = self.books.get(&book).ok_or("Select cells, rows or columns of the data first")?;
         grid::cond_range(state, sheet)
     }
 
-    fn format_target(&self, book: WindowId) -> Result<sheaf_core::cellformat::FormatTarget, &'static str> {
+    fn format_target(&self, book: WindowId) -> Result<argos_core::cellformat::FormatTarget, &'static str> {
         let sheet = self.doc.project().workbook(book).map(|b| b.sheet()).ok_or("This workbook no longer exists")?;
         let state = self.books.get(&book).ok_or("Select cells first")?;
         grid::format_target(state, sheet)
@@ -7517,7 +7521,7 @@ impl SheafApp {
             return;
         };
         let project = self.doc.project();
-        let shows = |g: &sheaf_core::graph::Graph| {
+        let shows = |g: &argos_core::graph::Graph| {
             g.layers.iter().enumerate().find_map(|(l, layer)| layer.plots.iter().position(|p| p.y == y).map(|i| (l, i)))
         };
         let target = self
@@ -7581,7 +7585,7 @@ impl SheafApp {
     /// Mask / Unmask Data in Region (T413): the Y cells of the layer's data points inside the drawn rectangle or
     /// ellipse are masked (or unmasked), as one undo step.
     fn mask_region(&mut self, graph: WindowId, layer: usize, shapes: Vec<usize>, mask: bool) {
-        let found = match sheaf_plot::region::points_in_shapes(self.doc.project(), graph, layer, &shapes) {
+        let found = match argos_plot::region::points_in_shapes(self.doc.project(), graph, layer, &shapes) {
             Ok(Some(found)) => found,
             Ok(None) => return self.warn("Only a rectangle or an ellipse marks a region"),
             Err(e) => return self.warn(e.to_string()),
@@ -7620,7 +7624,7 @@ impl SheafApp {
     /// Extract Data in Region (T355): the data points of the layer inside the drawn rectangle or ellipse go to a
     /// new workbook, three columns per plot with points inside (X, Y and the source row), as one undo step.
     fn extract_region(&mut self, graph: WindowId, layer: usize, shapes: Vec<usize>) {
-        let found = match sheaf_plot::region::points_in_shapes(self.doc.project(), graph, layer, &shapes) {
+        let found = match argos_plot::region::points_in_shapes(self.doc.project(), graph, layer, &shapes) {
             Ok(Some(found)) => found,
             Ok(None) => return self.warn("Only a rectangle or an ellipse marks a region"),
             Err(e) => return self.warn(e.to_string()),
@@ -7839,7 +7843,7 @@ impl SheafApp {
                     ui.end_row();
                     ui.label("Recalculate");
                     ui.horizontal(|ui| {
-                        use sheaf_core::column::RecalcMode;
+                        use argos_core::column::RecalcMode;
                         ui.radio_value(&mut d.recalc, RecalcMode::None, "None");
                         ui.radio_value(&mut d.recalc, RecalcMode::Auto, "Auto");
                         ui.radio_value(&mut d.recalc, RecalcMode::Manual, "Manual");
@@ -7894,7 +7898,7 @@ impl SheafApp {
         match pressed {
             Some(crate::dialogs::frame::DialogButton::Ok) => {
                 let d = d.clone();
-                let spec = sheaf_core::across::AcrossColumn {
+                let spec = argos_core::across::AcrossColumn {
                     long_name: d.long_name.trim().to_string(),
                     units: d.units.trim().to_string(),
                     formula: Some(d.formula.trim().to_string()).filter(|f| !f.is_empty()),
@@ -7903,13 +7907,13 @@ impl SheafApp {
                     ..Default::default()
                 };
                 let scope = if let Some(list) = &d.chosen {
-                    sheaf_core::across::AcrossScope::Sheets(list.clone())
+                    argos_core::across::AcrossScope::Sheets(list.clone())
                 } else if d.folder {
-                    sheaf_core::across::AcrossScope::Folder(self.doc.project().folder_of(d.book))
+                    argos_core::across::AcrossScope::Folder(self.doc.project().folder_of(d.book))
                 } else if d.project {
-                    sheaf_core::across::AcrossScope::Project
+                    argos_core::across::AcrossScope::Project
                 } else {
-                    sheaf_core::across::AcrossScope::Workbook(d.book)
+                    argos_core::across::AcrossScope::Workbook(d.book)
                 };
                 match self.doc.edit("Add column to all sheets", |p| p.add_column_across_sheets(scope, &spec)) {
                     Ok(made) => {
@@ -7945,7 +7949,7 @@ impl SheafApp {
             return self.warn("Choose the columns to repeat the analysis on");
         }
         let request =
-            sheaf_core::analysis::Request { columns, rows: sheaf_core::analysis::RowRange::All, tool: tool.clone() };
+            argos_core::analysis::Request { columns, rows: argos_core::analysis::RowRange::All, tool: tool.clone() };
         match self.doc.edit(tool.name(), |p| p.analyze(&request)) {
             Ok(report) => {
                 if let Some(sheet) = report.new_sheet {
@@ -7959,6 +7963,38 @@ impl SheafApp {
                 self.say(format!("{} repeated: {}", label.trim_end_matches("..."), report.message));
             }
             Err(e) => self.warn(format!("Could not repeat {}: {e}", label.trim_end_matches("..."))),
+        }
+    }
+
+    /// Conditional Format Manager (T122): while a range is being edited there, a new selection on the format's sheet
+    /// becomes the range in the editor. A selection made before the edit began, or on another sheet, changes nothing.
+    /// A click on a sheet gives the keyboard to its grid; the editor gets it back when the button goes up, so that
+    /// Enter applies what was clicked.
+    fn pick_cond_range(&mut self, ctx: &egui::Context) {
+        let target = self.cond_manager.as_ref().and_then(|d| Some((d.book, d.picking()?)));
+        if let Some(d) = self.cond_manager.as_mut().filter(|_| target.is_some())
+            && !ctx.input(|i| i.pointer.any_down())
+        {
+            let focused = ctx.memory(|m| m.focused());
+            if focused.is_none_or(|id| self.books.keys().any(|b| grid::grid_id(*b) == id)) {
+                d.focus_range();
+            }
+        }
+        let now = target.and_then(|(book, sheet)| {
+            let state = self.books.get(&book)?;
+            let active = self.doc.project().workbook(book)?.active_sheet;
+            Some((book, sheet, active, state.sel.clone(), state.selected.clone()))
+        });
+        let before = std::mem::replace(&mut self.cond_range_pick, now.clone());
+        let (Some(before), Some(now)) = (before, now) else { return };
+        // Changing the sheet tab also changes the selection: that is not a pick.
+        if before == now || (before.0, before.1, before.2) != (now.0, now.1, now.2) || now.1 != now.2 {
+            return;
+        }
+        let Ok(range) = self.cond_range(now.0) else { return };
+        let Some(sheet) = self.doc.project().workbook(now.0).and_then(|b| b.sheets.get(now.1)) else { return };
+        if let Some(d) = &mut self.cond_manager {
+            d.pick_range(sheet, &range);
         }
     }
 
@@ -7982,7 +8018,7 @@ impl SheafApp {
         let target = d.target();
         let project = self.doc.project();
         let Some((home_book, home_sheet, _)) = project.locate(target) else { return };
-        let home = (home_book.id, home_sheet as *const sheaf_core::Worksheet);
+        let home = (home_book.id, home_sheet as *const argos_core::Worksheet);
         let mut picked: Option<String> = None;
         for (book, (sel, selected, sheet_index)) in &now {
             if before.get(book) == Some(&(sel.clone(), selected.clone(), *sheet_index)) {
@@ -8000,7 +8036,7 @@ impl SheafApp {
             };
             let Some(column) = column else { continue };
             let mut text = String::new();
-            if (wb.id, sheet as *const sheaf_core::Worksheet) != home {
+            if (wb.id, sheet as *const argos_core::Worksheet) != home {
                 if wb.id != home.0 {
                     text.push_str(&format!("[{}]", wb.name));
                 }
@@ -8044,9 +8080,9 @@ impl SheafApp {
                     skipped.push(format!("{sheet} (no Y columns)"));
                     continue;
                 }
-                let request = sheaf_core::analysis::Request {
+                let request = argos_core::analysis::Request {
                     columns: columns.clone(),
-                    rows: sheaf_core::analysis::RowRange::All,
+                    rows: argos_core::analysis::RowRange::All,
                     tool: tool.clone(),
                 };
                 match p.analyze(&request) {
@@ -8125,7 +8161,7 @@ impl SheafApp {
 
     /// File > Export > Recent Exports: opens the export that wrote the file again, on the window it
     /// was made from and in the file's folder. A window that is not in the project any more is
-    /// reported and nothing opens (Sheaf's choice, docs/spec/recent-lists.md 3).
+    /// reported and nothing opens (Argos's choice, docs/spec/recent-lists.md 3).
     fn open_recent_export(&mut self, entry: &ExportEntry) {
         let title = "Recent Exports".to_string();
         let project = self.doc.project();
@@ -8162,8 +8198,8 @@ impl SheafApp {
     fn matrix_cmd(&mut self, id: WindowId, cmd: crate::menus::MatrixCmd) {
         use crate::dialogs::matrix_ops::{Form, MatrixOpDialog};
         use crate::menus::MatrixCmd as M;
-        use sheaf_core::matrix::{FlipDirection, Rotation};
-        use sheaf_core::matrix_project::MatrixOp;
+        use argos_core::matrix::{FlipDirection, Rotation};
+        use argos_core::matrix_project::MatrixOp;
         let Some(sheet) = self.doc.project().matrix_book(id).map(|b| b.active_sheet) else { return };
         let form = match cmd {
             M::SetValues => Some(Form::Values { formula: String::new() }),
@@ -8186,7 +8222,7 @@ impl SheafApp {
             M::SurfaceFit => {
                 // The active sheet becomes X, Y and Z columns, then Origin's surface-fit window opens
                 // on them (T221).
-                use sheaf_core::matrix_convert::{M2wMethod, XyzOrder};
+                use argos_core::matrix_convert::{M2wMethod, XyzOrder};
                 let method = M2wMethod::Xyz { order: XyzOrder::XConstFirst, skip_missing: true };
                 match self.doc.edit("Matrix to XYZ for surface fit", |p| p.matrix_to_worksheet(id, sheet, &method)) {
                     Ok(book) => {
@@ -8212,7 +8248,7 @@ impl SheafApp {
             M::Inverse => {
                 match self.doc.edit("Matrix Inverse", |p| p.matrix_inverse(id, sheet)) {
                     Ok((_, false)) => self.say("Inverted the matrix into a new matrix book".to_string()),
-                    // Origin warns in a message box; Sheaf on the status bar.
+                    // Origin warns in a message box; Argos on the status bar.
                     Ok((_, true)) => self.warn(
                         "The matrix is not square or not of full rank: its pseudoinverse is in a new matrix book"
                             .to_string(),
@@ -8222,7 +8258,7 @@ impl SheafApp {
                 return;
             }
             M::ToWorksheet => {
-                use sheaf_core::matrix_convert::{LabelSource, M2wMethod, XyLayout};
+                use argos_core::matrix_convert::{LabelSource, M2wMethod, XyLayout};
                 let method = M2wMethod::Direct {
                     layout: XyLayout::None,
                     labels: LabelSource::None,
@@ -8244,8 +8280,8 @@ impl SheafApp {
     fn image_cmd(&mut self, id: WindowId, cmd: crate::menus::ImageCmd) {
         use crate::dialogs::matrix_ops::{Form, ImageForm, MatrixOpDialog};
         use crate::menus::ImageCmd as I;
-        use sheaf_core::matrix::{FlipDirection, Rotation};
-        use sheaf_core::matrix_image::{ImageOp, MathOp};
+        use argos_core::matrix::{FlipDirection, Rotation};
+        use argos_core::matrix_image::{ImageOp, MathOp};
         let Some(b) = self.doc.project().matrix_book(id) else { return };
         let sheet = b.active_sheet;
         let mean = b.sheets.get(sheet).map_or(0.0, |s| {
@@ -8281,7 +8317,7 @@ impl SheafApp {
                 ImageForm::Subtract { choices, pick: 0 }
             }
             I::ColorToGray | I::RgbSplit => {
-                use sheaf_core::matrix_image::{color_to_gray, rgb_sheets};
+                use argos_core::matrix_image::{color_to_gray, rgb_sheets};
                 let split = cmd == I::RgbSplit;
                 let book_name = b.name.clone();
                 let Some(rgb) = rgb_sheets(&b.sheets).map(|s| s.map(|x| x.clone())) else {
@@ -8303,7 +8339,7 @@ impl SheafApp {
                 return;
             }
             // Origin's imgEdge threshold defaults to 0 (T285); its default filter (Laplace) is not built.
-            I::EdgeDetection => ImageForm::Edge(sheaf_core::matrix_image::EdgeFilter::SobelBoth, 0.0),
+            I::EdgeDetection => ImageForm::Edge(argos_core::matrix_image::EdgeFilter::SobelBoth, 0.0),
             I::Smooth | I::Sharpen => {
                 let op = if cmd == I::Smooth { ImageOp::Smooth } else { ImageOp::Sharpen };
                 if let Err(e) = crate::dialogs::matrix_ops::apply_image(&mut self.doc, id, sheet, &op) {
@@ -8348,7 +8384,7 @@ impl SheafApp {
     /// started from the book's saved reader settings (not `<last used>`); its OK replaces the book's data.
     fn reimport_with_options(&mut self, book: WindowId, path: PathBuf) {
         let Some(source) = self.doc.project().workbook(book).and_then(|b| b.source.clone()) else { return };
-        let (chi, ascii, _) = match sheaf_io::saved_options(&source) {
+        let (chi, ascii, _) = match argos_io::saved_options(&source) {
             Ok(saved) => saved,
             Err(e) => {
                 self.message = Some(("Could not re-import".to_string(), e.to_string()));
@@ -8356,7 +8392,7 @@ impl SheafApp {
             }
         };
         let mut d = ImportDialog::new(vec![path]);
-        let kind = if source.importer == "chi" { sheaf_io::ImportKind::Chi } else { sheaf_io::ImportKind::Ascii };
+        let kind = if source.importer == "chi" { argos_io::ImportKind::Chi } else { argos_io::ImportKind::Ascii };
         d.start_from(kind, ascii, chi);
         d.restore_columns(source.excluded_columns.clone());
         d.reimport_into = Some(book);
@@ -8376,7 +8412,7 @@ impl SheafApp {
             if let Some(b) = p.workbook_mut(book) {
                 b.source = item.workbook.source.clone();
             }
-            Ok::<_, sheaf_core::project::ProjectError>(r)
+            Ok::<_, argos_core::project::ProjectError>(r)
         });
         match r {
             Ok(r) => self.say(reimport_status(&path, &r)),
@@ -8467,7 +8503,7 @@ impl SheafApp {
                 project.graph(g)?.layers.get(layer).map(|l| l.stack)
             }),
             selected_shape: graph.and_then(|g| {
-                let (layer, sheaf_plot::scene::ObjectKind::Shape(shape)) = self.graphs.get(&g)?.selected? else {
+                let (layer, argos_plot::scene::ObjectKind::Shape(shape)) = self.graphs.get(&g)?.selected? else {
                     return None;
                 };
                 Some((layer, shape, project.graph(g)?.layers.get(layer)?.shapes.len()))
@@ -8531,12 +8567,12 @@ impl SheafApp {
             can_color_scale: graph.is_some_and(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
                 project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(|l| {
-                    sheaf_core::layer_scale::LayerScale::applies(l, sheaf_core::layer_scale::LayerScaleKind::Color)
+                    argos_core::layer_scale::LayerScale::applies(l, argos_core::layer_scale::LayerScaleKind::Color)
                 })
             }),
             can_cumulate: graph.is_some_and(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
-                project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(sheaf_core::stack::layer_cumulates)
+                project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(argos_core::stack::layer_cumulates)
             }),
         }
     }
@@ -8549,7 +8585,7 @@ impl SheafApp {
         let graph = project.graph(g)?;
         let state = self.graphs.get(&g);
         let selected = state.and_then(|s| match s.selected {
-            Some((layer, sheaf_plot::scene::ObjectKind::Plot(i))) => graph.layers.get(layer)?.plots.get(i).map(|p| p.y),
+            Some((layer, argos_plot::scene::ObjectKind::Plot(i))) => graph.layers.get(layer)?.plots.get(i).map(|p| p.y),
             _ => None,
         });
         let layer = state.map_or(0, |s| s.active_layer);
@@ -8723,7 +8759,7 @@ impl SheafApp {
                     menus::Cmd::GoToCell
                         | menus::Cmd::ExportGraph
                         | menus::Cmd::CopyPage
-                        | menus::Cmd::Copy(crate::actions::CopyKind::Part(sheaf_core::clipboard::CopyPart::Formula))
+                        | menus::Cmd::Copy(crate::actions::CopyKind::Part(argos_core::clipboard::CopyPart::Formula))
                 );
                 let action = menus::resolve(&cmd, &menu_ctx);
                 if shared && action.is_err() {
@@ -8900,7 +8936,7 @@ impl SheafApp {
             }
             boxed(ui, "AU : ON", "Auto update: plots and automatic columns follow changes of their data");
             if let Some(s) = stats {
-                let n = |v: f64| sheaf_core::format::format_general(v, 5);
+                let n = |v: f64| argos_core::format::format_general(v, 5);
                 let text = format!("Average={} Sum={} Count={}", n(s.average()), n(s.sum), s.count);
                 boxed(ui, &text, "Statistics of the selected cells");
             }
@@ -8934,7 +8970,7 @@ impl SheafApp {
         let files = files.or_else(|| {
             let mut chooser = crate::file_dialog::FileDialog::new().set_title("Import data files");
             chooser = if pick == ImportPick::Excel {
-                chooser.set_title("Import Excel workbooks").add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
+                chooser.set_title("Import Excel workbooks").add_filter("Excel workbooks", &argos_io::excel::EXTENSIONS)
             } else if pick == ImportPick::Pdf {
                 chooser.set_title("Import PDF tables").add_filter("PDF files", &["pdf"])
             } else {
@@ -8944,7 +8980,7 @@ impl SheafApp {
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
                         "1", "raw", "qda", "qpc", "cdf", "mdf", "abf", "h5", "hdf5", "he5", "jnb", "sas7bdat", "sie",
-                        "vms", "vamas",
+                        "vms", "vamas", "idf", "ids",
                     ],
                 )
             };
@@ -8991,13 +9027,13 @@ impl SheafApp {
             ui.label(RichText::new(APP_NAME).size(30.0).strong());
             ui.label("Import instrument data, make figures, analyse.");
             ui.add_space(14.0);
-            if ui.button("Import data files...").clicked() {
+            if ui.push_button("Import data files...").clicked() {
                 actions.push(Action::Import(None));
             }
-            if ui.button("Open a project...").clicked() {
+            if ui.push_button("Open a project...").clicked() {
                 actions.push(Action::OpenProject);
             }
-            if ui.button("New workbook").clicked() {
+            if ui.push_button("New workbook").clicked() {
                 actions.push(Action::NewWorkbook);
             }
             ui.add_space(10.0);
@@ -9335,6 +9371,7 @@ impl SheafApp {
             self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
+        self.pick_cond_range(ctx);
         if let Some(d) = &mut self.set_values
             && !d.show(ctx, &mut self.doc)
         {
@@ -9802,7 +9839,7 @@ impl SheafApp {
                         // Columns kept up to date by a formula are left alone, as when typing.
                         let (edits, locked): (Vec<_>, Vec<_>) =
                             edits.into_iter().partition(|(c, _, _)| !sheet.columns[*c].is_locked());
-                        let edits: Vec<(sheaf_core::ColumnId, usize, String)> =
+                        let edits: Vec<(argos_core::ColumnId, usize, String)> =
                             edits.into_iter().map(|(c, r, t)| (sheet.columns[c].id, r, t)).collect();
                         if !edits.is_empty() {
                             let label = if edits.len() == 1 { "Replace" } else { "Replace all" };
@@ -9906,7 +9943,7 @@ impl SheafApp {
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         let (id, name) = (d.window, d.long_name.clone());
                         let short = d.short_name.clone();
                         let comments = d.comments.clone();
@@ -9943,7 +9980,7 @@ impl SheafApp {
                             }
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         done = true;
                     }
                 });
@@ -9963,10 +10000,10 @@ impl SheafApp {
                     ui.add(egui::TextEdit::singleline(name).desired_width(160.0)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(name.clone());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -10008,11 +10045,11 @@ impl SheafApp {
                     ui.add(egui::DragValue::new(count).range(1..=MAX_ADDED_COLUMNS)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(*count);
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -10043,7 +10080,7 @@ impl SheafApp {
                         ui.end_row();
                     });
                     ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
+                        if ui.push_button("OK").clicked() {
                             let (book, sheet, name, long) =
                                 (d.book, d.sheet, d.name.clone(), d.long_name.trim().to_string());
                             let name = name.trim().to_string();
@@ -10083,7 +10120,7 @@ impl SheafApp {
                             }
                             done = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             done = true;
                         }
                     });
@@ -10138,7 +10175,7 @@ impl SheafApp {
                     ui.label(text);
                 });
                 ui.add_space(8.0);
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     close = true;
                 }
             });
@@ -10157,10 +10194,10 @@ impl SheafApp {
                     let done = self.doc.edit(what, |p| {
                         let l = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).ok_or("the layer is gone")?;
                         match label.and_then(|k| l.labels.get_mut(k)) {
-                            Some(t) => t.text = sheaf_core::graph::table_text(&cells),
+                            Some(t) => t.text = argos_core::graph::table_text(&cells),
                             None => {
                                 let font = l.new_label_font();
-                                l.labels.push(sheaf_core::graph::TextLabel::table(&cells, 0.1, 0.1, font));
+                                l.labels.push(argos_core::graph::TextLabel::table(&cells, 0.1, 0.1, font));
                             }
                         }
                         Ok::<_, &str>(())
@@ -10219,13 +10256,13 @@ impl SheafApp {
                 ui.label("Save them first?");
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         answer = Some(0);
                     }
-                    if ui.button("Don't save").clicked() {
+                    if ui.push_button("Don't save").clicked() {
                         answer = Some(1);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         answer = Some(2);
                     }
                 });
@@ -10373,7 +10410,7 @@ impl SheafApp {
                         let cells: Vec<_> = arg
                             .split(',')
                             .filter_map(|r| r.trim().parse::<usize>().ok())
-                            .map(|r| sheaf_core::DataCell::new(y, r.saturating_sub(1)))
+                            .map(|r| argos_core::DataCell::new(y, r.saturating_sub(1)))
                             .collect();
                         self.data_edit(DataEdit::Mask { cells, masked: true });
                     }
@@ -10385,19 +10422,19 @@ impl SheafApp {
                             "x" | "y" => {
                                 self.text_dialog = TextDialog::axis_title(&self.doc, id, 0, arg == "y");
                                 Some(if arg == "y" {
-                                    sheaf_plot::scene::ObjectKind::YTitle
+                                    argos_plot::scene::ObjectKind::YTitle
                                 } else {
-                                    sheaf_plot::scene::ObjectKind::XTitle
+                                    argos_plot::scene::ObjectKind::XTitle
                                 })
                             }
                             "legend" => {
                                 self.text_dialog = TextDialog::legend(&self.doc, id, 0);
-                                Some(sheaf_plot::scene::ObjectKind::Legend)
+                                Some(argos_plot::scene::ObjectKind::Legend)
                             }
                             _ => arg.parse::<usize>().ok().map(|n| {
                                 let label = n.saturating_sub(1);
                                 self.text_dialog = TextDialog::edit(&self.doc, id, 0, label);
-                                sheaf_plot::scene::ObjectKind::Label(label)
+                                argos_plot::scene::ObjectKind::Label(label)
                             }),
                         };
                         if let Some(object) = object {
@@ -10413,7 +10450,7 @@ impl SheafApp {
                         let shape = n.saturating_sub(1);
                         self.shape_dialog = ShapeDialog::edit(&self.doc, id, 0, shape);
                         self.graphs.entry(id).or_default().selected =
-                            Some((0, sheaf_plot::scene::ObjectKind::Shape(shape)));
+                            Some((0, argos_plot::scene::ObjectKind::Shape(shape)));
                         self.focus(id);
                     }
                 }
@@ -10657,8 +10694,8 @@ impl SheafApp {
 
 /// The report of a fit as plain lines for the Results Log: the equation, the parameters with their
 /// standard errors, the fit statistics and any warnings.
-fn fit_lines(outcome: &sheaf_core::fitting::FitOutcome) -> Vec<String> {
-    let n = |v: f64| sheaf_core::format::format_general(v, 6);
+fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
+    let n = |v: f64| argos_core::format::format_general(v, 6);
     let mut lines = fit_report_lines(&outcome.report);
     let at = lines.iter().position(|l| l.starts_with("  Note: ")).unwrap_or(lines.len());
     lines.splice(at..at, outcome.derived.iter().map(|(name, value)| format!("  {name} = {}", n(*value))));
@@ -10666,8 +10703,8 @@ fn fit_lines(outcome: &sheaf_core::fitting::FitOutcome) -> Vec<String> {
 }
 
 /// The lines of [`fit_lines`] that come from the report alone.
-fn fit_report_lines(r: &sheaf_core::fitting::Report) -> Vec<String> {
-    let n = |v: f64| sheaf_core::format::format_general(v, 6);
+fn fit_report_lines(r: &argos_core::fitting::Report) -> Vec<String> {
+    let n = |v: f64| argos_core::format::format_general(v, 6);
     let mut lines = vec![format!("{}: {}", r.model, r.equation)];
     for p in &r.params {
         lines.push(if p.fixed {
@@ -10752,7 +10789,7 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
     }
 }
 
-impl eframe::App for SheafApp {
+impl eframe::App for ArgosApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
         let mut actions: Vec<Action> = Vec::new();
@@ -10870,7 +10907,7 @@ impl eframe::App for SheafApp {
                     let mut content = |id: WindowId, ui: &mut egui::Ui| match doc.project().window(id) {
                         Some(Window::Workbook(b)) => {
                             // Sticky notes (T421): the book's, then the shown sheet's.
-                            use sheaf_core::sticky::NoteTarget;
+                            use argos_core::sticky::NoteTarget;
                             crate::sticky_view::strip(ui, doc, NoteTarget::Window(id), "Book note", actions);
                             let sheet = b.active_sheet;
                             crate::sticky_view::strip(ui, doc, NoteTarget::Sheet(id, sheet), "Sheet note", actions);
@@ -10886,7 +10923,7 @@ impl eframe::App for SheafApp {
                             });
                         }
                         Some(Window::Graph(_)) => {
-                            use sheaf_core::sticky::NoteTarget;
+                            use argos_core::sticky::NoteTarget;
                             crate::sticky_view::strip(ui, doc, NoteTarget::Window(id), "Note", actions);
                             graph_view::show(ui, doc, id, graphs.entry(id).or_default(), actions);
                         }
@@ -10897,7 +10934,7 @@ impl eframe::App for SheafApp {
                         // matrix window itself comes with the next slice.
                         Some(Window::Matrix(_)) => {
                             // Sticky note (T460), then the matrix below it.
-                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            let target = argos_core::sticky::NoteTarget::Window(id);
                             crate::sticky_view::strip(ui, doc, target, "Note", actions);
                             let rest = ui.available_rect_before_wrap();
                             ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
@@ -10905,7 +10942,7 @@ impl eframe::App for SheafApp {
                             });
                         }
                         Some(Window::Layout(_)) => {
-                            let target = sheaf_core::sticky::NoteTarget::Window(id);
+                            let target = argos_core::sticky::NoteTarget::Window(id);
                             crate::sticky_view::strip(ui, doc, target, "Note", actions);
                             let rest = ui.available_rect_before_wrap();
                             ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| {
@@ -11018,8 +11055,8 @@ fn panel_data<'a>(
 
 /// Theme Organizer's Apply Now on a graph (T102): an axis theme goes to every axis of every layer, a
 /// graph theme to the whole graph, a legend theme (T167) to every shown legend.
-pub(crate) fn apply_graph_theme(g: &mut sheaf_core::graph::Graph, format: &sheaf_core::format_clip::FormatClip) {
-    use sheaf_core::format_clip::{AxisPart, FormatClip, paste_axis, paste_graph};
+pub(crate) fn apply_graph_theme(g: &mut argos_core::graph::Graph, format: &argos_core::format_clip::FormatClip) {
+    use argos_core::format_clip::{AxisPart, FormatClip, paste_axis, paste_graph};
     match format {
         FormatClip::Axis(_) => {
             for layer in 0..g.layers.len() {
@@ -11034,7 +11071,7 @@ pub(crate) fn apply_graph_theme(g: &mut sheaf_core::graph::Graph, format: &sheaf
         }
         FormatClip::LegendStyles(_) => {
             for layer in 0..g.layers.len() {
-                sheaf_core::format_clip::paste_legend_styles(g, layer, format);
+                argos_core::format_clip::paste_legend_styles(g, layer, format);
             }
         }
     }
@@ -11042,8 +11079,8 @@ pub(crate) fn apply_graph_theme(g: &mut sheaf_core::graph::Graph, format: &sheaf
 
 /// Set Sampling Interval's "From X Column" (T228): the X column the column is plotted against, checked
 /// for even spacing (Origin's `vinc`); `None` when it has no X column.
-fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<crate::dialogs::sampling::FromX> {
-    use sheaf_core::sampling::{INCREMENT_TOLERANCE, check_increment};
+fn sampling_from_x(project: &argos_core::Project, column: ColumnId) -> Option<crate::dialogs::sampling::FromX> {
+    use argos_core::sampling::{INCREMENT_TOLERANCE, check_increment};
     let (_, sheet, _) = project.locate(column)?;
     let x = sheet.x_for(sheet.column_index(column)?)?;
     let values = x.numeric().unwrap_or(&[]);
@@ -11059,14 +11096,14 @@ fn sampling_from_x(project: &sheaf_core::Project, column: ColumnId) -> Option<cr
 }
 
 /// The importer a book's source file is read again with (Re-Import, T98); `None` for a book not
-/// imported from a data file (made in Sheaf, or opened from a project).
+/// imported from a data file (made in Argos, or opened from a project).
 /// A PDF file, by its extension (T463).
 pub(crate) fn is_pdf(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 
 /// The status line after a re-import (T98): the file, the size, and the columns not added or emptied.
-fn reimport_status(path: &Path, r: &sheaf_core::reimport::ReimportReport) -> String {
+fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> String {
     let mut s = format!("Re-imported {}: {} column(s), {} row(s)", path.display(), r.columns, r.rows);
     if r.ignored > 0 {
         s.push_str(&format!("; {} more column(s) in the file were not added", r.ignored));
@@ -11077,34 +11114,34 @@ fn reimport_status(path: &Path, r: &sheaf_core::reimport::ReimportReport) -> Str
     s
 }
 
-pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::ImportKind> {
+pub(crate) fn reimport_kind(book: &argos_core::Workbook) -> Option<argos_io::ImportKind> {
     match book.source.as_ref()?.importer.as_str() {
-        "ascii" => Some(sheaf_io::ImportKind::Ascii),
-        "chi" => Some(sheaf_io::ImportKind::Chi),
+        "ascii" => Some(argos_io::ImportKind::Ascii),
+        "chi" => Some(argos_io::ImportKind::Chi),
         // A book taken from an Origin project is not one file's data.
         "opj" | "opju" | "" => None,
         // Every other importer (Excel, PDF, JCAMP-DX, VAMAS, WAV ... SIE) reads one file that the automatic dispatch
         // recognises again by its content or extension.
-        _ => Some(sheaf_io::ImportKind::Auto),
+        _ => Some(argos_io::ImportKind::Auto),
     }
 }
 
 /// Reads `path` again with `kind` and the saved options, and replaces the data of `book` in one undo
 /// step; the book's source becomes `path`.
 pub(crate) fn reimport_book(
-    doc: &mut sheaf_core::Document,
+    doc: &mut argos_core::Document,
     book: WindowId,
     path: &Path,
-    kind: sheaf_io::ImportKind,
-) -> Result<sheaf_core::reimport::ReimportReport, String> {
+    kind: argos_io::ImportKind,
+) -> Result<argos_core::reimport::ReimportReport, String> {
     let source = doc.project().workbook(book).and_then(|b| b.source.as_ref()).ok_or("No original import source")?;
-    let fresh = sheaf_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
+    let fresh = argos_io::import_file_again(path, kind, source).map_err(|e| e.to_string())?;
     doc.edit("Re-import", |p| {
         let r = p.replace_book_data(book, &fresh.workbook)?;
         if let Some(b) = p.workbook_mut(book) {
             b.source = fresh.workbook.source.clone();
         }
-        Ok::<_, sheaf_core::project::ProjectError>(r)
+        Ok::<_, argos_core::project::ProjectError>(r)
     })
     .map_err(|e| e.to_string())
 }
@@ -11121,21 +11158,21 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// The rows Flash Fill would write in `column`: rows with a value by the rule whose cell is empty.
-fn fill_rows(project: &sheaf_core::Project, column: ColumnId, fill: &sheaf_core::flash_fill::FlashFill) -> usize {
+fn fill_rows(project: &argos_core::Project, column: ColumnId, fill: &argos_core::flash_fill::FlashFill) -> usize {
     let Some(c) = project.column(column) else { return 0 };
     (0..fill.values.len())
         .filter(|&r| !fill.examples.contains(&r) && !fill.values[r].is_empty())
-        .filter(|&r| sheaf_core::indexed::level_text(c, r).is_none_or(|t| t.is_empty()))
+        .filter(|&r| argos_core::indexed::level_text(c, r).is_none_or(|t| t.is_empty()))
         .count()
 }
 
 /// Flash Fill as you type (T602): the fill to offer for `column` after a cell edit, when its typed cells are two or
 /// more examples that are not all numbers, a text rule (not arithmetic) builds them all from the columns to the left,
 /// and it would fill at least one empty row.
-fn suggest_flash_fill(project: &sheaf_core::Project, column: ColumnId) -> Option<sheaf_core::flash_fill::FlashFill> {
+fn suggest_flash_fill(project: &argos_core::Project, column: ColumnId) -> Option<argos_core::flash_fill::FlashFill> {
     let c = project.column(column)?;
     let typed: Vec<String> =
-        (0..c.len()).filter_map(|r| sheaf_core::indexed::level_text(c, r)).filter(|t| !t.is_empty()).collect();
+        (0..c.len()).filter_map(|r| argos_core::indexed::level_text(c, r)).filter(|t| !t.is_empty()).collect();
     if typed.len() < 2 || typed.iter().all(|t| t.trim().parse::<f64>().is_ok()) {
         return None;
     }

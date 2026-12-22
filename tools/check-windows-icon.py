@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Verify the built PE's application icon against Sheaf's source ICO, using only the standard library.
+"""Verify the built PE's application icon against Argos's source ICO, using only the standard library.
 
-    python tools/check-windows-icon.py target/debug/sheaf-app.exe
+    python tools/check-windows-icon.py target/debug/argos-app.exe
 
 This reads the actual RT_GROUP_ICON and RT_ICON resources, checks every frame's dimensions and
 payload, and fails if the executable has no application icon or contains different artwork.
@@ -127,7 +127,7 @@ def verify(executable: Path, icon: Path) -> list[tuple[int, int]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
-    parser.add_argument("--icon", type=Path, default=Path(__file__).resolve().parents[1] / "crates/app/assets/icon/sheaf.ico")
+    parser.add_argument("--icon", type=Path, default=Path(__file__).resolve().parents[1] / "crates/app/assets/icon/argos.ico")
     args = parser.parse_args()
     try:
         sizes = verify(args.executable, args.icon)

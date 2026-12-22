@@ -13,11 +13,11 @@ The six greyed items work. Reuse the T38 recent file (`recent.json`, locked merg
 Only documentation and screenshots: up to 10 recently used commands at the bottom of the Plot, Worksheet, Analysis
 and Statistics menus (FAQ-873, user guide); `1 Nonlinear Curve Fit: <default>...` seen in the Analysis menu. No
 page describes Recent Exports; Origin 2016's `MRFiles.ini` has no export list. Everything else is an unmeasured
-Sheaf choice, labelled so in the spec.
+Argos choice, labelled so in the spec.
 
 ## Steps (done)
 
-1. `sheaf_io::recent`: `exports` and `commands` in `RecentList`, `push_export`, `push_command`, `clear_exports`, the
+1. `argos_io::recent`: `exports` and `commands` in `RecentList`, `push_export`, `push_command`, `clear_exports`, the
    locked `record_*` helpers; damaged and older files load.
 2. `crates/app/src/mru.rs`: menu keys (path of labels), lookup in the bar.
 3. `menus.rs`: `Entry::Mru`, `Entry::Exports`, the six items, `Cmd::ClearRecentExports`; one recording point in

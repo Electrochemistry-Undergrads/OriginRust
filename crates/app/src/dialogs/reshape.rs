@@ -3,9 +3,9 @@
 //! is selected).
 
 use super::frame::{DialogButton, button_row};
+use argos_core::reshape::Reduce;
+use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
-use sheaf_core::reshape::Reduce;
-use sheaf_core::{ColumnId, Document, WindowId};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ReshapeKind {
@@ -166,7 +166,7 @@ impl ReshapeDialog {
                     ReshapeKind::Stack => p.stack_columns(book, sheet, &columns),
                     ReshapeKind::Unstack => match (key, value) {
                         (Some(k), Some(v)) => p.unstack_columns(book, sheet, k, v),
-                        _ => Err(sheaf_core::analysis::AnalysisError::BadOption(
+                        _ => Err(argos_core::analysis::AnalysisError::BadOption(
                             "choose the key and value columns".into(),
                         )),
                     },

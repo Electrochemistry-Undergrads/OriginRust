@@ -6,7 +6,7 @@
 
 ## What it does
 
-`sheaf_io::isf` reads Tektronix `.isf` waveforms with Origin 2016's layout (a sheet named after the file, an X
+`argos_io::isf` reads Tektronix `.isf` waveforms with Origin 2016's layout (a sheet named after the file, an X
 column `XZERO + i * XINCR` in `XUNIT`, a Y column in `YUNIT` with `WFID` as comment) and the preamble's values
 (`BYT_OR`, `BN_FMT` RI/RP/FP, binary or ASCII curves). Origin 2016 reads the curve one byte early and always
 little-endian, so its values are wrong; the spec records both.

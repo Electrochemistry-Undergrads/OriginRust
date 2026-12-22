@@ -18,7 +18,7 @@ level) with angular sizes proportional to a value column, coloured by value as O
   Wedge colour follows its value; a category's colour follows its children's mean value; missing text
   appears unfilled. Plot Details: Pie Geometry tab (Rotation, Radius/Center, Doughnut) and Labels
   tab; the sunburst is a variant of the Doughnut plot. [W:origin-help/sunburst-plot]
-- Not documented (Sheaf's choices, unmeasured): innermost ring = first (top) level, start angle 90°
+- Not documented (Argos's choices, unmeasured): innermost ring = first (top) level, start angle 90°
   (12 o'clock) clockwise, doughnut hole 30 % of the radius, equal ring widths, 0.5 pt white borders,
   colour map = the shared ramp (`plots::map_color`) over the leaf value range, labels (name, hidden
   when the wedge is too small; orientation along the wedge's mid-angle, flipped to stay upright),

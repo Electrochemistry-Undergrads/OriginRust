@@ -15,7 +15,7 @@ pub const MIN_ZOOM: f32 = 0.25;
 /// The zoom factor of one Zoom In click and of Zoom Out (Origin: 100 % to 200 % and back, by halves
 /// down to 25 %).
 pub const CLICK_FACTOR: f32 = 2.0;
-/// The Zoom-Panning tool's "+" and "-" (measured: 100 % to 125 % and to 85 %); Sheaf uses them for
+/// The Zoom-Panning tool's "+" and "-" (measured: 100 % to 125 % and to 85 %); Argos uses them for
 /// one wheel notch with the tool too.
 pub const PAN_ZOOM_IN: f32 = 1.25;
 pub const PAN_ZOOM_OUT: f32 = 0.85;

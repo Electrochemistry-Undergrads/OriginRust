@@ -9,7 +9,7 @@
   that Origin refuses is reported as "ERR line N" on the console and the run goes on. The project
   is saved to -Out (an existing file is never overwritten). The PNG of each graph goes to
   -PngDir as <graph name>.png (800 pixels wide). Takes the system-wide lock
-  Global\SheafOriginReference, is killed by a watchdog after -TimeoutSec seconds, and closes only
+  Global\ArgosOriginReference, is killed by a watchdog after -TimeoutSec seconds, and closes only
   the Origin it started.
 
 .EXAMPLE
@@ -28,7 +28,7 @@ New-Item -ItemType Directory -Force -Path $PngDir | Out-Null
 $PngDir = (Resolve-Path -LiteralPath $PngDir).Path
 $lines = Get-Content -LiteralPath $Script
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 $o = $null

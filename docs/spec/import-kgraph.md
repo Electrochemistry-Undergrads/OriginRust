@@ -1,9 +1,9 @@
 # Importing KaleidaGraph data files
 
 T661. Origin 2016 has a KaleidaGraph filter (`Filters/KaleidaGraph.oif`, X-Function `impKG`, `*.qda`, designations
-XY; its reader is the Origin C file `OriginC/OriginLab/kgraph.C`, shipped as source). Sheaf reads KaleidaGraph data
-files through the ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.qda` and `.qpc`, drag and
-drop; `sheaf_io::kgraph`), tried on those extensions (the file has no signature). The workbook is the one Origin 2016
+XY; its reader is the Origin C file `OriginC/OriginLab/kgraph.C`, shipped as source). Argos reads KaleidaGraph data
+files through the ordinary import (`argos import FILE`, File > Import, whose chooser lists `.qda` and `.qpc`, drag and
+drop; `argos_io::kgraph`), tried on those extensions (the file has no signature). The workbook is the one Origin 2016
 gave hand-made files (2026-12-08, hidden Origin through `tools/origin-ref/run-labtalk-lines.ps1`,
 `impKG fname:=...`; the files and probe scripts are in `re-workspace/scratch/t661`, not committed).
 
@@ -19,11 +19,11 @@ Big-endian throughout.
   1904-01-01), a 2-byte mask per row except for text, 8 format bytes (bit 2 of the last marks a time) and the
   128-byte column name.
 
-Origin refuses files under 1000 bytes; Sheaf reads any file whose columns are complete.
+Origin refuses files under 1000 bytes; Argos reads any file whose columns are complete.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured) | Sheaf |
+| | Origin 2016 (measured) | Argos |
 |---|---|---|
 | Book | named after the file (a), long name the file name (a.qpc) | long name the file name |
 | Sheet | one, named after the file | the same |
@@ -44,4 +44,4 @@ Origin refuses files under 1000 bytes; Sheaf reads any file whose columns are co
 
 - `crates/io/src/kgraph.rs`: a version 12 file as Origin laid it out, a version 5 file with 2-byte counts, float
   days and the time bit, refusals.
-- `crates/cli/tests/import_kgraph.rs`: `sheaf import` of a `.qda` file.
+- `crates/cli/tests/import_kgraph.rs`: `argos import` of a `.qda` file.

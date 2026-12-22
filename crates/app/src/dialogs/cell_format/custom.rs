@@ -1,9 +1,10 @@
 //! RGB/HTML/HSL drafts stay local to one Format Cells or Properties window.
 mod html;
 
+use crate::buttons::{PushButton as _, push};
 use crate::custom_colors::hsl;
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 
 pub(in crate::dialogs) struct Picker {
     draft: html::Draft,
@@ -110,8 +111,8 @@ impl Picker {
             ui.label(if self.hsl_active { "Enter whole numbers from 0 to 255." } else { self.draft.error_message() });
         }
         crate::custom_colors::add_button(ui, color, &format!("{prefix} draft"));
-        let accept = ui.add_enabled(color.is_some(), egui::Button::new(format!("Use {prefix}"))).clicked();
-        if ui.button(format!("Cancel {prefix} draft")).clicked() {
+        let accept = ui.add_enabled(color.is_some(), push(egui::Button::new(format!("Use {prefix}")))).clicked();
+        if ui.push_button(format!("Cancel {prefix} draft")).clicked() {
             return Some(Choice::Cancel);
         }
         if (accept || enter)

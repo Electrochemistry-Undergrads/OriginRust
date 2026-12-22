@@ -10,14 +10,14 @@ publish = false
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-sheaf-core = { path = "crates/core" }
-sheaf-calc = { path = "crates/calc" }
-sheaf-expr = { path = "crates/expr" }
-sheaf-fit = { path = "crates/fit" }
-sheaf-io = { path = "crates/io" }
-sheaf-plot = { path = "crates/plot" }
-sheaf-ops = { path = "crates/ops" }
-sheaf-mcp = { path = "crates/mcp" }
+argos-core = { path = "crates/core" }
+argos-calc = { path = "crates/calc" }
+argos-expr = { path = "crates/expr" }
+argos-fit = { path = "crates/fit" }
+argos-io = { path = "crates/io" }
+argos-plot = { path = "crates/plot" }
+argos-ops = { path = "crates/ops" }
+argos-mcp = { path = "crates/mcp" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 thiserror = "2"

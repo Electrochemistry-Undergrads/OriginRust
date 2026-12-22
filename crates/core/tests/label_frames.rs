@@ -1,5 +1,5 @@
-use sheaf_core::Color;
-use sheaf_core::graph::{DataLabels, LabelFrame};
+use argos_core::Color;
+use argos_core::graph::{DataLabels, LabelFrame};
 
 #[test]
 fn old_labels_keep_their_saved_shape_and_frame_settings_round_trip() {

@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{Connect, Plot, PlotKind, SymbolShape};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{Connect, Plot, PlotKind, SymbolShape};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const BACKGROUND: Color = Color::rgb(220, 220, 220);
 

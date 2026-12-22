@@ -1,11 +1,11 @@
-//! Runs the `sheaf` program itself on small files and checks what it prints and writes.
+//! Runs the `argos` program itself on small files and checks what it prints and writes.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// A fresh folder in the system temp directory.
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-test-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-test-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -22,9 +22,9 @@ fn data_file(dir: &Path) -> PathBuf {
     path
 }
 
-/// Runs `sheaf` and returns (success, stdout, stderr).
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+/// Runs `argos` and returns (success, stdout, stderr).
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -38,7 +38,7 @@ fn integrate_prints_the_areas_and_exports_the_result_sheet() {
     let data = data_file(&dir);
     let export = dir.join("areas.csv");
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "integrate", data.to_str().unwrap(), "--export", export.to_str().unwrap()]);
+        argos(&["analyze", "integrate", data.to_str().unwrap(), "--export", export.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
     let lines: Vec<&str> = stdout.lines().collect();
     assert!(lines[0].starts_with("Data") && lines[0].contains("Area (C)"), "header: {}", lines[0]);
@@ -56,8 +56,8 @@ fn integrate_prints_the_areas_and_exports_the_result_sheet() {
 fn a_row_range_with_baseline_and_a_saved_project() {
     let dir = scratch("rows");
     let data = data_file(&dir);
-    let project = dir.join("out.sheaf");
-    let (ok, stdout, stderr) = sheaf(&[
+    let project = dir.join("out.argos");
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "integrate",
         data.to_str().unwrap(),
@@ -72,13 +72,13 @@ fn a_row_range_with_baseline_and_a_saved_project() {
     // Rows 3 to 5 are t = 2, 3, 4; the area under y = t is 6.
     assert!(stdout.lines().nth(1).unwrap().split_whitespace().collect::<Vec<_>>()[2..5] == ["6", "2", "4"]);
     // The saved project has the running integral next to its source, and the result sheet.
-    let (ok, info, stderr) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, stderr) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
     assert!(info.contains("Integral of ramp"), "{info}");
     assert!(info.contains("Integrate1"), "{info}");
     // Analysing the saved project again works on a named sheet of it.
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "stats", project.to_str().unwrap(), "--sheet", "Integrate1", "--y", "Area"]);
+        argos(&["analyze", "stats", project.to_str().unwrap(), "--sheet", "Integrate1", "--y", "Area"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Mean"), "{stdout}");
 }
@@ -90,13 +90,13 @@ fn normalize_matches_a_reference_column_or_divides_by_a_reference_cell() {
     let data = data_file(&dir);
     let d = data.to_str().unwrap();
     let normalized = |extra: &[&str], tag: &str| -> Vec<f64> {
-        let project = dir.join(format!("{tag}.sheaf"));
+        let project = dir.join(format!("{tag}.argos"));
         let mut args = vec!["analyze", "normalize", d, "--y", "ramp"];
         args.extend_from_slice(extra);
         args.extend_from_slice(&["--save", project.to_str().unwrap()]);
-        let (ok, _, stderr) = sheaf(&args);
+        let (ok, _, stderr) = argos(&args);
         assert!(ok, "{args:?}: {stderr}");
-        let p = sheaf_io::project_file::load(&project).unwrap();
+        let p = argos_io::project_file::load(&project).unwrap();
         let c =
             p.workbooks().next().unwrap().sheets[0].columns.iter().find(|c| c.long_name == "Normalized ramp").unwrap();
         c.numeric().unwrap().to_vec()
@@ -115,7 +115,7 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     let data = data_file(&dir);
     let out = dir.join("out.csv");
     // A constant column goes through the FFT filter unchanged.
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "smooth",
         data.to_str().unwrap(),
@@ -133,7 +133,7 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     assert!(text.lines().any(|l| l == "5,2,2,5"), "{text}");
 
     // The interpolating B-spline reproduces a straight line.
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "interpolate",
         data.to_str().unwrap(),
@@ -153,7 +153,7 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     assert!(text.lines().any(|l| l == "1,2,1,2.5"), "{text}");
 
     // A smoothing factor above zero gives a smoothing spline; a negative one is refused.
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "interpolate",
         data.to_str().unwrap(),
@@ -173,7 +173,7 @@ fn the_fft_filter_and_the_b_spline_can_be_chosen() {
     // Row 2 of the result column (the fourth column, after the names, units and comments lines).
     let middle: f64 = text.lines().nth(4).unwrap().split(',').nth(3).unwrap().parse().unwrap();
     assert!((middle - 2.5).abs() < 1e-9, "{text}");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "interpolate",
         data.to_str().unwrap(),
@@ -192,7 +192,7 @@ fn smooth_sort_and_filter_write_what_they_say() {
     let dir = scratch("misc");
     let data = data_file(&dir);
     let out = dir.join("out.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "smooth",
         data.to_str().unwrap(),
@@ -211,7 +211,7 @@ fn smooth_sort_and_filter_write_what_they_say() {
     // A moving average of a straight line is the line itself.
     assert!(text.lines().any(|l| l == "5,2,5,5"), "{text}");
 
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "sort",
         data.to_str().unwrap(),
@@ -225,7 +225,7 @@ fn smooth_sort_and_filter_write_what_they_say() {
     assert!(stdout.contains("sorted by column ramp"));
     assert_eq!(std::fs::read_to_string(&out).unwrap().lines().nth(2), Some("10,2,10"));
 
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "filter",
         data.to_str().unwrap(),
@@ -257,7 +257,7 @@ fn mistakes_give_a_message_and_a_failure_code() {
         (vec!["analyze", "filter", d, "--where", "col(zzz) > 1"], "zzz"),
         (vec!["analyze", "interpolate", d, "--x-min", "1"], "both --x-min and --x-max"),
     ] {
-        let (ok, _, stderr) = sheaf(&args);
+        let (ok, _, stderr) = argos(&args);
         assert!(!ok, "{args:?} should fail");
         assert!(stderr.contains(expect), "{args:?}: expected '{expect}' in: {stderr}");
     }
@@ -268,7 +268,7 @@ fn integrate_ranges_prints_one_row_per_interval_and_column() {
     let dir = scratch("ranges");
     let data = data_file(&dir);
     let export = dir.join("ranges.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "integrate",
         data.to_str().unwrap(),
@@ -300,7 +300,7 @@ fn subtract_ref_and_math_use_a_reference_from_another_file() {
     let blank = dir.join("blank.csv");
     std::fs::write(&blank, "t,ref\ns,A\n2,1\n4,2\n6,3\n").unwrap();
     let export = dir.join("sub.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "subtract-ref",
         data.to_str().unwrap(),
@@ -321,7 +321,7 @@ fn subtract_ref_and_math_use_a_reference_from_another_file() {
     assert_eq!(rows[10], "10,2,10,5");
     // Common range only: a new sheet with t = 2..6.
     let out = dir.join("common.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "math",
         data.to_str().unwrap(),
@@ -343,7 +343,7 @@ fn subtract_ref_and_math_use_a_reference_from_another_file() {
     assert_eq!(body.len(), 5, "{text}");
     assert!(body.iter().all(|l| l.ends_with(",2")), "{text}");
     // A constant, with a negative value.
-    let (ok, stdout, stderr) = sheaf(&["analyze", "math", data.to_str().unwrap(), "--y", "ramp", "--value", "-3"]);
+    let (ok, stdout, stderr) = argos(&["analyze", "math", data.to_str().unwrap(), "--y", "ramp", "--value", "-3"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Curve math"), "{stdout}");
 }
@@ -354,7 +354,7 @@ fn column_math_goes_row_by_row() {
     let data = data_file(&dir);
     let out = dir.join("colmath.csv");
     // ramp minus flat (2), row by row; Add is the default operator as in Origin.
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "column-math",
         data.to_str().unwrap(),
@@ -373,7 +373,7 @@ fn column_math_goes_row_by_row() {
     assert_eq!(rows[0], "0,2,0,-2");
     assert_eq!(rows[10], "10,2,10,8");
     let (ok, _, stderr) =
-        sheaf(&["analyze", "column-math", data.to_str().unwrap(), "--y", "ramp", "--value", "1", "--common"]);
+        argos(&["analyze", "column-math", data.to_str().unwrap(), "--y", "ramp", "--value", "1", "--common"]);
     assert!(!ok && stderr.contains("row by row"), "{stderr}");
 }
 
@@ -382,7 +382,7 @@ fn convolution_and_signal_correlation_write_a_new_sheet() {
     let dir = scratch("signal");
     let data = data_file(&dir);
     let out = dir.join("conv.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "convolution",
         data.to_str().unwrap(),
@@ -400,7 +400,7 @@ fn convolution_and_signal_correlation_write_a_new_sheet() {
     // 0..10 convolved with eleven 2s: 0, 2, 6, ...
     assert_eq!(rows[..3], ["0,0", "1,2", "2,6"]);
     let out = dir.join("corr.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "signal-correlation",
         data.to_str().unwrap(),
@@ -425,7 +425,7 @@ fn fft_writes_a_spectrum() {
     let dir = scratch("fft");
     let data = data_file(&dir);
     let out = dir.join("fft.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "fft",
         data.to_str().unwrap(),
@@ -451,7 +451,7 @@ fn ifft_of_two_columns() {
     let data = data_file(&dir);
     let out = dir.join("ifft.csv");
     // ramp as the real part and flat (2) as the imaginary part, in FFT order.
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "ifft",
         data.to_str().unwrap(),
@@ -477,7 +477,7 @@ fn fft_filter_adds_a_column() {
     let dir = scratch("fft-filter");
     let data = data_file(&dir);
     let out = dir.join("filtered.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "fft-filter",
         data.to_str().unwrap(),
@@ -509,7 +509,7 @@ fn envelope_writes_both_curves_to_a_new_sheet() {
     let data = dir.join("peaks.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("env.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "envelope",
         data.to_str().unwrap(),
@@ -530,7 +530,7 @@ fn envelope_writes_both_curves_to_a_new_sheet() {
     assert!(rows[0].starts_with("0,1.61383928571429,0,1.5"), "{text}");
     assert!(rows[1].starts_with("9,5,9,"), "{text}");
     // Too few extremes: refused.
-    let (ok, _, stderr) = sheaf(&["analyze", "envelope", data.to_str().unwrap(), "--y", "y", "--npts", "10"]);
+    let (ok, _, stderr) = argos(&["analyze", "envelope", data.to_str().unwrap(), "--y", "y", "--npts", "10"]);
     assert!(!ok && stderr.contains("extreme"), "{stderr}");
 }
 
@@ -539,7 +539,7 @@ fn coherence_writes_frequency_and_coherence() {
     let dir = scratch("coherence");
     let data = data_file(&dir);
     let out = dir.join("coherence.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "coherence",
         data.to_str().unwrap(),
@@ -570,7 +570,7 @@ fn coherence_writes_frequency_and_coherence() {
     assert_eq!(rows[0], "0,1", "{text}");
     assert_eq!(rows[4], "1,1", "{text}");
     // A window longer than the FFT is refused.
-    let (ok, _, _) = sheaf(&[
+    let (ok, _, _) = argos(&[
         "analyze",
         "coherence",
         data.to_str().unwrap(),
@@ -591,7 +591,7 @@ fn decimate_writes_every_nth_point_to_a_new_sheet() {
     let dir = scratch("decimate");
     let data = data_file(&dir);
     let out = dir.join("decimated.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "decimate",
         data.to_str().unwrap(),
@@ -607,7 +607,7 @@ fn decimate_writes_every_nth_point_to_a_new_sheet() {
     let rows: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().skip(3).map(str::to_string).collect();
     assert_eq!(rows, ["0,0", "2,2", "4,4", "6,6", "8,8", "10,10"]);
     // Origin refuses a factor of 3 on 11 points.
-    let (ok, _, stderr) = sheaf(&["analyze", "decimate", data.to_str().unwrap(), "--y", "ramp", "--factor", "3"]);
+    let (ok, _, stderr) = argos(&["analyze", "decimate", data.to_str().unwrap(), "--y", "ramp", "--factor", "3"]);
     assert!(!ok && stderr.contains("at least 30 points"), "{stderr}");
 }
 
@@ -630,7 +630,7 @@ V,A
     )
     .unwrap();
     let out = dir.join("trace.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "trace-interp",
         data.to_str().unwrap(),
@@ -653,7 +653,7 @@ V,A
         ("1,0".into(), "3,1".into(), "-1,1".into())
     );
     // One point is no trace.
-    let (ok, _, stderr) = sheaf(&["analyze", "trace-interp", data.to_str().unwrap(), "--y", "i", "--points", "1"]);
+    let (ok, _, stderr) = argos(&["analyze", "trace-interp", data.to_str().unwrap(), "--y", "i", "--points", "1"]);
     assert!(!ok && !stderr.is_empty());
 }
 
@@ -665,21 +665,21 @@ fn deconvolution_and_stft_write_a_new_sheet() {
     let out = dir.join("deconv.csv");
     let o = out.to_str().unwrap();
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--circular", "--export", o]);
+        argos(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--circular", "--export", o]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Deconvolution"), "{stdout}");
     let rows = std::fs::read_to_string(&out).unwrap().lines().skip(3).count();
     assert_eq!(rows, 11, "circular: as many values as the signal");
     // Linear (the default, as Origin): N - m + 1 values, one here.
-    let (ok, _, stderr) = sheaf(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--export", o]);
+    let (ok, _, stderr) = argos(&["analyze", "deconvolution", d, "--y", "flat", "--response", "ramp", "--export", o]);
     assert!(ok, "stderr: {stderr}");
     assert_eq!(std::fs::read_to_string(&out).unwrap().lines().skip(3).count(), 1);
     // Eleven 2s have zeros in their spectrum over 11 points: nothing can be divided by it.
-    let (ok, _, stderr) = sheaf(&["analyze", "deconvolution", d, "--y", "ramp", "--response", "flat", "--circular"]);
+    let (ok, _, stderr) = argos(&["analyze", "deconvolution", d, "--y", "ramp", "--response", "flat", "--circular"]);
     assert!(!ok && stderr.contains("zero"), "{stderr}");
     let out = dir.join("stft.csv");
     let o = out.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "stft",
         d,
@@ -700,7 +700,7 @@ fn deconvolution_and_stft_write_a_new_sheet() {
     let rows: Vec<&str> = text.lines().skip(3).collect();
     assert_eq!(rows.len(), 5, "0 to the Nyquist frequency of 8 points");
     assert_eq!(rows[0].split(',').count(), 5, "frequency and four segments");
-    let (ok, _, stderr) = sheaf(&["analyze", "stft", d, "--y", "ramp"]);
+    let (ok, _, stderr) = argos(&["analyze", "stft", d, "--y", "ramp"]);
     assert!(!ok && stderr.contains("window length"), "11 points, a 64-point window: {stderr}");
 }
 
@@ -708,7 +708,7 @@ fn deconvolution_and_stft_write_a_new_sheet() {
 fn hilbert_adds_a_column() {
     let dir = scratch("hilbert");
     let data = data_file(&dir);
-    let (ok, stdout, stderr) = sheaf(&["analyze", "hilbert", data.to_str().unwrap(), "--y", "ramp"]);
+    let (ok, stdout, stderr) = argos(&["analyze", "hilbert", data.to_str().unwrap(), "--y", "ramp"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Hilbert transform"), "{stdout}");
 }
@@ -718,7 +718,7 @@ fn level_crossing_lists_the_crossings() {
     let dir = scratch("level-crossing");
     let data = data_file(&dir);
     let out = dir.join("lx.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "level-crossing",
         data.to_str().unwrap(),
@@ -753,7 +753,7 @@ fn curve_math_and_range_mistakes_are_explained() {
         (vec!["analyze", "integrate", d, "--ranges", "1-4"], "not a valid X range"),
         (vec!["analyze", "integrate", d, "--ranges", "1:4", "--absolute"], "do not apply"),
     ] {
-        let (ok, _, stderr) = sheaf(&args);
+        let (ok, _, stderr) = argos(&args);
         assert!(!ok, "{args:?} should fail");
         assert!(stderr.contains(expect), "{args:?}: expected '{expect}' in: {stderr}");
     }
@@ -765,10 +765,10 @@ fn info_shows_a_date_time_column_and_the_option_keeps_text() {
     let path = dir.join("icp.csv");
     std::fs::write(&path, "Time,Cu\n2026-11-11 13:45:10,1.25\n2026-11-11 13:47:42,12.5\n2026-11-11 13:50:15,24.9\n")
         .unwrap();
-    let (ok, stdout, stderr) = sheaf(&["info", path.to_str().unwrap()]);
+    let (ok, stdout, stderr) = argos(&["info", path.to_str().unwrap()]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains(" date ") && stdout.contains("<2026-11-11 13:45:10 to 2026-11-11 13:50:15>"), "{stdout}");
-    let (ok, stdout, _) = sheaf(&["info", path.to_str().unwrap(), "--dates-as-text"]);
+    let (ok, stdout, _) = argos(&["info", path.to_str().unwrap(), "--dates-as-text"]);
     assert!(ok);
     assert!(stdout.contains(" text") && !stdout.contains(" date "), "{stdout}");
 }
@@ -791,7 +791,7 @@ fn peaks_chain_integrates_and_fits_every_peak() {
     let dir = scratch("peakchain");
     let data = peak_file(&dir);
     let export = dir.join("result.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -816,12 +816,12 @@ fn peaks_chain_integrates_and_fits_every_peak() {
 
     // Origin's Voigt as the peak shape.
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3", "--fit", "voigt"]);
+        argos(&["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3", "--fit", "voigt"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Voigt fit of 2 peaks") && stdout.contains("Fit FWHM"), "{stdout}");
 
     // A function per peak: the first Lorentz, the rest the --fit function.
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -835,14 +835,14 @@ fn peaks_chain_integrates_and_fits_every_peak() {
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Lorentz+Gauss fit of 2 peaks"), "{stdout}");
     let (ok, _, stderr) =
-        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3", "--fit-shapes", "voigt"]);
+        argos(&["analyze", "peaks", data.to_str().unwrap(), "--min-height", "0.3", "--fit-shapes", "voigt"]);
     assert!(!ok && stderr.contains("--fit"), "the per-peak list needs --fit: {stderr}");
 
     // Without any chain option the plain peak finder runs, as before.
-    let (ok, stdout, _) = sheaf(&["analyze", "peaks", data.to_str().unwrap()]);
+    let (ok, stdout, _) = argos(&["analyze", "peaks", data.to_str().unwrap()]);
     assert!(ok && stdout.contains("Peaks1") && !stdout.contains("Area"), "{stdout}");
 
-    let (ok, _, stderr) = sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "anchors"]);
+    let (ok, _, stderr) = argos(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "anchors"]);
     assert!(!ok && stderr.contains("--anchors"), "{stderr}");
 }
 
@@ -863,40 +863,40 @@ fn variance_and_proportion_tests_run_from_the_command_line() {
     let data = groups_file(&dir);
     let file = data.to_str().unwrap();
     let (ok, out, err) =
-        sheaf(&["analyze", "vartest", file, "--y", "untreated", "--variance", "0.1", "--levels", "95"]);
+        argos(&["analyze", "vartest", file, "--y", "untreated", "--variance", "0.1", "--levels", "95"]);
     assert!(ok, "{err}");
     assert!(out.contains("One-sample test for variance") && out.contains("NOT significantly different"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "vartest", file, "--y", "untreated,treated", "--tail", "upper"]);
+    let (ok, out, err) = argos(&["analyze", "vartest", file, "--y", "untreated,treated", "--tail", "upper"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Two-sample test for variance") && out.contains("Alternative Hypothesis: Variance1/Variance2 > 1"),
         "{out}"
     );
-    let (ok, _, err) = sheaf(&["analyze", "vartest", file, "--y", "untreated", "--ratio", "1"]);
+    let (ok, _, err) = argos(&["analyze", "vartest", file, "--y", "untreated", "--ratio", "1"]);
     assert!(!ok && err.contains("exactly two columns"), "{err}");
 
-    let (ok, out, err) = sheaf(&["analyze", "proptest", file, "--successes", "7", "--size", "10", "--exact"]);
+    let (ok, out, err) = argos(&["analyze", "proptest", file, "--successes", "7", "--size", "10", "--exact"]);
     assert!(ok, "{err}");
     assert!(out.contains("One-sample proportion test") && out.contains("Null Hypothesis: Proportion = 0.5"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "proptest", file, "--successes", "15,9", "--size", "40,35", "--levels", "90,95"]);
+        argos(&["analyze", "proptest", file, "--successes", "15,9", "--size", "40,35", "--levels", "90,95"]);
     assert!(ok, "{err}");
     assert!(out.contains("Two-sample proportion test") && out.contains("Proportion1 - Proportion2"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "proptest", file, "--successes", "11", "--size", "10"]);
+    let (ok, _, err) = argos(&["analyze", "proptest", file, "--successes", "11", "--size", "10"]);
     assert!(!ok && err.contains("no more successes"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "proptest", file, "--successes", "1,2,3", "--size", "10,10,10"]);
+    let (ok, _, err) = argos(&["analyze", "proptest", file, "--successes", "1,2,3", "--size", "10,10,10"]);
     assert!(!ok && err.contains("one --successes"), "{err}");
 
     // T267: Poisson rate tests from counts.
     let (ok, out, err) =
-        sheaf(&["analyze", "poissontest", file, "--total", "12", "--size", "5", "--exposure", "2", "--rate", "0.8"]);
+        argos(&["analyze", "poissontest", file, "--total", "12", "--size", "5", "--exposure", "2", "--rate", "0.8"]);
     assert!(ok, "{err}");
     assert!(out.contains("One-sample Poisson rate test") && out.contains("Null Hypothesis: Rate = 0.8"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "poissontest", file, "--total", "20,8", "--size", "10,8", "--levels", "95"]);
+        argos(&["analyze", "poissontest", file, "--total", "20,8", "--size", "10,8", "--levels", "95"]);
     assert!(ok, "{err}");
     assert!(out.contains("Two-sample Poisson rate test") && out.contains("Rate1 - Rate2"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "poissontest", file, "--total", "3", "--size", "0"]);
+    let (ok, _, err) = argos(&["analyze", "poissontest", file, "--total", "3", "--size", "0"]);
     assert!(!ok && err.contains("sample sizes above 0"), "{err}");
 }
 
@@ -905,17 +905,17 @@ fn ttest_anova_normality_and_histogram_run_from_the_command_line() {
     let dir = scratch("stats");
     let data = groups_file(&dir);
     let file = data.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "ttest", file, "--y", "untreated,treated", "--unequal", "--tail", "lower"]);
+    let (ok, out, err) = argos(&["analyze", "ttest", file, "--y", "untreated,treated", "--unequal", "--tail", "lower"]);
     assert!(ok, "{err}");
     assert!(out.contains("untreated vs treated") && out.contains("Welch") && out.contains("rejected"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "ttest", file, "--y", "untreated", "--test", "one-sample", "--mean", "10"]);
+    let (ok, out, err) = argos(&["analyze", "ttest", file, "--y", "untreated", "--test", "one-sample", "--mean", "10"]);
     assert!(ok, "{err}");
     assert!(out.contains("one-sample t-test"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "ttest", file, "--y", "untreated", "--test", "paired"]);
+    let (ok, _, err) = argos(&["analyze", "ttest", file, "--y", "untreated", "--test", "paired"]);
     assert!(!ok && err.contains("exactly two columns"), "{err}");
 
-    let project = dir.join("stats.sheaf");
-    let (ok, out, err) = sheaf(&[
+    let project = dir.join("stats.argos");
+    let (ok, out, err) = argos(&[
         "analyze",
         "anova",
         file,
@@ -930,22 +930,22 @@ fn ttest_anova_normality_and_histogram_run_from_the_command_line() {
     assert!(out.contains("Model") && out.contains("Tukey means comparison") && out.contains("ANOVA1"), "{out}");
 
     let (ok, out, err) =
-        sheaf(&["analyze", "anova", file, "--y", "untreated,treated,third", "--comparison", "holm-bonferroni"]);
+        argos(&["analyze", "anova", file, "--y", "untreated,treated,third", "--comparison", "holm-bonferroni"]);
     assert!(ok, "{err}");
     assert!(out.contains("Bonferroni-Holm means comparison") && out.contains("sorted by p-value"), "{out}");
 
-    let (ok, out, err) = sheaf(&["analyze", "normality", file, "--y", "untreated,treated"]);
+    let (ok, out, err) = argos(&["analyze", "normality", file, "--y", "untreated,treated"]);
     assert!(ok, "{err}");
     assert!(out.contains("Shapiro-Wilk W"), "{out}");
 
     // T279: the stem-and-leaf display, its leaf unit in the notes; a bad unit is refused.
-    let (ok, out, err) = sheaf(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit", "0.1", "--split"]);
+    let (ok, out, err) = argos(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit", "0.1", "--split"]);
     assert!(ok, "{err}");
     assert!(out.contains("leaf unit 0.1") && out.contains("StemLeaf"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit=-1"]);
+    let (ok, _, err) = argos(&["analyze", "stemleaf", file, "--y", "untreated", "--leaf-unit=-1"]);
     assert!(!ok && err.contains("leaf unit"), "{err}");
 
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "histogram",
         file,
@@ -962,7 +962,7 @@ fn ttest_anova_normality_and_histogram_run_from_the_command_line() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("Histogram1") && out.contains("graph Graph1"), "{out}");
-    let (ok, info, err) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Graph1"), "{info}");
 }
@@ -972,18 +972,18 @@ fn stats_can_add_the_other_quantities_and_the_confidence_limits() {
     let dir = scratch("stats-all");
     let data = groups_file(&dir);
     let file = data.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "stats", file, "--y", "untreated"]);
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "untreated"]);
     assert!(ok, "{err}");
     assert!(out.contains("Median") && !out.contains("Variance") && !out.contains("CL of Mean"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--all", "--level", "0.9"]);
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--all", "--level", "0.9"]);
     assert!(ok, "{err}");
     for word in ["IQR", "Variance", "Skewness", "Kurtosis", "CV", "Lower 90% CL of Mean", "Upper 90% CL of Mean"] {
         assert!(out.contains(word), "{word} missing in {out}");
     }
-    let (ok, out, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--add", "variance,limits"]);
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--add", "variance,limits"]);
     assert!(ok, "{err}");
     assert!(out.contains("Variance") && out.contains("Lower 95% CL of Mean") && !out.contains("IQR"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--add", "bogus"]);
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--add", "bogus"]);
     assert!(!ok && err.contains("unknown quantity"), "{err}");
 }
 
@@ -1000,48 +1000,48 @@ fn outlier_row_and_more_rank_tests_run_from_the_command_line() {
     let file = path.to_str().unwrap();
 
     // Origin sign2: eight differing pairs, all with the first smaller, exact two-sided p = 0.0078125.
-    let (ok, out, err) = sheaf(&["analyze", "sign", file, "--y", "a,b"]);
+    let (ok, out, err) = argos(&["analyze", "sign", file, "--y", "a,b"]);
     assert!(ok, "{err}");
     assert!(out.contains("a vs b") && out.contains("0.0078125") && out.contains("SignTest1"), "{out}");
     // Two-sample KS of nine numbers against nine: D = 4/9, exact p (checked against Origin on other samples
     // in the calc crate, not on these).
-    let (ok, out, err) = sheaf(&["analyze", "ks2", file, "--y", "a,b"]);
+    let (ok, out, err) = argos(&["analyze", "ks2", file, "--y", "a,b"]);
     assert!(ok, "{err}");
     assert!(out.contains("0.444444") && out.contains("0.942809") && out.contains("exact p"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "ks2", file, "--y", "a,b", "--tail", "upper"]);
+    let (ok, out, err) = argos(&["analyze", "ks2", file, "--y", "a,b", "--tail", "upper"]);
     assert!(ok, "{err}");
     assert!(out.contains("upper-tailed"), "{out}");
     // Origin mediantest: chi-square 1.18681, 2 df, p 0.552442.
-    let (ok, out, err) = sheaf(&["analyze", "mediantest", file, "--y", "a,b,c"]);
+    let (ok, out, err) = argos(&["analyze", "mediantest", file, "--y", "a,b,c"]);
     assert!(ok, "{err}");
     assert!(out.contains("chi-square(2) = 1.187") && out.contains("p = 0.5524"), "{out}");
     // Origin friedman: chi-square 7.38889, 2 df, p 0.0248613.
-    let (ok, out, err) = sheaf(&["analyze", "friedman", file, "--y", "a,b,c"]);
+    let (ok, out, err) = argos(&["analyze", "friedman", file, "--y", "a,b,c"]);
     assert!(ok, "{err}");
     assert!(out.contains("chi-square(2) = 7.389") && out.contains("p = 0.02486"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "sign", file, "--y", "a,b,c"]);
+    let (ok, _, err) = argos(&["analyze", "sign", file, "--y", "a,b,c"]);
     assert!(!ok && err.contains("exactly two columns"), "{err}");
 
     // Origin grubbs on a: G = 1.68403, critical value 2.21499, no outlier. Origin qtest: Q = 0.30682, 0.493.
-    let (ok, out, err) = sheaf(&["analyze", "grubbs", file, "--y", "a"]);
+    let (ok, out, err) = argos(&["analyze", "grubbs", file, "--y", "a"]);
     assert!(ok, "{err}");
     assert!(out.contains("1.684") && out.contains("no significant outlier"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "dixon", file, "--y", "a"]);
+    let (ok, out, err) = argos(&["analyze", "dixon", file, "--y", "a"]);
     assert!(ok, "{err}");
     assert!(out.contains("0.3068") && out.contains("0.493") && out.contains("no significant outlier"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "dixon", file, "--y", "a", "--alpha", "0.2"]);
+    let (ok, _, err) = argos(&["analyze", "dixon", file, "--y", "a", "--alpha", "0.2"]);
     assert!(!ok && err.contains("0.1, 0.05 and 0.01"), "{err}");
 
     // Statistics on rows: columns behind the last chosen one, saved in a project.
-    let project = dir.join("rows.sheaf");
+    let project = dir.join("rows.argos");
     let (ok, out, err) =
-        sheaf(&["analyze", "rowstats", file, "--y", "a,b,c", "--add", "n,sum", "--save", project.to_str().unwrap()]);
+        argos(&["analyze", "rowstats", file, "--y", "a,b,c", "--add", "n,sum", "--save", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(out.contains("Mean") && out.contains("Number of Points"), "{out}");
-    let (ok, info, err) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Standard Deviation") && info.contains("Sum"), "{info}");
-    let (ok, _, err) = sheaf(&["analyze", "rowstats", file, "--y", "a,b", "--add", "bogus"]);
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "bogus"]);
     assert!(!ok && err.contains("unknown quantity"), "{err}");
 }
 
@@ -1069,7 +1069,7 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     let data = design_file(&dir);
     let file = data.to_str().unwrap();
     let export = dir.join("anova2.csv");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "anova2",
         file,
@@ -1094,14 +1094,14 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     assert!(exported.contains("Sum of Squares") && exported.contains("dose: low"), "{exported}");
 
     let (ok, out, err) =
-        sheaf(&["analyze", "anova2", file, "--y", "dose,batch,response", "--no-interaction", "--comparison", "none"]);
+        argos(&["analyze", "anova2", file, "--y", "dose,batch,response", "--no-interaction", "--comparison", "none"]);
     assert!(ok, "{err}");
     assert!(!out.contains("dose*batch") && out.contains("9.74949"), "{out}");
 
     // Raw layout: one column per cell of a balanced 2 x 2 design.
     let raw = dir.join("raw.csv");
     std::fs::write(&raw, "xu,xv,yu,yv\n1,4,3,8\n2,5,5,9\n").unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "anova2",
         raw.to_str().unwrap(),
@@ -1117,9 +1117,9 @@ fn anova2_runs_on_indexed_and_raw_data_and_reports_origins_sums_of_squares() {
     assert!(out.contains("Factor A*Factor B"), "{out}");
 
     // Wrong number of columns, and levels that do not match the columns.
-    let (ok, _, err) = sheaf(&["analyze", "anova2", file, "--y", "dose,response"]);
+    let (ok, _, err) = argos(&["analyze", "anova2", file, "--y", "dose,response"]);
     assert!(!ok && err.contains("FACTOR_A,FACTOR_B,DATA"), "{err}");
-    let (ok, _, err) = sheaf(&[
+    let (ok, _, err) = argos(&[
         "analyze",
         "anova2",
         raw.to_str().unwrap(),
@@ -1146,7 +1146,7 @@ fn rank_tests_and_correlation_run_from_the_command_line() {
     .unwrap();
     let file = path.to_str().unwrap();
 
-    let (ok, out, err) = sheaf(&["analyze", "mannwhitney", file, "--y", "a,b", "--exact"]);
+    let (ok, out, err) = argos(&["analyze", "mannwhitney", file, "--y", "a,b", "--exact"]);
     assert!(ok, "{err}");
     // U = 26, exact p = 0.586189, asymptotic p = 0.594998 (Origin: 0.58618881 and 0.59499846).
     assert!(
@@ -1154,18 +1154,18 @@ fn rank_tests_and_correlation_run_from_the_command_line() {
         "{out}"
     );
     assert!(out.contains("MannWhitney1"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "mannwhitney", file, "--y", "a,b,c"]);
+    let (ok, _, err) = argos(&["analyze", "mannwhitney", file, "--y", "a,b,c"]);
     assert!(!ok && err.contains("exactly two columns"), "{err}");
 
-    let (ok, out, err) = sheaf(&["analyze", "signrank", file, "--y", "a", "--median", "3"]);
+    let (ok, out, err) = argos(&["analyze", "signrank", file, "--y", "a", "--median", "3"]);
     assert!(ok, "{err}");
     // T+ = 38, exact p = 0.0664062, asymptotic p = 0.0750477.
     assert!(out.contains("38") && out.contains("0.0664062") && out.contains("0.0750477"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "signrank", file, "--y", "a,b", "--test", "paired", "--tail", "lower"]);
+    let (ok, out, err) = argos(&["analyze", "signrank", file, "--y", "a,b", "--test", "paired", "--tail", "lower"]);
     assert!(ok, "{err}");
     assert!(out.contains("Wilcoxon signed rank test") && out.contains("a vs b"), "{out}");
 
-    let (ok, out, err) = sheaf(&["analyze", "kruskal", file, "--y", "a,b,c"]);
+    let (ok, out, err) = argos(&["analyze", "kruskal", file, "--y", "a,b,c"]);
     assert!(ok, "{err}");
     // chi-square = 0.2929 with 2 degrees of freedom, p = 0.8638 (Origin: 0.29286571 and 0.86378374).
     assert!(
@@ -1173,7 +1173,7 @@ fn rank_tests_and_correlation_run_from_the_command_line() {
         "{out}"
     );
 
-    let (ok, out, err) = sheaf(&["analyze", "corr", file, "--y", "a,b,c", "--spearman", "--kendall"]);
+    let (ok, out, err) = argos(&["analyze", "corr", file, "--y", "a,b,c", "--spearman", "--kendall"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("a vs b")
@@ -1182,12 +1182,12 @@ fn rank_tests_and_correlation_run_from_the_command_line() {
             && out.contains("Correlation1"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&["analyze", "corr", file, "--y", "a,b", "--listwise", "--no-pearson", "--spearman"]);
+    let (ok, out, err) = argos(&["analyze", "corr", file, "--y", "a,b", "--listwise", "--no-pearson", "--spearman"]);
     assert!(ok, "{err}");
     assert!(out.contains("listwise") && !out.contains("Pearson"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "corr", file, "--y", "a"]);
+    let (ok, _, err) = argos(&["analyze", "corr", file, "--y", "a"]);
     assert!(!ok && err.contains("at least two columns"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "corr", file, "--y", "a,b", "--no-pearson"]);
+    let (ok, _, err) = argos(&["analyze", "corr", file, "--y", "a,b", "--no-pearson"]);
     assert!(!ok && err.contains("at least one of Pearson"), "{err}");
 }
 
@@ -1200,39 +1200,39 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
     std::fs::write(&path, "x\n1.2\n2.3\n2.9\n3.1\n4.4\n5.0\n6.8\n7.7\n9.1\n12.5\n").unwrap();
     let file = path.to_str().unwrap();
 
-    let (ok, out, err) = sheaf(&["analyze", "distfit", file, "--y", "x"]);
+    let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "x"]);
     assert!(ok, "{err}");
     for name in ["Normal", "Lognormal", "Exponential", "Gamma", "Weibull", "Estimate", "Lower 95%", "Scale alpha"] {
         assert!(out.contains(name), "{name}: {out}");
     }
-    // the tests of Origin's Distribution Fit and Sheaf's own criteria
+    // the tests of Origin's Distribution Fit and Argos's own criteria
     for name in ["K-S test", "K-S modified test", "A-D test", "log-likelihood", "AIC", "BIC"] {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "distfit", file, "--y", "x", "--family", "gamma,weibull"]);
+    let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "x", "--family", "gamma,weibull"]);
     assert!(ok, "{err}");
     assert!(out.contains("Gamma") && out.contains("Weibull") && !out.contains("Lognormal"), "{out}");
 
-    let project = dir.join("pp.sheaf");
-    let (ok, out, err) = sheaf(&["analyze", "probplot", file, "--y", "x", "--save", project.to_str().unwrap()]);
+    let project = dir.join("pp.argos");
+    let (ok, out, err) = argos(&["analyze", "probplot", file, "--y", "x", "--save", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(out.contains("Probability plot") && out.contains("ProbPlot1"), "{out}");
-    let (ok, info, err) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Data (ordered)") && info.contains("Percent"), "{info}");
-    let (ok, out, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "weibull", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "qqplot", file, "--y", "x", "--family", "weibull", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Q-Q plot") && out.contains("Slope"), "{out}");
     // Origin refuses the run when a chosen family cannot take the data; the message names the option that leaves
     // the family out, not a list of the app
     let neg = dir.join("neg.csv");
     std::fs::write(&neg, "x\n-1.2\n2.3\n2.9\n3.1\n4.4\n").unwrap();
-    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x"]);
+    let (ok, _, err) = argos(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x"]);
     assert!(!ok && err.contains("Lognormal") && !err.contains("clear it"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x", "--family", "normal"]);
+    let (ok, _, err) = argos(&["analyze", "distfit", neg.to_str().unwrap(), "--y", "x", "--family", "normal"]);
     assert!(ok, "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "qqplot", file, "--y", "x", "--family", "bogus"]);
+    let (ok, _, err) = argos(&["analyze", "qqplot", file, "--y", "x", "--family", "bogus"]);
     assert!(!ok && err.contains("bogus"), "{err}");
 }
 
@@ -1257,19 +1257,19 @@ fn anova_with_dunnett_comparison() {
     let dir = scratch("holm-dunnett");
     let data = dunnett_groups_file(&dir);
     let file = data.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett"]);
+    let (ok, out, err) = argos(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett"]);
     assert!(ok, "{err}");
     assert!(out.contains("Dunnett means comparison") && out.contains("against the control ctrl"), "{out}");
     assert!(out.contains("drugC - ctrl") && !out.contains("drugB - drugA"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "4"]);
+        argos(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "4"]);
     assert!(ok, "{err}");
     assert!(out.contains("ctrl - drugC") && out.contains("against the control drugC"), "{out}");
     let (ok, _, err) =
-        sheaf(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "9"]);
+        argos(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "9"]);
     assert!(!ok && err.contains("control"), "{err}");
     let (ok, _, err) =
-        sheaf(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "0"]);
+        argos(&["analyze", "anova", file, "--y", "A,B,C,D", "--comparison", "dunnett", "--control", "0"]);
     assert!(!ok && err.contains("from 1"), "{err}");
 }
 
@@ -1280,7 +1280,7 @@ fn crosstab_counts_percents_and_tests() {
     std::fs::write(&path, "treated,better\ntreated,better\ntreated,same\ncontrol,same\ncontrol,same\ncontrol,better\ncontrol,same\ntreated,better\n").unwrap();
     let export = dir.join("crosstab.csv");
     let (ok, out, err) =
-        sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--export", export.to_str().unwrap()]);
+        argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--export", export.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(out.contains("Pearson chi-square(1) = 2") && out.contains("Fisher's exact test"), "{out}");
     assert!(out.contains("Crosstab1"), "{out}");
@@ -1289,12 +1289,12 @@ fn crosstab_counts_percents_and_tests() {
         exported.contains("control") && exported.contains("Row %") && exported.contains("Odds Ratio"),
         "{exported}"
     );
-    let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A"]);
+    let (ok, _, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A"]);
     assert!(!ok && err.contains("needs two columns"), "{err}");
     // A third column weights each row (Origin's frequency column; c14: 12 5 / 3 9, N = 29).
     let weighted = dir.join("weighted.csv");
     std::fs::write(&weighted, "a,x,12\na,y,5\nb,x,3\nb,y,9\n").unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "crosstab", weighted.to_str().unwrap(), "--y", "A,B,C"]);
+    let (ok, out, err) = argos(&["analyze", "crosstab", weighted.to_str().unwrap(), "--y", "A,B,C"]);
     assert!(ok, "{err}");
     assert!(out.contains("29 rows") && out.contains("weight"), "{out}");
     // --layer: the last --y column is the layer of a Cochran-Mantel-Haenszel analysis (R's Rabbits: 3.9286).
@@ -1309,13 +1309,13 @@ fn crosstab_counts_percents_and_tests() {
         }
     }
     std::fs::write(&rabbits, text).unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "crosstab", rabbits.to_str().unwrap(), "--y", "A,B,C,D", "--layer"]);
+    let (ok, out, err) = argos(&["analyze", "crosstab", rabbits.to_str().unwrap(), "--y", "A,B,C,D", "--layer"]);
     assert!(ok, "{err}");
     assert!(out.contains("Cochran-Mantel-Haenszel over the 5 levels") && out.contains("3.929"), "{out}");
     // There is no X column to limit: refused before anything runs.
-    let (ok, _, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
+    let (ok, _, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit") && err.contains("--rows"), "{err}");
-    let (ok, out, err) = sheaf(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--rows", "1:6"]);
+    let (ok, out, err) = argos(&["analyze", "crosstab", path.to_str().unwrap(), "--y", "A,B", "--rows", "1:6"]);
     assert!(ok && out.contains("Crosstab1"), "{err}");
 }
 
@@ -1324,9 +1324,9 @@ fn anova2_refuses_dunnett_and_an_x_range() {
     let dir = scratch("anova2-dunnett");
     let data = design_file(&dir);
     let file = data.to_str().unwrap();
-    let (ok, _, err) = sheaf(&["analyze", "anova2", file, "--y", "dose,batch,response", "--comparison", "dunnett"]);
+    let (ok, _, err) = argos(&["analyze", "anova2", file, "--y", "dose,batch,response", "--comparison", "dunnett"]);
     assert!(!ok && err.contains("one-way ANOVA only"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "anova2", file, "--y", "dose,batch,response", "--x-range", "1:3"]);
+    let (ok, _, err) = argos(&["analyze", "anova2", file, "--y", "dose,batch,response", "--x-range", "1:3"]);
     assert!(!ok && err.contains("no X column to limit"), "{err}");
 }
 
@@ -1334,7 +1334,7 @@ fn anova2_refuses_dunnett_and_an_x_range() {
 /// `tools/power-rate-ref.py`).
 #[test]
 fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
-    let run = |args: &[&str]| sheaf(&[&["analyze", "power"], args].concat());
+    let run = |args: &[&str]| argos(&[&["analyze", "power"], args].concat());
     let (ok, out, err) = run(&["--test", "one-proportion", "--mean1", "0.6", "--mean2", "0.5", "--sizes", "100"]);
     assert!(ok, "{err}");
     assert!(out.contains("One-proportion test") && out.contains("0.516"), "{out}");
@@ -1367,7 +1367,7 @@ fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
 #[test]
 fn power_needs_no_file_and_prints_origins_numbers() {
     // Two samples, means 5 and 6, sd 1.5, n = 10 per group: Origin gives 0.2921101.
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "power",
         "--test",
@@ -1383,7 +1383,7 @@ fn power_needs_no_file_and_prints_origins_numbers() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("0.29211") && out.contains("0.71873"), "{out}");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "power",
         "--test",
@@ -1399,7 +1399,7 @@ fn power_needs_no_file_and_prints_origins_numbers() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("37") && out.contains("49"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "power", "--test", "anova"]);
+    let (ok, _, err) = argos(&["analyze", "power", "--test", "anova"]);
     assert!(!ok && err.contains("either --sizes"), "{err}");
 }
 
@@ -1415,14 +1415,14 @@ fn bin2d_counts_points_in_a_grid() {
     let file = file.to_str().unwrap();
     let grid = ["--x-min", "0", "--x-max", "10", "--x-inc", "2", "--y-min", "0", "--y-max", "10", "--y-inc", "5"];
     let args: Vec<&str> = ["analyze", "bin2d", file, "--y", "y"].into_iter().chain(grid).collect();
-    let (ok, out, err) = sheaf(&args);
+    let (ok, out, err) = argos(&args);
     assert!(ok, "{err}");
     assert!(out.contains("Binning2D1") && out.contains("17 points") && out.contains("5 X bins by 2 Y bins"), "{out}");
     let args: Vec<&str> = ["analyze", "bin2d", file, "--y", "x,y", "--stat", "mean"].into_iter().chain(grid).collect();
-    let (ok, out, err) = sheaf(&args);
+    let (ok, out, err) = argos(&args);
     assert!(ok, "{err}");
     assert!(out.contains("(mean)"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "bin2d", file, "--y", "y", "--stat", "mode"]);
+    let (ok, _, err) = argos(&["analyze", "bin2d", file, "--y", "y", "--stat", "mode"]);
     assert!(!ok && err.contains("mode"), "{err}");
 }
 
@@ -1432,10 +1432,10 @@ fn discfreq_counts_the_distinct_values() {
     let file = dir.join("cats.csv");
     std::fs::write(&file, "kind,n\nb,3\na,1\nB,3\nc,2\na,3\n").unwrap();
     let file = file.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "discfreq", file, "--y", "kind,n", "--relative", "--percent"]);
+    let (ok, out, err) = argos(&["analyze", "discfreq", file, "--y", "kind,n", "--relative", "--percent"]);
     assert!(ok, "{err}");
     assert!(out.contains("DiscretFreq1") && out.contains("5 cells, 3 distinct values"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "discfreq", file, "--y", "kind", "--no-count"]);
+    let (ok, _, err) = argos(&["analyze", "discfreq", file, "--y", "kind", "--no-count"]);
     assert!(!ok && err.contains("at least one"), "{err}");
 }
 
@@ -1448,14 +1448,14 @@ fn principal_component_analysis_runs_from_the_command_line() {
     std::fs::write(&path, "a,b,c\n1,2.3,3\n2,3.9,1\n3,6.4,4\n4,7.8,1\n5,10.4,5\n6,11.9,9\n7,14.2,2\n8,15.8,6\n")
         .unwrap();
     let file = path.to_str().unwrap();
-    let project = dir.join("pca.sheaf");
-    let (ok, out, err) = sheaf(&["analyze", "pca", file, "--y", "a,b,c", "--save", project.to_str().unwrap()]);
+    let project = dir.join("pca.argos");
+    let (ok, out, err) = argos(&["analyze", "pca", file, "--y", "a,b,c", "--save", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     for name in ["Eigenvalue", "Percent of variance", "PC1", "PC3", "PCA1", "Loadings of PC1"] {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(!out.contains("Chi-square"), "{out}");
-    let (ok, info, err) = sheaf(&["info", project.to_str().unwrap()]);
+    let (ok, info, err) = argos(&["info", project.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Principal Component 1") && info.contains("Coefficients of PC2"), "{info}");
     // Origin's pca draws a scree plot, a loading plot and a biplot; a score plot is a switch.
@@ -1463,8 +1463,8 @@ fn principal_component_analysis_runs_from_the_command_line() {
         assert!(info.contains(graph), "{graph}: {info}");
     }
     assert!(!info.contains("Scores Plot"), "{info}");
-    let more = dir.join("pca-more.sheaf");
-    let (ok, _, err) = sheaf(&[
+    let more = dir.join("pca-more.argos");
+    let (ok, _, err) = argos(&[
         "analyze",
         "pca",
         file,
@@ -1482,14 +1482,14 @@ fn principal_component_analysis_runs_from_the_command_line() {
         more.to_str().unwrap(),
     ]);
     assert!(ok, "{err}");
-    let (ok, info, err) = sheaf(&["info", more.to_str().unwrap()]);
+    let (ok, info, err) = argos(&["info", more.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(info.contains("Scores Plot") && info.contains("Loading Plot") && !info.contains("Biplot"), "{info}");
     let (ok, out, err) =
-        sheaf(&["analyze", "pca", file, "--y", "a,b,c", "--covariance", "--components", "3", "--no-graph"]);
+        argos(&["analyze", "pca", file, "--y", "a,b,c", "--covariance", "--components", "3", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Chi-square") && out.contains("covariance"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "pca", file, "--y", "a"]);
+    let (ok, _, err) = argos(&["analyze", "pca", file, "--y", "a"]);
     assert!(!ok && err.contains("at least two columns"), "{err}");
 }
 
@@ -1505,17 +1505,17 @@ fn quantile_regression_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "0.25,0.5"]);
+    let (ok, out, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "0.25,0.5"]);
     assert!(ok, "{err}");
     assert!(out.contains("Pseudo R-square") && out.contains("Quantile 0.25") && out.contains("QuantReg1"), "{out}");
     assert!(out.contains("x SE") && out.contains("Standard errors are robust"), "T494: {out}");
-    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "iid", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--se", "iid", "--no-graph"]);
     assert!(ok && out.contains("identically distributed"), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--se", "none", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--se", "none", "--no-graph"]);
     assert!(ok && !out.contains("x SE"), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--no-intercept", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--no-intercept", "--no-graph"]);
     assert!(ok && !out.contains("Intercept"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "1.2"]);
+    let (ok, _, err) = argos(&["analyze", "quantreg", file, "--y", "x,y", "--quantiles", "1.2"]);
     assert!(!ok && err.contains("between 0 and 1"), "{err}");
 }
 
@@ -1527,29 +1527,29 @@ fn time_series_pivot_runs_from_the_command_line() {
     std::fs::write(&path, "t,v\n2026-01-05 09:00,1\n2026-01-05 17:00,3\n2026-01-06 08:00,10\n2026-02-01 12:00,7\n")
         .unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--stat", "sum"]);
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--stat", "sum"]);
     assert!(ok, "{err}");
     assert!(out.contains("2026-01") && out.contains("2026-02") && out.contains("Sum of"), "{out}");
     assert!(out.contains("2 period(s)") && out.contains("TimePivot1"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v"]);
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v"]);
     assert!(ok && out.contains("3 period(s)"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "fortnight"]);
+    let (ok, _, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--period", "fortnight"]);
     assert!(!ok && err.contains("--period"), "{err}");
     // Custom intervals and fiscal years (T404): 12 hours; fiscal quarters from October.
-    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "hour", "--every", "12"]);
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--period", "hour", "--every", "12"]);
     assert!(ok && out.contains("4 period(s)") && out.contains("12 hours"), "{err} {out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "quarter", "--fiscal-start", "10"]);
+        argos(&["analyze", "timepivot", file, "--y", "v", "--period", "quarter", "--fiscal-start", "10"]);
     assert!(ok && out.contains("FY2026 Q2") && out.contains("1 period(s)"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--fiscal-start", "13"]);
+    let (ok, _, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--fiscal-start", "13"]);
     assert!(!ok && err.contains("--fiscal-start"), "{err}");
     // A second grouping (T420): per month, by weekday (Mon 5 Jan, Tue 6 Jan, Sun 1 Feb).
-    let (ok, out, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--by", "weekday"]);
+    let (ok, out, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--period", "month", "--by", "weekday"]);
     assert!(
         ok && out.contains("Mean of v (Mon)") && out.contains("(Sun)") && out.contains("3 group(s)"),
         "{err} {out}"
     );
-    let (ok, _, err) = sheaf(&["analyze", "timepivot", file, "--y", "v", "--by", "fortnight"]);
+    let (ok, _, err) = argos(&["analyze", "timepivot", file, "--y", "v", "--by", "fortnight"]);
     assert!(!ok && err.contains("--by"), "{err}");
 }
 
@@ -1560,14 +1560,14 @@ fn manhattan_plot_runs_from_the_command_line() {
     let path = dir.join("gwas.csv");
     std::fs::write(&path, "chrom,pos,p\n1,10,0.5\n1,100,1e-9\n2,20,0.01\n2,50,2e-8\nX,5,0.3\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p"]);
+    let (ok, out, err) = argos(&["analyze", "manhattan", file, "--y", "chrom,pos,p"]);
     assert!(ok, "{err}");
     assert!(out.contains("3 groups, 5 points; 2 at or above the line") && out.contains("Manhattan1"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--threshold", "0.05", "--no-graph"]);
+        argos(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--threshold", "0.05", "--no-graph"]);
     assert!(ok && out.contains("3 at or above"), "{err} {out}");
     // T505: a gap between groups and labels of the hits; a gap beyond 100 % is refused.
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "manhattan",
         file,
@@ -1580,12 +1580,12 @@ fn manhattan_plot_runs_from_the_command_line() {
         "--label-hits",
     ]);
     assert!(ok && out.contains("Manhattan"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--gap", "150"]);
+    let (ok, _, err) = argos(&["analyze", "manhattan", file, "--y", "chrom,pos,p", "--gap", "150"]);
     assert!(!ok && err.contains("0 to 100 percent"), "{err}");
     // Two columns are the position and the p-value with the group from the sheet's X: chrom is X itself here.
-    let (ok, _, err) = sheaf(&["analyze", "manhattan", file, "--y", "chrom,pos"]);
+    let (ok, _, err) = argos(&["analyze", "manhattan", file, "--y", "chrom,pos"]);
     assert!(!ok && err.contains("choose the group column"), "{err}");
-    let (ok, out, err) = sheaf(&["analyze", "manhattan", file, "--y", "pos,p"]);
+    let (ok, out, err) = argos(&["analyze", "manhattan", file, "--y", "pos,p"]);
     assert!(ok && out.contains("3 groups"), "the group from the X column: {err} {out}");
 }
 
@@ -1596,7 +1596,7 @@ fn qpcr_runs_from_the_command_line() {
     let path = dir.join("q.csv");
     std::fs::write(&path, "well,sample,gene,actin\n1,ctrl,25.0,18.0\n2,ctrl,25.2,18.1\n3,ctrl,24.8,17.9\n4,treated,23.0,18.0\n5,treated,23.1,18.0\n6,treated,22.9,18.0\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin"]);
+    let (ok, out, err) = argos(&["analyze", "qpcr", file, "--y", "sample,gene,actin"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("2 groups against the control ctrl: Livak ratio")
@@ -1605,17 +1605,17 @@ fn qpcr_runs_from_the_command_line() {
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
+        argos(&["analyze", "qpcr", file, "--y", "sample,gene,actin", "--e-target", "1.9", "--no-graph"]);
     assert!(ok && out.contains("Pfaffl ratio with amplification factors 1.9"), "{err} {out}");
     // T585: two reference genes (T616: then with one amplification factor each).
     let two = dir.join("two.csv");
     std::fs::write(&two, "well,sample,gene,actin,gapdh\n1,ctrl,25.0,18.0,20.0\n2,ctrl,25.2,18.1,19.9\n3,ctrl,24.8,17.9,20.1\n4,treated,23.0,18.0,21.0\n5,treated,23.1,18.0,21.0\n6,treated,22.9,18.0,21.0\n").unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "qpcr", two.to_str().unwrap(), "--y", "sample,gene,actin,gapdh"]);
+    let (ok, out, err) = argos(&["analyze", "qpcr", two.to_str().unwrap(), "--y", "sample,gene,actin,gapdh"]);
     assert!(
         ok && out.contains("geometric mean of 2 genes (actin, gapdh)") && out.contains("treated: ratio 5.657 ("),
         "{err} {out}"
     );
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "qpcr",
         two.to_str().unwrap(),
@@ -1635,7 +1635,7 @@ fn qpcr_runs_from_the_command_line() {
         text.push_str(&format!("{i},{q},{}\n", 30.0 - q.log10() / 2f64.log10()));
     }
     std::fs::write(&curve, text).unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "qpcr-curve", curve.to_str().unwrap(), "--y", "copies,ct"]);
+    let (ok, out, err) = argos(&["analyze", "qpcr-curve", curve.to_str().unwrap(), "--y", "copies,ct"]);
     assert!(ok && out.contains("amplification factor 2 (efficiency 100 %)"), "{err} {out}");
 }
 
@@ -1646,7 +1646,7 @@ fn western_blot_runs_from_the_command_line() {
     let path = dir.join("w.csv");
     std::fs::write(&path, "lane,group,target,actin\n1,ctrl,110,210\n2,ctrl,120,210\n3,ctrl,130,210\n4,drug,210,210\n5,drug,230,210\n6,drug,250,210\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10"]);
+    let (ok, out, err) = argos(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("6 lanes in 2 groups against the control ctrl")
@@ -1656,9 +1656,9 @@ fn western_blot_runs_from_the_command_line() {
     );
     // T621: on log2 fold changes the geometric means are 1 and 2.
     let (ok, out, err) =
-        sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10", "--log2"]);
+        argos(&["analyze", "western", file, "--y", "group,target,actin", "--background", "10", "--log2"]);
     assert!(ok && out.contains("log2 fold changes") && out.contains("Tukey: ctrl / drug = 0.5 ("), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);
+    let (ok, out, err) = argos(&["analyze", "western", file, "--y", "group,target,actin", "--control", "nope"]);
     assert!(!ok && (err.contains("control") || out.contains("control")), "{err} {out}");
 }
 
@@ -1671,9 +1671,9 @@ fn life_data_frequency_columns_count_rows() {
     let long = dir.join("long.csv");
     std::fs::write(&long, "id,hours,cens\n1,2,0\n2,2,0\n3,4,0\n4,6,1\n5,6,1\n6,6,1\n7,8,0\n8,9,1\n9,9,1\n").unwrap();
     let (s, l) = (short.to_str().unwrap(), long.to_str().unwrap());
-    let (ok, a, err) = sheaf(&["analyze", "lifedist", s, "--y", "hours,cens,count", "--frequency", "--no-graph"]);
+    let (ok, a, err) = argos(&["analyze", "lifedist", s, "--y", "hours,cens,count", "--frequency", "--no-graph"]);
     assert!(ok, "{err}");
-    let (ok, b, err) = sheaf(&["analyze", "lifedist", l, "--y", "hours,cens", "--no-graph"]);
+    let (ok, b, err) = argos(&["analyze", "lifedist", l, "--y", "hours,cens", "--no-graph"]);
     assert!(ok, "{err}");
     let fit = |out: &str| {
         out.lines()
@@ -1685,7 +1685,7 @@ fn life_data_frequency_columns_count_rows() {
     assert!(a.contains("fit to 9 cases"), "{a}");
     let bad = dir.join("bad.csv");
     std::fs::write(&bad, "id,hours,cens,count\n1,2,0,2\n2,4,0,0.5\n3,6,1,3\n").unwrap();
-    let (ok, _, err) = sheaf(&["analyze", "lifedist", bad.to_str().unwrap(), "--y", "hours,cens,count", "--frequency"]);
+    let (ok, _, err) = argos(&["analyze", "lifedist", bad.to_str().unwrap(), "--y", "hours,cens,count", "--frequency"]);
     assert!(!ok && err.contains("frequency must be a whole number"), "{err}");
 }
 
@@ -1702,19 +1702,19 @@ fn cox_regression_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens"]);
+    let (ok, out, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Cox proportional hazards (Breslow ties)") && out.contains("30 cases") && out.contains("Cox1"),
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--confidence", "90", "--no-graph"]);
+        argos(&["analyze", "cox", file, "--y", "group,months,cens", "--confidence", "90", "--no-graph"]);
     assert!(ok && out.contains("HR lower 90%"), "{err} {out}");
     // Efron ties (T445).
-    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "efron", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "efron", "--no-graph"]);
     assert!(ok && out.contains("Cox proportional hazards (Efron ties)"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "exact"]);
+    let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ties", "exact"]);
     assert!(!ok && err.contains("--ties"), "{err}");
     // Strata (T451): three sites.
     let sites = dir.join("sites.csv");
@@ -1734,21 +1734,21 @@ fn cox_regression_runs_from_the_command_line() {
     }
     std::fs::write(&sites, text).unwrap();
     let sites = sites.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "cox", sites, "--y", "group,months,cens,site", "--strata", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "cox", sites, "--y", "group,months,cens,site", "--strata", "--no-graph"]);
     assert!(ok && out.contains("3 strata: east, north, south"), "{err} {out}");
     // Residuals and a curve at given values (T457).
     let (ok, out, err) =
-        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1", "--residuals", "--no-graph"]);
+        argos(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1", "--residuals", "--no-graph"]);
     assert!(ok && out.contains("survival at B: group = 1") && out.contains("Residuals: martingale"), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--no-graph"]);
     assert!(ok && out.contains("Grambsch-Therneau") && out.contains("global chi-square"), "{err} {out}");
     // T503: the Kaplan-Meier time scale.
     let (ok, out, err) =
-        sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
+        argos(&["analyze", "cox", file, "--y", "group,months,cens", "--ph-test", "--ph-transform", "km", "--no-graph"]);
     assert!(ok && out.contains("against 1 - the Kaplan-Meier estimate"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
+    let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "group,months,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "cox", file, "--y", "months,cens"]);
+    let (ok, _, err) = argos(&["analyze", "cox", file, "--y", "months,cens"]);
     assert!(!ok && err.contains("covariate"), "{err}");
 }
 
@@ -1765,22 +1765,22 @@ fn life_data_regression_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens"]);
+    let (ok, out, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens"]);
     assert!(ok, "{err}");
     // Residuals (T532).
-    let (ok, res, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--residuals"]);
+    let (ok, res, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--residuals"]);
     assert!(ok && res.contains("Cox-Snell"), "{err} {res}");
     assert!(
         out.contains("Weibull accelerated failure time model of ln C: hours on 1 covariate(s): 20 rows, 17 failures")
             && out.contains("LifeReg1"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "lognormal"]);
+    let (ok, out, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "lognormal"]);
     assert!(ok && out.contains("lognormal accelerated"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "normal"]);
+    let (ok, _, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--distribution", "normal"]);
     assert!(!ok && err.contains("--distribution"), "{err}");
     // Predicted percentiles (T437).
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "lifereg",
         file,
@@ -1796,16 +1796,16 @@ fn life_data_regression_runs_from_the_command_line() {
     assert!(ok && out.contains("dose = 1 (given), 90 % intervals") && out.contains("5 %:"), "{err} {out}");
     // Several settings at once (T504).
     let (ok, out, err) =
-        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1", "--also-at", "2", "--also-at", "3"]);
+        argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1", "--also-at", "2", "--also-at", "3"]);
     assert!(ok && out.contains("dose = 2 (given)") && out.contains("dose = 3 (given)"), "{err} {out}");
     // The percentile lives against the covariate (T509).
-    let (ok, out, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
+    let (ok, out, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--graph"]);
     assert!(ok && out.contains("against B: dose") && out.contains("dotted"), "{err} {out}");
     // Failure windows (T515): the hours as exact windows give the same fit as uncensored times.
     let (ok, out, err) =
-        sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,hours", "--windows", "--percentiles", "50"]);
+        argos(&["analyze", "lifereg", file, "--y", "dose,hours,hours", "--windows", "--percentiles", "50"]);
     assert!(ok && out.contains("exact, 0 right-") && out.contains("accelerated failure time"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
+    let (ok, _, err) = argos(&["analyze", "lifereg", file, "--y", "dose,hours,cens", "--at", "1,2"]);
     assert!(!ok && err.contains("one value per covariate"), "{err}");
 }
 
@@ -1817,17 +1817,17 @@ fn turnbull_estimate_runs_from_the_command_line() {
     std::fs::write(&path, "id,start,stop,n\n1,,10,1\n2,10,20,2\n3,20,30,1\n4,5,5,1\n5,30,,1\n6,12,18,1\n7,8,15,1\n")
         .unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop"]);
+    let (ok, out, err) = argos(&["analyze", "turnbull", file, "--y", "start,stop"]);
     assert!(ok, "{err}");
     assert!(out.contains("Turnbull estimate") && out.contains("7 rows") && out.contains("Turnbull1"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--confidence", "90", "--band"]);
+    let (ok, out, err) = argos(&["analyze", "turnbull", file, "--y", "start,stop", "--confidence", "90", "--band"]);
     assert!(ok, "{err}");
     assert!(out.contains("90% limits") && out.contains("Survival SE"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop", "--limits", "loglog"]);
+    let (ok, out, err) = argos(&["analyze", "turnbull", file, "--y", "start,stop", "--limits", "loglog"]);
     assert!(ok && out.contains("log-log"), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "turnbull", file, "--y", "start,stop,n", "--frequency", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "turnbull", file, "--y", "start,stop,n", "--frequency", "--no-graph"]);
     assert!(ok && out.contains("8 rows"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "turnbull", file, "--y", "start"]);
+    let (ok, _, err) = argos(&["analyze", "turnbull", file, "--y", "start"]);
     assert!(!ok && err.contains("two columns"), "{err}");
 }
 
@@ -1838,14 +1838,14 @@ fn distribution_analysis_with_arbitrary_censoring_runs_from_the_command_line() {
     let path = dir.join("ic.csv");
     std::fs::write(&path, "id,start,stop\n1,,10\n2,10,20\n3,20,30\n4,5,5\n5,30,\n6,12,18\n7,8,15\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "lifedist-interval", file, "--y", "start,stop"]);
+    let (ok, out, err) = argos(&["analyze", "lifedist-interval", file, "--y", "start,stop"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Weibull fit to 7 rows (1 exact, 1 right-, 1 left-, 4 interval-censored)")
             && out.contains("LifeInterval1"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "lifedist-interval",
         file,
@@ -1856,7 +1856,7 @@ fn distribution_analysis_with_arbitrary_censoring_runs_from_the_command_line() {
         "--no-graph",
     ]);
     assert!(ok && out.contains("exponential fit"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "lifedist-interval", file, "--y", "start,stop", "--distribution", "gamma"]);
+    let (ok, _, err) = argos(&["analyze", "lifedist-interval", file, "--y", "start,stop", "--distribution", "gamma"]);
     assert!(!ok && err.contains("--distribution"), "{err}");
 }
 
@@ -1867,16 +1867,16 @@ fn distribution_overview_runs_from_the_command_line() {
     let path = dir.join("life.csv");
     std::fs::write(&path, "id,t,c\n1,2,0\n2,4,0\n3,6,1\n4,8,0\n5,9,1\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "lifedist", file, "--y", "t,c"]);
+    let (ok, out, err) = argos(&["analyze", "lifedist", file, "--y", "t,c"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Weibull fit to 5 cases (3 failures, 2 right-censored)") && out.contains("LifeDist1"),
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "exponential", "--no-graph"]);
+        argos(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "exponential", "--no-graph"]);
     assert!(ok && out.contains("Mean (theta) 9.66"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "gamma"]);
+    let (ok, _, err) = argos(&["analyze", "lifedist", file, "--y", "t,c", "--distribution", "gamma"]);
     assert!(!ok && err.contains("--distribution"), "{err}");
 }
 
@@ -1894,16 +1894,16 @@ fn stability_study_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "stability", file, "--y", "t,assay,batch", "--lsl", "90"]);
+    let (ok, out, err) = argos(&["analyze", "stability", file, "--y", "t,assay,batch", "--lsl", "90"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("2 batch(es), 10 points; model: one line for all batches") && out.contains("Stability1"),
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "stability", file, "--y", "t,assay", "--lsl", "90", "--usl", "110", "--no-graph"]);
+        argos(&["analyze", "stability", file, "--y", "t,assay", "--lsl", "90", "--usl", "110", "--no-graph"]);
     assert!(ok && out.contains("1 batch(es)") && out.contains("two-sided"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "stability", file, "--y", "t,assay"]);
+    let (ok, _, err) = argos(&["analyze", "stability", file, "--y", "t,assay"]);
     assert!(!ok && err.contains("specification limit"), "{err}");
 }
 
@@ -1914,32 +1914,32 @@ fn process_capability_runs_from_the_command_line() {
     let path = dir.join("cap.csv");
     std::fs::write(&path, "i,v\n1,10\n2,12\n3,11\n4,13\n5,12\n6,14\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20"]);
+    let (ok, out, err) = argos(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("6 values, mean 12") && out.contains("moving range of 2") && out.contains("Capability1"),
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "weibull", "--no-graph"]);
+        argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "weibull", "--no-graph"]);
     assert!(ok && out.contains("Weibull fit") && out.contains("percentile method"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v"]);
+    let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v"]);
     assert!(!ok && err.contains("specification limit"), "{err}");
     // Box-Cox (T419, section 36): fitted lambda, Cpm with a target.
     let args = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--model", "boxcox"];
-    let (ok, out, err) = sheaf(&[&args[..], &["--cpm-target", "12", "--no-graph"]].concat());
+    let (ok, out, err) = argos(&[&args[..], &["--cpm-target", "12", "--no-graph"]].concat());
     assert!(
         ok && out.contains("Box-Cox lambda") && out.contains("maximum likelihood") && out.contains("Cpm ="),
         "{err} {out}"
     );
-    let (ok, out, err) = sheaf(&[&args[..], &["--lambda", "0.5"]].concat());
+    let (ok, out, err) = argos(&[&args[..], &["--lambda", "0.5"]].concat());
     assert!(ok && out.contains("lambda 0.5 (given)"), "{err} {out}");
     // Johnson (T461): too few values for a fit are refused with a reason.
-    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "johnson"]);
+    let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--model", "johnson"]);
     assert!(!ok && err.contains("Johnson"), "{err}");
     // Intervals of Pp and Ppk (T425).
     let (ok, out, err) =
-        sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--confidence", "90"]);
+        argos(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--confidence", "90"]);
     assert!(
         ok && out.contains("90 % intervals")
             && out.contains("Ppk lower")
@@ -1947,13 +1947,13 @@ fn process_capability_runs_from_the_command_line() {
             && out.contains("Within DF"),
         "{err} {out}"
     );
-    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--confidence", "100"]);
+    let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--confidence", "100"]);
     assert!(!ok && err.contains("confidence level"), "{err}");
     // The pooled within deviation (T523).
     let pooled = ["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--within", "pooled"];
-    let (ok, out, err) = sheaf(&[&pooled[..], &["--subgroup", "2"]].concat());
+    let (ok, out, err) = argos(&[&pooled[..], &["--subgroup", "2"]].concat());
     assert!(ok && out.contains("pooled deviation of subgroups of 2"), "{err} {out}");
-    let (ok, _, err) = sheaf(&pooled);
+    let (ok, _, err) = argos(&pooled);
     assert!(!ok && err.contains("--subgroup 2"), "{err}");
     // Subgroups from an ID column (T587).
     let grouped = dir.join("groups.csv");
@@ -1971,7 +1971,7 @@ fn process_capability_runs_from_the_command_line() {
 ",
     )
     .unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "capability",
         grouped.to_str().unwrap(),
@@ -1985,15 +1985,15 @@ fn process_capability_runs_from_the_command_line() {
     ]);
     assert!(ok && out.contains("subgroups of the ID column"), "{err} {out}");
     // S bar / c4 (T596).
-    let (ok, out, err) = sheaf(
+    let (ok, out, err) = argos(
         &[&pooled[..3], &["--y", "v", "--lsl", "5", "--usl", "20", "--within", "sbar", "--subgroup", "2"]].concat(),
     );
     assert!(ok && out.contains("S bar / c4 of subgroups of 2"), "{err} {out}");
     // One-sided lower bounds (T525).
     let (ok, out, err) =
-        sheaf(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
+        argos(&["analyze", "capability", file, "--y", "v", "--lsl", "5", "--usl", "20", "--one-sided"]);
     assert!(ok && out.contains("lower bounds (one-sided"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
+    let (ok, _, err) = argos(&["analyze", "capability", file, "--y", "v", "--usl", "20", "--lambda", "0.5"]);
     assert!(!ok && err.contains("--model boxcox"), "{err}");
 }
 
@@ -2004,13 +2004,13 @@ fn rare_event_charts_run_from_the_command_line() {
     let path = dir.join("rare.csv");
     std::fs::write(&path, "n,g,t\n1,10,2\n2,25,4\n3,3,6\n4,40,8\n5,18,3\n6,300,5\n7,12,7\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "rarechart", file, "--y", "g", "--limits", "sigma"]);
+    let (ok, out, err) = argos(&["analyze", "rarechart", file, "--y", "g", "--limits", "sigma"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("G chart of 7 values") && out.contains("point(s) 6 beyond") && out.contains("RareChart1"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "rarechart",
         file,
@@ -2023,7 +2023,7 @@ fn rare_event_charts_run_from_the_command_line() {
         "--no-graph",
     ]);
     assert!(ok && out.contains("T chart of 7 values (exponential mean 5)"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "rarechart", file, "--y", "g", "--chart", "x"]);
+    let (ok, _, err) = argos(&["analyze", "rarechart", file, "--y", "g", "--chart", "x"]);
     assert!(!ok && err.contains("--chart"), "{err}");
 }
 
@@ -2046,7 +2046,7 @@ fn split_plot_design_and_effects_run_from_the_command_line() {
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
     // Long names that are not also short names (the CLI matches short names A, B, C first).
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "split-plot-design",
         file,
@@ -2060,10 +2060,10 @@ fn split_plot_design_and_effects_run_from_the_command_line() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("hard-to-change factor(s) AB set once per whole plot (8 whole plots, 2 replicate(s)), 2 subplot runs in each; 16 runs"), "{out}");
-    let (ok, out, err) = sheaf(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y"]);
+    let (ok, out, err) = argos(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y"]);
     assert!(ok && out.contains("16 runs in 4 whole plots") && out.contains("Whole-plot error: SS"), "{err} {out}");
     let (ok, _, err) =
-        sheaf(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y", "--whole-plot-factors", "2"]);
+        argos(&["analyze", "split-plot-effects", file, "--y", "plot,heat,speed,feed,y", "--whole-plot-factors", "2"]);
     assert!(!ok && err.contains("one level of each whole-plot factor"), "{err}");
 }
 
@@ -2080,7 +2080,7 @@ fn factorial_design_and_effects_run_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "factorial-design",
         file,
@@ -2097,9 +2097,9 @@ fn factorial_design_and_effects_run_from_the_command_line() {
         out.contains("2^(5-2) fractional factorial: 8 runs") && out.contains("resolution 3, generators D = AB, E = AC"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&["analyze", "factorial-effects", file, "--y", "a,b,c,y"]);
+    let (ok, out, err) = argos(&["analyze", "factorial-effects", file, "--y", "a,b,c,y"]);
     assert!(ok && out.contains("8 runs, 6 term(s), 1 residual df"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "factorial-design", file, "--y", "y", "--factors", "9", "--fraction", "3"]);
+    let (ok, _, err) = argos(&["analyze", "factorial-design", file, "--y", "y", "--factors", "9", "--fraction", "3"]);
     assert!(!ok && err.contains("no 2^(9-3) design"), "{err}");
 }
 
@@ -2115,16 +2115,16 @@ fn random_forest_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,kind", "--trees", "20"]);
+    let (ok, out, err) = argos(&["analyze", "randomforest", file, "--y", "a,b,kind", "--trees", "20"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Classification forest of 20 trees on 40 complete rows (2 classes)")
             && out.contains("RandomForest1"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,size", "--trees", "10", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "randomforest", file, "--y", "a,b,size", "--trees", "10", "--no-graph"]);
     assert!(ok && out.contains("Regression forest"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "randomforest", file, "--y", "a,b,kind", "--task", "boosting"]);
+    let (ok, _, err) = argos(&["analyze", "randomforest", file, "--y", "a,b,kind", "--task", "boosting"]);
     assert!(!ok && err.contains("--task"), "{err}");
 }
 
@@ -2135,23 +2135,23 @@ fn arima_forecast_runs_from_the_command_line() {
     let path = dir.join("ts.csv");
     std::fs::write(&path, "t,v\n0,0\n1,1\n2,3\n3,4\n4,6\n5,7\n6,9\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--horizon", "2"]);
+    let (ok, out, err) = argos(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--horizon", "2"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("ARIMA(0,1,0) by conditional least squares: Constant (drift) 1.5") && out.contains("ARIMA1"),
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "arima", file, "--y", "v", "--p", "1", "--d", "1", "--no-constant", "--no-graph"]);
+        argos(&["analyze", "arima", file, "--y", "v", "--p", "1", "--d", "1", "--no-constant", "--no-graph"]);
     assert!(ok && out.contains("ARIMA(1,1,0)") && out.contains("AR 1"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--no-constant"]);
+    let (ok, _, err) = argos(&["analyze", "arima", file, "--y", "v", "--p", "0", "--no-constant"]);
     assert!(!ok && err.contains("nothing to fit"), "{err}");
     // T495: exact maximum likelihood.
     let (ok, out, err) =
-        sheaf(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--method", "ml", "--no-graph"]);
+        argos(&["analyze", "arima", file, "--y", "v", "--p", "0", "--d", "1", "--method", "ml", "--no-graph"]);
     assert!(ok && out.contains("by exact maximum likelihood") && out.contains("Log-likelihood"), "{err} {out}");
     // Order by AIC and coefficient standard errors (T428).
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "arima",
         file,
@@ -2175,7 +2175,7 @@ fn arima_forecast_runs_from_the_command_line() {
     }
     std::fs::write(&sea, text).unwrap();
     let sea = sea.to_str().unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "arima",
         sea,
@@ -2194,7 +2194,7 @@ fn arima_forecast_runs_from_the_command_line() {
         "--no-graph",
     ]);
     assert!(ok && out.contains("ARIMA(0,0,0)(1,1,0)4") && out.contains("Seasonal AR 1"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "arima", sea, "--y", "v", "--sp", "1"]);
+    let (ok, _, err) = argos(&["analyze", "arima", sea, "--y", "v", "--sp", "1"]);
     assert!(!ok && err.contains("seasonal period"), "{err}");
 }
 
@@ -2210,7 +2210,7 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
     let (ok, out, err) =
-        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "additive", "--period", "4", "--horizon", "4"]);
+        argos(&["analyze", "forecast", file, "--y", "v", "--model", "additive", "--period", "4", "--horizon", "4"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("additive Holt-Winters smoothing, fitted alpha")
@@ -2219,12 +2219,12 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--constants", "0.5", "--no-graph"]);
+        argos(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--constants", "0.5", "--no-graph"]);
     assert!(ok && out.contains("simple smoothing, given alpha = 0.5"), "{err} {out}");
     // Estimated initial states (T528), also for the multiplicative season (T529).
-    let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--initial", "estimated", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "forecast", file, "--y", "v", "--initial", "estimated", "--no-graph"]);
     assert!(ok && out.contains("Initial states estimated"), "{err} {out}");
-    let (ok, _, err) = sheaf(&[
+    let (ok, _, err) = argos(&[
         "analyze",
         "forecast",
         file,
@@ -2238,19 +2238,19 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
         "estimated",
     ]);
     assert!(ok, "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--constants", "0.5"]);
+    let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--constants", "0.5"]);
     assert!(!ok && err.contains("takes 2 constant"), "{err}");
     // Damped trend and prediction intervals (T427).
     let (ok, out, err) =
-        sheaf(&["analyze", "forecast", file, "--y", "v", "--damped", "--confidence", "80", "--no-graph"]);
+        argos(&["analyze", "forecast", file, "--y", "v", "--damped", "--confidence", "80", "--no-graph"]);
     assert!(ok && out.contains("damped (phi") && out.contains("80 % prediction intervals"), "{err} {out}");
-    let (ok, out, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--phi", "0.9", "--no-graph"]);
+    let (ok, out, err) = argos(&["analyze", "forecast", file, "--y", "v", "--phi", "0.9", "--no-graph"]);
     assert!(ok && out.contains("damped (phi 0.9)"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
+    let (ok, _, err) = argos(&["analyze", "forecast", file, "--y", "v", "--model", "simple", "--damped"]);
     assert!(!ok && err.contains("damping factor"), "{err}");
     // The automatic model (T513).
     let (ok, out, err) =
-        sheaf(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
+        argos(&["analyze", "forecast", file, "--y", "v", "--model", "auto", "--period", "4", "--no-graph"]);
     assert!(ok && out.contains("(chosen by AIC)") && out.contains("models by AIC"), "{err} {out}");
 }
 
@@ -2268,13 +2268,13 @@ fn stationarity_tests_run_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk"]);
+    let (ok, out, err) = argos(&["analyze", "stationarity", file, "--y", "walk"]);
     assert!(ok, "{err}");
     assert!(out.contains("does not reject a unit root at 5%") && out.contains("Stationarity1"), "{out}");
     assert!(out.contains("(Prob = ") && out.contains("MacKinnon's (1994)"), "T497: {out}");
-    let (ok, _, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk", "--kpss-auto"]);
+    let (ok, _, err) = argos(&["analyze", "stationarity", file, "--y", "walk", "--kpss-auto"]);
     assert!(ok, "{err}");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "stationarity",
         file,
@@ -2288,7 +2288,7 @@ fn stationarity_tests_run_from_the_command_line() {
         "trend",
     ]);
     assert!(ok && out.contains("with 2 lag(s)") && out.contains("trend stationarity"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "stationarity", file, "--y", "walk", "--kpss-null", "drift"]);
+    let (ok, _, err) = argos(&["analyze", "stationarity", file, "--y", "walk", "--kpss-null", "drift"]);
     assert!(!ok && err.contains("--kpss-null"), "{err}");
 }
 
@@ -2304,7 +2304,7 @@ fn seasonal_decomposition_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4"]);
+    let (ok, out, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "4"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("additive decomposition with period 4; seasonal indices from -2 to 1")
@@ -2312,16 +2312,16 @@ fn seasonal_decomposition_runs_from_the_command_line() {
         "{out}"
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--model", "multiplicative", "--no-graph"]);
+        argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--model", "multiplicative", "--no-graph"]);
     assert!(ok && out.contains("multiplicative decomposition"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "9"]);
+    let (ok, _, err) = argos(&["analyze", "decompose", file, "--y", "v", "--period", "9"]);
     assert!(!ok && err.contains("two full periods"), "{err}");
     // T498: STL.
     let (ok, out, err) =
-        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--robust", "--no-graph"]);
+        argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--robust", "--no-graph"]);
     assert!(ok && out.contains("STL (seasonal smoother 7, trend 9, low-pass 5, robust)"), "{err} {out}");
     let (ok, _, err) =
-        sheaf(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--stl-seasonal", "4"]);
+        argos(&["analyze", "decompose", file, "--y", "v", "--period", "4", "--stl", "--stl-seasonal", "4"]);
     assert!(!ok && err.contains("odd and at least 3"), "{err}");
 }
 
@@ -2336,13 +2336,13 @@ fn autocorrelation_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "acf", file, "--y", "v"]);
+    let (ok, out, err) = argos(&["analyze", "acf", file, "--y", "v"]);
     assert!(ok, "{err}");
     assert!(out.contains("50 values, lags 1 to 16") && out.contains("ACF1"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "acf", file, "--y", "v", "--lags", "4", "--confidence", "99", "--no-graph"]);
+        argos(&["analyze", "acf", file, "--y", "v", "--lags", "4", "--confidence", "99", "--no-graph"]);
     assert!(ok && out.contains("lags 1 to 4") && out.contains("99%"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "acf", file, "--y", "v", "--lags", "60"]);
+    let (ok, _, err) = argos(&["analyze", "acf", file, "--y", "v", "--lags", "60"]);
     assert!(!ok && err.contains("too few"), "{err}");
 }
 
@@ -2357,16 +2357,16 @@ fn binned_scatter_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "5"]);
+    let (ok, out, err) = argos(&["analyze", "binscatter", file, "--y", "y", "--bins", "5"]);
     assert!(ok, "{err}");
     assert!(out.contains("5 bins of 30 points") && out.contains("BinScatter1"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "3", "--equal-width", "--no-graph"]);
+        argos(&["analyze", "binscatter", file, "--y", "y", "--bins", "3", "--equal-width", "--no-graph"]);
     assert!(ok && out.contains("equal width"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--bins", "0"]);
+    let (ok, _, err) = argos(&["analyze", "binscatter", file, "--y", "y", "--bins", "0"]);
     assert!(!ok && err.contains("--bins"), "{err}");
     // T501: bins of a width, error bars and the line.
-    let (ok, out, err) = sheaf(&["analyze", "binscatter", file, "--y", "y", "--width", "10", "--error", "ci", "--fit"]);
+    let (ok, out, err) = argos(&["analyze", "binscatter", file, "--y", "y", "--width", "10", "--error", "ci", "--fit"]);
     assert!(ok && out.contains("wide from multiples of 10") && out.contains("95% confidence interval"), "{err} {out}");
     assert!(out.contains("least-squares line of the data"), "{out}");
 }
@@ -2383,15 +2383,15 @@ fn change_point_analysis_runs_from_the_command_line() {
     }
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "changepoint", file, "--y", "v"]);
+    let (ok, out, err) = argos(&["analyze", "changepoint", file, "--y", "v"]);
     assert!(ok, "{err}");
     assert!(out.contains("1 change point(s)") && out.contains("= 25") && out.contains("ChangePoint1"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "changepoint", file, "--y", "v", "--change", "meanvar", "--penalty", "30", "--no-graph"]);
+        argos(&["analyze", "changepoint", file, "--y", "v", "--change", "meanvar", "--penalty", "30", "--no-graph"]);
     assert!(ok && out.contains("penalty 30 per change"), "{err} {out}");
-    let (ok, _, err) = sheaf(&["analyze", "changepoint", file, "--y", "v", "--penalty", "huge"]);
+    let (ok, _, err) = argos(&["analyze", "changepoint", file, "--y", "v", "--penalty", "huge"]);
     assert!(!ok && err.contains("--penalty"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "changepoint", file, "--y", "v", "--change", "slope"]);
+    let (ok, _, err) = argos(&["analyze", "changepoint", file, "--y", "v", "--change", "slope"]);
     assert!(!ok && err.contains("--change"), "{err}");
 }
 
@@ -2402,13 +2402,13 @@ fn roc_curve_runs_from_the_command_line() {
     let path = dir.join("marker.csv");
     std::fs::write(&path, "score,state\n3,yes\n4,yes\n5,yes\n1,no\n2,no\n4,no\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "roc", file, "--y", "score,state", "--positive", "yes"]);
+    let (ok, out, err) = argos(&["analyze", "roc", file, "--y", "score,state", "--positive", "yes"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("Area") && out.contains("0.8333") && out.contains("ROC1") && out.contains("as Origin's"),
         "{out}"
     );
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "roc",
         file,
@@ -2421,9 +2421,9 @@ fn roc_curve_runs_from_the_command_line() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("lower test values") && out.contains("0.1667"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "roc", file, "--y", "score,state", "--positive", "maybe"]);
+    let (ok, _, err) = argos(&["analyze", "roc", file, "--y", "score,state", "--positive", "maybe"]);
     assert!(!ok && err.contains("one state"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "roc", file, "--y", "score"]);
+    let (ok, _, err) = argos(&["analyze", "roc", file, "--y", "score"]);
     assert!(!ok && err.contains("at least two columns"), "{err}");
 }
 
@@ -2439,17 +2439,17 @@ fn kaplan_meier_runs_from_the_command_line() {
     )
     .unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor"]);
+    let (ok, out, err) = argos(&["analyze", "kaplan-meier", file, "--y", "time,censor"]);
     assert!(ok, "{err}");
     assert!(out.contains("KaplanMeier1") && out.contains("14.10"), "{out}");
     // Log-log limits of the curve (T531).
-    let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor", "--band", "--loglog"]);
+    let (ok, _, err) = argos(&["analyze", "kaplan-meier", file, "--y", "time,censor", "--band", "--loglog"]);
     assert!(ok, "{err}");
     let (ok, out, err) =
-        sheaf(&["analyze", "kaplan-meier", file, "--y", "time,censor,group", "--log-rank", "--breslow", "--no-graph"]);
+        argos(&["analyze", "kaplan-meier", file, "--y", "time,censor,group", "--log-rank", "--breslow", "--no-graph"]);
     assert!(ok, "{err}");
     assert!(out.contains("Log-rank test: chi-square 0.2542") && out.contains("Breslow test"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "kaplan-meier", file, "--y", "time"]);
+    let (ok, _, err) = argos(&["analyze", "kaplan-meier", file, "--y", "time"]);
     assert!(!ok && err.contains("two or three columns"), "{err}");
     // A frequency column last counts each row that often (T429): the same output as the copied rows.
     let freq = dir.join("freq.csv");
@@ -2466,7 +2466,7 @@ fn kaplan_meier_runs_from_the_command_line() {
     .unwrap();
     let run = |f: &std::path::Path, y: &str, extra: &[&str]| {
         let (ok, out, err) =
-            sheaf(&[&["analyze", "kaplan-meier", f.to_str().unwrap(), "--y", y, "--no-graph"], extra].concat());
+            argos(&[&["analyze", "kaplan-meier", f.to_str().unwrap(), "--y", y, "--no-graph"], extra].concat());
         assert!(ok, "{err}");
         out.lines().filter(|l| l.contains("Log-rank")).map(str::to_string).collect::<Vec<_>>()
     };
@@ -2475,7 +2475,7 @@ fn kaplan_meier_runs_from_the_command_line() {
         run(&dup, "time,censor,group", &["--log-rank"])
     );
     let (ok, out, err) =
-        sheaf(&["analyze", "cox", freq.to_str().unwrap(), "--y", "group,time,censor,n", "--frequency", "--no-graph"]);
+        argos(&["analyze", "cox", freq.to_str().unwrap(), "--y", "group,time,censor,n", "--frequency", "--no-graph"]);
     assert!(ok && out.contains("11 cases"), "{err} {out}");
 }
 
@@ -2492,7 +2492,7 @@ fn graphsummary_runs_from_the_command_line() {
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
     let tsv = dir.join("out.tsv");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "graphsummary",
         file,
@@ -2511,11 +2511,11 @@ fn graphsummary_runs_from_the_command_line() {
     for needle in ["Description Statistics", "90% Confidence Intervals", "Normality Test", "ctl", "trt", "A-Squared"] {
         assert!(exported.contains(needle), "{needle} missing in {exported}");
     }
-    let (ok, _, err) = sheaf(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "per-group"]);
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "per-group"]);
     assert!(!ok && err.contains("not available yet"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "nonsense"]);
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--arrangement", "nonsense"]);
     assert!(!ok && err.contains("--arrangement"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "graphsummary", file, "--y", "value", "--level", "120"]);
+    let (ok, _, err) = argos(&["analyze", "graphsummary", file, "--y", "value", "--level", "120"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
 }
 
@@ -2526,15 +2526,15 @@ fn kmeans_runs_from_the_command_line() {
     let path = dir.join("points.csv");
     std::fs::write(&path, "a,b\n1,1\n1.5,2\n3,4\n5,7\n3.5,5\n4.5,5\n3.5,4.5\n6,8\n7.5,7\n8,9\n7,6.5\n9,8.5\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "2"]);
+    let (ok, out, err) = argos(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "2"]);
     assert!(ok, "{err}");
     // Origin: two clusters of six, sums of squares 23.0417 and 15.0417.
     assert!(out.contains("KMeans1") && out.contains("23.04") && out.contains("15.04"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "3", "--no-graph", "--no-anova"]);
+        argos(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "3", "--no-graph", "--no-anova"]);
     assert!(ok, "{err}");
     assert!(out.contains("Cluster 3: 4 cases"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "20"]);
+    let (ok, _, err) = argos(&["analyze", "kmeans", file, "--y", "a,b", "--clusters", "20"]);
     assert!(!ok && err.contains("cannot be made"), "{err}");
 }
 
@@ -2554,7 +2554,7 @@ fn anova_comparison_plot_writes_an_svg_with_brackets_and_labels() {
     let dir = scratch("comparison-plot");
     let data = four_groups_file(&dir);
     let out = dir.join("plot.svg");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "anova",
         data.to_str().unwrap(),
@@ -2573,7 +2573,7 @@ fn anova_comparison_plot_writes_an_svg_with_brackets_and_labels() {
     assert!(svg.matches(">****<").count() >= 3, "{svg}");
     // P-value labels and all pairs, as a box plot.
     let all = dir.join("all.svg");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "anova",
         data.to_str().unwrap(),
@@ -2615,7 +2615,7 @@ fn anova2_comparison_plot_of_a_chosen_factor() {
     std::fs::write(&data, text).unwrap();
     let out = dir.join("b.svg");
     let file = data.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "anova2",
         file,
@@ -2631,7 +2631,7 @@ fn anova2_comparison_plot_of_a_chosen_factor() {
     assert!(stdout.contains("multiple comparisons plot"), "{stdout}");
     let svg = std::fs::read_to_string(&out).unwrap();
     assert!(svg.contains(">wild<") && svg.contains(">mutant<"), "{svg}");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "anova2",
         file,
@@ -2644,7 +2644,7 @@ fn anova2_comparison_plot_of_a_chosen_factor() {
         "cells",
     ]);
     assert!(!ok && stderr.contains("interaction"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "ttest",
         file,
@@ -2665,7 +2665,7 @@ fn ttest_comparison_plot_and_the_refusals() {
     let dir = scratch("comparison-ttest");
     let data = four_groups_file(&dir);
     let out = dir.join("t.svg");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "ttest",
         data.to_str().unwrap(),
@@ -2680,7 +2680,7 @@ fn ttest_comparison_plot_and_the_refusals() {
     ]);
     assert!(ok, "stderr: {stderr}");
     assert!(std::fs::read_to_string(&out).unwrap().contains(">****<"));
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "ttest",
         data.to_str().unwrap(),
@@ -2696,7 +2696,7 @@ fn ttest_comparison_plot_and_the_refusals() {
     assert!(ok, "stderr: {stderr}");
     // A one-sample test gives a significance plot (T519): one mark per column, no bracket.
     let one = dir.join("one.svg");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "ttest",
         data.to_str().unwrap(),
@@ -2714,7 +2714,7 @@ fn ttest_comparison_plot_and_the_refusals() {
     assert!(stdout.contains("significance plot"), "{stdout}");
     let svg = std::fs::read_to_string(&one).unwrap();
     assert!(svg.contains(">A<") && svg.contains(">D<"), "{svg}");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "anova",
         data.to_str().unwrap(),
@@ -2761,7 +2761,7 @@ fn partial_corr_reproduces_an_origin_run_and_explains_its_refusals() {
     .unwrap();
     let file = file.to_str().unwrap();
     let (ok, out, err) =
-        sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c,d", "--show-significance"]);
+        argos(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c,d", "--show-significance"]);
     assert!(ok, "{err}");
     assert!(
         out.contains("0.319499") && out.contains("0.196219") && out.contains("Controlling variables: c, d"),
@@ -2769,16 +2769,16 @@ fn partial_corr_reproduces_an_origin_run_and_explains_its_refusals() {
     );
     assert!(out.contains("Two-tailed test of significance is used.") && out.contains("PartialCorr1"), "{out}");
     let (ok, out, err) =
-        sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--one-tailed", "--flag-significant"]);
+        argos(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--one-tailed", "--flag-significant"]);
     assert!(ok, "{err}");
     assert!(out.contains("One-tailed test of significance is used."), "{out}");
 
     // A control is required, a variable cannot control itself, an X range has nothing to limit.
-    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b"]);
+    let (ok, _, err) = argos(&["analyze", "partial-corr", file, "--y", "a,b"]);
     assert!(!ok && err.contains("--control"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "b"]);
+    let (ok, _, err) = argos(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "b"]);
     assert!(!ok && err.contains("both a variable and a controlling variable"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--x-range", "1:3"]);
+    let (ok, _, err) = argos(&["analyze", "partial-corr", file, "--y", "a,b", "--control", "c", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
 }
 
@@ -2819,7 +2819,7 @@ hi,b2,c1,17.66
     .unwrap();
     let file = file.to_str().unwrap();
     let export = dir.join("a3-out.csv");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "anova3",
         file,
@@ -2847,16 +2847,16 @@ hi,b2,c1,17.66
 
     // Interactions can be left out; the F tests then use the pooled error.
     let (ok, out, err) =
-        sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--no-abc", "--no-ac", "--comparison", "none"]);
+        argos(&["analyze", "anova3", file, "--y", "a,b,c,y", "--no-abc", "--no-ac", "--comparison", "none"]);
     assert!(ok, "{err}");
     assert!(!out.contains("a*b*c") && !out.contains("a*c") && out.contains("a*b"), "{out}");
 
     // Three columns are too few, Dunnett is not offered, an X range has nothing to limit.
-    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,y"]);
+    let (ok, _, err) = argos(&["analyze", "anova3", file, "--y", "a,b,y"]);
     assert!(!ok && err.contains("FACTOR_A,FACTOR_B,FACTOR_C,DATA"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--comparison", "dunnett"]);
+    let (ok, _, err) = argos(&["analyze", "anova3", file, "--y", "a,b,c,y", "--comparison", "dunnett"]);
     assert!(!ok && err.contains("Dunnett"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "anova3", file, "--y", "a,b,c,y", "--x-range", "1:3"]);
+    let (ok, _, err) = argos(&["analyze", "anova3", file, "--y", "a,b,c,y", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
 }
 
@@ -2889,7 +2889,7 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     let file = file.to_str().unwrap();
     let export = dir.join("rm1-out.csv");
     let (ok, out, err) =
-        sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--export", export.to_str().unwrap()]);
+        argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--export", export.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(out.contains("One-way repeated measures ANOVA") && out.contains("ANOVAOneWayRM1"), "{out}");
     assert!(out.contains("15.672") && out.contains("Intercept") && out.contains("804.75"), "{out}");
@@ -2898,17 +2898,17 @@ fn rmanova_reports_origins_one_way_tables_and_refuses_what_it_cannot_do() {
     for text in ["Greenhouse-Geisser", "Huynh-Feldt", "Lower-bound", "0.94848", "0.963657", "9.86391", "3.54149"] {
         assert!(exported.contains(text), "{text} is missing from {exported}");
     }
-    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
+    let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "none"]);
     assert!(ok && !out.contains("means comparison"), "{out}{err}");
 
     // Two columns are too few, Dunnett and the interaction of a one-way design are refused.
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y"]);
     assert!(!ok && err.contains("FACTOR,DATA,SUBJECT"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--comparison", "dunnett"]);
     assert!(!ok && err.contains("Dunnett"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--interaction"]);
     assert!(!ok && err.contains("two-way"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "level,y,subject", "--x-range", "1:3"]);
     assert!(!ok, "{err}");
 }
 
@@ -2933,16 +2933,16 @@ fn rmanova_two_way_has_an_error_term_per_effect() {
     }
     std::fs::write(&file, text).unwrap();
     let file = file.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction"]);
+    let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--interaction"]);
     assert!(ok, "{err}");
     assert!(out.contains("Two-way repeated measures ANOVA") && out.contains("ANOVATwoWayRM1"), "{out}");
     assert!(out.contains("Error(a*b)") && out.contains("2181.6") && out.contains("0.9115"), "{out}");
     // Without the interaction (Origin's default) there is no A*B row.
-    let (ok, out, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way"]);
+    let (ok, out, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way"]);
     assert!(ok && !out.contains("Error(a*b)"), "{out}{err}");
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--comparison", "tukey"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,b,y,s", "--two-way", "--comparison", "tukey"]);
     assert!(!ok && err.contains("no means comparisons"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);
+    let (ok, _, err) = argos(&["analyze", "rmanova", file, "--y", "a,y,s", "--two-way"]);
     assert!(!ok && err.contains("FACTOR_A,FACTOR_B,DATA,SUBJECT"), "{err}");
 }
 
@@ -2971,7 +2971,7 @@ fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     let dir = scratch("wavelet");
     let data = wavelet_file(&dir);
     let out = dir.join("dwt.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "wavelet-decompose",
         data.to_str().unwrap(),
@@ -2992,7 +2992,7 @@ fn wavelet_decompose_writes_the_coefficients_and_reconstruct_gives_them_back() {
     assert!(text.lines().nth(1).unwrap().contains("Approx Coeff of Haar dwt on"), "{text}");
 
     let out = dir.join("idwt.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "wavelet-reconstruct",
         data.to_str().unwrap(),
@@ -3017,7 +3017,7 @@ fn wavelet_denoise_and_smooth_run_and_refuse_what_origin_refuses() {
     let dir = scratch("wavelet-denoise");
     let data = wavelet_file(&dir);
     let out = dir.join("den.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "wavelet-denoise",
         data.to_str().unwrap(),
@@ -3040,12 +3040,12 @@ fn wavelet_denoise_and_smooth_run_and_refuse_what_origin_refuses() {
         assert!((r[1] - i as f64).abs() < 1e-9, "row {i}: {r:?}");
     }
     // Four levels do not fit 16 periodic points (limit 3), as in Origin.
-    let (ok, _, stderr) = sheaf(&["analyze", "wavelet-denoise", data.to_str().unwrap(), "--y", "ramp", "--level", "4"]);
+    let (ok, _, stderr) = argos(&["analyze", "wavelet-denoise", data.to_str().unwrap(), "--y", "ramp", "--level", "4"]);
     assert!(!ok && stderr.contains("level 4"), "{stderr}");
     let (ok, _, stderr) =
-        sheaf(&["analyze", "wavelet-smooth", data.to_str().unwrap(), "--y", "ramp", "--wavelet", "x"]);
+        argos(&["analyze", "wavelet-smooth", data.to_str().unwrap(), "--y", "ramp", "--wavelet", "x"]);
     assert!(!ok && stderr.contains("not a wavelet"), "{stderr}");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "wavelet-smooth",
         data.to_str().unwrap(),
@@ -3079,7 +3079,7 @@ fn cwt_writes_one_column_per_scale_and_refuses_what_origin_refuses() {
     let data = dir.join("cwt.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("cwt-out.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "cwt",
         data.to_str().unwrap(),
@@ -3102,7 +3102,7 @@ fn cwt_writes_one_column_per_scale_and_refuses_what_origin_refuses() {
     assert!((rows[8][1] - rows[9][1]).abs() < 1e-12 && (rows[7][1] - rows[10][1]).abs() < 1e-12, "{rows:?}");
     assert!(text.contains("cwt of B, C"), "{text}");
     let (ok, _, stderr) =
-        sheaf(&["analyze", "cwt", data.to_str().unwrap(), "--y", "sig", "--with", "scale", "--param", "3"]);
+        argos(&["analyze", "cwt", data.to_str().unwrap(), "--y", "sig", "--with", "scale", "--param", "3"]);
     assert!(!ok && stderr.contains("wave number"), "{stderr}");
 }
 
@@ -3120,7 +3120,7 @@ fn baseline_goal_subtract_writes_origins_columns() {
     let data = dir.join("two.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("out.csv");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -3135,7 +3135,7 @@ fn baseline_goal_subtract_writes_origins_columns() {
     let header = csv.lines().next().unwrap();
     assert!(header.contains("Subtracted_Data Y1") && header.contains("Baseline_Data Y1"), "{header}");
     let (ok, _, stderr) =
-        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--baseline-goal", "create", "--integrate"]);
+        argos(&["analyze", "peaks", data.to_str().unwrap(), "--baseline-goal", "create", "--integrate"]);
     assert!(!ok && stderr.contains("only makes the baseline"), "{stderr}");
 }
 
@@ -3160,11 +3160,11 @@ fn cv_charge_splits_the_sweeps() {
     )
     .unwrap();
     let d = data.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0.1"]);
+    let (ok, stdout, stderr) = argos(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0.1"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("anodic") && stdout.contains("cathodic"), "{stdout}");
     assert!(stdout.contains("20"), "2 A over 1 V at 0.1 V/s: {stdout}");
-    let (ok, _, stderr) = sheaf(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0"]);
+    let (ok, _, stderr) = argos(&["analyze", "cv-charge", d, "--y", "I", "--scan-rate", "0"]);
     assert!(!ok && stderr.contains("scan rate"), "{stderr}");
 }
 
@@ -3180,7 +3180,7 @@ fn als_baseline_goal_follows_the_background() {
     let data = dir.join("one.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("out.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -3199,7 +3199,7 @@ fn als_baseline_goal_follows_the_background() {
     // Row 200 is x = 10, the top of the peak: the baseline stays near 0.3.
     assert!((rows[200][2] - 0.3).abs() < 0.02, "{:?}", rows[200]);
     let (ok, _, stderr) =
-        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "als", "--als-asymmetric", "2"]);
+        argos(&["analyze", "peaks", data.to_str().unwrap(), "--baseline", "als", "--als-asymmetric", "2"]);
     assert!(!ok && stderr.contains("asymmetric factor"), "{stderr}");
 }
 
@@ -3216,7 +3216,7 @@ fn fsd_narrows_the_bands() {
     let data = dir.join("two.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("out.csv");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "fsd",
         data.to_str().unwrap(),
@@ -3234,7 +3234,7 @@ fn fsd_narrows_the_bands() {
     let v: Vec<f64> = rows.iter().map(|r| r[2]).collect();
     let tops = (1..v.len() - 1).filter(|&i| v[i] > v[i - 1] && v[i] >= v[i + 1] && v[i] > 0.5).count();
     assert_eq!(tops, 2, "two bands after FSD");
-    let (ok, _, stderr) = sheaf(&["analyze", "fsd", data.to_str().unwrap(), "--fwhm", "2", "--k", "1"]);
+    let (ok, _, stderr) = argos(&["analyze", "fsd", data.to_str().unwrap(), "--fwhm", "2", "--k", "1"]);
     assert!(!ok && stderr.contains("enhancement factor"), "{stderr}");
 }
 
@@ -3251,10 +3251,10 @@ fn the_fsd_peak_search_finds_hidden_bands() {
     let data = dir.join("two.csv");
     std::fs::write(&data, text).unwrap();
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--integrate", "--baseline", "minimum"]);
+        argos(&["analyze", "peaks", data.to_str().unwrap(), "--integrate", "--baseline", "minimum"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("Peak 1") && !stdout.contains("Peak 2"), "{stdout}");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -3283,7 +3283,7 @@ fn piecewise_regions_are_analysed_on_their_own() {
     }
     let data = dir.join("steps.csv");
     std::fs::write(&data, text).unwrap();
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "analyze",
         "peaks",
         data.to_str().unwrap(),
@@ -3295,7 +3295,7 @@ fn piecewise_regions_are_analysed_on_their_own() {
     ]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("region 1") && stdout.contains("region 2"), "{stdout}");
-    let (ok, _, stderr) = sheaf(&["analyze", "peaks", data.to_str().unwrap(), "--regions", "0-9"]);
+    let (ok, _, stderr) = argos(&["analyze", "peaks", data.to_str().unwrap(), "--regions", "0-9"]);
     assert!(!ok && stderr.contains("region"), "{stderr}");
 }
 
@@ -3304,27 +3304,27 @@ fn stats_percentiles_add_one_column_each() {
     let dir = scratch("stats-percentiles");
     let data = groups_file(&dir);
     let file = data.to_str().unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "5,97.5"]);
+    let (ok, out, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "5,97.5"]);
     assert!(ok, "{err}");
     assert!(out.contains("P5") && out.contains("P97.5"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
+    let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
 }
 
 #[test]
 fn acceptance_sampling_designs_and_evaluates_plans_without_a_data_file() {
     // scipy (tools/acceptance-ref.py): AQL 1 %, LTPD 5 %, risks 5 % and 10 % give n 132, c 3.
-    let (ok, out, err) = sheaf(&["analyze", "acceptance", "--aql", "0.01", "--ltpd", "0.05"]);
+    let (ok, out, err) = argos(&["analyze", "acceptance", "--aql", "0.01", "--ltpd", "0.05"]);
     assert!(ok, "{err}");
     assert!(out.contains("Sample size n") && out.contains("132"), "{out}");
     let dir = scratch("acceptance");
     let csv = dir.join("oc.csv");
     let (ok, out, err) =
-        sheaf(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000", "--export", csv.to_str().unwrap()]);
+        argos(&["analyze", "acceptance", "--n", "50", "--c", "1", "--lot", "1000", "--export", csv.to_str().unwrap()]);
     assert!(ok, "{err}");
     assert!(out.contains("AOQL") && out.contains("0.0158626"), "{out}");
     assert!(std::fs::read_to_string(&csv).unwrap().lines().count() > 100);
-    let (ok, _, err) = sheaf(&["analyze", "acceptance", "--aql", "0.1", "--ltpd", "0.05"]);
+    let (ok, _, err) = argos(&["analyze", "acceptance", "--aql", "0.1", "--ltpd", "0.05"]);
     assert!(!ok && err.contains("below LTPD"), "{err}");
 }
 
@@ -3340,7 +3340,7 @@ fn mixture_design_for_two_totals() {
     )
     .unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "mixture-design",
         file,
@@ -3357,7 +3357,7 @@ fn mixture_design_for_two_totals() {
     ]);
     assert!(ok, "{err}");
     assert!(out.contains("3-component simplex centroid: 7 blends, totals 1, 100") && out.contains("A >= 0.1"), "{out}");
-    let (ok, _, err) = sheaf(&["analyze", "mixture-design", file, "--y", "y", "--lower", "0.6,0.5,0"]);
+    let (ok, _, err) = argos(&["analyze", "mixture-design", file, "--y", "y", "--lower", "0.6,0.5,0"]);
     assert!(!ok && err.contains("nothing to vary"), "{err}");
 }
 
@@ -3368,7 +3368,7 @@ fn monte_carlo_summarises_the_output() {
     let path = dir.join("m.csv");
     std::fs::write(&path, "y\n1\n").unwrap();
     let file = path.to_str().unwrap();
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "monte-carlo",
         file,
@@ -3390,10 +3390,10 @@ fn monte_carlo_summarises_the_output() {
     assert!(ok, "{err}");
     assert!(out.contains("Output = a*b") && out.contains("Cp = ") && out.contains("follows b most"), "{out}");
     let (ok, _, err) =
-        sheaf(&["analyze", "monte-carlo", file, "--y", "y", "--input", "a=gamma(1,2)", "--formula", "a"]);
+        argos(&["analyze", "monte-carlo", file, "--y", "y", "--input", "a=gamma(1,2)", "--formula", "a"]);
     assert!(!ok && err.contains("unknown distribution"), "{err}");
     // T490: the optimisation moves a's centre so the product (b about 2) sits in the middle of 19..23.
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "monte-carlo",
         file,
@@ -3417,7 +3417,7 @@ fn monte_carlo_summarises_the_output() {
     assert!(ok, "{err}");
     assert!(out.contains("Output at the optimum") && out.contains("Optimum for the highest Cpk"), "{out}");
     assert!(out.contains("a = 10.5") && out.contains("gives Cpk"), "{out}");
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "monte-carlo",
         file,
@@ -3435,7 +3435,7 @@ fn monte_carlo_summarises_the_output() {
     assert!(ok, "{err}");
     assert!(out.contains("Optimum for a mean of 25 with the least spread") && out.contains("a = 12.5"), "{out}");
     // T496: correlated inputs.
-    let (ok, out, err) = sheaf(&[
+    let (ok, out, err) = argos(&[
         "analyze",
         "monte-carlo",
         file,
@@ -3452,7 +3452,7 @@ fn monte_carlo_summarises_the_output() {
         "--no-graph",
     ]);
     assert!(ok && out.contains("Correlated inputs") && out.contains("a and b 0.7"), "{err} {out}");
-    let (ok, _, err) = sheaf(&[
+    let (ok, _, err) = argos(&[
         "analyze",
         "monte-carlo",
         file,
@@ -3489,13 +3489,13 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
     std::fs::write(&path, text).unwrap();
     let file = path.to_str().unwrap();
     for tool in ["lifereg", "cox"] {
-        let (ok, out, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "mid"]);
+        let (ok, out, err) = argos(&["analyze", tool, file, "--y", "g,t,c", "--reference", "mid"]);
         assert!(ok, "{tool}: {err}");
         assert!(out.contains("g against mid") && out.contains("g: high") && out.contains("g: low"), "{tool}: {out}");
-        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--reference", "medium"]);
+        let (ok, _, err) = argos(&["analyze", tool, file, "--y", "g,t,c", "--reference", "medium"]);
         assert!(!ok && err.contains("medium"), "{tool}: {err}");
         // T526: the time column read as a number covariate is refused as a factor name when not chosen.
-        let (ok, _, err) = sheaf(&["analyze", tool, file, "--y", "g,t,c", "--as-factor", "x"]);
+        let (ok, _, err) = argos(&["analyze", tool, file, "--y", "g,t,c", "--as-factor", "x"]);
         assert!(!ok && err.contains("\"x\""), "{tool}: {err}");
     }
     // A numeric covariate as a factor: d holds the codes 1, 2, 3 of the groups.
@@ -3514,7 +3514,7 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
         ));
     }
     std::fs::write(&path, text).unwrap();
-    let (ok, out, err) = sheaf(&["analyze", "cox", path.to_str().unwrap(), "--y", "d,t,c", "--as-factor", "d"]);
+    let (ok, out, err) = argos(&["analyze", "cox", path.to_str().unwrap(), "--y", "d,t,c", "--as-factor", "d"]);
     assert!(ok && out.contains("d: 2") && out.contains("d: 3") && out.contains("d against 1"), "{err} {out}");
     // An interaction of the factor with a numeric covariate (T527).
     let path = dir.join("i.csv");
@@ -3534,7 +3534,7 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
     }
     std::fs::write(&path, text).unwrap();
     let (ok, out, err) =
-        sheaf(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
+        argos(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
     assert!(ok && out.contains("g: low * ") && out.contains("g: mid * "), "{err} {out}");
 }
 
@@ -3551,10 +3551,10 @@ fn end_points_weighted_baseline_runs_from_the_command_line() {
     std::fs::write(&data, text).unwrap();
     let path = data.to_str().unwrap();
     let (ok, stdout, stderr) =
-        sheaf(&["analyze", "peaks", path, "--baseline-goal", "create", "--baseline", "end-points-weighted"]);
+        argos(&["analyze", "peaks", path, "--baseline-goal", "create", "--baseline", "end-points-weighted"]);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("79 anchor points of the end stretches"), "{stdout}");
-    let (ok, _, stderr) = sheaf(&[
+    let (ok, _, stderr) = argos(&[
         "analyze",
         "peaks",
         path,

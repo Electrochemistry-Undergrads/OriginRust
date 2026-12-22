@@ -5,8 +5,8 @@ use crate::Rect;
 use crate::fonts::SystemFonts;
 use crate::scene::{LayerScene, Scene};
 use crate::{PlotError, Raster, RasterOptions, raster};
-use sheaf_core::layout_page::{LayoutContent, LayoutShape};
-use sheaf_core::{Color, Project, WindowId};
+use argos_core::layout_page::{LayoutContent, LayoutShape};
+use argos_core::{Color, Project, WindowId};
 
 /// The font of layout text (T237 slice 8).
 const TEXT_FAMILY: &str = "Arial";
@@ -17,7 +17,7 @@ const TEXT_FAMILY: &str = "Arial";
 /// apart; the box is the text's bounds with a margin of 0.3 size all round.
 pub fn layout_text_svg(text: &str, size: u16) -> (String, (f64, f64)) {
     let s = f64::from(size.max(1));
-    let font = sheaf_core::graph::Font::new(TEXT_FAMILY, s);
+    let font = argos_core::graph::Font::new(TEXT_FAMILY, s);
     let m = SystemFonts::shared();
     let mut items = Vec::new();
     crate::text::place_label(&mut items, m, text, &font, (0.0, 0.0), 0.0, &|_| None);
@@ -31,7 +31,7 @@ pub fn layout_text_svg(text: &str, size: u16) -> (String, (f64, f64)) {
     let scene = Scene {
         width: view.w,
         height: view.h,
-        background: sheaf_core::Color::TRANSPARENT,
+        background: argos_core::Color::TRANSPARENT,
         layers: vec![LayerScene {
             clip: view,
             grid: Vec::new(),
@@ -314,8 +314,8 @@ pub fn render_layout_svg(project: &Project, layout: WindowId) -> Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation};
 
     #[test]
     fn graph_pictures_land_at_their_places_on_a_white_page() {
@@ -371,7 +371,7 @@ mod tests {
             let k = ((y * r.width + x) * 4) as usize;
             [r.rgba[k], r.rgba[k + 1], r.rgba[k + 2]]
         };
-        let ink = |it: &sheaf_core::layout_page::LayoutItem| {
+        let ink = |it: &argos_core::layout_page::LayoutItem| {
             let (x0, y0) = ((it.x * 396.0) as u32, (it.y * 306.0) as u32);
             let (x1, y1) = (((it.x + it.w) * 396.0) as u32, ((it.y + it.h) * 306.0) as u32);
             (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|&(x, y)| px(x, y) != [255, 255, 255]).count()

@@ -1,9 +1,9 @@
-//! Sheaf's Q-Q plot numbers against Origin 2016's Plot > Statistics > Q-Q Plot (T311).
+//! Argos's Q-Q plot numbers against Origin 2016's Plot > Statistics > Q-Q Plot (T311).
 
 #[path = "fixtures/qqplot_origin.rs"]
 mod fixtures;
 
-use sheaf_calc::distfit::{Family, Scores, prob_plot_params, qq_band, qq_line_ends, quantile};
+use argos_calc::distfit::{Family, Scores, prob_plot_params, qq_band, qq_line_ends, quantile};
 
 fn rel(a: f64, b: f64) -> f64 {
     (a - b).abs() / b.abs().max(1e-300)

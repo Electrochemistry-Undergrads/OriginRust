@@ -1,18 +1,18 @@
-//! `sheaf plot -t treemap` (T50): nested rectangles by category columns, areas by the value column.
+//! `argos plot -t treemap` (T50): nested rectangles by category columns, areas by the value column.
 
-use sheaf_core::graph::{PlotKind, TreemapLayout, TreemapOrder};
+use argos_core::graph::{PlotKind, TreemapLayout, TreemapOrder};
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-treemap-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-treemap-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -51,8 +51,8 @@ fn csv(dir: &std::path::Path) -> PathBuf {
 fn a_two_level_treemap_draws_rectangles_and_labels_and_saves_its_settings() {
     let dir = scratch("plot");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -78,7 +78,7 @@ fn a_two_level_treemap_draws_rectangles_and_labels_and_saves_its_settings() {
     }
     // No axes: no tick label of an axis, no legend text for the series.
     assert!(!text.contains(">population<"));
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert_eq!(layer.plots.len(), 1);
     assert_eq!(layer.plots[0].kind, PlotKind::Treemap);
@@ -94,8 +94,8 @@ fn a_two_level_treemap_draws_rectangles_and_labels_and_saves_its_settings() {
 fn text_columns_are_the_default_categories_and_the_last_numeric_column_the_value() {
     let dir = scratch("default");
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, e) = sheaf(&[
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -106,7 +106,7 @@ fn text_columns_are_the_default_categories_and_the_last_numeric_column_the_value
         saved.to_str().unwrap(),
     ]);
     assert!(ok, "{e}");
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let p = &project.graphs().next().unwrap().layers[0].plots[0];
     assert_eq!(p.treemap.categories.len(), 2);
     let name = project.column(p.y).unwrap().short_name.clone();
@@ -119,7 +119,7 @@ fn every_layout_order_depth_and_gap_option_makes_a_treemap() {
     let csv = csv(&dir);
     for layout in ["squarified", "squarified-plus", "split", "pivot-size", "pivot-middle", "pivot-split-size"] {
         let svg = dir.join(format!("{layout}.svg"));
-        let (ok, e) = sheaf(&[
+        let (ok, e) = argos(&[
             "plot",
             csv.to_str().unwrap(),
             "-t",
@@ -142,7 +142,7 @@ fn every_layout_order_depth_and_gap_option_makes_a_treemap() {
     // Depth 1 shows only the continents.
     let (one, two) = (dir.join("one.svg"), dir.join("two.svg"));
     for (out, depth) in [(&one, "1"), (&two, "2")] {
-        let (ok, e) = sheaf(&[
+        let (ok, e) = argos(&[
             "plot",
             csv.to_str().unwrap(),
             "-t",
@@ -164,7 +164,7 @@ fn every_layout_order_depth_and_gap_option_makes_a_treemap() {
     assert!(!one.contains(">China<") && two.contains(">China<"));
     assert!(one.contains(">Asia<"));
     // Order by a column.
-    let (ok, e) = sheaf(&[
+    let (ok, e) = argos(&[
         "plot",
         csv.to_str().unwrap(),
         "-t",
@@ -189,7 +189,7 @@ fn bad_treemap_requests_are_refused_with_a_message() {
     let run = |extra: &[&str]| {
         let mut args = vec!["plot", csv.to_str().unwrap(), "-o", svg.to_str().unwrap()];
         args.extend_from_slice(extra);
-        sheaf(&args)
+        argos(&args)
     };
     let (ok, e) = run(&["-t", "treemap", "--treemap-layout", "spiral"]);
     assert!(!ok && e.contains("not a layout"), "{e}");

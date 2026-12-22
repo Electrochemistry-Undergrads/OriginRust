@@ -1,23 +1,23 @@
-//! `sheaf batch`: File > Batch Processing... without a window (T235; workbook-model 13p). The run is
+//! `argos batch`: File > Batch Processing... without a window (T235; workbook-model 13p). The run is
 //! `Project::batch_process`, the same as the window's.
 
 use crate::commands::{load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::{Context, Result, bail};
-use sheaf_core::{BatchSummaryRequest, Project};
-use sheaf_ops::args::BatchArgs;
+use argos_core::{BatchSummaryRequest, Project};
+use argos_ops::args::BatchArgs;
 
 pub(crate) fn batch(mut a: BatchArgs) -> Result<()> {
     if a.output.is_none() && a.summary_csv.is_none() {
         bail!("say where the result goes: --output for the project, --summary-csv for the summary, or both");
     }
     if let Some(out) = &a.output {
-        let out = sheaf_io::save::default_extension(out);
+        let out = argos_io::save::default_extension(out);
         if a.files.iter().any(|f| f == &out) {
             bail!("the output '{}' is also one of the inputs", out.display());
         }
         a.output = Some(out);
     }
-    let template = sheaf_io::user_templates::load_book_file(&a.template)
+    let template = argos_io::user_templates::load_book_file(&a.template)
         .with_context(|| format!("could not read the workbook template '{}'", a.template.display()))?;
     if let Some(sheet) = &a.summary
         && !template.book.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(sheet))

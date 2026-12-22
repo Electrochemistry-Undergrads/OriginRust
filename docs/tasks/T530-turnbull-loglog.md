@@ -1,7 +1,7 @@
 # T530: Log-log confidence limits of the Turnbull survival
 
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", statistics 53). T518's "Left": the Turnbull estimate's
-survival limits can be log-log ones ("Limits: Log-log", `sheaf analyze turnbull --limits loglog`), which stay inside
+survival limits can be log-log ones ("Limits: Log-log", `argos analyze turnbull --limits loglog`), which stay inside
 (0, 1). Not measured in Origin.
 **Size:** S. **Spec:** statistics 53.
 

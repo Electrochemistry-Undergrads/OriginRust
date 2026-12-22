@@ -4,12 +4,12 @@
 //! Extension Mode ("Boundary" in Reconstruction), Threshold Type, Thresholding Level, Threshold of
 //! every Level (%) and Cutoff (%).
 
-use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     CwtSpec, CwtWavelet, Tool, Wavelet, WaveletDecomposeSpec, WaveletDenoiseSpec, WaveletExtension,
     WaveletReconstructSpec, WaveletSmoothSpec, WaveletThresholdKind,
 };
-use sheaf_core::ids::ColumnId;
+use argos_core::ids::ColumnId;
+use eframe::egui::{self, DragValue};
 
 /// The most levels the Thresholding Level box offers (Origin: 1 to 7).
 const MAX_LEVEL: usize = 7;

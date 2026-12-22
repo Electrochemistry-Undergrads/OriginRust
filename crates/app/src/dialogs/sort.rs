@@ -3,9 +3,10 @@
 //! Worksheet > Sort Columns by Label... (which label row to order the columns by).
 
 use super::frame::{DialogButton, button_row};
+use crate::buttons::PushButton as _;
+use argos_core::sheetops::{ColumnLabel, SortKey};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui;
-use sheaf_core::sheetops::{ColumnLabel, SortKey};
-use sheaf_core::{ColumnId, Project, WindowId};
 use std::ops::Range;
 
 /// What a sort window sorts.
@@ -129,7 +130,7 @@ impl SortDialog {
                                 ui.horizontal(|ui| {
                                     ui.selectable_value(&mut level.descending, false, "Ascending");
                                     ui.selectable_value(&mut level.descending, true, "Descending");
-                                    if i > 0 && ui.small_button("Remove").clicked() {
+                                    if i > 0 && ui.small_push_button("Remove").clicked() {
                                         remove = Some(i);
                                     }
                                 });
@@ -141,7 +142,7 @@ impl SortDialog {
                         }
                         let unused = choices.iter().find(|c| !self.levels.iter().any(|l| l.column == c.0));
                         if let Some((id, _)) = unused
-                            && ui.button("Add level").clicked()
+                            && ui.push_button("Add level").clicked()
                         {
                             self.levels.push(SortKey { column: *id, descending: false });
                         }

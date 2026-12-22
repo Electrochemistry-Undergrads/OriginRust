@@ -2,9 +2,10 @@
 //! Median) and whether the individual values show. OK makes the RunChart workbook and graph
 //! (`Project::plot_run_chart`); rules in `docs/spec/graphing.md`, "Run chart".
 
+use crate::buttons::PushButton as _;
+use argos_core::runchart::{MAX_SIZE, RunStat};
+use argos_core::{ColumnId, Project};
 use eframe::egui;
-use sheaf_core::runchart::{MAX_SIZE, RunStat};
-use sheaf_core::{ColumnId, Project};
 
 pub enum RunChartOutcome {
     Open,
@@ -57,7 +58,7 @@ impl RunChartDialog {
                 ui.checkbox(&mut self.points, "Show Individual Data Points");
                 ui.weak("Origin 2025b's chart; not measured (Origin 2016 has none).");
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = RunChartOutcome::Make {
                             column: self.column,
                             size: self.size,
@@ -65,7 +66,7 @@ impl RunChartDialog {
                             points: self.points,
                         };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = RunChartOutcome::Closed;
                     }
                 });

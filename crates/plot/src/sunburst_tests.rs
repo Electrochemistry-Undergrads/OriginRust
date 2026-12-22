@@ -4,9 +4,9 @@
 use super::*;
 use crate::tests::doc;
 use crate::tests::{svg_of, texts};
-use sheaf_core::graph::{PlotKind, SunburstOrder, SunburstStyle};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation, WindowId};
+use argos_core::graph::{PlotKind, SunburstOrder, SunburstStyle};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation, WindowId};
 
 const TOL: f64 = 1e-6;
 

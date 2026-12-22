@@ -1,12 +1,12 @@
-//! `sheaf export project -o slides.pptx`: Send Graphs to PowerPoint (T232), one slide per graph.
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+//! `argos export project -o slides.pptx`: Send Graphs to PowerPoint (T232), one slide per graph.
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn scratch(tag: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("sheaf-pptx-{tag}-{}", std::process::id()));
+    let p = std::env::temp_dir().join(format!("argos-pptx-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     p
@@ -26,13 +26,13 @@ fn fixture(dir: &Path, graphs: usize) -> PathBuf {
             (page.width_pt, page.height_pt) = (300., 400.);
         }
     }
-    let path = dir.join("project.sheaf");
-    sheaf_io::project_file::save(&p, &path).unwrap();
+    let path = dir.join("project.argos");
+    argos_io::project_file::save(&p, &path).unwrap();
     path
 }
 
 fn cli(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().unwrap()
 }
 
 fn entry(path: &Path, name: &str) -> Option<Vec<u8>> {
@@ -54,7 +54,7 @@ fn all_graphs_become_one_slide_each_with_the_graph_as_a_png() {
     let pres = String::from_utf8(entry(&out, "ppt/presentation.xml").unwrap()).unwrap();
     assert_eq!(pres.matches("<p:sldId ").count(), 2);
     let png = entry(&out, "ppt/media/image2.png").unwrap();
-    let (w, h) = sheaf_io::pptx::png_size(&png).unwrap();
+    let (w, h) = argos_io::pptx::png_size(&png).unwrap();
     assert!(h > w, "the second graph's tall page: {w} x {h}");
     assert!(entry(&out, "ppt/slides/slide3.xml").is_none());
 }

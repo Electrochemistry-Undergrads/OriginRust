@@ -54,7 +54,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
     h.state_mut().doc.edit("Filter rows", |p| p.set_row_filter(book, 0, "col(A) != 2")).unwrap();
     settle(&mut h);
     let source = project(&h).workbook(book).unwrap().clone();
-    let open_copy = |h: &mut Harness<'static, SheafApp>| {
+    let open_copy = |h: &mut Harness<'static, ArgosApp>| {
         show_window(h, "Book1 - sample.csv");
         right_click_text(h, "B(Y1)");
         menu_entry(h, "Copy Columns to...").click();
@@ -62,7 +62,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
         assert!(h.query_by_label("Ignore Hidden Rows").is_some());
         click(h, "New book");
     };
-    let copied = |h: &Harness<'static, SheafApp>| {
+    let copied = |h: &Harness<'static, ArgosApp>| {
         project(h).workbooks().last().unwrap().sheets[0].columns[0].numeric().unwrap().to_vec()
     };
 

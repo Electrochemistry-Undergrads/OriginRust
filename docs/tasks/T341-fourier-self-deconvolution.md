@@ -1,6 +1,6 @@
 # T341: Fourier Self-Deconvolution
 
-**Status:** done 2026-11-21 (Claude Windows "claude:2"). Sheaf's own (Origin 2018b's tool is not in
+**Status:** done 2026-11-21 (Claude Windows "claude:2"). Argos's own (Origin 2018b's tool is not in
 Origin 2016 and not described in OriginLab's pages).
 HANDOFF C / origin-2026-2027-gaps "Fourier self-deconvolution peak detection". Narrows Lorentzian bands K
 times (Kauppinen 1981: line removed, FFT, exp(2 pi g |t|), apodization ending at L = c K / FWHM, inverse

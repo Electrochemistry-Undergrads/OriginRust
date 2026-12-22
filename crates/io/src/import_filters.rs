@@ -136,7 +136,7 @@ mod tests {
 
     #[test]
     fn shared_extensions_follow_the_detected_import_filter() {
-        let dir = std::env::temp_dir().join(format!("sheaf-import-filter-types-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-import-filter-types-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ascii = dir.join("run.txt");
         let chi = dir.join("sweep.TXT");

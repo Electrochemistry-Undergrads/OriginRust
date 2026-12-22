@@ -1,7 +1,7 @@
 use super::*;
 
 fn installed() -> Vec<String> {
-    let mut names: Vec<_> = sheaf_plot::SystemFonts::shared()
+    let mut names: Vec<_> = argos_plot::SystemFonts::shared()
         .database()
         .faces()
         .flat_map(|face| face.families.iter().map(|(name, _)| name.clone()))
@@ -29,7 +29,7 @@ fn installed() -> Vec<String> {
     preferred
 }
 
-fn search(h: &mut Harness<'static, SheafApp>, value: &str) {
+fn search(h: &mut Harness<'static, ArgosApp>, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Font search").click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -37,7 +37,7 @@ fn search(h: &mut Harness<'static, SheafApp>, value: &str) {
     settle(h);
 }
 
-fn family(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn family(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, "Text font");
     search(h, name);
     click(h, &format!("Text font: {name}"));
@@ -61,7 +61,7 @@ fn inline_family_preserves_unicode_script_selection_and_typing_focus() {
     type_into_text_window(&mut h, "-1", false);
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, format!("μA cm\\+(\\f:{name}(-1))"));
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.family.as_deref() == Some(name.as_str())));
     ctrl(&mut h, egui::Key::Z);
     assert_eq!(project(&h), &before);
@@ -96,13 +96,13 @@ fn caret_family_is_an_idempotent_draft_and_cancel_preserves_only_apply() {
     assert_eq!(project(&h), &before);
 }
 
-fn placed_families(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<String> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn placed_families(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<String> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
-        .filter_map(|item| if let sheaf_plot::scene::Item::Text(t) = item { Some(t.family.clone()) } else { None })
+        .filter_map(|item| if let argos_plot::scene::Item::Text(t) = item { Some(t.family.clone()) } else { None })
         .collect()
 }
 
@@ -119,14 +119,14 @@ fn installed_families_reach_styled_runs_and_rendered_glyphs_without_changing_bas
         let label = &labels(&h)[0];
         assert_eq!(label.text, format!("\\f:{name}(\\b(\\c14(A \\+(2))))"));
         assert_eq!(label.font.family, "Arial");
-        let runs = sheaf_plot::markup::parse(&label.text);
+        let runs = argos_plot::markup::parse(&label.text);
         assert!(runs.iter().all(|r| r.family.as_deref() == Some(name.as_str())
             && r.bold
-            && r.color == Some(sheaf_core::Color::rgb(0, 0, 160))));
+            && r.color == Some(argos_core::Color::rgb(0, 0, 160))));
         assert!(runs.iter().any(|r| r.text == "2" && r.scale < 1.0));
         let rendered = placed_families(&h, ObjectKind::Label(0));
         assert!(!rendered.is_empty() && rendered.iter().all(|n| n == &name));
-        assert!(sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap().contains(&name));
+        assert!(argos_plot::render_svg(project(&h), graph(&h).id).unwrap().contains(&name));
         ctrl(&mut h, egui::Key::Z);
         assert_eq!(project(&h), &before);
     }
@@ -158,8 +158,8 @@ fn title_and_legend_families_preserve_references_base_fonts_and_project_roundtri
         assert!(!rendered.is_empty() && rendered.iter().all(|n| n == &name), "{kind:?}: {rendered:?}");
     }
     let dir = save_dir("editor-family-save");
-    std::fs::write(dir.join("family.svg"), sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap()).unwrap();
-    for extension in ["sheaf", "opj"] {
+    std::fs::write(dir.join("family.svg"), argos_plot::render_svg(project(&h), graph(&h).id).unwrap()).unwrap();
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("family.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

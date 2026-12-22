@@ -1,5 +1,5 @@
 //! Robust fitting with outlier removal (T535): the ROUT method of Motulsky and Brown (BMC Bioinformatics 7:123,
-//! 2006), as in GraphPad Prism; the gaps doc's "robust-regression outliers" of Origin 2027's assay tools. Sheaf's
+//! 2006), as in GraphPad Prism; the gaps doc's "robust-regression outliers" of Origin 2027's assay tools. Argos's
 //! own implementation; nothing here is measured in Origin.
 //!
 //! 1. **Robust fit:** minimize `sum ln(1 + (r / s)^2)` (a Cauchy, or Lorentzian, merit function) with `s` the

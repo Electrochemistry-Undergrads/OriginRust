@@ -1,14 +1,14 @@
 //! MCP's analysis destination is the same core output path as a direct request.
+use argos_core::analysis::{self, OutputTarget, Request, RowRange, Tool};
+use argos_core::{ColumnData, Designation, Project};
+use argos_mcp::{Server, roots::Roots};
 use serde_json::{Value, json};
-use sheaf_core::analysis::{self, OutputTarget, Request, RowRange, Tool};
-use sheaf_core::{ColumnData, Designation, Project};
-use sheaf_mcp::{Server, roots::Roots};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
 impl Dir {
     fn new(tag: &str) -> Self {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-output-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-output-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&p).unwrap();
         Self(p.canonicalize().unwrap())
     }
@@ -35,17 +35,17 @@ fn fixture(dir: &Dir) -> Project {
     p.column_mut(x).unwrap().long_name = "Potential".into();
     p.column_mut(y).unwrap().long_name = "Current".into();
     p.column_mut(y).unwrap().mask.insert(4);
-    sheaf_io::project_file::save(&p, &dir.0.join("input.sheaf")).unwrap();
+    argos_io::project_file::save(&p, &dir.0.join("input.argos")).unwrap();
     p
 }
 fn server(dir: &Dir) -> Server {
     let mut s = Server::new(Roots::new(std::slice::from_ref(&dir.0)).unwrap());
-    payload(&call(&mut s, "open_project", json!({"path": "input.sheaf"})));
+    payload(&call(&mut s, "open_project", json!({"path": "input.argos"})));
     s
 }
 fn saved(s: &mut Server, d: &Dir) -> Project {
-    payload(&call(s, "save_project", json!({"path": "result.sheaf"})));
-    sheaf_io::project_file::load(&d.0.join("result.sheaf")).unwrap()
+    payload(&call(s, "save_project", json!({"path": "result.argos"})));
+    argos_io::project_file::load(&d.0.join("result.argos")).unwrap()
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn output_new_sheet_matches_core_for_hand_mapped_and_bridged_tools() {
             let ids: Vec<_> = direct.workbook(book).unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
             direct.column_mut(ids[1]).unwrap().mask.clear();
             direct.column_mut(ids[0]).unwrap().mask.insert(4);
-            sheaf_io::project_file::save(&direct, &dir.0.join("input.sheaf")).unwrap();
+            argos_io::project_file::save(&direct, &dir.0.join("input.argos")).unwrap();
         }
         let mut s = server(&dir);
         let source = direct.workbook(book).unwrap().sheets[0].clone();

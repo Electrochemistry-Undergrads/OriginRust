@@ -1,6 +1,6 @@
-use sheaf_core::format::NumberFormat;
-use sheaf_core::worksheet::Worksheet;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::format::NumberFormat;
+use argos_core::worksheet::Worksheet;
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 fn column(p: &mut Project, book: WindowId, sheet: usize, data: ColumnData) -> ColumnId {
     p.add_column(book, sheet, Designation::Y, data).unwrap()

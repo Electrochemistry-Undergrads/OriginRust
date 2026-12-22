@@ -9,7 +9,7 @@ Five Haiku subagents read the code and compared it with `docs/spec/` (Origin as 
 read there). Five Sonnet subagents then re-checked each part against the code after the 21 commits
 of the evening of 2026-11-12 (items fixed since are marked with their commit), corrected wrong items,
 added missed ones, and ran Origin through `tools/origin-ref/` for some items, which say
-"checked in Origin"; everything else is code against spec only. Nothing of Sheaf was built.
+"checked in Origin"; everything else is code against spec only. Nothing of Argos was built.
 File references are the subagents'; outputs of the Origin runs are in `re-workspace/scratch/audit-2/`
 (local only).
 Sections: A menus and toolbars, B dialogs, C graphing, D analysis and statistics, E data and files.
@@ -77,7 +77,7 @@ group order, Cascade/Tile.
   menu lacks New Window, Find, Save As Project, Append Project, Show/Hide All Windows, View Windows;
   Delete asks no confirmation (it is undoable). A maximised child still draws its own title bar
   (Origin removes it and puts its three buttons in the menu-bar row); the main title is `name* -
-  Sheaf` against Origin's "OriginPro 2016 64-bit - path *" plus `- [Window *]` when maximised. Context
+  Argos` against Origin's "OriginPro 2016 64-bit - path *" plus `- [Window *]` when maximised. Context
   menus: the legend menu lacks Bring to front / Push to back of data; the page menu lacks Send Graphs
   to PowerPoint and Full Screen's Ctrl+Shift+J text, adds Rescale To Show All, Page Properties and
   Export Graphs, and its Duplicate (Batch Plotting) submenu has one item instead of New Sheets/Books
@@ -102,13 +102,13 @@ group order, Cascade/Tile.
   gradient or Pattern Color, and the Pattern row and Spacing "Width (in %)" are greyed (`:295,
   :309-310`); no Layer Size/Speed, Display, Link Axes Scales (ui-command-map D1/D3, not seen); the
   Page tab has only Width, Height, Background, Title (`:692-713`) and lacks Print/Dimensions,
-  Legends/Titles, Miscellaneous, Display; Stack lacks "normalize to percent"; Sheaf's layer node adds
+  Legends/Titles, Miscellaneous, Display; Stack lacks "normalize to percent"; Argos's layer node adds
   Layer Contents and Legend tabs (Origin's seen tabs: Background, Size/Speed, Display, Stack); the
   Background tab is greyed; the graph node's title is "Page Properties" (`graph_props.rs:229`); the
   plot tree text is a short name, Origin's is `[Book1]Sheet1! "Conc"(X), "Signal"(Y) [1*:10*]`; the
   Group tab adds a Left/Right Y choice; the window is 900x560 (Origin about 1005x650).
 - **Axis dialog:** no "Apply To..." and no "Select multiple axes to customize together" line. Origin
-  lists Horizontal/Vertical on Scale and Breaks but Bottom/Top/Left/Right on the other tabs; Sheaf
+  lists Horizontal/Vertical on Scale and Breaks but Bottom/Top/Left/Right on the other tabs; Argos
   uses Horizontal/Vertical everywhere (`graph_axis.rs:50`). Tick Labels sub-tabs Format, Table, Minor
   Tick Labels missing, and no Set Decimal Places, Formula, Plus/Minus Sign; no "Use Same Options for
   Left and Right"; no `%(?Y)` title text; no extra "X =" grid line (Additional Lines has only a greyed
@@ -205,26 +205,26 @@ group order, Cascade/Tile.
   (`app.rs:442-446`; spec 9.6: Origin's default is likely 40 % of page size and it also puts EMF on
   the clipboard), no vector or metafile clipboard; graph Cut/Copy/Paste and the Copy Format menu are greyed; palette is a 9-colour
   cycle, not Origin's colour lists.
-- **Different, measured in the spec:** automatic axis range. Sheaf rounds the span/5 step outward with
+- **Different, measured in the spec:** automatic axis range. Argos rounds the span/5 step outward with
   no margin (`plot/src/ticks.rs resolve_linear ~221-241`); Origin pads each end by about 8 % of the span and
   rounds to half-step multiples (spec graphing.md section 4, 56 cases): data 0..10 gives -2.5..12.5 in
-  Origin, 0..10 in Sheaf; -0.2..1.0 gives -0.5..1.25 against -0.5..1.0; 12..77 gives 0..90 against
+  Origin, 0..10 in Argos; -0.2..1.0 gives -0.5..1.25 against -0.5..1.0; 12..77 gives 0..90 against
   0..80; 100..1000 gives 0..1100 against 0..1000 (all re-computed by hand). Step choice differs too:
-  Sheaf targets span/5 with steps {1, 2, 5} (`ticks.rs:94-97`, no 2.5), the spec's proposed rule is
-  span/6 with {1, 2, 2.5, 5}; 0.91..1.2 gives step 0.5 in Origin, 0.1 in Sheaf. A second copy of the
+  Argos targets span/5 with steps {1, 2, 5} (`ticks.rs:94-97`, no 2.5), the spec's proposed rule is
+  span/6 with {1, 2, 2.5, 5}; 0.91..1.2 gives step 0.5 in Origin, 0.1 in Argos. A second copy of the
   rule, `nice_range` in `io/src/opj/write/graph.rs:59`, needs the same change, and the `AutoRange`
   doc at `core/src/graph.rs:419` wrongly says "with a small margin". This is the open choice noted
   under "Open questions".
 - **Different, checked in Origin (re-check, `re-workspace/scratch/audit-2/gr*.lines.txt`):** log
-  axes. Sheaf always snaps to whole decades, at least one (`ticks.rs:317-365, 327`), and never switches
+  axes. Argos always snaps to whole decades, at least one (`ticks.rs:317-365, 327`), and never switches
   to linear ticks (spec 3.1's `@TL` rule). After `layer -a` Origin gave 1.7778..9 for data 2.06..8
-  (Sheaf 1..10) and 1..300 for 1.5..150 (Sheaf 1..1000), so Origin pads and rounds on log axes too.
-  Tick label font: Origin 18 pt (`layer.x.label.pt`), Sheaf 12 (the spec's [REC] 22 pt is wrong).
-  Axis line: Origin 1.5 pt, Sheaf 1.0. No top axis by default matches (`layer.x.opposite=0`). Minor
+  (Argos 1..10) and 1..300 for 1.5..150 (Argos 1..1000), so Origin pads and rounds on log axes too.
+  Tick label font: Origin 18 pt (`layer.x.label.pt`), Argos 12 (the spec's [REC] 22 pt is wrong).
+  Axis line: Origin 1.5 pt, Argos 1.0. No top axis by default matches (`layer.x.opposite=0`). Minor
   ticks (1 between majors, 8 on log) match.
 - **Different, not verified in Origin (do not change without measuring):** default tick direction Out
   (matches the spec's [REC], still U15); title font, symbol size, tick length; legend default text.
-  Dash patterns are Sheaf's own: DashDotDot is 6:3:1:3:1:3 times the width, the spec's one measured
+  Dash patterns are Argos's own: DashDotDot is 6:3:1:3:1:3 times the width, the spec's one measured
   pattern is 18:12:5:12:5:12 (spec 2.1), so at least that one differs.
 - *Re-check (Sonnet) did not re-verify the plot-type and scale lists beyond the enums, 3Y/4Y and
   Multi-Panel greying, Cut/Copy/Paste, template count, themes.*
@@ -259,7 +259,7 @@ group order, Cascade/Tile.
 - **Numerically or behaviourally different:** **Welch test interval, checked in Origin:** with
   `ttest2 equal:=0` Origin reports the Welch t and df (15.634) but computes the confidence interval
   from the pooled SE with df = n1+n2-2 (lcl -3.34117967, ucl 0.17642427 on our n=8/n=10 data, equal to
-  the pooled interval to 8 digits; the Welch interval would be -3.2681..0.1034). Sheaf uses the Welch
+  the pooled interval to 8 digits; the Welch interval would be -3.2681..0.1034). Argos uses the Welch
   SE and df for the interval (`calc/hypothesis.rs ~127-130`), so its interval is off (0.07 here); a
   fix splits the test and interval in `ttest_two`/`finish` (`re-workspace/scratch/audit-2/welch.lines.txt`). Default B-spline output differs
   (Origin's automatic smoothing factor not reproduced, `calc/interp.rs:8-20`); histogram automatic bin
@@ -273,7 +273,7 @@ group order, Cascade/Tile.
   not seen) and the live iteration limit is 400 (`tt.maxIter`; the FDF's ITERATION=100 is only the
   NLSF.ini default). Finite-difference step
   6e-6 against derivStepSize 0.005 (results agree to 5e-10 on 21 cases); fixed-parameter errors blank
-  against Origin's 0 (documented choice); peak limits and FWHM are Sheaf's own rules, only the
+  against Origin's 0 (documented choice); peak limits and FWHM are Argos's own rules, only the
   local-maximum search is checked against Origin.
 - **Strong parts (match documented Origin):** normalize, quartiles, skewness, kurtosis, KS D,
   Shapiro-Wilk, Anderson-Darling, the one-tailed t-test interval, bounded-fit iterates.
@@ -319,7 +319,7 @@ group order, Cascade/Tile.
   (`app.rs:1155-1190`); graph export PNG/TIFF/SVG/PDF only (multi-page PDF, worksheet image, EMF, EPS
   greyed); `.opj` read skips matrices, notes, layouts, fits, masks, plot groups, user parameter rows,
   number formats, hidden columns, widths; `.opj` write refuses the whole file (and keeps the project
-  in the `<name>.opj.sheaf` companion, with a message, ADR 0008) when the data-set name
+  in the `<name>.opj.argos` companion, with a message, ADR 0008) when the data-set name
   `{book}_{col}{suffix}` is over 24 bytes (`MAX_DATASET_NAME`, `write/mod.rs:82, 217, 278-283`; a
   20-byte book plus a 5-byte column already fails), a sheet name exceeds its own width (`:84, :229`), a
   folder name is over 100 bytes, a workbook/sheet/column/folder name has non-cp1252 characters
@@ -327,7 +327,7 @@ group order, Cascade/Tile.
   control characters, names repeat, a long name/unit/comment holds `@${`, or there are over 65535
   columns; non-cp1252 characters in cell text, long names and comments only warn and are written as
   `?`. Saving over an older `.opj` then leaves that file as it was; window places are saved in
-  `.sheaf` only; clipboard copy writes displayed text (5 decimals for General), text pasted into a
+  `.argos` only; clipboard copy writes displayed text (5 decimals for General), text pasted into a
   number column becomes missing (`clipboard.rs:287-326`), Copy Page is bitmap only; folders have no
   duplicate, search or View Windows; Results/Messages logs keep 1000 entries.
 - **Different:** an imported column is numeric if at least 80 % of its non-empty, non-marker cells
@@ -349,7 +349,7 @@ group order, Cascade/Tile.
   writer drops user parameter rows (`Column.params`, filled by ASCII parameter lines and batch
   "SourceFile") and column display formats (`Column.format`) without any warning**: neither field is
   referenced in `opj/write/`, and because the writer reports no loss, `save.rs` also deletes any old
-  companion, so after an `.opj` save and reload they are gone everywhere (the `.sheaf` format keeps
+  companion, so after an `.opj` save and reload they are gone everywhere (the `.argos` format keeps
   them; Origin's side of these fields is unexamined, opj-format.md lines 572, 610). Ordered comparison
   with a missing value gives 0 (Origin unchecked).
 - **Matches Origin:** new workbook with A(X), B(Y); date day numbers (Origin epoch 2440587);

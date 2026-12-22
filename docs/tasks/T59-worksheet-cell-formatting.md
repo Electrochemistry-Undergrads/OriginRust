@@ -22,7 +22,7 @@ The worksheet Font Color and Fill Color Custom... dialogs add Hue, Saturation an
 Luminance alongside RGB. The existing captured range, history, validation, cancellation,
 saved wells and RGB project storage are reused; other choosers are unchanged. Three
 archived Origin 2016 control tuples support the inferred byte-scale display convention.
-GUI 3 distinguishes that evidence from explicit Sheaf input bounds/rounding/gray-hue
+GUI 3 distinguishes that evidence from explicit Argos input bounds/rounding/gray-hue
 policies and the still-unmeasured Native HSL edits and boundaries. The exact RGB seed
 survives opening/accepting without an HSL edit, avoiding quantization-only history.
 Formatting, strict App all-target Clippy, all 26 related worksheet-colour tests
@@ -83,7 +83,7 @@ establish independent Long Name/Units/Comments sizes for existing/future columns
 specific-over-bulk priority in both operation orders (GUI3). Sparse point-size fields and
 the F4 category selector apply those three categories; Data family/size remain independent.
 Category drafts survive switching, Apply/OK commits together, and existing manual-label
-precedence remains an explicitly unverified Sheaf policy. Label family and all broader
+precedence remains an explicitly unverified Argos policy. Label family and all broader
 category mutators stay disabled. Existing derived geometry and T27 omission rules remain.
 Project/OPJ companions and effective Excel label styles retain sizes; omitted label defaults
 warn without styling data blanks. Formatting, strict workspace all-target Clippy and all
@@ -98,7 +98,7 @@ profile pool. Add saves an opaque draft colour without applying formatting;
 choosing a well seeds the existing numeric or optional-colour draft. Existing
 OK/Apply commits, Cancel retains preferences and discards unapplied formats,
 and removal changes only the pool. GUI3/workbook13b/graphing7.12 record the
-documented chooser contract and explicit Sheaf profile/menu policies, with no
+documented chooser contract and explicit Argos profile/menu policies, with no
 fresh Native2016 measurement. Only the two private dialog UI functions and
 shared menu's dialog-versus-submenu boundary change; storage/model/grid/font
 defaults/IO remain unchanged. Named lists/project palettes, HSL/eyedropper,
@@ -135,7 +135,7 @@ family control are recorded in GUI 3.
 
 Column Header and Row Header follow-up. Worksheet Properties sets the font
 family and size of column names, row numbers and label-row captions. Origin
-2016 size measurements and Sheaf's grid and print sizing rules are in GUI 3.
+2016 size measurements and Argos's grid and print sizing rules are in GUI 3.
 
 Standard font follow-up. Worksheet Properties sets the sheet's base family
 and point size beneath category and manual values. Grid, print and image
@@ -171,13 +171,13 @@ model 13b).
 Standard color follow-up. Worksheet Properties sets the Standard text color
 for data and labels and the Standard fill for data. Origin 2016 Format tab
 probes cover blank cells, new columns and category and manual priority.
-Sheaf uses the scopes in the grid, print, worksheet images and Excel
+Argos uses the scopes in the grid, print, worksheet images and Excel
 (GUI 3 and workbook model 13b).
 
 Missing display follow-up. Worksheet Properties > Data toggles numeric
 missing markers in the grid, print and worksheet images. Origin 2016
 measurements cover on/off, zero, literal dashes, unused rows, PNG and PDF.
-Sheaf saves the explicit display choice as worksheet metadata (GUI 3 and
+Argos saves the explicit display choice as worksheet metadata (GUI 3 and
 workbook model 13b).
 
 View switches follow-up. The Worksheet Properties View tab edits label-row
@@ -187,13 +187,13 @@ and combined View/Format history are recorded in GUI 3.
 
 Size counts follow-up. Worksheet Properties edits allocated rows and actual
 columns. Origin 2016 probes cover growth, tail deletion, zero counts and
-Auto Add Rows. Sheaf uses sparse blank rows and the existing column and
+Auto Add Rows. Argos uses sparse blank rows and the existing column and
 row operations with one Undo step (GUI 3 and workbook model 13b).
 
 Header measurements follow-up. Size sets Column Header Height and Row
 Header Width as percentages of a 16 px row and 67 px column. Origin 2016
 probes cover changing each band, zero, Standard font scaling and default
-PNG and PDF exports. Sheaf saves the explicit grid settings independently
+PNG and PDF exports. Argos saves the explicit grid settings independently
 of View visibility (GUI 3 and workbook model 13b).
 
 Body measurements follow-up. All Rows Height and All Columns Width edit
@@ -235,13 +235,13 @@ the same Undo step. Whole-column targets use compact intervals, including
 their open-ended tails; whole-row insert/delete shifts the saved intervals.
 This follows the existing Origin 2016 font-growth and shrink observations in
 GUI 3, without a new native measurement. Range and future-row scope follows
-Sheaf's existing formatting targets.
+Argos's existing formatting targets.
 
 The saved minimums use `Worksheet.font_row_sizes`, omitted when empty and
 defaulted for older projects. Grid, print and worksheet images apply them
 before explicit sizes. Explicit row heights and fitted sheet dimensions still
 take precedence. Label rows retain their derived heights; category-default edits
-do not create minimums. Sheaf projects and OPJ companions retain the minimums; the bare
+do not create minimums. Argos projects and OPJ companions retain the minimums; the bare
 legacy OPJ writer reports their omission.
 
 Validation: formatting, strict Core/App/IO Clippy, 71 Core, 58 IO and 66 App
@@ -286,16 +286,16 @@ The X-Function index names `wcellformat`.
 underline and data-only whole-column underline; GUI 3 records the synthetic UI runs.
 **Measured 2026-11-15:** selected-cell Arial 9 pt default, Bold/Italic, Times New Roman, red text,
 mixed-size blank field, first-cell mixed Bold state and row growth. Size-step buttons were disabled.
-Reducing font size leaves Origin's enlarged height. Sheaf now retains manual
+Reducing font size leaves Origin's enlarged height. Argos now retains manual
 data-font minimums as described in the follow-up above; explicit row heights and
 fitted dimensions take precedence. Label/category-only edits retain their
 separately documented geometry policy.
 **Not measured:** remaining Format Cells controls and mutation rules, remaining worksheet category-default
 family/manual-priority and unsupported-category rules, rich text inside a cell, precedence of manual/conditional colours, sort behaviour and
-bare `.opj` storage. These native parity gaps do not mean the existing Sheaf
+bare `.opj` storage. These native parity gaps do not mean the existing Argos
 rules are unimplemented: conditional colours override manual colours, and range
 formats follow their rows during sorting (workbook model 13b). Those are explicit
-Sheaf choices until native mutation measurements establish otherwise; project
+Argos choices until native mutation measurements establish otherwise; project
 and OPJ-companion persistence retain the existing formatting state.
 
 ## Where
@@ -310,7 +310,7 @@ and OPJ-companion persistence retain the existing formatting state.
 - `crates/app/src/grid.rs` (`body_cell`, frozen overlays), new `dialogs/cell_format.rs`,
   `toolbar.rs` worksheet target and contextual Ctrl+B/I/U shortcuts.
 - `crates/plot/src/sheet.rs`, `crates/core/src/sheet_print.rs`: identical resolved styles.
-- `crates/io`: `.sheaf` round trip; unsupported `.opj` fields warn/persist in companion per
+- `crates/io`: `.argos` round trip; unsupported `.opj` fields warn/persist in companion per
   ADR 0008. Excel font/colour export if small, otherwise record as a leftover.
 
 ## Steps
@@ -391,7 +391,7 @@ For A = 20, 10, 20, 10 and B = 201, 101, 202, 102, native ascending output is
 10/102, 10/101, 20/202, 20/201; descending on a fresh copy is
 20/201, 20/202, 10/101, 10/102. Thus equal keys reverse their initial order in this
 ascending fixture and retain it in this descending fixture. Manual fills and text
-colours follow the actual permutation in all six cases. Sheaf's existing sort is
+colours follow the actual permutation in all six cases. Argos's existing sort is
 stable in both directions, so the ascending tie order is an observed difference;
 no general native tie algorithm is inferred and no Rust behavior changes here.
 
@@ -437,7 +437,7 @@ The accepted HSL conversion helper is unchanged from e03db4f5 and the HTML parse
 from fa7ab6b2 (matching Git blobs, with Windows checkout line endings). Core/Plot are unchanged from the separately checked combined 88b37be1
 checkpoint (1,182 Core tests and 923 Plot library tests). These are scoped receipts;
 full-workspace/local-main integration remains pending. Existing native evidence and
-the distinction between observed controls and Sheaf input policies are retained.
+the distinction between observed controls and Argos input policies are retained.
 
 ## Format Cells numeric RGB/HSL drafts (2026-12-08)
 
@@ -452,7 +452,7 @@ Two private draft slots live only within their Format Cells window.
 
 The shared optional-colour widget, Worksheet Properties, worksheet toolbar chooser,
 parent edit/apply/clear engine, pool, model, renderer and IO remain unchanged. GUI3
-records these bounded Sheaf UI policies and refers to graphing7.4 for the shared
+records these bounded Argos UI policies and refers to graphing7.4 for the shared
 math and archived display evidence. No new native HSL mutation, input-bound or
 Format Cells picker geometry measurement is claimed.
 
@@ -492,7 +492,7 @@ are retained. Local picker state is bound to category and tab, discarding unfini
 numeric choices on a switch while keeping colours already chosen in category drafts.
 Outer Apply/OK, captured sheet/revision/generation guards, manual/default precedence,
 fonts, views, sizing, model and persistence use the existing parent engine. GUI3
-records these bounded Sheaf policies, without a new native mutation or bounds claim.
+records these bounded Argos policies, without a new native mutation or bounds claim.
 
 The baseline has one expected missing Properties numeric-entry failure and one
 passing legacy None/opacity/tab/history control. Six UI cases cover nine distinct
@@ -540,7 +540,7 @@ the prior presence-only target check allowed an old Format Cells draft to remain
 open after external revisions and whole-project replacement with reused IDs.
 The dialog now captures document generation/revision and closes stale drafts, using
 the existing Properties snapshot policy. Its own Apply refreshes the revision so
-repeated Apply and unchanged OK remain usable. GUI3 records this conservative Sheaf
+repeated Apply and unchanged OK remain usable. GUI3 records this conservative Argos
 lifecycle rule; no new native measurement or native interaction parity is claimed.
 
 Only two snapshot fields/constructor values, the early show guard and post-Apply

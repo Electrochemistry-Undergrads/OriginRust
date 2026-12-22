@@ -1,5 +1,5 @@
 //! Statistics > Random Forest as a tool of `Project::analyze` (T377; Origin 2026b's Random Forest app, not in Origin
-//! 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::forest`; `docs/spec/statistics.md` section
+//! 2016, so the layout is Argos's own). The numerics are in `argos_calc::forest`; `docs/spec/statistics.md` section
 //! 44 says what is computed and written.
 //!
 //! The chosen columns are the predictors (numbers) and, last, the response: classes (a text column, or numbers when

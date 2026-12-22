@@ -2,7 +2,7 @@
 //! the blending that stands in for transparency, and the mapping from text to standard fonts.
 
 use crate::scene::Item;
-use sheaf_core::Color;
+use argos_core::Color;
 
 /// One drawing step of a path, in page points (y grows downwards).
 #[derive(Copy, Clone, Debug, PartialEq)]

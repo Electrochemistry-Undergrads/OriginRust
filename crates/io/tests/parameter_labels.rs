@@ -1,5 +1,5 @@
 //! Generated project data only: parameters and their recalculation links must survive saving.
-use sheaf_core::{ColumnData, Designation, Document, Project, RecalcMode};
+use argos_core::{ColumnData, Designation, Document, Project, RecalcMode};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
@@ -12,9 +12,9 @@ impl Drop for Dir {
 
 #[test]
 fn native_and_opj_companion_reopen_preserve_parameter_formulas_and_auto_recalculation() {
-    let dir = Dir(std::env::temp_dir().join(format!("sheaf-parameter-labels-{}", std::process::id())));
+    let dir = Dir(std::env::temp_dir().join(format!("argos-parameter-labels-{}", std::process::id())));
     std::fs::create_dir(&dir.0).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let mut project = Project::new();
         let book = project.add_workbook("");
         let a = project.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
@@ -22,9 +22,9 @@ fn native_and_opj_companion_reopen_preserve_parameter_formulas_and_auto_recalcul
         project.column_mut(a).unwrap().params.insert("Scale".into(), "2.5".into());
         project.set_column_values_with(b, "value(col(A)[Scale]$)*col(A)", None, RecalcMode::Auto).unwrap();
         let path = dir.0.join(format!("parameters.{extension}"));
-        let saved = sheaf_io::save::save_project(&project, &path).unwrap();
+        let saved = argos_io::save::save_project(&project, &path).unwrap();
         assert!(saved.main_written);
-        let opened = sheaf_io::open_project(&path).unwrap();
+        let opened = argos_io::open_project(&path).unwrap();
         assert_eq!(opened.companion_used, extension == "opj");
         let mut doc = Document::new(opened.project);
         let sheet = &doc.project().workbooks().next().unwrap().sheets[0];

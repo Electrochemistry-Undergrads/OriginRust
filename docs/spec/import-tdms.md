@@ -1,8 +1,8 @@
 # Importing National Instruments TDMS files
 
-T656. Origin 2016 has an NI TDM filter (X-Function `impNITDM`, `*.tdm` and `*.tdms`). Sheaf reads TDMS files,
-recognised by their first segment (`TDSm`, any extension), through the ordinary import (`sheaf import FILE`, File >
-Import, whose chooser lists `.tdms` among the data files, drag and drop; `sheaf_io::tdms`). The workbook is the one
+T656. Origin 2016 has an NI TDM filter (X-Function `impNITDM`, `*.tdm` and `*.tdms`). Argos reads TDMS files,
+recognised by their first segment (`TDSm`, any extension), through the ordinary import (`argos import FILE`, File >
+Import, whose chooser lists `.tdms` among the data files, drag and drop; `argos_io::tdms`). The workbook is the one
 Origin 2016 gave three hand-made files (2026-12-07, `tools/origin-ref/run-labtalk-lines.ps1`, `impNITDM fname:=...`;
 files written from NI's published TDMS format by `re-workspace/scratch/t656/make_tdms.py`, local only).
 
@@ -19,7 +19,7 @@ refused; other types (timestamps, complex, extended) leave their channel out wit
 
 ## 2. Workbook (as Origin 2016)
 
-- A new book with Sheaf's next book name (Origin: Book1, Book2, ...); its long name is the file's `name` property
+- A new book with Argos's next book name (Origin: Book1, Book2, ...); its long name is the file's `name` property
   (`probe`), else the file's name without its extension (`c`).
 - One sheet per group, in file order, named after the group (`Measured`, `G1`, `G2`).
 - One column per channel, in file order: the channel's name as long name, `unit_string` as units, `description` as

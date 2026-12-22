@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-20 (Claude Windows "claude:2"), measured in Origin 2016.
 HANDOFF "Next candidates" A4: Origin's `layer.y.inc` after a rescale of a probit axis is 3, where
-Sheaf's `auto_range` said 1. Exported pictures of the same probit axis (data 0.5..80, limits
+Argos's `auto_range` said 1. Exported pictures of the same probit axis (data 0.5..80, limits
 0.135..84.13 %) with `inc` 3 (automatic), 1 and 2 are identical: labels 2, 3, 4, 5, 6 at every
 whole probit and no minor ticks. So Origin keeps 3 (its probability default) as the increment and
 does not use it on a probit axis.

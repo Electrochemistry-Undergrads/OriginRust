@@ -1,6 +1,6 @@
 //! Three-way ANOVA (Origin's Statistics > ANOVA > Three-Way ANOVA, `ANOVAThreeWay`): reads the three factor
 //! columns and the data column itself (the factors may hold text), lays the report out and leaves the numbers to
-//! `sheaf_calc::anova_three_way`. See `docs/spec/statistics.md`, section 25.
+//! `argos_calc::anova_three_way`. See `docs/spec/statistics.md`, section 25.
 
 use super::statistics::{Output, check_alpha, label_column, num, number_column, shown_level};
 use super::*;

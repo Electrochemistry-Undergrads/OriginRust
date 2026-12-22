@@ -125,7 +125,7 @@ pub(super) struct WindowSpec<'a> {
     /// Creation and change time as a Julian day number.
     pub time: f64,
     /// Where the window was in the workspace; the cascade is used when unknown.
-    pub place: Option<sheaf_core::project::WindowPlace>,
+    pub place: Option<argos_core::project::WindowPlace>,
 }
 
 const WINDOW_FIELDS: Fields = &[
@@ -452,7 +452,7 @@ pub(super) fn column_note(long: &str, units: &str, comments: &str) -> Vec<u8> {
 }
 
 /// The window rectangle (left, top, right, bottom in workspace pixels) of a known place, spec 13.14.
-pub(super) fn window_rect(place: Option<sheaf_core::project::WindowPlace>) -> Option<[i16; 4]> {
+pub(super) fn window_rect(place: Option<argos_core::project::WindowPlace>) -> Option<[i16; 4]> {
     let p = place?;
     let v = |x: f64| x.round().clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16;
     if ![p.x, p.y, p.width, p.height].iter().all(|v| v.is_finite()) || p.width < 1.0 || p.height < 1.0 {
@@ -462,8 +462,8 @@ pub(super) fn window_rect(place: Option<sheaf_core::project::WindowPlace>) -> Op
 }
 
 /// The state bits of a window header (byte 0x32, spec 13.14).
-pub(super) fn set_window_state(h: &mut [u8], place: Option<sheaf_core::project::WindowPlace>) {
-    use sheaf_core::project::WindowState;
+pub(super) fn set_window_state(h: &mut [u8], place: Option<argos_core::project::WindowPlace>) {
+    use argos_core::project::WindowState;
     match place.map(|p| p.state) {
         Some(WindowState::Minimised) => h[0x32] |= 0x01,
         Some(WindowState::Maximised) => h[0x32] |= 0x02,

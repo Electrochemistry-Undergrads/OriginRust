@@ -1,12 +1,12 @@
 //! Multiple linear regression, model comparison and model ranking on worksheet columns
-//! (`docs/spec/fitting.md`, sections 11 and 12). The numerics are in `sheaf_fit::multi` and
-//! `sheaf_fit::compare`; this file gathers the columns and places the results in the workbook.
+//! (`docs/spec/fitting.md`, sections 11 and 12). The numerics are in `argos_fit::multi` and
+//! `argos_fit::compare`; this file gathers the columns and places the results in the workbook.
 //!
 //! Nothing changes in the project when one of these fails.
 
-use sheaf_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict, compare, rank};
-use sheaf_fit::multi::{MultiOptions, fit_multiple};
-use sheaf_fit::subset::{SubsetResult, best_subsets};
+use argos_fit::compare::{Comparison, F_TEST_ALPHA, ModelSummary, Ranked, Verdict, compare, rank};
+use argos_fit::multi::{MultiOptions, fit_multiple};
+use argos_fit::subset::{SubsetResult, best_subsets};
 
 use super::{FitModel, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
@@ -163,7 +163,7 @@ impl Project {
         let mut param_ws = Worksheet::new(param_name.clone());
         let mut stats_ws = Worksheet::new(format!("{param_name}Stats"));
         let p = &report.params;
-        let numbers = |f: &dyn Fn(&sheaf_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
+        let numbers = |f: &dyn Fn(&argos_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
         let level = format!("{}%", (report.confidence_level * 100.0 * 1e6).round() / 1e6);
         let columns: Vec<(Designation, String, ColumnData)> = vec![
             (Designation::Label, "Parameter".into(), ColumnData::text(p.iter().map(|q| q.name.clone()).collect())),
@@ -449,7 +449,7 @@ impl Project {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BestSubsetRequest {
     pub y: ColumnId,
-    /// The candidate predictors (at most [`sheaf_fit::subset::MAX_CANDIDATES`]).
+    /// The candidate predictors (at most [`argos_fit::subset::MAX_CANDIDATES`]).
     pub x: Vec<ColumnId>,
     /// Rows counted from 1, as the worksheet shows them.
     pub rows: RowRange,
@@ -502,7 +502,7 @@ impl Project {
         let mut ws = Worksheet::new(free_sheet_name(sheets, "BestSubsets"));
         let name = ws.name.clone();
         let m = &result.models;
-        let num = |f: &dyn Fn(&sheaf_fit::subset::SubsetModel) -> f64| ColumnData::numeric(m.iter().map(f).collect());
+        let num = |f: &dyn Fn(&argos_fit::subset::SubsetModel) -> f64| ColumnData::numeric(m.iter().map(f).collect());
         let labels: Vec<String> =
             m.iter().map(|s| s.vars.iter().map(|&j| names[j].clone()).collect::<Vec<_>>().join(", ")).collect();
         let best: Vec<String> = (0..m.len())

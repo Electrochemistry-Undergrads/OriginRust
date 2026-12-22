@@ -10,13 +10,13 @@ Text group names may include spaces. Groups with the same midpoint
 share one tick with both names.
 
 The graph uses its existing Special Ticks list for the positions and
-labels. Remove all entries to restore automatic ticks. Sheaf projects
+labels. Remove all entries to restore automatic ticks. Argos projects
 and OPJ companions preserve the labels. A bare OPJ save reports them
 under its existing special-tick omission.
 
 Origin's Manhattan app uses chromosome values as X-axis labels by
 default. The app requires Origin 2017 or later. The midpoint rule
-describes Sheaf's implementation. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
+describes Argos's implementation. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
 
 Core tests cover numeric groups, separation by a gap and coincident
 text labels. Plot tests cover explicit tick positions, range filtering

@@ -1,4 +1,4 @@
-// Reference run for the peak chain: integ1 over the rows that Sheaf picks as peak limits,
+// Reference run for the peak chain: integ1 over the rows that Argos picks as peak limits,
 // on baseline-corrected generated data (rows 55:108, 144:197, 197:237, 1-based).
 newbook;
 col(A) = data(0, 20, 0.05);

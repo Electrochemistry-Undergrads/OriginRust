@@ -1,7 +1,7 @@
 //! Save and load time of a large mixed project (T426, the "faster project save" target). Ignored by
-//! default; run with `cargo test -p sheaf-io --test save_speed -- --ignored --nocapture`.
+//! default; run with `cargo test -p argos-io --test save_speed -- --ignored --nocapture`.
 
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::{ColumnData, Designation, Project};
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -39,18 +39,18 @@ fn big_project() -> Project {
 #[ignore = "timing; run by hand"]
 fn save_and_load_time_of_a_large_mixed_project() {
     let p = big_project();
-    let dir = std::env::temp_dir().join(format!("sheaf-save-speed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-save-speed-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("big.sheaf");
+    let path = dir.join("big.argos");
     let mut times = Vec::new();
     for _ in 0..3 {
         let t = Instant::now();
-        sheaf_io::project_file::save(&p, &path).unwrap();
+        argos_io::project_file::save(&p, &path).unwrap();
         times.push(t.elapsed().as_secs_f64());
     }
     let size = std::fs::metadata(&path).unwrap().len();
     let t = Instant::now();
-    let back = sheaf_io::project_file::load(&path).unwrap();
+    let back = argos_io::project_file::load(&path).unwrap();
     let load = t.elapsed().as_secs_f64();
     assert_eq!(back.workbooks().count(), 8);
     println!(

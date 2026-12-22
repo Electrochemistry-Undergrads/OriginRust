@@ -113,7 +113,7 @@ mod linux {
     pub(super) fn problem_of(error: Option<String>) -> Option<String> {
         error.filter(|e| e.contains("zenity")).map(|e| {
             format!(
-                "This desktop has no file window that Sheaf can use. Install xdg-desktop-portal with the backend of \
+                "This desktop has no file window that Argos can use. Install xdg-desktop-portal with the backend of \
                  your desktop (for example xdg-desktop-portal-gtk), or zenity, and try again.\n\n{e}"
             )
         })
@@ -229,11 +229,11 @@ mod tests {
 
     #[test]
     fn a_typed_name_gets_the_extension_of_the_first_file_type() {
-        let project = list(&["opj", "sheaf"]);
+        let project = list(&["opj", "argos"]);
         let full = |name: &str| completed(Path::new(name), "Untitled.opj", &project);
         assert_eq!(full("/d/lab"), Path::new("/d/lab.opj"));
         assert_eq!(full("/d/run 1.5"), Path::new("/d/run 1.5.opj"), "a dot in a name is no file type");
-        assert_eq!(full("/d/lab.sheaf"), Path::new("/d/lab.sheaf"));
+        assert_eq!(full("/d/lab.argos"), Path::new("/d/lab.argos"));
         assert_eq!(full("/d/LAB.OPJ"), Path::new("/d/LAB.OPJ"));
     }
 

@@ -1,7 +1,7 @@
-//! File > Import > PDF Tables (T463; Origin 2021's Import PDF Tables app, Sheaf's own reader): the text of a PDF read
+//! File > Import > PDF Tables (T463; Origin 2021's Import PDF Tables app, Argos's own reader): the text of a PDF read
 //! into worksheets, one sheet per page that holds text, laid out as a table.
 //!
-//! The reader is a small one of Sheaf's own (no PDF library): it finds the file's objects by their `N G obj` headers
+//! The reader is a small one of Argos's own (no PDF library): it finds the file's objects by their `N G obj` headers
 //! (and inside compressed object streams), inflates `FlateDecode` streams, walks the page tree and runs the text
 //! operators of each page's content (`BT`, `Tf`, `Td`, `TD`, `Tm`, `T*`, `TL`, `Tc`, `Tw`, `Tj`, `TJ`, `'`, `"`, with
 //! `q`, `Q` and `cm`). Strings are decoded through the font's `ToUnicode` map when it has one, else its simple
@@ -16,9 +16,9 @@
 //! pages (pictures of text), encrypted files, rotated text and cells that span columns are not read as tables.
 
 use crate::IoError;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::worksheet::{ImportSource, Workbook, Worksheet};
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::worksheet::{ImportSource, Workbook, Worksheet};
 use std::collections::HashMap;
 use std::io::Read;
 
@@ -438,7 +438,7 @@ impl Doc {
         d.get(k).map_or(&Obj::Null, |o| self.get(o))
     }
 
-    /// A stream's data after its filters, or `None` for a filter Sheaf does not read.
+    /// A stream's data after its filters, or `None` for a filter Argos does not read.
     fn decode(&self, d: &Dict, data: &[u8]) -> Option<Vec<u8>> {
         let filters: Vec<String> = match self.key(d, "Filter") {
             Obj::Name(n) => vec![n.clone()],
@@ -1136,7 +1136,7 @@ pub fn read_pdf_with(bytes: &[u8], file_name: &str, options: &PdfOptions) -> Res
     let wanted =
         |page: usize| chosen.is_empty() || chosen.iter().any(|&(a, b)| page >= a && b.is_none_or(|b| page <= b));
     if find(bytes, b"/Encrypt", 0).is_some() {
-        return Err(fail("the PDF is encrypted; Sheaf reads only unencrypted PDFs".into()));
+        return Err(fail("the PDF is encrypted; Argos reads only unencrypted PDFs".into()));
     }
     let doc = Doc::parse(bytes);
     let mut warnings = doc.warnings.clone();
@@ -1199,14 +1199,14 @@ pub fn read_pdf_with(bytes: &[u8], file_name: &str, options: &PdfOptions) -> Res
         }
     }
     if unreadable > 0 {
-        warnings.push(format!("{unreadable} content stream(s) use a compression Sheaf does not read and were skipped"));
+        warnings.push(format!("{unreadable} content stream(s) use a compression Argos does not read and were skipped"));
     }
     if read == 0 {
         return Err(fail(format!("it has {} page(s), none of them in \"{}\"", pages.len(), options.pages.trim())));
     }
     if sheets.is_empty() {
         return Err(fail(format!(
-            "no text was found on its {read} page(s) read (a scanned PDF holds pictures of text, which Sheaf does not \
+            "no text was found on its {read} page(s) read (a scanned PDF holds pictures of text, which Argos does not \
              read)"
         )));
     }
@@ -1272,7 +1272,7 @@ mod tests {
             assert_eq!(s.name, "Page1");
             assert_eq!(s.columns.len(), 3, "compress {compress}");
             let text = |c: &Column| {
-                (0..3).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
+                (0..3).map(|i| argos_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
             };
             assert_eq!(text(&s.columns[0]), ["Sample", "A 1", "B 2"]);
             // A header over numbers keeps the column text; the numbers below are its cells.
@@ -1298,7 +1298,7 @@ mod tests {
         let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["Page1 Table1", "Page1 Table2"]);
         let text = |c: &Column, n: usize| {
-            (0..n).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
+            (0..n).map(|i| argos_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
         };
         let first = &r.workbook.sheets[0];
         assert_eq!(text(&first.columns[0], 4), ["Table 1. Masses", "Sample", "A", "B"], "the title stays with it");
@@ -1322,7 +1322,7 @@ mod tests {
         let s = &r.workbook.sheets[0];
         assert_eq!(s.columns.len(), 3, "the spanning cells do not merge the columns");
         let text =
-            |c: &Column| (0..4).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>();
+            |c: &Column| (0..4).map(|i| argos_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>();
         assert_eq!(text(&s.columns[0]), ["Table 2. Results of the three runs", "Run", "1", "2"]);
         assert_eq!(text(&s.columns[1]), ["", "Measured values", "20", "25"], "a spanning cell takes its first column");
         assert_eq!(text(&s.columns[2]), ["", "", "0.5", "0.75"]);
@@ -1344,7 +1344,7 @@ mod tests {
         let names: Vec<&str> = r.workbook.sheets.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["Page1 Table1", "Page1 Table2"]);
         let text = |c: &Column, n: usize| {
-            (0..n).map(|i| sheaf_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
+            (0..n).map(|i| argos_core::indexed::level_text(c, i).unwrap_or_default()).collect::<Vec<_>>()
         };
         assert_eq!(text(&r.workbook.sheets[0].columns[1], 3), ["Rate", "0.5", "0.9"]);
         assert_eq!(text(&r.workbook.sheets[1].columns[0], 4), ["Site", "A", "B", "C"]);

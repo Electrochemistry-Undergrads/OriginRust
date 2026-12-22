@@ -1,5 +1,5 @@
 [package]
-name = "sheaf-core"
+name = "argos-core"
 description = "Document model: project, workbooks, columns, graphs, undo history"
 version.workspace = true
 edition.workspace = true
@@ -10,9 +10,9 @@ license.workspace = true
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
-sheaf-expr.workspace = true
-sheaf-calc.workspace = true
-sheaf-fit.workspace = true
+argos-expr.workspace = true
+argos-calc.workspace = true
+argos-fit.workspace = true
 
 # Only for the local time zone offset (`now()` and `today()` in formulas); both are already in the lock file.
 [target.'cfg(windows)'.dependencies]

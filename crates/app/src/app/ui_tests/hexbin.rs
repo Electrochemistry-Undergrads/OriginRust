@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::graph::{HexbinBy, HexbinStyle, PlotKind};
+use argos_core::graph::{HexbinBy, HexbinStyle, PlotKind};
 
-fn make_hexbin(h: &mut Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn make_hexbin(h: &mut Harness<'static, ArgosApp>) -> argos_core::WindowId {
     show_window(h, "Book1 - sample.csv");
     let before = project(h).graphs().count();
     select_b_and_c(h);
@@ -34,7 +34,7 @@ fn the_contour_heat_map_menu_has_a_live_hexbin_item_and_the_rest_stay_grey() {
 fn plot_details_has_the_hexbin_bin_controls_with_undo() {
     let mut h = start(vec![data_file("hexbin-details")]);
     let id = make_hexbin(&mut h);
-    let style = |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].hexbin;
+    let style = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].hexbin;
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
     settle(&mut h);

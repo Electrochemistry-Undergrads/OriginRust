@@ -2,7 +2,7 @@
 
 **Summary.** A matrix window holds one or more matrix sheets; a matrix sheet is a grid of numbers
 (`rows` x `cols`) whose first and last column are mapped onto an X range and whose first and last row
-are mapped onto a Y range. This document says how Sheaf models matrices, which operations it offers and
+are mapped onto a Y range. This document says how Argos models matrices, which operations it offers and
 what Origin 2016 does for each of them (measured with `tools/origin-ref/matrix-gen-*.py`, results in
 `crates/core/tests/data/origin_matrix.json`), and how heat maps and contour plots are built and drawn
 (measured on pictures Origin 2016 exported of the same matrices). Everything here is our own wording of
@@ -53,7 +53,7 @@ every cell with the variables `i` (row, from 1), `j` (column, from 1), `x` and `
 cell). A result that is not a finite number is stored as missing. Checked against Origin for `i*100+j`,
 `x*1000+y`, `sin(x/10)*cos(y)+ln(i+j)`, `i^2 - j^0.5 + mod(i*j,3)`, a conditional with `&&` and `?:`, and a
 formula that gives `0/0` (a missing value, as in Origin). Differences to Origin's formula language, which is
-LabTalk: `if(c,a,b)` and `iff` do not exist in Origin's matrix formulas (the conditional is `c ? a : b`; Sheaf
+LabTalk: `if(c,a,b)` and `iff` do not exist in Origin's matrix formulas (the conditional is `c ? a : b`; Argos
 also has `ifelse` and `if`); Origin's `mat(1)[i,j]`, `Cell(i,j)`, `wks.ncols` and the like are not available (a
 formula cannot read other cells in stage 1); the variable `z` is not the cell's old value in Origin either (it
 was measured as 0).
@@ -112,7 +112,7 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
   thresholds: the linear fit does not change the check. Y values in the first column follow the same rule.
 - Linear fit (`lr`, measured T726): the first and last coordinate are placed on the least-squares line through
   all coordinates against their position: X values 0, 1, 2, 3.1 accepted with tolerance 10 give the X range
-  -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Sheaf computes.
+  -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Argos computes.
 - The Z label of the matrix is taken from the first data column (long name, units).
 
 ### XYZ columns on a regular grid (Origin's `xyz_regular`)
@@ -122,12 +122,12 @@ neighbouring values, so a grid with gaps keeps them (measured: X 0, 1, 3 gives c
 column at 2 missing). The result is independent of the order of the points (x-major, y-major, shuffled and
 descending were measured to give the same matrix); rows run from the smallest Y up and columns from the smallest
 X. A point missing from the grid leaves a missing cell; two points in one cell are averaged (measured: 110 and -5
-give 52.5). Sheaf refuses points that do not fall on the grid with an error that says the points are scattered
+give 52.5). Argos refuses points that do not fall on the grid with an error that says the points are scattered
 (Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
 measured for one set and is not copied).
 
 Other gridding methods of Origin (random: Renka-Cline, Shepard, thin plate spline; sparse) are not implemented.
-For scattered points Sheaf has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
+For scattered points Argos has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
 20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
 most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
 columns and is not meant to reproduce any Origin method.
@@ -149,13 +149,13 @@ columns and is not meant to reproduce any Origin method.
   row (`[] [10] [20] [30] [40]`). The text has 14 significant digits, ties rounded away from zero, trailing zeros
   dropped, plain from 1E-3 to below 1E14 and for 1E14 itself, otherwise `E` notation: `10`, `0.33333333333333`,
   `3.3333333333333E-8`, `1E-7`, `1E-4`, `1.5E-4`, `0.001`, `33333.333333333`, `100000` (for 99999.99999999999),
-  `12345678901235`, `100000000000000`, `1.2345678901235E14` (for 123456789012345), `1E15`. Sheaf has no system
+  `12345678901235`, `100000000000000`, `1.2345678901235E14` (for 123456789012345), `1E15`. Argos has no system
   Parameters row, so it offers the user parameter rows (by name) and also the long name, units and comments; it
   writes the same text (`format::format_origin_digits` with 14 digits; before T726 it wrote Rust's shortest
   text, such as `0.3333333333333333`).
 - Designations (measured T726): every column of the result is Y, except that with Y across columns the first
   column, holding the X values, is X. With X across columns the first column holds the Y values and is a Y column
-  as well (Sheaf made it X before T726).
+  as well (Argos made it X before T726).
 
 ## 6. Graphs: heat maps and contour plots
 
@@ -179,7 +179,7 @@ Frame of the first two with a colour scale: left 0.14, top 0.113, width 0.5725, 
 a scale (contour lines): left 0.179, width 0.6835. Axes end exactly at the first and last column and row
 (contour), or half a cell beyond them (heat map: each cell is a block centred on its coordinates). Tick labels
 of a heat map's X axis are written rotated by 90 degrees. Ticks: the step nearest to a seventh of the range, in
-1, 2, 5 times a power of ten (Origin: -3..3 steps 1; 0..4 and 0..3 steps 0.5; Sheaf's usual rule would give 2 for
+1, 2, 5 times a power of ten (Origin: -3..3 steps 1; 0..4 and 0..3 steps 0.5; Argos's usual rule would give 2 for
 -3..3). Tick and title fonts are 10 and 12 pt, smaller than the line graph template.
 
 ### Levels
@@ -238,7 +238,7 @@ is `0.04625 * page width` wide. The top and bottom 2 % of its height are the cel
 the scale; between them the `n` bands. A tick (3 pt) and a label (8 pt) stand at each major level, the first at
 the bottom edge of the bands and the last at the top; the whole bar has a 0.75 pt black outline. The title
 (12 pt) is centred over the bar, 0.45 of its size above the frame's top; the default is the Z label of the
-matrix. (Origin writes the placeholder "Color Scale Title" when there is no label; Sheaf writes nothing.) Axis
+matrix. (Origin writes the placeholder "Color Scale Title" when there is no label; Argos writes nothing.) Axis
 titles default to the X and Y labels of the matrix (long name and units in parentheses).
 
 ### From XYZ columns
@@ -246,11 +246,11 @@ titles default to the X and Y labels of the matrix (long name and units in paren
 XYZ columns on a regular grid are first made into a matrix (section 5) and drawn as above, as a contour plot or a
 heat map. Scattered points are triangulated and read off a grid (section 5) and drawn as a contour plot only; a
 heat map of scattered points is refused. Origin draws such data with its own "triangular contour" template
-(`TRICONTOUR`), which paints the triangles themselves; Sheaf's grid gives jagged edges at the border of the hull
+(`TRICONTOUR`), which paints the triangles themselves; Argos's grid gives jagged edges at the border of the hull
 where the grid cells with a missing corner are left out. Not compared with an Origin picture (the Origin run
 that was meant to make one did not finish).
 
-## 7. Command line (`sheaf matrix`)
+## 7. Command line (`argos matrix`)
 
 | Command | What it does |
 |---|---|
@@ -264,14 +264,14 @@ that was meant to make one did not finish).
 
 `--matrix` and `--sheet` choose a matrix window and sheet. Results are saved back to the project (or to `-o`);
 saving as `.opj` stores the matrix books in the Origin project too (T472: sheets, size, numbers, X/Y range; the
-Z labels, T473; the X and Y labels are left out with a warning); a companion `.opj.sheaf` is written beside it only
+Z labels, T473; the X and Y labels are left out with a warning); a companion `.opj.argos` is written beside it only
 when something is left out, such as those labels.
 
 ## 7a. The matrix window in the app (T192 slice 2, 2026-11-19, not measured)
 
 - File > New > Matrix... and the Standard toolbar's New Matrix add a matrix book with one sheet of
   Origin's default size (32 x 32 missing values), named MBook1, MBook2, ..., as one undo step
-  ("New matrix"). Sheaf asks for no size first; Set Dimensions is the later Matrix menu.
+  ("New matrix"). Argos asks for no size first; Set Dimensions is the later Matrix menu.
 - The window shows the active sheet's cells in a grid, with the column numbers across the top and the
   row numbers down the left. Missing values show as `--`, and numbers use the General format. A book
   with more than one sheet shows its sheet tabs below the grid. A tab click changes the active sheet as
@@ -307,8 +307,8 @@ when something is left out, such as those labels.
 
 - **Direct** converts the selected columns, or every column of the active sheet when none is
   selected, to a new matrix book. It uses `w2m` with Origin's defaults (section 5): no coordinates,
-  5 % tolerance, empty rows and columns trimmed. Sheaf opens no options window; the command line
-  has the options (`sheaf matrix convert`).
+  5 % tolerance, empty rows and columns trimmed. Argos opens no options window; the command line
+  has the options (`argos matrix convert`).
 - **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
   (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
   random/sparse gridding methods are not built.
@@ -320,25 +320,25 @@ Measured against Origin 2016's `minverse` (inputs `im`, `om` = new; probes in `r
 
 - **Where:** the matrix window's Analysis > Mathematics > Inverse..., and the same item in the workbook
   and graph Analysis menus. The item is disabled unless a matrix window is active. One undo step
-  ("Matrix Inverse"). Sheaf opens no options window: `minverse` has only its input and output.
+  ("Matrix Inverse"). Argos opens no options window: `minverse` has only its input and output.
 - **Output (measured):** a new matrix book with the next free MBookN name and no long name. It holds one
   sheet named "Inversed1" on the default ranges: X from 1 to the number of columns, Y from 1 to the number
   of rows. The input's ranges are not kept.
-- **Full rank, square:** the inverse (Sheaf: Gauss-Jordan with partial pivoting; Origin's values agree to
+- **Full rank, square:** the inverse (Argos: Gauss-Jordan with partial pivoting; Origin's values agree to
   1e-14). Badly scaled matrices of full rank are inverted as they are: `diag(1e-17, 1)` gives `diag(1e17, 1)`.
 - **Otherwise (singular, or not square, measured):** Origin computes the Moore-Penrose pseudoinverse,
   `cols x rows`, and warns that the matrix is not full rank in a message box. Every non-square matrix gets
   the warning, even one of full column rank. Singular values at or below `max(rows, cols) * eps * s_max`
-  count as zero. Sheaf warns on the status bar.
-- **Full-rank test:** not documented. Sheaf's rule reproduces all 25 measured cases. Rows, then columns,
+  count as zero. Argos warns on the status bar.
+- **Full-rank test:** not documented. Argos's rule reproduces all 25 measured cases. Rows, then columns,
   are scaled to a largest entry of 1, and a row or column whose largest entry squares to 0 (below about
   1.5e-162) fails. Then LU with partial pivoting fails at a pivot no larger than `n * eps`.
   `[[1, 2], [2, 4 + 1e-15]]`, `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]` and `diag(1e-200, 1)` fail;
   `[[1, 1], [1, 1 + 1e-10]]` and `diag(1e-160, 1)` pass.
 - **Missing cells (measured):** they are not refused. A missing cell takes part as Origin's internal
   missing number, -1.23456789e-300, so in effect as 0: `[[1, --], [3, 4]]` gives `[[1, ~0], [-0.75, 0.25]]`.
-  Origin's ~0 cell is 3.086e-301 (the number's trace); Sheaf's elimination order gives 0.
-- **Sheaf internals:** `sheaf_calc::minverse::minverse`, `MatrixSheet::inverse`, `Project::matrix_inverse`.
+  Origin's ~0 cell is 3.086e-301 (the number's trace); Argos's elimination order gives 0.
+- **Argos internals:** `argos_calc::minverse::minverse`, `MatrixSheet::inverse`, `Project::matrix_inverse`.
 
 ## 7e. Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196, 2026-11-20; measured in T287)
 
@@ -357,7 +357,7 @@ Measured against Origin 2016's `minverse` (inputs `im`, `om` = new; probes in `r
   book `FFT2result1` with sheets `FFT2_Complex1` (complex cells), `FFT2_Amplitude1`, `FFT2_Phase1`
   (radians) and `FFT2_Power1` (|F|^2); every value equals numpy's `fft2` (not normalized, not
   shifted: the sum 125 in the first cell, the same phase signs). `ifft2` on the complex sheet gave
-  the input back exactly (divided by rows x cols) in `IFFT2Result1` / `IFFT2_Complex1`. Sheaf's
+  the input back exactly (divided by rows x cols) in `IFFT2Result1` / `IFFT2_Complex1`. Argos's
   numbers therefore match; it splits the complex sheet into Real and Imaginary (its cells are real
   numbers) and now writes Power too. Origin's other `fft2` options (shift, normalization, windows)
   were not probed.
@@ -367,7 +367,7 @@ Measured against Origin 2016's `minverse` (inputs `im`, `om` = new; probes in `r
 Measured against Origin 2016's `impBin2D` (its window and LabTalk runs; probes in `re-workspace/scratch/t294`).
 
 - File > Import > Binary 2D Array... asks for a file. Origin's file window offers *.img, *.b2d and all
-  files; Sheaf's lists all files. Then the options window opens with Origin's fields and defaults:
+  files; Argos's lists all files. Then the options window opens with Origin's fields and defaults:
   - **Number of Columns:** 128.
   - **Byte Length:** 1, 2, 4, 8 or 16; 2 by default.
   - **Signed/Unsigned:** Unsigned (default), Signed or Floating Point.
@@ -375,10 +375,10 @@ Measured against Origin 2016's `impBin2D` (its window and LabTalk runs; probes i
   - **Header Bytes:** 0.
   - **Transpose after import:** off.
   - **Output:** the active matrix sheet.
-  Sheaf also shows the number of rows the options give.
+  Argos also shows the number of rows the options give.
 - **Rows (measured):** the file's numbers after the header, rounded up to whole rows; there is no Rows
   option. When the file ends inside a row, Origin adds that row as all zeros, leaves out the numbers that
-  are there, and reports the import as failed. Sheaf does the same and warns on the status bar. Bytes past
+  are there, and reports the import as failed. Argos does the same and warns on the status bar. Bytes past
   the last whole row do not add one.
 - **Types (measured):** integers are 1, 2 or 4 bytes long, signed or unsigned. Floating point numbers are
   4 or 8 bytes long, or 16, of which Origin reads the first 8 bytes as a double. Origin refuses 8- and
@@ -386,8 +386,8 @@ Measured against Origin 2016's `impBin2D` (its window and LabTalk runs; probes i
   the matrix as it was. A NaN float is a missing value; infinite floats stay infinite.
 - **Transpose:** the rows become columns after the import.
 - **Output (measured):** into the active matrix sheet, whose X and Y ranges, sheet name and book long name
-  stay. Sheaf does the same when a matrix window is active. With a workbook active Origin writes the
-  numbers into its worksheet; Sheaf instead makes a new matrix book whose long name is the file's name.
+  stay. Argos does the same when a matrix window is active. With a workbook active Origin writes the
+  numbers into its worksheet; Argos instead makes a new matrix book whose long name is the file's name.
   The import is one undo step ("Import Binary 2D Array").
 - Not built: Origin's import filters and templates for binary files, Results Log Output, and several
   frames from one file.
@@ -405,8 +405,8 @@ Measured on Origin 2016's picture of its CONTGRAY template (`worksheet -p 226 co
 - **Colours:** Origin's 32 grays from black (lowest) to white (highest), each covering 2 or 1 of the 48 bands
   (section 6, Colours). The colour scale has a blue box above it and a red one below it, the colours of
   values outside the scale.
-- Template `grayscale` (`FieldTemplate::GrayScale`), also `sheaf matrix plot --template grayscale`.
-- **Not measured:** Origin's colour scale title ("Color Scale Title" in the picture; Sheaf draws none, as
+- Template `grayscale` (`FieldTemplate::GrayScale`), also `argos matrix plot --template grayscale`.
+- **Not measured:** Origin's colour scale title ("Color Scale Title" in the picture; Argos draws none, as
   for the other templates) and the gray for 32 bands or fewer.
 
 ## 7h. File > Import > Image (T204, 2026-11-20; measured by T301, 2026-11-21)
@@ -416,7 +416,7 @@ Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 
 
 - File > Import > Image... reads a PNG, JPEG, GIF or BMP picture into a **new** matrix book, as one undo
   step ("Import Image"). Origin makes a new book whatever window is active, a matrix too (measured); so
-  does Sheaf.
+  does Argos.
 - **Names (measured):** the book's short name is the file's stem, cleaned by the window-name rule and
   numbered when taken (`gray`, then `gray1`, `gray2`). Its long name is the file's name with the extension
   (`gray.png`). The sheet of a gray picture is named after the stem too.
@@ -425,7 +425,7 @@ Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 
 - **Values:** a gray picture gives its levels, 0 (black) to 255 (white), as Origin's image converted to
   data (`img2m type:=byte`) does (measured). Origin keeps a colour picture as one RGB image; converted to
   data its values are round((2R + 5G + B) / 8), the Color to Gray weights (measured: red 64, green 159,
-  blue 32). Sheaf keeps the channels instead (T218): three sheets, Red, Green and Blue, each 0 to 255, so
+  blue 32). Argos keeps the channels instead (T218): three sheets, Red, Green and Blue, each 0 to 255, so
   every matrix tool works on each of them; Image > Conversion > Color to Gray gives Origin's gray values.
 - TIFF and other formats are left.
 
@@ -474,15 +474,15 @@ Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 
     3 to 5 repeats 0 0 1 1 2 and 3 to 6 doubles every cell) or Bilinear (end to end; a missing
     neighbour makes a missing cell). Origin's `resample` and `bicubic` are LEADTOOLS filters whose
     numbers fit no plain bilinear or bicubic formula (3 to 5 resample gave levels 0 32 48 64 64 for
-    0 32 64), so Sheaf does not copy them.
+    0 32 64), so Argos does not copy them.
   - **Crop** (T282): Origin's `imgCrop x:=1 y:=0 w:=2 h:=2` kept columns 2 and 3 of rows 1 and 2
-    (x and y count from 0 at the top left); Sheaf's 1-based first and last row and column select the
+    (x and y count from 0 at the top left); Argos's 1-based first and last row and column select the
     same cells.
 - **Conversion (T218):** these need a book with Red, Green and Blue sheets of one size; any other
   book is refused with a note.
   - **Color to Gray:** a new book "Gray of MBookN" with `(2 R + 5 G + B) / 8`, the weights of Origin
     2016's `imgC2gray` (T280, measured on a 2 x 2 PNG: red 64, green 159, blue 32, (200, 100, 50)
-    119 of 255; Origin rounds to whole levels, Sheaf keeps the fraction). The image importer's own
+    119 of 255; Origin rounds to whole levels, Argos keeps the fraction). The image importer's own
     gray picture (File > Import > Image as gray) still uses Rec. 709 weights (not measured).
   - **RGB Split:** three new one-channel books, "Red of MBookN" and so on.
   - Each is one undo step.
@@ -493,18 +493,18 @@ Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 
   data's range to 8-bit levels 0..255 in a new book, and `img2m` brings the result back as 16-bit
   numbers (level x 257) in another new book. On a 5 x 5 ramp 0..240:
   - `imgBrightness a:=10` added 26 levels (10 % of 255) and saturated at 255; `a:=-20` took 50
-    away, stopping at 0. Sheaf now adds the percentage of the range and clamps (one level apart from
+    away, stopping at 0. Argos now adds the percentage of the range and clamps (one level apart from
     Origin's rounding).
-  - `imgGamma a:=2` gave `255 (L/255)^(1/2)` (11 to 53, 21 to 73): the formula Sheaf already uses on
-    the range. Origin's default gamma is 1 (Sheaf's window starts at 1.5).
-  - `imgBinary t1:=60 t2:=180`: levels from 60 to 180 white, the rest black. Sheaf's To Binary is now
+  - `imgGamma a:=2` gave `255 (L/255)^(1/2)` (11 to 53, 21 to 73): the formula Argos already uses on
+    the range. Origin's default gamma is 1 (Argos's window starts at 1.5).
+  - `imgBinary t1:=60 t2:=180`: levels from 60 to 180 white, the rest black. Argos's To Binary is now
     that band.
   - `imgFlip` (default) mirrors left to right, `imgRotate angle:=90` turns clockwise (the first row
-    becomes the first column read bottom up): Sheaf's Flip Horizontal and Rotate 90 CW already match.
+    becomes the first column read bottom up): Argos's Flip Horizontal and Rotate 90 CW already match.
   - `imgContrast a:=50` scaled the levels by about 1.42 about a level near 53, not the mean, and
-    `imgSharpen s:=100` moved a ramp by a few levels; neither follows a formula Sheaf could confirm
-    (both are LEADTOOLS routines), so Sheaf's Contrast factor and 3 x 3 Sharpen stay its own.
-  - Sheaf keeps the numbers in place (no 8-bit conversion, no new books).
+    `imgSharpen s:=100` moved a ramp by a few levels; neither follows a formula Argos could confirm
+    (both are LEADTOOLS routines), so Argos's Contrast factor and 3 x 3 Sharpen stay its own.
+  - Argos keeps the numbers in place (no 8-bit conversion, no new books).
 
 ## 7j. Analysis > Fitting > Nonlinear Surface Fit on a matrix (T221, 2026-11-20, not measured)
 
@@ -512,7 +512,7 @@ Measured against Origin 2016's `impImage` on PNG, BMP, GIF and JPEG pictures of 
   a new workbook of X, Y and Z columns (`m2w` XYZ, X constant first, missing cells skipped), as one
   undo step ("Matrix to XYZ for surface fit"). It then opens the usual surface-fit window (Find Z,
   the 22 surface functions) on that workbook's Z column.
-- **Sheaf choice:** Origin fits a matrix directly; Sheaf goes through XYZ columns, so the fit
+- **Argos choice:** Origin fits a matrix directly; Argos goes through XYZ columns, so the fit
   results, residuals and report are those of an ordinary XYZ surface fit.
 
 ## 7k. Plot > Contour/Heat Map > Polar Contour (T225, 2026-11-20; measured by T399, 2026-11-23)
@@ -532,7 +532,7 @@ to 0 is filled.
   scale, section 6) in Origin's polar page and layer (graphing 14.18). The points are triangulated in
   the angle-radius plane, and every vertex is drawn through the polar layer's mapping, so the bands
   follow the circle. It is one undo step ("New graph").
-- **Sheaf choices:**
+- **Argos choices:**
   - Edges between vertices are straight on the page, so a coarse grid shows facets.
   - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
     gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
@@ -541,13 +541,13 @@ to 0 is filled.
   Z, Z (A, B, C in percent and the value) it draws the Contour - Color Fill look: the rainbow (blue lowest), thin
   black lines at the inner major levels, 8 x 5 levels (0 to 100 for values 0 to 100), the colour scale titled with
   the value column's name, a **light gray** box above it and a black one below (the plain colour-fill contour has
-  white above). Each side is labelled 0 to 100 every 25 in the data's units and titled A, B, C. Sheaf copies the
+  white above). Each side is labelled 0 to 100 every 25 in the data's units and titled A, B, C. Argos copies the
   gray box (`FieldPlot::above_color`); its sides read 0 to 1 every 0.25 and have no titles.
 - **Ternary Contour (T226):** takes four selected columns, the compositions A, B and C (any common
   total; each point is normalized to fractions) and a value Z. It makes the same colour-fill contour
   in Origin's ternary layer (graphing 14.20), whose frame is narrowed to the field templates' frame
   so that the colour scale fits. The points are gridded over the fractions of A and B, and each
-  vertex is drawn through the ternary mapping (`FieldSource::Ternary`). Sheaf choice: grid cells
+  vertex is drawn through the ternary mapping (`FieldSource::Ternary`). Argos choice: grid cells
   along the side opposite B show steps; Origin's layout and levels are not measured.
 
 ## 7l. Plot > Profile (T234, 2026-11-20, not measured)
@@ -559,8 +559,8 @@ to 0 is filled.
   new workbook, "Profile of MBookN at row k", with the cut's coordinates (the X of each column or
   the Y of each row, named after the matrix's X or Y label) and its Z values. It also makes a line
   graph of them. All of this is one undo step ("Profile"). A row or column past the edge is refused.
-- **Sheaf choice:** Origin's profiles are interactive (lines dragged on the graph, with live
-  profile panels); Sheaf makes a static cut.
+- **Argos choice:** Origin's profiles are interactive (lines dragged on the graph, with live
+  profile panels); Argos makes a static cut.
 
 ## 8. What was not verified, and what is left
 

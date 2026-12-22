@@ -8,9 +8,9 @@
 //! offers Hide).
 
 use crate::theme;
+use argos_core::WindowId;
+use argos_core::project::{WindowPlace, WindowState};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
-use sheaf_core::WindowId;
-use sheaf_core::project::{WindowPlace, WindowState};
 use std::collections::HashMap;
 
 /// Step of the cascade, in points.

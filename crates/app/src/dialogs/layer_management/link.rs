@@ -54,7 +54,7 @@ impl LayerManagementDialog {
             false,
             egui::Checkbox::new(&mut false, "When dragged to reposition, also reposition parent layer"),
         );
-        if ui.button("Apply").clicked() {
+        if ui.push_button("Apply").clicked() {
             let mut candidate = self.work.clone();
             let change = candidate
                 .link_layers(&selection, self.link_to, self.link_x.clone(), self.link_y.clone())
@@ -86,7 +86,7 @@ fn validate_formulas(project: &Project, candidate: &Graph, selection: &[usize]) 
     }
     let mut preview = project.clone();
     *preview.graph_mut(candidate.id).ok_or("The managed graph is gone.")? = candidate.clone();
-    let geometry = sheaf_plot::layout_geometry(&preview, candidate.id)
+    let geometry = argos_plot::layout_geometry(&preview, candidate.id)
         .map_err(|_| "The parent layer's scale could not be resolved.")?;
     for &i in selection {
         let Some(link) = candidate.valid_link(i) else { continue };

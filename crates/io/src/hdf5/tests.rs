@@ -268,7 +268,7 @@ fn corrupt_bytes_give_errors_not_panics() {
                 }
                 let mut b = f.to_vec();
                 b[at] = v;
-                if let Ok(log) = std::env::var("SHEAF_SWEEP_LOG") {
+                if let Ok(log) = std::env::var("ARGOS_SWEEP_LOG") {
                     let _ = std::fs::write(log, format!("{k} {at} {v}"));
                 }
                 let ok = std::panic::catch_unwind(|| {

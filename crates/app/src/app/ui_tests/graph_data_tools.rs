@@ -1,11 +1,11 @@
 use super::*;
 use crate::actions::{DataTool, GraphTool};
-use sheaf_core::RecalcMode;
+use argos_core::RecalcMode;
 
 /// The screen position of a row of a plot as the graph draws it (with the plot's offsets and multipliers).
-fn point_pos(h: &Harness<'static, SheafApp>, plot: usize, row: usize) -> egui::Pos2 {
+fn point_pos(h: &Harness<'static, ArgosApp>, plot: usize, row: usize) -> egui::Pos2 {
     let (_, g) = window_ids(h);
-    let geometry = sheaf_plot::layout_geometry(project(h), g).unwrap();
+    let geometry = argos_plot::layout_geometry(project(h), g).unwrap();
     let place = crate::reader::placement(project(h), g, 0, plot);
     let (x, y) = crate::gadget::plot_xy(project(h), g, 0, plot).unwrap();
     let (px, py) = geometry[0].data_to_page(place.x(x[row]), place.y(y[row]));
@@ -13,9 +13,9 @@ fn point_pos(h: &Harness<'static, SheafApp>, plot: usize, row: usize) -> egui::P
 }
 
 /// A screen position inside the frame of the first layer that is far from every drawn point.
-fn empty_spot(h: &Harness<'static, SheafApp>) -> egui::Pos2 {
+fn empty_spot(h: &Harness<'static, ArgosApp>) -> egui::Pos2 {
     let (_, g) = window_ids(h);
-    let f = sheaf_plot::layout_geometry(project(h), g).unwrap()[0].frame;
+    let f = argos_plot::layout_geometry(project(h), g).unwrap()[0].frame;
     let points: Vec<egui::Pos2> =
         (0..2).flat_map(|p| (0..4).map(move |r| (p, r))).map(|(p, r)| point_pos(h, p, r)).collect();
     let mut best = (0.0_f32, egui::Pos2::ZERO);
@@ -33,24 +33,24 @@ fn empty_spot(h: &Harness<'static, SheafApp>) -> egui::Pos2 {
 }
 
 /// The screen position of a display coordinate of the first layer.
-fn data_pos(h: &Harness<'static, SheafApp>, x: f64, y: f64) -> egui::Pos2 {
+fn data_pos(h: &Harness<'static, ArgosApp>, x: f64, y: f64) -> egui::Pos2 {
     let (_, g) = window_ids(h);
-    let geometry = sheaf_plot::layout_geometry(project(h), g).unwrap();
+    let geometry = argos_plot::layout_geometry(project(h), g).unwrap();
     let (px, py) = geometry[0].data_to_page(x, y);
     graph_ui(h).page_point(px, py).expect("the graph was drawn")
 }
 
-fn mask_of(h: &Harness<'static, SheafApp>, plot: usize) -> Vec<usize> {
+fn mask_of(h: &Harness<'static, ArgosApp>, plot: usize) -> Vec<usize> {
     let y = graph(h).layers[0].plots[plot].y;
     project(h).column(y).unwrap().mask.iter().copied().collect()
 }
 
-fn data_menu(h: &mut Harness<'static, SheafApp>, item: &str) {
+fn data_menu(h: &mut Harness<'static, ArgosApp>, item: &str) {
     menu(h, "Data", item);
 }
 
 /// Scatter plots, so that every plot kind in these tests is one the tools accept.
-fn scatter(h: &mut Harness<'static, SheafApp>) {
+fn scatter(h: &mut Harness<'static, ArgosApp>) {
     edit_graph(h, |g| g.layers[0].plots.iter_mut().for_each(|p| p.kind = PlotKind::Scatter));
 }
 
@@ -161,7 +161,7 @@ fn dragging_a_rectangle_masks_exactly_the_y_cells_of_the_points_inside_in_one_un
 #[test]
 fn a_rectangle_over_no_point_does_nothing_a_click_masks_and_u_switches_to_unmasking() {
     // Origin 2016: a click on an unmasked point masks it, a click on a masked point leaves it
-    // masked; unmasking is a separate mode. (Before: Sheaf's click unmasked a masked point.)
+    // masked; unmasking is a separate mode. (Before: Argos's click unmasked a masked point.)
     let mut h = start(vec![data_file("gdt-unmask")]);
     scatter(&mut h);
     data_menu(&mut h, "Mask Data Points");
@@ -465,8 +465,8 @@ fn a_masked_point_changes_an_auto_analysis_result_and_removing_a_point_recalcula
     let mut h = start(vec![data_file("gdt-follow")]);
     scatter(&mut h);
     let (book, _) = window_ids(&h);
-    let new = |p: &mut sheaf_core::Project| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(Vec::new()))
+    let new = |p: &mut argos_core::Project| {
+        p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(Vec::new()))
     };
     let d = h.state_mut().doc.edit("New column", new).unwrap();
     h.state_mut().doc.edit("Formula", |p| p.set_column_values_with(d, "col(B)+1", None, RecalcMode::Auto)).unwrap();
@@ -529,16 +529,16 @@ fn a_drag_in_progress_shows_the_rectangle_and_leaves_the_data_alone_until_it_is_
 
 /// Where a point is drawn in a waterfall of 5 % and 10 %: member `plot` is moved right and up by that
 /// many shifts of the front frame.
-fn waterfall_pos(h: &Harness<'static, SheafApp>, plot: usize, x: f64, y: f64) -> egui::Pos2 {
+fn waterfall_pos(h: &Harness<'static, ArgosApp>, plot: usize, x: f64, y: f64) -> egui::Pos2 {
     let (_, g) = window_ids(h);
-    let f = sheaf_plot::layout_geometry(project(h), g).unwrap()[0].frame;
-    let (px, py) = sheaf_plot::layout_geometry(project(h), g).unwrap()[0].data_to_page(x, y);
+    let f = argos_plot::layout_geometry(project(h), g).unwrap()[0].frame;
+    let (px, py) = argos_plot::layout_geometry(project(h), g).unwrap()[0].data_to_page(x, y);
     let k = plot as f64;
     graph_ui(h).page_point(px + k * 0.05 * f.w, py - k * 0.10 * f.h).expect("the graph was drawn")
 }
 
 /// Two plots as a waterfall with fixed axes (X 0..5, Y 0..40).
-fn waterfall(h: &mut Harness<'static, SheafApp>) {
+fn waterfall(h: &mut Harness<'static, ArgosApp>) {
     scatter(h);
     edit_graph(h, |g| {
         let layer = &mut g.layers[0];
@@ -615,7 +615,7 @@ fn points_beyond_the_axis_range_are_clipped_and_cannot_be_picked() {
     edit_graph(&mut h, |g| (g.layers[0].x_axis.min, g.layers[0].x_axis.max) = (Some(0.0), Some(3.9)));
     let out = point_pos(&h, 0, 3);
     let (_, g) = window_ids(&h);
-    let f = sheaf_plot::layout_geometry(project(&h), g).unwrap()[0].frame;
+    let f = argos_plot::layout_geometry(project(&h), g).unwrap()[0].frame;
     let inside = graph_ui(&h).page_point(f.x + f.w, f.y + f.h / 2.0).unwrap();
     assert!(out.x > inside.x, "the point is right of the frame");
     data_menu(&mut h, "Remove Bad Data Points");

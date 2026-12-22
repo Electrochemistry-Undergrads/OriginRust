@@ -17,7 +17,7 @@ static void put(Worksheet &wks, int col, const vector<double> &v)
 
 // One-way ANOVA of the columns listed in vcols (0-based) with the means comparison of the given type.
 // Results go to column 'at' (the ANOVA numbers) and the nine columns after it (the comparisons).
-double sheaf_anova(int c1, int c2, int c3, int method, int at, double alpha)
+double argos_anova(int c1, int c2, int c3, int method, int at, double alpha)
 {
 	Worksheet wks = Project.ActiveLayer();
 	int cols[3];
@@ -101,7 +101,7 @@ double sheaf_anova(int c1, int c2, int c3, int method, int at, double alpha)
 }
 
 // The normality tests on column 'c'; the numbers go to column 'at'.
-double sheaf_norm(int c, int at)
+double argos_norm(int c, int at)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset ds(wks, c);
@@ -151,7 +151,7 @@ double sheaf_norm(int c, int at)
 // when the range and the size are left on automatic), evaluated for the rows of three input columns:
 // the number of points, the minimum and the maximum. The bin start, bin end and bin size go to the
 // three columns starting at 'at'.
-double sheaf_round(int cn, int cmin, int cmax, int at)
+double argos_round(int cn, int cmin, int cmax, int at)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset dn(wks, cn);

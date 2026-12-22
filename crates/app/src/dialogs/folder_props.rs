@@ -2,10 +2,11 @@
 //! with Name, Comments and Page Info (Type Folder, Contains N Windows, Location). Rules in
 //! `docs/spec/workbook-model.md`, "Folders".
 
+use crate::buttons::PushButton as _;
 use crate::panels::explorer;
+use argos_core::Project;
+use argos_core::project::Folder;
 use eframe::egui;
-use sheaf_core::Project;
-use sheaf_core::project::Folder;
 
 pub enum FolderOutcome {
     Open,
@@ -66,14 +67,14 @@ impl FolderPropsDialog {
                     });
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = FolderOutcome::Set {
                             path: self.path.clone(),
                             name: self.name.clone(),
                             comments: self.comments.clone(),
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = FolderOutcome::Closed;
                     }
                 });

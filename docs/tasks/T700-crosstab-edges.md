@@ -7,9 +7,9 @@
 
 ## What it does
 
-- Odds ratio: an empty `a` or `d` gives 0 with limits 0 and 0 (Sheaf gave `--`); an empty `b` or `c` stays `--`.
-- Kappa below 0: Prob>z is the tail beyond |Z| (Sheaf gave the upper tail, near 1); `sig` sets the kappa limits.
-- Bowker: df counts every off-diagonal pair, also the empty ones (Sheaf dropped them).
+- Odds ratio: an empty `a` or `d` gives 0 with limits 0 and 0 (Argos gave `--`); an empty `b` or `c` stays `--`.
+- Kappa below 0: Prob>z is the tail beyond |Z| (Argos gave the upper tail, near 1); `sig` sets the kappa limits.
+- Bowker: df counts every off-diagonal pair, also the empty ones (Argos dropped them).
 
 ## Tests
 

@@ -2,10 +2,10 @@
 //!
 //! The menus are drawn every frame, so the lists live in memory here. The file is read at start and
 //! again each time the File menu opens (so a change by another instance shows), and it is written
-//! through `sheaf_io::recent::update`, which merges with what another instance wrote meanwhile.
+//! through `argos_io::recent::update`, which merges with what another instance wrote meanwhile.
 
-use sheaf_io::recent::{self, ExportEntry, RecentList};
-use sheaf_io::window_file::{self, WindowFileKind};
+use argos_io::recent::{self, ExportEntry, RecentList};
+use argos_io::window_file::{self, WindowFileKind};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 pub enum RecentKind {
     Projects,
     Imports,
-    /// Workbook window files (`.sheafbook`, T54).
+    /// Workbook window files (`.argosbook`, T54).
     Books,
-    /// Graph window files (`.sheafgraph`, T54).
+    /// Graph window files (`.argosgraph`, T54).
     Graphs,
 }
 
@@ -172,7 +172,7 @@ pub fn check_target(path: &Path, kind: RecentKind) -> Result<(), String> {
         };
     }
     let window = window_file::is_window_file(path);
-    match (kind, window || sheaf_io::is_project_file(path)) {
+    match (kind, window || argos_io::is_project_file(path)) {
         (RecentKind::Projects, false) => Err("It is not a project file.".to_string()),
         (RecentKind::Projects, true) if window => Err("It is a window file, not a project.".to_string()),
         (RecentKind::Imports, true) if window => Err("It is a window file, not a data file.".to_string()),
@@ -237,7 +237,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-app-recent-unit-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-app-recent-unit-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -289,13 +289,13 @@ mod tests {
     #[test]
     fn a_missing_file_a_folder_and_the_wrong_kind_of_file_are_refused() {
         let dir = temp_dir("check");
-        let project = dir.join("a.sheaf");
+        let project = dir.join("a.argos");
         let data = dir.join("d.csv");
         std::fs::write(&project, "x").unwrap();
         std::fs::write(&data, "x").unwrap();
         assert!(check_target(&project, RecentKind::Projects).is_ok());
         assert!(check_target(&data, RecentKind::Imports).is_ok());
-        assert!(check_target(&dir.join("gone.sheaf"), RecentKind::Projects).unwrap_err().contains("not there"));
+        assert!(check_target(&dir.join("gone.argos"), RecentKind::Projects).unwrap_err().contains("not there"));
         assert!(check_target(&dir, RecentKind::Projects).unwrap_err().contains("not a file"));
         assert!(check_target(&data, RecentKind::Projects).unwrap_err().contains("not a project"));
         assert!(check_target(&project, RecentKind::Imports).unwrap_err().contains("project file"));
@@ -304,10 +304,10 @@ mod tests {
     #[test]
     fn a_window_file_is_checked_by_its_kind_and_is_never_a_project_or_a_data_file() {
         let dir = temp_dir("window-kinds");
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let book = p.add_workbook("B");
-        let (book_file, renamed) = (dir.join("b.sheafbook"), dir.join("b-renamed.sheaf"));
-        sheaf_io::window_file::save_window(&p, book, &book_file).unwrap();
+        let (book_file, renamed) = (dir.join("b.argosbook"), dir.join("b-renamed.argos"));
+        argos_io::window_file::save_window(&p, book, &book_file).unwrap();
         std::fs::copy(&book_file, &renamed).unwrap();
         assert!(check_target(&book_file, RecentKind::Books).is_ok());
         assert!(check_target(&renamed, RecentKind::Books).is_ok(), "the manifest decides, not the name");
@@ -315,8 +315,8 @@ mod tests {
         assert!(check_target(&book_file, RecentKind::Projects).unwrap_err().contains("window file"));
         assert!(check_target(&renamed, RecentKind::Projects).unwrap_err().contains("window file"));
         assert!(check_target(&book_file, RecentKind::Imports).unwrap_err().contains("window file"));
-        let project = dir.join("p.sheaf");
-        sheaf_io::save::save_project(&p, &project).unwrap();
+        let project = dir.join("p.argos");
+        argos_io::save::save_project(&p, &project).unwrap();
         assert!(check_target(&project, RecentKind::Books).unwrap_err().contains("not a workbook file"));
         assert!(check_target(&project, RecentKind::Projects).is_ok());
     }
@@ -325,12 +325,12 @@ mod tests {
     #[test]
     fn a_link_to_a_folder_is_refused_and_a_link_to_a_file_is_followed() {
         let dir = temp_dir("link");
-        let folder = dir.join("f.sheaf");
+        let folder = dir.join("f.argos");
         std::fs::create_dir(&folder).unwrap();
-        let file = dir.join("real.sheaf");
+        let file = dir.join("real.argos");
         std::fs::write(&file, "x").unwrap();
-        let to_folder = dir.join("to-folder.sheaf");
-        let to_file = dir.join("to-file.sheaf");
+        let to_folder = dir.join("to-folder.argos");
+        let to_file = dir.join("to-file.argos");
         std::os::unix::fs::symlink(&folder, &to_folder).unwrap();
         std::os::unix::fs::symlink(&file, &to_file).unwrap();
         assert!(check_target(&to_folder, RecentKind::Projects).unwrap_err().contains("not a file"));
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn without_a_file_nothing_is_kept() {
         let mut r = Recent::new(None);
-        assert_eq!(r.push_project(Path::new("/tmp/x.sheaf")), None);
+        assert_eq!(r.push_project(Path::new("/tmp/x.argos")), None);
         assert!(r.projects().is_empty());
     }
 
@@ -348,7 +348,7 @@ mod tests {
     fn a_change_is_merged_with_what_another_instance_wrote() {
         let dir = temp_dir("merge");
         let file = dir.join("recent.json");
-        let (a, b) = (dir.join("a.sheaf"), dir.join("b.sheaf"));
+        let (a, b) = (dir.join("a.argos"), dir.join("b.argos"));
         std::fs::write(&a, "x").unwrap();
         std::fs::write(&b, "x").unwrap();
         let mut one = Recent::new(Some(file.clone()));
@@ -367,9 +367,9 @@ mod tests {
         let file = dir.join("recent.json");
         std::fs::create_dir(&file).unwrap();
         let mut r = Recent::new(Some(file));
-        let a = dir.join("a.sheaf");
+        let a = dir.join("a.argos");
         assert!(r.push_project(&a).is_some_and(|t| t.contains("could not be written")));
-        assert_eq!(r.push_project(&dir.join("b.sheaf")), None, "not reported twice");
+        assert_eq!(r.push_project(&dir.join("b.argos")), None, "not reported twice");
         assert_eq!(r.projects().len(), 2);
     }
 }

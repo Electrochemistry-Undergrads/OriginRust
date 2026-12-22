@@ -1,7 +1,7 @@
 """Recounts the Counts table of docs/spec/feature-parity.md from its rows.
 
 Usage: python tools/parity-count.py [path]   (default: docs/spec/feature-parity.md)
-Each table row has the columns Feature | Origin | Sheaf | Status | Gap | Priority, with the
+Each table row has the columns Feature | Origin | Argos | Status | Gap | Priority, with the
 status as one of the marks below and the priority as P0, P1 or P2.
 """
 import re

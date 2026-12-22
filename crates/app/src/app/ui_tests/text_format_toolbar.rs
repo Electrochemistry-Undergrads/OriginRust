@@ -1,8 +1,8 @@
 use super::*;
 use crate::text_format::{Change, Snapshot};
-use sheaf_core::graph::{Font, TextLabel};
+use argos_core::graph::{Font, TextLabel};
 
-fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
+fn start_graph(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -10,13 +10,13 @@ fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn select(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let at = on(h, 0, object);
     click_at(h, at);
     assert_eq!(graph_ui(h).selected, Some((0, object)));
 }
 
-fn enter_size(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn enter_size(h: &mut Harness<'static, ArgosApp>, text: &str) {
     click(h, "Format toolbar: Font Size");
     ctrl(h, egui::Key::A);
     h.event(egui::Event::Text(text.to_string()));
@@ -78,12 +78,12 @@ fn font_size_family_and_color_apply_through_the_shared_controls() {
     assert_eq!(graph(&h).layers[0].legend.font.size_pt, 18.0);
     click(&mut h, "Format toolbar: Font Color");
     click(&mut h, "Font Color: Red");
-    assert_eq!(graph(&h).layers[0].legend.font.color, sheaf_core::Color::rgb(255, 0, 0));
+    assert_eq!(graph(&h).layers[0].legend.font.color, argos_core::Color::rgb(255, 0, 0));
     click(&mut h, "Format toolbar: Font Color");
     click(&mut h, "Font Color: Blue");
-    assert_eq!(graph(&h).layers[0].legend.font.color, sheaf_core::Color::rgb(0, 0, 255));
+    assert_eq!(graph(&h).layers[0].legend.font.color, argos_core::Color::rgb(0, 0, 255));
     let old_family = graph(&h).layers[0].legend.font.family.clone();
-    let first_family = sheaf_plot::SystemFonts::shared()
+    let first_family = argos_plot::SystemFonts::shared()
         .database()
         .faces()
         .flat_map(|f| f.families.iter().map(|(n, _)| n.clone()))
@@ -137,16 +137,16 @@ fn legend_font_color_auto_and_fixed_colors_switch_modes_with_undo() {
     assert!(h.query_by_label("Font Color: Auto").is_none());
 }
 
-fn followed_titles(tag: &str) -> Harness<'static, SheafApp> {
+fn followed_titles(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start_graph(tag);
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed followed titles", |p| {
         let layer = &mut p.graph_mut(id).unwrap().layers[0];
-        layer.plots[0].line.color = sheaf_core::Color::rgb(17, 131, 67);
-        layer.plots[0].symbol.color = sheaf_core::Color::rgb(17, 131, 67);
+        layer.plots[0].line.color = argos_core::Color::rgb(17, 131, 67);
+        layer.plots[0].symbol.color = argos_core::Color::rgb(17, 131, 67);
         for (axis, title) in [(&mut layer.x_axis, "Followed X title"), (&mut layer.y_axis, "Followed Y title")] {
             axis.title = Some(title.to_string());
-            axis.title_font.color = sheaf_core::Color::RED;
+            axis.title_font.color = argos_core::Color::RED;
             axis.title_color_follows_plot = true;
         }
     });
@@ -154,14 +154,14 @@ fn followed_titles(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn rendered_title_colors(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<sheaf_core::Color> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_title_colors(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<argos_core::Color> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|layer| layer.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(|item| match item {
-            sheaf_plot::scene::Item::Text(text) => Some(text.color),
+            argos_plot::scene::Item::Text(text) => Some(text.color),
             _ => None,
         })
         .collect()
@@ -176,7 +176,7 @@ fn fixed_title_font_color_disables_follow_even_when_the_stored_rgb_is_unchanged(
         let before = project(&h).clone();
         let followed = rendered_title_colors(&h, object);
         assert!(!followed.is_empty());
-        assert!(followed.iter().all(|color| *color == sheaf_core::Color::rgb(17, 131, 67)));
+        assert!(followed.iter().all(|color| *color == argos_core::Color::rgb(17, 131, 67)));
 
         click(&mut h, "Format toolbar: Bold");
         let layer = &graph(&h).layers[0];
@@ -198,7 +198,7 @@ fn fixed_title_font_color_disables_follow_even_when_the_stored_rgb_is_unchanged(
         assert_eq!(project(&h), &expected, "only the selected title's follow flag changes");
         assert_eq!(h.state().doc.undo_label(), Some("Format graph text"));
         let fixed = rendered_title_colors(&h, object);
-        assert!(!fixed.is_empty() && fixed.iter().all(|color| *color == sheaf_core::Color::RED));
+        assert!(!fixed.is_empty() && fixed.iter().all(|color| *color == argos_core::Color::RED));
         let revision = h.state().doc.revision();
         click(&mut h, "Format toolbar: Font Color");
         click(&mut h, "Font Color: Red");
@@ -215,7 +215,7 @@ fn fixed_title_font_color_disables_follow_even_when_the_stored_rgb_is_unchanged(
 fn fixed_title_font_color_keeps_stale_requests_inert() {
     let mut h = followed_titles("title-fixed-stale");
     select(&mut h, ObjectKind::XTitle);
-    let request = h.state().text_format().unwrap().request(Change::Color(sheaf_core::Color::RED));
+    let request = h.state().text_format().unwrap().request(Change::Color(argos_core::Color::RED));
     let before = project(&h).clone();
     let ctx = h.ctx.clone();
     select(&mut h, ObjectKind::YTitle);
@@ -239,7 +239,7 @@ fn fixed_title_font_colors_survive_project_and_companion_reopen() {
     let mut h = followed_titles("title-fixed-reopen");
     let ctx = h.ctx.clone();
     for (object, color) in
-        [(ObjectKind::XTitle, sheaf_core::Color::rgb(17, 131, 213)), (ObjectKind::YTitle, sheaf_core::Color::RED)]
+        [(ObjectKind::XTitle, argos_core::Color::rgb(17, 131, 213)), (ObjectKind::YTitle, argos_core::Color::RED)]
     {
         select(&mut h, object);
         let request = h.state().text_format().unwrap().request(Change::Color(color));
@@ -250,14 +250,14 @@ fn fixed_title_font_colors_survive_project_and_companion_reopen() {
     let expected = graph(&h).clone();
     assert!(!expected.layers[0].x_axis.title_color_follows_plot);
     assert!(!expected.layers[0].y_axis.title_color_follows_plot);
-    let svg = sheaf_plot::render_svg(project(&h), expected.id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), expected.id).unwrap();
     let dir = save_dir("title-fixed-reopen");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("fixed-titles.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(graph(&back), &expected, "{extension}");
-        assert_eq!(sheaf_plot::render_svg(project(&back), expected.id).unwrap(), svg, "{extension}");
+        assert_eq!(argos_plot::render_svg(project(&back), expected.id).unwrap(), svg, "{extension}");
     }
 }
 
@@ -279,7 +279,7 @@ fn title_context_follow_color_toggles_each_axis_and_fixed_font_color_restores_it
         assert_eq!(project(&h), &fixed);
         assert_eq!(h.state().doc.undo_label(), Some("Text Color Follows Plot"));
         let colors = rendered_title_colors(&h, object);
-        assert!(!colors.is_empty() && colors.iter().all(|color| *color == sheaf_core::Color::RED));
+        assert!(!colors.is_empty() && colors.iter().all(|color| *color == argos_core::Color::RED));
 
         let revision = h.state().doc.revision();
         h.state_mut().apply(
@@ -297,7 +297,7 @@ fn title_context_follow_color_toggles_each_axis_and_fixed_font_color_restores_it
         click(&mut h, "Text Color Follows Plot");
         assert_eq!(project(&h), &before);
         let colors = rendered_title_colors(&h, object);
-        assert!(!colors.is_empty() && colors.iter().all(|color| *color == sheaf_core::Color::rgb(17, 131, 67)));
+        assert!(!colors.is_empty() && colors.iter().all(|color| *color == argos_core::Color::rgb(17, 131, 67)));
         click(&mut h, "Format toolbar: Font Color");
         click(&mut h, "Font Color: Red");
         assert_eq!(project(&h), &fixed, "fixed toolbar colour turns off the context option");
@@ -339,16 +339,16 @@ fn title_context_follow_color_reopens_with_its_fixed_rgb_backup_and_rendered_col
     let expected = graph(&h).clone();
     let layer = &expected.layers[0];
     assert!(layer.x_axis.title_color_follows_plot && layer.y_axis.title_color_follows_plot);
-    assert_eq!(layer.x_axis.title_font.color, sheaf_core::Color::RED);
-    assert_eq!(layer.y_axis.title_font.color, sheaf_core::Color::RED);
-    let svg = sheaf_plot::render_svg(project(&h), expected.id).unwrap();
+    assert_eq!(layer.x_axis.title_font.color, argos_core::Color::RED);
+    assert_eq!(layer.y_axis.title_font.color, argos_core::Color::RED);
+    let svg = argos_plot::render_svg(project(&h), expected.id).unwrap();
     let dir = save_dir("title-context-reopen");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("followed-titles.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(graph(&back), &expected, "{extension}");
-        assert_eq!(sheaf_plot::render_svg(project(&back), expected.id).unwrap(), svg, "{extension}");
+        assert_eq!(argos_plot::render_svg(project(&back), expected.id).unwrap(), svg, "{extension}");
     }
 }
 
@@ -440,12 +440,12 @@ fn toolbar_fonts_survive_native_and_origin_companion_round_trips_and_export() {
     click(&mut h, "Font Color: Blue");
     let expected = graph(&h).layers[0].legend.font.clone();
     let id = graph(&h).id;
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     assert!(svg.contains("font-weight=\"bold\"") && svg.contains("font-style=\"italic\""));
     assert!(svg.contains("#0000FF"));
     let dir = save_dir("format-toolbar-save");
     std::fs::write(dir.join("formatted.svg"), svg).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("formatted.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

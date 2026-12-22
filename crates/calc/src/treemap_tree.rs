@@ -1,7 +1,7 @@
 //! The hierarchy of a treemap and its nested layout (graphing spec 14.26).
 //!
 //! Rows of `(category path, value)` become a tree: one level per category column, the first column the root
-//! level. Origin documents none of this; the rules are Sheaf's own and unmeasured:
+//! level. Origin documents none of this; the rules are Argos's own and unmeasured:
 //!
 //! - A row whose value is missing, not finite or not positive is skipped (counted in [`Tree::skipped`]).
 //! - Rows with the same path are one leaf whose value is their sum. An empty category cell is the name `(blank)`.

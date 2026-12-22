@@ -4,10 +4,11 @@
 //! the rows of the ranges, with or without the end-point baseline of each range, as one undo step. From a
 //! workbook the typed window of `analysis.rs` is used.
 
+use crate::buttons::{PushButton as _, push};
 use crate::reader;
+use argos_core::analysis::{IntegrateRangesSpec, Report, Request, RowRange, Tool};
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::analysis::{IntegrateRangesSpec, Report, Request, RowRange, Tool};
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum RangePickOutcome {
@@ -128,13 +129,13 @@ impl RangePickDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.limits.is_empty(), egui::Button::new("Remove Last")).clicked() {
+                    if ui.add_enabled(!self.limits.is_empty(), push(egui::Button::new("Remove Last"))).clicked() {
                         self.limits.pop();
                     }
-                    if ui.add_enabled(!ranges.is_empty(), egui::Button::new("Integrate")).clicked() {
+                    if ui.add_enabled(!ranges.is_empty(), push(egui::Button::new("Integrate"))).clicked() {
                         run = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         cancel = true;
                     }
                 });

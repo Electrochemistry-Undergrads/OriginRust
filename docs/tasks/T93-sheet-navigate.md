@@ -14,7 +14,7 @@ New Book, Duplicate to New Book and Exclude from Plotting dialogs as T184, Move 
 
 Apply Reorder previews header sorting before committing the displayed worksheet order.
 It records one undo step and keeps the active worksheet. Workbook model 13h records
-the archived control, documented behavior and Sheaf's sorting rules.
+the archived control, documented behavior and Argos's sorting rules.
 Formatting, strict workspace Clippy, Nextest (4,552 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 The desktop launch showed the fixture tabs. The native input harness could not open

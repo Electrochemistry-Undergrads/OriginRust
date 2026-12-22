@@ -1,13 +1,13 @@
 use super::*;
 use crate::{ImportKind, import_file, import_file_again};
-use sheaf_core::Project;
+use argos_core::Project;
 use std::path::{Path, PathBuf};
 
 struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sheaf-column-selection-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-column-selection-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -71,7 +71,7 @@ fn vamas_sheets_use_independent_column_masks_with_different_widths() {
             .unwrap()
             .workbook,
         format: "vamas",
-        suggested_template: sheaf_core::template::Template::Line,
+        suggested_template: argos_core::template::Template::Line,
         meta: Vec::new(),
         warnings: Vec::new(),
     };
@@ -82,7 +82,7 @@ fn vamas_sheets_use_independent_column_masks_with_different_widths() {
     assert_eq!(imported.workbook.sheets[1].columns.len(), 1);
     assert_eq!(imported.workbook.sheets[0].columns[1].numeric().unwrap(), [10.0, 20.0, 30.0]);
     assert_eq!(imported.workbook.sheets[1].columns[0].numeric().unwrap(), [40.0, 50.0, 60.0]);
-    assert_eq!(imported.workbook.sheets[1].columns[0].designation, sheaf_core::column::Designation::Y);
+    assert_eq!(imported.workbook.sheets[1].columns[0].designation, argos_core::column::Designation::Y);
     assert_eq!(imported.workbook.source.unwrap().excluded_columns, selection);
 }
 
@@ -148,12 +148,12 @@ fn project_roundtrip_and_skipped_data_reload_restore_only_chosen_columns() {
     apply_import_column_selection(&mut imported, &columns()).unwrap();
     let mut project = Project::new();
     let book = project.adopt_workbook(imported.workbook);
-    let file = dir.path("normal.sheaf");
+    let file = dir.path("normal.argos");
     crate::project_file::save(&project, &file).unwrap();
     let roundtrip = crate::project_file::load(&file).unwrap();
     assert_eq!(roundtrip.workbook(book).unwrap().source.as_ref().unwrap().excluded_columns, columns());
     project.workbook_mut(book).unwrap().skip_saving_data = true;
-    let file = dir.path("skipped.sheaf");
+    let file = dir.path("skipped.argos");
     crate::project_file::save(&project, &file).unwrap();
     assert!(
         crate::project_file::load(&file).unwrap().workbook(book).unwrap().sheets[0]
@@ -205,7 +205,7 @@ fn skipped_vamas_project_reads_the_saved_per_spectrum_selection_again() {
     let mut project = Project::new();
     let book = project.adopt_workbook(imported.workbook);
     project.workbook_mut(book).unwrap().skip_saving_data = true;
-    let output = dir.path("xps.sheaf");
+    let output = dir.path("xps.argos");
     crate::project_file::save(&project, &output).unwrap();
     let changed = fixture.replacen("\n10\n1\n20\n", "\n11\n1\n21\n", 1).replacen("\n40\n50\n60\n", "\n41\n51\n61\n", 1);
     assert_ne!(changed, fixture);

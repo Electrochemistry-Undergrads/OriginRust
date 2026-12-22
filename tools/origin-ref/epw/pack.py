@@ -3,7 +3,7 @@ import json, re, sys
 exec(open('anchors.py').read().split("for name, rows")[0])
 params = {}
 def scan(txt):
-    for m in re.finditer(r'newbook name:=(\w+);.*?sheaf_epw\(([\d.]+), (\d+), ([\d.]+)\)', open(txt).read(), re.S):
+    for m in re.finditer(r'newbook name:=(\w+);.*?argos_epw\(([\d.]+), (\d+), ([\d.]+)\)', open(txt).read(), re.S):
         params[m.group(1)] = (float(m.group(2)), int(m.group(3)), float(m.group(4)))
 files = sys.argv[1:] or ['p1', 'p2', 'p3', 'p4']
 out = []

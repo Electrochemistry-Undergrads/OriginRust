@@ -16,7 +16,7 @@ start new workbooks from it.
 
 Origin 2016 saves workbook templates (`.otw`) from File > Save Template As... and lists them in File >
 New > From Template (measured in T103). What an Origin workbook template keeps was not measured (Origin
-COM unavailable on 2026-11-19); Sheaf's choices are in the spec section.
+COM unavailable on 2026-11-19); Argos's choices are in the spec section.
 
 ## Left
 

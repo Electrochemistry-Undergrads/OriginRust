@@ -1,10 +1,10 @@
 //! A disposable one-label graph uses the same public rendering path as export.
+use argos_core::graph::{AxisSide, Font, TextLabel};
+use argos_core::template::Template;
+use argos_core::{Color, Document, Project, WindowId};
+use argos_plot::scene::{ItemList, LayerScene, ObjectKind, Scene};
+use argos_plot::{ExportLayout, ExportSize, Margin, Raster};
 use eframe::egui;
-use sheaf_core::graph::{AxisSide, Font, TextLabel};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, Document, Project, WindowId};
-use sheaf_plot::scene::{ItemList, LayerScene, ObjectKind, Scene};
-use sheaf_plot::{ExportLayout, ExportSize, Margin, Raster};
 
 #[derive(Clone, Copy)]
 pub(super) struct Context<'a> {
@@ -45,12 +45,12 @@ fn render(key: &Key) -> Result<Raster, String> {
     layer.labels.push(label);
     let dpi = 72.0 * f64::from(key.pixels_per_point);
     let layout = ExportLayout { margin: Margin::Border, border_px: Some(8.0 * f64::from(key.pixels_per_point)) };
-    let bounds = sheaf_plot::export_area(&project, graph, layout, Some(dpi)).map_err(|e| e.to_string())?;
+    let bounds = argos_plot::export_area(&project, graph, layout, Some(dpi)).map_err(|e| e.to_string())?;
     let scale = (360.0 / bounds.w).min(130.0 / bounds.h).min(1.0);
     if !scale.is_finite() || scale < 0.01 {
         return Err("Text is too large for a preview.".into());
     }
-    sheaf_plot::export_raster(&project, graph, dpi, ExportSize { ratio: Some(scale), ..ExportSize::default() }, layout)
+    argos_plot::export_raster(&project, graph, dpi, ExportSize { ratio: Some(scale), ..ExportSize::default() }, layout)
         .map_err(|e| e.to_string())
 }
 
@@ -87,7 +87,7 @@ impl Preview {
         if self.key.as_ref() != Some(&key) {
             self.texture = None;
             self.error = None;
-            if !sheaf_plot::markup::plain(&key.text).is_empty() {
+            if !argos_plot::markup::plain(&key.text).is_empty() {
                 match render(&key) {
                     Ok(image) => {
                         let image = egui::ColorImage::from_rgba_unmultiplied(
@@ -149,7 +149,7 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
         }
         _ => return Err("This object has no text preview.".into()),
     }
-    let source = sheaf_plot::graph_scene(&project, context.graph).map_err(|e| e.to_string())?;
+    let source = argos_plot::graph_scene(&project, context.graph).map_err(|e| e.to_string())?;
     let (items, bounds) = source
         .layers
         .iter()
@@ -162,7 +162,7 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
             Some((items.get(object.items.clone())?.to_vec(), object.bounds))
         })
         .ok_or("There is no text to preview.")?;
-    let region = sheaf_plot::Rect { x: bounds.x - 8.0, y: bounds.y - 8.0, w: bounds.w + 16.0, h: bounds.h + 16.0 };
+    let region = argos_plot::Rect { x: bounds.x - 8.0, y: bounds.y - 8.0, w: bounds.w + 16.0, h: bounds.h + 16.0 };
     let scale = (360.0 / region.w).min(130.0 / region.h).min(1.0);
     if !scale.is_finite() || scale < 0.01 {
         return Err("Text is too large for a preview.".into());
@@ -181,14 +181,14 @@ fn render_object(key: &Key, context: Context<'_>) -> Result<Raster, String> {
             objects: vec![],
         }],
     };
-    sheaf_plot::render_scene_raster_region(&scene, region, f64::from(key.pixels_per_point) * scale)
+    argos_plot::render_scene_raster_region(&scene, region, f64::from(key.pixels_per_point) * scale)
         .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
 
     fn title_project() -> (Project, WindowId) {
         let mut project = Project::new();
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn title_preview_isolates_shared_panel_titles_and_reveals_the_selected_title() {
-        use sheaf_core::graph::{Frame, LayerLink, ScaleLink};
+        use argos_core::graph::{Frame, LayerLink, ScaleLink};
         let (mut project, graph) = title_project();
         let layers = &mut project.graph_mut(graph).unwrap().layers;
         for layer in layers.iter_mut() {
@@ -305,7 +305,7 @@ mod tests {
         }
         layers[1].link = Some(LayerLink { parent: 0, x: ScaleLink::Straight, y: ScaleLink::None });
         layers[1].frame = Frame { left: 0.0, top: 1.0, width: 1.0, height: 1.0 };
-        let scene = sheaf_plot::graph_scene(&project, graph).unwrap();
+        let scene = argos_plot::graph_scene(&project, graph).unwrap();
         assert!(
             scene.layers[1].objects.iter().all(|o| o.kind != ObjectKind::YTitle),
             "the normal scene shares this title"
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn cropped_scene_preview_includes_objects_outside_the_graph_page() {
-        let region = sheaf_plot::Rect { x: -45.0, y: -35.0, w: 30.0, h: 20.0 };
+        let region = argos_plot::Rect { x: -45.0, y: -35.0, w: 30.0, h: 20.0 };
         let scene = Scene {
             width: 80.0,
             height: 60.0,
@@ -387,14 +387,14 @@ mod tests {
                 underlay_len: 0,
                 data_on_top: false,
                 objects: vec![],
-                overlay: vec![sheaf_plot::scene::Item::Rect {
-                    rect: sheaf_plot::Rect { x: -40.0, y: -30.0, w: 20.0, h: 10.0 },
+                overlay: vec![argos_plot::scene::Item::Rect {
+                    rect: argos_plot::Rect { x: -40.0, y: -30.0, w: 20.0, h: 10.0 },
                     fill: Some(Color::RED),
                     stroke: None,
                 }],
             }],
         };
-        let image = sheaf_plot::render_scene_raster_region(&scene, region, 2.0).unwrap();
+        let image = argos_plot::render_scene_raster_region(&scene, region, 2.0).unwrap();
         assert_eq!((image.width, image.height), (60, 40));
         assert!(image.rgba.as_chunks::<4>().0.iter().any(|p| p[0] > 200 && p[1] < 40 && p[2] < 40));
     }

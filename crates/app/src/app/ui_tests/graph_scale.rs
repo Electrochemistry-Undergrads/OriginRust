@@ -1,23 +1,23 @@
 //! View > Zoom All and the Tools-bar Scale In / Scale Out (T69; graphing spec section 23).
 use super::*;
 use crate::actions::GraphTool;
-use sheaf_core::graph::ScaleKind;
-use sheaf_core::layers::NewLayerKind;
+use argos_core::graph::ScaleKind;
+use argos_core::layers::NewLayerKind;
 
-fn id(h: &Harness<'static, SheafApp>) -> WindowId {
+fn id(h: &Harness<'static, ArgosApp>) -> WindowId {
     project(h).graphs().next().unwrap().id
 }
 
 type Ends = (Option<f64>, Option<f64>);
 
-fn axes(h: &Harness<'static, SheafApp>, layer: usize) -> [Ends; 2] {
+fn axes(h: &Harness<'static, ArgosApp>, layer: usize) -> [Ends; 2] {
     let g = project(h).graphs().next().unwrap();
     let l = &g.layers[layer];
     [(l.x_axis.min, l.x_axis.max), (l.y_axis.min, l.y_axis.max)]
 }
 
 /// Fixes layer 0 to x 0..10 and y 0..100.
-fn fix_axes(h: &mut Harness<'static, SheafApp>) {
+fn fix_axes(h: &mut Harness<'static, ArgosApp>) {
     let g = id(h);
     h.state_mut().doc.apply("Fix axes", |p| {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
@@ -28,17 +28,17 @@ fn fix_axes(h: &mut Harness<'static, SheafApp>) {
 }
 
 /// A screen point at fractions of layer `layer`'s frame (0,0 top left).
-fn in_frame(h: &Harness<'static, SheafApp>, layer: usize, fx: f64, fy: f64) -> egui::Pos2 {
-    let f = sheaf_plot::layout_geometry(project(h), id(h)).unwrap()[layer].frame;
+fn in_frame(h: &Harness<'static, ArgosApp>, layer: usize, fx: f64, fy: f64) -> egui::Pos2 {
+    let f = argos_plot::layout_geometry(project(h), id(h)).unwrap()[layer].frame;
     graph_ui(h).page_point(f.x + f.w * fx, f.y + f.h * fy).expect("drawn")
 }
 
-fn scale_in_tool(h: &mut Harness<'static, SheafApp>) {
+fn scale_in_tool(h: &mut Harness<'static, ArgosApp>) {
     h.get_by_label("Tools toolbar: Scale In").click();
     settle(h);
 }
 
-fn scale_out_tool(h: &mut Harness<'static, SheafApp>) {
+fn scale_out_tool(h: &mut Harness<'static, ArgosApp>) {
     h.get_by_label("Tools toolbar: Scale Out").click();
     settle(h);
 }
@@ -47,13 +47,13 @@ fn close(a: Option<f64>, b: f64) -> bool {
     a.is_some_and(|a| (a - b).abs() < 0.05)
 }
 
-fn zoom_in_drag(h: &mut Harness<'static, SheafApp>, a: (f64, f64), b: (f64, f64)) {
+fn zoom_in_drag(h: &mut Harness<'static, ArgosApp>, a: (f64, f64), b: (f64, f64)) {
     scale_in_tool(h);
     let (pa, pb) = (in_frame(h, 0, a.0, a.1), in_frame(h, 0, b.0, b.1));
     drag(h, pa, pb);
 }
 
-fn scale_out_click(h: &mut Harness<'static, SheafApp>) {
+fn scale_out_click(h: &mut Harness<'static, ArgosApp>) {
     scale_out_tool(h);
     let p = in_frame(h, 0, 0.5, 0.5);
     click_at(h, p);
@@ -193,7 +193,7 @@ fn only_the_active_layer_changes_and_a_linked_axis_follows_its_parent() {
     zoom_in_drag(&mut h, (0.2, 0.25), (0.7, 0.5));
     assert!(close(axes(&h, 0)[0].0, 2.0), "{:?}", axes(&h, 0));
     assert_eq!(axes(&h, 1)[1], (Some(9.0), Some(20.0)), "the linked layer's own y stays");
-    let geometry = sheaf_plot::layout_geometry(project(&h), g).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), g).unwrap();
     assert!(close(Some(geometry[1].x.min), 2.0) && close(Some(geometry[1].x.max), 7.0), "x follows");
     // the right layer active: the rectangle goes through its own y axis; layer 0's y stays
     let y0 = axes(&h, 0)[1];
@@ -219,12 +219,12 @@ fn another_tool_replaces_the_scale_tools() {
     assert_eq!(graph_ui(&h).tool(), GraphTool::Reader);
 }
 
-fn far_label(h: &mut Harness<'static, SheafApp>) {
+fn far_label(h: &mut Harness<'static, ArgosApp>) {
     let g = id(h);
     h.state_mut().doc.apply("Far label", |p| {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
         let font = l.new_label_font();
-        l.labels.push(sheaf_core::graph::TextLabel::new("far away", 4.0, 0.5, font));
+        l.labels.push(argos_core::graph::TextLabel::new("far away", 4.0, 0.5, font));
     });
     settle(h);
 }

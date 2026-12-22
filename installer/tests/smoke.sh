@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test of installer/install.sh and sheaf-launcher on macOS or Linux, inside a temporary folder.
+# Smoke test of installer/install.sh and argos-launcher on macOS or Linux, inside a temporary folder.
 #
 #   bash installer/tests/smoke.sh [--keep]
 #
@@ -16,10 +16,10 @@ keep=0
 
 export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 export PATH="$CARGO_HOME/bin:$PATH"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/sheaf-smoke.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/argos-smoke.XXXXXX")"
 export HOME="$tmp/home"
-export SHEAF_APP_DIR="$tmp/Applications"
-unset XDG_DATA_HOME SHEAF_HOME SHEAF_NO_UPDATE_CHECK CARGO_TARGET_DIR
+export ARGOS_APP_DIR="$tmp/Applications"
+unset XDG_DATA_HOME ARGOS_HOME ARGOS_NO_UPDATE_CHECK CARGO_TARGET_DIR
 mkdir -p "$HOME"
 
 failures=0
@@ -42,10 +42,10 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ "$(uname -s)" == Darwin ]]; then
-  inst="$HOME/Library/Application Support/Sheaf/Installation"
-  bindir="$SHEAF_APP_DIR/Sheaf.app/Contents/MacOS"
+  inst="$HOME/Library/Application Support/Argos/Installation"
+  bindir="$ARGOS_APP_DIR/Argos.app/Contents/MacOS"
 else
-  inst="$HOME/.local/share/sheaf/installation"
+  inst="$HOME/.local/share/argos/installation"
   bindir="$inst/bin"
 fi
 log="$inst/logs/update.log"
@@ -80,25 +80,25 @@ edit_launcher_comment() { printf '\n// smoke test edit %s\n' "$1" >>"$repo/crate
 section "Install (this takes a while)"
 installer --repo "$repo" --branch smoke-test --no-launch --yes
 check "installed commit is the test commit" test "$(installed)" == "$(head_of)"
-for b in sheaf sheaf-mcp sheaf-launcher; do
+for b in argos argos-mcp argos-launcher; do
   check "$b is installed" test -x "$bindir/$b"
 done
 check "the installer copied itself" test -x "$inst/install.sh"
 check "settings follow the test branch" grep -q '^branch = smoke-test$' "$inst/settings.conf"
-check "sheaf is linked into ~/.local/bin" test "$(readlink "$HOME/.local/bin/sheaf")" == "$bindir/sheaf"
-check "the installed CLI runs" "$bindir/sheaf" --help
-check "the installed MCP server runs" "$bindir/sheaf-mcp" --version
+check "argos is linked into ~/.local/bin" test "$(readlink "$HOME/.local/bin/argos")" == "$bindir/argos"
+check "the installed CLI runs" "$bindir/argos" --help
+check "the installed MCP server runs" "$bindir/argos-mcp" --version
 app_installed=0
-if [[ -x $bindir/sheaf-app ]]; then
+if [[ -x $bindir/argos-app ]]; then
   app_installed=1
 fi
 if [[ "$(uname -s)" == Darwin ]]; then
   check "the desktop app is in the bundle" test "$app_installed" == 1
-  check "the bundle starts the launcher" grep -q '<string>sheaf-launcher</string>' "$SHEAF_APP_DIR/Sheaf.app/Contents/Info.plist"
-  check "the bundle has its icon" test -f "$SHEAF_APP_DIR/Sheaf.app/Contents/Resources/Sheaf.icns"
-  check "the bundle is signed" codesign --verify "$SHEAF_APP_DIR/Sheaf.app"
+  check "the bundle starts the launcher" grep -q '<string>argos-launcher</string>' "$ARGOS_APP_DIR/Argos.app/Contents/Info.plist"
+  check "the bundle has its icon" test -f "$ARGOS_APP_DIR/Argos.app/Contents/Resources/Argos.icns"
+  check "the bundle is signed" codesign --verify "$ARGOS_APP_DIR/Argos.app"
 elif ((app_installed)); then
-  check "the menu entry starts the launcher" grep -q "sheaf-launcher" "$HOME/.local/share/applications/sheaf.desktop"
+  check "the menu entry starts the launcher" grep -q "argos-launcher" "$HOME/.local/share/applications/argos.desktop"
 else
   echo "  (the desktop app did not build on this Linux computer; its checks are skipped)"
 fi
@@ -116,22 +116,22 @@ printf '%s\n' "\$*" >"$tmp/app-args"
 EOF
 chmod 755 "$tmp/stub-app"
 # Updates put the real app back, so the stand-in goes in again before each start.
-stub_app() { cp -f "$tmp/stub-app" "$bindir/sheaf-app"; }
+stub_app() { cp -f "$tmp/stub-app" "$bindir/argos-app"; }
 stub_app
 edit_launcher_comment 1
 commit_all "smoke: update"
 age_last_check
 before="$(checks_started)"
-"$bindir/sheaf-launcher" one "two words"
+"$bindir/argos-launcher" one "two words"
 check "the launcher passed the arguments to the app" test "$(cat "$tmp/app-args")" == "one two words"
 if wait_installed "$(head_of)"; then pass "the background update installed the new commit"; else fail "the background update installed the new commit"; fi
 check "one update check ran" test "$(checks_started)" == "$((before + 1))"
 if ((app_installed)); then
-  check "the update replaced the stand-in app" sh -c "! cmp -s '$tmp/stub-app' '$bindir/sheaf-app'"
+  check "the update replaced the stand-in app" sh -c "! cmp -s '$tmp/stub-app' '$bindir/argos-app'"
 fi
 stub_app
 before="$(checks_started)"
-"$bindir/sheaf-launcher"
+"$bindir/argos-launcher"
 sleep 3
 check "a recent check is not repeated" test "$(checks_started)" == "$before"
 
@@ -143,7 +143,7 @@ broken="$(head_of)"
 if installer --update --background; then fail "the update reports the failed build"; else pass "the update reports the failed build"; fi
 check "the failing commit is remembered" test "$(cat "$inst/state/failed-commit")" == "$broken"
 check "the installed version is kept" test "$(installed)" == "$good"
-check "the kept launcher still works" "$bindir/sheaf-launcher"
+check "the kept launcher still works" "$bindir/argos-launcher"
 installer --update --background
 check "the failing commit is not built again" sh -c "tail -n 3 '$log' | grep -q 'did not build before'"
 git -C "$repo" checkout -q HEAD~1 -- crates/launcher/src/main.rs
@@ -163,7 +163,7 @@ installer --update --background
 check "a background update steps aside" sh -c "tail -n 1 '$log' | grep -q 'nothing to do'"
 age_last_check
 before="$(checks_started)"
-"$bindir/sheaf-launcher"
+"$bindir/argos-launcher"
 sleep 3
 check "an update that is running is not started twice" test "$(checks_started)" == "$before"
 kill "$holder" 2>/dev/null || true
@@ -176,18 +176,18 @@ installer --auto-update off
 check "the setting is saved" grep -q '^auto_update = off$' "$inst/settings.conf"
 age_last_check
 before="$(checks_started)"
-"$bindir/sheaf-launcher"
+"$bindir/argos-launcher"
 sleep 3
 check "the launcher starts no update" test "$(checks_started)" == "$before"
 
 section "Uninstall"
 installer --uninstall --yes
 check "the install folder is gone" test ! -e "$inst"
-check "the command-line link is gone" test ! -e "$HOME/.local/bin/sheaf"
+check "the command-line link is gone" test ! -e "$HOME/.local/bin/argos"
 if [[ "$(uname -s)" == Darwin ]]; then
-  check "the app bundle is gone" test ! -e "$SHEAF_APP_DIR/Sheaf.app"
+  check "the app bundle is gone" test ! -e "$ARGOS_APP_DIR/Argos.app"
 else
-  check "the menu entry is gone" test ! -e "$HOME/.local/share/applications/sheaf.desktop"
+  check "the menu entry is gone" test ! -e "$HOME/.local/share/applications/argos.desktop"
 fi
 
 echo

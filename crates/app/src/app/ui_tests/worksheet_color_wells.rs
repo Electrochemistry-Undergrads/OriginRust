@@ -1,7 +1,7 @@
 //! Shared preferences do not bypass worksheet drafts, captured ranges or history.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, LabelKind};
+use argos_core::Color;
+use argos_core::cellformat::{CellFormat, FormatTarget, LabelKind};
 
 const RGB: Color = Color::rgb(17, 131, 213);
 
@@ -13,35 +13,35 @@ fn profile(tag: &str) -> (PathBuf, PathBuf) {
 fn seed(file: &Path) {
     std::fs::write(file, serde_json::to_vec(&serde_json::json!({"version":1,"colors":[RGB]})).unwrap()).unwrap();
 }
-fn start_with(data: &Path, file: &Path) -> Harness<'static, SheafApp> {
+fn start_with(data: &Path, file: &Path) -> Harness<'static, ArgosApp> {
     let startup =
         Startup { paths: vec![data.to_path_buf()], custom_colors_path: Some(file.to_path_buf()), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
-fn custom(h: &mut Harness<'static, SheafApp>, fill: bool) {
+fn custom(h: &mut Harness<'static, ArgosApp>, fill: bool) {
     let prefix = if fill { "Fill Color" } else { "Font Color" };
     click(h, &format!("Format toolbar: {prefix}"));
     click(h, &format!("{prefix}: Custom..."));
 }
-fn choose(h: &mut Harness<'static, SheafApp>, prefix: &str) {
+fn choose(h: &mut Harness<'static, ArgosApp>, prefix: &str) {
     click(h, &format!("{prefix}: Custom colors"));
     click(h, &format!("{prefix}: Custom 17,131,213"));
 }
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     click(h, &format!("Worksheet color: {name}"));
     ctrl(h, egui::Key::A);
     h.event(egui::Event::Text(value.to_string()));
     settle(h);
 }
-fn cells(h: &mut Harness<'static, SheafApp>) {
+fn cells(h: &mut Harness<'static, ArgosApp>) {
     menu(h, "Format", "Cell...");
     assert!(h.state().cell_format.is_some());
 }
@@ -222,10 +222,10 @@ fn invalid_add_and_remove_are_preference_only_and_applied_colors_survive_both_pr
     assert_eq!(project(&h), &selected);
     assert_eq!(h.state().doc.revision(), revision);
     assert_eq!(sheet(&h), &expected);
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let path = data.parent().unwrap().join(format!("worksheet-wells.{ext}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let back = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let back = argos_io::open_project(&path).unwrap();
         assert_eq!(back.project.workbooks().next().unwrap().sheets[0], expected);
     }
     menu(&mut h, "Edit", "Undo");

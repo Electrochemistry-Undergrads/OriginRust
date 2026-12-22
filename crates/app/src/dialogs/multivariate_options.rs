@@ -2,8 +2,7 @@
 //! multivariate and ROC tools as they arrive). The window frame is the shared one of `analysis.rs`.
 
 use super::analysis::AnalysisKind;
-use eframe::egui;
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapModel, CapabilitySpec, ChangeKind, ChangePenalty,
     ChangePointSpec, CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec,
     FactorialEffectsSpec, ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec,
@@ -12,6 +11,7 @@ use sheaf_core::analysis::{
     RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
     TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
 };
+use eframe::egui;
 
 /// Comma-separated numbers typed in a box (T386); empty text is no number.
 fn numbers(text: &str, what: &str) -> Result<Vec<f64>, String> {
@@ -244,7 +244,7 @@ impl MultiOptions {
                     spec.inputs = text
                         .lines()
                         .filter(|l| !l.split('#').next().unwrap_or("").trim().is_empty())
-                        .map(sheaf_core::analysis::parse_monte_carlo_input)
+                        .map(argos_core::analysis::parse_monte_carlo_input)
                         .collect::<Result<_, _>>()?;
                 }
                 let limit = |t: &str, what: &str| -> Result<Option<f64>, String> {
@@ -257,18 +257,18 @@ impl MultiOptions {
                 };
                 spec.lsl = limit(&self.mc_lsl, "lower specification limit")?;
                 spec.usl = limit(&self.mc_usl, "upper specification limit")?;
-                spec.optimize = sheaf_core::analysis::parse_monte_carlo_controls(&self.mc_controls)?;
+                spec.optimize = argos_core::analysis::parse_monte_carlo_controls(&self.mc_controls)?;
                 let names: Vec<&str> = spec.inputs.iter().map(|(n, _)| n.as_str()).collect();
                 spec.correlations =
-                    sheaf_core::analysis::parse_monte_carlo_correlations(&self.mc_correlations, &names)?
+                    argos_core::analysis::parse_monte_carlo_correlations(&self.mc_correlations, &names)?
                         .into_iter()
                         .map(|(i, j, r)| (names[i].to_string(), names[j].to_string(), r))
                         .collect();
                 spec.goal = if self.mc_aim {
                     let t = limit(&self.mc_target, "target")?.ok_or("give the target the output aims at")?;
-                    sheaf_core::analysis::McGoal::Target(t)
+                    argos_core::analysis::McGoal::Target(t)
                 } else {
-                    sheaf_core::analysis::McGoal::Capability
+                    argos_core::analysis::McGoal::Capability
                 };
                 Ok(Tool::MonteCarlo(spec))
             }
@@ -418,7 +418,7 @@ impl MultiOptions {
                 ui.checkbox(&mut s.graph, "Graph of the data and the fitted lines (one independent column)");
                 // T494: how the standard errors are estimated.
                 ui.horizontal(|ui| {
-                    use sheaf_core::analysis::QuantRegSe;
+                    use argos_core::analysis::QuantRegSe;
                     ui.label("Standard errors");
                     ui.radio_value(&mut s.se, Some(QuantRegSe::Robust), "Robust");
                     ui.radio_value(&mut s.se, Some(QuantRegSe::Iid), "iid");
@@ -501,7 +501,7 @@ impl MultiOptions {
                 ui.checkbox(&mut s.strata, "A strata column follows the censor column");
                 ui.checkbox(&mut s.residuals, "Martingale, deviance and Schoenfeld residuals");
                 ui.horizontal(|ui| {
-                    use sheaf_core::analysis::PhTransform;
+                    use argos_core::analysis::PhTransform;
                     ui.checkbox(&mut s.ph_test, "Test proportional hazards (Grambsch-Therneau) against");
                     // T503: the time scale of the test.
                     ui.add_enabled_ui(s.ph_test, |ui| {
@@ -769,14 +769,14 @@ impl MultiOptions {
                     ui.checkbox(&mut s.subgroup_column, "Last column: subgroup IDs (consecutive equal IDs)");
                     // T523: the within deviation from the subgroup ranges or pooled (subgroups of 2 or more).
                     if s.subgroup < 2 && !s.subgroup_column {
-                        s.within = sheaf_core::analysis::WithinSigma::Ranges;
+                        s.within = argos_core::analysis::WithinSigma::Ranges;
                     }
                     ui.horizontal(|ui| {
                         ui.label("Within sigma");
-                        ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Ranges, "R bar / d2");
+                        ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Ranges, "R bar / d2");
                         ui.add_enabled_ui(s.subgroup >= 2 || s.subgroup_column, |ui| {
-                            ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Pooled, "Pooled SD");
-                            ui.radio_value(&mut s.within, sheaf_core::analysis::WithinSigma::Sbar, "S bar / c4");
+                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Pooled, "Pooled SD");
+                            ui.radio_value(&mut s.within, argos_core::analysis::WithinSigma::Sbar, "S bar / c4");
                         });
                     });
                 }
@@ -830,7 +830,7 @@ impl MultiOptions {
                 });
                 ui.horizontal(|ui| {
                     ui.label("Draws");
-                    ui.add(egui::DragValue::new(&mut s.samples).range(1..=sheaf_core::analysis::MONTE_CARLO_MAX));
+                    ui.add(egui::DragValue::new(&mut s.samples).range(1..=argos_core::analysis::MONTE_CARLO_MAX));
                     ui.label("Seed");
                     ui.add(egui::DragValue::new(&mut s.seed));
                 });
@@ -1021,7 +1021,7 @@ impl MultiOptions {
                 ui.checkbox(&mut s.constant, "Constant (mean of the differenced series)");
                 // T495: how the coefficients are estimated.
                 ui.horizontal(|ui| {
-                    use sheaf_core::analysis::ArimaMethod;
+                    use argos_core::analysis::ArimaMethod;
                     ui.label("Method");
                     ui.radio_value(&mut s.method, ArimaMethod::Css, "Conditional sum of squares");
                     ui.radio_value(&mut s.method, ArimaMethod::Ml, "Exact maximum likelihood");
@@ -1050,7 +1050,7 @@ impl MultiOptions {
                 ui.checkbox(&mut s.auto, "Choose the model by AIC (the period below for Holt-Winters; 0 for none)");
                 // T528: the initial states.
                 ui.horizontal(|ui| {
-                    use sheaf_core::analysis::SmoothInit;
+                    use argos_core::analysis::SmoothInit;
                     ui.label("Initial states");
                     ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
                     ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated");
@@ -1161,7 +1161,7 @@ impl MultiOptions {
                 ui.horizontal(|ui| {
                     let mut on = s.stl.is_some();
                     if ui.checkbox(&mut on, "STL (loess), seasonal smoother").changed() {
-                        s.stl = on.then(sheaf_core::analysis::StlOptions::default);
+                        s.stl = on.then(argos_core::analysis::StlOptions::default);
                     }
                     if let Some(o) = &mut s.stl {
                         ui.add(egui::DragValue::new(&mut o.seasonal).range(3..=999));
@@ -1303,7 +1303,7 @@ impl MultiOptions {
                 };
                 ui.checkbox(&mut s.graph, "Graph of the data with the bin means");
                 ui.horizontal(|ui| {
-                    use sheaf_core::analysis::BinError;
+                    use argos_core::analysis::BinError;
                     ui.label("Error bars");
                     ui.radio_value(&mut s.error, BinError::None, "None");
                     ui.radio_value(&mut s.error, BinError::Sd, "SD");
@@ -1414,7 +1414,7 @@ fn levels_of(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::analysis::{McControl, McGoal};
+    use argos_core::analysis::{McControl, McGoal};
 
     #[test]
     fn the_monte_carlo_window_reads_controls_and_the_goal() {

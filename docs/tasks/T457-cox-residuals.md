@@ -1,7 +1,7 @@
 # T457: Cox residuals and survival at given covariates
 
 **Status:** done 2026-11-25 (Claude Windows "claude:gmail", statistics 52). T408's "Left": Cox Proportional Hazards...
-and `sheaf analyze cox` write martingale and deviance residuals per case and Schoenfeld residuals per failure
+and `argos analyze cox` write martingale and deviance residuals per case and Schoenfeld residuals per failure
 (`--residuals`), and draw the survival at given covariate values (`--at`) beside the curve at the means. Not measured
 in Origin.
 **Size:** S. **Spec:** statistics 52.

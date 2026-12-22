@@ -1,7 +1,7 @@
 //! Set Multiple Columns Values: one formula on several columns, `j` being each column's position.
 
-use sheaf_core::formula::FormulaError;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::formula::FormulaError;
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 /// A workbook with a source column A = 1, 2, 3 and `empty` empty columns B, C, ...
 fn book(empty: usize) -> (Document, WindowId, Vec<ColumnId>) {
@@ -349,7 +349,7 @@ fn a_formula_that_does_not_read_j_ignores_a_shift_in_position() {
 }
 
 /// `wcol(j+1)` from the last column reads past the sheet: Origin writes nothing and logs an error
-/// (expression-language 7.1); Sheaf refuses the whole call and changes nothing.
+/// (expression-language 7.1); Argos refuses the whole call and changes nothing.
 #[test]
 fn a_column_read_past_the_last_column_is_refused_and_nothing_changes() {
     let (mut d, _, c) = book(2);

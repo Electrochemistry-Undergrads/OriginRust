@@ -5,7 +5,7 @@
 //! - Documented: a column is cut into subgroups by a size; the mean or median of each subgroup is a
 //!   Line+Symbol plot over the subgroup sequence; the individual values can be shown at their
 //!   subgroup; a horizontal dashed line at the mean or median of the whole data is the reference.
-//! - Sheaf's choices: subgroups of `size` consecutive rows (missing values left out, the last
+//! - Argos's choices: subgroups of `size` consecutive rows (missing values left out, the last
 //!   subgroup may be shorter, an empty one gets no point), subgroup numbers 1, 2, ... on X, the
 //!   reference statistic the same as the connected one, black squares and line for the statistic,
 //!   small grey circles for the values, a blue dashed reference line labelled "Mean = 4.5" right of

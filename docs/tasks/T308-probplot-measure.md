@@ -5,8 +5,8 @@ through its window, has five score methods (Blom default, Benard, Hazen, Van der
 It estimates by maximum likelihood with the normal SDs over n - 1, and draws its reference line between half
 the first percent and 100 minus that. Its confidence band at 27 fixed percents follows a measured formula per
 family: normal and lognormal `k sigma sqrt(1/n + z^2/(2n - 3))`, exponential `exp(-+k/sqrt(n))`, Weibull from
-the observed information, gamma from the Fisher information. Sheaf now computes all of these
-(`sheaf_calc::distfit::{prob_plot_params, confidence_band, quantile}`, `Scores::KaplanMeier`) and matches
+the observed information, gamma from the Fisher information. Argos now computes all of these
+(`argos_calc::distfit::{prob_plot_params, confidence_band, quantile}`, `Scores::KaplanMeier`) and matches
 Origin to 1e-12 (Weibull 1.4e-8, gamma 1e-8).
 **Size:** M. **Follows:** T151. **Spec:** statistics 16.2a.
 

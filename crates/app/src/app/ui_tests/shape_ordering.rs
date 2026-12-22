@@ -1,19 +1,19 @@
 //! Shape ordering is scoped to one layer and selection indices remain safe across history.
 use super::*;
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::shape::{Shape, ShapeKind};
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(&format!("shape-order-{tag}"))]);
     let id = graph(&h).id;
     let mut rect = Shape::new(ShapeKind::Rectangle, (0.2, 0.2), (0.7, 0.7));
-    rect.fill = Some(sheaf_core::Color::rgba(220, 20, 20, 255));
+    rect.fill = Some(argos_core::Color::rgba(220, 20, 20, 255));
     let mut ellipse = Shape::new(ShapeKind::Ellipse, (0.35, 0.35), (0.85, 0.85));
-    ellipse.fill = Some(sheaf_core::Color::rgba(20, 20, 220, 255));
+    ellipse.fill = Some(argos_core::Color::rgba(20, 20, 220, 255));
     h.state_mut().doc.apply("Shapes", |p| p.graph_mut(id).unwrap().layers[0].shapes = vec![rect, ellipse]);
     settle(&mut h);
     h
 }
-fn context(h: &mut Harness<'static, SheafApp>, point: (f64, f64), action: &str) {
+fn context(h: &mut Harness<'static, ArgosApp>, point: (f64, f64), action: &str) {
     let at = frame_point(h, point.0, point.1);
     right_click_at(h, at);
     assert!(entry_enabled(h, action));
@@ -146,7 +146,7 @@ fn undo_ai_changes_also_clears_shape_selection_when_the_stack_changes() {
 fn object_edit_toolbar_orders_the_selected_shape_with_one_undo_step() {
     const FRONT: &str = "Object Edit toolbar: Bring to Front";
     const BACK: &str = "Object Edit toolbar: Send to Back";
-    let enabled = |h: &Harness<'static, SheafApp>, label: &str| !h.get_by_label(label).accesskit_node().is_disabled();
+    let enabled = |h: &Harness<'static, ArgosApp>, label: &str| !h.get_by_label(label).accesskit_node().is_disabled();
     let mut h = setup("toolbar");
     let original = shapes(&h);
     let id = graph(&h).id;

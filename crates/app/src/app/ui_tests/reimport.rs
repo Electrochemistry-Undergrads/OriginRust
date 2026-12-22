@@ -28,13 +28,13 @@ fn reimport_directly_reads_the_changed_file_into_the_same_columns() {
 #[test]
 fn reimport_directly_reuses_ascii_options_after_project_reload() {
     let path = csv_file("reimport-options", "source", "Metadata\nx;y\n1;2\n2;7\n3;15\n");
-    let saved = path.with_file_name("saved-import.sheaf");
+    let saved = path.with_file_name("saved-import.argos");
     let mut h = start(vec![]);
     h.state_mut().start_import(Some(vec![path.clone()]), ImportPick::Single);
     settle(&mut h);
     h.state_mut().import.as_mut().unwrap().edit_options(|kind, opts, _| {
-        *kind = sheaf_io::ImportKind::Ascii;
-        opts.delimiter = sheaf_io::ascii::Delimiter::Semicolon;
+        *kind = argos_io::ImportKind::Ascii;
+        opts.delimiter = argos_io::ascii::Delimiter::Semicolon;
         opts.header_lines = Some(2);
         opts.long_name_line = Some(2);
         opts.rows.first = 2;
@@ -45,7 +45,7 @@ fn reimport_directly_reuses_ascii_options_after_project_reload() {
     let b = project(&h).workbooks().next().unwrap();
     let (book, y) = (b.id, b.sheet().columns[1].id);
     assert_eq!(b.sheet().columns[1].numeric().unwrap(), [7.0]);
-    sheaf_io::project_file::save(project(&h), &saved).unwrap();
+    argos_io::project_file::save(project(&h), &saved).unwrap();
 
     std::fs::write(&path, "New metadata\nx;y\n1;20\n2;70\n3;150\n").unwrap();
     let mut h = start(vec![saved]);
@@ -69,8 +69,8 @@ fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_ne
     h.state_mut().start_import(Some(vec![path.clone()]), ImportPick::Single);
     settle(&mut h);
     h.state_mut().import.as_mut().unwrap().edit_options(|kind, opts, _| {
-        *kind = sheaf_io::ImportKind::Ascii;
-        opts.delimiter = sheaf_io::ascii::Delimiter::Semicolon;
+        *kind = argos_io::ImportKind::Ascii;
+        opts.delimiter = argos_io::ascii::Delimiter::Semicolon;
         opts.header_lines = Some(2);
         opts.long_name_line = Some(2);
         opts.rows.first = 2;
@@ -88,7 +88,7 @@ fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_ne
     settle(&mut h);
     let d = h.state().import.as_ref().expect("the import window");
     assert_eq!(d.reimport_into, Some(book));
-    assert_eq!(d.delimiter(), sheaf_io::ascii::Delimiter::Semicolon, "the saved settings, not <last used>");
+    assert_eq!(d.delimiter(), argos_io::ascii::Delimiter::Semicolon, "the saved settings, not <last used>");
     // All rows this time.
     h.state_mut().import.as_mut().unwrap().edit_options(|_, opts, _| {
         opts.rows.first = 1;
@@ -114,7 +114,7 @@ fn reimport_with_changed_options_starts_from_the_saved_settings_and_keeps_the_ne
 }
 
 #[test]
-fn a_book_made_in_sheaf_has_no_reimport() {
+fn a_book_made_in_argos_has_no_reimport() {
     let mut h = start(vec![]);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::NewWorkbook, &ctx);
@@ -126,7 +126,7 @@ fn a_book_made_in_sheaf_has_no_reimport() {
 #[test]
 fn books_of_the_other_importers_reimport_too() {
     // A JCAMP-DX spectrum (one of the importers after T646): Re-Import Directly reads the changed file again.
-    let dir = std::env::temp_dir().join(format!("sheaf-reimport-jdx-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-reimport-jdx-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("spec.jdx");
     let write = |y: [f64; 2]| {
@@ -145,7 +145,7 @@ fn books_of_the_other_importers_reimport_too() {
     assert_eq!(wb.source.as_ref().unwrap().importer, "jcamp");
     let label = format!("{} - {}", wb.name, wb.long_name);
     show_window(&mut h, &label);
-    let ys = |h: &Harness<'static, SheafApp>| {
+    let ys = |h: &Harness<'static, ArgosApp>| {
         project(h).workbook(book).unwrap().sheet().columns[1].numeric().unwrap().to_vec()
     };
     assert_eq!(ys(&h), [0.5, 0.25]);
@@ -160,7 +160,7 @@ fn books_of_the_other_importers_reimport_too() {
 
 #[test]
 fn vamas_xps_books_reimport_all_spectra_and_undo() {
-    let dir = std::env::temp_dir().join(format!("sheaf-reimport-vamas-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-reimport-vamas-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("xps.vms");
     let original = include_str!("../../../../io/tests/fixtures/vamas/xps.vms");
@@ -175,7 +175,7 @@ fn vamas_xps_books_reimport_all_spectra_and_undo() {
     show_window(&mut h, &label);
     let menu = h.state().menu_context();
     assert!(crate::menus::resolve(&crate::menus::Cmd::Reimport(false), &menu).is_ok());
-    let ys = |h: &Harness<'static, SheafApp>| {
+    let ys = |h: &Harness<'static, ArgosApp>| {
         project(h).workbook(book).unwrap().sheets[0].columns[1].numeric().unwrap().to_vec()
     };
     assert_eq!(ys(&h), [10.0, 20.0, 30.0]);

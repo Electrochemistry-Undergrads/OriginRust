@@ -2,7 +2,7 @@
 //! `ocmath_create_baseline_end_weighted_linear` (End Points 12 % or 25 %, adjacent averaging, smoothing
 //! 0.06) put its baseline through the data, probed with `tools/origin-ref/epw/p1..p6.txt`.
 
-use sheaf_calc::end_points_weighted_anchors;
+use argos_calc::end_points_weighted_anchors;
 
 fn data(n: usize, step: f64, f: impl Fn(f64) -> f64) -> Vec<f64> {
     (0..n).map(|i| f(i as f64 * step)).collect()
@@ -55,7 +55,7 @@ fn outliers_and_steps_remove_origins_rows() {
 
 #[test]
 fn a_ripple_keeps_pairs_at_origins_places() {
-    // p6 WA1: 0.001 sin(37 x) on the quadratic. Origin keeps 7-8, 24-25, 367-368 and 384-385; Sheaf's
+    // p6 WA1: 0.001 sin(37 x) on the quadratic. Origin keeps 7-8, 24-25, 367-368 and 384-385; Argos's
     // start tolerance 0.0011 x range also passes 29-30 and 41-42 (pairs Origin keeps with a larger
     // ripple, p1 W12), so Origin's own tolerance there is a little smaller; nothing else passes.
     let y = data(401, 0.05, |x| quad(x) + 0.001 * (37.0 * x).sin());

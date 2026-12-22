@@ -1,6 +1,6 @@
 # T393: Monte Carlo simulation
 
-**Status:** done 2026-11-23 (Claude Windows "claude:2"). Sheaf's own (Origin 2027's app was not run).
+**Status:** done 2026-11-23 (Claude Windows "claude:2"). Argos's own (Origin 2027's app was not run).
 HANDOFF C / origin-2026-2027-gaps "Monte Carlo simulation workflow". Inputs with distributions (normal, uniform,
 lognormal, triangular, constant) drawn with a seed, an output formula, the draws in a new sheet, summary and
 percentiles, specification limits (share outside, Cp, Cpk) and Spearman sensitivity per input.

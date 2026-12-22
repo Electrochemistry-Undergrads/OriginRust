@@ -26,7 +26,7 @@ test-helper normalization preserves exact path/Unicode assertions and changes no
 Verified synthetic exports cover seven dash styles and five widths, with resolution
 and vector controls (graphing 2.1). The stroke conversion now uses visible 0.5/1 pt
 samples and interpolates to the unchanged normal-width pattern at 1.5 pt. Scaling
-below 0.5 pt and interpolation are explicit Sheaf decisions; Origin's rounded caps
+below 0.5 pt and interpolation are explicit Argos decisions; Origin's rounded caps
 and backend width quantization remain separate. Four regressions cover rendered
 runs, data/legend consistency, normal-width/continuity controls and SVG/EPS/EMF units.
 
@@ -52,10 +52,10 @@ cap change. Full workspace validation precedes the local-main merge.
 
 ## Original starting state (before the merged changes)
 
-- Default plot colours: Sheaf's own 9-colour cycle in `crates/core/src/template.rs`. graphing.md 1.5 has
+- Default plot colours: Argos's own 9-colour cycle in `crates/core/src/template.rs`. graphing.md 1.5 has
   a 23-entry list from the owner's theme; opj-format.md says a group colours "black, red, green, ...".
 - Built-in templates (`Template::new_graph` in template.rs) set tick label font 12 pt, axis line 1.0 pt.
-- Dash patterns are Sheaf's own (`crates/plot/src/plots.rs` or `scene.rs`, search `DashDotDot`):
+- Dash patterns are Argos's own (`crates/plot/src/plots.rs` or `scene.rs`, search `DashDotDot`):
   DashDotDot is 6:3:1:3:1:3 x width; the spec's one measured pattern is 18:12:5:12:5:12.
 
 ## Origin facts
@@ -63,7 +63,7 @@ cap change. Full workspace validation precedes the local-main merge.
 - Measured (audit C, `re-workspace/scratch/audit-2/gr*.lines.txt`): tick label font 18 pt
   (`layer.x.label.pt`), axis line 1.5 pt, no top axis by default, 1 minor tick between majors (8 on log).
 - Not measured yet: the colour order of a fresh overlay of several Y columns, title font size, symbol
-  size, tick length, default tick direction (Sheaf: Out, spec [REC]), legend default text. Measure each
+  size, tick length, default tick direction (Argos: Out, spec [REC]), legend default text. Measure each
   on a fresh `plotxy` of 4 Y columns (LabTalk `get`/`layer.` properties, `%(1,@C)` style colour queries,
   `expGraph` with an explicit folder to look at the picture).
 - The CV template's style (no grid, ticks in, closed box, symmetric current axis) is the owner's figure
@@ -72,7 +72,7 @@ cap change. Full workspace validation precedes the local-main merge.
 ## Steps
 
 1. Measure the unmeasured items; record each in graphing.md with the LabTalk used.
-2. Change template defaults; colour list as Origin's (Sheaf's own colour values are fine if Origin's
+2. Change template defaults; colour list as Origin's (Argos's own colour values are fine if Origin's
    list is a named palette, but the order and count must match).
 3. Dash patterns from the measured ratio (measure the others: dash, dot, dash dot).
 4. Regenerate golden images only after looking at each (LESSONS), name them in the commit.

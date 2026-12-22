@@ -1,7 +1,7 @@
 //! Lazy worksheet face registration. UI fonts and graph fonts are left intact.
 
+use argos_core::cellformat::ResolvedStyle;
 use eframe::egui::{self, FontData, FontFamily};
-use sheaf_core::cellformat::ResolvedStyle;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ pub fn cell_font(ctx: &egui::Context, style: &ResolvedStyle<'_>) -> CellFont {
             .clone()
     });
     let ready = ctx.fonts(|f| f.definitions().families.contains_key(&family));
-    let face = sheaf_plot::worksheet_font(name, style.bold, style.italic);
+    let face = argos_plot::worksheet_font(name, style.bold, style.italic);
     if !ready && let Some(face) = &face {
         let pass = ctx.cumulative_pass_nr();
         let current = ctx.fonts(|f| f.definitions().clone());

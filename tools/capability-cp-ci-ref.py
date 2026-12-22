@@ -1,11 +1,11 @@
 """Prints crates/calc/tests/fixtures/capability_cp_ci_reference.rs: confidence intervals of Cp, Cpk and Cpm for
-`sheaf_calc::capability::capability_with` (T522), from numpy and scipy.
+`argos_calc::capability::capability_with` (T522), from numpy and scipy.
 
 The within sigma is R bar / d2 (subgroups of m, complete ones only) or the mean moving range of two over d2(2). Its
 degrees of freedom nu make the estimate's relative variance that of a sample standard deviation:
 Var(sigma_hat) / sigma^2 = 1 / (2 nu). Checked here three ways:
-- d2 and d3 by numerical integration of the range distribution (scipy.integrate.quad), against Sheaf's six-decimal
-  table (to 5e-7; the cases then use the table values, as Sheaf does);
+- d2 and d3 by numerical integration of the range distribution (scipy.integrate.quad), against Argos's six-decimal
+  table (to 5e-7; the cases then use the table values, as Argos does);
 - the correlation of neighbouring moving ranges, E|X||Y| for normals of correlation -1/2, by scipy.integrate.dblquad,
   against the closed form;
 - nu for subgroups and for moving ranges by simulating 200 000 normal samples (within 3 %).

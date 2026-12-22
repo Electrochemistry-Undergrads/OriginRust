@@ -1,8 +1,8 @@
 //! Wind roses (T113, graphing spec "Wind rose").
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 #[test]
 fn raw_data_piles_the_counts_of_the_bands_in_each_sector() {

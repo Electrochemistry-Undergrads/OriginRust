@@ -3,7 +3,7 @@
 //!
 //! Origin names six layouts in the Plot Details Layout tab (Squarified, Squarified+, Split, Pivot by Size,
 //! Pivot by Middle, Pivot by Split Size) and describes them in a line each; it gives no algorithm. The
-//! algorithms below are the published ones and Sheaf's reading of the line Origin gives. Nothing here is measured
+//! algorithms below are the published ones and Argos's reading of the line Origin gives. Nothing here is measured
 //! against Origin:
 //!
 //! - **Squarified** (Bruls, Huizing and van Wijk, 2000): the items are sorted by size, largest first; rows are
@@ -11,7 +11,7 @@
 //!   the row does not get worse. The largest item is at the top left. The order of the input is ignored.
 //! - **Squarified+**: as Squarified, but for every row both directions are tried (the row along the shorter side
 //!   and along the longer side of the rest) and the one whose row has the better (smaller) worst aspect ratio is
-//!   kept; a tie keeps the shorter side. (Sheaf's reading of "per row, keep the direction with the better aspect
+//!   kept; a tie keeps the shorter side. (Argos's reading of "per row, keep the direction with the better aspect
 //!   ratio".) The order of the input is ignored.
 //! - **Split**: the ordered list is cut into two parts, in order, whose total weights are as equal as the cut
 //!   allows (the first cut position of the smallest difference); the rectangle is cut across its longer side

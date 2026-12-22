@@ -1,18 +1,18 @@
-//! `sheaf import` with folders, patterns and the layouts of a multi-file import.
+//! `argos import` with folders, patterns and the layouts of a multi-file import.
 
-use sheaf_core::project::Window;
+use argos_core::project::Window;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-batch-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-batch-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -33,8 +33,8 @@ fn icp(dir: &Path, name: &str, base: f64) {
     std::fs::write(dir.join(name), text).unwrap();
 }
 
-fn load(path: &Path) -> sheaf_core::Project {
-    sheaf_io::project_file::load(path).unwrap()
+fn load(path: &Path) -> argos_core::Project {
+    argos_io::project_file::load(path).unwrap()
 }
 
 #[test]
@@ -44,10 +44,10 @@ fn a_pattern_into_one_book_with_a_sheet_per_file() {
         icp(&dir, n, 1.0 + i as f64);
     }
     std::fs::write(dir.join("readme.txt"), "not matched").unwrap();
-    let out = dir.join("series.sheaf");
+    let out = dir.join("series.argos");
     let pattern = dir.join("icp_*.txt");
     let (ok, stdout, stderr) =
-        sheaf(&["import", pattern.to_str().unwrap(), "--into", out.to_str().unwrap(), "--mode", "sheets"]);
+        argos(&["import", pattern.to_str().unwrap(), "--into", out.to_str().unwrap(), "--mode", "sheets"]);
     assert!(ok, "{stderr}");
     assert!(stdout.contains("matches 3 files"), "{stdout}");
     // The thousands separator in 1,234.5 was found. The markers are not reported: they stay as text cells.
@@ -70,8 +70,8 @@ fn a_folder_into_columns_keeps_the_file_names() {
     let dir = scratch("columns");
     icp(&dir, "a.txt", 1.0);
     icp(&dir, "b.txt", 2.0);
-    let out = dir.join("both.sheaf");
-    let (ok, _, stderr) = sheaf(&[
+    let out = dir.join("both.argos");
+    let (ok, _, stderr) = argos(&[
         "import",
         dir.to_str().unwrap(),
         "-o",
@@ -98,30 +98,30 @@ fn rows_books_and_mistakes() {
     let dir = scratch("rows");
     icp(&dir, "a.txt", 1.0);
     icp(&dir, "b.txt", 2.0);
-    let rows = dir.join("rows.sheaf");
+    let rows = dir.join("rows.argos");
     let pattern = dir.join("*.txt");
-    let (ok, _, e) = sheaf(&["import", pattern.to_str().unwrap(), "-o", rows.to_str().unwrap(), "--mode", "rows"]);
+    let (ok, _, e) = argos(&["import", pattern.to_str().unwrap(), "-o", rows.to_str().unwrap(), "--mode", "rows"]);
     assert!(ok, "{e}");
     let p = load(&rows);
     assert_eq!(p.workbooks().next().unwrap().sheets[0].row_count(), 8);
 
-    let books = dir.join("books.sheaf");
-    let (ok, _, e) = sheaf(&["import", pattern.to_str().unwrap(), "-o", books.to_str().unwrap()]);
+    let books = dir.join("books.argos");
+    let (ok, _, e) = argos(&["import", pattern.to_str().unwrap(), "-o", books.to_str().unwrap()]);
     assert!(ok, "{e}");
     assert_eq!(load(&books).workbooks().count(), 2);
 
     // A pattern that matches nothing is an error, and nothing is written.
-    let none = dir.join("none.sheaf");
+    let none = dir.join("none.argos");
     let missing = dir.join("zzz_*.txt");
-    let (ok, _, e) = sheaf(&["import", missing.to_str().unwrap(), "-o", none.to_str().unwrap()]);
+    let (ok, _, e) = argos(&["import", missing.to_str().unwrap(), "-o", none.to_str().unwrap()]);
     assert!(!ok);
     assert!(e.contains("no file matches"), "{e}");
     assert!(!none.exists());
 
     // One bad file among good ones: the others are saved and the exit code says something failed.
     std::fs::write(dir.join("c.txt"), "").unwrap();
-    let part = dir.join("part.sheaf");
-    let (ok, _, e) = sheaf(&["import", pattern.to_str().unwrap(), "-o", part.to_str().unwrap(), "--mode", "sheets"]);
+    let part = dir.join("part.argos");
+    let (ok, _, e) = argos(&["import", pattern.to_str().unwrap(), "-o", part.to_str().unwrap(), "--mode", "sheets"]);
     assert!(!ok);
     assert!(e.contains("c.txt") && e.contains("could not be imported"), "{e}");
     let p = load(&part);

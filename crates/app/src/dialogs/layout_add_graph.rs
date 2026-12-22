@@ -1,9 +1,10 @@
 //! Layout > Add Graph... and Add Worksheet... (T237): choose a graph, or a worksheet, of the
 //! project; OK puts its picture on the page in the next free cell, as one undo step.
 
+use crate::buttons::PushButton as _;
+use argos_core::layout_page::LayoutContent;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::layout_page::LayoutContent;
-use sheaf_core::{Document, WindowId};
 
 pub enum Outcome {
     Open,
@@ -21,7 +22,7 @@ pub struct LayoutAddGraph {
 
 /// Adds the picture of `content` (a graph or a sheet) to `layout` as one undo step.
 pub fn add_item(doc: &mut Document, layout: WindowId, content: LayoutContent) -> Result<(), String> {
-    let aspect = sheaf_plot::layout_item_aspect(doc.project(), &content).ok_or("the window is gone")?;
+    let aspect = argos_plot::layout_item_aspect(doc.project(), &content).ok_or("the window is gone")?;
     let label = match content {
         LayoutContent::Sheet { .. } => "Add worksheet to layout",
         _ => "Add graph to layout",
@@ -75,8 +76,8 @@ impl LayoutAddGraph {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

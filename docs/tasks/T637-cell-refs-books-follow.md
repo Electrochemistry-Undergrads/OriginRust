@@ -1,7 +1,7 @@
 # T637: References to other books follow that book's edits
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13u "Other workbooks"). Left item of T632;
-spreadsheet behaviour, Sheaf's own (Origin 2016 has no cell formulas).
+spreadsheet behaviour, Argos's own (Origin 2016 has no cell formulas).
 **Size:** S.
 
 ## What it does

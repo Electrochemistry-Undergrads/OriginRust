@@ -1,4 +1,4 @@
-# Window files: Save Window As, `.sheafbook` and `.sheafgraph` (T54)
+# Window files: Save Window As, `.argosbook` and `.argosgraph` (T54)
 
 The mechanism is in `crates/io/src/window_file.rs` (files), `crates/core/src/extract.rs`
 (`Project::extract_window`) and `Project::append_windows` in `crates/core/src/project.rs`; the lists of
@@ -8,7 +8,7 @@ clicks are built by the app part (`crates/app`).
 ## 1. Purpose
 
 File > Save Window As... writes the active window to a file of its own: a workbook as
-`<name>.sheafbook`, a graph as `<name>.sheafgraph` together with the workbooks its plots read, so the
+`<name>.argosbook`, a graph as `<name>.argosgraph` together with the workbooks its plots read, so the
 graph opens with its data. Opening such a file (File > Open, drag and drop, command line, Recent Books,
 Recent Graphs) adds its windows to the open project, as File > Append does, and renames them on name
 clashes. It never replaces the project.
@@ -18,8 +18,8 @@ clashes. It never replaces the project.
 **Not measured** (no Origin on the machine that wrote this). From Origin's public documentation,
 paraphrased: Save Window As saves the active window as a window file (`.ogw` or `.ogwu` for a workbook,
 `.ogg` or `.oggu` for a graph); opening one adds the window to the open project; Recent Books and Recent
-Graphs list those files. Origin's window files are Origin's own binary format. Sheaf neither reads nor
-writes them (clean-room rule; `.opj` is the only Origin format Sheaf writes). Save Template As (style
+Graphs list those files. Origin's window files are Origin's own binary format. Argos neither reads nor
+writes them (clean-room rule; `.opj` is the only Origin format Argos writes). Save Template As (style
 without data) is a separate feature (T18) and stays greyed.
 
 To measure later on Windows with `tools/origin-ref` (files and screenshots to `re-workspace/scratch/t54/`):
@@ -68,41 +68,41 @@ wrote the files from a script (15.9 and 8.7 kB) and `doc -a file` opened them:
 
 Questions 2, 3, 5 and 7 stay open (the dialog, folders, recent lists).
 
-Sheaf has no loose datasets, so its graph file holds the source workbooks whole (table below); the names and the
+Argos has no loose datasets, so its graph file holds the source workbooks whole (table below); the names and the
 second copy follow Origin.
 
-## 3. Sheaf's choices (labelled as such; renames and opening twice as measured in T732)
+## 3. Argos's choices (labelled as such; renames and opening twice as measured in T732)
 
 | Choice | Value |
 |---|---|
-| Format | the `.sheaf` ZIP archive (`project-file-format.md`) of a small project, with the manifest key `"window": "workbook"` or `"graph"` |
-| Extensions | `.sheafbook` (workbook), `.sheafgraph` (graph and its source books); matched in any letter case |
+| Format | the `.argos` ZIP archive (`project-file-format.md`) of a small project, with the manifest key `"window": "workbook"` or `"graph"` |
+| Extensions | `.argosbook` (workbook), `.argosgraph` (graph and its source books); matched in any letter case |
 | What a workbook file holds | the workbook, all its sheets, columns, labels, cell formats, notes and conditional formats |
 | What a graph file holds | the graph and each workbook that holds a column the graph reads (plot X, Y, errors, labels, size and colour columns, offsets, tick-label columns; whatever `Graph::remap_columns` visits), each once, whole (not only the plotted columns) |
 | Other workbooks | a workbook the graph does not read is not saved |
 | Ids | window and column ids are kept as in the project; opening shifts them past the open project's ids |
 | Folders | flattened: the file has no folders and no window places; windows that were in folders are saved without them |
 | Project settings | page setup, mask colour, hide masked and masking switch are not saved (the columns keep their own mask state) |
-| Formulas that read a book outside the file | `[Book2]Sheet1!col(A)` where `Book2` is not one of the saved workbooks (by short or long name): the formula, its Recalculate mode, row range and state are removed from the column; its values stay; a note is made per column (Origin 2016 keeps the formula text, T733; Sheaf drops it because it would fail at the next recalculation) |
+| Formulas that read a book outside the file | `[Book2]Sheet1!col(A)` where `Book2` is not one of the saved workbooks (by short or long name): the formula, its Recalculate mode, row range and state are removed from the column; its values stay; a note is made per column (Origin 2016 keeps the formula text, T733; Argos drops it because it would fail at the next recalculation) |
 | Formulas that read a book inside the file | kept (a graph file holds all the source books, so formulas between them stay) |
 | Analysis results that recalculate | no link is kept (as File > Append keeps none): the lock marks on the result columns are cleared, the values stay, one note says how many links touched the saved columns. Links that lie wholly inside the saved window could be kept; they are not, because a link's tool options hold column ids of several kinds |
 | Opening | the windows are added with `Project::append_windows`: ids moved past the open project's, names that are taken replaced by free `Book<n>` / `Graph<n>` names (smallest free number), column ids fresh, graphs keep plotting their own columns |
 | Where opened windows go | the root folder of the open project, no new folder (File > Append makes a folder named after the file; one window does not need one) |
 | Formulas after a rename | a renamed book is followed: `[Book1]` in the formulas of the opened workbooks becomes `[Book3]` when `Book1` was renamed to `Book3` (the same fix applies to File > Append, which dropped these references before) |
 | Opening twice | two copies, the second renamed (as Origin, T732; long names kept) |
-| Never a project | `project_file::load` and `open_project` refuse a window file (`IoError::IsAWindowFile`); `window_file::load_window` refuses a project (`IoError::NotAWindowFile`); `is_project_file` is false for a window file, also one renamed to `.sheaf` |
+| Never a project | `project_file::load` and `open_project` refuse a window file (`IoError::IsAWindowFile`); `window_file::load_window` refuses a project (`IoError::NotAWindowFile`); `is_project_file` is false for a window file, also one renamed to `.argos` |
 | Writing | to a temporary file next to the target, renamed over it (as a project); a failed save leaves the old file |
 | Unknown marker, version 99, damaged archive, missing data member | an error that names the file and the member; nothing is added to the project |
 | Undo | opening is one undo step (app part) |
 
-## 4. API (`sheaf-io`, `sheaf-core`)
+## 4. API (`argos-io`, `argos-core`)
 
-- `sheaf_io::window_file::{BOOK_EXTENSION, GRAPH_EXTENSION}`, `WindowFileKind { Book, Graph }` with
+- `argos_io::window_file::{BOOK_EXTENSION, GRAPH_EXTENSION}`, `WindowFileKind { Book, Graph }` with
   `extension()`, `marker()`, `from_marker()`, `from_extension(path)`, `of_window(&Window)`.
-- `is_window_file(path)`: the extension names a window file, or a `.sheaf` file carries the manifest key
+- `is_window_file(path)`: the extension names a window file, or a `.argos` file carries the manifest key
   (reads only the manifest). `window_file_kind(path)`: the kind in the manifest, whatever the name.
   `default_extension(path, kind)`: the name is kept when it already ends in the extension of `kind`; any other
-  name gets that extension added after it (`keep.sheaf` becomes `keep.sheaf.sheafgraph`). The app's Save Window As uses it.
+  name gets that extension added after it (`keep.argos` becomes `keep.argos.argosgraph`). The app's Save Window As uses it.
 - `save_window(&Project, WindowId, &Path) -> Result<SavedWindow { kind, windows, notes }, IoError>`.
 - `load_window(&Path) -> Result<WindowFile { kind, project, primary }, IoError>`: `project` is appended with
   `Project::append_windows`; `primary` is the position of the saved window in `project.windows` (the first
@@ -110,7 +110,7 @@ second copy follow Origin.
 - `Project::extract_window(id) -> Result<WindowExtract { project, primary, notes }, ProjectError>`.
 - `Project::append_windows(other) -> (new ids, dropped links)`; `Project::append` is unchanged except that
   appended formulas follow renamed books.
-- `sheaf_io::recent`: `RecentList.books` and `.graphs`, `push_window(kind, path)`, `clear_books`,
+- `argos_io::recent`: `RecentList.books` and `.graphs`, `push_window(kind, path)`, `clear_books`,
   `clear_graphs`, `record_window(file, kind, path)`; `remove` and `forget` act on all four lists.
 
 ## 5. App part (`crates/app`)
@@ -119,14 +119,14 @@ second copy follow Origin.
   workbook and of a graph (`Save &Window As...`); acts on the active window. Save Template As and Save
   Workbook As Analysis Template stay greyed. The chooser is filtered to the window's own extension (title
   "Save workbook as" or "Save graph as"); the starting name is the window's short name with the
-  extension (Sheaf's choice: the short name is always a valid file name; the long name is not), in the
-  project's folder (`SheafApp::folder`). `save_window_to` writes the file: a name whose extension is not the
-  kind's (any case) gets the kind's extension appended (`x.sheaf` becomes `x.sheaf.sheafgraph`), so a
+  extension (Argos's choice: the short name is always a valid file name; the long name is not), in the
+  project's folder (`ArgosApp::folder`). `save_window_to` writes the file: a name whose extension is not the
+  kind's (any case) gets the kind's extension appended (`x.argos` becomes `x.argos.argosgraph`), so a
   project file or a file of the other kind is never written over by a mistyped name. Afterwards the status
   line says how many windows were written, the file goes to the top of Recent Books or Recent Graphs, and
   the dropped formulas and links are listed in the Messages log and in a window "Notes about the saved
   window". Saving changes neither the project, its name nor its saved state.
-- **Opening** (`SheafApp::append_window_file`): File > Open (the chooser's first filter lists projects and
+- **Opening** (`ArgosApp::append_window_file`): File > Open (the chooser's first filter lists projects and
   window files), a drop, the command line, Recent Books, Recent Graphs and File > Append all route a file
   for which `is_window_file` is true there, before the project check. The windows are added with
   `Project::append_windows` in one undo step "Open window file" (undo removes all of them, redo brings them
@@ -160,6 +160,6 @@ one-pass rename.
 source books opened into a project with clashing names, same plotted data; formula outside dropped; garbage,
 cut and absent files; unknown marker, no window of the kind, missing project member, newer version,
 foreign format, missing column data; window file never taken for a project and the reverse (also renamed
-to `.sheaf`); extension case; default extension; atomic replace and failed save; opening twice.
+to `.argos`); extension case; default extension; atomic replace and failed save; opening twice.
 `crates/io/src/recent/tests.rs`: books and graphs lists (order, repeat, cap, round trip, an older file
 without them, remove and clear, damaged entries).

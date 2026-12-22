@@ -1,20 +1,20 @@
 //! Colour changes are text drafts; the existing renderer owns their appearance.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn color(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn color(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, "Text color");
     click(h, name);
 }
 
-fn object_texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color)> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn object_texts(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<(String, Color)> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(|item| {
-            if let sheaf_plot::scene::Item::Text(text) = item { Some((text.text.clone(), text.color)) } else { None }
+            if let argos_plot::scene::Item::Text(text) = item { Some((text.text.clone(), text.color)) } else { None }
         })
         .collect()
 }
@@ -135,15 +135,15 @@ fn text_editor_color_titles_and_legend_keep_references_base_fonts_and_project_ro
         ["up", "down"]
     );
     let directory = save_dir("editor-color-roundtrip");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("colored.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         let layer = &reopened.project.graphs().next().unwrap().layers[0];
         assert_eq!(layer.x_axis.title, expected.x_axis.title);
         assert_eq!(layer.y_axis.title, expected.y_axis.title);
         assert_eq!(layer.legend, expected.legend);
-        if extension == "sheaf" {
+        if extension == "argos" {
             println!("Editor color screenshot fixture: {}", path.display());
         }
     }

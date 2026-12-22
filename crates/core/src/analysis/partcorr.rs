@@ -1,6 +1,6 @@
 //! Partial correlation coefficient (Origin's Statistics > Descriptive Statistics > Partial Correlation
 //! Coefficient, `pcorrcoef`): reads the variables and the controlling variables from the sheet and lays the
-//! report out; the numbers are in `sheaf_calc::partial_correlation`. See `docs/spec/statistics.md`, section 24.
+//! report out; the numbers are in `argos_calc::partial_correlation`. See `docs/spec/statistics.md`, section 24.
 
 use super::statistics::{Output, label_column, num, number_column};
 use super::*;
@@ -181,7 +181,7 @@ mod tests {
         // n = 7, one control: df = 4.
         assert_eq!(t.rows[0].1[0], 7.0);
         assert_eq!(t.rows[0].1[3], 4.0);
-        let direct = sheaf_calc::partial_correlation(
+        let direct = argos_calc::partial_correlation(
             &[p.column(ids[0]).unwrap().numeric().unwrap(), p.column(ids[1]).unwrap().numeric().unwrap()],
             &[p.column(ids[2]).unwrap().numeric().unwrap()],
             false,

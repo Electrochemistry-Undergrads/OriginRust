@@ -1,7 +1,7 @@
 # T376: ARIMA forecast
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 43). HANDOFF C (Origin 2024b Pro Time Series
-Analysis app, "use ARIMA to forecast future observations"): Statistics > ARIMA Forecast... and `sheaf analyze arima`
+Analysis app, "use ARIMA to forecast future observations"): Statistics > ARIMA Forecast... and `argos analyze arima`
 fit ARIMA(p, d, q) with or without a constant by conditional least squares and forecast with confidence bands from
 the psi weights, with predictions, residuals and a graph. Not measured in Origin.
 **Size:** S. **Spec:** statistics 43.

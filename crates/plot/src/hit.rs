@@ -10,7 +10,7 @@ use crate::Rect;
 use crate::fonts::TextMeasurer;
 use crate::scene::{Item, ItemList, LayerScene, ObjectKind, Scene, SceneObject};
 use crate::text::{ASCENT, DESCENT};
-use sheaf_core::graph::Font;
+use argos_core::graph::Font;
 
 /// What a point of the page is on.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

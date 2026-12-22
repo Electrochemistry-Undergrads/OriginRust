@@ -4,7 +4,7 @@
 //! The windows, names, column labels, units, designations, number formats, formulas and every
 //! graph stay; the values go. What Origin's own items clear is undocumented for 2016, so this
 //! follows the documented "clear all data, keep windows and operations" mode of Origin's
-//! Clone Project (UNMEASURED Sheaf choice, see `docs/spec/project-file-format.md`).
+//! Clone Project (UNMEASURED Argos choice, see `docs/spec/project-file-format.md`).
 
 use crate::column::{ColumnData, FormulaState};
 use crate::project::{Project, Window};

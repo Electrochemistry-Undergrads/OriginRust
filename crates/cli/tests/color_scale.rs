@@ -1,15 +1,15 @@
 //! T80: a requested layer colour scale uses the existing saved graph object.
 
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, Project};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn scratch(tag: &str) -> PathBuf {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-color-scale-{tag}-{}-{stamp}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-color-scale-{tag}-{}-{stamp}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -31,13 +31,13 @@ fn project_with_data() -> (Project, ColumnId, ColumnId) {
 }
 
 fn mapped_input(dir: &Path) -> PathBuf {
-    let path = dir.join("input.sheaf");
-    sheaf_io::project_file::save(&project_with_data().0, &path).unwrap();
+    let path = dir.join("input.argos");
+    argos_io::project_file::save(&project_with_data().0, &path).unwrap();
     path
 }
 
 fn plot(input: &Path, options: &[&str], output: &Path, save: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    Command::new(env!("CARGO_BIN_EXE_argos"))
         .arg("plot")
         .arg(input)
         .args(options)
@@ -56,9 +56,9 @@ fn succeeds(result: Output) {
 #[test]
 fn without_the_flag_mapped_templates_keep_their_existing_scale_default() {
     let dir = scratch("default");
-    let save = dir.join("plain.sheaf");
+    let save = dir.join("plain.argos");
     succeeds(plot(&mapped_input(&dir), &["-t", "color-mapped"], &dir.join("plain.svg"), &save));
-    let project = sheaf_io::project_file::load(&save).unwrap();
+    let project = argos_io::project_file::load(&save).unwrap();
     let graph = project.graphs().next().unwrap();
     assert!(LayerScale::applies(&graph.layers[0], LayerScaleKind::Color));
     assert!(graph.layers[0].scales.is_empty());
@@ -68,9 +68,9 @@ fn without_the_flag_mapped_templates_keep_their_existing_scale_default() {
 fn color_scale_flag_adds_a_saved_scale_and_renders_its_mapped_column() {
     let dir = scratch("mapped");
     let svg = dir.join("mapped.svg");
-    let save = dir.join("mapped.sheaf");
+    let save = dir.join("mapped.argos");
     succeeds(plot(&mapped_input(&dir), &["-t", "color-mapped", "--color-scale", "--no-legend"], &svg, &save));
-    let project = sheaf_io::project_file::load(&save).unwrap();
+    let project = argos_io::project_file::load(&save).unwrap();
     let graph = project.graphs().next().unwrap();
     assert_eq!(graph.layers[0].scales, vec![LayerScale::new(LayerScaleKind::Color)]);
     assert!(!graph.layers[0].legend.visible);
@@ -104,29 +104,29 @@ fn project_with_layers() -> Project {
 #[test]
 fn color_scale_flag_preserves_existing_scales_and_skips_ineligible_layers() {
     let dir = scratch("layers");
-    let input = dir.join("input.sheaf");
+    let input = dir.join("input.argos");
     let source = project_with_layers();
     let graph_name = source.graphs().next().unwrap().name.clone();
-    sheaf_io::project_file::save(&source, &input).unwrap();
-    let control = dir.join("control.sheaf");
+    argos_io::project_file::save(&source, &input).unwrap();
+    let control = dir.join("control.argos");
     succeeds(plot(&input, &["--graph", &graph_name], &dir.join("control.svg"), &control));
-    let mut expected = sheaf_io::project_file::load(&control).unwrap();
+    let mut expected = argos_io::project_file::load(&control).unwrap();
     let id = expected.graphs().next().unwrap().id;
     expected.graph_mut(id).unwrap().layers[0].scales.push(LayerScale::new(LayerScaleKind::Color));
-    let save = dir.join("scaled.sheaf");
+    let save = dir.join("scaled.argos");
     succeeds(plot(&input, &["--graph", &graph_name, "--color-scale"], &dir.join("scaled.svg"), &save));
-    let actual = sheaf_io::project_file::load(&save).unwrap();
+    let actual = argos_io::project_file::load(&save).unwrap();
     assert_eq!(actual, expected, "only the missing eligible layer scale changes");
-    let again = dir.join("again.sheaf");
+    let again = dir.join("again.argos");
     succeeds(plot(&save, &["--graph", &graph_name, "--color-scale"], &dir.join("again.svg"), &again));
-    assert_eq!(sheaf_io::project_file::load(&again).unwrap(), actual, "repeated requests do not duplicate scales");
+    assert_eq!(argos_io::project_file::load(&again).unwrap(), actual, "repeated requests do not duplicate scales");
 }
 
 #[test]
 fn color_scale_flag_rejects_an_unmapped_graph_without_writing_outputs() {
     let dir = scratch("unmapped");
     let output = dir.join("invalid.svg");
-    let save = dir.join("invalid.sheaf");
+    let save = dir.join("invalid.argos");
     let result = plot(&csv(&dir), &["-t", "line", "--color-scale"], &output, &save);
     assert!(!result.status.success());
     let error = String::from_utf8_lossy(&result.stderr);

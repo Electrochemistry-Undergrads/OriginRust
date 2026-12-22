@@ -368,12 +368,12 @@ impl ComparisonPlotOptions {
 
 /// The error bar value of one group.
 pub fn error_value(values: &[f64], kind: ComparisonErrorBar) -> f64 {
-    let s = sheaf_calc::stats(values);
+    let s = argos_calc::stats(values);
     match kind {
         ComparisonErrorBar::Sd => s.sd,
         ComparisonErrorBar::Sem => s.sem,
         ComparisonErrorBar::Ci95 => {
-            let (lo, hi) = sheaf_calc::mean_confidence_limits(&s, 0.95);
+            let (lo, hi) = argos_calc::mean_confidence_limits(&s, 0.95);
             (hi - lo) / 2.0
         }
     }
@@ -551,7 +551,7 @@ impl Project {
         let units = src.units.clone();
         let group_names: Vec<String> = groups.iter().map(|g| g.name.clone()).collect();
         let group_col = add(self, &mut ws, Designation::Label, ColumnData::text(group_names), "Group", "");
-        let means: Vec<f64> = groups.iter().map(|g| sheaf_calc::stats(&g.values).mean).collect();
+        let means: Vec<f64> = groups.iter().map(|g| argos_calc::stats(&g.values).mean).collect();
         let errors: Vec<f64> = groups.iter().map(|g| error_value(&g.values, options.error_bar)).collect();
         let mean_col = add(self, &mut ws, Designation::Y, ColumnData::numeric(means), "Mean", &units);
         let err_col =

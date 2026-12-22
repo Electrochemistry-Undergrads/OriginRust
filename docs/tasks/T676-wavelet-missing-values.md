@@ -9,13 +9,13 @@ Origin 2016 (`re-workspace/scratch/t676`, `t678` and `t679`, local only). Follow
 - Wavelet Decompose (`dwt`) and Reconstruct (`idwt`) read a missing value as 0.
 - Wavelet Denoise (`wtdenoise`) and Smooth (`wtsmooth`) leave the missing rows out and keep them missing in the
   result (X and Y).
-- STFT and Continuous Wavelet refuse missing values, as Sheaf already did.
+- STFT and Continuous Wavelet refuse missing values, as Argos already did.
 
-Sheaf refused missing values in all four wavelet tools.
+Argos refused missing values in all four wavelet tools.
 
 ## Left
 
-- Nothing: Continuous Wavelet (`cwt`) refuses missing values in the signal or scales, as Sheaf does.
+- Nothing: Continuous Wavelet (`cwt`) refuses missing values in the signal or scales, as Argos does.
 
 ## Tests
 

@@ -7,7 +7,7 @@ UpSet plot was not measured.
 ## What it does
 
 An UpSet plot can colour each intersection (its bar, member dots and line) by its degree, the number of sets it joins,
-from the layer palette; saved with the plot; CLI `sheaf plot -t upset --upset-color-degree`.
+from the layer palette; saved with the plot; CLI `argos plot -t upset --upset-color-degree`.
 
 ## Tests
 

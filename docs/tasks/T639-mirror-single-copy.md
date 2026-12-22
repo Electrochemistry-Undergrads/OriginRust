@@ -1,7 +1,7 @@
 # T639: A mirror's values are stored once in the project file
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13g-1). Left item of T435, T586 and T615
-("a single stored copy"); Sheaf's own design (Origin 2026b not run).
+("a single stored copy"); Argos's own design (Origin 2026b not run).
 **Size:** S.
 
 ## What it does

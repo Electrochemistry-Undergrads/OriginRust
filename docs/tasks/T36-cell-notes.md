@@ -18,13 +18,13 @@ are saved with the project.
   system variable `@NCP = 0` stops the popups. Notes are edited in a Notes window ("Open in Notes
   Window" Mini Toolbar button). Cell notes hold Text or Origin Rich Text. [W:origin-help/insnote-to-wkscell]
 - X-Function `insertCmt` adds a note to a selected cell (search snippet, unconfirmed). [W:x-function/ref/insertcmt]
-- Not documented (Sheaf's choices, labelled unmeasured): delete, indicator colour, behaviour with
+- Not documented (Argos's choices, labelled unmeasured): delete, indicator colour, behaviour with
   sort/insert/delete, export, rich text.
 
 ## Where
 
 - `crates/core`: notes per sheet keyed by column id and data row (serde default empty, saved in
-  `.sheaf`; `.opj` save warns); kept in step by the core row/column operations (insert/delete rows
+  `.argos`; `.opj` save warns); kept in step by the core row/column operations (insert/delete rows
   and columns, sort, move, duplicate/append id remaps; see how T35 `condformat.rs` and
   `Worksheet::remap_cond_format_columns` do it).
 - `crates/app/src/grid.rs` `body_cell`: a small tab in the upper-right corner of a noted cell and a
@@ -36,7 +36,7 @@ are saved with the project.
 
 Notes can be added, read on hover, edited and deleted from the cell menu, survive save/reload,
 sorting and row/column edits, undo works, and core + UI tests cover these; the spec section
-(gui-look.md) records Origin's facts and Sheaf's choices.
+(gui-look.md) records Origin's facts and Argos's choices.
 
 ## Don't
 

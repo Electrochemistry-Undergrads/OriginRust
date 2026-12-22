@@ -6,9 +6,9 @@
 
 ## What it does
 
-- With a row range, `i2` is the range's last row whatever its gaps (Sheaf gave `i1 + valid points - 1`, the rule
+- With a row range, `i2` is the range's last row whatever its gaps (Argos gave `i1 + valid points - 1`, the rule
   that holds without a row range).
-- One valid point: Origin's `integ1` fails, as Sheaf gives no result; no valid point: Origin reports zeros, Sheaf
+- One valid point: Origin's `integ1` fails, as Argos gives no result; no valid point: Origin reports zeros, Argos
   still gives no result.
 
 ## Tests

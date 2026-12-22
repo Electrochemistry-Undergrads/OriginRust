@@ -1,7 +1,7 @@
 //! Origin 2016, generated 101-row ramps; Y type 5, Normal rescale, 8% margin.
 //! Raw scripts/results: scratch/reciprocal-autorange; graphing.md section 3.8.
-use sheaf_core::graph::ScaleKind;
-use sheaf_core::scales::auto_range;
+use argos_core::graph::ScaleKind;
+use argos_core::scales::auto_range;
 
 const MEASURED: &[(f64, f64, f64, f64, f64)] = &[
     (1.0, 9.0, 1.0, 25.0, 2.0),

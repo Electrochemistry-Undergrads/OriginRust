@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/stationarity_reference.rs: ADF and KPSS statistics for
-`sheaf_calc::stationarity` (T372), from numpy.
+`argos_calc::stationarity` (T372), from numpy.
 
 ADF follows statsmodels' adfuller (lagmat with trim='both', AIC on a common sample of len(dx) - maxlag points,
 maxlag = ceil(12 (n/100)^(1/4)) capped at n//2 - ntrend - 1, the final fit on all points the chosen order allows,

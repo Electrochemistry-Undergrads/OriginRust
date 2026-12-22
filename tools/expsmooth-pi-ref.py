@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/expsmooth_pi_reference.rs: damped-trend exponential smoothing and prediction
-intervals for `sheaf_calc::expsmooth::smooth_with` (T427), from numpy and scipy.
+intervals for `argos_calc::expsmooth::smooth_with` (T427), from numpy and scipy.
 
 - The recursions with a damping factor phi are written out in plain Python (statsmodels' damped Holt-Winters
   equations with its "legacy-heuristic" initial states); at fixed constants the fitted values, SSE and forecasts are
@@ -8,7 +8,7 @@ intervals for `sheaf_calc::expsmooth::smooth_with` (T427), from numpy and scipy.
   + phi^j)) + gamma [m divides j]. The script also checks that variance by simulating the error-correction recursions
   forward from the final states (200 000 paths, to 2 %), so the formula is the model's.
 - Fitted damping: scipy.optimize.minimize (L-BFGS-B over the constants in [0, 1] and phi in [0.8, 0.98], many starts);
-  the test only requires Sheaf's SSE to be no worse.
+  the test only requires Argos's SSE to be no worse.
 
 Usage: python3 tools/expsmooth-pi-ref.py > crates/calc/tests/fixtures/expsmooth_pi_reference.rs
 None of these numbers come from Origin.

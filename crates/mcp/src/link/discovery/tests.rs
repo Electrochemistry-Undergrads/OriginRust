@@ -16,7 +16,7 @@ fn info(dir: &Path) -> Info {
 
 #[test]
 fn mcp_json_round_trips_and_an_old_version_is_refused() {
-    let dir = PathBuf::from("/run/sheaf");
+    let dir = PathBuf::from("/run/argos");
     let i = info(&dir);
     assert_eq!(Info::from_json(&i.to_json()), Ok(i.clone()));
     let mut bad = i.to_json();

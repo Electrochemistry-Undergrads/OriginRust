@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/splitplot_reference.rs: two-stratum split-plot effects for
-`sheaf_calc::doe::split_plot_effects` (T382), from numpy and scipy.
+`argos_calc::doe::split_plot_effects` (T382), from numpy and scipy.
 
 The design (standard order: replicates, then whole-plot combinations with A fastest, then subplot combinations) and the
 response (a fixed model plus a whole-plot random effect and noise from a fixed generator) are built here. The full

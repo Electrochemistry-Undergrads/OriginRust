@@ -3,7 +3,7 @@
 **Status:** done 2026-12-01 (Claude Windows "claude:1", graphing 14.34), not measured. A chord diagram can write its
 node names along the radius instead of level (`SankeyStyle::chord_radial_names`, saved with the plot): reading
 outward on the right half, inward on the left half so that none is upside down, the middle of the text on the
-radius through the arc's middle. Set by `sheaf plot -t chord --chord-radial-names` or "Names along the radius" on
+radius through the arc's middle. Set by `argos plot -t chord --chord-radial-names` or "Names along the radius" on
 the Plot Details Ring tab (which T598 added as Ticks).
 **Size:** S. **Source:** T402 and T595 "Left" (label rotation).
 

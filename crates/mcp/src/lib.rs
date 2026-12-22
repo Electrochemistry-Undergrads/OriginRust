@@ -1,4 +1,4 @@
-//! `sheaf-mcp`: a Model Context Protocol server over stdio. It is a thin layer over `sheaf-ops`,
+//! `argos-mcp`: a Model Context Protocol server over stdio. It is a thin layer over `argos-ops`,
 //! which the command line uses too. See `docs/spec/mcp.md`.
 
 pub mod analysis_tools;

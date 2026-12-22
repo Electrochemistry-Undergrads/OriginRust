@@ -1,6 +1,6 @@
 use super::*;
+use argos_core::column::{ColumnData, Designation};
 use serde_json::json;
-use sheaf_core::column::{ColumnData, Designation};
 
 fn project() -> Project {
     let mut p = Project::new();

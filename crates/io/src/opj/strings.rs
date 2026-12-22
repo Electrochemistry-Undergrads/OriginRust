@@ -21,6 +21,34 @@ pub(crate) fn decode_cp1252(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// How the text of a file is stored: `.opj` projects use the Windows-1252 code page, `.opju` projects
+/// UTF-8. Everything else about the text fields is the same in both.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TextCode {
+    #[default]
+    Cp1252,
+    Utf8,
+}
+
+impl TextCode {
+    /// The text of `bytes`. In a UTF-8 field a character cut off by the end of the field is dropped, and
+    /// bytes that are no UTF-8 at all (text kept from an older project) are read as Windows-1252.
+    pub fn decode(self, bytes: &[u8]) -> String {
+        match self {
+            TextCode::Cp1252 => decode_cp1252(bytes),
+            TextCode::Utf8 => match std::str::from_utf8(bytes) {
+                Ok(t) => t.to_string(),
+                Err(e) if e.error_len().is_none() => decode_utf8_prefix(&bytes[..e.valid_up_to()]),
+                Err(_) => decode_cp1252(bytes),
+            },
+        }
+    }
+}
+
+fn decode_utf8_prefix(bytes: &[u8]) -> String {
+    std::str::from_utf8(bytes).unwrap_or("").to_string()
+}
+
 /// The Windows-1252 byte of a character, or `None` when the code page has no such character.
 pub(crate) fn encode_cp1252_char(c: char) -> Option<u8> {
     match u32::from(c) {
@@ -77,8 +105,8 @@ pub(crate) fn visible_part(text: &str) -> &str {
 
 /// Splits the note of a column into (long name, units, comments).
 /// The note is `long name CRLF units CRLF comments`, optionally followed by storage.
-pub(crate) fn column_labels(note: &[u8]) -> (String, String, String) {
-    let text = decode_cp1252(c_bytes(note));
+pub(crate) fn column_labels(note: &[u8], code: TextCode) -> (String, String, String) {
+    let text = code.decode(c_bytes(note));
     let visible = visible_part(&text);
     let mut parts = visible.splitn(3, "\r\n");
     let long = parts.next().unwrap_or("").to_string();
@@ -127,17 +155,34 @@ mod tests {
     #[test]
     fn column_notes_split_into_three_and_drop_the_storage_tail() {
         assert_eq!(
-            column_labels(b"Time\r\ns\r\nfrom the logger"),
+            column_labels(b"Time\r\ns\r\nfrom the logger", TextCode::Cp1252),
             ("Time".into(), "s".into(), "from the logger".into())
         );
-        assert_eq!(column_labels(b"Only a name"), ("Only a name".into(), String::new(), String::new()));
-        assert_eq!(column_labels(b"\r\n\r\nnote"), (String::new(), String::new(), "note".into()));
         assert_eq!(
-            column_labels(b"Name@${[0|3|SYSTEM|32|1]}[44]\n151=\"\"\n"),
+            column_labels(b"Only a name", TextCode::Cp1252),
+            ("Only a name".into(), String::new(), String::new())
+        );
+        assert_eq!(column_labels(b"\r\n\r\nnote", TextCode::Cp1252), (String::new(), String::new(), "note".into()));
+        assert_eq!(
+            column_labels(b"Name@${[0|3|SYSTEM|32|1]}[44]\n151=\"\"\n", TextCode::Cp1252),
             ("Name".into(), String::new(), String::new())
         );
-        assert_eq!(column_labels(b"A\r\nB\r\nC\r\nD\0junk"), ("A".into(), "B".into(), "C\r\nD".into()));
-        assert_eq!(column_labels(b""), (String::new(), String::new(), String::new()));
-        assert_eq!(column_labels(b"\0"), (String::new(), String::new(), String::new()));
+        assert_eq!(
+            column_labels(b"A\r\nB\r\nC\r\nD\0junk", TextCode::Cp1252),
+            ("A".into(), "B".into(), "C\r\nD".into())
+        );
+        assert_eq!(column_labels(b"", TextCode::Cp1252), (String::new(), String::new(), String::new()));
+        assert_eq!(column_labels(b"\0", TextCode::Cp1252), (String::new(), String::new(), String::new()));
+    }
+    #[test]
+    fn utf8_text_keeps_every_character_and_survives_cut_and_foreign_bytes() {
+        let s = "\u{3b7} (\u{7ebf}\u{6027}) \u{b0}C";
+        assert_eq!(TextCode::Utf8.decode(s.as_bytes()), s);
+        // a field that ends inside a character
+        let b = "ab\u{7ebf}".as_bytes();
+        assert_eq!(TextCode::Utf8.decode(&b[..4]), "ab");
+        // bytes that are not UTF-8 come from an older project
+        assert_eq!(TextCode::Utf8.decode(&[0xB0, b'C']), "\u{b0}C");
+        assert_eq!(TextCode::Cp1252.decode("\u{b0}C".as_bytes()), "\u{c2}\u{b0}C");
     }
 }

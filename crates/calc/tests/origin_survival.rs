@@ -6,7 +6,7 @@
 
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::{RankTest, kaplan_meier, rank_test};
+use argos_calc::{RankTest, kaplan_meier, rank_test};
 
 const T: [f64; 14] = [3.0, 5.0, 5.0, 6.0, 8.0, 8.0, 9.0, 12.0, 12.0, 15.0, 17.0, 20.0, 22.0, 25.0];
 const C: [u8; 14] = [0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
@@ -68,7 +68,7 @@ fn two_groups_quartiles_means_and_rank_tests() {
     let a = kaplan_meier(&t1, &c1, 95.0).unwrap();
     let b = kaplan_meier(&t2, &c2, 95.0).unwrap();
     let q =
-        |k: &sheaf_calc::KaplanMeier, i: usize| (k.quartiles[i].estimate, k.quartiles[i].lower, k.quartiles[i].upper);
+        |k: &argos_calc::KaplanMeier, i: usize| (k.quartiles[i].estimate, k.quartiles[i].lower, k.quartiles[i].upper);
     assert_eq!(q(&a, 0), (Some(8.0), Some(3.0), Some(20.0)));
     assert_eq!(q(&a, 1), (Some(20.0), Some(8.0), Some(25.0)));
     assert_eq!(q(&a, 2), (Some(25.0), Some(12.0), Some(25.0)));
@@ -108,7 +108,7 @@ fn two_groups_quartiles_means_and_rank_tests() {
 fn censored_largest_time_and_three_groups() {
     let t: Vec<f64> = vec![2.0, 4.0, 4.0, 7.0, 9.0, 11.0, 11.0, 14.0, 16.0, 19.0, 23.0, 23.0];
     let q =
-        |k: &sheaf_calc::KaplanMeier, i: usize| (k.quartiles[i].estimate, k.quartiles[i].lower, k.quartiles[i].upper);
+        |k: &argos_calc::KaplanMeier, i: usize| (k.quartiles[i].estimate, k.quartiles[i].lower, k.quartiles[i].upper);
     // Last two cases censored: the mean is cut off at 23, the variance has no D / (D - 1).
     let c: Vec<bool> = [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1].iter().map(|&x| x == 1).collect();
     let a = kaplan_meier(&t, &c, 95.0).unwrap();
@@ -289,7 +289,7 @@ fn edge_cases_follow_origin_2016() {
     );
     let km = kaplan_meier(&[-2.0, 1.0, 3.0, 4.0, 6.0], &[false, false, true, false, false], 95.0).unwrap();
     assert_eq!((km.n, km.events, km.censored), (4, 3, 1));
-    // One case, or no event: Origin prints 0 for the mean (once -2.5E-212); Sheaf gives none.
+    // One case, or no event: Origin prints 0 for the mean (once -2.5E-212); Argos gives none.
     check_sample("one case", &[5.0], &[0], [none, none, none], [nan, nan, nan, nan]);
     let km = kaplan_meier(&[5.0], &[false], 95.0).unwrap();
     assert_eq!(km.rows[0].survival, None, "Origin's table shows -- for the one case");

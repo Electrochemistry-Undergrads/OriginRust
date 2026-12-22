@@ -5,12 +5,12 @@
 
 use crate::pick::*;
 use anyhow::{Result, anyhow, bail};
+use argos_core::graph::{Graph, LineStyle, Stack, TextLabel, TickDirection, TickLabelSource, TrendKind, Trendline};
+use argos_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
+use argos_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::template::{STACK_AUTO_DEFAULT, Template};
+use argos_core::{Color, ColumnId, Project, WindowId};
 use serde::{Deserialize, Serialize};
-use sheaf_core::graph::{Graph, LineStyle, Stack, TextLabel, TickDirection, TickLabelSource, TrendKind, Trendline};
-use sheaf_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
-use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
-use sheaf_core::template::{STACK_AUTO_DEFAULT, Template};
-use sheaf_core::{Color, ColumnId, Project, WindowId};
 
 mod color_scale;
 
@@ -174,7 +174,7 @@ pub struct PlotSpec {
     /// A chord diagram from a flow matrix (T506): `group` the source names, `y` the target columns.
     pub matrix: bool,
     /// An UpSet plot's order and number of intersections (T507).
-    pub upset_sort: sheaf_core::graph::UpSetSort,
+    pub upset_sort: argos_core::graph::UpSetSort,
     pub upset_limit: usize,
     /// A network plot's directed arrows (T510); a chord diagram's arrow tips (T600).
     pub directed: bool,
@@ -188,15 +188,15 @@ pub struct PlotSpec {
     pub style: Style,
     /// The folder of the user graph templates (T56) that a template name not among the built-in ones
     /// is looked up in. `None` (MCP, and requests that do not ask) uses no user template; the command
-    /// line fills it from `--templates-dir`, `$SHEAF_TEMPLATES_DIR` or the settings folder.
+    /// line fills it from `--templates-dir`, `$ARGOS_TEMPLATES_DIR` or the settings folder.
     #[serde(skip)]
     pub templates_dir: Option<std::path::PathBuf>,
 }
 
 /// The variable that names the folder of the user graph templates for the command line.
-pub const TEMPLATES_DIR_ENV: &str = "SHEAF_TEMPLATES_DIR";
+pub const TEMPLATES_DIR_ENV: &str = "ARGOS_TEMPLATES_DIR";
 
-/// The folder of the user graph templates: the flag, else `$SHEAF_TEMPLATES_DIR`, else `templates` in
+/// The folder of the user graph templates: the flag, else `$ARGOS_TEMPLATES_DIR`, else `templates` in
 /// the settings folder; `None` when there is no settings folder.
 pub fn templates_dir(flag: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
     if let Some(dir) = flag {
@@ -205,17 +205,17 @@ pub fn templates_dir(flag: Option<&std::path::Path>) -> Option<std::path::PathBu
     if let Some(dir) = std::env::var_os(TEMPLATES_DIR_ENV).filter(|v| !v.is_empty()) {
         return Some(std::path::PathBuf::from(dir));
     }
-    sheaf_io::user_templates::default_dir()
+    argos_io::user_templates::default_dir()
 }
 
 /// The saved user template a `-t` name stands for: only a name that is not a built-in template, and
 /// only with a template folder.
-fn user_template_for(a: &PlotSpec) -> Result<Option<sheaf_core::UserTemplate>> {
+fn user_template_for(a: &PlotSpec) -> Result<Option<argos_core::UserTemplate>> {
     let (Some(name), Some(dir)) = (a.template.as_deref(), a.templates_dir.as_deref()) else { return Ok(None) };
-    if Template::from_name(name).is_some() || !sheaf_io::user_templates::exists(dir, name) {
+    if Template::from_name(name).is_some() || !argos_io::user_templates::exists(dir, name) {
         return Ok(None);
     }
-    Ok(Some(sheaf_io::user_templates::load(dir, name)?))
+    Ok(Some(argos_io::user_templates::load(dir, name)?))
 }
 
 impl PlotSpec {
@@ -409,7 +409,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         let book = pick_book(project, a.book.as_deref())?;
         let sheet = pick_sheet(project, book, a.sheet.as_deref())?;
         let sets: Vec<ColumnId> = if a.y.is_empty() {
-            project.workbook(book).map(|b| sheaf_core::project::flag_columns(&b.sheets[sheet])).unwrap_or_default()
+            project.workbook(book).map(|b| argos_core::project::flag_columns(&b.sheets[sheet])).unwrap_or_default()
         } else {
             named_columns(project, book, sheet, &a.y)?
         };
@@ -522,7 +522,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         } else {
             named_columns(project, book, sheet, &a.y)?
         };
-        let effect = a.effect.as_deref().unwrap_or(sheaf_core::fishbone::DEFAULT_EFFECT);
+        let effect = a.effect.as_deref().unwrap_or(argos_core::fishbone::DEFAULT_EFFECT);
         project.plot_fishbone(&columns, effect)?
     } else {
         if a.effect.is_some() {
@@ -591,7 +591,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         color_scale::ensure(project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?)?;
     }
     apply_style(project, graph, &a.style, a.panels.is_some())?;
-    sheaf_plot::place_zoom_regions(project, graph);
+    argos_plot::place_zoom_regions(project, graph);
     Ok(graph)
 }
 
@@ -644,7 +644,7 @@ fn treemap_graph(
     group: Option<&str>,
     style: &Style,
 ) -> Result<WindowId> {
-    use sheaf_core::graph::{TreemapLayout, TreemapOrder};
+    use argos_core::graph::{TreemapLayout, TreemapOrder};
     let numeric_value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some());
     let mut categories: Vec<ColumnId> = match group {
         Some(g) => {
@@ -721,7 +721,7 @@ fn treemap_graph(
 
 /// An interval plot of the columns `ys`, with the error bar the style names.
 fn interval_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -> Result<WindowId> {
-    use sheaf_core::graph::{IntervalError, StatPlot};
+    use argos_core::graph::{IntervalError, StatPlot};
     let error = match style.interval_error.as_deref().map(str::trim) {
         None => IntervalError::Ci,
         Some(e) if e.eq_ignore_ascii_case("ci") => IntervalError::Ci,
@@ -744,7 +744,7 @@ fn interval_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -> Resu
 
 /// A scatter matrix of the columns `ys`, with the display, diagonal, names and gap the style names.
 fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -> Result<WindowId> {
-    use sheaf_core::scatter_matrix::{MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
+    use argos_core::scatter_matrix::{MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
     let mut options = ScatterMatrixOptions::default();
     if let Some(d) = style.matrix_display.as_deref().map(str::trim) {
         options.display = MatrixDisplay::from_name(d)
@@ -755,7 +755,7 @@ fn scatter_matrix_graph(project: &mut Project, ys: &[ColumnId], style: &Style) -
             MatrixDiagonal::from_name(d).ok_or_else(|| anyhow!("--matrix-diagonal {d}: choose none or histogram"))?;
     }
     if let Some(g) = style.matrix_gap {
-        if !(0.0..=sheaf_core::scatter_matrix::MAX_GAP_PCT).contains(&g) {
+        if !(0.0..=argos_core::scatter_matrix::MAX_GAP_PCT).contains(&g) {
             bail!("--matrix-gap {g}: the gap is 0 to 10 percent of the page");
         }
         options.gap_pct = g;
@@ -775,7 +775,7 @@ fn grouped_graph(
     group: Option<&str>,
     style: &Style,
 ) -> Result<WindowId> {
-    use sheaf_core::graph::IndexedError;
+    use argos_core::graph::IndexedError;
     let value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some()).ok_or_else(|| {
         anyhow!("a grouped plot needs a numeric data column (the last numeric --y column; default: the last Y column)")
     })?;
@@ -851,7 +851,7 @@ fn sunburst_graph(
     group: Option<&str>,
     style: &Style,
 ) -> Result<WindowId> {
-    use sheaf_core::graph::SunburstOrder;
+    use argos_core::graph::SunburstOrder;
     let numeric_value = ys.iter().rev().copied().find(|y| project.numeric(*y).is_some());
     let mut categories: Vec<ColumnId> = match group {
         Some(g) => {
@@ -984,8 +984,8 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     let colors: Vec<Color> =
         s.colors.iter().map(|c| c.parse::<Color>().map_err(|e| anyhow!("{e}"))).collect::<Result<_>>()?;
     let color_list = match &s.color_list {
-        Some(n) => Some(sheaf_core::template::color_list(n).ok_or_else(|| {
-            let names: Vec<&str> = sheaf_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n).collect();
+        Some(n) => Some(argos_core::template::color_list(n).ok_or_else(|| {
+            let names: Vec<&str> = argos_core::template::ORIGIN_COLOR_LISTS.iter().map(|(n, _)| *n).collect();
             anyhow!("--color-list: no colour list {n:?}; the lists are Default, {}", names.join(", "))
         })?),
         None => None,
@@ -1005,7 +1005,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
         bail!("--hex-bins must be between 2 and 1000 (got {n})");
     }
     let labels: Vec<(String, f64, f64)> = s.label.iter().map(|v| parse_label(v)).collect::<Result<_>>()?;
-    let shapes: Vec<sheaf_core::shape::Shape> = s.draw.iter().map(|v| parse_draw(v)).collect::<Result<_>>()?;
+    let shapes: Vec<argos_core::shape::Shape> = s.draw.iter().map(|v| parse_draw(v)).collect::<Result<_>>()?;
     let slopes: Vec<(usize, usize)> = s.slope.iter().map(|v| parse_slope(v)).collect::<Result<_>>()?;
     let mut straight: Vec<StraightLine> = Vec::new();
     for (option, vertical, values) in [("--vline", true, &s.vline), ("--hline", false, &s.hline)] {
@@ -1022,7 +1022,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
                 bail!("--slope \"{v}\": the first plot has only {rows} rows");
             }
             for row in [a, b] {
-                if let Err(why) = sheaf_plot::slope_check_point(project, graph, 0, 0, Some(row)) {
+                if let Err(why) = argos_plot::slope_check_point(project, graph, 0, 0, Some(row)) {
                     bail!("--slope \"{v}\": {why}");
                 }
             }
@@ -1073,8 +1073,8 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
     if let Some(n) = s.hex_bins {
         for &i in &styled {
             for p in g.layers[i].plots.iter_mut().filter(|p| p.kind.is_hexbin()) {
-                p.hexbin.x.by = sheaf_core::graph::HexbinBy::Bins(n as u32);
-                p.hexbin.y.by = sheaf_core::graph::HexbinBy::Bins(n as u32);
+                p.hexbin.x.by = argos_core::graph::HexbinBy::Bins(n as u32);
+                p.hexbin.y.by = argos_core::graph::HexbinBy::Bins(n as u32);
             }
         }
     }
@@ -1131,7 +1131,7 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
             layer.straight_lines.push(line);
         }
         if let Some(plot) = &slope_plot {
-            layer.slopes.extend(slopes.iter().map(|&(a, b)| sheaf_core::graph::SlopeAnnotation::for_plot(plot, a, b)));
+            layer.slopes.extend(slopes.iter().map(|&(a, b)| argos_core::graph::SlopeAnnotation::for_plot(plot, a, b)));
         }
         for (text, x, y) in labels {
             let font = layer.new_label_font();
@@ -1142,8 +1142,8 @@ pub fn apply_style(project: &mut Project, graph: WindowId, s: &Style, every_pane
 }
 
 /// Reads one `--draw` value, "KIND@X1,Y1,X2,Y2".
-pub fn parse_draw(value: &str) -> Result<sheaf_core::shape::Shape> {
-    use sheaf_core::shape::{Shape, ShapeKind};
+pub fn parse_draw(value: &str) -> Result<argos_core::shape::Shape> {
+    use argos_core::shape::{Shape, ShapeKind};
     let usage = "--draw must look like \"KIND@X1,Y1,X2,Y2\" with KIND line, arrow, rectangle or ellipse and four fractions of the layer frame, for example \"arrow@0.2,0.2,0.5,0.4\"";
     let Some((kind, at)) = value.split_once('@') else {
         bail!("--draw \"{value}\": there is no @ after the kind; {usage}");
@@ -1307,7 +1307,7 @@ pub fn parse_stack(text: &str) -> Result<Stack> {
 /// The Y columns that have a place of their own in a layer's stack, in plot order: every plotted
 /// column once, except curves that follow another one (a fitted curve drawn over its data).
 /// `--offsets` gives its values to these, so a fit curve does not take one.
-fn stack_members(layer: &sheaf_core::graph::Layer) -> Vec<ColumnId> {
+fn stack_members(layer: &argos_core::graph::Layer) -> Vec<ColumnId> {
     let mut out: Vec<ColumnId> = Vec::new();
     for p in &layer.plots {
         if layer.follows(p.y).is_none() && !out.contains(&p.y) {

@@ -4,14 +4,14 @@ use super::*;
 
 #[test]
 fn an_axis_theme_is_saved_and_applied_to_another_graph() {
-    let dir = std::env::temp_dir().join(format!("sheaf-ui-graph-themes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-ui-graph-themes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let startup =
         Startup { paths: vec![data_file("graph-themes")], graph_themes_dir: Some(dir.clone()), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let first = project(&h).graphs().next().unwrap().id;
@@ -21,7 +21,7 @@ fn an_axis_theme_is_saved_and_applied_to_another_graph() {
     assert_eq!(h.state().save_theme.as_ref().unwrap().0.name, "Theme1", "Origin's default name");
     click(&mut h, "OK");
     assert!(h.state().save_theme.is_none());
-    assert_eq!(sheaf_io::graph_themes::list(&dir).len(), 1);
+    assert_eq!(argos_io::graph_themes::list(&dir).len(), 1);
     // Another graph, then Theme Organizer > Apply Now.
     h.state_mut().apply(Action::DuplicateWindow(first), &ctx);
     settle(&mut h);
@@ -49,14 +49,14 @@ fn an_axis_theme_is_saved_and_applied_to_another_graph() {
 
 #[test]
 fn a_legend_theme_is_saved_from_the_legend_menu_and_applied_to_every_legend() {
-    let dir = std::env::temp_dir().join(format!("sheaf-ui-legend-themes-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-ui-legend-themes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let startup =
         Startup { paths: vec![data_file("legend-themes")], graph_themes_dir: Some(dir.clone()), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     let ctx = h.ctx.clone();
     let first = project(&h).graphs().next().unwrap().id;
@@ -70,8 +70,8 @@ fn a_legend_theme_is_saved_from_the_legend_menu_and_applied_to_every_legend() {
     settle(&mut h);
     assert!(h.state().save_theme.is_some(), "the name window is open");
     click(&mut h, "OK");
-    let saved = sheaf_io::graph_themes::load(&dir, "Theme1").unwrap();
-    assert!(matches!(saved.format, sheaf_core::format_clip::FormatClip::LegendStyles(_)));
+    let saved = argos_io::graph_themes::load(&dir, "Theme1").unwrap();
+    assert!(matches!(saved.format, argos_core::format_clip::FormatClip::LegendStyles(_)));
 
     h.state_mut().apply(Action::DuplicateWindow(first), &ctx);
     settle(&mut h);

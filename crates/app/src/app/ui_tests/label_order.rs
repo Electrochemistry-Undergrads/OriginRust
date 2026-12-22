@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::actions::GraphOp;
-use sheaf_plot::scene::ObjectKind;
+use argos_plot::scene::ObjectKind;
 
 #[test]
 fn labels_move_to_the_top_or_bottom_and_stay_selected() {
@@ -13,11 +13,11 @@ fn labels_move_to_the_top_or_bottom_and_stay_selected() {
         let l = &mut p.graph_mut(graph).unwrap().layers[0];
         let font = l.new_label_font();
         for t in ["first", "second", "third"] {
-            l.labels.push(sheaf_core::graph::TextLabel::new(t, 0.3, 0.3, font.clone()));
+            l.labels.push(argos_core::graph::TextLabel::new(t, 0.3, 0.3, font.clone()));
         }
     });
     let n = project(&h).graph(graph).unwrap().layers[0].labels.len();
-    let texts = |h: &Harness<'static, SheafApp>| -> Vec<String> {
+    let texts = |h: &Harness<'static, ArgosApp>| -> Vec<String> {
         project(h).graph(graph).unwrap().layers[0].labels.iter().map(|l| l.text.clone()).collect()
     };
     h.state_mut().graphs.get_mut(&graph).unwrap().selected = Some((0, ObjectKind::Label(n - 3)));
@@ -53,7 +53,7 @@ fn the_legend_menu_orders_the_legend_and_puts_it_behind_the_data() {
     let mut h = start(vec![data_file("legend-order")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let legend = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().layers[0].legend.clone();
+    let legend = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].legend.clone();
     h.state_mut().apply(Action::GraphEdit { graph, op: GraphOp::LegendBehindData { layer: 0, behind: true } }, &ctx);
     settle(&mut h);
     assert!(legend(&h).behind_data);
@@ -87,7 +87,7 @@ fn the_legend_menu_toggles_follow_plot_color_with_undo() {
     let mut h = start(vec![data_file("legend-follow-plot")]);
     let ctx = h.ctx.clone();
     let graph = project(&h).graphs().next().unwrap().id;
-    let legend = |h: &Harness<'static, SheafApp>| project(h).graph(graph).unwrap().layers[0].legend.clone();
+    let legend = |h: &Harness<'static, ArgosApp>| project(h).graph(graph).unwrap().layers[0].legend.clone();
     let before = legend(&h);
     for enabled in [true, false] {
         let current = legend(&h);

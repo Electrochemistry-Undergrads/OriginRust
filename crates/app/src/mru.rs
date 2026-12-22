@@ -109,7 +109,7 @@ pub fn find<'a>(menus: &'a [Menu], menu: MruMenu, key: &str) -> Option<&'a Item>
 mod tests {
     use super::*;
     use crate::menus::{WindowKind, bar};
-    use sheaf_core::template::Template;
+    use argos_core::template::Template;
 
     #[test]
     fn a_key_finds_the_item_it_came_from() {

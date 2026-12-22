@@ -1,15 +1,15 @@
 //! A printed worksheet (File > Print with a workbook active): the drawing instructions of
-//! `sheaf_core::sheet_print` as scenes, so the table goes through the same EMF, SVG and PDF writers
+//! `argos_core::sheet_print` as scenes, so the table goes through the same EMF, SVG and PDF writers
 //! as a graph page. See `docs/spec/graphing.md`, section "Printing".
 
 use crate::fonts::{SystemFonts, TextMeasurer};
 use crate::scene::{Anchor, Item, LayerScene, Scene, Stroke, TextItem};
 use crate::{PlotError, Raster, Rect, emf, multipage, raster, svg};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
-use sheaf_core::page_setup::PageSetup;
-use sheaf_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
-use sheaf_core::worksheet::Worksheet;
+use argos_core::Color;
+use argos_core::graph::Font;
+use argos_core::page_setup::PageSetup;
+use argos_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
+use argos_core::worksheet::Worksheet;
 
 mod image_formats;
 pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
@@ -137,7 +137,7 @@ fn check(setup: &PageSetup) -> Result<(f64, f64), PlotError> {
     Ok(area)
 }
 
-fn worksheet_line_height(style: sheaf_core::cellformat::ResolvedStyle<'_>, size: f64) -> f64 {
+fn worksheet_line_height(style: argos_core::cellformat::ResolvedStyle<'_>, size: f64) -> f64 {
     let em =
         crate::worksheet_font(style.font.unwrap_or(FAMILY), style.bold, style.italic).map_or(1.2, |f| f.line_height_em);
     size * em + 2.0
@@ -151,7 +151,7 @@ fn sheet_table(sheet: &Worksheet) -> SheetTable<'_> {
 pub fn sheet_page_breaks(
     sheet: &Worksheet,
     setup: &PageSetup,
-) -> Result<sheaf_core::sheet_print::PageBreaks, PlotError> {
+) -> Result<argos_core::sheet_print::PageBreaks, PlotError> {
     let area = check(setup)?;
     Ok(sheet_table(sheet).page_breaks(area.0, area.1))
 }
@@ -164,7 +164,7 @@ pub fn sheet_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<SheetPages, P
 }
 
 /// One metafile per page, each the size of the printed area; the printer path places it inside
-/// the margins ([`sheaf_core::page_setup::placement`]), at scale 1 when the printer can reach the
+/// the margins ([`argos_core::page_setup::placement`]), at scale 1 when the printer can reach the
 /// margins.
 pub fn render_sheet_emf_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<Vec<Vec<u8>>, PlotError> {
     let area = check(setup)?;
@@ -246,7 +246,7 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
         return Err(PlotError::Size("the selection has no visible data cells".into()));
     }
     let slot = if selection.is_some() {
-        sheaf_core::sheet_print::PageSlot { number: 1, rows: 0..table.row_count(), cols: 0..table.column_count() }
+        argos_core::sheet_print::PageSlot { number: 1, rows: 0..table.row_count(), cols: 0..table.column_count() }
     } else {
         table
             .pages(1.0e9, 1.0e9)
@@ -302,9 +302,9 @@ pub fn sheet_image_pdf(sheet: &Worksheet) -> Result<Vec<u8>, PlotError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::column::{Column, ColumnData, Designation};
-    use sheaf_core::ids::ColumnId;
-    use sheaf_core::page_setup::{Margins, Orientation, Paper};
+    use argos_core::column::{Column, ColumnData, Designation};
+    use argos_core::ids::ColumnId;
+    use argos_core::page_setup::{Margins, Orientation, Paper};
 
     #[test]
     fn worksheet_image_preserves_a_data_fill_that_matches_the_heading_fill() {
@@ -352,7 +352,7 @@ mod tests {
         let mut ws = Worksheet::new("Sheet1");
         ws.columns.push(Column::new(ColumnId(1), "A", Designation::Y, ColumnData::numeric(vec![10.0])));
         let (width, height) = sheet_image_size(&ws).unwrap();
-        ws.set_standard_font(sheaf_core::sheet_fonts::ColumnLabelFont {
+        ws.set_standard_font(argos_core::sheet_fonts::ColumnLabelFont {
             family: "Courier New".into(),
             size_pt: Some(18.0),
         });
@@ -375,7 +375,7 @@ mod tests {
         ws.columns.push(Column::new(ColumnId(1), "A", Designation::X, ColumnData::numeric(vec![7.0, 8.0])));
         ws.columns.push(b);
         let svg = sheet_image_svg(&ws).unwrap();
-        let font = sheaf_core::sheet_fonts::ColumnLabelFont { family: String::new(), size_pt: Some(24.0) };
+        let font = argos_core::sheet_fonts::ColumnLabelFont { family: String::new(), size_pt: Some(24.0) };
         ws.set_column_header_font(font.clone());
         ws.set_row_header_font(font);
         assert_eq!(sheet_image_svg(&ws).unwrap(), svg, "headings and their geometry are omitted from images");
@@ -491,7 +491,7 @@ mod tests {
     }
 
     fn styled_sheet() -> Worksheet {
-        use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign};
+        use argos_core::cellformat::{CellFormat, FormatTarget, HAlign};
         let mut ws = sheet();
         ws.apply_cell_format(
             FormatTarget::cells(vec![ColumnId(3)], 0, Some(0)),

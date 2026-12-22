@@ -1,8 +1,8 @@
 # T188: Add Notes as Sheet (B6 slice)
 
 **Status:** done 2026-11-20 (Claude Windows "claude:1"). OriginLab's insertion and editing workflow
-documented 2026-11-30. The empty Notes sheet now prompts for text in its in-place editor. Sheaf saves the
-text in `.sheaf` and reports omitted Notes sheets on `.opj` export.
+documented 2026-11-30. The empty Notes sheet now prompts for text in its in-place editor. Argos saves the
+text in `.argos` and reports omitted Notes sheets on `.opj` export.
 **Size:** S. **Source:** greyed inventory package B6 (Worksheet sheet tab: Add Notes as Sheet).
 **Spec:** `docs/spec/notes-window.md`.
 

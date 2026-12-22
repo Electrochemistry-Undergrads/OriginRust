@@ -1,4 +1,4 @@
-use sheaf_core::graph::DataLabels;
+use argos_core::graph::DataLabels;
 
 #[test]
 fn old_data_label_settings_load_with_whiteout_off_and_enabled_whiteout_round_trips() {

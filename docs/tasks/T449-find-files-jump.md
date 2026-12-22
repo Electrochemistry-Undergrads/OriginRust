@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-25 (Claude Windows "claude:1", gui-look "Find in Project Files"), not measured (Origin 2026b
 feature). After Open in Find in Project Files, once the project has opened (also after the unsaved-changes question),
-the same search runs on it and Sheaf goes to its first hit as Find in Project's hit list does; the status line gives
+the same search runs on it and Argos goes to its first hit as Find in Project's hit list does; the status line gives
 the number of hits and the first one.
 **Size:** S. **Source:** HANDOFF C, the rest of T361 and T441.
 

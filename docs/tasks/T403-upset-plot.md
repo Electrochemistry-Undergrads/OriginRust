@@ -1,9 +1,9 @@
 # T403: UpSet plots
 
 **Status:** done 2026-11-23 (Claude Windows "claude:1", graphing 14.35), not measured (Origin 2027 feature).
-Plot > Categorical > UpSet Plot and `sheaf plot -t upset [-y SET ...]`: membership columns (0/1, or text flags) as
+Plot > Categorical > UpSet Plot and `argos plot -t upset [-y SET ...]`: membership columns (0/1, or text flags) as
 sets; exclusive intersection sizes as bars over a dot matrix, set sizes as bars beside the set names.
-`PlotKind::UpSet`, `sheaf_calc::upset`, `sheaf_core::project::flag_columns`.
+`PlotKind::UpSet`, `argos_calc::upset`, `argos_core::project::flag_columns`.
 **Size:** S. **Source:** HANDOFF C, origin-2026-2027-gaps "Hexbin, binned scatter and UpSet plots".
 
 ## Tests

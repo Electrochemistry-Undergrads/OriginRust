@@ -2,7 +2,7 @@
 //! names").
 
 use super::*;
-use sheaf_core::sheet_tab::SheetLabel;
+use argos_core::sheet_tab::SheetLabel;
 
 /// T310: a parameter row's title has Rename Parameter Row... and Delete Parameter Row.
 #[test]
@@ -32,7 +32,7 @@ fn a_parameter_row_is_renamed_and_deleted_from_its_title() {
 /// T309: the corner menu's Add User Parameter Row... adds an empty row to every column.
 #[test]
 fn a_user_parameter_row_can_be_added_from_the_corner_menu() {
-    assert!(crate::menus::corner_menu(&sheaf_core::Worksheet::new("Sheet1")).iter().any(|e| matches!(e,
+    assert!(crate::menus::corner_menu(&argos_core::Worksheet::new("Sheet1")).iter().any(|e| matches!(e,
         crate::menus::Entry::Item(i) if i.label == "Add User Parameter Row..."
             && i.cmd == Some(crate::menus::Cmd::Sheet(SheetOp::AddParamRow)))));
     let mut h = start(vec![data_file("param-row")]);
@@ -69,7 +69,7 @@ fn dragging_a_sheet_tab_onto_another_moves_the_sheet() {
         h.state_mut().apply(Action::Sheet { book, op: SheetOp::Add }, &ctx);
     }
     settle(&mut h);
-    let names = |h: &Harness<'static, SheafApp>| -> Vec<String> {
+    let names = |h: &Harness<'static, ArgosApp>| -> Vec<String> {
         project(h).workbook(book).unwrap().sheets.iter().map(|s| s.name.clone()).collect()
     };
     let before = names(&h);
@@ -119,7 +119,7 @@ fn a_sheet_becomes_active_in_the_other_books_of_the_folder() {
     h.state_mut().doc.apply("Books", |p| {
         for name in ["Book2", "Book3"] {
             let b = p.add_workbook(name);
-            p.workbook_mut(b).unwrap().sheets.push(sheaf_core::Worksheet::new(if name == "Book2" {
+            p.workbook_mut(b).unwrap().sheets.push(argos_core::Worksheet::new(if name == "Book2" {
                 "Fit"
             } else {
                 "Other"
@@ -127,7 +127,7 @@ fn a_sheet_becomes_active_in_the_other_books_of_the_folder() {
             others.push(b);
         }
         let wb = p.workbook_mut(book).unwrap();
-        wb.sheets.push(sheaf_core::Worksheet::new("Fit"));
+        wb.sheets.push(argos_core::Worksheet::new("Fit"));
         wb.active_sheet = 1;
     });
     let ctx = h.ctx.clone();

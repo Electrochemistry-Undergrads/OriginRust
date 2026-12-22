@@ -1,7 +1,7 @@
 //! Help > Check for Updates...: asks the installer's launcher to update now and reports what happened.
 //!
 //! The update itself lives in the installer (`installer/README.md`, ADR 0015), not in the app. This
-//! module runs `sheaf-launcher --update-now` (next to `sheaf-app`) on a background thread and turns its
+//! module runs `argos-launcher --update-now` (next to `argos-app`) on a background thread and turns its
 //! exit code into a message. Without the launcher this copy was not set up by the installer (for example a
 //! `cargo run` build) and has nothing to update.
 
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 
-const LAUNCHER: &str = if cfg!(windows) { "sheaf-launcher.exe" } else { "sheaf-launcher" };
+const LAUNCHER: &str = if cfg!(windows) { "argos-launcher.exe" } else { "argos-launcher" };
 
 /// What the check found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    /// The exit codes of `sheaf-launcher --update-now` (`UpdateOutcome::code` in `crates/launcher`).
+    /// The exit codes of `argos-launcher --update-now` (`UpdateOutcome::code` in `crates/launcher`).
     pub fn from_code(code: Option<i32>) -> Outcome {
         match code {
             Some(0) => Outcome::UpToDate,
@@ -38,26 +38,26 @@ impl Outcome {
     /// The title and text of the message that reports it.
     pub fn message(self) -> (&'static str, &'static str) {
         match self {
-            Outcome::UpToDate => ("Check for Updates", "Sheaf is up to date."),
+            Outcome::UpToDate => ("Check for Updates", "Argos is up to date."),
             Outcome::Updated => (
                 "Check for Updates",
-                "A new version of Sheaf was installed.\n\nClose Sheaf and open it again to use it. Your projects are not changed.",
+                "A new version of Argos was installed.\n\nClose Argos and open it again to use it. Your projects are not changed.",
             ),
             Outcome::BuildFailed => (
                 "Check for Updates",
-                "The newest version could not be built on this computer, so Sheaf keeps the version it has. It tries again when a newer version is published.\n\nThe reason is in logs/update.log in the Sheaf install folder.",
+                "The newest version could not be built on this computer, so Argos keeps the version it has. It tries again when a newer version is published.\n\nThe reason is in logs/update.log in the Argos install folder.",
             ),
             Outcome::NotInstalled => (
                 "Check for Updates",
-                "This copy of Sheaf was not set up by the Sheaf installer, so it cannot update itself. Run the installer from the Sheaf repository (installer/README.md) to get updates.",
+                "This copy of Argos was not set up by the Argos installer, so it cannot update itself. Run the installer from the Argos repository (installer/README.md) to get updates.",
             ),
             Outcome::Busy => (
                 "Check for Updates",
-                "An update is already running in the background. It finishes by itself; restart Sheaf afterwards to use it.",
+                "An update is already running in the background. It finishes by itself; restart Argos afterwards to use it.",
             ),
             Outcome::Failed => (
                 "Could not check for updates",
-                "The update did not finish. Check that you are signed in to GitHub and online, then try again.\n\nThe reason is in logs/update.log in the Sheaf install folder.",
+                "The update did not finish. Check that you are signed in to GitHub and online, then try again.\n\nThe reason is in logs/update.log in the Argos install folder.",
             ),
         }
     }
@@ -128,9 +128,9 @@ mod tests {
 
     #[test]
     fn no_launcher_beside_a_plain_build() {
-        let dir = std::env::temp_dir().join(format!("sheaf-update-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-update-check-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("sheaf-app");
+        let exe = dir.join("argos-app");
         assert_eq!(launcher_beside(&exe), None);
         std::fs::write(dir.join(LAUNCHER), "").unwrap();
         assert_eq!(launcher_beside(&exe), Some(dir.join(LAUNCHER)));

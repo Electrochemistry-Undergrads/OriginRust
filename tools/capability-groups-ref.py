@@ -1,7 +1,7 @@
 """Prints crates/calc/tests/fixtures/capability_groups_reference.rs: Process Capability with subgroups of unequal
-sizes (T587) for `sheaf_calc::capability::capability_grouped`, from numpy and scipy.
+sizes (T587) for `argos_calc::capability::capability_grouped`, from numpy and scipy.
 
-Ranges: sigma = sum f_i R_i / d2_i / sum f_i with f_i = d2_i^2 / d3_i^2 (Sheaf's six-decimal d2 and d3 table, which
+Ranges: sigma = sum f_i R_i / d2_i / sum f_i with f_i = d2_i^2 / d3_i^2 (Argos's six-decimal d2 and d3 table, which
 tools/capability-cp-ci-ref.py checks by integration), df = sum f_i / 2; pooled: sqrt(sum SS_i / d) / c4(d + 1) with
 d = sum (n_i - 1) (scipy.special.gammaln); S bar (T596): sum h_i s_i / c4_i / sum h_i with h_i = c4_i^2 / (1 - c4_i^2),
 df = sum h_i / 2, its unbiasedness and relative variance 1 / (2 df) confirmed by simulating 100 000 samples. Cp's interval is the chi-square one with those df, Cpk's Bissell's.

@@ -1,9 +1,9 @@
 //! Origin 2016's symbol shapes 9-20, interiors and fill colour (graphing 5.4, measured in T323).
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{PlotKind, SymbolInterior, SymbolShape, SymbolStyle};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{PlotKind, SymbolInterior, SymbolShape, SymbolStyle};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 const BACKGROUND: Color = Color::rgb(255, 255, 0);
 const R: f64 = 15.0;

@@ -224,7 +224,7 @@ fn bom_encodings_and_windows_metadata_autodetect_without_a_vamas_extension() {
         FIXTURE.as_bytes().windows(b"Synthetic laboratory".len()).position(|p| p == b"Synthetic laboratory").unwrap();
     let mut cp1252 = FIXTURE.as_bytes().to_vec();
     cp1252.splice(windows..windows + b"Synthetic laboratory".len(), b"Caf\xe9 \x93laboratory\x94".iter().copied());
-    let dir = std::env::temp_dir().join(format!("sheaf-vamas-encoding-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-vamas-encoding-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (name, bytes, expected) in [
         ("utf8", utf8, "Café laboratory – 測定"),

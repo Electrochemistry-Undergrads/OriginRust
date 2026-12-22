@@ -1,13 +1,13 @@
 //! Simulate Curve (Analysis > Fitting > Simulate Curve): the values of a built-in fit function for typed
 //! parameters at X values from a range or from a column, written as an X and a Y column on a new sheet.
-//! The numbers come from `sheaf_fit::simulate`, which uses the evaluator of the fits; the choices that
+//! The numbers come from `argos_fit::simulate`, which uses the evaluator of the fits; the choices that
 //! Origin has not been measured on are listed in `docs/spec/fitting.md`, section 13.
 
 use super::dist::{GraphPlot, Output, XyGraph};
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
-use sheaf_fit::library;
-use sheaf_fit::simulate::{self as sim, Spacing};
+use argos_fit::library;
+use argos_fit::simulate::{self as sim, Spacing};
 
 /// Where the X values of [`Tool::SimulateCurve`] come from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,7 +26,7 @@ pub struct SimulateCurveSpec {
     /// Name of a built-in fit function (case does not matter).
     pub function: String,
     /// Parameter values by name. A parameter that is not listed has the starting value of
-    /// `sheaf_fit::simulate::initial_params`.
+    /// `argos_fit::simulate::initial_params`.
     pub params: Vec<(String, f64)>,
     pub x: SimulateX,
     /// Also draw the curve in a new graph.
@@ -49,7 +49,7 @@ impl Default for SimulateCurveSpec {
 const X_NAME: &str = "Simulated X1";
 const Y_NAME: &str = "Simulated Y1";
 
-fn option(e: sheaf_fit::FitError) -> AnalysisError {
+fn option(e: argos_fit::FitError) -> AnalysisError {
     AnalysisError::BadOption(e.to_string())
 }
 

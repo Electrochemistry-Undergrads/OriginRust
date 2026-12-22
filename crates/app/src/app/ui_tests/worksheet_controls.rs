@@ -1,27 +1,27 @@
 use super::*;
 use crate::text_format::Change;
-use sheaf_core::cellformat::{CellFormat, FormatTarget, LabelKind};
+use argos_core::cellformat::{CellFormat, FormatTarget, LabelKind};
 
-fn b(h: &Harness<'static, SheafApp>) -> ColumnId {
+fn b(h: &Harness<'static, ArgosApp>) -> ColumnId {
     sheet(h).column_by_name("B").unwrap().id
 }
-fn book(h: &Harness<'static, SheafApp>) -> WindowId {
+fn book(h: &Harness<'static, ArgosApp>) -> WindowId {
     project(h).workbooks().next().unwrap().id
 }
 
-fn change(h: &mut Harness<'static, SheafApp>, change: Change) {
+fn change(h: &mut Harness<'static, ArgosApp>, change: Change) {
     let request = h.state().text_format().unwrap().request(change);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::FormatText(request), &ctx);
     settle(h);
 }
 
-fn fill(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn fill(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, "Format toolbar: Fill Color");
     click(h, &format!("Fill Color: {name}"));
 }
 
-fn painted(h: &Harness<'static, SheafApp>, text: &str) -> Vec<egui::text::TextFormat> {
+fn painted(h: &Harness<'static, ArgosApp>, text: &str) -> Vec<egui::text::TextFormat> {
     fn walk(shape: &egui::Shape, text: &str, result: &mut Vec<egui::text::TextFormat>) {
         match shape {
             egui::Shape::Vec(v) => {
@@ -42,7 +42,7 @@ fn painted(h: &Harness<'static, SheafApp>, text: &str) -> Vec<egui::text::TextFo
     result
 }
 
-fn start_sheet(tag: &str) -> Harness<'static, SheafApp> {
+fn start_sheet(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = project(&h).workbooks().next().unwrap().id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -77,7 +77,7 @@ fn fill_colour_and_none_preserve_other_styles_and_skip_no_ops() {
     let columns = sheet(&h).columns.clone();
     click(&mut h, "Format toolbar: Underline");
     fill(&mut h, "Red");
-    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(sheaf_core::Color::RED));
+    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(argos_core::Color::RED));
     assert!(sheet(&h).cell_format_at(col, 1).underline);
     assert_eq!(sheet(&h).cell_format_at(col, 0).fill, None);
     let revision = h.state().doc.revision();
@@ -90,7 +90,7 @@ fn fill_colour_and_none_preserve_other_styles_and_skip_no_ops() {
     fill(&mut h, "None");
     assert_eq!(h.state().doc.revision(), revision);
     menu(&mut h, "Edit", "Undo");
-    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(sheaf_core::Color::RED));
+    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(argos_core::Color::RED));
     menu(&mut h, "Edit", "Redo");
     assert_eq!(sheet(&h).cell_format_at(col, 1).fill, None);
     assert_eq!(sheet(&h).columns, columns);
@@ -155,7 +155,7 @@ fn mixed_ranges_labels_and_whole_columns_keep_their_own_underline_and_fill() {
     h.state_mut().doc.apply("Seed mixed style", |p| {
         p.workbook_mut(id).unwrap().sheet_mut().apply_cell_format(
             FormatTarget::cells(vec![col], 1, Some(1)),
-            CellFormat { underline: Some(true), fill: Some(sheaf_core::Color::BLUE), ..Default::default() },
+            CellFormat { underline: Some(true), fill: Some(argos_core::Color::BLUE), ..Default::default() },
         );
     });
     let state = h.state_mut().books.get_mut(&id).unwrap();
@@ -169,7 +169,7 @@ fn mixed_ranges_labels_and_whole_columns_keep_their_own_underline_and_fill() {
     assert!(!sheet(&h).cell_format_at(col, 1).underline && !sheet(&h).cell_format_at(col, 2).underline);
     fill(&mut h, "Green");
     for row in [1, 2] {
-        assert_eq!(sheet(&h).cell_format_at(col, row).fill, Some(sheaf_core::Color::rgb(0, 255, 0)));
+        assert_eq!(sheet(&h).cell_format_at(col, row).fill, Some(argos_core::Color::rgb(0, 255, 0)));
     }
     let state = h.state_mut().books.get_mut(&id).unwrap();
     state.sel = Sel::Label { column: col, row: LabelRow::LongName };
@@ -198,7 +198,7 @@ fn an_open_worksheet_fill_palette_keeps_its_original_selection_and_revision() {
     settle(&mut h);
     click(&mut h, "Fill Color: Red");
     assert_eq!(project(&h), &before);
-    let request = h.state().text_format().unwrap().request(Change::Fill(Some(sheaf_core::Color::RED)));
+    let request = h.state().text_format().unwrap().request(Change::Fill(Some(argos_core::Color::RED)));
     h.state_mut().doc.apply("Unrelated change", |p| p.workbook_mut(id).unwrap().name.push('x'));
     let changed = project(&h).clone();
     h.state_mut().apply(Action::FormatText(request), &egui::Context::default());
@@ -214,7 +214,7 @@ fn formatting_a_locked_formula_column_preserves_its_values_and_formula() {
     h.state_mut().doc.apply("Seed formula", |p| {
         let c = &mut p.workbook_mut(id).unwrap().sheet_mut().columns[1];
         c.formula = Some("A * 2".into());
-        c.recalc = sheaf_core::RecalcMode::Auto;
+        c.recalc = argos_core::RecalcMode::Auto;
     });
     settle(&mut h);
     assert!(sheet(&h).columns[1].is_locked());
@@ -226,7 +226,7 @@ fn formatting_a_locked_formula_column_preserves_its_values_and_formula() {
     ctrl(&mut h, egui::Key::U);
     fill(&mut h, "Blue");
     assert!(sheet(&h).cell_format_at(col, 1).underline);
-    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(sheaf_core::Color::BLUE));
+    assert_eq!(sheet(&h).cell_format_at(col, 1).fill, Some(argos_core::Color::BLUE));
     assert_eq!(sheet(&h).columns, before);
 }
 
@@ -238,14 +238,14 @@ fn toolbar_underline_and_fill_survive_project_and_companion_reopen() {
     fill(&mut h, "Blue");
     let before = sheet(&h).cell_formats.clone();
     let dir = save_dir("worksheet-controls-save");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let file = dir.join(format!("controls.{ext}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         let col = b(&back);
         let style = sheet(&back).cell_format_at(col, 1);
         assert!(style.underline);
-        assert_eq!(style.fill, Some(sheaf_core::Color::BLUE));
+        assert_eq!(style.fill, Some(argos_core::Color::BLUE));
         assert_eq!(sheet(&back).cell_formats, before);
         assert_eq!(column(&back, "B"), [2.5, 4.5, 6.5, 8.5]);
     }

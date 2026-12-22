@@ -6,7 +6,7 @@
 use crate::data::{BoxStats, PlotData, box_stats, histogram_freq};
 use crate::scene::{self, Item};
 use crate::{LayerGeometry, plots::line_stroke};
-use sheaf_core::marginal::MarginalSide;
+use argos_core::marginal::MarginalSide;
 
 /// The width of a marginal box in its layer's position units (measured about 0.4).
 const BOX_WIDTH: f64 = 0.4;
@@ -26,7 +26,7 @@ impl MarginalData {
     pub(crate) fn new(
         values: &[f64],
         side: MarginalSide,
-        hist: &sheaf_core::graph::HistogramStyle,
+        hist: &argos_core::graph::HistogramStyle,
         bins: bool,
         slot: f64,
     ) -> Option<Self> {
@@ -79,7 +79,7 @@ pub(crate) fn draw_marginal(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeom
     // (value, across) to the page: values run along X on top, along Y on the right.
     let at = |v: f64, a: f64| if top { geom.data_to_page(v, a) } else { geom.data_to_page(a, v) };
     let stroke = line_stroke(&pd.plot.line);
-    let rect = |out: &mut Vec<Item>, v0: f64, v1: f64, a0: f64, a1: f64, fill: Option<sheaf_core::Color>| {
+    let rect = |out: &mut Vec<Item>, v0: f64, v1: f64, a0: f64, a1: f64, fill: Option<argos_core::Color>| {
         let (p0, p1, p2, p3) = (at(v0, a0), at(v1, a0), at(v1, a1), at(v0, a1));
         if ![p0.0, p0.1, p2.0, p2.1].iter().all(|c| c.is_finite()) {
             return;

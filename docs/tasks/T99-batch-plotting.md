@@ -30,7 +30,7 @@ list. Matched colour, size, base, data-label and axis tick-label columns follow 
 as do plot-keyed offsets/follows, slope annotations and rug choices. Column copies retain their
 existing first-Y/associated-X scope. Unmatched columns and independent data sources keep the
 existing fallback; the source graph and worksheet data stay unchanged. Graphing 28 distinguishes
-these Sheaf consistency rules from the earlier Native measurements. Whole-book batching remains open.
+these Argos consistency rules from the earlier Native measurements. Whole-book batching remains open.
 
 Regressions cover the three matching modes, auxiliary references, annotation links, unmatched and
 external negative controls, the actual sheet-choice dialog, target labels/scale titles in export,

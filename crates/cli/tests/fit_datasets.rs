@@ -1,18 +1,18 @@
-//! Runs `sheaf fit-implicit` and `sheaf compare-datasets` on small CSV files and checks what they print and write
+//! Runs `argos fit-implicit` and `argos compare-datasets` on small CSV files and checks what they print and write
 //! (fitting.md 17 and 18). The circle is Origin's measured data (tools/origin-ref/t91/circle-data.json).
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-fitdatasets-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-fitdatasets-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -52,7 +52,7 @@ fn the_circle_of_origins_data_is_printed_and_the_report_sheet_written() {
     let input = circle_csv(&dir);
     let out = dir.join("report.csv");
     let (ok, stdout, stderr) =
-        sheaf(&["fit-implicit", input.to_str().unwrap(), "--x", "A", "--y", "B", "--output", out.to_str().unwrap()]);
+        argos(&["fit-implicit", input.to_str().unwrap(), "--x", "A", "--y", "B", "--output", out.to_str().unwrap()]);
     assert!(ok, "{stderr}");
     assert!((value(&stdout, "xc") - 2.0013316).abs() < 1e-5, "{stdout}");
     assert!((value(&stdout, "r") - 5.0035929).abs() < 1e-5, "{stdout}");
@@ -66,9 +66,9 @@ fn an_unknown_function_or_missing_column_is_an_error() {
     let dir = scratch("errors");
     let input = circle_csv(&dir);
     let i = input.to_str().unwrap();
-    let (ok, _, stderr) = sheaf(&["fit-implicit", i, "--x", "A", "--y", "B", "--function", "PlaneMod"]);
+    let (ok, _, stderr) = argos(&["fit-implicit", i, "--x", "A", "--y", "B", "--function", "PlaneMod"]);
     assert!(!ok && stderr.contains("no implicit function"), "{stderr}");
-    let (ok, _, stderr) = sheaf(&["fit-implicit", i, "--x", "A", "--y", "Nope"]);
+    let (ok, _, stderr) = argos(&["fit-implicit", i, "--x", "A", "--y", "Nope"]);
     assert!(!ok && stderr.contains("Nope"), "{stderr}");
 }
 
@@ -87,14 +87,14 @@ fn two_datasets_are_compared_and_the_boxes_leave_blocks_out() {
     }
     std::fs::write(&path, text).unwrap();
     let p = path.to_str().unwrap();
-    let (ok, stdout, stderr) = sheaf(&["compare-datasets", p, "--y1", "B", "--y2", "D"]);
+    let (ok, stdout, stderr) = argos(&["compare-datasets", p, "--y1", "B", "--y2", "D"]);
     assert!(ok, "{stderr}");
     assert!(
         stdout.contains("Data1") && stdout.lines().any(|l| l.starts_with("Intercept")) && stdout.contains("Prob>F"),
         "{stdout}"
     );
     assert!(stdout.contains("are different"), "{stdout}");
-    let (ok, stdout, stderr) = sheaf(&[
+    let (ok, stdout, stderr) = argos(&[
         "compare-datasets",
         p,
         "--y1",

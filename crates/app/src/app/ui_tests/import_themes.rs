@@ -4,26 +4,26 @@
 
 use super::*;
 use crate::actions::ImportPick;
-use sheaf_io::ImportKind;
-use sheaf_io::ascii::Delimiter;
-use sheaf_io::batch::ImportMode;
-use sheaf_io::themes::{self, AsciiSettings, ChiSettings, ExcelSettings, Kind, ThemeStore};
+use argos_io::ImportKind;
+use argos_io::ascii::Delimiter;
+use argos_io::batch::ImportMode;
+use argos_io::themes::{self, AsciiSettings, ChiSettings, ExcelSettings, Kind, ThemeStore};
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-themes-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-themes-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 /// Starts the application with this theme folder; the "restart" of a test starts it again.
-fn start_with(themes_dir: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(themes_dir: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { themes_dir, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
@@ -34,30 +34,30 @@ fn csv(dir: &Path, name: &str) -> PathBuf {
     path
 }
 
-fn open_ascii(h: &mut Harness<'static, SheafApp>, file: &Path) {
+fn open_ascii(h: &mut Harness<'static, ArgosApp>, file: &Path) {
     h.state_mut().start_import(Some(vec![file.to_path_buf()]), ImportPick::Single);
     settle(h);
 }
 
-fn open_excel(h: &mut Harness<'static, SheafApp>, file: &Path) {
+fn open_excel(h: &mut Harness<'static, ArgosApp>, file: &Path) {
     h.state_mut().start_import(Some(vec![file.to_path_buf()]), ImportPick::Excel);
     settle(h);
 }
 
-fn ascii<'a>(h: &'a Harness<'static, SheafApp>) -> &'a crate::dialogs::import::ImportDialog {
+fn ascii<'a>(h: &'a Harness<'static, ArgosApp>) -> &'a crate::dialogs::import::ImportDialog {
     h.state().import.as_ref().expect("the import window is open")
 }
 
-fn ascii_mut<'a>(h: &'a mut Harness<'static, SheafApp>) -> &'a mut crate::dialogs::import::ImportDialog {
+fn ascii_mut<'a>(h: &'a mut Harness<'static, ArgosApp>) -> &'a mut crate::dialogs::import::ImportDialog {
     h.state_mut().import.as_mut().expect("the import window is open")
 }
 
-fn excel_window<'a>(h: &'a mut Harness<'static, SheafApp>) -> &'a mut crate::dialogs::import_excel::ExcelImportDialog {
+fn excel_window<'a>(h: &'a mut Harness<'static, ArgosApp>) -> &'a mut crate::dialogs::import_excel::ExcelImportDialog {
     h.state_mut().import_excel.as_mut().expect("the Excel window is open")
 }
 
 /// Sets the options a theme should bring back: semicolon, the CHI current inverted, a text type.
-fn tweak(h: &mut Harness<'static, SheafApp>) {
+fn tweak(h: &mut Harness<'static, ArgosApp>) {
     ascii_mut(h).edit_options(|kind, ascii, chi| {
         *kind = ImportKind::Ascii;
         ascii.delimiter = Delimiter::Semicolon;
@@ -68,13 +68,13 @@ fn tweak(h: &mut Harness<'static, SheafApp>) {
 }
 
 /// Menu of the row, then an entry of it.
-fn row_menu(h: &mut Harness<'static, SheafApp>, entry: &str) {
+fn row_menu(h: &mut Harness<'static, ArgosApp>, entry: &str) {
     click(h, "Manage");
     click(h, entry);
 }
 
 /// Save As... and the name typed in the prompt.
-fn save_as(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn save_as(h: &mut Harness<'static, ArgosApp>, name: &str) {
     row_menu(h, "Save As...");
     // The box starts with the name of the selected theme.
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -85,13 +85,13 @@ fn save_as(h: &mut Harness<'static, SheafApp>, name: &str) {
 }
 
 /// Picks an entry of the Dialog Theme list.
-fn choose(h: &mut Harness<'static, SheafApp>, shown: &str, entry: &str) {
+fn choose(h: &mut Harness<'static, ArgosApp>, shown: &str, entry: &str) {
     h.get_by_value(shown).click();
     settle(h);
     click(h, entry);
 }
 
-fn ok(h: &mut Harness<'static, SheafApp>) {
+fn ok(h: &mut Harness<'static, ArgosApp>) {
     // The window's OK is the only button of that name while the prompt is closed.
     click(h, "OK");
 }
@@ -261,7 +261,7 @@ fn the_name_prompt_refuses_an_empty_name_and_the_built_in_names() {
     open_ascii(&mut h, &csv(&dir, "a.csv"));
     row_menu(&mut h, "Save As...");
     let prompt_save =
-        |h: &Harness<'static, SheafApp>| h.query_all_by_label("Save").any(|n| !n.accesskit_node().is_disabled());
+        |h: &Harness<'static, ArgosApp>| h.query_all_by_label("Save").any(|n| !n.accesskit_node().is_disabled());
     assert!(!prompt_save(&h), "no name, no Save");
     h.event(egui::Event::Text("<default>".to_string()));
     settle(&mut h);
@@ -501,7 +501,7 @@ fn add_sparklines_in_import_options_gives_the_imported_sheet_its_sparklines_row(
     let mut h = start_with(Some(dir.join("themes")));
     let file = csv(&dir, "s.csv");
     open_ascii(&mut h, &file);
-    assert_eq!(ascii(&h).theme_state().0.ascii.sparklines, sheaf_io::ascii::AddSparklines::No);
+    assert_eq!(ascii(&h).theme_state().0.ascii.sparklines, argos_io::ascii::AddSparklines::No);
     // The list of Import Options: Origin's three choices.
     choose(&mut h, "No", "Yes(if less than 50 columns)");
     click(&mut h, "OK");

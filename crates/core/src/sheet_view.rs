@@ -9,7 +9,7 @@ use crate::{Column, Worksheet};
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
 
-/// One switch of the corner menu that Sheaf has.
+/// One switch of the corner menu that Argos has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewSwitch {
     LongName,
@@ -173,7 +173,7 @@ pub struct SheetView {
     /// The Categories row (T187); off on a new sheet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub categories: bool,
-    /// None uses Sheaf's original grid and print defaults (T59).
+    /// None uses Argos's original grid and print defaults (T59).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_missing_as_blank: Option<bool>,
     /// The row capacity chosen in Worksheet Properties. Data can extend beyond it (T59).

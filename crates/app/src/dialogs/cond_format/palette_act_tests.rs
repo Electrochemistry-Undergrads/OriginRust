@@ -82,7 +82,7 @@ fn act_file_bad_lengths_counts_and_renamed_binary_are_rejected_without_changing_
     let rule = edit.rule();
     let encoded = serde_json::to_vec(&rule).unwrap();
     std::fs::remove_file(&path).unwrap();
-    let restored: sheaf_core::condformat::heatmap::Heatmap = serde_json::from_slice(&encoded).unwrap();
+    let restored: argos_core::condformat::heatmap::Heatmap = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(restored, rule, "rule owns colors after source removal");
     let renamed = path.with_extension("pal");
     std::fs::write(&renamed, input).unwrap();

@@ -1,8 +1,8 @@
 //! Opt-in creation of the existing layer colour-scale object (T80).
 
 use anyhow::{Result, bail};
-use sheaf_core::graph::Graph;
-use sheaf_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::graph::Graph;
+use argos_core::layer_scale::{LayerScale, LayerScaleKind};
 
 pub(super) fn ensure(graph: &mut Graph) -> Result<()> {
     let kind = LayerScaleKind::Color;
@@ -20,8 +20,8 @@ pub(super) fn ensure(graph: &mut Graph) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use crate::plot::{PlotSpec, Style, build_graph};
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, ColumnId, Designation, Project};
 
     fn data() -> (Project, ColumnId) {
         let mut p = Project::new();

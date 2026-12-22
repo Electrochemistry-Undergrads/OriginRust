@@ -1,5 +1,5 @@
 //! RGB and HTML inputs share one explicit text-colour draft.
-use sheaf_core::Color;
+use argos_core::Color;
 
 pub(super) struct Draft {
     pub channels: [String; 3],

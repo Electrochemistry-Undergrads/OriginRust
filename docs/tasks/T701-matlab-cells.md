@@ -10,7 +10,7 @@ Measured in Origin 2016 on level 5 files written by `scipy.io.savemat` (a 1 x 3 
 array; a 2 x 1 cell column and a nested cell; a structure with a cell field) and a hand-written MATLAB 7.3 file with a
 structure: the plain `impMatlab` skips cell arrays and structures (other variables import as usual); the hierarchical
 import lists them and names a cell element by its index, `c(1,2)` (nested `s.cc(1,1)`), and a 7.3 structure's fields
-`st.x`. Sheaf now reads level 5 cell arrays (elements in MATLAB's column-major order, each named by its index, nested
+`st.x`. Argos now reads level 5 cell arrays (elements in MATLAB's column-major order, each named by its index, nested
 cells and structures by path) and MATLAB 7.3 structures (groups whose `MATLAB_class` is "struct") into the one sheet
 of the level 5 layout, named as Origin's hierarchical import names them.
 

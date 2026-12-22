@@ -30,7 +30,7 @@ pub enum NormalizeMethod {
     Sum,
     /// Origin's `ref` (T260): scale the data so that its statistic `stat` equals `target` (the same
     /// statistic of a reference column): `y * target / stat(y)`. OriginLab does not print the formula;
-    /// this reading is Sheaf's.
+    /// this reading is Argos's.
     MatchStat { stat: RefStat, target: f64 },
 }
 

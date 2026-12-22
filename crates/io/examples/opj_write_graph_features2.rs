@@ -2,21 +2,21 @@
 //! (area plots, tick label number formats, plot groups of column plots, panels),
 //! for checking them in Origin with `tools/origin-ref/opj-verify-graph-features.ps1`.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_graph_features2 -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_graph_features2 -- <output folder>`
 //!
 //! - `gw-area.opj`: area plots, one and two curves, with chosen colours.
 //! - `gw-groups.opj`: two and three column plots in one layer (side by side), with an error bar, and a lone column plot.
 //! - `gw-panels.opj`: a stack of three panels (X linked), the same with a gap, a grid, a graph with Y linked and one with both.
 //! - `gw-fmt.opj`: tick label number formats (decimal places, scientific).
 
-use sheaf_core::Project;
-use sheaf_core::color::Color;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::graph::TickFormat;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::panels::PanelLayout;
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::color::Color;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::graph::TickFormat;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::panels::PanelLayout;
+use argos_core::template::Template;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::path::Path;
 
 fn col(short: &str, d: Designation, data: Vec<f64>, long: &str, units: &str) -> Column {
@@ -143,7 +143,7 @@ fn main() {
     std::fs::create_dir_all(dir).expect("the output folder can be made");
     for (name, project) in [("gw-area", area()), ("gw-fmt", fmt()), ("gw-groups", groups()), ("gw-panels", panels())] {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("wrote {}", path.display());
                 for w in warnings {

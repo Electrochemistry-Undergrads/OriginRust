@@ -1,5 +1,6 @@
 //! Edits the row subset of one added browser range without applying it to the parent.
 
+use crate::buttons::push;
 use eframe::egui;
 
 pub(super) enum Outcome {
@@ -83,11 +84,11 @@ impl RowsDialog {
                 }
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let cancel = ui.add_sized([64.0, 24.0], egui::Button::new("Cancel"));
+                        let cancel = ui.add_sized([64.0, 24.0], push(egui::Button::new("Cancel")));
                         if cancel.clicked() || (!first_frame && enter && cancel.has_focus()) {
                             outcome = Outcome::Closed;
                         }
-                        accept = ui.add_sized([64.0, 24.0], egui::Button::new("OK")).clicked();
+                        accept = ui.add_sized([64.0, 24.0], push(egui::Button::new("OK"))).clicked();
                     });
                 });
                 accept |= !first_frame && enter && matches!(outcome, Outcome::Open);

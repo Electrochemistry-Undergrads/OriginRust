@@ -4,7 +4,7 @@
 //! move together; the frame, the grid and the data stay.
 
 use crate::Rect;
-use sheaf_core::graph::{Axis, AxisSide};
+use argos_core::graph::{Axis, AxisSide};
 
 /// The offset in percent that puts `axis` at its "At Position =" value (T243): where `other` (the
 /// other axis of the layer) has that value, measured inward from the axis' own edge, the frame's

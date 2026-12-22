@@ -1,11 +1,11 @@
 //! Classic object palettes preserve captured targets, unrelated fields and history.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::graph::{Font, TextLabel};
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::straight_line::StraightLine;
+use argos_core::Color;
+use argos_core::graph::{Font, TextLabel};
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::straight_line::StraightLine;
 
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -26,13 +26,13 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn select(h: &mut Harness<'static, SheafApp>, object: ObjectKind) {
+fn select(h: &mut Harness<'static, ArgosApp>, object: ObjectKind) {
     let id = graph(h).id;
     h.state_mut().graphs.get_mut(&id).unwrap().selected = Some((0, object));
     settle(h);
 }
 
-fn choice(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str) {
+fn choice(h: &mut Harness<'static, ArgosApp>, fill: bool, name: &str) {
     let prefix = if fill { "Fill Color" } else { "Line Color" };
     click(h, &format!("Format toolbar: {prefix}"));
     if !["Black", "Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White", "None"].contains(&name) {
@@ -43,9 +43,9 @@ fn choice(h: &mut Harness<'static, SheafApp>, fill: bool, name: &str) {
     assert!(h.query_by_label(&format!("{prefix}: Royal")).is_none(), "submenu closes");
 }
 
-fn rendered_colors(h: &Harness<'static, SheafApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
-    use sheaf_plot::scene::Item;
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn rendered_colors(h: &Harness<'static, ArgosApp>, object: ObjectKind, fill: bool) -> Vec<Color> {
+    use argos_plot::scene::Item;
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = &scene.layers[0];
     let target = layer.objects.iter().find(|o| o.layer == 0 && o.kind == object).unwrap();
     layer.overlay[target.items.clone()]
@@ -193,12 +193,12 @@ fn object_colors_preserve_text_geometry_svg_and_native_companion_saves() {
     assert_eq!(expected.labels, before.labels);
     assert_eq!(expected.legend.font, before.legend.font);
     assert_eq!(expected.legend.text, before.legend.text);
-    let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
     for color in ["#FF8000", "#0000A0", "#800000", "#80FFFF"] {
         assert!(svg.contains(color), "{color}");
     }
     let dir = save_dir("object-classic-save");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("objects.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);

@@ -6,7 +6,7 @@ with `kmeans` (`re-workspace/scratch/t683` p2, local only).
 
 ## What it does
 
-Origin's `iter` refuses 0 and 1 and gives the same report for 2, 3, 10 and 100; Sheaf now refuses an iteration limit
+Origin's `iter` refuses 0 and 1 and gives the same report for 2, 3, 10 and 100; Argos now refuses an iteration limit
 below 2 (calc error, window minimum 2). The earlier note that `iter:=1` gave the default's result was a leftover read.
 
 ## Tests

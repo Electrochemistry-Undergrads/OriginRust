@@ -2,15 +2,15 @@
 //!
 //! Origin's documentation: while the switch is on, a graph object that is moved or resized snaps to
 //! the lines of the page's object grid, and the point that snaps is the object's top-left corner
-//! unless its Position tab says otherwise. Sheaf has no such tab, so it is always the top-left corner.
+//! unless its Position tab says otherwise. Argos has no such tab, so it is always the top-left corner.
 //!
-//! Sheaf's choices where the documentation is silent (not measured): the grid does not have to be
+//! Argos's choices where the documentation is silent (not measured): the grid does not have to be
 //! shown; it is the Object Grid also while the coarser Layer Grid is shown; several objects moved
 //! together keep their places relative to each other, and the corner of the box around them all snaps.
 
-use sheaf_core::graph::{Graph, PageGrid};
-use sheaf_plot::LayerGeometry;
-use sheaf_plot::scene::{ObjectKind, Scene};
+use argos_core::graph::{Graph, PageGrid};
+use argos_plot::LayerGeometry;
+use argos_plot::scene::{ObjectKind, Scene};
 
 use crate::view_modes::grid_intervals;
 

@@ -1,6 +1,6 @@
 //! A voltammetry-style session over pipes: a synthetic peak file is imported, paged through,
 //! plotted, integrated, fitted with a Gauss peak, exported as PNG and saved as `.opj`. The fit is
-//! compared with `sheaf-ops` (the path the command line also calls) and with the known peak, the
+//! compared with `argos-ops` (the path the command line also calls) and with the known peak, the
 //! integral with a trapezoid sum. Only synthetic data is used.
 
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-sess-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-sess-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p)
@@ -26,7 +26,7 @@ impl Drop for Dir {
 }
 
 fn run(root: &Path, lines: &[Value]) -> Vec<Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_argos-mcp"))
         .arg("--root")
         .arg(root)
         .stdin(Stdio::piped())
@@ -147,18 +147,18 @@ fn import_to_save_session() {
     numbers(&payload(reply(&r, 8)), &mut found);
     assert!(found.iter().any(|v| (v - trapezoid).abs() < 1e-9), "{trapezoid} not in {found:?}");
 
-    // The same fit through sheaf-ops, which the command line also calls.
-    let mut project = sheaf_core::Project::new();
-    let request = sheaf_ops::import::ImportRequest {
+    // The same fit through argos-ops, which the command line also calls.
+    let mut project = argos_core::Project::new();
+    let request = argos_ops::import::ImportRequest {
         files: vec![dir.0.join("cv.csv")],
-        ..sheaf_ops::import::ImportRequest::default()
+        ..argos_ops::import::ImportRequest::default()
     };
-    sheaf_ops::import::import_files(&mut project, &request).unwrap();
+    argos_ops::import::import_files(&mut project, &request).unwrap();
     let spec =
-        sheaf_ops::fit::FitSpec { model: "Gauss".into(), y: vec!["B".into()], ..sheaf_ops::fit::FitSpec::default() };
-    let prepared = sheaf_ops::fit::prepare(&spec).unwrap();
-    let direct = sheaf_ops::fit::run(&mut project, &spec, &prepared).unwrap();
-    let sheaf_ops::fit::FitRun::Fits { outcomes, .. } = direct.run else { panic!() };
+        argos_ops::fit::FitSpec { model: "Gauss".into(), y: vec!["B".into()], ..argos_ops::fit::FitSpec::default() };
+    let prepared = argos_ops::fit::prepare(&spec).unwrap();
+    let direct = argos_ops::fit::run(&mut project, &spec, &prepared).unwrap();
+    let argos_ops::fit::FitRun::Fits { outcomes, .. } = direct.run else { panic!() };
     let want = &outcomes[0].report;
     let fit = payload(reply(&r, 9));
     let params = fit["outcomes"][0]["parameters"].as_array().unwrap();
@@ -205,14 +205,14 @@ fn files_outside_the_root_are_refused_everywhere() {
         &[
             call(1, "import_files", json!({"files": [abs]})),
             call(2, "open_project", json!({"path": other.0.join("p.opj").display().to_string()})),
-            call(3, "save_project", json!({"path": other.0.join("p.sheaf").display().to_string()})),
+            call(3, "save_project", json!({"path": other.0.join("p.argos").display().to_string()})),
             call(4, "export_data", json!({"path": "../x.csv"})),
         ],
     );
     for id in 1..=4 {
         assert_eq!(reply(&r, id)["result"]["isError"], true, "{}", reply(&r, id));
     }
-    assert!(!other.0.join("p.sheaf").exists());
+    assert!(!other.0.join("p.argos").exists());
 }
 
 fn decode_base64(s: &str) -> Vec<u8> {

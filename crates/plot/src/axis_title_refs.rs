@@ -1,6 +1,6 @@
 //! Numeric plot references in axis titles. Inserted metadata is not rescanned.
-use sheaf_core::Project;
-use sheaf_core::graph::{Graph, Layer, Plot};
+use argos_core::Project;
+use argos_core::graph::{Graph, Layer, Plot};
 
 struct Reference<'a> {
     start: usize,

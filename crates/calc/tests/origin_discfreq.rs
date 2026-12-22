@@ -9,8 +9,8 @@
 #[path = "fixtures/discfreq_origin.rs"]
 mod fixtures;
 
+use argos_calc::{Category, DiscSort, discrete_frequency};
 use fixtures::*;
-use sheaf_calc::{Category, DiscSort, discrete_frequency};
 
 fn label(c: &Category) -> String {
     match c {

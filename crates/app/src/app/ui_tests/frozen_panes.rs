@@ -1,10 +1,10 @@
 use super::*;
-use sheaf_core::Frozen;
+use argos_core::Frozen;
 
 /// A file of 60 rows and 30 columns whose value at row r, column c (0-based) is
 /// (r + 1) * 100 + c + 1, so every cell shows a distinct number that names its place.
 fn wide_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("wide.csv");
@@ -20,7 +20,7 @@ fn wide_file(tag: &str) -> PathBuf {
 
 /// The workbook window of the tests shows the columns A to F and 14 rows: a frozen block of two
 /// columns (84 + 2 * 67 points) is just under half of the 472 point wide window.
-fn start_wide(tag: &str) -> Harness<'static, SheafApp> {
+fn start_wide(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![wide_file(tag)]);
     show_window(&mut h, "Book1 - wide.csv");
     h
@@ -32,12 +32,12 @@ fn cell_text(r: usize, c: usize) -> String {
 }
 
 /// The rectangle of the text if it is drawn.
-fn rect_opt(h: &Harness<'static, SheafApp>, text: &str) -> Option<egui::Rect> {
+fn rect_opt(h: &Harness<'static, ArgosApp>, text: &str) -> Option<egui::Rect> {
     h.query_all(By::new().role(egui::accesskit::Role::Label).value(text)).next().map(|n| n.rect())
 }
 
 /// Two clicks on the text (a double click starts editing).
-fn edit_click(h: &mut Harness<'static, SheafApp>, text: &str) {
+fn edit_click(h: &mut Harness<'static, ArgosApp>, text: &str) {
     pause(h);
     let node = grid_text(h, text);
     node.click();
@@ -45,16 +45,16 @@ fn edit_click(h: &mut Harness<'static, SheafApp>, text: &str) {
     settle(h);
 }
 
-fn frozen(h: &Harness<'static, SheafApp>) -> Frozen {
+fn frozen(h: &Harness<'static, ArgosApp>) -> Frozen {
     sheet(h).frozen
 }
 
-fn rect_of(h: &Harness<'static, SheafApp>, text: &str) -> egui::Rect {
+fn rect_of(h: &Harness<'static, ArgosApp>, text: &str) -> egui::Rect {
     grid_text(h, text).rect()
 }
 
 /// The mouse wheel turned by `lines` (positive scrolls down and right) with the pointer at `at`.
-fn wheel(h: &mut Harness<'static, SheafApp>, at: egui::Pos2, right: f32, down: f32) {
+fn wheel(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2, right: f32, down: f32) {
     h.event(egui::Event::PointerMoved(at));
     h.step();
     for _ in 0..4 {
@@ -69,22 +69,22 @@ fn wheel(h: &mut Harness<'static, SheafApp>, at: egui::Pos2, right: f32, down: f
     h.run_steps(40);
 }
 
-fn freeze_shortcut(h: &mut Harness<'static, SheafApp>) {
+fn freeze_shortcut(h: &mut Harness<'static, ArgosApp>) {
     key_with(h, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::F);
 }
 
-fn offsets(h: &Harness<'static, SheafApp>) -> (f32, f32) {
+fn offsets(h: &Harness<'static, ArgosApp>) -> (f32, f32) {
     book_ui(h).scroll_offsets()
 }
 
 /// Freezes with the shortcut after clicking the cell at row r and column c (0-based).
-fn freeze_at(h: &mut Harness<'static, SheafApp>, r: usize, c: usize) {
+fn freeze_at(h: &mut Harness<'static, ArgosApp>, r: usize, c: usize) {
     click_text(h, &cell_text(r, c));
     freeze_shortcut(h);
 }
 
 /// The first column at or after `from` whose cell in row `r` is drawn right of `x`.
-fn first_right_of(h: &Harness<'static, SheafApp>, r: usize, from: usize, x: f32) -> usize {
+fn first_right_of(h: &Harness<'static, ArgosApp>, r: usize, from: usize, x: f32) -> usize {
     (from..30)
         .find(|c| {
             h.query_all(By::new().role(egui::accesskit::Role::Label).value(&cell_text(r, *c)))
@@ -94,7 +94,7 @@ fn first_right_of(h: &Harness<'static, SheafApp>, r: usize, from: usize, x: f32)
         .expect("a scrolling cell is drawn")
 }
 
-fn select_in_state(h: &mut Harness<'static, SheafApp>, sel: Sel) {
+fn select_in_state(h: &mut Harness<'static, ArgosApp>, sel: Sel) {
     let book = project(h).workbooks().next().unwrap().id;
     let sheet = sheet(h).clone();
     let state = h.state_mut().books.get_mut(&book).unwrap();
@@ -246,7 +246,7 @@ fn dragging_a_selection_across_the_boundary_works_in_both_directions() {
 }
 
 /// Press at `from`, move to `to`, hold for some frames and release.
-fn drag_and_hold(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2, frames: usize) {
+fn drag_and_hold(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2, frames: usize) {
     let button = |pos, pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -374,7 +374,7 @@ fn at_cell(col: usize, row: usize) -> Sel {
     Sel::Cells { anchor: (col, row), end: (col, row) }
 }
 
-fn go_to(h: &mut Harness<'static, SheafApp>, column: usize, row: usize) {
+fn go_to(h: &mut Harness<'static, ArgosApp>, column: usize, row: usize) {
     let book = project(h).workbooks().next().unwrap().id;
     let sheet = sheet(h).clone();
     h.state_mut().books.get_mut(&book).unwrap().go_to(&sheet, column, row);
@@ -388,7 +388,7 @@ fn go_to_a_far_row_of_a_filtered_sheet_lands_below_the_frozen_rows() {
     h.state_mut().doc.apply("Filter", |p| {
         let id = p.workbooks().next().unwrap().id;
         let s = p.workbook_mut(id).unwrap().sheet_mut();
-        s.filter = Some(sheaf_core::rowfilter::RowFilter {
+        s.filter = Some(argos_core::rowfilter::RowFilter {
             condition: "fixture".into(),
             enabled: true,
             keep: (0..60).map(|r| r % 2 == 0).collect(),
@@ -410,7 +410,7 @@ fn dragging_the_edge_of_a_frozen_head_resizes_the_column_and_the_width_survives_
     let mut h = start_wide("fp-resize");
     freeze_at(&mut h, 3, 2);
     settle(&mut h);
-    let width_of_a = |h: &Harness<'static, SheafApp>| {
+    let width_of_a = |h: &Harness<'static, ArgosApp>| {
         let (a, b) = (rect_of(h, "A(X1)").center().x, rect_of(h, "B(Y1)").center().x);
         2.0 * (b - a) - 67.0
     };
@@ -437,7 +437,7 @@ fn dragging_a_frozen_head_edge_far_right_stops_at_the_cap_and_keeps_both_columns
     let mut h = start_wide("fp-resize-cap");
     freeze_at(&mut h, 3, 2);
     settle(&mut h);
-    let width_of_a = |h: &Harness<'static, SheafApp>| {
+    let width_of_a = |h: &Harness<'static, ArgosApp>| {
         let (a, b) = (rect_of(h, "A(X1)").center().x, rect_of(h, "B(Y1)").center().x);
         2.0 * (b - a) - 67.0
     };
@@ -474,9 +474,9 @@ fn dragging_a_frozen_head_edge_far_right_stops_at_the_cap_and_keeps_both_columns
 }
 
 #[test]
-fn frozen_panes_are_saved_in_the_sheaf_file_and_come_back() {
+fn frozen_panes_are_saved_in_the_argos_file_and_come_back() {
     let dir = save_dir("frozen");
-    let path = dir.join("frozen.sheaf");
+    let path = dir.join("frozen.argos");
     let mut h = start_wide("fp-save");
     freeze_at(&mut h, 3, 2);
     assert_eq!(frozen(&h), Frozen { rows: 3, columns: 2 });

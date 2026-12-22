@@ -1,6 +1,6 @@
 use super::*;
 
-fn prepared(name: &str) -> (Harness<'static, SheafApp>, WindowId, Vec<ColumnId>) {
+fn prepared(name: &str) -> (Harness<'static, ArgosApp>, WindowId, Vec<ColumnId>) {
     let mut h = start(vec![data_file(name)]);
     let (book, _) = window_ids(&h);
     h.state_mut().doc.apply("Grouping metadata", |p| {
@@ -23,7 +23,7 @@ fn prepared(name: &str) -> (Harness<'static, SheafApp>, WindowId, Vec<ColumnId>)
     (h, book, ys)
 }
 
-fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn number(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     let at = h.get_by_label(name).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);

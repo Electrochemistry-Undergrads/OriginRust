@@ -1,9 +1,9 @@
 # T379: Sankey diagrams
 
 **Status:** done 2026-11-22 (Claude Windows "claude:1", graphing 14.32), not measured (Origin 2020 feature).
-Plot > Categorical > Sankey Diagram and `sheaf plot -t sankey [--group SOURCE,TARGET]`: flows of a value column
+Plot > Categorical > Sankey Diagram and `argos plot -t sankey [--group SOURCE,TARGET]`: flows of a value column
 between the nodes of a source and a target column, stages by longest path, nodes sized by flow, curved bands in the
-source's colour; `PlotKind::Sankey`, `SankeyStyle`, `sheaf_calc::sankey`.
+source's colour; `PlotKind::Sankey`, `SankeyStyle`, `argos_calc::sankey`.
 **Size:** M. **Source:** HANDOFF C, origin-2026-2027-gaps "Sankey and alluvial diagrams".
 
 ## Tests

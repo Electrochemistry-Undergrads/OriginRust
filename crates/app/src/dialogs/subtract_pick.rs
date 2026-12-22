@@ -4,11 +4,12 @@
 //! the straight line through them as a new Y column behind the data (`Tool::SubtractLine` with both points given)
 //! and draws it on the graph, as one undo step. From a workbook the typed window of `manip_options.rs` is used.
 
+use crate::buttons::{PushButton as _, push};
 use crate::reader;
+use argos_core::analysis::{AnalysisError, LinePoint, Report, Request, RowRange, SubtractLineSpec, Tool};
+use argos_core::graph::PlotKind;
+use argos_core::{ColumnId, Document, Project, WindowId};
 use eframe::egui;
-use sheaf_core::analysis::{AnalysisError, LinePoint, Report, Request, RowRange, SubtractLineSpec, Tool};
-use sheaf_core::graph::PlotKind;
-use sheaf_core::{ColumnId, Document, Project, WindowId};
 
 /// What the window asks of the application after a frame.
 pub enum SubtractPickOutcome {
@@ -130,13 +131,13 @@ impl SubtractPickDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.points.is_empty(), egui::Button::new("Remove Last")).clicked() {
+                    if ui.add_enabled(!self.points.is_empty(), push(egui::Button::new("Remove Last"))).clicked() {
                         self.points.pop();
                     }
-                    if ui.add_enabled(self.points.len() == 2, egui::Button::new("Subtract")).clicked() {
+                    if ui.add_enabled(self.points.len() == 2, push(egui::Button::new("Subtract"))).clicked() {
                         run = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         cancel = true;
                     }
                 });

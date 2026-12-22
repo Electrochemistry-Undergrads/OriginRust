@@ -10,8 +10,8 @@
 #[path = "fixtures/stats4_power_origin.rs"]
 mod fixtures;
 
+use argos_calc::*;
 use fixtures::*;
-use sheaf_calc::*;
 
 fn test_of(kind: u8) -> PowerTest {
     [PowerTest::OneSample, PowerTest::TwoSample, PowerTest::Paired][kind as usize - 1]

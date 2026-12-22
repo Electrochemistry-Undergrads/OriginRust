@@ -6,7 +6,7 @@ list (Famos, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::famos` reads imc FAMOS files (recognised by `|CF,`) as Origin 2016's Famos filter laid out hand-made files:
+`argos_io::famos` reads imc FAMOS files (recognised by `|CF,`) as Origin 2016's Famos filter laid out hand-made files:
 one sheet Sheet1 with a column per component (X components first), named and labelled from `CN` and `CR`, scaled by
 `CR`, and the `CD` step as the sampling interval of groups without an X component.
 

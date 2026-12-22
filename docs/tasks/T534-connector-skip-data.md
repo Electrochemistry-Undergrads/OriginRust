@@ -4,7 +4,7 @@
 option). The Auto Refresh window of an imported workbook has "Keep the data out of the project file": the project
 file then holds the book's columns and link but no data, and opening the project reads the source again with the
 saved importer settings; a source that cannot be read leaves the book empty with a note. `Workbook::skip_saving_data`,
-`sheaf_io::read_skipped_books`.
+`argos_io::read_skipped_books`.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Data Connectors and periodic refresh" (the rest of T442).
 
 ## Tests

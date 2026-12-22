@@ -35,8 +35,8 @@ fn the_intersect_gadget_opens_as_a_rectangle_over_the_middle_60_percent_of_both_
     h.state_mut().apply(Action::StartIntersect { graph }, &ctx);
     settle(&mut h);
     let g = h.state().graphs[&graph].gadget.expect("the gadget is open");
-    let geom = sheaf_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
-    let place = sheaf_plot::stack_places(project(&h), graph, 0).unwrap();
+    let geom = argos_plot::layout_geometry(project(&h), graph).unwrap().remove(0);
+    let place = argos_plot::stack_places(project(&h), graph, 0).unwrap();
     let place = place[g.plot];
     for (v, u) in [(g.x0, 0.2), (g.x1, 0.8)] {
         assert!((place.x(v) - geom.x.from_unit(u)).abs() < 1e-9 * geom.x.from_unit(u).abs().max(1.0), "{v} at {u}");

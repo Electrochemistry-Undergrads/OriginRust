@@ -14,14 +14,14 @@
 //! dimension, long name its `core:label`, units its `core:units`, X when the label is "Time" (and the sheet's first
 //! column); user parameter rows "Channel Name" and the dimension's other tags (the name after the namespace); raw values
 //! (messages) as lowercase hexadecimal text. Origin pads columns to the channel's output sample count and writes a
-//! message column of a multi-channel test into the wrong columns; Sheaf writes the values the blocks hold.
+//! message column of a multi-channel test into the wrong columns; Argos writes the values the blocks hold.
 
 use crate::error::IoError;
 use crate::pzfx::{Element, Node, parse_xml};
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 

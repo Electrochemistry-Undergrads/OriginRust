@@ -1,6 +1,6 @@
 //! RGB/HTML draft; the caller owns and preserves source opacity.
 
-use sheaf_core::Color;
+use argos_core::Color;
 
 #[derive(Clone)]
 pub(super) struct Draft {

@@ -7,7 +7,7 @@
 ## What it does
 
 - A column without spread no longer stops the analysis: its variance is 0, its correlations (its own included) are 0,
-  so its loadings and its eigenvalue are 0 (Sheaf refused it).
+  so its loadings and its eigenvalue are 0 (Argos refused it).
 - A correlation analysis gives each component's share of the number of variables, so with such a column the total
   stays below 100 % as in Origin.
 - Fewer rows than columns was already accepted; Origin's eigenvalues and loadings are now in a test.

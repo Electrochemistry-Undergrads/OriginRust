@@ -1,12 +1,12 @@
 //! 2D kernel density plots (T116, graphing spec "2D kernel density"): the bivariate Gaussian density of the
-//! plot's X and Y columns (`sheaf_calc::kde::density_2d`) drawn as a grid of cells in the shared colour
+//! plot's X and Y columns (`argos_calc::kde::density_2d`) drawn as a grid of cells in the shared colour
 //! map, the densest cell at the top of the map and zero at its bottom.
 
 use crate::LayerGeometry;
 use crate::Rect;
 use crate::data::PlotData;
 use crate::scene::Item;
-use sheaf_calc::kde::Density2d;
+use argos_calc::kde::Density2d;
 
 pub(crate) struct Kde2dData {
     pub d: Density2d,
@@ -18,7 +18,7 @@ impl Kde2dData {
         let rows: Vec<usize> = pd.rows().collect();
         let xs: Vec<f64> = rows.iter().map(|&r| pd.x_at(r)).collect();
         let ys: Vec<f64> = rows.iter().map(|&r| pd.y_at(r)).collect();
-        let d = sheaf_calc::kde::density_2d(&xs, &ys)?;
+        let d = argos_calc::kde::density_2d(&xs, &ys)?;
         let max = d.z.iter().copied().fold(0.0, f64::max);
         Some(Kde2dData { d, max })
     }
@@ -63,8 +63,8 @@ pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 #[cfg(test)]
 mod tests {
     use crate::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn the_density_is_a_grid_of_cells_under_the_points() {
@@ -74,7 +74,7 @@ mod tests {
         let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 3.0, 2.2])).unwrap();
         let g = p.plot_columns(Template::Kde2d, &[y]).unwrap();
         let s = layout::build_scene(&p, g, &FixedMetrics).unwrap();
-        let n = sheaf_calc::kde::GRID_2D;
+        let n = argos_calc::kde::GRID_2D;
         let cells = s.layers[0].plots.iter().filter(|it| matches!(it, scene::Item::Rect { stroke: None, .. })).count();
         assert!(cells >= n * n, "{cells}");
         // The axes take in the grid, which reaches a quarter of the data range beyond the data (Origin).

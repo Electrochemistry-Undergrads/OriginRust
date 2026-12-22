@@ -1,11 +1,11 @@
-//! `sheaf plot -t ternary` (graphing spec 14.20): the first three columns of a file are X, Y and Z.
+//! `argos plot -t ternary` (graphing spec 14.20): the first three columns of a file are X, Y and Z.
 
-use sheaf_core::graph::Coords;
+use argos_core::graph::Coords;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-ternary-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-ternary-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -21,8 +21,8 @@ fn data(dir: &std::path::Path) -> String {
 #[test]
 fn ternary_makes_a_triangle_with_three_titled_axes() {
     let dir = scratch("plot");
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["plot", &data(&dir), "-t", "ternary", "-o", svg.to_str().unwrap(), "--save", saved.to_str().unwrap()])
         .output()
         .expect("the program starts");
@@ -31,7 +31,7 @@ fn ternary_makes_a_triangle_with_three_titled_axes() {
     for label in ["Sand", "Silt", "Clay", ">0.00<", ">0.25<", ">1.00<"] {
         assert!(svg.contains(label), "{label} missing");
     }
-    let project = sheaf_io::project_file::load(&saved).unwrap();
+    let project = argos_io::project_file::load(&saved).unwrap();
     let layer = &project.graphs().next().unwrap().layers[0];
     assert!(matches!(layer.coords, Coords::Ternary(_)));
     assert_eq!(layer.plots.len(), 1, "one plot, whose third column is Clay");

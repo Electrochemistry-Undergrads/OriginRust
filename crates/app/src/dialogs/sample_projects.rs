@@ -1,9 +1,10 @@
 //! File > Open Sample Projects and Help > Open Sample Projects > Sample Projects (T133): the built-in
-//! samples of `sheaf_core::samples` with their descriptions; Open replaces the project with the chosen one
+//! samples of `argos_core::samples` with their descriptions; Open replaces the project with the chosen one
 //! (after the usual question about unsaved changes). Rules in `docs/spec/gui-look.md`, "Sample Projects".
 
+use crate::buttons::PushButton as _;
+use argos_core::samples::SAMPLES;
 use eframe::egui;
-use sheaf_core::samples::SAMPLES;
 
 pub enum SampleOutcome {
     Open,
@@ -38,10 +39,10 @@ impl SampleProjects {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Open").clicked() {
+                    if ui.push_button("Open").clicked() {
                         outcome = SampleOutcome::Load(SAMPLES[self.selected.min(SAMPLES.len() - 1)].0.to_string());
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = SampleOutcome::Closed;
                     }
                 });

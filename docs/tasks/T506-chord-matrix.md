@@ -7,7 +7,7 @@
 ## What it does
 
 Plot > Categorical > Chord Diagram with one text column (the sources) and two or more numeric columns (one per target)
-selected, or `sheaf plot -t chord --matrix [--group SOURCES] [-y TARGETS]`, reads a flow matrix: the flows go to a new
+selected, or `argos plot -t chord --matrix [--group SOURCES] [-y TARGETS]`, reads a flow matrix: the flows go to a new
 sheet `ChordFlows` (Source, Target, Weight) and the chord diagram plots them.
 
 ## Tests

@@ -1,7 +1,7 @@
 //! Opaque fill/line drafts retain the object snapshot captured by the root palette.
 use super::*;
 use crate::custom_colors::hsl;
-use sheaf_core::Color;
+use argos_core::Color;
 
 #[derive(Clone)]
 pub(super) struct Picker {

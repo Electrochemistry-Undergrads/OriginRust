@@ -1,5 +1,5 @@
 [package]
-name = "sheaf-fit"
+name = "argos-fit"
 description = "Curve fitting: linear, polynomial and nonlinear least squares"
 version.workspace = true
 edition.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-sheaf-expr.workspace = true
+argos-expr.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

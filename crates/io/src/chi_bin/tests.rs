@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::chi::split_scans;
-use sheaf_core::Designation;
+use argos_core::Designation;
 use std::path::{Path, PathBuf};
 
 /// Writes a file in the layout of the spec.
@@ -511,12 +511,12 @@ fn the_current_can_be_inverted_like_in_the_text_importer() {
 // which is never committed) and check only the rules of the layout. They name no file and state
 // no number taken from the owner's data.
 
-/// The folders searched for local files: `$SHEAF_CHI_BIN_DIR`, the folders from this crate up to
+/// The folders searched for local files: `$ARGOS_CHI_BIN_DIR`, the folders from this crate up to
 /// the main checkout (a work tree sits below it), and the scratch folders of the
 /// reverse-engineering workspace.
 fn local_dirs() -> Vec<PathBuf> {
     let mut places: Vec<PathBuf> = Vec::new();
-    if let Some(dir) = std::env::var_os("SHEAF_CHI_BIN_DIR") {
+    if let Some(dir) = std::env::var_os("ARGOS_CHI_BIN_DIR") {
         places.push(PathBuf::from(dir));
     }
     let mut dir = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();

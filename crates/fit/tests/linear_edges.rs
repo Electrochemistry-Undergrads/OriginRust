@@ -1,8 +1,8 @@
 //! Inputs at the edge of what the linear and polynomial fits can handle. These check our own
 //! rules (refusing a bad confidence level, flagging a constant y); Origin was not run on them.
 
-use sheaf_fit::FitError;
-use sheaf_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
+use argos_fit::FitError;
+use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
 
 const X: [f64; 4] = [1.0, 2.0, 3.0, 4.0];
 

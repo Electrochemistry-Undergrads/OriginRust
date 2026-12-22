@@ -26,7 +26,7 @@ target and "Y Value: Plus-Minus" drop-line colour available in Plot Details.
   sign of the Y value. Colour "Auto" uses the symbol colour. [W:origin-help/pd-dialog-dropline-tab]
 - Unconfirmed (no Origin here): default symbol, sizes and colours, stem width, whether the last-to-
   first connection is drawn for two columns, horizontal layout details, the Plus-Minus colours.
-  Sheaf's choices go in graphing.md 18.8 labelled as such; measure on Windows with
+  Argos's choices go in graphing.md 18.8 labelled as such; measure on Windows with
   `tools/origin-ref/`.
 
 ## Where
@@ -44,9 +44,9 @@ target and "Y Value: Plus-Minus" drop-line colour available in Plot Details.
 ## Done when
 
 The menu item, CLI and MCP make a lollipop graph from two or more Y columns; drop lines to the next
-plot and the Plus-Minus colour work and save in `.sheaf`; tests cover drawing geometry, the menu,
+plot and the Plus-Minus colour work and save in `.argos`; tests cover drawing geometry, the menu,
 the Plot Details controls and loading old files; graphing.md 18.8 records Origin's facts and
-Sheaf's choices.
+Argos's choices.
 
 ## Don't
 

@@ -2,8 +2,9 @@
 //! theme and run it on many curves at once. The window only asks; the app runs the analysis. Rules:
 //! `docs/spec/analysis-tools.md`, "Peak Analyzer themes and batch peak analysis".
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::ColumnId;
 use eframe::egui::{self, RichText};
-use sheaf_core::ColumnId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,10 +65,10 @@ impl BatchPeaksDialog {
                 }
                 ui.horizontal(|ui| {
                     let ready = !self.themes.is_empty() && !self.columns.is_empty();
-                    if ui.add_enabled(ready, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ready, push(egui::Button::new("OK"))).clicked() {
                         outcome = BatchPeaksOutcome::Run(self.themes[self.theme].clone());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = BatchPeaksOutcome::Closed;
                     }
                 });

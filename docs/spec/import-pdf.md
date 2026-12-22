@@ -1,6 +1,6 @@
-# Import PDF Tables (T463, 2026-11-25; Origin 2021's Import PDF Tables app, Sheaf's own reader, not measured)
+# Import PDF Tables (T463, 2026-11-25; Origin 2021's Import PDF Tables app, Argos's own reader, not measured)
 
-Origin 2021 added an app that extracts table cells from a PDF into worksheets. Origin 2016 has none, and Sheaf uses no
+Origin 2021 added an app that extracts table cells from a PDF into worksheets. Origin 2016 has none, and Argos uses no
 PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
 
 ## Where
@@ -11,7 +11,7 @@ PDF library: `crates/io/src/pdf_tables.rs` is a small reader of its own.
   Each file becomes a new workbook named after it, with no graph. A list that names no page of a file (`7` for a
   two-page file) refuses that file ("it has 2 page(s), none of them in "7""). The pages are kept with the book's
   source, so File > Import > Re-Import Directly (and a book that keeps its data out of the project) reads the same
-  pages; `sheaf import FILE.pdf --pages 2-` does the same from the command line.
+  pages; `argos import FILE.pdf --pages 2-` does the same from the command line.
 - A PDF dropped on the window or opened with Import Wizard / Single ASCII reads every page, with no window; the
   automatic importer recognises a PDF by its `%PDF-` header.
 - One worksheet per table of each page that has text, named `Page<n>` after the page's number, or `Page<n> Table<k>`

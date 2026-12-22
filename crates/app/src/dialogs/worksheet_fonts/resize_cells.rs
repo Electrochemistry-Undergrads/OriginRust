@@ -171,7 +171,7 @@ impl ResizeCells {
             }
             let measured = ((width.max(header) + 8.0) / char_width).ceil() as u16;
             let width = if !wrapped.is_empty() {
-                // Wrapped text (T746) takes the column as wide as it is and asks for height instead.
+                // Wrapped text (T753) takes the column as wide as it is and asks for height instead.
                 let set = column.width.filter(|_| !sheet.view.fit_sheet_to_window);
                 let current = set.unwrap_or_else(|| {
                     self.drawn_widths.get(position).map_or(DEFAULT_WIDTH, |px| (px / char_width).round() as u16)

@@ -2681,7 +2681,7 @@ fn body_cell(
         None => !(numeric && !is_text_cell),
         _ => false,
     };
-    // Set Data Style > Wrap Text (T746) keeps the text in its own cell, so there is nothing to float.
+    // Set Data Style > Wrap Text (T753) keeps the text in its own cell, so there is nothing to float.
     let wrapped = wraps(&look_of_cell, column, r) && !text.is_empty();
     let float_room = if look_of_cell.float && !wrapped && left_aligned && !text.is_empty() {
         float_room(sheet, position, r, state)
@@ -2822,7 +2822,7 @@ fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
     }
 }
 
-/// Whether a data cell's text goes on in further lines of its cell (Set Data Style > Wrap Text, T746).
+/// Whether a data cell's text goes on in further lines of its cell (Set Data Style > Wrap Text, T753).
 /// Only text does: part of a number in a line of its own would read as another number.
 pub(crate) fn wraps(style: &ResolvedStyle<'_>, column: &Column, row: usize) -> bool {
     style.wrap && (!column.data.is_numeric() || column.data.text_cell(row).is_some())
@@ -2998,7 +2998,7 @@ pub(crate) fn wrapped_cell_layout(
     (wrap_job(ctx, job, width, max_lines), line, face.synthetic_bold && !f.rich_text)
 }
 
-/// Draws the text of a cell with Wrap Text on (T746) in as many whole lines as the cell is high,
+/// Draws the text of a cell with Wrap Text on (T753) in as many whole lines as the cell is high,
 /// centred in height (Origin's default for wrapped text), from its first line on.
 fn wrapped_text(
     ui: &mut egui::Ui,

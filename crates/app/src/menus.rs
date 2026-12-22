@@ -215,7 +215,7 @@ pub enum Cmd {
     RemoveLinks,
     /// A data cell's Set Data Style > Rich Text: turn it on or off for the selected cells (T208).
     SetRichText(bool),
-    /// A data cell's Set Data Style > Wrap Text: turn it on or off for the selected cells (T746).
+    /// A data cell's Set Data Style > Wrap Text: turn it on or off for the selected cells (T753).
     SetWrapText(bool),
     /// A data cell's Set Data Style > Float: turn it on or off for the selected cells (T214).
     SetFloat(bool),
@@ -692,7 +692,7 @@ pub enum Cmd {
     ToggleMasterItemsOnScreen,
     ToggleObjectGrid,
     ToggleLayerGrid,
-    /// Format > Snap Objects to Grid (T743).
+    /// Format > Snap Objects to Grid (T750).
     ToggleSnapObjects,
     ToggleLayerFrame,
     ToggleDataInfo,
@@ -770,7 +770,7 @@ pub enum Cmd {
     EditLegendText {
         layer: Option<usize>,
     },
-    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one.
+    /// Graph > Legend > Add Legend Title... (T751); no layer is the active one.
     AddLegendTitle {
         layer: Option<usize>,
     },
@@ -2888,7 +2888,7 @@ pub fn label_cell_menu(read_only: bool) -> Vec<Entry> {
 /// `cell` is the right-clicked cell, `graph` whether it shows a graph (T194) and `sparkline` whether it
 /// draws a sparkline (T200); `image` whether it shows a picture (T202); `arrow` whether it has an arrow
 /// (T205); `rich_text`, `wrap` and `float` whether the cell's Set Data Style > Rich Text (T208), Wrap Text
-/// (T746) and Float (T214) are on.
+/// (T753) and Float (T214) are on.
 pub fn cell_menu_for(
     noted: bool,
     cell: (ColumnId, usize),

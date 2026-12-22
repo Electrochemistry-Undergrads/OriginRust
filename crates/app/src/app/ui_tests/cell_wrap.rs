@@ -1,4 +1,4 @@
-//! Set Data Style > Wrap Text of a data cell (T746).
+//! Set Data Style > Wrap Text of a data cell (T753).
 
 use super::*;
 use sheaf_core::ColumnData;

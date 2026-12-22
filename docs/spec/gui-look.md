@@ -1398,13 +1398,13 @@ text as typed. Float works since T214 (2026-11-20, not measured): the same kind 
 default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
 cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
-works since T746 (2026-12-22, not measured), see below. The earlier Default entry
+works since T753 (2026-12-22, not measured), see below. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
 also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
 named default-action follow-up were excluded from behavioural claims.
 
-**Wrap Text (T746, 2026-12-22, not measured).** The third ticked switch of Set Data Style, one undo step.
+**Wrap Text (T753, 2026-12-22, not measured).** The third ticked switch of Set Data Style, one undo step.
 *Documented by OriginLab:* text longer than the cell is wide is wrapped to the cell's width, and never in
 the middle of a word ([Format Cells](https://www.originlab.com/doc/Origin-Help/FormatCells-Dialog)); from
 Origin 2023 a Rich Text cell can wrap too, its lines are centred in height, and the user changes the

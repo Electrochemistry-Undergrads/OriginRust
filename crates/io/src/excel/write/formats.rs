@@ -216,7 +216,7 @@ fn combine(style: ResolvedStyle<'_>, number: Option<&Format>) -> Format {
             HAlign::Auto => FormatAlign::General,
         });
     }
-    // Set Data Style > Wrap Text (T746).
+    // Set Data Style > Wrap Text (T753).
     if style.wrap {
         format = format.set_text_wrap();
     }

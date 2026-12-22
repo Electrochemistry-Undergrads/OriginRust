@@ -480,7 +480,7 @@ pub enum Action {
         book: WindowId,
         on: bool,
     },
-    /// Set Data Style > Wrap Text on or off for the selected cells of the active sheet (T746).
+    /// Set Data Style > Wrap Text on or off for the selected cells of the active sheet (T753).
     SetWrapText {
         book: WindowId,
         on: bool,
@@ -1290,7 +1290,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    /// Graph > Legend > Add Legend Title (T744): the legend editor with a title line to type over.
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
     AddLegendTitle {
         graph: WindowId,
         layer: usize,

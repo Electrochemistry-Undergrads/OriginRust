@@ -56,7 +56,7 @@ pub struct CellFormat {
     /// Set Data Style > Float (T214): text too wide for the cell runs on over empty cells to its right.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub float: Option<bool>,
-    /// Set Data Style > Wrap Text (T746): text too wide for the cell goes on in further lines of the
+    /// Set Data Style > Wrap Text (T753): text too wide for the cell goes on in further lines of the
     /// cell. Unset is one line, so sheets made before this switch look as they did. Numbers never wrap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrap: Option<bool>,
@@ -321,7 +321,7 @@ pub struct ResolvedStyle<'a> {
     pub rich_text: bool,
     /// Set Data Style > Float (T214).
     pub float: bool,
-    /// Set Data Style > Wrap Text (T746).
+    /// Set Data Style > Wrap Text (T753).
     pub wrap: bool,
 }
 

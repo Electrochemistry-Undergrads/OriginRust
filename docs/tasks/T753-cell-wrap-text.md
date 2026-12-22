@@ -1,4 +1,4 @@
-# T746: Set Data Style > Wrap Text (B5 slice)
+# T753: Set Data Style > Wrap Text (B5 slice)
 
 **Status:** done 2026-12-22, **not measured** (built from OriginLab's documentation). A data cell's Set
 Data Style > Wrap Text turns a cell-format switch on or off for the selected cells; text too wide for its

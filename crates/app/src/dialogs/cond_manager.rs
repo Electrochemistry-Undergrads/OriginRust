@@ -1,6 +1,7 @@
 //! Worksheet > Conditional Formatting > Conditional Format Manager: the conditional formats of the
 //! active worksheet, top rule first (the upper rule wins where ranges overlap). A format can be
-//! renamed, moved up or down, or removed. Double-click the range to type a replacement.
+//! renamed, moved up or down, or removed. Double-click the range to type a replacement or to select it
+//! on the worksheet.
 //! Edit Rule opens the window that made the rule. Each change is one undo step.
 
 mod drag;
@@ -46,6 +47,20 @@ impl CondManagerDialog {
         let sheet = b.active_sheet.min(b.sheets.len().checked_sub(1)?);
         let selected = (!b.sheets[sheet].cond_formats.is_empty()).then_some(0);
         Some(CondManagerDialog { book, sheet, selected, renaming: None, range_edit: None })
+    }
+
+    /// The sheet whose range is being edited, while one is.
+    pub fn picking(&self) -> Option<usize> {
+        self.range_edit.as_ref().map(|_| self.sheet)
+    }
+
+    /// Puts a range selected on the worksheet into the open range editor; Enter applies it as if typed.
+    pub fn pick_range(&mut self, sheet: &sheaf_core::Worksheet, picked: &CondRange) {
+        if let Some(edit) = &mut self.range_edit {
+            edit.text = range::format(sheet, picked);
+            edit.invalid = false;
+            edit.focus = true;
+        }
     }
 
     /// Draws the window.
@@ -218,7 +233,7 @@ impl CondManagerDialog {
                     if edit.invalid {
                         ui.colored_label(ui.visuals().error_fg_color, "Enter a valid range on this worksheet.");
                     }
-                    ui.weak("Use A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
+                    ui.weak("Select the range on the worksheet, or type A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
                 } else {
                     ui.weak("The upper format wins. Drag a left-hand grip to reorder; double-click a name or range to edit it.");
                 }

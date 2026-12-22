@@ -287,6 +287,8 @@ pub struct SheafApp {
     set_values: Option<SetValuesDialog>,
     /// Each workbook's selection while Set Column Values is open (T423): a new selection is a picked reference.
     formula_pick: Option<std::collections::HashMap<WindowId, (crate::grid::Sel, Vec<ColumnId>, usize)>>,
+    /// The book, format sheet, active sheet and selection while a range is edited in the Conditional Format Manager.
+    cond_range_pick: Option<(WindowId, usize, usize, crate::grid::Sel, Vec<ColumnId>)>,
     analysis: Option<AnalysisDialog>,
     fit: Option<FitDialog>,
     fit_more: Option<FitMoreDialog>,
@@ -539,6 +541,7 @@ impl SheafApp {
             multi_y: None,
             set_values: None,
             formula_pick: None,
+            cond_range_pick: None,
             analysis: None,
             fit: None,
             fit_more: None,
@@ -7943,6 +7946,28 @@ impl SheafApp {
         }
     }
 
+    /// Conditional Format Manager (T122): while a range is being edited there, a new selection on the format's sheet
+    /// becomes the range in the editor. A selection made before the edit began, or on another sheet, changes nothing.
+    fn pick_cond_range(&mut self) {
+        let target = self.cond_manager.as_ref().and_then(|d| Some((d.book, d.picking()?)));
+        let now = target.and_then(|(book, sheet)| {
+            let state = self.books.get(&book)?;
+            let active = self.doc.project().workbook(book)?.active_sheet;
+            Some((book, sheet, active, state.sel.clone(), state.selected.clone()))
+        });
+        let before = std::mem::replace(&mut self.cond_range_pick, now.clone());
+        let (Some(before), Some(now)) = (before, now) else { return };
+        // Changing the sheet tab also changes the selection: that is not a pick.
+        if before == now || (before.0, before.1, before.2) != (now.0, now.1, now.2) || now.1 != now.2 {
+            return;
+        }
+        let Ok(range) = self.cond_range(now.0) else { return };
+        let Some(sheet) = self.doc.project().workbook(now.0).and_then(|b| b.sheets.get(now.1)) else { return };
+        if let Some(d) = &mut self.cond_manager {
+            d.pick_range(sheet, &range);
+        }
+    }
+
     /// Interactive formula references (T423): while Set Column Values is open, a new selection in a sheet (one
     /// column, one cell, or cells of one column) is inserted into the formula at its cursor as `col(B)`, `col(B)[3]`
     /// or `col(B)[2:5]`, with `Sheet2!` or `[Book2]Sheet1!` in front when it is not on the window's sheet.
@@ -9314,6 +9339,7 @@ impl SheafApp {
             self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
+        self.pick_cond_range();
         if let Some(d) = &mut self.set_values
             && !d.show(ctx, &mut self.doc)
         {

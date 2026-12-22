@@ -375,7 +375,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
-| T753 | Set Data Style > Wrap Text for worksheet cells (B5 slice) | S | working 2026-12-22 (cloud session), not merged yet |
+| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | done 2026-12-22, not measured (gui-look Set Data Style) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

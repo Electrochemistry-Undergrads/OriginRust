@@ -12,7 +12,7 @@ Convert to Standard Font Size stays grey (`N`): Origin offers it only for graphs
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **48 greyed items: 42 in the menu bar, 0 on the toolbars, 6 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **47 greyed items: 42 in the menu bar, 0 on the toolbars, 5 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -75,7 +75,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B2` | 1 |
 | `B3` | 0 |
 | `B4` | 0 |
-| `B5` | 4 |
+| `B5` | 3 |
 | `B6` | 7 |
 | `B7` | 0 |
 | `B8` | 0 |
@@ -89,7 +89,7 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `N` | 10 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 1 items, backlog packages (`B`) 37, not planned (`N`) 10.
+Briefs (`T`) hold 1 items, backlog packages (`B`) 36, not planned (`N`) 10.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -161,7 +161,6 @@ changes. The baseline labels remain open until implementation or a documented re
 ## Context menus
 
 - `B6` Worksheet data cell: Insert Variables...
-- `B5` Worksheet data cell > Set Data Style: Wrap Text
 - `B6` Worksheet corner: Parameters · Filter
 - `B16` Graph legend: Programming Control...
 - `T72` Graph page > Paste Format To: All

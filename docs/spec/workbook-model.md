@@ -641,8 +641,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   submenu, an Argos UI choice. They reuse the same captured range changes and persistence as
   basic/custom colours, including stale-target rejection and independent data/label styles.
 - **Dialog scope.** Set Data Style > More... reuses the selected-range Format Cells window.
-  Origin 2016 has no Default data-style command; Rich Text/Wrap Text/Float remain separate,
-  unsupported text controls (B5). Its Worksheet Properties Format tab instead has category
+  Origin 2016 has no Default data-style command; Rich Text/Wrap Text/Float are separate
+  switches of the cell format (T208, T753, T214). Its Worksheet Properties Format tab instead has category
   defaults (Data > Standard, plus headers and label categories). F4 now opens a separate
   category-font dialog with Standard, Data, Column Labels, Column Header,
   Row Header, Long Name, Units, Comments and F(x)= family and size controls (GUI 3).

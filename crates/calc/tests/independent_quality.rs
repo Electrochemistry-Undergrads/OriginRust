@@ -1,4 +1,4 @@
-//! Independent check of the quality, life-data and other statistics tools (T746). References: scipy 1.18,
+//! Independent check of the quality, life-data and other statistics tools (T748). References: scipy 1.18,
 //! statsmodels 0.15, numpy, closed forms and the definitions in `docs/spec/statistics.md`. None of these numbers
 //! come from Origin. The script that wrote the fixtures is not part of the repository.
 

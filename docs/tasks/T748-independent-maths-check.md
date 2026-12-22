@@ -1,8 +1,10 @@
-# T746: Check the maths without Origin
+# T748: Check the maths without Origin
 
 **Status:** done 2026-12-22 (cloud session, branch `claude/admiring-keller-x39lkp`). Left: the same tools in Origin
-itself (see "Not covered"), and the automatic starting values, [T747](T747-start-values-any-unit.md).
+itself (see "Not covered"), and the automatic starting values, [T749](T749-start-values-any-unit.md).
 **Size:** M.
+
+The commits of this task carry the number T746, which another task claimed at the same time.
 
 ## Goal
 
@@ -69,7 +71,7 @@ A fit that ends with R-Square below 0 now gives a warning.
 
 - **Origin's own conventions**, windows, defaults and layouts: which formula Origin takes where several are right, what it
   prints for an undefined value. "Not measured" stays in the specs for these.
-- Automatic starting values in other units or far from zero: [T747](T747-start-values-any-unit.md).
+- Automatic starting values in other units or far from zero: [T749](T749-start-values-any-unit.md).
 - The fitted curve drawn for a Box-Cox model with lambda of -3 or below and values far from 1: the indices are right, the
   curve loses digits.
 - Circle and ellipse fits of noisy points that lie almost on a line stop before the least-squares minimum, with only the

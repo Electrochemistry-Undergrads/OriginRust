@@ -1,4 +1,4 @@
-//! Independent check of the signal and data tools (T746). References are numpy 2 / scipy 1.18 computations from
+//! Independent check of the signal and data tools (T748). References are numpy 2 / scipy 1.18 computations from
 //! the definitions in docs/spec (analysis-tools.md 1, 2, 3, 11.6, 12 to 14, 19.6, 20; matrices.md 7e), or hand
 //! calculations. Nothing here comes from Origin. Synthetic data only.
 

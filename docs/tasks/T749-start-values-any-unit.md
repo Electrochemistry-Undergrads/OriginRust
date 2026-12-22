@@ -1,6 +1,6 @@
-# T747: Automatic starting values for any unit and offset
+# T749: Automatic starting values for any unit and offset
 
-**Status:** open (found in [T746](T746-independent-maths-check.md)).
+**Status:** open (found in [T748](T748-independent-maths-check.md)).
 **Size:** M.
 
 ## Goal

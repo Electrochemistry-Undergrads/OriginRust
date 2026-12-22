@@ -1,4 +1,4 @@
-// Synthetic data and reference values from numpy/scipy 1.18/mpmath (task T746); none from Origin.
+// Synthetic data and reference values from numpy/scipy 1.18/mpmath (task T748); none from Origin.
 pub const YORK: &[f64] = &[
     5.4799102304181435,
     -0.4805334087019606,

@@ -1,4 +1,4 @@
-//! Data far from zero, in very small or very large units, and columns without spread (T746). A shift or a change of
+//! Data far from zero, in very small or very large units, and columns without spread (T748). A shift or a change of
 //! unit must move the answers by the same rule and nothing else; each base value is checked against scipy 1.18,
 //! statsmodels 0.15 or mpmath. None of these numbers come from Origin.
 

@@ -104,7 +104,7 @@ fraction turns below about -46346 and -1 comes below about -703781; both move wi
 Argos copies all of this, using the system date (UTC) for "today". Test:
 `date_and_time_parts_follow_origins_range_and_give_minus_one_without_a_date` (`crates/expr`).
 
-`gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing). Checked against mpmath and scipy in T746, also next to the poles of `gamma`, for `beta` with one large argument (1e-11) and for `j0`, `j1` up to 1e15. `beta` with an argument of 0 or below is missing (Argos's choice; the formula with gamma functions has values there).
+`gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing). Checked against mpmath and scipy in T748, also next to the poles of `gamma`, for `beta` with one large argument (1e-11) and for `j0`, `j1` up to 1e15. `beta` with an argument of 0 or below is missing (Argos's choice; the formula with gamma functions has values there).
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
 

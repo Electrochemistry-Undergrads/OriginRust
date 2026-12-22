@@ -1,4 +1,4 @@
-//! Formula functions and matrix operations against references computed without Argos (T746).
+//! Formula functions and matrix operations against references computed without Argos (T748).
 //! `tests/data/independent_formulas_matrices.json` holds synthetic inputs and the expected numbers
 //! from mpmath 60 digits (special functions, pseudo-inverses), numpy/scipy 1.18 (matrices,
 //! `scipy.ndimage`, `scipy.interpolate.griddata`, `numpy.fft.fft2`) and Python's `datetime`.

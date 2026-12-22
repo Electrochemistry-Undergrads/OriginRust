@@ -8593,7 +8593,7 @@ graph it draws exported as a picture) on synthetic ramps. It reuses the Integrat
     not known).
   - The reference levels are 10 % and 90 % of the step height above the low state.
   - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - A missing point inside the step is skipped and the line joins its neighbours (T746, own rule, as in the level
+  - A missing point inside the step is skipped and the line joins its neighbours (T748, own rule, as in the level
     crossings and the integral).
   - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
     2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.

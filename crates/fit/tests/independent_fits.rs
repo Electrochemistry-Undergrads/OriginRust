@@ -1,4 +1,4 @@
-//! Fitting numbers checked without Origin (task T746): the expected values are in
+//! Fitting numbers checked without Origin (task T748): the expected values are in
 //! `fixtures/independent_fits.rs`, computed with numpy, scipy 1.18 and mpmath from the definitions
 //! (not from Argos's code), and the certified values of the NIST StRD nonlinear regression sets.
 

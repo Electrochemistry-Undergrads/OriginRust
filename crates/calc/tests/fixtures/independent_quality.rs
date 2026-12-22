@@ -1,4 +1,4 @@
-// Made by an independent numpy 2 / scipy 1.18 / statsmodels 0.15 script (T746); synthetic data only.
+// Made by an independent numpy 2 / scipy 1.18 / statsmodels 0.15 script (T748); synthetic data only.
 
 /// scipy ppf of the SplitMix64 uniforms (seed 12345): one row per input, 40 draws.
 pub const DRAWS: [&[f64]; 6] = [

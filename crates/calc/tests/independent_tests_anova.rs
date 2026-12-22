@@ -1,4 +1,4 @@
-//! Independent reference checks (T746, lane A) of the three-way ANOVA, the repeated measures ANOVA and the partial
+//! Independent reference checks (T748, lane A) of the three-way ANOVA, the repeated measures ANOVA and the partial
 //! correlation on synthetic data that Origin was never measured on. The references are statsmodels 0.15
 //! (`anova_lm(typ=3)` with sum-to-zero coding, `AnovaRM`), scipy 1.18 (`levene`) and numpy (orthonormal contrast
 //! scores for Mauchly and the epsilons, least-squares residuals for the partial correlation). Also: the

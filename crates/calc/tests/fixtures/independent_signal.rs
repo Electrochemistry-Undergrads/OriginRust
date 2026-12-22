@@ -1,4 +1,4 @@
-// Synthetic inputs and reference values, numpy 2 / scipy 1.18 (gen.py of the independent check, T746).
+// Synthetic inputs and reference values, numpy 2 / scipy 1.18 (gen.py of the independent check, T748).
 #![allow(clippy::approx_constant, clippy::excessive_precision)]
 pub const COH_X: &[f64] = &[
     1000000.1911,

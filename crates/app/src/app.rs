@@ -119,6 +119,7 @@ use crate::theme;
 use crate::toolbar::{self, Bar, Toolbars};
 use crate::workspace::{WindowInfo, Workspace};
 use eframe::egui::{self, RichText};
+use sheaf_core::cellformat::CellFormat;
 use sheaf_core::clipboard::CopyOptions;
 
 /// Copy Page's size factor: the picture is this fraction of the page size. Origin's option is
@@ -2204,6 +2205,28 @@ impl SheafApp {
         }
     }
 
+    /// A switch of the data cell's Set Data Style menu for the selected cells, one undo step. True when it
+    /// changed the sheet.
+    fn apply_data_style(&mut self, book: WindowId, style: CellFormat) -> bool {
+        let target = match self.format_target(book) {
+            Ok(target) => target,
+            Err(e) => {
+                self.warn(e);
+                return false;
+            }
+        };
+        let before = self.doc.revision();
+        self.doc.apply("Set Data Style", |p| {
+            if let Some(b) = p.workbook_mut(book) {
+                let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
+                if let Some(ws) = b.sheets.get_mut(at) {
+                    ws.apply_cell_format(target, style);
+                }
+            }
+        });
+        self.doc.revision() != before
+    }
+
     /// Shows a message in the status bar and keeps it in the Messages Log.
     fn say(&mut self, text: impl Into<String>) {
         let text = text.into();
@@ -2731,36 +2754,22 @@ impl SheafApp {
                     Err(e) => self.warn(format!("{}: {e}", path.display())),
                 }
             }
-            Action::SetRichText { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    sheaf_core::cellformat::CellFormat { rich_text: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
+            Action::SetRichText { book, on } => {
+                self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
+            }
+            Action::SetWrapText { book, on } => {
+                // Rows keep their height, as in Origin, and a row of the usual height shows one line:
+                // say where the other lines come from.
+                if self.apply_data_style(book, CellFormat { wrap: Some(on), ..Default::default() }) && on {
+                    self.say(
+                        "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
+                         Resize Cells to Fit Content shows every line",
+                    );
                 }
-                Err(e) => self.warn(e),
-            },
-            Action::SetFloat { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    sheaf_core::cellformat::CellFormat { float: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
-                }
-                Err(e) => self.warn(e),
-            },
+            }
+            Action::SetFloat { book, on } => {
+                self.apply_data_style(book, CellFormat { float: Some(on), ..Default::default() });
+            }
             Action::SetCellArrow { column, row, double } => {
                 let label = if double.is_some() { "Insert Arrow" } else { "Remove Arrow" };
                 self.doc.apply(label, |p| {

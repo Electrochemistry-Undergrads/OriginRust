@@ -62,6 +62,7 @@ impl Edit {
             h_align: (self.align != from.align).then_some(self.align),
             rich_text: None,
             float: None,
+            wrap: None,
         }
     }
 }

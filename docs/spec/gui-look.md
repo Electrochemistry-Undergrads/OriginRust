@@ -1398,12 +1398,40 @@ text as typed. Float works since T214 (2026-11-20, not measured): the same kind 
 default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
 cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
-remains disabled (it is on by default in Origin, so it would change every sheet), assigned to B5's
-worksheet text controls; it is not a Clear Formats operation. The earlier Default entry
+works since T746 (2026-12-22, not measured), see below. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
 also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
 named default-action follow-up were excluded from behavioural claims.
+
+**Wrap Text (T746, 2026-12-22, not measured).** The third ticked switch of Set Data Style, one undo step.
+*Documented by OriginLab:* text longer than the cell is wide is wrapped to the cell's width, and never in
+the middle of a word ([Format Cells](https://www.originlab.com/doc/Origin-Help/FormatCells-Dialog)); from
+Origin 2023 a Rich Text cell can wrap too, its lines are centred in height, and the user changes the
+cell's height to see the effect
+([ORG-14088](https://www.originlab.com/releasenotes/detail.aspx?id=20232ORG-14088)).
+*Sheaf's choices:*
+
+- **Unset means off.** Origin's new sheets have Wrap Text on (measured 2016, above); Sheaf's cells are one
+  line until the user turns it on, so existing projects and the usual look do not change and the tick
+  shows only what the user set.
+- **Lines.** They break at blanks, and between the characters of Chinese, Japanese and Korean text. A word
+  wider than the cell ends in "…", Sheaf's mark for text cut in a one-line cell. The cell shows whole lines only, from the first one, centred
+  in height, so a row of the usual height shows the first line. Lines keep 4 px from both sides and follow
+  the cell's alignment. While a cell is edited its text is one line.
+- **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
+  Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
+  A column with wrapped text keeps at least its present width (Max Width still limits it): it grows only
+  for its other cells and its headings.
+- **Numbers never wrap.** A number, date or time is drawn as without the switch; part of a number on a line
+  of its own would read as another number.
+- **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
+  Float itself set its switch but its text was still cut at its own cell until this task; it now runs on,
+  up to the edge of the window, and from a frozen column only over frozen columns once the sheet is scrolled.
+- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
+  the three.
+- **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
+- Print and worksheet image export show one line, as for Rich Text and Float.
 
 Sheaf's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
 retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,

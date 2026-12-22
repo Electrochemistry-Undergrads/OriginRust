@@ -998,6 +998,7 @@ mod tests {
             h_align: Some(HAlign::Center),
             rich_text: None,
             float: None,
+            wrap: None,
         }
     }
 

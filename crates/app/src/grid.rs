@@ -199,6 +199,8 @@ pub struct BookUi {
     frozen_widths: HashMap<ColumnId, f32>,
     /// The screen x where the scrolling cells are not hidden by the frozen columns.
     frozen_clip_x: f32,
+    /// The screen x where the cells end in this frame.
+    view_right: f32,
     /// Total width of the frozen block (row header and frozen columns), 0 without frozen columns.
     frozen_w: f32,
     /// The most the frozen block may take in this frame ([`frozen_cap`] of the body width).
@@ -271,6 +273,11 @@ impl BookUi {
             Sel::Cells { anchor, end } if anchor != end => Some(anchor.1.min(end.1)..anchor.1.max(end.1) + 1),
             _ => None,
         }
+    }
+
+    /// The width in pixels each column of `sheet` is drawn with.
+    pub(crate) fn drawn_widths(&self, sheet: &Worksheet) -> Vec<f32> {
+        sheet.columns.iter().map(|c| column_px(self, c)).collect()
     }
 
     /// The cells the clipboard commands work on, or `None` when nothing is selected.
@@ -635,13 +642,16 @@ pub(crate) fn mask_color(ctx: &egui::Context) -> Color32 {
 /// first one that is not.
 fn float_room(sheet: &Worksheet, position: usize, r: usize, state: &BookUi) -> f32 {
     let mut room = 0.0;
+    // Once the sheet is scrolled, what stands beside the last frozen column is not its neighbour.
+    let frozen = |c: &Column| state.frozen_cols.contains(&c.id);
+    let stays = state.h_offset > 0.0 && sheet.columns.get(position).is_some_and(frozen);
     for c in sheet.columns.iter().skip(position + 1).filter(|c| !c.hidden) {
         let empty = c.shown_text(r).is_empty()
             && sheet.cell_graph(c.id, r).is_none()
             && sheet.cell_image(c.id, r).is_none()
             && sheet.cell_sparkline(c.id, r).is_none()
             && sheet.cell_arrow(c.id, r).is_none();
-        if !empty {
+        if !empty || (stays && !frozen(c)) {
             break;
         }
         room += column_px(state, c);
@@ -1189,6 +1199,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     state.frozen_w = frozen_w;
     state.frozen_max_w = frozen_cap(body.width());
     state.frozen_clip_x = body.left() + frozen_w;
+    state.view_right = body.right().min(ui.clip_rect().right());
     // The primary button was released: a drag over cells is over.
     if !ui.input(|i| i.pointer.primary_down()) {
         state.dragging = false;
@@ -2670,17 +2681,14 @@ fn body_cell(
         None => !(numeric && !is_text_cell),
         _ => false,
     };
-    let float_room = if look_of_cell.float && left_aligned && !text.is_empty() {
+    // Set Data Style > Wrap Text (T746) keeps the text in its own cell, so there is nothing to float.
+    let wrapped = wraps(&look_of_cell, column, r) && !text.is_empty();
+    let float_room = if look_of_cell.float && !wrapped && left_aligned && !text.is_empty() {
         float_room(sheet, position, r, state)
     } else {
         0.0
     };
-    ui.with_layout(layout, |ui| {
-        if float_room > 0.0 {
-            let clip = ui.clip_rect();
-            let wider = Rect::from_min_max(clip.min, Pos2::new(rect.right() + float_room, clip.max.y));
-            ui.set_clip_rect(wider.intersect(ui.ctx().content_rect()));
-        }
+    let one_line = |ui: &mut egui::Ui| {
         if look_of_cell.h_align != Some(HAlign::Center) {
             ui.add_space(4.0);
         }
@@ -2689,7 +2697,21 @@ fn body_cell(
         } else {
             formatted_text(ui, &text, color, &look_of_cell);
         }
-    });
+    };
+    if wrapped {
+        wrapped_text(ui, rect, ("wrapped", column.id.0, r), &text, color, &look_of_cell);
+    } else if float_room > 0.0 {
+        // The text runs over the cells beside it, so it takes no room in the table, and it is not cut to
+        // its own cell with "…" as other text is.
+        let mut beside = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("float").layout(layout));
+        let clip = ui.clip_rect();
+        let right = (rect.right() + float_room).min(state.view_right).max(clip.right());
+        beside.set_clip_rect(Rect::from_min_max(clip.min, Pos2::new(right, clip.max.y)));
+        beside.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        one_line(&mut beside);
+    } else {
+        ui.with_layout(layout, one_line);
+    }
     // A graph in the cell (T194): its picture over the cell; a double click opens the graph.
     let cell_graph = sheet.cell_graph(column.id, r);
     if let Some((_, tex)) = cell_graph.and_then(|g| state.cell_graph_pictures.get(&g)) {
@@ -2779,7 +2801,7 @@ fn body_cell(
             cell_sparkline.is_some(),
             cell_image,
             cell_arrow.is_some(),
-            (look_of_cell.rich_text, look_of_cell.float),
+            (look_of_cell.rich_text, look_of_cell.wrap, look_of_cell.float),
         );
         menus::show_context(ui, &menu, &book_ctx(book_id, state), actions);
         // A note belongs to the right-clicked cell even inside a larger selection.
@@ -2797,6 +2819,214 @@ fn aligned_layout(h_align: Option<HAlign>, numeric: bool) -> Layout {
         Some(HAlign::Center) => Layout::centered_and_justified(egui::Direction::LeftToRight),
         Some(HAlign::Auto) | None if numeric => Layout::right_to_left(Align::Center),
         Some(HAlign::Auto) | None => Layout::left_to_right(Align::Center),
+    }
+}
+
+/// Whether a data cell's text goes on in further lines of its cell (Set Data Style > Wrap Text, T746).
+/// Only text does: part of a number in a line of its own would read as another number.
+pub(crate) fn wraps(style: &ResolvedStyle<'_>, column: &Column, row: usize) -> bool {
+    style.wrap && (!column.data.is_numeric() || column.data.text_cell(row).is_some())
+}
+
+/// The blank at each side of wrapped text, as wide as the one before a one-line text.
+pub(crate) const WRAP_MARGIN: f32 = 4.0;
+
+/// The width in pixels in which a column that is `chars` characters wide wraps text; `scale` is the
+/// Standard font's size scale.
+pub(crate) fn wrap_width(chars: u16, scale: f32) -> f32 {
+    (column_pixels(chars) * scale).max(8.0) - 2.0 * WRAP_MARGIN
+}
+
+/// Ideographs, kana, Hangul and their punctuation: a line may end between any two of them.
+fn breaks_anywhere(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{11FF}' | '\u{2E80}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}'
+        | '\u{FF00}'..='\u{FFEF}' | '\u{20000}'..='\u{3FFFF}')
+}
+
+/// Closing punctuation of those scripts, which stays with the character before it.
+fn stays_with_previous(c: char) -> bool {
+    "、。，．！？：；）］｝」』】〉》〕ー".contains(c)
+}
+
+/// `job` with line breaks where its text would run over `width` pixels, cut after `max_lines` lines. As
+/// Origin documents, a word is never broken; one that is wider than the cell ends in "…", as text too wide
+/// for a cell without Wrap Text does here, so that part of a word or code is not taken for the whole.
+pub(crate) fn wrap_job(
+    ctx: &egui::Context,
+    job: egui::text::LayoutJob,
+    width: f32,
+    max_lines: usize,
+) -> egui::text::LayoutJob {
+    const CUT: &str = "…";
+    // Parts of the text and what stands there instead, in order.
+    let mut edits: Vec<(std::ops::Range<usize>, &str)> = Vec::new();
+    let len = job.text.len();
+    ctx.fonts_mut(|fonts| {
+        let mut x = 0.0;
+        // The last place where this line may end (a blank gives way to the break, and is then not an empty
+        // range), and how far the line reaches with it.
+        let mut place: Option<(std::ops::Range<usize>, f32)> = None;
+        // The characters since that place, or since the line began: where each starts and how far in.
+        let mut word: Vec<(usize, f32)> = Vec::new();
+        // Where the rest of a word that is too wide starts to be left out.
+        let mut cut: Option<usize> = None;
+        let mut after_ideograph = false;
+        let mut lines = 1;
+        for section in &job.sections {
+            // Half a pixel of tolerance: the drawn column width is rounded.
+            let over = |x: f32| x > width + 0.5;
+            for (i, c) in job.text[section.byte_range.clone()].char_indices() {
+                let at = section.byte_range.start + i;
+                let blank = matches!(c, ' ' | '\t' | '\u{3000}');
+                if cut.is_some() && !blank && c != '\n' {
+                    continue;
+                }
+                if let Some(from) = cut.take() {
+                    edits.push((from..at, CUT));
+                }
+                if c == '\n' {
+                    if lines == max_lines {
+                        edits.push((at..len, ""));
+                        return;
+                    }
+                    (x, place, after_ideograph) = (0.0, None, false);
+                    word.clear();
+                    lines += 1;
+                    continue;
+                }
+                let advance = fonts.glyph_width(&section.format.font_id, c);
+                let begun = place.is_some() || !word.is_empty();
+                if blank {
+                    // A blank at the end of a line may run over the edge.
+                    x += advance;
+                    after_ideograph = false;
+                    if begun {
+                        place = Some((at..at + c.len_utf8(), x));
+                        word.clear();
+                    }
+                    continue;
+                }
+                let after_blank = word.is_empty() && place.is_some();
+                if begun && !after_blank && (breaks_anywhere(c) || after_ideograph) && !stays_with_previous(c) {
+                    place = Some((at..at, x));
+                    word.clear();
+                }
+                if over(x + advance)
+                    && let Some((range, reach)) = place.take()
+                {
+                    if lines == max_lines {
+                        edits.push((range.start..len, ""));
+                        return;
+                    }
+                    edits.push((range, "\n"));
+                    x -= reach;
+                    word.iter_mut().for_each(|c| c.1 -= reach);
+                    lines += 1;
+                }
+                word.push((at, x));
+                if over(x + advance) {
+                    let mark = fonts.glyph_width(&section.format.font_id, '…');
+                    let from = word.iter().rev().find(|c| !over(c.1 + mark)).unwrap_or(&word[0]).0;
+                    cut = Some(from);
+                }
+                x += advance;
+                after_ideograph = breaks_anywhere(c);
+            }
+        }
+        if let Some(from) = cut {
+            edits.push((from..len, CUT));
+        }
+    });
+    if edits.is_empty() {
+        return job;
+    }
+    let mut out = egui::text::LayoutJob::default();
+    let mut edits = edits.into_iter().peekable();
+    let mut skip_to = 0;
+    for section in &job.sections {
+        let start = out.text.len();
+        for (i, c) in job.text[section.byte_range.clone()].char_indices() {
+            let at = section.byte_range.start + i;
+            while let Some((range, with)) = edits.next_if(|e| e.0.start == at) {
+                out.text.push_str(with);
+                skip_to = range.end;
+            }
+            if at >= skip_to {
+                out.text.push(c);
+            }
+        }
+        if out.text.len() > start {
+            out.sections.push(egui::text::LayoutSection {
+                byte_range: start..out.text.len(),
+                leading_space: section.leading_space,
+                format: section.format.clone(),
+            });
+        }
+    }
+    out
+}
+
+/// A cell's font without the runs of rich text.
+fn cell_font_id(face: &crate::worksheet_fonts::CellFont, f: &ResolvedStyle<'_>) -> egui::FontId {
+    let size = f.size_pt.map_or(12.0, |pt| sheaf_core::cellformat::clamp_cell_pt(pt) * 4.0 / 3.0);
+    egui::FontId::new(size, face.family.clone())
+}
+
+/// A wrapped cell's text in lines for `width` pixels, at most `max_lines`, with the height of a line of the
+/// cell's font and whether bold is drawn by a second pass.
+pub(crate) fn wrapped_cell_layout(
+    ctx: &egui::Context,
+    text: &str,
+    color: Color32,
+    f: &ResolvedStyle<'_>,
+    width: f32,
+    room: Option<f32>,
+) -> (egui::text::LayoutJob, f32, bool) {
+    let face = crate::worksheet_fonts::cell_font(ctx, f);
+    let font_id = cell_font_id(&face, f);
+    let line = ctx.fonts_mut(|fonts| fonts.row_height(&font_id)).max(1.0);
+    // Only whole lines are shown, and always the first.
+    let max_lines = room.map_or(usize::MAX, |room| ((room / line + 0.01).floor() as usize).max(1));
+    let job = if f.rich_text {
+        rich_cell_layout(ctx, text, color, f)
+    } else {
+        let underline = if f.underline { Stroke::new(1.0_f32, color) } else { Stroke::NONE };
+        let format =
+            egui::TextFormat { font_id, color, italics: face.synthetic_italic, underline, ..Default::default() };
+        egui::text::LayoutJob::single_section(text.to_string(), format)
+    };
+    (wrap_job(ctx, job, width, max_lines), line, face.synthetic_bold && !f.rich_text)
+}
+
+/// Draws the text of a cell with Wrap Text on (T746) in as many whole lines as the cell is high,
+/// centred in height (Origin's default for wrapped text), from its first line on.
+fn wrapped_text(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    salt: impl std::hash::Hash,
+    text: &str,
+    color: Color32,
+    f: &ResolvedStyle<'_>,
+) {
+    let width = rect.width() - 2.0 * WRAP_MARGIN;
+    let (mut job, _, twice) = wrapped_cell_layout(ui.ctx(), text, color, f, width, Some(rect.height()));
+    let (side, x) = match f.h_align {
+        Some(HAlign::Right) => (Align::RIGHT, rect.right() - WRAP_MARGIN),
+        Some(HAlign::Center) => (Align::Center, rect.center().x),
+        _ => (Align::LEFT, rect.left() + WRAP_MARGIN),
+    };
+    job.halign = side;
+    let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let y = (rect.center().y - galley.size().y / 2.0).max(rect.top());
+    let at = Pos2::new(x, y);
+    // What a screen reader (and a test) finds is the whole text, not only the lines in view.
+    let seen = galley.rect.translate(at.to_vec2()).intersect(rect);
+    let enabled = ui.is_enabled();
+    ui.interact(seen, ui.id().with(salt), Sense::hover())
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, enabled, text));
+    let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(rect));
+    for dx in if twice { &[0.0, 0.6][..] } else { &[0.0][..] } {
+        painter.add(egui::epaint::TextShape::new(at + vec2(*dx, 0.0), galley.clone(), color));
     }
 }
 

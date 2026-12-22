@@ -586,6 +586,7 @@ mod tests {
             active_layer_indicator: true,
             axis_layer_icons: true,
             grid: PageGrid::Layer,
+            snap_objects: true,
             use_master_items: false,
             master_items_on_screen: true,
             lock_position: LockPosition::LastPoint,

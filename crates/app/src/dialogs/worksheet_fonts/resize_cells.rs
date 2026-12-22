@@ -44,6 +44,8 @@ pub(super) struct ResizeCells {
     maximum_height: Bound,
     selection_only: bool,
     selection: Option<Target>,
+    /// The drawn width in pixels of each column when the window opened, for columns without a set width.
+    drawn_widths: Vec<f32>,
 }
 
 pub(super) struct ResizePlan {
@@ -68,7 +70,7 @@ impl ResizePlan {
 }
 
 impl ResizeCells {
-    pub(super) fn new(selection: Option<Target>) -> Self {
+    pub(super) fn new(selection: Option<Target>, drawn_widths: Vec<f32>) -> Self {
         Self {
             minimum_width: Bound::new(1.5),
             maximum_width: Bound::new(25.0),
@@ -76,6 +78,7 @@ impl ResizeCells {
             maximum_height: Bound::new(-1.0),
             selection_only: false,
             selection,
+            drawn_widths,
         }
     }
 
@@ -146,6 +149,7 @@ impl ResizeCells {
                 0.0
             };
             let mut width: f32 = 0.0;
+            let mut wrapped = Vec::new();
             for label in &labels {
                 let style = formats.resolve_label(sheet, column.id, &grid::label_kind(label));
                 width = width.max(measure.size(ctx, &grid::label_text(column, label), &style).x);
@@ -156,13 +160,34 @@ impl ResizeCells {
                 }
                 let text = sheet.view.data_text(column, row, true);
                 let style = formats.resolve(sheet, column.id, row);
+                if grid::wraps(&style, column, row) && !text.is_empty() {
+                    wrapped.push((row, text));
+                    continue;
+                }
                 let size = measure.size(ctx, &text, &style);
                 width = width.max(size.x);
                 let height = &mut heights[row - rows.start];
                 *height = height.max(size.y + 2.0);
             }
             let measured = ((width.max(header) + 8.0) / char_width).ceil() as u16;
-            let width = if width == 0.0 { measured.max(min_width) } else { measured.min(max_width) };
+            let width = if !wrapped.is_empty() {
+                // Wrapped text (T746) takes the column as wide as it is and asks for height instead.
+                let set = column.width.filter(|_| !sheet.view.fit_sheet_to_window);
+                let current = set.unwrap_or_else(|| {
+                    self.drawn_widths.get(position).map_or(DEFAULT_WIDTH, |px| (px / char_width).round() as u16)
+                });
+                measured.max(current).min(max_width)
+            } else if width == 0.0 {
+                measured.max(min_width)
+            } else {
+                measured.min(max_width)
+            };
+            for (row, text) in wrapped {
+                let style = formats.resolve(sheet, column.id, row);
+                let needed = wrapped_height(ctx, &text, &style, grid::wrap_width(width, scale));
+                let height = &mut heights[row - rows.start];
+                *height = height.max(needed + 2.0);
+            }
             widths.push((position, width));
         }
 
@@ -183,6 +208,15 @@ impl ResizeCells {
         sizes.replace(rows, runs);
         Some(ResizePlan { widths, rows: sizes })
     }
+}
+
+/// The height of a wrapped cell's text in a column that gives it `width` pixels.
+fn wrapped_height(ctx: &egui::Context, text: &str, style: &ResolvedStyle<'_>, width: f32) -> f32 {
+    let (job, line, _) = grid::wrapped_cell_layout(ctx, text, Color32::BLACK, style, width, None);
+    if style.rich_text {
+        return ctx.fonts_mut(|fonts| fonts.layout_job(job).size().y);
+    }
+    job.text.split('\n').count() as f32 * line
 }
 
 #[derive(Default)]

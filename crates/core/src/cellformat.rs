@@ -56,6 +56,10 @@ pub struct CellFormat {
     /// Set Data Style > Float (T214): text too wide for the cell runs on over empty cells to its right.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub float: Option<bool>,
+    /// Set Data Style > Wrap Text (T746): text too wide for the cell goes on in further lines of the
+    /// cell. Unset is one line, so sheets made before this switch look as they did. Numbers never wrap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<bool>,
 }
 
 impl CellFormat {
@@ -68,7 +72,7 @@ impl CellFormat {
         macro_rules! take {
             ($($f:ident),*) => {$(if over.$f.is_some() { self.$f = over.$f.clone(); })*};
         }
-        take!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float);
+        take!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap);
     }
 
     /// [`CellFormat::merge`] without cloning the font name (the caller borrows it instead).
@@ -76,7 +80,7 @@ impl CellFormat {
         macro_rules! take {
             ($($f:ident),*) => {$(if over.$f.is_some() { self.$f = over.$f.clone(); })*};
         }
-        take!(bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float);
+        take!(bold, italic, underline, size_pt, text_color, fill, h_align, rich_text, float, wrap);
     }
 
     /// Unsets every property that `by` sets (the earlier range no longer matters for them).
@@ -84,7 +88,7 @@ impl CellFormat {
         macro_rules! drop {
             ($($f:ident),*) => {$(if by.$f.is_some() { self.$f = None; })*};
         }
-        drop!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float);
+        drop!(bold, italic, underline, font, size_pt, text_color, fill, h_align, rich_text, float, wrap);
     }
 }
 
@@ -317,6 +321,8 @@ pub struct ResolvedStyle<'a> {
     pub rich_text: bool,
     /// Set Data Style > Float (T214).
     pub float: bool,
+    /// Set Data Style > Wrap Text (T746).
+    pub wrap: bool,
 }
 
 impl ResolvedStyle<'_> {
@@ -494,6 +500,7 @@ fn finish<'a>(f: &CellFormat, font: Option<&'a str>, colors: CategoryColors) -> 
         h_align: f.h_align.filter(|a| *a != HAlign::Auto),
         rich_text: f.rich_text.unwrap_or(false),
         float: f.float.unwrap_or(false),
+        wrap: f.wrap.unwrap_or(false),
     }
 }
 
@@ -1521,5 +1528,32 @@ mod tests {
         let index = s.format_index();
         let on: Vec<bool> = (0..3).map(|r| index.resolve(&s, ColumnId(1), r).rich_text).collect();
         assert_eq!(on, [true, false, true]);
+    }
+    #[test]
+    fn wrap_is_a_cell_format_switch_that_is_unset_in_old_sheets() {
+        let mut s = Worksheet::new("S");
+        s.columns.push(crate::column::Column::new(
+            ColumnId(1),
+            "A",
+            crate::column::Designation::Y,
+            crate::column::ColumnData::text(vec!["x".into(); 4]),
+        ));
+        let cells = |rows: (usize, Option<usize>)| FormatTarget::Cells { columns: vec![ColumnId(1)], rows: Some(rows) };
+        s.apply_cell_format(cells((0, Some(3))), CellFormat { float: Some(true), ..CellFormat::default() });
+        // A format saved before the switch existed has no `wrap`, reads as unset and is written the same.
+        let old = serde_json::to_value(&s).unwrap();
+        assert!(!old.to_string().contains("wrap"), "{old}");
+        let reread: Worksheet = serde_json::from_value(old.clone()).unwrap();
+        assert!(!reread.cell_format_at(ColumnId(1), 0).wrap);
+        assert_eq!(serde_json::to_value(&reread).unwrap(), old);
+
+        s.apply_cell_format(cells((0, Some(2))), CellFormat { wrap: Some(true), ..CellFormat::default() });
+        s.apply_cell_format(cells((1, Some(1))), CellFormat { wrap: Some(false), ..CellFormat::default() });
+        let saved: Worksheet = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        let wrap = |s: &Worksheet| (0..4).map(|r| s.cell_format_at(ColumnId(1), r).wrap).collect::<Vec<_>>();
+        assert_eq!(wrap(&saved), [true, false, true, false]);
+        assert!((0..4).all(|r| saved.cell_format_at(ColumnId(1), r).float), "Float is a separate switch");
+        s.clear_cell_formats(&cells((0, Some(0))));
+        assert_eq!(wrap(&s), [false, false, true, false], "Clear Formats takes it off");
     }
 }

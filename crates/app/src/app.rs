@@ -4150,10 +4150,10 @@ impl ArgosApp {
                     }
                 });
             }
-            Action::MoveLegend { graph, layer, x, y } => {
+            Action::MoveLegend { graph, layer, position } => {
                 self.doc.apply("Move legend", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                        l.legend.position = argos_core::graph::LegendPosition::Manual { x, y };
+                        l.legend.position = position;
                     }
                 });
             }

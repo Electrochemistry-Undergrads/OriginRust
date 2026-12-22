@@ -1,16 +1,17 @@
-//! Format > Snap Objects to Grid (T750, graphing "Snap Objects to Grid").
+//! Format > Snap Objects to Grid (T750, graphing 22.16).
 //!
-//! Origin's documentation: while the switch is on, a graph object that is moved or resized snaps to
-//! the lines of the page's object grid, and the point that snaps is the object's top-left corner
-//! unless its Position tab says otherwise. Argos has no such tab, so it is always the top-left corner.
+//! Origin's help: while the switch is on, a graph object that is moved or resized snaps to the grid
+//! lines, and the point that snaps is the object's top-left corner unless its Position tab says
+//! otherwise. Argos has no such setting, so a move always snaps the top-left corner.
 //!
-//! Argos's choices where the documentation is silent (not measured): the grid does not have to be
-//! shown; it is the Object Grid also while the coarser Layer Grid is shown; several objects moved
-//! together keep their places relative to each other, and the corner of the box around them all snaps.
+//! Argos's choices where the help is silent (not measured): the grid does not have to be shown; it is
+//! the Object Grid also while the coarser Layer Grid is shown; a resize snaps the dragged corner;
+//! several objects moved together keep their places relative to each other, and the corner of the box
+//! around them all snaps.
 
 use argos_core::graph::{Graph, PageGrid};
-use argos_plot::LayerGeometry;
 use argos_plot::scene::{ObjectKind, Scene};
+use argos_plot::{LayerGeometry, Rect};
 
 use crate::view_modes::grid_intervals;
 
@@ -48,18 +49,24 @@ impl Snap {
     }
 
     /// The move that takes `anchor` to the grid point nearest to where `delta` would put it. No
-    /// movement stays no movement, so a press without a drag never shifts an object.
+    /// movement stays no movement, so a press without a drag never shifts an object, and an object
+    /// already on that point gets exactly zero: the drawn bounds of text and legends are rounded to
+    /// 0.001 point, and that must not make an undo step for nothing.
     pub fn shift(self, anchor: (f64, f64), delta: (f64, f64)) -> (f64, f64) {
         if delta == (0.0, 0.0) {
             return delta;
         }
-        let on_grid = |at: f64, by: f64, step: f64| ((at + by) / step).round() * step - at;
+        let on_grid = |at: f64, by: f64, step: f64| {
+            let shift = ((at + by) / step).round() * step - at;
+            if shift.abs() < 0.01 { 0.0 } else { shift }
+        };
         (on_grid(anchor.0, delta.0, self.step.0), on_grid(anchor.1, delta.1, self.step.1))
     }
 }
 
-/// The top-left corner (page points) of the box around these objects. A drawn object counts from its
-/// own points, without its line width or arrow heads; anything else from its drawn bounds.
+/// The top-left corner (page points) of the box around these objects, as far as they are drawn. A drawn
+/// object counts from its own points, without its line width or arrow heads; anything else from its
+/// drawn bounds.
 pub fn anchor(
     graph: &Graph,
     scene: &Scene,
@@ -67,20 +74,31 @@ pub fn anchor(
     objects: &[(usize, ObjectKind)],
 ) -> Option<(f64, f64)> {
     let corner = |&(layer, kind): &(usize, ObjectKind)| {
+        let drawn = drawn(scene, (layer, kind)).map(|b| (b.x, b.y)).reduce(least)?;
         if let ObjectKind::Shape(i) = kind {
             let s = graph.layers.get(layer)?.shapes.get(i)?;
             let f = geometry.get(layer)?.frame;
             return Some((f.x + s.x1.min(s.x2) * f.w, f.y + s.y1.min(s.y2) * f.h));
         }
-        scene
-            .layers
-            .iter()
-            .flat_map(|l| &l.objects)
-            .filter(|o| o.layer == layer && o.kind == kind)
-            .map(|o| (o.bounds.x, o.bounds.y))
-            .reduce(least)
+        Some(drawn)
     };
     objects.iter().filter_map(corner).reduce(least)
+}
+
+/// The top-left corner of the one at the page point `at`, of an object that is drawn in several places:
+/// an axis can have its title on both sides.
+pub fn corner_at(scene: &Scene, object: (usize, ObjectKind), at: (f64, f64)) -> Option<(f64, f64)> {
+    let away = |b: &Rect| {
+        let out = |v: f64, from: f64, size: f64| (from - v).max(v - from - size).max(0.0);
+        out(at.0, b.x, b.w).hypot(out(at.1, b.y, b.h))
+    };
+    drawn(scene, object).min_by(|a, b| away(a).total_cmp(&away(b))).map(|b| (b.x, b.y))
+}
+
+/// The bounds of an object wherever the page shows it.
+fn drawn(scene: &Scene, (layer, kind): (usize, ObjectKind)) -> impl Iterator<Item = Rect> {
+    let all = scene.layers.iter().flat_map(|l| &l.objects);
+    all.filter(move |o| o.layer == layer && o.kind == kind).map(|o| o.bounds)
 }
 
 fn least(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
@@ -99,6 +117,8 @@ mod tests {
         let back = s.shift((13.0, 27.0), (-9.0, 24.0));
         assert_eq!((13.0 + back.0, 27.0 + back.1), (0.0, 60.0));
         assert_eq!(s.shift((13.0, 27.0), (0.0, 0.0)), (0.0, 0.0));
+        // a corner already on a grid point, but for rounding, is not moved by a hair
+        assert_eq!(s.shift((10.001, 19.999), (0.4, -0.4)), (0.0, 0.0));
     }
 
     #[test]

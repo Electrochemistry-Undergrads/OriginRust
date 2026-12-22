@@ -82,6 +82,7 @@ mod shape_resize;
 mod simulate;
 mod skip_points;
 mod slope;
+mod snap_grid;
 mod sort_x;
 mod straight_line;
 mod sunburst;

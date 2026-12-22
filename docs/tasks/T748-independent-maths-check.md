@@ -78,7 +78,6 @@ A fit that ends with R-Square below 0 now gives a warning.
   dependency warning.
 - A stability study with dates for times and both limits stops with "already beyond a limit at time 0": time 0 is the day
   0 of the dates. Times since the first sample work.
-- Three-way ANOVA: Levene's test with two values per cell has a denominator of 0 (rounding noise decides).
 
 ## Done when
 

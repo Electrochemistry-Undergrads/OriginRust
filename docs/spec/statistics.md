@@ -1963,20 +1963,30 @@ implemented:
   model's parameters, 12 here), and the "actual" size of an effect is `n` times the number of factors in it (24, 48 and 72); this
   fits all 28 printed values, but it is one design, so it is Argos's reading of the rule.
 - Levene: a one-way ANOVA of the absolute deviations from the finest cell means over the cells (the run's DF 11 and 12 and SS 1.04913).
+  The error sum of squares is added up within the cells (T761). Cells of one or two numbers, constant cells and cells of two values
+  that occur equally often add exactly 0. When every cell is like that, as in the run, F and p do not exist: their cells on the
+  sheet are empty and a note says why. What Origin printed there for its error SS, F and p was not recorded.
+- Rounding (T761, own rule, for the one-way, two-way, three-way and repeated measures ANOVA): sums of squares are taken of the
+  numbers about their mean. One counts as 0 up to `N (2 eps L)^2 + (64 eps)^2 S`, with L the largest absolute value, S the sum of
+  squares about the mean and eps 2.2E-16. Until then it was `1E-20` times the sum of the squared numbers, which called a real spread
+  near a high level an exact fit. With an error of exactly 0, F is infinite for a term with a sum of squares and undefined without
+  one, and means that differ by rounding only are equal in the comparisons.
 **Not reproduced, labelled:** Origin's Dunn-Sidak block of the three-way ANOVA prints a "Prob" column above 1 and swapped limits
 (it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Argos prints the correct Dunn-Sidak p and
 lists the Holm methods by increasing p as in the one-way ANOVA. Not built: the Mean Plot tab and graphs, the Raw layout, the Output
 tab (Plot Data, optional tables). **Argos's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
 blocks), the defaults of the dialog (all descriptive statistics, Tukey, Levene and power off), models with an interaction switched
-off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the formula is the standard one,
-checked only by hand).
+off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the standard formula, as scipy's
+`levene` with `center="mean"`; not measured).
 
 ## 26 Repeated measures ANOVA, one-way and two-way (T81, measured against Origin 2016 through its dialogs)
 
 (T748, own rule, checked with numpy: with no more subjects than degrees of freedom of the effect, or a singular
 covariance (smallest eigenvalue below 1e-12 of the largest), Mauchly's test does not exist and its W, chi-square and p
 are empty. The Greenhouse-Geisser, Huynh-Feldt and
-lower-bound epsilons exist all the same and correct their rows; with two subjects the Huynh-Feldt row is empty.)
+lower-bound epsilons exist all the same and correct their rows; with two subjects the Huynh-Feldt row is empty.
+T761: with a singular covariance the multivariate tests do not exist either and are left out. The contrasts are taken of the
+numbers about the subject's mean: subjects with equal numbers at every level give no F, not one from rounding.)
 
 Origin 2016's Statistics > ANOVA menu has **One-Way Repeated Measures ANOVA** (submenu "1 <Last used>", "Open Dialog..."),
 **Two-Way Repeated Measures ANOVA** and no single "Repeated Measures ANOVA..." item (that is the name in newer versions; Argos's

@@ -7184,6 +7184,55 @@ inset had 1.5–8.5 with step 1. In the same graph, `layadd type:=righty linkto:
 layer with a straight Log10 X link and an independent Linear Y. The dialog's individual scale
 edits were covered by Argos UI tests. The Origin live readback used `layadd`.
 
+### 21.18 Moving and resizing a layer with the mouse, Snap Layers to Grid (T752, 2026-12-22, from Origin's documentation, **not measured**)
+
+**Documented.** A click inside a layer, not on a plot, selects it, and Alt+click inside it always does;
+eight green handles show around it. A drag inside the selected layer moves it, with Shift along one
+direction only. A drag of a handle resizes it, with Ctrl in proportion. A layer can be left partly in
+the grey area beside the page. A linked layer moves and resizes with its parent. With "When dragged to
+reposition, also reposition parent layer" ticked (as it was on the linked layer of 21.3) a drag of the
+linked layer takes the parent and its other linked layers along.
+[Move and arrange layers](https://docs.originlab.com/quick-help/move-arrange-layers/),
+[layer size](https://docs.originlab.com/quick-help/change-layer-size/),
+[Plot Details > Size](https://docs.originlab.com/origin-help/pd-dialog-size-tab/)
+
+**Format > Snap Layers to Grid**: a moved layer puts its top left corner on the lines of the layer grid;
+a resized one its corners.
+[Add Grid to Layer or Page](https://docs.originlab.com/origin-help/add-grid-graphlayout/)
+These pages were read through a search service, not opened.
+
+**What Argos does** (`crates/app/src/layer_drag.rs`, `Graph::place_layer`):
+
+- A click on the empty part of the active layer selects it. A click that makes another layer active does
+  only that. Alt+click selects the layer under the pointer at once, also on a plot. An unselected layer
+  is never moved. A click elsewhere, Esc, a tool, a gadget, the right-click menu or the selection of an
+  object ends the selection.
+- A drag inside the selected layer moves it, unless it begins on an object that has a drag of its own
+  (text, drawn object, legend, axis title, straight line, colour or bubble scale) or in another layer
+  lying over it. A drag of one of the eight handles comes before everything under it. A click on a handle
+  still selects the axis there. A dashed outline shows the new place, also of the linked layers. Letting
+  go stores it as one undo step, **Move layer** or **Resize layer**. Esc or a change of the project
+  during the drag cancels it.
+- Shift and Ctrl act as documented. An edge resized with Ctrl keeps the top or left edge in place. A layer
+  with Link Axis Length to Scale (18.7a) always keeps its proportions.
+- The layers linked to a layer follow it. A linked layer drawn exactly in its parent's frame (a right Y
+  or top X layer) takes the parent along. Any other linked layer (an inset, a panel) moves alone. Argos
+  has no stored switch for this yet; the box in Layer Management > Link stays grey.
+- The layer, with the layers that follow it, stays on the page, or no further outside than it was.
+  Argos draws a layer smaller when its labels do not fit on the page, so a place in the grey area
+  would not show as one. A move keeps the stored size, also when the layer is drawn smaller near the edge.
+  The least width and height are 4 % of the page.
+- Hidden layers cannot be selected. Polar, ternary, 3D and pie layers move and resize by their frame like
+  the others.
+- An edge follows its handle once the pointer has gone 3 screen points along that edge's direction, so a side
+  handle dragged up or down changes nothing. Hidden linked layers follow but do not count for the page edge.
+- Snap uses the 25 intervals of 22.13, shown or not. A move brings the top left corner to the nearest
+  lines and a resize only the dragged edges. With Ctrl the leading edge snaps and the other one follows
+  the proportions. The switch is saved with the graph in `.argos` (`PageStyle::snap_layers`, off by
+  default, not written when off) and is not written to `.opj`.
+
+Not built: arrow keys for a selected layer, several selected layers (Shift+Alt+click), Delete.
+
 ## 22. Graph view modes, Show toggles and Full Screen (T66, measured 2026-11-15, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (a workbook with X = 1 to 10, Y = 2X+1 and 20-X, a Line + Symbol graph, once with an extra right-Y layer), a 1024x768 Origin window, menus and keys driven through `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@CLICK`, `@KEY`, `@SHOT`) and `page.viewmode` read through LabTalk. Pictures and raw outputs are local (`re-workspace/scratch/t66/`). Anything not listed is **unmeasured**.

@@ -23,10 +23,28 @@ pub struct Snap {
 impl Snap {
     /// The snap of this graph; `None` while the switch is off.
     pub fn of(graph: &Graph, scene: &Scene) -> Option<Snap> {
-        let n = f64::from(grid_intervals(PageGrid::Object));
+        graph.page.style.snap_objects.then(|| Snap::on(PageGrid::Object, scene)).flatten()
+    }
+
+    /// Format > Snap Layers to Grid (T752): the snap of this graph's layers, to the layer grid; `None`
+    /// while that switch is off.
+    pub fn of_layers(graph: &Graph, scene: &Scene) -> Option<Snap> {
+        graph.page.style.snap_layers.then(|| Snap::on(PageGrid::Layer, scene)).flatten()
+    }
+
+    fn on(grid: PageGrid, scene: &Scene) -> Option<Snap> {
+        let n = f64::from(grid_intervals(grid));
         let step = (scene.width / n, scene.height / n);
         let usable = |v: f64| v.is_finite() && v > 0.0;
-        (graph.page.style.snap_objects && usable(step.0) && usable(step.1)).then_some(Snap { step })
+        (usable(step.0) && usable(step.1)).then_some(Snap { step })
+    }
+
+    /// The vertical (or horizontal) grid line nearest to `at` within `range`; `None` when there is none.
+    pub fn line(self, vertical: bool, at: f64, range: (f64, f64)) -> Option<f64> {
+        const EPSILON: f64 = 1e-6;
+        let step = if vertical { self.step.0 } else { self.step.1 };
+        let (first, last) = (((range.0 - EPSILON) / step).ceil(), ((range.1 + EPSILON) / step).floor());
+        (first <= last).then(|| (at / step).round().clamp(first, last) * step)
     }
 
     /// The move that takes `anchor` to the grid point nearest to where `delta` would put it. No
@@ -81,5 +99,14 @@ mod tests {
         let back = s.shift((13.0, 27.0), (-9.0, 24.0));
         assert_eq!((13.0 + back.0, 27.0 + back.1), (0.0, 60.0));
         assert_eq!(s.shift((13.0, 27.0), (0.0, 0.0)), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_line_is_the_nearest_one_in_the_range() {
+        let s = Snap { step: (10.0, 20.0) };
+        assert_eq!(s.line(true, 26.0, (0.0, 100.0)), Some(30.0));
+        assert_eq!(s.line(true, 26.0, (0.0, 28.0)), Some(20.0));
+        assert_eq!(s.line(false, 26.0, (0.0, 100.0)), Some(20.0));
+        assert_eq!(s.line(true, 26.0, (24.0, 28.0)), None);
     }
 }

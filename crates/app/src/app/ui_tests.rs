@@ -52,6 +52,7 @@ mod import_columns;
 mod import_themes;
 mod label_frames;
 mod label_whiteout;
+mod layer_mouse;
 mod layer_visibility;
 mod layers;
 mod layout_page;

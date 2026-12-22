@@ -758,6 +758,7 @@ mod tests {
     /// T744: what only imported graphs and tables have survives saving and opening.
     #[test]
     fn round_trip_keeps_the_looks_of_imported_graphs_and_blank_cells() {
+        use argos_core::distribution_look::{BoxLook, DistributionCurve, HistogramCurve};
         use argos_core::graph::*;
         use argos_core::point_style::{PointColors, PointStyle};
         use argos_core::shape::{Shape, ShapeKind};
@@ -795,6 +796,13 @@ mod tests {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
         let decor = &mut l.plots[0].decor;
         decor.size_per_value = Some(2.0);
+        decor.fill_under_mode = FillUnderMode::ToNextPlot;
+        decor.boxes = BoxLook { show_points: true, fill: Some(Color::RED), ..Default::default() };
+        decor.distribution_curve = Some(HistogramCurve {
+            width_pt: Some(2.0),
+            automatic_bin_size: true,
+            ..DistributionCurve::Lognormal.into()
+        });
         decor.points = vec![PointStyle { row: 2, color: Some(Color::RED), size_pt: Some(4.0), ..Default::default() }];
         decor.colors = Some(PointColors { colors: vec![Color::RED], by: Some(cols[0]), levels: Some(table) });
         l.plots[0].error.minus_column = Some(cols[0]);

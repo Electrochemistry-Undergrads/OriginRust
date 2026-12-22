@@ -1,6 +1,6 @@
 # T746: Parts of imported graphs that T744 left out
 
-**Status:** in progress 2026-12-22 (cloud session; claimed here because the board is not in the cloud).
+**Status:** done 2026-12-22 (cloud session; claimed here because the board is not in the cloud).
 **Size:** M.
 
 ## Goal
@@ -26,3 +26,23 @@ The graphs concerned look like their previews, or 14.10 says what is still missi
 ## Don't
 
 Don't guess the meaning of a value that no sample shows: warn on import and draw the usual look.
+
+## Done
+
+- **Fill to the next plot** (one sample graph): the area between a plot and the next one, also with a gradient; the last plot has none.
+- **Box charts** (two files): colour and width of the box, its fill, no box, the data points over it, the mean with a symbol of its own.
+- **Histograms** (two files): the lognormal curve. Its height is counted with the bin size Origin would choose itself when the number of bins was given.
+- **A mistake of T744 put right:** the outline of bars and the width of the hatch lines were read from each other's fields. Bars with a thick
+  outline, bars without one and hatched bars now look like the previews.
+- Plot Details has a Box tab, a Distribution tab for histograms and the fill mode "Fill to next data plot". They are Argos's own arrangement of these
+  settings; compare them with Origin when it is at hand.
+
+The mean difference from the previews is 4.02 of 255 grey levels (4.07 before; 355 graphs). Bytes: opj-format.md 14.5; model: graphing.md, last section.
+
+**Tests** (synthetic): `graph_look_tests.rs` (io), `imported_look_tests.rs` (plot), `ui_tests/distribution_look.rs` (app), the save-and-open test in `project_file.rs`.
+
+## Left
+
+- The line that joins the means of box charts: one graph shows it, but no byte was found that tells it from a graph of the same file without it.
+- Other box styles and other distribution curves have not been seen: a warning on import, and the usual look.
+- One graph has tick labels turned by 110 degrees in the file, and its preview shows about 20.

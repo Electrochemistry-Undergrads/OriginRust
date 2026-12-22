@@ -12,6 +12,7 @@ use super::objects::{self, Place};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use argos_core::color::Color;
 use argos_core::column::Designation;
+use argos_core::distribution_look::{BoxLook, DistributionCurve, HistogramCurve};
 use argos_core::graph::*;
 use argos_core::ids::{ColumnId, WindowId};
 use argos_core::point_style::PointColors;
@@ -157,8 +158,6 @@ const CURVE_FILL_MODE_AT: usize = 0x84;
 const CURVE_GRADIENT_AT: usize = 0xC8;
 const CURVE_GRADIENT_COLOR_AT: usize = 0xDA;
 const GRADIENT_FROM_MIDDLE: u8 = 0x48;
-/// The distance of the lines of a fill pattern, 500 for the usual one (T744).
-const CURVE_PATTERN_SPACING_AT: usize = 0xD0;
 /// The font of the data labels: its code, a turn in 1/10 degree, the size and the rest of the code, then the shift up
 /// in percent of the size, the style bits and the colour (T744).
 const LABEL_FONT_CODE_AT: (usize, usize) = (0x7C, 0x76);
@@ -184,13 +183,15 @@ const CURVE_X_OFFSET_AT: usize = 0x1AA;
 const CURVE_Y_OFFSET_AT: usize = 0x1CA;
 /// The factor of the Y values of such a curve; that of the X values has not been seen.
 const CURVE_Y_FACTOR_AT: usize = 0x1C2;
-/// The outline of a bar (T744): its colour and its width in 1/500 point.
-const CURVE_BORDER_COLOR_AT: usize = 0xB6;
-const CURVE_BORDER_WIDTH_AT: usize = 0xC6;
-/// The hatch of a fill (T744): the colour, the number of the pattern and the width of its lines.
+/// The outline of bars and boxes: its width, then its colour (T746).
+const CURVE_BORDER_WIDTH_AT: usize = 0xD0;
+const CURVE_BORDER_COLOR_AT: usize = 0xD2;
+/// The hatch of a fill (T744): the colour, the number of the pattern and the width of its lines, with which their
+/// distance grows; 250 is the usual width.
 const CURVE_PATTERN_COLOR_AT: usize = 0xCA;
 const CURVE_PATTERN_AT: usize = 0xCE;
-const CURVE_PATTERN_WIDTH_AT: usize = 0xD0;
+const CURVE_PATTERN_WIDTH_AT: usize = 0xC6;
+const PATTERN_WIDTH_USUAL: f64 = 250.0;
 /// Symbol sizes in this range are no sizes but say that a column holds the sizes (T744).
 const CURVE_SIZE_FACTOR_AT: usize = 0x56;
 const SIZE_FROM_COLUMN: std::ops::RangeInclusive<u16> = 101..=163;
@@ -687,6 +688,16 @@ fn build_layer(
             PlotKind::Histogram => {
                 let bins = layer.annotations.iter().find_map(details::histogram_bins).unwrap_or_default();
                 p.hist = HistogramStyle { gap_pct: p.hist.gap_pct, ..bins };
+                let curve = layer.annotations.iter().find_map(|a| details::histogram_curve(a, notes));
+                p.decor.distribution_curve = curve.map(|c| match p.decor.distribution_curve.take() {
+                    Some(line) => HistogramCurve { color: line.color, width_pt: line.width_pt, ..c },
+                    None => c,
+                });
+            }
+            PlotKind::Box => {
+                if let Some(look) = layer.annotations.iter().find_map(|a| details::box_look(a, notes)) {
+                    p.decor.boxes = BoxLook { fill: p.decor.boxes.fill, ..look };
+                }
             }
             _ => {}
         }
@@ -1758,18 +1769,24 @@ fn read_curve(
     }
     if barred || fills_under(r) {
         if barred && kind != PlotKind::Area {
-            // Bars are outlined in black unless the line colour was chosen.
+            // the outline has a colour of its own; none is no outline
             plot.line.color =
                 color_code(r, CURVE_BORDER_COLOR_AT).or(line_code).or(symbol_code).unwrap_or(Color::BLACK);
+            let outline = f64::from(u16_at(r, CURVE_BORDER_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+            plot.line.width_pt = match r.get(CURVE_BORDER_COLOR_AT..CURVE_BORDER_COLOR_AT + 4) {
+                Some(c) if c == COLOR_NONE => 0.0,
+                _ if outline > 0.0 && outline < 20.0 => outline,
+                _ => width.min(2.0),
+            };
         }
         let (pattern, spacing) = details::fill_pattern(u8_at(r, CURVE_PATTERN_AT));
         plot.decor.fill.pattern = pattern;
         if pattern != FillPattern::None {
             plot.decor.fill.pattern_color = color_code(r, CURVE_PATTERN_COLOR_AT).unwrap_or(plot.line.color);
-            let times = f64::from(u16_at(r, CURVE_PATTERN_SPACING_AT)) / CURVE_UNITS_PER_POINT;
-            plot.decor.fill.pattern_spacing_pt = if times > 0.0 { spacing * times } else { spacing };
-            let width = f64::from(u16_at(r, CURVE_PATTERN_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
-            plot.decor.fill.pattern_width_pt = if width > 0.0 && width < 20.0 { width } else { 0.5 };
+            let width = f64::from(u16_at(r, CURVE_PATTERN_WIDTH_AT));
+            let width = if width > 0.0 && width < 1e4 { width } else { PATTERN_WIDTH_USUAL };
+            plot.decor.fill.pattern_spacing_pt = spacing * width / PATTERN_WIDTH_USUAL;
+            plot.decor.fill.pattern_width_pt = width / CURVE_UNITS_PER_POINT;
         }
         plot.decor.fill.transparency_pct = (f64::from(u8_at(r, CURVE_FILL_CLEAR_AT)) / 2.55).round() as u8;
         plot.decor.fill.gradient = gradient(r, color_code(r, CURVE_FILL_AT).unwrap_or(line_color));
@@ -1781,12 +1798,11 @@ fn read_curve(
         data_labels(&mut plot, r, barred);
     }
     if fills_under(r) && matches!(kind, PlotKind::Line | PlotKind::LineSymbol | PlotKind::Scatter) {
-        if u8_at(r, CURVE_FILL_MODE_AT) == 0 {
-            notes.push("a plot is filled to the next plot; that fill was not imported".into());
-        } else {
-            plot.decor.fill_under = Some(color_code(r, CURVE_FILL_AT).unwrap_or(line_color));
-            plot.decor.fill_under_mode = FillUnderMode::InclusiveBrokenByMissingValues;
-        }
+        plot.decor.fill_under = Some(color_code(r, CURVE_FILL_AT).unwrap_or(line_color));
+        plot.decor.fill_under_mode = match u8_at(r, CURVE_FILL_MODE_AT) {
+            0 => FillUnderMode::ToNextPlot,
+            _ => FillUnderMode::InclusiveBrokenByMissingValues,
+        };
     }
     if kind == PlotKind::Histogram && u8_at(r, CURVE_CONNECT_AT) & CURVE_OWN_BAR_WIDTH != 0 {
         let gap = 100.0 - f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_BAR_WIDTH_PER_PERCENT;
@@ -1796,21 +1812,24 @@ fn read_curve(
     if kind.has_symbols() && (1..=100).contains(&edge) {
         plot.symbol.edge_width_pt = plot.symbol.size_pt / 2.0 * f64::from(edge) / 100.0;
     }
-    if kind == PlotKind::Box
-        && let Some(color) = color_code(r, CURVE_LINE_COLOR_AT)
-    {
-        // a box has the colour of its lines, not the one of its symbols
-        plot.symbol.color = color;
+    if kind == PlotKind::Box {
+        // a box has the colour of its lines, not the one of its fill
+        plot.symbol.color = symbol_code.or(color_code(r, CURVE_BORDER_COLOR_AT)).unwrap_or(plot.symbol.color);
+        plot.decor.boxes.fill = color_code(r, CURVE_FILL_AT);
+    }
+    if kind == PlotKind::Histogram {
+        // the line of the curve record is the one of the distribution curve; the bars have an outline of their own
+        let line = HistogramCurve {
+            color: Some(line_code.unwrap_or(Color::BLACK)),
+            width_pt: Some(width),
+            ..DistributionCurve::Normal.into()
+        };
+        plot.decor.distribution_curve = Some(line);
     }
     if kind == PlotKind::Column {
-        plot.line.width_pt = width.min(2.0);
         // A column plot keeps the width of its bars in the size field: (100 - gap) * 50, so 4000 is
         // Origin's default gap of 20 percent (graphing spec 14.7). The layer's first column plot
         // sets the gap of the layer's bars.
-        let border = f64::from(u16_at(r, CURVE_BORDER_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
-        if border > 0.0 && border < 20.0 {
-            plot.line.width_pt = border;
-        }
         // a plot with its own width has it in another field (T744)
         let own = u8_at(r, CURVE_CONNECT_AT) & CURVE_OWN_BAR_WIDTH != 0 && u16_at(r, CURVE_BAR_WIDTH_AT) > 0;
         let bar_width =

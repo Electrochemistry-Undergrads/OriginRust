@@ -42,6 +42,9 @@ pub enum DetailTab {
     /// A ridgeline plot's Display and Distribution tabs (Origin's names; graphing spec 14.23).
     RidgeDisplay,
     RidgeDistribution,
+    /// What the boxes of a box chart draw, and the curve over a histogram (graphing spec, "Imported graphs").
+    Box,
+    HistogramCurve,
     /// A hexbin plot's Bins tab (graphing spec 14.24).
     HexBins,
     /// A Parallel Plot or Parallel Index's Parallel tab (graphing spec 14.25).
@@ -108,6 +111,12 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind.is_ridgeline() {
                 tabs.push((DetailTab::RidgeDisplay, "Display", true));
                 tabs.push((DetailTab::RidgeDistribution, "Distribution", true));
+            }
+            if plot.kind == PlotKind::Box {
+                tabs.push((DetailTab::Box, "Box", true));
+            }
+            if plot.kind == PlotKind::Histogram {
+                tabs.push((DetailTab::HistogramCurve, "Distribution", true));
             }
             if plot.kind.is_hexbin() {
                 tabs.push((DetailTab::HexBins, "Bins", true));
@@ -863,6 +872,11 @@ fn plot_tab_body(
         }
         DetailTab::RidgeDisplay => ridge_display_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::RidgeDistribution => ridge_distribution_tab(ui, &mut graph.layers[l].plots[p].ridge),
+        DetailTab::Box => {
+            let plot = &mut graph.layers[l].plots[p];
+            look::box_tab(ui, &mut plot.decor.boxes, plot.symbol.color);
+        }
+        DetailTab::HistogramCurve => look::histogram_curve_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::HexBins => hexbin_tab(ui, &mut graph.layers[l].plots[p].hexbin),
         DetailTab::Parallel => {
             let kind = graph.layers[l].plots[p].kind;

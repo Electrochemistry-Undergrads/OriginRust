@@ -52,7 +52,7 @@ fn range_object(table: &[u8], at: usize) -> Option<(RangeObject, usize)> {
     let size = |from: usize| part(from, 4).map(|_| u32_at(table, from) as usize);
     let first = part(at + 16, size(at + 12)?)?;
     let ids = first.get(16..16 + first.get(12..16).map(|_| u32_at(first, 12) as usize)?)?;
-    let sheets = ids.chunks_exact(4).map(|c| u32_at(c, 0)).collect();
+    let sheets = ids.as_chunks::<4>().0.iter().map(|c| u32_at(c, 0)).collect();
     let second = at + 16 + first.len() + 4;
     let body = part(second + 4, size(second)?)?;
     let mut blocks = Vec::new();
@@ -202,7 +202,7 @@ pub(super) fn levels(rec: &WinColumn) -> Option<Levels> {
     let mut label_size_pt = None;
     if let Some(p) = r.windows(LABELS_TAG.len()).position(|w| w == LABELS_TAG).map(|p| p + LABELS_TAG.len() + 4) {
         let n = u32_at(r, p) as usize;
-        for label in r.get(p + 4..).unwrap_or(&[]).chunks_exact(LABEL_LEN).take(n) {
+        for label in r.get(p + 4..).unwrap_or(&[]).as_chunks::<LABEL_LEN>().0.iter().take(n) {
             let place = [0, 8, 16].map(|o| f64_at(label, LABEL_X_AT + o));
             if place.iter().all(|v| v.is_finite()) {
                 table.labels.push(place);

@@ -1075,11 +1075,15 @@ fn stem_leaf(o: &calc::StemLeafOptions, inputs: &[Input<'_>]) -> Result<Output, 
     let (mut data, mut count, mut stem, mut leaf) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut notes = Vec::new();
     for inp in inputs {
-        let s = calc::stem_and_leaf(inp.ys(), o).ok_or_else(|| match o.leaf_unit {
-            Some(u) if !(u > 0.0 && u.is_finite()) => {
+        let s = calc::stem_and_leaf(inp.ys(), o).map_err(|e| match e {
+            calc::StemLeafError::BadUnit(u) => {
                 AnalysisError::BadOption(format!("{u} is not a usable leaf unit; give a positive number"))
             }
-            _ => AnalysisError::Empty(inp.short.clone()),
+            calc::StemLeafError::TooManyStems(u) => AnalysisError::BadOption(format!(
+                "the leaf unit {u} is too small for the values of {}: more than 10 000 stems; give a larger one",
+                inp.short
+            )),
+            calc::StemLeafError::Empty => AnalysisError::Empty(inp.short.clone()),
         })?;
         for line in &s.lines {
             data.push(inp.label.clone());

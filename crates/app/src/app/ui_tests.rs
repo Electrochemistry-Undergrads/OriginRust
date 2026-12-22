@@ -29,6 +29,7 @@ mod custom_color_palette_riff;
 mod custom_color_wells;
 mod data_range_row_statistics;
 mod data_range_statistics;
+mod distribution_look;
 mod duplicate_entries;
 mod excel;
 mod export_themes;
@@ -1931,7 +1932,7 @@ fn convolution_and_correlation_open_from_signal_processing_and_write_a_new_sheet
 
 #[test]
 fn fft_opens_from_signal_processing_and_writes_a_spectrum_sheet() {
-    let mut h = start(vec![data_file("fft")]);
+    let mut h = start(vec![data_file("fft-second")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
@@ -4783,7 +4784,7 @@ fn the_statistics_menu_makes_a_discrete_frequency() {
 /// Statistics > Stem-and-Leaf Plot... (T275) writes the lines of the display to a new sheet.
 #[test]
 fn the_statistics_menu_makes_a_stem_and_leaf_plot() {
-    let mut h = start(vec![data_file("histogram")]);
+    let mut h = start(vec![data_file("histogram-second")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Stem-and-Leaf Plot..."]);
     for label in ["Auto Leaf Unit", "Auto Split Stem", "Max Number of Leaves per Stem", "Auto Trim Outliers"] {
@@ -8758,7 +8759,7 @@ fn the_explorer_search_box_narrows_the_window_list() {
 
 #[test]
 fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
-    let mut h = start(vec![data_file("folders")]);
+    let mut h = start(vec![data_file("folders-second")]);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::NewFolder(Vec::new()), &ctx);
     h.state_mut().apply(Action::RenameFolder(vec![0]), &ctx);

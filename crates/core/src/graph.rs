@@ -2623,6 +2623,12 @@ pub struct PlotDecor {
     /// The colours of the symbols or bars from a list, point by point (T744).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colors: Option<crate::point_style::PointColors>,
+    /// What the boxes of a box chart draw (T746).
+    #[serde(default, skip_serializing_if = "crate::distribution_look::BoxLook::is_default")]
+    pub boxes: crate::distribution_look::BoxLook,
+    /// The distribution fitted to the values of a histogram and drawn over its bars (T746).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distribution_curve: Option<crate::distribution_look::HistogramCurve>,
 }
 
 pub use argos_calc::trend::TrendKind;
@@ -2744,11 +2750,18 @@ pub enum FillUnderMode {
     InclusiveBrokenByMissingValues,
     SidelinesOnly,
     SidelinesAndBase,
+    /// The area between this plot and the next one of the layer; the last plot has none (T746).
+    ToNextPlot,
 }
 
 impl FillUnderMode {
-    pub const ALL: [Self; 4] =
-        [Self::Normal, Self::InclusiveBrokenByMissingValues, Self::SidelinesOnly, Self::SidelinesAndBase];
+    pub const ALL: [Self; 5] = [
+        Self::Normal,
+        Self::InclusiveBrokenByMissingValues,
+        Self::SidelinesOnly,
+        Self::SidelinesAndBase,
+        Self::ToNextPlot,
+    ];
 
     pub fn is_normal(&self) -> bool {
         *self == Self::Normal
@@ -2764,6 +2777,7 @@ impl FillUnderMode {
             Self::InclusiveBrokenByMissingValues => "Inclusive broken by missing values",
             Self::SidelinesOnly => "Sidelines only",
             Self::SidelinesAndBase => "Sidelines and Base",
+            Self::ToNextPlot => "Fill to next data plot",
         }
     }
 }

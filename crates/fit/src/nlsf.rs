@@ -964,6 +964,12 @@ impl<'a> Fitter<'a> {
         let tss: f64 = ws.iter().zip(&ys).map(|(w, v)| w * (v - ybar_w) * (v - ybar_w)).sum();
         let utss: f64 = ws.iter().zip(&ys).map(|(w, v)| w * v * v).sum();
         let r2 = if tss > 0.0 { 1.0 - rss / tss } else { f64::NAN };
+        if r2 < 0.0 {
+            warnings.push(
+                "the curve fits worse than a horizontal line at the mean of Y (R-Square below 0): try other starting values"
+                    .into(),
+            );
+        }
         let adj =
             if dof > 0 && n > 1 && tss > 0.0 { 1.0 - (rss / dof as f64) / (tss / (n - 1) as f64) } else { f64::NAN };
         let anova = if dof > 0 && n > 1 {
@@ -1076,30 +1082,21 @@ fn jacobian(
     let x2 = |i: usize| x2s.get(i).copied().unwrap_or(f64::NAN);
     let mut jac = DMatrix::<f64>::zeros(n, free.len());
     let mut res = DVector::<f64>::zeros(n);
+    let f0: Vec<f64> = (0..n).map(|i| func.eval2(p, xs[i], x2(i))).collect();
     for i in 0..n {
-        res[i] = sw[i] * (ys[i] - func.eval2(p, xs[i], x2(i)));
+        res[i] = sw[i] * (ys[i] - f0[i]);
     }
-    let mut q = p.to_vec();
     for (k, &j) in free.iter().enumerate() {
-        let h = 6e-6 * p[j].abs().max(1e-3);
         // Central differences, also across a bound: Origin differentiates the model itself, so a
         // parameter resting on its bound must not get a one-sided (less accurate) derivative.
+        let mut q = p.to_vec();
+        let d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, |v| {
+            q[j] = v;
+            (0..n).map(|i| func.eval2(&q, xs[i], x2(i))).collect()
+        });
         for i in 0..n {
-            q[j] = p[j] + h;
-            let fu = func.eval2(&q, xs[i], x2(i));
-            q[j] = p[j] - h;
-            let fd = func.eval2(&q, xs[i], x2(i));
-            let d = if fu.is_finite() && fd.is_finite() {
-                (fu - fd) / (2.0 * h)
-            } else {
-                // The model is not defined on one side (for example a bound at the edge of its
-                // domain): use the other side.
-                let f0 = func.eval2(p, xs[i], x2(i));
-                if fu.is_finite() { (fu - f0) / h } else { (f0 - fd) / h }
-            };
-            jac[(i, k)] = sw[i] * d;
+            jac[(i, k)] = sw[i] * d[i];
         }
-        q[j] = p[j];
     }
     (jac, res)
 }

@@ -41,6 +41,10 @@ GitHub: renumber them if the board already used them.
 - **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
 - **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
   `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
+- **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
+  NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
+  still means not compared with Origin: its conventions, windows and defaults stay open. See the
+  [brief](docs/tasks/T748-independent-maths-check.md).
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 
@@ -54,8 +58,8 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 - **T744, done:** imported graphs and tables take the look they have in Origin (axes, breaks, texts, legends, fills, colour lists,
   single points, drawn objects, heat maps, label rows, cell looks, columns made by formulas). Bytes: opj-format.md section 14;
   what is left: [T744](docs/tasks/T744-imported-graph-look.md). Several settings could only be learned from `.opju` files.
-- **T746, in progress (cloud session):** the fill to the next plot, the parts of box charts and the curve over a histogram of imported graphs:
-  [T746](docs/tasks/T746-imported-graph-parts.md).
+- **T746, done:** the fill to the next plot, the parts of box charts, the curve over a histogram and the outlines and hatches of bars of
+  imported graphs, and what is left: [T746](docs/tasks/T746-imported-graph-parts.md).
 - The numbers T743, T744 and T746 were the next free ones on GitHub: renumber them if the board already used them.
 - **Pictures of Origin inside the files:** Origin stores a preview picture of each window, in front of the *next*
   window's record. They show how Origin itself draws the graph, so graph import can be compared without Origin.
@@ -221,6 +225,9 @@ cargo test --workspace --doc
 cargo test -p argos-app
 python3 tools/greyed-count.py --check
 ```
+
+GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
+the `check` job can fail on code that is clean here.
 
 `cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only

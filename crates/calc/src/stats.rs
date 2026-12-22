@@ -96,7 +96,7 @@ pub fn row_stats(values: &[f64]) -> RowStats {
     }
     let nf = n as f64;
     let sum: f64 = v.iter().sum();
-    let mean = sum / nf;
+    let mean = crate::util::mean(&v);
     let sd = if n > 1 { (v.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt() } else { f64::NAN };
     RowStats {
         n: nf,
@@ -117,7 +117,7 @@ pub fn stats(data: &[f64]) -> Stats {
     let nf = n as f64;
     // Adding +0.0 turns the -0.0 that an empty f64 sum gives into 0.
     let sum: f64 = v.iter().sum::<f64>() + 0.0;
-    let mean = if n > 0 { sum / nf } else { f64::NAN };
+    let mean = crate::util::mean(&v);
     let m2: f64 = v.iter().map(|a| (a - mean).powi(2)).sum();
     let variance = if n > 1 { m2 / (nf - 1.0) } else { f64::NAN };
     let sd = variance.sqrt();

@@ -290,8 +290,15 @@ pub fn standard_errors(y: &[f64], order: ArimaOrder, params: &[f64], sigma2: f64
 }
 
 /// The inverse of a symmetric positive definite matrix by Gauss-Jordan elimination with pivoting; `None` when singular.
+/// The rows and columns are first scaled to a diagonal of 1: that of the constant goes with the unit of the series.
 fn invert(mut a: Vec<Vec<f64>>) -> Option<Vec<Vec<f64>>> {
     let k = a.len();
+    let size: Vec<f64> = (0..k).map(|i| a[i][i].abs().sqrt()).map(|v| if v > 0.0 { v } else { 1.0 }).collect();
+    for (row, si) in a.iter_mut().zip(&size) {
+        for (v, sj) in row.iter_mut().zip(&size) {
+            *v /= si * sj;
+        }
+    }
     let scale = a.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs()));
     let mut inv: Vec<Vec<f64>> = (0..k).map(|i| (0..k).map(|j| f64::from(u8::from(i == j))).collect()).collect();
     for col in 0..k {
@@ -316,6 +323,11 @@ fn invert(mut a: Vec<Vec<f64>>) -> Option<Vec<Vec<f64>>> {
                     }
                 }
             }
+        }
+    }
+    for (row, si) in inv.iter_mut().zip(&size) {
+        for (v, sj) in row.iter_mut().zip(&size) {
+            *v /= si * sj;
         }
     }
     Some(inv)
@@ -527,10 +539,10 @@ fn ml_objective(w: &[f64], order: &ArimaOrder, params: &[f64]) -> f64 {
     if out.is_finite() { out } else { f64::INFINITY }
 }
 
-/// Standard errors from the inverse of the Hessian of `-ln L = objective / 2` by central differences (T495).
-fn hessian_standard_errors(f: &dyn Fn(&[f64]) -> f64, x: &[f64]) -> Vec<f64> {
+/// Standard errors from the inverse of the Hessian of `-ln L = objective / 2` by central differences (T495)
+/// with the steps `h`.
+fn hessian_standard_errors(f: &dyn Fn(&[f64]) -> f64, x: &[f64], h: &[f64]) -> Vec<f64> {
     let k = x.len();
-    let h: Vec<f64> = x.iter().map(|v| 1e-4 * v.abs().max(1.0)).collect();
     let at = |moves: &[(usize, f64)]| {
         let mut p = x.to_vec();
         for (i, s) in moves {
@@ -566,6 +578,10 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
     if !objective(&start).is_finite() {
         // A non-stationary CSS fit: the lag coefficients start at 0.
         start[usize::from(order.constant)..].iter_mut().for_each(|v| *v = 0.0);
+        // Near a unit root the mean of that fit can be anywhere.
+        if order.constant {
+            start[0] = crate::util::mean(&w);
+        }
     }
     if !objective(&start).is_finite() {
         return Err(ArimaError::NoConvergence);
@@ -597,7 +613,16 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
         fitted[t + lost] = y[t + lost] - v;
     }
     let (forecast, forecast_se) = state_forecast(y, &order, mu, &kf, sigma2, h);
-    let se = hessian_standard_errors(&objective, &best);
+    let mut steps: Vec<f64> = best.iter().map(|v| 1e-4 * v.abs().max(1.0)).collect();
+    if order.constant {
+        // The mean moves on the scale of the series' spread, whatever its unit and its distance from 0.
+        let m = crate::util::mean(&w);
+        let sd = (w.iter().map(|v| (v - m).powi(2)).sum::<f64>() / n).sqrt();
+        if sd > 0.0 {
+            steps[0] = 1e-3 * sd;
+        }
+    }
+    let se = hessian_standard_errors(&objective, &best, &steps);
     Ok(Arima {
         order,
         params: best,

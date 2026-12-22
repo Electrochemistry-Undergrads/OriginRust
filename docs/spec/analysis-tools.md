@@ -2003,7 +2003,7 @@ below are Argos's choices, checked against numpy, not against Origin.
 
 - **Inputs:** the signal columns and one Response column (any numeric Y column of the project, the
   signal itself included), as Convolution (section 13). Trailing missing values are dropped; a missing
-  value inside is refused.
+  value inside is read as 0, as Convolution reads it.
 - **Method** (`argos_calc::deconvolve`; measured in T292, 2026-11-21): the signal's spectrum divided by
   the response's.
   - **Linear** (the default, Origin's `circular:=linear`): signal and response padded with zeros to

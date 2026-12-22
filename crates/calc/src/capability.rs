@@ -378,18 +378,27 @@ pub fn boxcox(x: f64, lambda: f64) -> f64 {
     if lambda == 0.0 { l } else { (lambda * l).exp_m1() / lambda }
 }
 
-/// The profile log-likelihood of `lambda` for values above 0 (up to a constant).
+/// `x` over its geometric mean, and that mean's logarithm. The transform of these values differs from that of `x` by a
+/// factor and a shift only, and keeps the digits that `(x^lambda - 1) / lambda` loses for values far from 1.
+fn over_geometric_mean(x: &[f64]) -> (Vec<f64>, f64) {
+    let logs: Vec<f64> = x.iter().map(|v| v.ln()).collect();
+    let centre = crate::util::mean(&logs);
+    (logs.iter().map(|l| (l - centre).exp()).collect(), centre)
+}
+
+/// The profile log-likelihood of `lambda` for values above 0 whose geometric mean is 1 (up to a constant).
 fn boxcox_llf(x: &[f64], lambda: f64) -> f64 {
     let n = x.len() as f64;
     let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
-    let mean = y.iter().sum::<f64>() / n;
+    let mean = crate::util::mean(&y);
     let var = y.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n;
-    (lambda - 1.0) * x.iter().map(|v| v.ln()).sum::<f64>() - n / 2.0 * var.ln()
+    if var > 0.0 { -n / 2.0 * var.ln() } else { f64::NEG_INFINITY }
 }
 
 /// The maximum-likelihood Box-Cox lambda of values above 0, searched in [-5, 5]: the best of a grid of 0.05, then a
 /// golden-section search around it.
 pub fn boxcox_lambda(x: &[f64]) -> f64 {
+    let x = &over_geometric_mean(x).0[..];
     let grid = (-100..=100).map(|i| f64::from(i) * 0.05);
     let best = grid.fold((0.0, f64::NEG_INFINITY), |(bl, bv), l| {
         let v = boxcox_llf(x, l);
@@ -598,7 +607,7 @@ fn normal_capability(
     sizes: Option<&[usize]>,
 ) -> Result<Capability, CapabilityError> {
     let n = x.len();
-    let mean = x.iter().sum::<f64>() / n as f64;
+    let mean = crate::util::mean(x);
     let sd_overall = (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt();
     if sd_overall <= 0.0 {
         return Err(CapabilityError::NoSpread);
@@ -791,7 +800,7 @@ fn capability_two_sided(
     if n < 2 {
         return Err(CapabilityError::TooFewValues);
     }
-    let mean = x.iter().sum::<f64>() / n as f64;
+    let mean = crate::util::mean(&x);
     let sd_overall = (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt();
     if sd_overall <= 0.0 {
         return Err(CapabilityError::NoSpread);
@@ -817,12 +826,18 @@ fn capability_two_sided(
                 Some(_) => return Err(CapabilityError::BadLambda),
                 None => boxcox_lambda(&x),
             };
-            let t = |v: f64| Some(boxcox(v, lambda)).filter(|y| y.is_finite());
-            let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
+            let (near, centre) = over_geometric_mean(&x);
+            let t = |v: f64| Some(boxcox((v.ln() - centre).exp(), lambda)).filter(|y| y.is_finite());
+            let y: Vec<f64> = near.iter().map(|v| boxcox(*v, lambda)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
             let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
-            c.params.push(lambda);
+            // The indices do not depend on the factor and the shift; the mean and the deviations do.
+            let factor = (lambda * centre).exp();
+            c.mean = factor * c.mean + boxcox(centre.exp(), lambda);
+            c.sd_overall *= factor;
+            c.sd_within *= factor;
+            c.params = vec![c.mean, c.sd_overall, lambda];
             c.lambda = lambda;
             Ok(c)
         }

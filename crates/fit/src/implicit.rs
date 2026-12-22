@@ -70,6 +70,13 @@ impl ImplicitFunction {
 
     /// Starting values from the data: the algebraic (Kasa) circle for both; the ellipse takes half the ranges.
     pub fn initial(self, x: &[f64], y: &[f64]) -> Vec<f64> {
+        let frame = Frame::of(x, y);
+        let (u, v): (Vec<f64>, Vec<f64>) = x.iter().zip(y).map(|(&a, &b)| frame.near(a, b)).unzip();
+        frame.outside(&self.initial_near(&u, &v))
+    }
+
+    /// [`ImplicitFunction::initial`] for points about 0 with an extent of 1.
+    fn initial_near(self, x: &[f64], y: &[f64]) -> Vec<f64> {
         let n = x.len().max(1) as f64;
         let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
         let half = |v: &[f64]| {
@@ -203,6 +210,42 @@ pub struct ImplicitFit {
     pub distances: Vec<f64>,
 }
 
+/// The middle of the points and their extent. Every parameter is a position or a length.
+struct Frame {
+    mx: f64,
+    my: f64,
+    unit: f64,
+}
+
+impl Frame {
+    fn of(x: &[f64], y: &[f64]) -> Frame {
+        let n = x.len().max(1) as f64;
+        let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+        let far = |v: &[f64], m: f64| v.iter().map(|a| (a - m).abs()).fold(0.0, f64::max);
+        let unit = far(x, mx).max(far(y, my));
+        Frame { mx, my, unit: if unit > 0.0 && unit.is_finite() { unit } else { 1.0 } }
+    }
+
+    fn near(&self, x: f64, y: f64) -> (f64, f64) {
+        ((x - self.mx) / self.unit, (y - self.my) / self.unit)
+    }
+
+    /// The parameters in this frame.
+    fn inside(&self, p: &[f64]) -> Vec<f64> {
+        let mut q: Vec<f64> = p.iter().map(|v| v / self.unit).collect();
+        (q[0], q[1]) = self.near(p[0], p[1]);
+        q
+    }
+
+    /// The parameters of this frame in the units of the data.
+    fn outside(&self, q: &[f64]) -> Vec<f64> {
+        let mut p: Vec<f64> = q.iter().map(|v| v * self.unit).collect();
+        p[0] += self.mx;
+        p[1] += self.my;
+        p
+    }
+}
+
 fn solve_spd(a: &[f64], b: &[f64], n: usize) -> Option<Vec<f64>> {
     let m = nalgebra::DMatrix::from_row_slice(n, n, a);
     let rhs = nalgebra::DVector::from_column_slice(b);
@@ -227,30 +270,35 @@ pub fn fit_implicit(
     if n < np + 1 {
         return Err(FitError::TooFewPoints { have: n, need: np + 1 });
     }
-    let mut p = if opts.initial.is_empty() { function.initial(&xs, &ys) } else { opts.initial.clone() };
-    if p.len() != np {
+    let start = if opts.initial.is_empty() { function.initial(&xs, &ys) } else { opts.initial.clone() };
+    if start.len() != np {
         return Err(FitError::BadFunction(format!(
             "{} has {np} parameters ({}), not {} starting values",
             function.name(),
             names.join(", "),
-            p.len()
+            start.len()
         )));
     }
     if !(opts.tolerance > 0.0 && opts.tolerance.is_finite()) {
         return Err(FitError::BadFunction(format!("the tolerance must be a positive number, not {}", opts.tolerance)));
     }
-    let residuals = |q: &[f64]| -> Vec<f64> { xs.iter().zip(&ys).map(|(&a, &b)| function.distance(q, a, b)).collect() };
+    // Solved about the middle of the points and in units of their extent: a curve far from zero loses no digits, and
+    // the tolerances mean the same for micrometres and for kilometres.
+    let frame = Frame::of(&xs, &ys);
+    let (us, vs): (Vec<f64>, Vec<f64>) = xs.iter().zip(&ys).map(|(&a, &b)| frame.near(a, b)).unzip();
+    let mut p = frame.inside(&start);
+    let residuals = |q: &[f64]| -> Vec<f64> { us.iter().zip(&vs).map(|(&a, &b)| function.distance(q, a, b)).collect() };
     let sum_sq = |r: &[f64]| r.iter().map(|v| v * v).sum::<f64>();
     let jacobian = |q: &[f64]| -> Vec<Vec<f64>> {
         // Central differences; columns are parameters.
+        let here = residuals(q);
         (0..np)
             .map(|j| {
-                let h = 1e-6 * q[j].abs().max(1.0);
-                let (mut hi, mut lo) = (q.to_vec(), q.to_vec());
-                hi[j] += h;
-                lo[j] -= h;
-                let (rh, rl) = (residuals(&hi), residuals(&lo));
-                rh.iter().zip(&rl).map(|(a, b)| (a - b) / (2.0 * h)).collect()
+                let mut moved = q.to_vec();
+                crate::derivative::central(q[j], 1e-6 * q[j].abs().max(1.0), &here, |v| {
+                    moved[j] = v;
+                    residuals(&moved)
+                })
             })
             .collect()
     };
@@ -292,7 +340,9 @@ pub fn fit_implicit(
                     let gain = rss - st;
                     p = trial;
                     r = rt;
-                    let small = gain <= opts.tolerance * (rss + opts.tolerance)
+                    // A sum of squares at the rounding of the distances is an exact fit.
+                    let small = gain <= opts.tolerance * rss
+                        || st <= 1e-30 * n as f64
                         || step.iter().zip(&p).all(|(s, v)| s.abs() <= 1e-12 * (v.abs() + 1e-12));
                     rss = st;
                     lambda = (lambda * 0.3).max(1e-12);
@@ -325,6 +375,10 @@ pub fn fit_implicit(
     let dof = n - np;
     let jac = jacobian(&p);
     let jtj = normal(&jac);
+    // Back to the units of the data.
+    let inside = p;
+    let p = frame.outside(&inside);
+    let rss = rss * frame.unit * frame.unit;
     let reduced = rss / dof as f64;
     let inv = nalgebra::DMatrix::from_row_slice(np, np, &jtj).try_inverse();
     let tcrit = t_critical(opts.confidence_level, dof);
@@ -400,9 +454,11 @@ pub fn fit_implicit(
     let mut fitted = vec![f64::NAN; x.len()];
     let mut res = vec![f64::NAN; x.len()];
     for &i in &used {
-        let foot = function.foot(&p, x[i], y[i]);
+        let (u, v) = frame.near(x[i], y[i]);
+        let foot = function.foot(&inside, u, v);
+        let foot = (frame.mx + foot.0 * frame.unit, frame.my + foot.1 * frame.unit);
         feet[i] = foot;
-        distances[i] = function.distance(&p, x[i], y[i]);
+        distances[i] = function.distance(&inside, u, v) * frame.unit;
         fitted[i] = foot.1;
         res[i] = y[i] - foot.1;
     }

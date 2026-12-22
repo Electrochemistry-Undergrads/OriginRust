@@ -20,7 +20,7 @@ fn std_normal() -> Normal {
 
 fn mean_sd(v: &[f64]) -> (f64, f64) {
     let n = v.len() as f64;
-    let mean = v.iter().sum::<f64>() / n;
+    let mean = crate::util::mean(v);
     (mean, (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt())
 }
 
@@ -275,6 +275,8 @@ pub(crate) fn lilliefors_p(d: f64, n: usize) -> Option<f64> {
 /// Approximate p-value of the Anderson-Darling statistic `a = A2 (1 + 0.75/n + 2.25/n^2)` of a normal distribution
 /// whose mean and standard deviation were estimated (the formula of D'Agostino and Stephens).
 pub(crate) fn ad_normal_p(a: f64) -> f64 {
+    // The first formula has its smallest value (1e-190) at `a` = 153 and would rise again beyond it.
+    let a = a.min(5.709 / (2.0 * 0.0186));
     let p = if a >= 0.6 {
         (1.2937 - 5.709 * a + 0.0186 * a * a).exp()
     } else if a >= 0.34 {
@@ -302,8 +304,10 @@ pub fn anderson_darling(data: &[f64]) -> Option<TestResult> {
     }
     let norm = std_normal();
     let nf = n as f64;
-    let cdf: Vec<f64> = x.iter().map(|v| norm.cdf((v - mean) / sd).clamp(1e-300, 1.0 - 1e-16)).collect();
-    let s: f64 = (0..n).map(|i| (2.0 * i as f64 + 1.0) * (cdf[i].ln() + (1.0 - cdf[n - 1 - i]).ln())).sum();
+    // The upper tail is the lower tail of -z: 1 - cdf would lose a value far above the others.
+    let ln_cdf = |z: f64| norm.cdf(z).max(1e-300).ln();
+    let z: Vec<f64> = x.iter().map(|v| (v - mean) / sd).collect();
+    let s: f64 = (0..n).map(|i| (2.0 * i as f64 + 1.0) * (ln_cdf(z[i]) + ln_cdf(-z[n - 1 - i]))).sum();
     let a2 = -nf - s / nf;
     let a = a2 * (1.0 + 0.75 / nf + 2.25 / (nf * nf));
     let p = ad_normal_p(a);
@@ -330,7 +334,7 @@ pub fn dagostino(data: &[f64]) -> DAgostino {
         return none;
     }
     let nf = n as f64;
-    let mean = x.iter().sum::<f64>() / nf;
+    let mean = crate::util::mean(&x);
     let m = |k: i32| x.iter().map(|v| (v - mean).powi(k)).sum::<f64>() / nf;
     let (m2, m3, m4) = (m(2), m(3), m(4));
     if m2.is_nan() || m2 <= 0.0 {
@@ -365,7 +369,7 @@ pub fn dagostino(data: &[f64]) -> DAgostino {
         TestResult { statistic: z, p: two_sided(z) }
     };
     let k2 = skewness.statistic.powi(2) + kurtosis.statistic.powi(2);
-    let omnibus = ChiSquared::new(2.0).ok().map(|d| TestResult { statistic: k2, p: 1.0 - d.cdf(k2) });
+    let omnibus = ChiSquared::new(2.0).ok().map(|d| TestResult { statistic: k2, p: d.sf(k2) });
     let _ = norm.pdf(0.0);
     DAgostino { skewness: Some(skewness), kurtosis: Some(kurtosis), omnibus }
 }

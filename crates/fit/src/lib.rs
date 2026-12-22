@@ -13,6 +13,7 @@
 pub mod bands;
 pub mod compare;
 pub mod compare_data;
+mod derivative;
 pub mod dist;
 pub mod fdf;
 pub mod global;

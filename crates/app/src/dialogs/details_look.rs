@@ -3,11 +3,12 @@
 //! the page's Miscellaneous tab. Each control writes a field of the model that the renderer or the
 //! graph window uses (`argos_core::graph_style`, `Plot::decor`, `Layer::group_style`).
 
+use argos_core::distribution_look::{BoxLook, DistributionCurve};
 use argos_core::graph::*;
 use argos_core::{Color, ColumnId};
 use eframe::egui::{self, DragValue};
 
-use super::graph_props::{color_button, dash_ui, grid, group_box};
+use super::graph_props::{color_button, dash_ui, grid, group_box, symbol_name};
 
 fn combo<T: Copy + PartialEq>(ui: &mut egui::Ui, id: &str, value: &mut T, all: &[T], name: impl Fn(T) -> String) {
     egui::ComboBox::from_id_salt(id).selected_text(name(*value)).show_ui(ui, |ui| {
@@ -211,4 +212,76 @@ pub fn misc_tab(ui: &mut egui::Ui, graph: &mut Graph) {
     ui.label("Comments");
     ui.add(egui::TextEdit::multiline(&mut graph.page.style.comments).desired_rows(6).desired_width(380.0));
     ui.weak("Shown when the pointer rests on the graph's name in the Object Manager.");
+}
+
+/// The parts of the boxes of a box chart; `color` is the colour of the box.
+pub fn box_tab(ui: &mut egui::Ui, look: &mut BoxLook, color: Color) {
+    ui.checkbox(&mut look.show_box, "Box and Whiskers");
+    ui.add_enabled_ui(look.show_box, |ui| optional_color(ui, &mut look.fill, "Fill Box", color));
+    ui.checkbox(&mut look.show_points, "Data Points");
+    ui.add_enabled_ui(look.show_points, |ui| {
+        grid(ui, "box_points", |ui| {
+            symbol_rows(ui, "box_point", "Data Point", &mut look.point_shape, &mut look.point_size_pt);
+        });
+    });
+    group_box(ui, "Mean", |ui| {
+        grid(ui, "box_mean", |ui| symbol_rows(ui, "box_mean", "Mean", &mut look.mean_shape, &mut look.mean_size_pt));
+        ui.checkbox(&mut look.mean_filled, "Filled");
+        optional_color(ui, &mut look.mean_color, "Own Color", color);
+    });
+}
+
+fn symbol_rows(ui: &mut egui::Ui, id: &str, name: &str, shape: &mut SymbolShape, size: &mut f64) {
+    ui.label(format!("{name} Symbol"));
+    combo(ui, &format!("{id}_shape"), shape, &SymbolShape::ALL, |s| symbol_name(s).to_string());
+    ui.end_row();
+    ui.label(format!("{name} Size"));
+    ui.add(DragValue::new(size).range(0.5..=60.0).speed(0.1).suffix(" pt"));
+    ui.end_row();
+}
+
+/// A colour that can be left out; it starts as `start`.
+fn optional_color(ui: &mut egui::Ui, color: &mut Option<Color>, label: &str, start: Color) {
+    ui.horizontal(|ui| {
+        let mut on = color.is_some();
+        if ui.checkbox(&mut on, label).changed() {
+            *color = on.then_some(start);
+        }
+        if let Some(c) = color {
+            color_button(ui, c);
+        }
+    });
+}
+
+/// The distribution curve over the bars of a histogram.
+pub fn histogram_curve_tab(ui: &mut egui::Ui, plot: &mut Plot) {
+    let all = [None, Some(DistributionCurve::Normal), Some(DistributionCurve::Lognormal)];
+    let before = plot.decor.distribution_curve.as_ref().map(|c| c.curve);
+    let mut kind = before;
+    ui.horizontal(|ui| {
+        let label = ui.label("Curve Type");
+        let name = |k: Option<DistributionCurve>| k.map_or("None", DistributionCurve::label);
+        egui::ComboBox::from_id_salt("histogram_curve")
+            .selected_text(name(kind))
+            .show_ui(ui, |ui| all.map(|k| ui.selectable_value(&mut kind, k, name(k))))
+            .response
+            .labelled_by(label.id);
+    });
+    if kind != before {
+        plot.decor.distribution_curve = kind.map(|k| match plot.decor.distribution_curve.take() {
+            Some(c) => argos_core::distribution_look::HistogramCurve { curve: k, ..c },
+            None => k.into(),
+        });
+    }
+    let (color, width) = (plot.line.color, plot.line.width_pt);
+    if let Some(c) = &mut plot.decor.distribution_curve {
+        optional_color(ui, &mut c.color, "Own Color", color);
+        ui.horizontal(|ui| {
+            ui.label("Curve Width");
+            let mut w = c.width_pt.unwrap_or(width);
+            if ui.add(DragValue::new(&mut w).range(0.1..=20.0).speed(0.05).suffix(" pt")).changed() {
+                c.width_pt = Some(w);
+            }
+        });
+    }
 }

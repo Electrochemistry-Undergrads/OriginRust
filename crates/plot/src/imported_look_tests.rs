@@ -407,3 +407,74 @@ fn symbols_can_take_their_colours_from_levels() {
         .collect();
     assert_eq!(fills, [GREEN, own, GOLD]);
 }
+
+/// The corners of a path of straight lines.
+fn corners(i: &Item) -> Vec<(f64, f64)> {
+    match i {
+        Item::Path { d, .. } => crate::hit::path_points(d),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn a_plot_is_filled_down_to_the_next_one() {
+    let (mut p, g, _) = graph(Template::Line, &[&[5.0, 6.0, 5.0], &[1.0, 2.0, 1.0]]);
+    for plot in &mut layer(&mut p, g).plots {
+        plot.decor.fill_under = Some(GREEN);
+        plot.decor.fill_under_mode = FillUnderMode::ToNextPlot;
+    }
+    let items = drawn(&p, g);
+    let filled: Vec<_> =
+        items.iter().filter(|i| matches!(i, Item::Path { fill: Some(c), .. } if *c == GREEN)).collect();
+    assert_eq!(filled.len(), 1, "the last plot has nothing to be filled to");
+    let geom = layout_geometry(&p, g).unwrap().remove(0);
+    let want =
+        [(1.0, 5.0), (2.0, 6.0), (3.0, 5.0), (3.0, 1.0), (2.0, 2.0), (1.0, 1.0)].map(|(x, y)| geom.data_to_page(x, y));
+    let got = corners(filled[0]);
+    assert!(want.iter().all(|w| got.iter().any(|g| (g.0 - w.0).abs() < 0.02 && (g.1 - w.1).abs() < 0.02)), "{got:?}");
+    assert!(got.iter().all(|q| want.iter().any(|w| (q.0 - w.0).abs() < 0.02)), "nothing beyond the curves");
+}
+
+#[test]
+fn a_box_chart_draws_the_parts_that_are_on() {
+    let (mut p, g, _) = graph(Template::BoxChart, &[&[1.0, 2.0, 3.0, 4.0, 5.0]]);
+    let boxes = |p: &Project| drawn(p, g).iter().filter(|i| matches!(i, Item::Rect { .. })).count();
+    let paths = |p: &Project| drawn(p, g).iter().filter(|i| matches!(i, Item::Path { .. })).count();
+    let (box_only, usual) = (boxes(&p), paths(&p));
+    assert_eq!(box_only, 1);
+    let look = |p: &mut Project, f: &dyn Fn(&mut argos_core::distribution_look::BoxLook)| {
+        f(&mut layer(p, g).plots[0].decor.boxes);
+    };
+    look(&mut p, &|b| b.show_points = true);
+    assert_eq!((boxes(&p), paths(&p)), (1, usual + 1), "the points are one more path");
+    look(&mut p, &|b| b.fill = Some(GOLD));
+    assert_eq!(rects(&drawn(&p, g))[0].1, GOLD);
+    look(&mut p, &|b| {
+        (b.show_box, b.show_points, b.mean_filled, b.mean_color) = (false, false, true, Some(GREEN));
+    });
+    assert_eq!((boxes(&p), paths(&p)), (0, 1), "only the mean is left");
+    assert!(matches!(&drawn(&p, g)[0], Item::Path { fill: Some(c), .. } if *c == GREEN));
+}
+
+#[test]
+fn the_curve_over_a_histogram_counts_like_its_bars() {
+    use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
+    let values: Vec<f64> = (1..=200).map(|i| 50.0 + 10.0 * (i as f64 * 0.7).sin() + (i % 7) as f64).collect();
+    let (mut p, g, _) = graph(Template::Histogram, &[&values]);
+    let plot = &mut layer(&mut p, g).plots[0];
+    plot.hist = HistogramStyle { bin_size: Some(4.4), begin: Some(28.0), end: Some(76.4), gap_pct: None };
+    plot.decor.distribution_curve = Some(HistogramCurve { color: Some(GOLD), ..DistributionCurve::Normal.into() });
+    let area = |p: &Project| {
+        let geom = layout_geometry(p, g).unwrap().remove(0);
+        let items = drawn(p, g);
+        let curve = items.iter().find(|i| matches!(i, Item::Path { stroke: Some(s), .. } if s.color == GOLD)).unwrap();
+        let ((x0, y0), (x1, y1)) = (geom.data_to_page(0.0, 0.0), geom.data_to_page(1.0, 1.0));
+        let points: Vec<_> = corners(curve).iter().map(|q| ((q.0 - x0) / (x1 - x0), (q.1 - y0) / (y1 - y0))).collect();
+        points.windows(2).map(|w| (w[1].0 - w[0].0) * (w[0].1 + w[1].1) / 2.0).sum::<f64>()
+    };
+    let near = |a: f64, b: f64| assert!((a / b - 1.0).abs() < 0.02, "{a} {b}");
+    near(area(&p), 200.0 * 4.4);
+    // Origin counts with the bins it would choose itself when their number was given
+    layer(&mut p, g).plots[0].decor.distribution_curve.as_mut().unwrap().automatic_bin_size = true;
+    near(area(&p), 200.0 * 5.0);
+}

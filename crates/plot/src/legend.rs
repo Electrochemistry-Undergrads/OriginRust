@@ -60,6 +60,58 @@ pub(crate) fn has_plot_refs(text: &str) -> bool {
     lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(..) | Part::Name(..))))
 }
 
+/// Takes the samples of a line out of the escapes around them, `\\b(\\l(1) %(1))` becomes `\\l(1)\\b( %(1))`: a format is
+/// for the text only.
+pub(crate) fn hoist_symbols(line: &str) -> String {
+    let symbol = |s: &str| s.starts_with("\\l(") || s.starts_with("\\L(");
+    let mut out = String::with_capacity(line.len());
+    // the open brackets: the escape that opened one, or nothing for a bracket of the text
+    let mut open: Vec<Option<&str>> = Vec::new();
+    let mut i = 0;
+    while i < line.len() {
+        let rest = &line[i..];
+        if let Some(len) = literal_block_len(rest) {
+            out.push_str(&rest[..len]);
+            i += len;
+        } else if symbol(rest)
+            && let Some(end) = rest.find(')')
+        {
+            if open.iter().all(Option::is_some) {
+                for escape in open.iter().rev().flatten() {
+                    // an escape without text in front of the sample is not needed
+                    match out.strip_suffix(escape) {
+                        Some(front) => out.truncate(front.len()),
+                        None => out.push(')'),
+                    }
+                }
+                out.push_str(&rest[..=end]);
+                out.extend(open.iter().flatten().copied());
+            } else {
+                out.push_str(&rest[..=end]);
+            }
+            i += end + 1;
+        } else if rest.starts_with('\\')
+            && let Some(at) = rest.find('(').filter(|&at| at > 1 && !rest[1..at].contains(['\\', ')', '%']))
+        {
+            open.push(Some(&rest[..=at]));
+            out.push_str(&rest[..=at]);
+            i += at + 1;
+        } else {
+            let c = rest.chars().next().unwrap_or(' ');
+            match c {
+                '(' => open.push(None),
+                ')' => {
+                    open.pop();
+                }
+                _ => {}
+            }
+            out.push(c);
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
 /// Splits one legend line into its pieces. An escape that is not closed, or that holds anything
 /// but a plot id, stays literal text.
 pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
@@ -129,6 +181,45 @@ pub(crate) fn parse_line(line: &str) -> Vec<Part<'_>> {
         out.push(Part::Text(&line[text_from..]));
     }
     out
+}
+
+/// The point that a symbol or a name with the first argument `m3` stands for: the first one with colour 3 of the
+/// colour list of the plot, as Origin's legend of a plot coloured by categories writes it.
+pub(crate) fn category_row(project: &Project, entry: &PlotData, options: &str) -> Option<usize> {
+    let number = options.split(',').next()?.trim().strip_prefix(['m', 'M'])?.parse::<usize>().ok()?;
+    let colors = entry.plot.decor.colors.as_ref()?;
+    colors.row_of(number.checked_sub(1)?, entry.y.len(), colors.by.and_then(|id| project.column(id)))
+}
+
+/// The name of that category: the text of the column that gives the colours.
+pub(crate) fn category_name(project: &Project, entry: &PlotData, options: &str) -> Option<String> {
+    let row = category_row(project, entry, options)?;
+    Some(project.column(entry.plot.decor.colors.as_ref()?.by?)?.cell_text(row))
+}
+
+/// The plots of the other layers and of the own layer under their full numbers, `\\l(2.1)`, for a text that names plots
+/// in that way. A plain number still counts the first `own` entries.
+pub(crate) fn add_layers<'a, 'b>(
+    text: Option<&str>,
+    entries: &mut Vec<&'b PlotData<'a>>,
+    ids: &mut Vec<String>,
+    all: &'b [crate::data::LayerData<'a>],
+) {
+    let full = |line: &str| {
+        parse_line(line).iter().any(|p| matches!(p, Part::Symbol(id, _) | Part::Name(id, _) if id.contains('.')))
+    };
+    if !text.is_some_and(|t| t.contains('(') && lines(t).iter().any(|l| full(l))) {
+        return;
+    }
+    for (k, layer) in all.iter().enumerate() {
+        for (i, plot) in layer.plots.iter().enumerate() {
+            let id = format!("{}.{}", k + 1, i + 1);
+            if !ids.contains(&id) {
+                ids.push(id);
+                entries.push(plot);
+            }
+        }
+    }
 }
 
 /// The optional one-based source row in the first argument after the plot.
@@ -359,6 +450,15 @@ pub(crate) fn resolve(ids: &[String], id: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sample_leaves_the_formats_around_it() {
+        assert_eq!(hoist_symbols("\\b(\\l(1) %(1))"), "\\l(1)\\b( %(1))");
+        assert_eq!(hoist_symbols("\\p99(a \\i(\\l(2) b))"), "\\p99(a )\\l(2)\\p99(\\i( b))");
+        for same in ["\\l(1) %(1)", "(\\l(1)) x", "\\l(1)\\b( %(1))", "\\h(\\b(\\l(1)))", "a) \\+(2)"] {
+            assert_eq!(hoist_symbols(same), same);
+        }
+    }
 
     #[test]
     fn lines_split_on_any_line_end() {

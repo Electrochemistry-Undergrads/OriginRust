@@ -72,6 +72,7 @@ pub mod page_setup;
 pub mod panels;
 pub mod piper;
 pub mod pivot;
+pub mod point_style;
 pub mod project;
 pub mod project_browser;
 pub mod qc;

@@ -25,7 +25,7 @@ const HATCH_LIMIT_PT: f64 = 5000.0;
 /// A band of an opaque fill reaches this far over the next one, so that no seam of the page shows
 /// between them. A see-through fill has no overlap: the strip would be painted twice and show as a
 /// darker line at every band.
-const BAND_OVERLAP_PT: f64 = 0.2;
+const BAND_OVERLAP_PT: f64 = 2.0;
 
 /// `color` made `transparency_pct` percent see-through (its own transparency counts too).
 pub(crate) fn tint(color: Color, transparency_pct: u8) -> Color {
@@ -99,7 +99,7 @@ fn bands(poly: &[(f64, f64)], color: Color, gradient: &Gradient, translucent: bo
         let (from, to) = if sign > 0.0 { (a, b + overlap) } else { (-b - overlap, -a) };
         let piece = clip_slab(poly, axis, from, to);
         if piece.len() >= 3 {
-            out.push((piece, color.lerp(&gradient.color, (k as f64 + 0.5) / n as f64)));
+            out.push((piece, gradient.at(color, (k as f64 + 0.5) / n as f64)));
         }
     }
     out
@@ -113,7 +113,8 @@ pub(crate) fn fill_polygon(out: &mut Vec<Item>, poly: &[(f64, f64)], color: Colo
     }
     match &style.gradient {
         Some(g) => {
-            let translucent = style.transparency_pct > 0 || color.a < 255 || g.color.a < 255;
+            let translucent = style.transparency_pct > 0
+                || [Some(color), g.middle, Some(g.color)].iter().flatten().any(|c| c.a < 255);
             for (piece, c) in bands(poly, color, g, translucent) {
                 out.push(Item::Path { d: path(&piece), fill: Some(tint(c, style.transparency_pct)), stroke: None });
             }
@@ -288,7 +289,7 @@ mod tests {
     #[test]
     fn a_gradient_is_a_run_of_bands_from_the_fill_to_the_end_colour() {
         let style = FillStyle {
-            gradient: Some(Gradient { color: Color::BLUE, direction: GradientDirection::LeftToRight }),
+            gradient: Some(Gradient { color: Color::BLUE, direction: GradientDirection::LeftToRight, middle: None }),
             ..FillStyle::default()
         };
         let mut out = Vec::new();
@@ -306,7 +307,7 @@ mod tests {
         assert!(last.b > last.r, "ends blue: {last:?}");
         // The reverse direction starts with the fill colour at the right edge.
         let style = FillStyle {
-            gradient: Some(Gradient { color: Color::BLUE, direction: GradientDirection::RightToLeft }),
+            gradient: Some(Gradient { color: Color::BLUE, direction: GradientDirection::RightToLeft, middle: None }),
             ..FillStyle::default()
         };
         let mut rev = Vec::new();
@@ -319,7 +320,7 @@ mod tests {
     #[test]
     fn bands_together_cover_the_shape() {
         let poly = rect_poly(square());
-        let g = Gradient { color: Color::BLUE, direction: GradientDirection::TopToBottom };
+        let g = Gradient { color: Color::BLUE, direction: GradientDirection::TopToBottom, middle: None };
         let pieces = bands(&poly, Color::RED, &g, false);
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for (p, _) in &pieces {
@@ -333,7 +334,7 @@ mod tests {
 
     #[test]
     fn a_translucent_gradient_keeps_its_alpha_and_its_bands_meet_edge_to_edge() {
-        let gradient = Gradient { color: Color::WHITE, direction: GradientDirection::TopToBottom };
+        let gradient = Gradient { color: Color::WHITE, direction: GradientDirection::TopToBottom, middle: None };
         let style = FillStyle { transparency_pct: 40, gradient: Some(gradient), ..FillStyle::default() };
         let mut out = Vec::new();
         fill_polygon(&mut out, &rect_poly(square()), Color::BLACK, &style);
@@ -358,7 +359,7 @@ mod tests {
     #[test]
     fn the_bands_of_an_opaque_gradient_overlap_and_those_of_a_translucent_one_do_not() {
         let poly = rect_poly(square());
-        let g = Gradient { color: Color::BLUE, direction: GradientDirection::TopToBottom };
+        let g = Gradient { color: Color::BLUE, direction: GradientDirection::TopToBottom, middle: None };
         let spans = |translucent: bool| -> Vec<(f64, f64)> {
             bands(&poly, Color::RED, &g, translucent)
                 .iter()

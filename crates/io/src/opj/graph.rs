@@ -6,11 +6,15 @@
 //! and style and the symbol shape and size. Anything that cannot be read gets a default and a
 //! warning. Nothing here panics on short or odd records.
 
+use super::details::{self, Tint, tint};
+use super::objects::{self, Place};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use sheaf_core::color::Color;
 use sheaf_core::column::Designation;
 use sheaf_core::graph::*;
 use sheaf_core::ids::{ColumnId, WindowId};
+use sheaf_core::point_style::PointColors;
+use sheaf_core::shape::{Shape, ShapeKind};
 use sheaf_core::template::Template;
 use std::collections::HashMap;
 
@@ -48,6 +52,10 @@ const RECT_AT: usize = 0x71;
 pub(super) const SHOW_FRAME_AT: usize = 0x8A;
 pub(super) const SHOW_FRAME_BIT: u8 = 0x08;
 // Axis blocks (groups x, y, z of six blocks each).
+const AXIS_MINOR_GRID: usize = 0;
+const AXIS_MAJOR_GRID: usize = 1;
+/// The dash number of a grid line in its axis block.
+const AXIS_GRID_DASH_AT: usize = 0x12;
 const AXIS_LABELS: usize = 2;
 const AXIS_LINE: usize = 3;
 const AXIS_OPPOSITE_LABELS: usize = 4;
@@ -65,12 +73,28 @@ const LEGEND_FILL_AT: usize = 0x1A;
 /// at `0x105`.
 const LAYER_FILL_AT: usize = 0xA7;
 const LAYER_FILL_CODE_AT: usize = 0x105;
+/// The gradient of that background (T744): how many colours it has, and in the next byte its direction.
+const LAYER_GRADIENT_AT: usize = 0xA8;
+const LAYER_GRADIENT_BITS: u8 = 7;
+const LAYER_TWO_COLORS: u8 = 5;
+const LAYER_GRADIENT_ACROSS: u8 = 2;
+/// How opaque the background is, 255 for a solid one.
+const LAYER_OPACITY_AT: usize = 0x169;
+/// The bit that piles up the column plots of a layer.
+const LAYER_STACK_AT: usize = 0x68;
+const LAYER_STACK_BIT: u8 = 0x20;
 /// The rows a curve plots: the first and one past the last (u32 each, T476, measured in Origin 2016
 /// with `set %C -b 3` and `-e 8`, which stored 2 and 8).
 const CURVE_FIRST_ROW_AT: usize = 0x07;
 const CURVE_END_ROW_AT: usize = 0x0B;
 /// 3 in a curve that plots all rows of its data, 0 in one with a row range (T476).
 const CURVE_ALL_ROWS_AT: usize = 0x1E6;
+/// Style bits of the tick labels (T744): 2 italic, 4 underlined, 8 bold.
+const AXIS_FONT_STYLE_AT: usize = 0x1A;
+/// The two halves of the font code of the tick labels (see [`font_family`]).
+const AXIS_FONT_CODE_AT: (usize, usize) = (0x17, 0x11);
+/// The colour of the tick labels in blocks 2 and 4 and of the line in blocks 3 and 5, as four bytes.
+const AXIS_COLOR_CODE_AT: usize = 0x16A;
 const AXIS_FORMAT_AT: usize = 0x25;
 /// Label type "date" in the low nibble of the format byte.
 const AXIS_DATE_LABELS: u8 = 3;
@@ -102,11 +126,58 @@ const CURVE_FILL_AT: usize = 0xC2;
 const CURVE_LINE_COLOR_AT: usize = 0x132;
 /// The colour of the line.
 const CURVE_PLOT_LINE_COLOR_AT: usize = 0x16A;
-const CURVE_FILL_USED_AT: usize = 0x1E;
-const CURVE_FILL_USED_BIT: u8 = 0x10;
+/// Set when the fill colour was chosen.
+const CURVE_FILL_FLAG_AT: usize = 0x1E;
+const CURVE_FILL_FLAG_BIT: u8 = 0x10;
+/// Bit `0x40` of this byte is set in a plot that is shown (T744).
+const CURVE_SHOWN_AT: usize = 0x26;
+const CURVE_SHOWN_BIT: u8 = 0x40;
+/// Bit 2 of this byte turns "fill area under curve" on in a line plot (T744); the colour is the fill colour.
+const CURVE_FILL_UNDER_AT: usize = 0x1C;
+const CURVE_FILL_UNDER_BIT: u8 = 0x02;
+/// 0 when the area under a curve reaches to the next plot, else it is closed from its last point to its first.
+const CURVE_FILL_MODE_AT: usize = 0x84;
+/// Gradient of a fill: `0x40` two colours, the second one at [`CURVE_GRADIENT_COLOR_AT`]; `0x20` one colour that ends
+/// in the lightness written there in percent (T744).
+const CURVE_GRADIENT_AT: usize = 0xC8;
+const CURVE_GRADIENT_COLOR_AT: usize = 0xDA;
+const GRADIENT_FROM_MIDDLE: u8 = 0x48;
+/// The distance of the lines of a fill pattern, 500 for the usual one (T744).
+const CURVE_PATTERN_SPACING_AT: usize = 0xD0;
+/// The font of the data labels: its code, a turn in 1/10 degree, the size and the rest of the code, then the shift up
+/// in percent of the size, the style bits and the colour (T744).
+const LABEL_FONT_CODE_AT: (usize, usize) = (0x7C, 0x76);
+const LABEL_ANGLE_AT: usize = 0x78;
+const LABEL_SIZE_AT: usize = 0x7A;
+const LABEL_SHIFT_AT: usize = 0x80;
+const LABEL_STYLE_AT: usize = 0x83;
+const LABEL_COLOR_AT: usize = 0x86;
+/// Where the labels stand and, with this bit, that they are shown.
+const LABEL_PLACE_AT: usize = 0x174;
+const LABEL_SHOWN_BIT: u8 = 0x10;
+/// Transparency of the line, the fill and the symbols, 255 for a part that is not visible at all (T744).
+const CURVE_LINE_CLEAR_AT: usize = 0x9C;
+const CURVE_FILL_CLEAR_AT: usize = 0x11E;
+/// The width of the bars of a plot with this bit in the byte of the line connection (T744), in the unit of the size field.
+const CURVE_BAR_WIDTH_AT: usize = 0x11A;
+const CURVE_OWN_BAR_WIDTH: u8 = 1;
+/// The thickness of the edge of a symbol in percent of its radius, 255 for the usual one (T744).
+const CURVE_EDGE_AT: usize = 0x136;
+const CURVE_SYMBOL_CLEAR_AT: usize = 0x139;
 /// Offsets of a curve in a stacked layer, in axis units (graphing spec 13.10).
 const CURVE_X_OFFSET_AT: usize = 0x1AA;
 const CURVE_Y_OFFSET_AT: usize = 0x1CA;
+/// The factor of the Y values of such a curve; that of the X values has not been seen.
+const CURVE_Y_FACTOR_AT: usize = 0x1C2;
+/// The outline of a bar (T744): its colour and its width in 1/500 point.
+const CURVE_BORDER_COLOR_AT: usize = 0xB6;
+const CURVE_BORDER_WIDTH_AT: usize = 0xC6;
+/// The hatch of a fill (T744): the colour, the number of the pattern and the width of its lines.
+const CURVE_PATTERN_COLOR_AT: usize = 0xCA;
+const CURVE_PATTERN_AT: usize = 0xCE;
+const CURVE_PATTERN_WIDTH_AT: usize = 0xD0;
+/// Symbol sizes in this range are no sizes but say that a column holds the sizes (T744).
+const SIZE_FROM_COLUMN: std::ops::RangeInclusive<u16> = 101..=163;
 /// Origin's "no value" double.
 const NO_VALUE: f64 = -1.23456789e-300;
 // Annotation: header holds the rectangle and the name, block 1 the text style, block 2 the text.
@@ -119,6 +190,15 @@ const CURVE_ERROR_OWNER_X_AT: usize = 0x4D;
 /// Flag byte in the header of an annotation: an object that is not drawn (T743).
 const ANN_FLAGS_AT: usize = 0x28;
 const ANN_HIDDEN_BIT: u8 = 0x10;
+/// Class of an annotation (the third byte of its header): 6 is a setting whose text is in block 1.
+const ANN_CLASS_AT: usize = 0x02;
+const ANN_CLASS_SETTING: u8 = 6;
+/// The place of a text object, two doubles in the units of its attachment (T744).
+const ANN_ANCHOR_AT: usize = 0x13;
+const ANN_FONT_CODE_AT: (usize, usize) = (0x06, 0x00);
+/// The factor that all fonts, symbols and line widths of the layer are drawn with, 1 for the first layer and smaller in
+/// an inset (T744).
+pub(super) const LAYER_SCALE_AT: usize = 0x8B;
 const ANN_NAME_WIDTH: usize = 24;
 /// Sizes of the style block of a text object: 102 bytes up to Origin 2017, 103 and 111 in newer versions,
 /// which add to its end (T743).
@@ -129,6 +209,17 @@ pub(super) const COLOR_AUTO: [u8; 4] = [0xf7, 0xff, 0xff, 0xff];
 const LAYER_LINK_AT: usize = 0xAB;
 const ANN_FONT_AT: usize = 0x04;
 const ANN_ANGLE_AT: usize = 0x02;
+
+/// Font families by their code in the file, a number made from the name (T744). The rule is not known; these were found
+/// from Origin's pictures of the graphs. 0 is the default font.
+const FONT_CODES: [(u32, &str); 3] =
+    [(0x6E69_45B3, "Times New Roman"), (0x6CE9_2220, "Arial"), (0x61AF_3002, "Cambria")];
+
+/// The family of the font code whose low and high halves stand at `at`.
+fn font_family(b: &[u8], at: (usize, usize)) -> Option<&'static str> {
+    let code = u32::from(u16_at(b, at.1)) << 16 | u32::from(u16_at(b, at.0));
+    FONT_CODES.iter().find(|(c, _)| *c == code).map(|(_, name)| *name)
+}
 
 /// Origin's colour list: the number stored in a curve record is the position in this list.
 pub(crate) const PALETTE: [(u8, u8, u8); 24] = [
@@ -163,25 +254,25 @@ fn palette_color(i: usize) -> Color {
     Color::rgb(r, g, b)
 }
 
-fn u8_at(b: &[u8], at: usize) -> u8 {
+pub(super) fn u8_at(b: &[u8], at: usize) -> u8 {
     b.get(at).copied().unwrap_or(0)
 }
 
-fn u16_at(b: &[u8], at: usize) -> u16 {
+pub(super) fn u16_at(b: &[u8], at: usize) -> u16 {
     match b.get(at..at + 2) {
         Some(s) => u16::from_le_bytes([s[0], s[1]]),
         None => 0,
     }
 }
 
-fn u32_at(b: &[u8], at: usize) -> u32 {
+pub(super) fn u32_at(b: &[u8], at: usize) -> u32 {
     match b.get(at..at + 4) {
         Some(s) => u32::from_le_bytes([s[0], s[1], s[2], s[3]]),
         None => 0,
     }
 }
 
-fn f64_at(b: &[u8], at: usize) -> f64 {
+pub(super) fn f64_at(b: &[u8], at: usize) -> f64 {
     match b.get(at..at + 8) {
         Some(s) => f64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]),
         None => f64::NAN,
@@ -199,9 +290,23 @@ pub(crate) fn is_graph(w: &Window) -> bool {
     })
 }
 
+/// The columns that were imported from the data sets of the file.
+pub(crate) struct Columns<'a> {
+    /// By the 0-based position of the data set.
+    pub of_set: &'a HashMap<usize, ColumnId>,
+    /// By the name of the data set, `Book1_B`.
+    pub named: &'a HashMap<String, ColumnId>,
+}
+
+/// [`build_from`] without the names of the data sets.
+#[cfg(test)]
+pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnings: &mut Vec<String>) -> Graph {
+    build_from(w, &Columns { of_set: column_of_set, named: &HashMap::new() }, warnings)
+}
+
 /// Reads one graph window. `column_of_set` maps the 0-based position of a data set to the column
 /// that was imported from it.
-pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnings: &mut Vec<String>) -> Graph {
+pub(crate) fn build_from(w: &Window, columns: &Columns, warnings: &mut Vec<String>) -> Graph {
     let mut notes: Vec<String> = Vec::new();
     let mut graph = Template::Line.new_graph(WindowId(0), &w.name);
     graph.long_name = w.label.clone();
@@ -227,9 +332,19 @@ pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnin
     graph.page.style.use_master_items =
         w.header.get(USE_MASTER_ITEMS_AT).is_none_or(|flags| flags & USE_MASTER_ITEMS_BIT != 0);
     let template = graph.layers.remove(0);
+    // a file that marks no plot of the graph as shown is taken to not have the mark
+    let marks = w.layers.iter().flat_map(|l| &l.columns).any(is_marked_shown);
+    let mut numbers = Vec::new();
     for (k, layer) in w.layers.iter().enumerate() {
-        graph.layers.push(build_layer(layer, k == 0, &template, &graph.page, column_of_set, &mut notes));
+        let (mut built, places) = build_layer(layer, k == 0, marks, &template, &graph.page, columns, &mut notes);
+        numbers.push(places);
+        let scale = f64_at(&layer.header, LAYER_SCALE_AT);
+        if (scale - 1.0).abs() > 1e-6 && LayerElementScale::FIXED_RANGE.contains(&scale) {
+            built.element_scale = LayerElementScale::Fixed(scale);
+        }
+        graph.layers.push(built);
     }
+    renumber_legends(&mut graph, &numbers);
     link_right_y_layers(&mut graph, w);
     link_panels(&mut graph, w);
     if graph.layers.is_empty() {
@@ -247,11 +362,12 @@ pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnin
 fn build_layer(
     layer: &WinLayer,
     first: bool,
+    marks_shown: bool,
     template: &Layer,
     page: &Page,
-    column_of_set: &HashMap<usize, ColumnId>,
+    columns: &Columns,
     notes: &mut Vec<String>,
-) -> Layer {
+) -> (Layer, Vec<Option<usize>>) {
     let mut out = template.clone();
     out.palette =
         Palette { colors: (0..PALETTE.len()).map(palette_color).collect(), mode: PaletteMode::Cycle, list: None };
@@ -259,6 +375,9 @@ fn build_layer(
     out.display.show_frame = u8_at(h, SHOW_FRAME_AT) & SHOW_FRAME_BIT != 0;
     // T477: a filled layer (2 at 0xA7) has its background colour code at 0x105
     out.background = (u8_at(h, LAYER_FILL_AT) == 2).then(|| color_code(h, LAYER_FILL_CODE_AT)).flatten();
+    if out.background.is_some() {
+        layer_gradient(&mut out, layer);
+    }
 
     // Frame.
     let (l, t, r, b) = (
@@ -284,10 +403,12 @@ fn build_layer(
         (X_MIN_AT, X_MAX_AT, X_STEP_AT, X_MINOR_AT, X_SCALE_AT, 0usize),
         (Y_MIN_AT, Y_MAX_AT, Y_STEP_AT, Y_MINOR_AT, Y_SCALE_AT, 1usize),
     ];
+    let breaks = details::axis_breaks(&layer.storage);
     for (min_at, max_at, step_at, minor_at, scale_at, group) in spec {
         let axis = if group == 0 { &mut out.x_axis } else { &mut out.y_axis };
-        let (lo, hi, step) = (f64_at(h, min_at), f64_at(h, max_at), f64_at(h, step_at));
-        if lo.is_finite() && hi.is_finite() && hi > lo {
+        let (lo, hi, step) = (f64_at(h, min_at), f64_at(h, max_at), f64_at(h, step_at).abs());
+        // an axis from a larger to a smaller value runs the other way round
+        if lo.is_finite() && hi.is_finite() && hi != lo {
             axis.min = Some(lo);
             axis.max = Some(hi);
         }
@@ -323,24 +444,34 @@ fn build_layer(
             apply_axis_blocks(axis, blocks, side);
             axis.side = side;
             if side == AxisSide::Opposite && shown(blocks, AXIS_LABELS) {
-                notes.push("a layer shows an axis on both sides; only the opposite side is drawn".into());
+                axis.opposite_style.show_tick_labels = Some(true);
+            } else if side == AxisSide::Normal && shown(blocks, AXIS_OPPOSITE_LABELS) {
+                axis.opposite_style.show_tick_labels = Some(true);
             }
         } else if let Some(blocks) = layer.axes.get(group) {
             apply_axis_blocks(axis, blocks, AxisSide::Normal);
         }
         axis.show_title = false;
+        if let (Some(min), Some(max)) = (axis.min, axis.max)
+            && min < max
+        {
+            axis.axis_breaks = breaks[group].iter().map(|b| b.on_axis(min, max, axis.scale)).collect();
+        }
+        apply_axis_settings(axis, if group == 0 { ('B', 'T') } else { ('L', 'R') }, &layer.annotations);
     }
 
     // Annotations: titles, legend, free text.
     out.legend.visible = false;
     out.labels.clear();
+    let mut far_titles = Vec::new();
+    let mut text_frames = Vec::new();
     let frame_pt = (out.frame.left * page.width_pt, out.frame.top * page.height_pt);
     let frame_size = (out.frame.width * page.width_pt, out.frame.height * page.height_pt);
     for a in &layer.annotations {
         let name = annotation_name(a);
         let text = a.text();
         let size = u16_at(&a.block1, ANN_FONT_AT);
-        let size_pt = if (4..=96).contains(&size) { f64::from(size) } else { 12.0 };
+        let size_pt = if (1..=600).contains(&size) { f64::from(size) } else { 12.0 };
         match name.as_str() {
             "XB" | "YL" | "XT" | "YR" => {
                 if text.trim().is_empty() || hidden(a) {
@@ -353,18 +484,22 @@ fn build_layer(
                     "XT" if out.x_axis.side == AxisSide::Opposite => &mut out.x_axis,
                     "YL" if out.y_axis.side != AxisSide::Opposite => &mut out.y_axis,
                     "YR" if out.y_axis.side == AxisSide::Opposite => &mut out.y_axis,
-                    "XB" | "YL" => continue,
+                    // a title on the other side stands beside the one of the axis: it is kept as a text
                     _ => {
-                        notes.push("a title on the top or right axis was not imported".into());
+                        far_titles.push((a, text, size_pt));
                         continue;
                     }
                 };
                 // "%(?X)" and "%(?Y)" ask for the title built from the plotted column: a title that is
                 // only that token is the automatic title; text around it is kept, and the renderer
                 // replaces the token (T246).
-                axis.title = if is_only_axis_token(&text) { None } else { Some(clean_markup(&text)) };
+                axis.title = if is_only_axis_token(&text) { None } else { Some(text) };
                 axis.show_title = true;
                 axis.title_font.size_pt = size_pt;
+                axis.title_font.color = color_code(&a.header, ANN_COLOR_AT).unwrap_or(Color::BLACK);
+                if let Some(family) = font_family(&a.block1, ANN_FONT_CODE_AT) {
+                    axis.title_font.family = family.into();
+                }
                 // T291: a title turned away from its default (0 for X, 90 for Y) keeps its angle.
                 let angle = f64::from(u16_at(&a.block1, ANN_ANGLE_AT)) / 10.0;
                 let default = if name.starts_with('X') { 0.0 } else { 90.0 };
@@ -378,9 +513,13 @@ fn build_layer(
             n if n.eq_ignore_ascii_case("legend") => {
                 out.legend.visible = true;
                 out.legend.font.size_pt = size_pt;
+                if let Some(family) = font_family(&a.block1, ANN_FONT_CODE_AT) {
+                    out.legend.font.family = family.into();
+                }
                 out.legend.text_color_follows_plot = a.header.get(ANN_COLOR_AT..ANN_COLOR_AT + 4) == Some(&COLOR_AUTO);
-                out.legend.text = custom_legend_text(&text);
-                out.legend.frame = legend_has_frame(a);
+                // compared with the plots when all layers are read
+                out.legend.text = Some(text.replace("\r\n", "\n").replace('\r', "\n"));
+                (out.legend.frame, out.legend.frame_line) = legend_frame(a);
                 // T478: the background colour at 0x1A of the style block (none: no background)
                 out.legend.background = color_code(&a.block1, LEGEND_FILL_AT);
                 let (cx, cy) = annotation_center(a, page_units);
@@ -402,21 +541,82 @@ fn build_layer(
                 {
                     continue;
                 }
-                push_text_label(&mut out, a, &text, size_pt, frame_pt, frame_size);
+                push_text_label(
+                    &mut out,
+                    &template.legend.font,
+                    a,
+                    &text,
+                    size_pt,
+                    (page.width_pt, page.height_pt),
+                    frame_pt,
+                    frame_size,
+                );
+                text_frames.extend(text_frame(a, frame_pt, frame_size));
             }
         }
     }
+    let on_page = |a: &WinAnnotation| frame_size.0 > 0.0 && frame_size.1 > 0.0 && !off_page(a, page);
+    for (a, text, size_pt) in far_titles.into_iter().filter(|(a, _, _)| on_page(a)) {
+        let page_pt = (page.width_pt, page.height_pt);
+        // the automatic title is the name of the data, which a text cannot follow
+        if is_only_axis_token(&text) {
+            notes.push("an automatic title on the top or right axis was not imported".into());
+        } else {
+            push_text_label(&mut out, &template.legend.font, a, &text, size_pt, page_pt, frame_pt, frame_size);
+            text_frames.extend(text_frame(a, frame_pt, frame_size));
+        }
+    }
+    let place = Place {
+        frame: (frame_pt.0, frame_pt.1, frame_size.0, frame_size.1),
+        page: (page.width_pt, page.height_pt),
+        x: &out.x_axis,
+        y: &out.y_axis,
+        scale: Some(f64_at(h, LAYER_SCALE_AT)).filter(|f| LayerElementScale::FIXED_RANGE.contains(f)).unwrap_or(1.0),
+    };
+    if frame_size.0 > 0.0 && frame_size.1 > 0.0 {
+        let drawn = layer.annotations.iter().filter(|a| !hidden(a) && !annotation_name(a).starts_with('_'));
+        let drawn = drawn.zip(1..).flat_map(|(a, k)| objects::shapes(a, &place, k));
+        out.shapes = text_frames.into_iter().chain(drawn).collect();
+    }
 
     // Curves.
-    let mut sets: Vec<(usize, usize)> = Vec::new();
+    let mut curves: Vec<Curve> = Vec::new();
     let mut run = GroupRun::default();
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !is_error_plot(rec)) {
-        read_curve(&mut out, &mut sets, &mut run, i, rec, column_of_set, notes);
+        let before = out.plots.len();
+        read_curve(&mut out, &mut run, i, rec, columns, notes);
+        for p in &mut out.plots[before..] {
+            p.visible = !marks_shown || is_marked_shown(rec);
+        }
+        curves.push(Curve { record: i, data: CurveData::of(rec), plot: (out.plots.len() > before).then_some(before) });
     }
     // The error plots after all the curves: one can stand in front of the plot it belongs to.
-    for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| is_error_plot(rec)) {
+    let error_plots = layer.columns.iter().enumerate().filter(|(_, rec)| is_error_plot(rec));
+    for (i, rec) in error_plots.filter(|(_, rec)| !marks_shown || is_marked_shown(rec)) {
         let before = layer.columns[..i].iter().filter(|r| !is_error_plot(r)).count();
-        attach_error(&mut out, &sets, before, rec, column_of_set, notes);
+        attach_error(&mut out, &curves, before, rec, columns, notes);
+    }
+    let stacked = u8_at(h, LAYER_STACK_AT) & LAYER_STACK_BIT != 0;
+    for p in &mut out.plots {
+        match p.kind {
+            PlotKind::Column if stacked => p.kind = PlotKind::StackedColumn,
+            PlotKind::Histogram => {
+                let bins = layer.annotations.iter().find_map(details::histogram_bins).unwrap_or_default();
+                p.hist = HistogramStyle { gap_pct: p.hist.gap_pct, ..bins };
+            }
+            _ => {}
+        }
+    }
+    // Single points with a style of their own.
+    let plot_of = |record: usize| curves.iter().find(|c| c.record == record).and_then(|c| c.plot);
+    let kinds: Vec<PlotKind> = out.plots.iter().map(|p| p.kind).collect();
+    for a in &layer.annotations {
+        let filled = |record: usize| plot_of(record).is_some_and(|p| has_fill(kinds[p]));
+        if let Some((record, style)) = details::point_style(a, filled)
+            && let Some(plot) = plot_of(record)
+        {
+            out.plots[plot].decor.points.push(style);
+        }
     }
     // A group of one plot is no group.
     let sizes: Vec<u32> = out.plots.iter().filter_map(|p| p.group).collect();
@@ -427,12 +627,55 @@ fn build_layer(
     }
     // Curves moved apart by offsets (stacked lines): Origin stores each curve's offset as it drew
     // it, so the layer is drawn with those offsets as they are (graphing spec 13.10).
-    if out.plot_offsets.iter().any(|o| o.x != 0.0 || o.y != 0.0) {
+    if out.plot_offsets.iter().any(|o| o.x != 0.0 || o.y != 0.0 || o.y_multiplier != 1.0) {
         out.stack = Stack::Individual;
     } else {
         out.plot_offsets.clear();
     }
-    out
+    // the numbers of a legend count the plots that are drawn
+    let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
+    let numbers = (0..layer.columns.len()).map(|i| plot_of(i).filter(|&p| out.plots[p].visible).map(drawn)).collect();
+    (out, numbers)
+}
+
+/// True for a plot whose record says that it is shown.
+fn is_marked_shown(rec: &WinColumn) -> bool {
+    u8_at(&rec.record, CURVE_SHOWN_AT) & CURVE_SHOWN_BIT != 0
+}
+
+/// The settings of an axis that Origin keeps in annotations of the layer (T744): the factor of the tick labels (`OB`,
+/// `OL` and on the far side `OT`, `OR`), their formula (`FB`, `FL`, ...) and the list of ticks (`_XBUserTicks`,
+/// `_YLUserTicks`).
+fn apply_axis_settings(axis: &mut Axis, (near, far): (char, char), annotations: &[WinAnnotation]) {
+    let side = if axis.side == AxisSide::Opposite { far } else { near };
+    let xy = if near == 'B' { 'X' } else { 'Y' };
+    for a in annotations.iter().filter(|a| u8_at(&a.header, ANN_CLASS_AT) == ANN_CLASS_SETTING) {
+        let text: String = a.block1.iter().take_while(|&&c| c != 0).map(|&c| char::from(c)).collect();
+        let (name, text) = (annotation_name(a), text.trim());
+        if name == format!("O{side}") {
+            if let Some(f) = factor(text).filter(|f| f.is_finite() && *f != 0.0) {
+                axis.tick_label_divisor = f;
+            }
+        } else if name == format!("F{side}") && !text.is_empty() {
+            axis.tick_label_formula = text.to_string();
+        } else if name == format!("_{xy}{side}UserTicks") {
+            // anything else than numbers names a data set
+            let values: Option<Vec<f64>> = text.split_whitespace().map(|v| v.parse().ok()).collect();
+            if let Some(values) = values.filter(|v| !v.is_empty() && v.iter().all(|v| v.is_finite())) {
+                axis.special_ticks =
+                    values.into_iter().map(|value| SpecialTick { value, label: String::new() }).collect();
+                axis.special_ticks_only = true;
+            }
+        }
+    }
+}
+
+/// A factor as Origin takes it: a number or a power such as `10^-9`.
+fn factor(text: &str) -> Option<f64> {
+    match text.split_once('^') {
+        Some((base, power)) => Some(base.trim().parse::<f64>().ok()?.powf(power.trim().parse().ok()?)),
+        None => text.parse().ok(),
+    }
 }
 
 /// True when bit [`AXIS_SHOWN_BIT`] is set in block `k` of an axis group.
@@ -518,19 +761,14 @@ fn link_right_y_layers(graph: &mut Graph, w: &Window) {
         layer.frame = Frame { left: 0.0, top: 0.0, width: 1.0, height: 1.0 };
         layer.x_axis.side = AxisSide::Hidden;
         layer.x_axis.show_title = false;
-        let (legend_here, frame_here) = (layer.legend.visible, layer.legend.frame);
-        layer.legend.visible = false;
         let p = &mut graph.layers[parent];
-        if legend_here && !p.legend.visible {
-            p.legend.frame = frame_here;
-        }
         if top_line {
             p.x_axis.show_opposite = true;
         }
         p.y_axis.show_opposite = false;
         p.y_axis.opposite_ticks = false;
-        if p.legend.visible || legend_here {
-            p.legend.visible = true;
+        // Only a text that names plots of both layers makes one legend for both; each layer keeps the one it has.
+        if p.legend.text.as_ref().is_some_and(|t| t.contains(&format!("({}.", parent + 1))) {
             p.legend.scope = LegendScope::Graph;
         }
     }
@@ -545,15 +783,27 @@ fn apply_axis_blocks(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide) {
     };
     if let Some(b) = blocks.get(labels) {
         let size = u8_at(b, AXIS_FONT_AT);
-        if (4..=96).contains(&size) {
+        if size > 0 {
             axis.tick_font.size_pt = f64::from(size);
             axis.title_font.size_pt = f64::from(size);
+        }
+        let style = u8_at(b, AXIS_FONT_STYLE_AT);
+        (axis.tick_font.italic, axis.tick_font.underline, axis.tick_font.bold) =
+            (style & 2 != 0, style & 4 != 0, style & 8 != 0);
+        if let Some(family) = font_family(b, AXIS_FONT_CODE_AT) {
+            axis.tick_font.family = family.into();
         }
         axis.show_tick_labels = u8_at(b, AXIS_FLAGS_AT) & AXIS_SHOWN_BIT != 0;
         axis.tick_format = tick_format(b);
     }
     if let Some(b) = blocks.get(line) {
         axis.color_follows_plot = u16_at(b, AXIS_COLOR_AT) == AXIS_AUTO_COLOR;
+        if let Some(c) = color_code(b, AXIS_COLOR_CODE_AT) {
+            axis.color = c;
+        }
+        // tick labels without a colour of their own have the colour of the line
+        let own = blocks.get(labels).filter(|b| u16_at(b, AXIS_COLOR_AT) != AXIS_AUTO_COLOR);
+        axis.tick_font.color = own.and_then(|b| color_code(b, AXIS_COLOR_CODE_AT)).unwrap_or(axis.color);
         let width = f64::from(u16_at(b, AXIS_LINE_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
         if width > 0.0 && width < 20.0 {
             axis.line_width_pt = width;
@@ -569,10 +819,25 @@ fn apply_axis_blocks(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide) {
             axis.minor_tick_len_pt = len / 2.0;
         }
     }
+    for (k, grid) in [(AXIS_MINOR_GRID, &mut axis.minor_grid), (AXIS_MAJOR_GRID, &mut axis.major_grid)] {
+        *grid = blocks.get(k).filter(|_| shown(blocks, k)).map(|b| grid_line(b));
+    }
     // A line on the other edge too closes the box; on an axis drawn on the opposite side that edge
     // is not drawn (the model has one line per axis there).
     axis.show_opposite = side != AxisSide::Opposite && shown(blocks, far_line);
     axis.opposite_ticks = false;
+}
+
+/// The grid line of an axis block, one of the first two.
+fn grid_line(b: &[u8]) -> LineStyle {
+    let width = f64::from(u16_at(b, AXIS_LINE_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+    LineStyle {
+        color: color_code(b, AXIS_COLOR_CODE_AT).unwrap_or(Color::rgb(192, 192, 192)),
+        width_pt: if width > 0.0 && width < 20.0 { width } else { 0.5 },
+        dash: Dash::ALL.get(usize::from(u8_at(b, AXIS_GRID_DASH_AT))).copied().unwrap_or(Dash::Solid),
+        connect: Connect::Straight,
+        sort_x: false,
+    }
 }
 
 /// The number format of the tick labels: bits 4 and 5 of byte 0x25 (0 decimal, 1 scientific; the
@@ -611,23 +876,96 @@ pub(crate) fn annotation_name(a: &WinAnnotation) -> String {
 const LEGEND_FRAME_COLOR_AT: usize = 0x2A;
 const COLOR_NONE: [u8; 4] = [0xFC, 0xFF, 0xFF, 0xFF];
 
-/// True when the legend annotation has a frame. A style block too short to say counts as framed,
+/// The width of that line in 1/500 point (T744).
+const LEGEND_FRAME_WIDTH_AT: usize = 0x28;
+
+/// Whether the legend annotation has a frame, and its line. A style block too short to say counts as framed,
 /// which is what Origin's own legends are.
-fn legend_has_frame(a: &WinAnnotation) -> bool {
-    a.block1.get(LEGEND_FRAME_COLOR_AT..LEGEND_FRAME_COLOR_AT + 4).is_none_or(|c| c != COLOR_NONE)
+fn legend_frame(a: &WinAnnotation) -> (bool, Option<(Color, f64)>) {
+    let b = &a.block1;
+    if b.len() < LEGEND_FRAME_COLOR_AT + 4 {
+        return (true, None);
+    }
+    let width = f64::from(u16_at(b, LEGEND_FRAME_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+    let color = color_code(b, LEGEND_FRAME_COLOR_AT).unwrap_or(Color::BLACK);
+    let framed = b[LEGEND_FRAME_COLOR_AT..LEGEND_FRAME_COLOR_AT + 4] != COLOR_NONE && width > 0.0;
+    (framed, framed.then_some((color, width)))
 }
 
-/// The legend text of a file as the model keeps it: `None` when it is the automatic text (a
-/// symbol and a name per plot, `\l(n) %(n)`), otherwise the text with LF line ends.
-fn custom_legend_text(text: &str) -> Option<String> {
-    let normal = text.replace("\r\n", "\n").replace('\r', "\n");
-    let normal = normal.trim_end_matches('\n');
-    let automatic = |line: &str| {
-        let Some(rest) = line.strip_prefix("\\l(").or_else(|| line.strip_prefix("\\L(")) else { return false };
-        let Some((id, name)) = rest.split_once(") ") else { return false };
-        name == format!("%({id})")
-    };
-    if normal.is_empty() || normal.split('\n').all(automatic) { None } else { Some(normal.to_string()) }
+/// The box around a text object that has one.
+fn text_frame(a: &WinAnnotation, frame_pt: (f64, f64), frame_size: (f64, f64)) -> Option<Shape> {
+    let (color, width_pt) = legend_frame(a).1?;
+    let (l, t, r, b) = annotation_rect_pt(a);
+    let at = |x: f64, y: f64| ((x - frame_pt.0) / frame_size.0, (y - frame_pt.1) / frame_size.1);
+    Some(Shape { color, width_pt, fill: None, ..Shape::new(ShapeKind::Rectangle, at(l, t), at(r, b)) })
+}
+
+/// The legend text for the model: `None` for the automatic text, a line `\\l(n) %(n)` for each of the `plots` drawn plots
+/// in order, otherwise the text with LF line ends.
+fn custom_legend_text(text: &str, plots: usize) -> Option<String> {
+    let text = text.trim_end_matches('\n');
+    let lines: Vec<&str> = text.split('\n').collect();
+    let automatic = |(i, line): (usize, &&str)| line.trim() == format!("\\l({0}) %({0})", i + 1);
+    let all = lines.len() == plots && lines.iter().enumerate().all(automatic);
+    if text.is_empty() || all { None } else { Some(text.to_string()) }
+}
+
+/// Makes the numbers in the legend texts those of the model. A file counts every plot of a layer, also error plots and
+/// plots that could not be read, and Origin leaves out the lines of plots that it does not draw. `numbers` holds, for
+/// each layer and each of its plot records, the plot that came from it when it is drawn.
+fn renumber_legends(graph: &mut Graph, numbers: &[Vec<Option<usize>>]) {
+    for k in 0..graph.layers.len().min(numbers.len()) {
+        if !graph.layers[k].legend.visible {
+            continue;
+        }
+        let Some(text) = graph.layers[k].legend.text.take() else { continue };
+        let lines = text.split('\n').filter_map(|line| renumber_line(line, k, numbers));
+        let text = lines.collect::<Vec<_>>().join("\n");
+        let plots = graph.layers[k].plots.iter().filter(|p| p.visible).count();
+        graph.layers[k].legend.visible = !text.trim().is_empty();
+        graph.layers[k].legend.text = custom_legend_text(&text, plots);
+    }
+}
+
+/// A line of a legend text with the plot numbers of the model, `None` when it only shows plots that are not drawn.
+fn renumber_line(line: &str, layer: usize, numbers: &[Vec<Option<usize>>]) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = line;
+    let (mut drawn, mut missing) = (0, 0);
+    while let Some((at, mark)) =
+        ["\\l(", "\\L(", "%("].iter().filter_map(|t| rest.find(t).map(|i| (i + t.len(), t.len()))).min()
+    {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(rest.len());
+        let (id, tail) = rest.split_at(end);
+        let (k, n) = match id.split_once('.') {
+            Some((l, n)) => (l.parse::<usize>().ok().and_then(|l| l.checked_sub(1)), n),
+            None => (Some(layer), id),
+        };
+        let place = n.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+        if let (Some(k), Some(place)) = (k, place) {
+            let Some(plot) = numbers.get(k).and_then(|n| n.get(place).copied().flatten()).map(|p| p + 1) else {
+                // the mark goes with its plot
+                missing += 1;
+                match tail.find(')') {
+                    Some(close) => {
+                        out.truncate(out.len() - mark);
+                        rest = &tail[close + 1..];
+                    }
+                    None => rest = tail,
+                }
+                continue;
+            };
+            drawn += 1;
+            out.push_str(&if id.contains('.') { format!("{}.{plot}", k + 1) } else { plot.to_string() });
+        } else {
+            out.push_str(id);
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    (drawn > 0 || missing == 0).then_some(out)
 }
 
 /// Centre of the annotation rectangle in page units.
@@ -649,7 +987,7 @@ fn off_page(a: &WinAnnotation, page: &Page) -> bool {
 }
 
 /// The rectangle of an annotation in points: left, top, right, bottom.
-fn annotation_rect_pt(a: &WinAnnotation) -> (f64, f64, f64, f64) {
+pub(super) fn annotation_rect_pt(a: &WinAnnotation) -> (f64, f64, f64, f64) {
     let pt = |k: usize| f64::from(u16_at(&a.header, ANN_RECT_AT + k)) / PAGE_UNITS_PER_INCH * 72.0;
     (pt(0), pt(2), pt(4), pt(6))
 }
@@ -665,15 +1003,17 @@ fn annotation_rect_pt(a: &WinAnnotation) -> (f64, f64, f64, f64) {
 /// middle of the first character).
 fn push_text_label(
     out: &mut Layer,
+    base_font: &Font,
     a: &WinAnnotation,
     text: &str,
     size_pt: f64,
+    page_pt: (f64, f64),
     frame_pt: (f64, f64),
     frame_size: (f64, f64),
 ) {
     let (l, t, r, b) = annotation_rect_pt(a);
     let angle = f64::from(u16_at(&a.block1, ANN_ANGLE_AT)) / 10.0;
-    let lines: Vec<String> = text.split(['\r', '\n']).filter(|l| !l.trim().is_empty()).map(clean_markup).collect();
+    let lines: Vec<String> = text.split(['\r', '\n']).filter(|l| !l.trim().is_empty()).map(String::from).collect();
     if lines.is_empty() {
         return;
     }
@@ -687,13 +1027,33 @@ fn push_text_label(
         _ => 0.0,
     };
     let line_height = if box_height > 0.0 { box_height / lines.len() as f64 } else { 1.2 * size_pt };
+    // Newer versions store the rectangle of the turned text and the place it is anchored at; a quarter turn then starts at
+    // the bottom left corner (T744). In a file where the anchor is the top left corner the text starts there.
+    let place = Place {
+        frame: (frame_pt.0, frame_pt.1, frame_size.0, frame_size.1),
+        page: page_pt,
+        x: &out.x_axis,
+        y: &out.y_axis,
+        scale: 1.0,
+    };
+    let anchor = place.point(
+        u8_at(&a.header, ANN_FLAGS_AT),
+        f64_at(&a.header, ANN_ANCHOR_AT),
+        f64_at(&a.header, ANN_ANCHOR_AT + 8),
+    );
+    let anchor_y = anchor.map(|p| frame_pt.1 + p.1 * frame_size.1);
+    let t = if square && quarter == 1 && anchor_y.is_some_and(|y| y > t + (b - t) / 4.0) { b } else { t };
     // Down the turned text: the screen direction of "down" in the unturned box (y grows downwards).
     let (sin, cos) = angle.to_radians().sin_cos();
     for (k, line) in lines.iter().enumerate() {
         let along = line_height * (k as f64 + 0.5);
         let (x, y) = (l + along * sin, t + along * cos);
-        let mut font = out.legend.font.clone();
+        let mut font = base_font.clone();
         font.size_pt = size_pt;
+        font.color = color_code(&a.header, ANN_COLOR_AT).unwrap_or(Color::BLACK);
+        if let Some(family) = font_family(&a.block1, ANN_FONT_CODE_AT) {
+            font.family = family.into();
+        }
         out.labels.push(TextLabel {
             text: line.clone(),
             x: (x - frame_pt.0) / frame_size.0,
@@ -706,47 +1066,10 @@ fn push_text_label(
     }
 }
 
-/// Drops the size escape `\p<digits>(...)` (the model has no relative text size) and keeps the
-/// escapes it can draw.
 /// True when `text` is a single `%(?X...)` or `%(?Y...)` token and nothing else (T246).
 fn is_only_axis_token(text: &str) -> bool {
     let t = text.trim();
     t.starts_with("%(?") && t.ends_with(')') && t.matches(')').count() == 1
-}
-
-pub(crate) fn clean_markup(s: &str) -> String {
-    #[derive(Clone, Copy, PartialEq)]
-    enum Open {
-        Plain,
-        Dropped,
-    }
-    let chars: Vec<char> = s.chars().collect();
-    let mut out = String::new();
-    let mut stack: Vec<Open> = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '\\' && chars.get(i + 1) == Some(&'p') {
-            let mut j = i + 2;
-            while chars.get(j).is_some_and(|d| d.is_ascii_digit()) {
-                j += 1;
-            }
-            if j > i + 2 && chars.get(j) == Some(&'(') {
-                stack.push(Open::Dropped);
-                i = j + 1;
-                continue;
-            }
-        }
-        if c == '(' {
-            stack.push(Open::Plain);
-        } else if c == ')' && stack.pop() == Some(Open::Dropped) {
-            i += 1;
-            continue;
-        }
-        out.push(c);
-        i += 1;
-    }
-    out
 }
 
 /// Text without any escape, for measuring.
@@ -782,7 +1105,7 @@ pub(crate) fn strip_escapes(s: &str) -> String {
 
 /// A colour written as four bytes (a list position and three zero bytes, or red, green, blue and
 /// 1); `None` for "automatic" and anything else.
-fn color_code(b: &[u8], at: usize) -> Option<Color> {
+pub(super) fn color_code(b: &[u8], at: usize) -> Option<Color> {
     let g = |k: usize| u8_at(b, at + k);
     match g(3) {
         0 => Some(palette_color(usize::from(g(0)))),
@@ -860,37 +1183,168 @@ pub(crate) fn curve_sets(rec: &WinColumn) -> Vec<(usize, Designation)> {
     x.map(|x| (x, Designation::X)).into_iter().chain(y.map(|y| (y, Designation::Y))).collect()
 }
 
+/// Kinds that are drawn as filled bars, boxes or areas: their fill is the symbol colour of the model.
+fn has_fill(kind: PlotKind) -> bool {
+    use PlotKind::*;
+    matches!(kind, Column | Area | StackedColumn | StackedArea | Bar | StackedBar | Histogram | Box)
+}
+
+/// The fill colour of a bar: the four bytes are what Origin draws, also in a record whose flag says that no colour was
+/// chosen. All zero is black there only for the first plot, so it counts as "not written".
+fn bar_fill(r: &[u8]) -> Option<Color> {
+    let written = u8_at(r, CURVE_FILL_FLAG_AT) & CURVE_FILL_FLAG_BIT != 0
+        || r.get(CURVE_FILL_AT..CURVE_FILL_AT + 4).is_some_and(|c| c != [0; 4]);
+    color_code(r, CURVE_FILL_AT).filter(|_| written)
+}
+
+fn fills_under(r: &[u8]) -> bool {
+    u8_at(r, CURVE_FILL_UNDER_AT) & CURVE_FILL_UNDER_BIT != 0
+}
+
+/// `c` with the transparency of a byte of the record.
+fn clear(c: Color, transparency: u8) -> Color {
+    Color::rgba(c.r, c.g, c.b, 255 - transparency)
+}
+
+/// The gradient of a fill: from the fill colour at the top to a second colour, or to a lighter or darker tone.
+fn gradient(r: &[u8], fill: Color) -> Option<Gradient> {
+    let color = match u8_at(r, CURVE_GRADIENT_AT) {
+        0x40 | GRADIENT_FROM_MIDDLE => color_code(r, CURVE_GRADIENT_COLOR_AT)?,
+        0x20 => with_lightness(fill, f64::from(u8_at(r, CURVE_GRADIENT_COLOR_AT)) / 100.0),
+        _ => return None,
+    };
+    // across the bar, the fill colour in the middle and the other one at both sides
+    let sides = u8_at(r, CURVE_GRADIENT_AT) == GRADIENT_FROM_MIDDLE;
+    let direction = if sides { GradientDirection::LeftToRight } else { GradientDirection::TopToBottom };
+    Some(Gradient { color, direction, middle: sides.then_some(fill) })
+}
+
+/// The gradient and the transparency of a layer background: the colours are in a list of the layer, without one the
+/// second colour is white.
+fn layer_gradient(out: &mut Layer, layer: &WinLayer) {
+    let h = &layer.header;
+    let opacity = if h.len() > LAYER_OPACITY_AT { u8_at(h, LAYER_OPACITY_AT) } else { 255 };
+    let seen = |c: Color| Color::rgba(c.r, c.g, c.b, opacity);
+    if u8_at(h, LAYER_GRADIENT_AT) & LAYER_GRADIENT_BITS == LAYER_TWO_COLORS {
+        let list = details::color_list(&layer.note);
+        let direction = if u8_at(h, LAYER_GRADIENT_AT + 1) & LAYER_GRADIENT_ACROSS != 0 {
+            GradientDirection::LeftToRight
+        } else {
+            GradientDirection::TopToBottom
+        };
+        let last = list.last().copied().unwrap_or(Color::WHITE);
+        let middle = (list.len() > 2).then(|| seen(list[list.len() / 2]));
+        out.background_style.gradient = Some(Gradient { color: seen(last), direction, middle });
+        out.background = list.first().copied().or(out.background);
+    }
+    out.background = out.background.map(seen);
+}
+
+/// The colour with the same hue and saturation at another lightness (0 black to 1 white).
+fn with_lightness(c: Color, lightness: f64) -> Color {
+    let rgb = [c.r, c.g, c.b].map(|v| f64::from(v) / 255.0);
+    let (lo, hi) = (rgb.iter().copied().fold(1.0, f64::min), rgb.iter().copied().fold(0.0, f64::max));
+    let l = (lo + hi) / 2.0;
+    // the largest distance from the lightness that a channel can have
+    let room = |l: f64| l.min(1.0 - l);
+    let to = lightness.clamp(0.0, 1.0);
+    let part = if room(l) > 0.0 { room(to) / room(l) } else { 0.0 };
+    let [r, g, b] = rgb.map(|v| ((to + (v - l) * part) * 255.0).round().clamp(0.0, 255.0) as u8);
+    Color::rgb(r, g, b)
+}
+
+/// The data labels of a plot: numbers as the worksheet shows them.
+fn data_labels(plot: &mut Plot, r: &[u8], barred: bool) {
+    let l = &mut plot.decor.labels;
+    l.enable = true;
+    let size = f64::from(u16_at(r, LABEL_SIZE_AT));
+    if (1.0..=200.0).contains(&size) {
+        l.font.size_pt = size;
+    }
+    if let Some(family) = font_family(r, LABEL_FONT_CODE_AT) {
+        l.font.family = family.into();
+    }
+    let style = u8_at(r, LABEL_STYLE_AT);
+    (l.font.italic, l.font.underline, l.font.bold) = (style & 2 != 0, style & 4 != 0, style & 8 != 0);
+    l.rotate_deg = f64::from(u16_at(r, LABEL_ANGLE_AT)) / 10.0;
+    let place = u8_at(r, LABEL_PLACE_AT) & 0x0F;
+    l.dy_pt = -f64::from(u16_at(r, LABEL_SHIFT_AT) as i16) / 100.0 * l.font.size_pt;
+    l.position = match place {
+        0 => LabelPosition::Center,
+        // inside the end of a bar
+        1 if barred => {
+            l.dy_pt += 0.1 * l.font.size_pt;
+            LabelPosition::Below
+        }
+        1 => LabelPosition::Left,
+        2 => LabelPosition::Right,
+        4 => LabelPosition::Below,
+        _ => LabelPosition::Above,
+    };
+    // an automatic colour is white on a dark bar
+    let c = plot.symbol.color;
+    let dark = 0.299 * f64::from(c.r) + 0.587 * f64::from(c.g) + 0.114 * f64::from(c.b) < 128.0;
+    let automatic = if barred && place < 2 && dark { Color::WHITE } else { Color::BLACK };
+    l.font.color = color_code(r, LABEL_COLOR_AT).unwrap_or(automatic);
+}
+
 fn is_error_plot(rec: &WinColumn) -> bool {
     matches!(u8_at(&rec.record, CURVE_TYPE_AT), Y_ERROR_TYPE | X_ERROR_TYPE)
 }
 
+/// The data that a plot record draws: its X and Y data sets and the rows, first and one past the last.
+#[derive(Clone, Copy, PartialEq)]
+struct CurveData {
+    x: usize,
+    y: usize,
+    rows: (u32, u32),
+}
+
+impl CurveData {
+    fn of(rec: &WinColumn) -> CurveData {
+        let r = &rec.record;
+        CurveData {
+            x: usize::from(u16_at(r, CURVE_X_AT)),
+            y: usize::from(u16_at(r, CURVE_Y_AT)),
+            rows: (u32_at(r, CURVE_FIRST_ROW_AT), u32_at(r, CURVE_END_ROW_AT)),
+        }
+    }
+}
+
+/// A plot record that is no error plot: its place in the layer and the plot made from it, if any.
+struct Curve {
+    record: usize,
+    data: CurveData,
+    plot: Option<usize>,
+}
+
 /// Gives the error column of an error plot to the plot it belongs to: the plot whose Y data set stands in the
-/// X slot of the record and whose X data set stands behind the type, the nearest one in front of it if several are
-/// alike. `sets` holds the X and Y data sets of the layer's curves, one entry for each curve record, and
-/// `before` is the number of curve records in front of the error plot.
+/// X slot of the record, whose X data set stands behind the type and which draws the same rows; the nearest one in front
+/// of it if several are alike. `before` is the number of `curves` in front of the error plot.
 fn attach_error(
     layer: &mut Layer,
-    sets: &[(usize, usize)],
+    curves: &[Curve],
     before: usize,
     rec: &WinColumn,
-    column_of_set: &HashMap<usize, ColumnId>,
+    columns: &Columns,
     notes: &mut Vec<String>,
 ) {
     let r = &rec.record;
-    let (owner_y, owner_x) = (usize::from(u16_at(r, CURVE_X_AT)), usize::from(u16_at(r, CURVE_ERROR_OWNER_X_AT)));
-    let nearest = |fits: &dyn Fn(&(usize, usize)) -> bool| {
-        let front = sets[..before.min(sets.len())].iter().rposition(fits);
-        front.or_else(|| sets.iter().position(fits))
+    let owner = CurveData {
+        x: usize::from(u16_at(r, CURVE_ERROR_OWNER_X_AT)),
+        y: usize::from(u16_at(r, CURVE_X_AT)),
+        rows: (u32_at(r, CURVE_FIRST_ROW_AT), u32_at(r, CURVE_END_ROW_AT)),
     };
-    let owner = nearest(&|s| *s == (owner_x, owner_y)).or_else(|| nearest(&|s| s.1 == owner_y));
-    let error = usize::from(u16_at(r, CURVE_Y_AT)).checked_sub(1).and_then(|i| column_of_set.get(&i)).copied();
+    let nearest = |fits: &dyn Fn(&CurveData) -> bool| {
+        let front = curves[..before.min(curves.len())].iter().rev().find(|c| fits(&c.data));
+        front.or_else(|| curves.iter().find(|c| fits(&c.data)))
+    };
+    let owner = nearest(&|c| *c == owner)
+        .or_else(|| nearest(&|c| (c.x, c.y) == (owner.x, owner.y)))
+        .or_else(|| nearest(&|c| c.y == owner.y));
+    let error = usize::from(u16_at(r, CURVE_Y_AT)).checked_sub(1).and_then(|i| columns.of_set.get(&i)).copied();
     // a curve that was skipped leaves no plot behind
-    let plot = owner.and_then(|k| {
-        let y = owner_y.checked_sub(1).and_then(|i| column_of_set.get(&i))?;
-        let place = sets[..k].iter().filter(|s| s.1.checked_sub(1).is_some_and(|i| column_of_set.contains_key(&i)));
-        let place = place.count();
-        layer.plots.get_mut(place).filter(|p| p.y == *y)
-    });
+    let plot = owner.and_then(|c| c.plot).and_then(|p| layer.plots.get_mut(p));
     let (Some(plot), Some(error)) = (plot, error) else {
         notes.push("an error bar column could not be attached to a plot".into());
         return;
@@ -900,39 +1354,66 @@ fn attach_error(
         2 => ErrorDirection::Minus,
         _ => ErrorDirection::Both,
     };
-    let slot = if u8_at(r, CURVE_TYPE_AT) == X_ERROR_TYPE { &mut plot.x_error } else { &mut plot.y_error };
-    if slot.is_some_and(|c| c != error) {
-        notes.push("a plot has separate columns for the error bars up and down; only the first was imported".into());
+    let along_x = u8_at(r, CURVE_TYPE_AT) == X_ERROR_TYPE;
+    let slot = if along_x { &mut plot.x_error } else { &mut plot.y_error };
+    match *slot {
+        // the same column up and down in two error plots is an error bar on both sides
+        Some(first) if first == error => plot.error.direction = ErrorDirection::Both,
+        None => {
+            *slot = Some(error);
+            // X and Y errors have one direction in the model; the Y errors keep theirs
+            if !along_x || plot.y_error.is_none() {
+                plot.error.direction = direction;
+            }
+        }
+        Some(first) if !along_x && plot.error.minus_column.is_none() => {
+            // one column up and another one down
+            let (up, down) = if direction == ErrorDirection::Plus { (error, first) } else { (first, error) };
+            *slot = Some(up);
+            plot.error.minus_column = Some(down);
+            plot.error.direction = ErrorDirection::Both;
+        }
+        Some(_) => {
+            notes.push("a plot has more error bar columns than can be shown; the first ones were imported".into());
+            return;
+        }
+    }
+    let cap = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_UNITS_PER_POINT;
+    if cap < 60.0 {
+        plot.error.cap_width_pt = cap;
+    }
+    let width = f64::from(u16_at(r, CURVE_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+    let own = color_code(r, CURVE_LINE_COLOR_AT);
+    if along_x && plot.y_error.is_some() {
+        // the look of the Y errors, which come first, counts for both
         return;
     }
-    // the same column up and down in two error plots is an error bar on both sides
-    let both = *slot == Some(error);
-    *slot = Some(error);
-    plot.error.direction = if both { ErrorDirection::Both } else { direction };
-    let cap = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_UNITS_PER_POINT;
-    if cap > 0.0 && cap < 60.0 {
-        plot.error.cap_width_pt = cap;
+    plot.error.width_pt = Some(width).filter(|w| *w < 20.0);
+    plot.error.color = own;
+    // an area only joins error bars that are connected; the fill of single ones is not drawn
+    if fills_under(r) && u8_at(r, CURVE_CONNECT_AT) != 0 && !along_x {
+        let base = if plot.kind == PlotKind::Scatter { plot.symbol.color } else { plot.line.color };
+        let fill = color_code(r, CURVE_FILL_AT).or(own).unwrap_or(base);
+        plot.error.band = Some(clear(Color::rgb(fill.r, fill.g, fill.b), u8_at(r, CURVE_FILL_CLEAR_AT)));
     }
 }
 
 fn read_curve(
     layer: &mut Layer,
-    sets: &mut Vec<(usize, usize)>,
     run: &mut GroupRun,
     index: usize,
     rec: &WinColumn,
-    column_of_set: &HashMap<usize, ColumnId>,
+    columns: &Columns,
     notes: &mut Vec<String>,
 ) {
     let r = &rec.record;
     let (x_set, y_set) = (usize::from(u16_at(r, CURVE_X_AT)), usize::from(u16_at(r, CURVE_Y_AT)));
-    sets.push((x_set, y_set));
     if r.len() < CURVE_PLOT_LINE_COLOR_AT + 4 {
         notes.push("a plot record is too short and was skipped".into());
         return;
     }
     let ptype = u8_at(r, CURVE_TYPE_AT);
-    let column = |set: usize| set.checked_sub(1).and_then(|i| column_of_set.get(&i)).copied();
+    let column = |set: usize| set.checked_sub(1).and_then(|i| columns.of_set.get(&i)).copied();
 
     let Some(y) = column(y_set) else {
         notes.push("a plot uses data that is not a worksheet column and was skipped".into());
@@ -943,6 +1424,8 @@ fn read_curve(
     let kind = match ptype {
         200 => PlotKind::Line,
         201 => PlotKind::Scatter,
+        // a line and symbol plot with the shape "none" is a line
+        202 if shape_code == 0 || u16_at(r, CURVE_SIZE_AT) == 0 => PlotKind::Line,
         202 => PlotKind::LineSymbol,
         203 => PlotKind::Column,
         204 => PlotKind::Area,
@@ -976,15 +1459,10 @@ fn read_curve(
     let size = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_UNITS_PER_POINT;
     let size = if size > 0.0 && size < 60.0 { size } else { 5.0 };
     let shape = if shape_code == 0 { SymbolShape::Square } else { symbol_shape(shape_code, notes) };
-    let fill = if matches!(kind, PlotKind::Column | PlotKind::Area) {
-        if u8_at(r, CURVE_FILL_USED_AT) & CURVE_FILL_USED_BIT != 0 {
-            color_code(r, CURVE_FILL_AT).unwrap_or_else(|| palette_color(index))
-        } else {
-            palette_color(index)
-        }
-    } else {
-        symbol_code.unwrap_or(line_color)
-    };
+    let barred = has_fill(kind);
+    let fill =
+        if barred { bar_fill(r).unwrap_or_else(|| palette_color(index)) } else { symbol_code.unwrap_or(line_color) };
+    let no_fill = barred && r.get(CURVE_FILL_AT..CURVE_FILL_AT + 4) == Some(&COLOR_NONE);
     let auto = u8_at(r, CURVE_LINE_COLOR_AT + 3) != 0 && u8_at(r, CURVE_LINE_COLOR_AT + 3) != 1;
     let mut plot = Plot {
         x: column(x_set),
@@ -996,7 +1474,7 @@ fn read_curve(
             .then(|| (u32_at(r, CURVE_FIRST_ROW_AT) as usize, u32_at(r, CURVE_END_ROW_AT) as usize)),
         kind,
         line: LineStyle {
-            color: line_color,
+            color: clear(line_color, u8_at(r, CURVE_LINE_CLEAR_AT)),
             width_pt: width,
             dash,
             connect: if kind == PlotKind::Column { Connect::Straight } else { connect_kind(connect, notes) },
@@ -1005,15 +1483,15 @@ fn read_curve(
         symbol: SymbolStyle {
             shape,
             size_pt: size,
-            color: fill,
-            filled: matches!(kind, PlotKind::Column | PlotKind::Area) || u8_at(r, CURVE_SYMBOL_FILL_AT) == 0,
+            color: if barred { fill } else { clear(fill, u8_at(r, CURVE_SYMBOL_CLEAR_AT)) },
+            filled: if barred { !no_fill } else { u8_at(r, CURVE_SYMBOL_FILL_AT) == 0 },
             // The byte holds Origin's interior number (checked on a file Origin 2016 saved, T323):
             // solid stays on `filled`, the others (Open is white inside) become an interior.
             interior: match u8_at(r, CURVE_SYMBOL_FILL_AT) {
                 0 => None,
                 code => SymbolInterior::from_origin_code(code),
             }
-            .filter(|_| !matches!(kind, PlotKind::Column | PlotKind::Area)),
+            .filter(|_| !barred),
             fill_color: None,
             edge_width_pt: 0.75,
             every: 1,
@@ -1046,9 +1524,7 @@ fn read_curve(
     // outline.
     if let Some((group, pos)) = run.place(u8_at(r, CURVE_GROUP_AT)) {
         let recorded = match kind {
-            PlotKind::Column | PlotKind::Area => (u8_at(r, CURVE_FILL_USED_AT) & CURVE_FILL_USED_BIT != 0)
-                .then(|| color_code(r, CURVE_FILL_AT))
-                .flatten(),
+            k if has_fill(k) => bar_fill(r),
             PlotKind::Scatter => symbol_code.or(line_code),
             _ => line_code.or(symbol_code),
         };
@@ -1056,7 +1532,7 @@ fn read_curve(
         if recorded.is_none() {
             let c = palette_color(pos);
             plot.symbol.color = c;
-            if !matches!(kind, PlotKind::Column | PlotKind::Area) {
+            if !barred {
                 plot.line.color = c;
             }
         }
@@ -1066,14 +1542,59 @@ fn read_curve(
         // an area is outlined in black unless the line colour was chosen
         plot.line.color = Color::BLACK;
     }
+    if barred || fills_under(r) {
+        if barred && kind != PlotKind::Area {
+            // Bars are outlined in black unless the line colour was chosen.
+            plot.line.color =
+                color_code(r, CURVE_BORDER_COLOR_AT).or(line_code).or(symbol_code).unwrap_or(Color::BLACK);
+        }
+        let (pattern, spacing) = details::fill_pattern(u8_at(r, CURVE_PATTERN_AT));
+        plot.decor.fill.pattern = pattern;
+        if pattern != FillPattern::None {
+            plot.decor.fill.pattern_color = color_code(r, CURVE_PATTERN_COLOR_AT).unwrap_or(plot.line.color);
+            let times = f64::from(u16_at(r, CURVE_PATTERN_SPACING_AT)) / CURVE_UNITS_PER_POINT;
+            plot.decor.fill.pattern_spacing_pt = if times > 0.0 { spacing * times } else { spacing };
+            let width = f64::from(u16_at(r, CURVE_PATTERN_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+            plot.decor.fill.pattern_width_pt = if width > 0.0 && width < 20.0 { width } else { 0.5 };
+        }
+        plot.decor.fill.transparency_pct = (f64::from(u8_at(r, CURVE_FILL_CLEAR_AT)) / 2.55).round() as u8;
+        plot.decor.fill.gradient = gradient(r, color_code(r, CURVE_FILL_AT).unwrap_or(line_color));
+        if let Some(side) = plot.decor.fill.gradient.filter(|g| g.middle.is_some()) {
+            plot.symbol.color = side.color;
+        }
+    }
+    if r.len() > LABEL_PLACE_AT && u8_at(r, LABEL_PLACE_AT) & LABEL_SHOWN_BIT != 0 {
+        data_labels(&mut plot, r, barred);
+    }
+    if fills_under(r) && matches!(kind, PlotKind::Line | PlotKind::LineSymbol | PlotKind::Scatter) {
+        if u8_at(r, CURVE_FILL_MODE_AT) == 0 {
+            notes.push("a plot is filled to the next plot; that fill was not imported".into());
+        } else {
+            plot.decor.fill_under = Some(color_code(r, CURVE_FILL_AT).unwrap_or(line_color));
+            plot.decor.fill_under_mode = FillUnderMode::InclusiveBrokenByMissingValues;
+        }
+    }
+    if kind == PlotKind::Histogram && u8_at(r, CURVE_CONNECT_AT) & CURVE_OWN_BAR_WIDTH != 0 {
+        let gap = 100.0 - f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_BAR_WIDTH_PER_PERCENT;
+        plot.hist.gap_pct = Some(gap).filter(|g| *g > 0.0 && *g < 100.0);
+    }
+    let edge = u16_at(r, CURVE_EDGE_AT);
+    if kind.has_symbols() && (1..=100).contains(&edge) {
+        plot.symbol.edge_width_pt = plot.symbol.size_pt / 2.0 * f64::from(edge) / 100.0;
+    }
     if kind == PlotKind::Column {
-        // Bars are outlined in black unless the line colour was chosen.
-        plot.line.color = if auto { Color::BLACK } else { line_color };
         plot.line.width_pt = width.min(2.0);
         // A column plot keeps the width of its bars in the size field: (100 - gap) * 50, so 4000 is
         // Origin's default gap of 20 percent (graphing spec 14.7). The layer's first column plot
         // sets the gap of the layer's bars.
-        let bar_width = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_BAR_WIDTH_PER_PERCENT;
+        let border = f64::from(u16_at(r, CURVE_BORDER_WIDTH_AT)) / CURVE_UNITS_PER_POINT;
+        if border > 0.0 && border < 20.0 {
+            plot.line.width_pt = border;
+        }
+        // a plot with its own width has it in another field (T744)
+        let own = u8_at(r, CURVE_CONNECT_AT) & CURVE_OWN_BAR_WIDTH != 0 && u16_at(r, CURVE_BAR_WIDTH_AT) > 0;
+        let bar_width =
+            f64::from(u16_at(r, if own { CURVE_BAR_WIDTH_AT } else { CURVE_SIZE_AT })) / CURVE_BAR_WIDTH_PER_PERCENT;
         if !layer.plots.iter().any(|p| p.kind == PlotKind::Column) && (0.0..=100.0).contains(&bar_width) {
             layer.bars.gap_pct = 100.0 - bar_width;
         }
@@ -1092,6 +1613,32 @@ fn read_curve(
         let o = layer.plot_offset_mut(y);
         o.x = dx;
         o.y = dy;
+        let factor = f64_at(r, CURVE_Y_FACTOR_AT);
+        if factor.is_finite() && factor != NO_VALUE && factor != 0.0 && factor.abs() < 1e300 {
+            o.y_multiplier = factor;
+        }
+    }
+    // Colours point by point: from a list, or by the value of a column.
+    let by_column = || details::data_set(rec, details::COLOR_ROLE).and_then(|name| columns.named.get(&name)).copied();
+    let colors = |by: Option<ColumnId>| {
+        let colors = details::color_list(&rec.note);
+        (!colors.is_empty()).then_some(PointColors { colors, by })
+    };
+    match tint(r, if barred { CURVE_FILL_AT } else { CURVE_LINE_COLOR_AT }) {
+        Tint::ByPoint => plot.decor.colors = colors(None),
+        Tint::ByColumn if by_column().is_some() => plot.decor.colors = colors(by_column()),
+        Tint::Mapped if by_column().is_some() => {
+            plot.color_from = by_column();
+            notes.push("a plot is coloured by a colour map; Sheaf's own levels are used".into());
+        }
+        Tint::ByColumn | Tint::Mapped => {
+            notes.push("a plot takes its colours from data that is not a worksheet column".into());
+        }
+        Tint::Auto | Tint::One(_) => {}
+    }
+    if !barred && SIZE_FROM_COLUMN.contains(&u16_at(r, CURVE_SIZE_AT)) {
+        let set = details::data_set(rec, details::SIZE_ROLE);
+        plot.size_from = set.and_then(|name| columns.named.get(&name)).copied();
     }
     layer.plots.push(plot);
 }
@@ -1147,6 +1694,7 @@ mod tests {
         r[CURVE_LINE_COLOR_AT..CURVE_LINE_COLOR_AT + 4].copy_from_slice(&color);
         r[CURVE_PLOT_LINE_COLOR_AT..CURVE_PLOT_LINE_COLOR_AT + 4].copy_from_slice(&color);
         WinColumn {
+            storage: Vec::new(),
             dataset: y.into(),
             designation: 0,
             short_name: String::new(),
@@ -1181,6 +1729,8 @@ mod tests {
 
     fn window() -> Window {
         let layer = WinLayer {
+            storage: Vec::new(),
+            note: Vec::new(),
             name: String::new(),
             header: layer_header(),
             annotations: vec![
@@ -1243,7 +1793,7 @@ mod tests {
         let mut warnings = Vec::new();
         let g = build(&window(), &ids(), &mut warnings);
         let l = &g.layers[0];
-        assert_eq!(l.y_axis.title.as_deref(), Some("\\b(Current (mA))"));
+        assert_eq!(l.y_axis.title.as_deref(), Some("\\b(\\p89(Current (mA)))"));
         assert!(l.y_axis.show_title && !l.x_axis.show_title);
         assert!(l.legend.visible);
         assert!(matches!(l.legend.position, LegendPosition::Manual { .. }));
@@ -1260,8 +1810,10 @@ mod tests {
             w.layers[0].annotations[2] = text_annotation("Legend", text, 18, [3000, 400, 4000, 700]);
             build(&w, &ids(), &mut Vec::new()).layers[0].legend.text.clone()
         };
-        assert_eq!(legend_text("\\l(1) %(1)"), None);
-        assert_eq!(legend_text("\\l(1.1) %(1.1)\r\n\\l(2.1) %(2.1)\r\n"), None);
+        assert_eq!(legend_text("\\l(1) %(1)\r\n\\l(2) %(2)\r\n"), None);
+        // a legend that leaves out a plot
+        assert_eq!(legend_text("\\l(1) %(1)").as_deref(), Some("\\l(1) %(1)"));
+        assert_eq!(legend_text("\\l(1.1) %(1.1)\r\n\\l(2.1) %(2.1)").as_deref(), Some("\\l(1.1) %(1.1)"));
         assert_eq!(legend_text("\\l(1) Fe\r\n\\l(2) %(2)").as_deref(), Some("\\l(1) Fe\n\\l(2) %(2)"));
         assert_eq!(legend_text("\\l(1) %(2)").as_deref(), Some("\\l(1) %(2)"));
         assert_eq!(legend_text("T = 5 K").as_deref(), Some("T = 5 K"));
@@ -1314,6 +1866,7 @@ mod tests {
         let mut w = window();
         w.layers[0].columns.push(curve(9, 1, 200, [0, 0, 0, 0]));
         w.layers[0].columns.push(WinColumn {
+            storage: Vec::new(),
             dataset: 0,
             designation: 0,
             short_name: String::new(),
@@ -1332,9 +1885,7 @@ mod tests {
     }
 
     #[test]
-    fn size_escapes_are_dropped_and_other_text_kept() {
-        assert_eq!(clean_markup("\\b(\\p89(Nitrate (ppm)))"), "\\b(Nitrate (ppm))");
-        assert_eq!(clean_markup("plain \\p12 text"), "plain \\p12 text");
+    fn escapes_are_left_out_of_the_text_that_is_measured() {
         assert_eq!(strip_escapes("\\b(Lady Bird)"), "Lady Bird");
     }
 
@@ -1432,19 +1983,20 @@ mod tests {
         let g = build(&w, &ids(), &mut Vec::new());
         assert!(g.layers[1].link.is_none());
         assert_eq!(g.layers[1].y_axis.side, AxisSide::Normal);
-        // Tick labels on both sides: linked and drawn on the right; the import says what is left out.
+        // Tick labels on both sides: linked, drawn on the right and repeated on the left.
         let mut w = double_y_window();
         w.layers[1].axes[1] = axis_sides(true, true, true, true);
         let mut warnings = Vec::new();
         let g = build(&w, &ids(), &mut warnings);
         assert!(g.layers[1].link.is_some());
-        assert!(warnings.iter().any(|m| m.contains("both sides")), "{warnings:?}");
+        assert_eq!(g.layers[1].y_axis.opposite_style.show_tick_labels, Some(true));
     }
 
     #[test]
     fn the_legend_frame_is_read_from_the_frame_colour() {
         let frame = |colour: Option<[u8; 4]>| {
             let mut w = window();
+            put_u16(&mut w.layers[0].annotations[2].block1, LEGEND_FRAME_WIDTH_AT, 250);
             if let Some(c) = colour {
                 w.layers[0].annotations[2].block1[LEGEND_FRAME_COLOR_AT..LEGEND_FRAME_COLOR_AT + 4].copy_from_slice(&c);
             }
@@ -1453,6 +2005,9 @@ mod tests {
         assert!(frame(None), "a black frame colour (0) is a frame");
         assert!(frame(Some([3, 0, 0, 0])));
         assert!(!frame(Some([0xFC, 0xFF, 0xFF, 0xFF])), "the colour 'none' is no frame");
+        let mut w = window();
+        put_u16(&mut w.layers[0].annotations[2].block1, LEGEND_FRAME_WIDTH_AT, 0);
+        assert!(!build(&w, &ids(), &mut Vec::new()).layers[0].legend.frame, "a line without a width is no frame");
     }
 
     #[test]
@@ -1647,7 +2202,7 @@ mod tests {
     }
 
     #[test]
-    fn separate_error_columns_up_and_down_keep_the_first_and_say_so() {
+    fn separate_error_columns_up_and_down_are_the_halves_of_one_error_bar() {
         let mut w = window();
         w.layers[0].columns = vec![
             curve(2, 1, 201, [3, 0, 0, 0]),
@@ -1658,8 +2213,8 @@ mod tests {
         let mut notes = Vec::new();
         let g = build(&w, &ids(), &mut notes);
         assert_eq!(g.layers[0].plots[0].y_error, Some(ColumnId(102)));
-        assert_eq!(g.layers[0].plots[0].error.direction, ErrorDirection::Plus);
-        assert!(notes.iter().any(|n| n.contains("separate columns")), "{notes:?}");
+        assert_eq!(g.layers[0].plots[0].error.minus_column, Some(ColumnId(103)));
+        assert_eq!(g.layers[0].plots[0].error.direction, ErrorDirection::Both);
         assert!(notes.iter().any(|n| n.contains("could not be attached")), "{notes:?}");
     }
 

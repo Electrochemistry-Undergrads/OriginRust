@@ -111,10 +111,11 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
             && layer.legend.scope == LegendScope::Graph
             && let Some(last) = layers.last_mut()
         {
-            let entries: Vec<&PlotData> = g.same_frame(i).into_iter().flat_map(|j| pds[j].plots.iter()).collect();
+            let mut entries: Vec<&PlotData> = g.same_frame(i).into_iter().flat_map(|j| pds[j].plots.iter()).collect();
             let start = last.overlay.len();
-            let ids = g
+            let mut ids = g
                 .legend_ids_by_slot(i, |j| legend::plot_slots(&g.layers[j], &pds[j].plots, layer.legend.stock_multi_y));
+            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, &pds);
             draw_legend(
                 &mut last.overlay,
                 project,
@@ -1162,7 +1163,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     if geom.ternary.is_some() {
@@ -1173,7 +1174,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     if geom.polar.is_some() {
@@ -1187,7 +1188,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     // Axis Position "At Position =" (T243): the line where the other axis has that value, drawn as an
@@ -1349,7 +1350,7 @@ fn layer_scene(
     if waterfall.is_none() {
         crate::straight_line::draw(out, objects, project, layer, index, geom, m);
     }
-    draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+    draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
     scene
 }
 
@@ -1361,10 +1362,11 @@ fn draw_legend_and_labels(
     g: &Graph,
     index: usize,
     f: Rect,
-    pds: &[PlotData],
+    all_data: &[LayerData],
     m: &dyn TextMeasurer,
 ) {
     let layer = &g.layers[index];
+    let pds: &[PlotData] = &all_data[index].plots;
     // View > Show > Labels off (T177): no legend, free labels or drawn objects.
     if !layer.display.show_labels {
         return;
@@ -1376,9 +1378,10 @@ fn draw_legend_and_labels(
     // The legend is under the free labels and drawn objects, or over them after Bring to the front (T152).
     let legend = |objects: &mut Vec<SceneObject>, out: &mut Vec<Item>| {
         if layer.legend.scope == LegendScope::Layer {
-            let entries: Vec<&PlotData> = pds.iter().collect();
+            let mut entries: Vec<&PlotData> = pds.iter().collect();
             let start = out.len();
-            let ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
+            let mut ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
+            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, all_data);
             draw_legend(
                 out,
                 project,
@@ -1405,6 +1408,21 @@ fn draw_legend_and_labels(
             rec(objects, out, start, ObjectKind::Label(k), &[r]);
             continue;
         }
+        // `%(?X)` in a text is the title that the axis would have, as in the titles themselves.
+        let named;
+        let label = if label.text.contains("%(?") {
+            let text = substitute_axis_tokens(&label.text, |y, option| {
+                let axis = if y { &layer.y_axis } else { &layer.x_axis };
+                match title_source(project, axis, pds, y) {
+                    TitleSource::Column(c) => title_option_text(project, c, option),
+                    TitleSource::Text(s) => s,
+                }
+            });
+            named = sheaf_core::graph::TextLabel { text, ..label.clone() };
+            &named
+        } else {
+            label
+        };
         let size = label.font.size_pt;
         // A label that names plots with \l(n) or %(n), as Origin's text objects may (a pasted copy of
         // the legend, T178): drawn with the legend's line layout and the layer's plots, without the
@@ -1423,8 +1441,9 @@ fn draw_legend_and_labels(
                 text: Some(label.text.clone()),
                 ..layer.legend.clone()
             };
-            let entries: Vec<&PlotData> = pds.iter().collect();
-            let ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
+            let mut entries: Vec<&PlotData> = pds.iter().collect();
+            let mut ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
+            legend::add_layers(Some(&label.text), &mut entries, &mut ids, all_data);
             draw_legend(
                 out,
                 project,
@@ -2539,7 +2558,7 @@ fn draw_legend(
     });
     let mut rows = Vec::new();
     let mut separation_before = 0.0;
-    for line in legend::lines(&text) {
+    for line in legend::lines(&text).iter().map(|line| legend::hoist_symbols(line)) {
         if let Some(percent) = legend::separation_percent(&line) {
             separation_before += f64::from(percent) / 100.0 * fs;
             continue;
@@ -2560,12 +2579,9 @@ fn draw_legend(
                 legend::Part::Text(t) => pending.push_str(t),
                 legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
-                        pending.push_str(&crate::legend_translation::name(
-                            project,
-                            entries[k].plot,
-                            option,
-                            translation,
-                        ));
+                        pending.push_str(&legend::category_name(project, entries[k], option).unwrap_or_else(|| {
+                            crate::legend_translation::name(project, entries[k].plot, option, translation)
+                        }));
                     }
                 }
                 legend::Part::Wrap(text) => {
@@ -2597,7 +2613,8 @@ fn draw_legend(
                         };
                         cells.push(Cell::Sample {
                             entry,
-                            row: legend::symbol_row(options),
+                            row: legend::symbol_row(options)
+                                .or_else(|| legend::category_row(project, entries[entry], options)),
                             size: legend::symbol_size(options, fs),
                             length,
                             line_width,
@@ -2700,7 +2717,8 @@ fn draw_legend(
         LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
     };
     if lg.background.is_some() || lg.frame {
-        let stroke = lg.frame.then(|| Stroke::solid(lg.font.color, 0.75));
+        let (color, width) = lg.frame_line.unwrap_or((lg.font.color, 0.75));
+        let stroke = lg.frame.then(|| Stroke::solid(color, width));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
     let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
@@ -2759,6 +2777,7 @@ fn draw_legend(
                     // A line plot filled under its curve shows a filled box, as Origin's legend does.
                     let mut front_line = None;
                     if let Some(fill) = legend_line_sample_fill(plot) {
+                        let fill = fill::tint(fill, plot.decor.fill.transparency_pct);
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
                             fill: Some(fill),

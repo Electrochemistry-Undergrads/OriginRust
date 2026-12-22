@@ -85,6 +85,8 @@ impl Graph {
                 out.extend(p.x);
                 out.push(p.y);
                 out.extend(p.y_error);
+                out.extend(p.error.minus_column);
+                out.extend(p.decor.colors.as_ref().and_then(|c| c.by));
                 if let LabelForm::Column { column } = p.decor.labels.form {
                     out.push(column);
                 }
@@ -134,6 +136,10 @@ impl Graph {
                 for id in [&mut p.x, &mut p.y_error, &mut p.x_error, &mut p.y_base, &mut p.size_from, &mut p.color_from]
                 {
                     *id = id.map(f);
+                }
+                p.error.minus_column = p.error.minus_column.map(f);
+                if let Some(list) = &mut p.decor.colors {
+                    list.by = list.by.map(f);
                 }
                 if let LabelForm::Column { column } = &mut p.decor.labels.form {
                     *column = f(*column);
@@ -1674,12 +1680,27 @@ pub struct AxisBreak {
     /// the setting existed, so that their breaks stay where they were.
     #[serde(default)]
     pub auto_position: bool,
+    /// The part after the break is drawn on a log10 scale (T744); its ticks are the decades then.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub log_after: bool,
+    /// The number of minor ticks after the break; `None` is that of the axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_after: Option<u32>,
 }
 
 impl AxisBreak {
     /// A break of the values `from..to` placed automatically (in the middle when it is the only one).
     pub fn new(from: f64, to: f64) -> AxisBreak {
-        AxisBreak { from, to, position_pct: 50.0, gap_pct: BREAK_GAP_PCT, step_after: None, auto_position: true }
+        AxisBreak {
+            from,
+            to,
+            position_pct: 50.0,
+            gap_pct: BREAK_GAP_PCT,
+            step_after: None,
+            auto_position: true,
+            log_after: false,
+            minor_after: None,
+        }
     }
 
     /// The break Origin's dialog adds after `existing` on an axis from `min` to `max`: the middle half of
@@ -2331,6 +2352,9 @@ pub struct HistogramStyle {
     pub begin: Option<f64>,
     /// End of the last bin.
     pub end: Option<f64>,
+    /// The gap between two bars in percent of a bin; without one they touch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_pct: Option<f64>,
 }
 
 impl HistogramStyle {
@@ -2472,6 +2496,12 @@ pub struct PlotDecor {
     /// Data > Mark Data Range (T118): the two marked rows, first <= last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub markers: Option<(usize, usize)>,
+    /// The points that were given a style of their own (T744).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<crate::point_style::PointStyle>,
+    /// The colours of the symbols or bars from a list, point by point (T744).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colors: Option<crate::point_style::PointColors>,
 }
 
 pub use sheaf_calc::trend::TrendKind;
@@ -2935,11 +2965,30 @@ pub struct ErrorStyle {
     pub direction: ErrorDirection,
     /// Total width of the cap in points; 0 draws no cap.
     pub cap_width_pt: f64,
+    /// The colour of the bars; `None` follows the plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// The width of the bars and caps in points; `None` follows the plot's line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_pt: Option<f64>,
+    /// A band of this colour between the ends of the Y errors, drawn under the plot (T744).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band: Option<Color>,
+    /// A column of its own for the lower half of the Y errors; the plot's Y error column is the upper half then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minus_column: Option<ColumnId>,
 }
 
 impl Default for ErrorStyle {
     fn default() -> Self {
-        ErrorStyle { direction: ErrorDirection::Both, cap_width_pt: DEFAULT_ERROR_CAP_PT }
+        ErrorStyle {
+            direction: ErrorDirection::Both,
+            cap_width_pt: DEFAULT_ERROR_CAP_PT,
+            color: None,
+            width_pt: None,
+            band: None,
+            minus_column: None,
+        }
     }
 }
 
@@ -2986,6 +3035,9 @@ pub struct Legend {
     pub text_color_follows_plot: bool,
     /// Draw a box around the legend.
     pub frame: bool,
+    /// The colour and the width of its line; without them it has the colour of the text and 0.75 pt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_line: Option<(Color, f64)>,
     pub background: Option<Color>,
     #[serde(default, skip_serializing_if = "LegendScope::is_layer")]
     pub scope: LegendScope,

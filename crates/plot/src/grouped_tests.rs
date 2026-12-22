@@ -318,7 +318,8 @@ fn histogram_probabilities_steps_through_the_cumulative_percent_of_the_bins() {
     let b = p.add_workbook("Book1");
     let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 1.2, 2.1, 2.2, 2.8, 3.5])).unwrap();
     let g = p.plot_columns(Template::HistogramProbabilities, &[y]).unwrap();
-    let style = sheaf_core::graph::HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0) };
+    let style =
+        sheaf_core::graph::HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0), gap_pct: None };
     {
         let gr = p.graph_mut(g).unwrap();
         assert_eq!(gr.layers.len(), 2, "the histogram and the linked right-Y layer");

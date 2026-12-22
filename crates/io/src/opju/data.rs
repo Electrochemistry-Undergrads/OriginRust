@@ -326,9 +326,7 @@ impl Sink for Column<'_> {
         let text = TextCode::Utf8.decode(crate::opj::strings::c_bytes(bytes));
         let from = self.numbers.len();
         self.numbers.resize(from + times, f64::NAN);
-        if !text.is_empty() {
-            self.texts.extend((from..from + times).map(|row| (row, text.clone())));
-        }
+        self.texts.extend((from..from + times).map(|row| (row, text.clone())));
         true
     }
 }

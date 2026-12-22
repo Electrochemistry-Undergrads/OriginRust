@@ -40,7 +40,8 @@
 //! inside a book follow its edits.
 
 use crate::cell_links::{Value, write};
-use crate::ids::ColumnId;
+use crate::column::ColumnData;
+use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError, Window};
 use serde::{Deserialize, Serialize};
 
@@ -1073,6 +1074,36 @@ impl Project {
         sheet.cell_formulas.push(CellFormula { column, row, formula: formula.trim().to_string() });
         self.refresh_cell_formulas();
         Ok(())
+    }
+
+    /// Turns the text cells that begin with `=` in the Text & Numeric columns of `book` into cell formulas and works them
+    /// out, which is how a project file of Origin's keeps them (T744). A text that cannot be read as a formula stays a
+    /// text; returns how many did.
+    pub fn read_cell_formulas(&mut self, book: WindowId) -> usize {
+        let Some(sheets) = self.workbook(book).map(|b| &b.sheets) else { return 0 };
+        let mut found: Vec<CellFormula> = Vec::new();
+        for c in sheets.iter().flat_map(|s| &s.columns) {
+            if let ColumnData::Mixed { texts, .. } = &c.data {
+                found.extend(texts.iter().filter_map(|(row, t)| {
+                    let formula = t.trim().strip_prefix('=')?.trim().to_string();
+                    Some(CellFormula { column: c.id, row: *row, formula })
+                }));
+            }
+        }
+        let all = found.len();
+        found
+            .retain(|f| self.translated(f.column, &f.formula).is_some_and(|src| sheaf_expr::Expr::parse(&src).is_ok()));
+        let left = all - found.len();
+        if found.is_empty() {
+            return left;
+        }
+        for f in found {
+            if let Some(sheet) = self.sheet_of_mut(f.column) {
+                sheet.cell_formulas.push(f);
+            }
+        }
+        self.refresh_cell_formulas();
+        left
     }
 
     /// Fill Down (T455): the formula of the cell of `column` at `row` copied to the rows below it up to `last`

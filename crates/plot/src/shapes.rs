@@ -20,10 +20,10 @@ pub(crate) fn page_points(shape: &Shape, f: Rect) -> ((f64, f64), (f64, f64)) {
 }
 
 /// The head of an arrow at `tip`, pointing along `dir` (unit vector): the three corners.
-/// Length is `head`, half width 0.35 of it (a head about 38 degrees wide).
-fn head_corners(tip: (f64, f64), dir: (f64, f64), head: f64) -> [(f64, f64); 3] {
+/// Length is `head`, half width `slope` of it (0.35: a head about 38 degrees wide).
+fn head_corners(tip: (f64, f64), dir: (f64, f64), head: f64, slope: f64) -> [(f64, f64); 3] {
     let base = (tip.0 - dir.0 * head, tip.1 - dir.1 * head);
-    let half = 0.35 * head;
+    let half = slope * head;
     let n = (-dir.1, dir.0);
     [tip, (base.0 + n.0 * half, base.1 + n.1 * half), (base.0 - n.0 * half, base.1 - n.1 * half)]
 }
@@ -64,11 +64,12 @@ pub(crate) fn shape_items(shape: &Shape, f: Rect) -> Vec<Item> {
                 // A head never takes more than the whole line (half of it with two heads).
                 let ends = if shape.head_at_start { 2.0 } else { 1.0 };
                 let head = shape.head_pt.min(len / ends).max(0.0);
-                heads.push(head_corners(b, dir, head));
+                let slope = shape.head_width_pt.map_or(0.35, |w| w / 2.0 / shape.head_pt.max(0.1));
+                heads.push(head_corners(b, dir, head, slope));
                 // The line stops at the base of the head, so a wide line does not poke out.
                 to = (b.0 - dir.0 * head * 0.9, b.1 - dir.1 * head * 0.9);
                 if shape.head_at_start {
-                    heads.push(head_corners(a, (-dir.0, -dir.1), head));
+                    heads.push(head_corners(a, (-dir.0, -dir.1), head, slope));
                     from = (a.0 + dir.0 * head * 0.9, a.1 + dir.1 * head * 0.9);
                 }
             }

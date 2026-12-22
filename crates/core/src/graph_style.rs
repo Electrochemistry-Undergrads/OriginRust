@@ -165,17 +165,28 @@ impl GradientDirection {
     }
 }
 
-/// A linear gradient: the fill colour at the start of the shape, `color` at its end.
+/// A linear gradient: the fill colour at the start of the shape, `color` at its end and, if set, `middle` between them.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
     pub color: Color,
     #[serde(default)]
     pub direction: GradientDirection,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub middle: Option<Color>,
 }
 
 impl Gradient {
     pub fn new(color: Color) -> Gradient {
-        Gradient { color, direction: GradientDirection::LeftToRight }
+        Gradient { color, direction: GradientDirection::LeftToRight, middle: None }
+    }
+
+    /// The colour at `t` (0 to 1) of a gradient that starts with `from`.
+    pub fn at(&self, from: Color, t: f64) -> Color {
+        match self.middle {
+            Some(middle) if t < 0.5 => from.lerp(&middle, 2.0 * t),
+            Some(middle) => middle.lerp(&self.color, 2.0 * t - 1.0),
+            None => from.lerp(&self.color, t),
+        }
     }
 }
 
@@ -600,7 +611,7 @@ mod tests {
         let json = serde_json::to_string(&page).unwrap();
         assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
         let mut fill = FillStyle { transparency_pct: 25, pattern: FillPattern::Cross, ..FillStyle::default() };
-        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop });
+        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop, middle: None });
         let json = serde_json::to_string(&fill).unwrap();
         assert_eq!(serde_json::from_str::<FillStyle>(&json).unwrap(), fill);
         assert!(FillStyle::default().is_plain() && !fill.is_plain());

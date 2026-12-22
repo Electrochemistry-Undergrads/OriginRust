@@ -191,7 +191,7 @@ impl<'a> Cursor<'a> {
 
 /// Undoes the run-length coding. A byte `b` below 0x80 is followed by `b` bytes that stand for
 /// themselves; `0x80 | n` stands for n + 3 zeros and `0xC0 | n` for n + 3 copies of the next byte.
-pub(super) fn unpack_runs(b: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn unpack_runs(b: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(b.len().min(1 << 16));
     let mut at = 0;
     while let Some(&code) = b.get(at) {
@@ -218,7 +218,7 @@ pub(super) fn unpack_runs(b: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Unpacks a raw LZ4 block that holds exactly `size` bytes.
-pub(super) fn unpack_lz4(b: &[u8], size: usize) -> Option<Vec<u8>> {
+pub(crate) fn unpack_lz4(b: &[u8], size: usize) -> Option<Vec<u8>> {
     // one byte of a block stands for at most 255 bytes
     if size > MAX_UNPACKED || size > b.len().saturating_mul(255) {
         return None;

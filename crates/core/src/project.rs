@@ -2497,7 +2497,12 @@ impl Project {
             .map(|y| {
                 sheaf_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
                     let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
-                    HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) }
+                    HistogramStyle {
+                        bin_size: Some(freq.bin_size),
+                        begin: Some(freq.bin_start),
+                        end: Some(end),
+                        gap_pct: None,
+                    }
                 })
             })
             .collect();
@@ -2558,7 +2563,12 @@ impl Project {
         };
         let freq = sheaf_calc::freq::freq_counts(&all, &opts).ok_or(ProjectError::StackedHistogramsNeedNumbers)?;
         let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
-        let style = HistogramStyle { bin_size: Some(freq.bin_size), begin: Some(freq.bin_start), end: Some(end) };
+        let style = HistogramStyle {
+            bin_size: Some(freq.bin_size),
+            begin: Some(freq.bin_start),
+            end: Some(end),
+            gap_pct: None,
+        };
         let groups: Vec<Vec<ColumnId>> = columns.iter().map(|y| vec![*y]).collect();
         let mut layout = PanelLayout::stack(groups.len());
         layout.order = PanelOrder::TopDown;

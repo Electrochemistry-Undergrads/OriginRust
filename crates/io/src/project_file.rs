@@ -491,7 +491,7 @@ fn load_from<R: Read + std::io::Seek>(
                                 member: mixed_member(id),
                                 source,
                             })?;
-                        ColumnData::mixed(values, texts)
+                        ColumnData::mixed_with_blanks(values, texts)
                     }
                     None => ColumnData::numeric(values),
                 }

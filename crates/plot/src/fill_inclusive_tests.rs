@@ -58,7 +58,7 @@ fn inclusive_fill_uses_the_sloping_endpoint_chord_instead_of_the_frame_bottom() 
         graph_scene(&p, g).unwrap().layers[0]
             .overlay
             .iter()
-            .any(|item| { matches!(item, crate::scene::Item::Rect { fill: Some(c), .. } if *c == Color::BLUE) }),
+            .any(|item| { matches!(item, crate::scene::Item::Rect { fill: Some(c), .. } if (c.r, c.g, c.b) == (0, 0, 255) && c.a < 255) }),
         "a filled mode keeps the filled legend sample"
     );
     let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];

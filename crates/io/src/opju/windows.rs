@@ -6,7 +6,7 @@ use super::coding::Cursor;
 use crate::opj::frame::FrameResult;
 use crate::opj::strings::{TextCode, c_bytes, field_text};
 use crate::opj::window::{
-    KEEP_LIMIT, WIN_NAME_AT, WIN_NAME_WIDTH, WinAnnotation, WinLayer, Window, label_parts, parse_column,
+    KEEP_LIMIT, WIN_NAME_AT, WIN_NAME_WIDTH, WinAnnotation, WinColumn, WinLayer, Window, label_parts, parse_column,
 };
 
 /// Lists of records behind the columns of a layer: one that only some graphs use, then the X, Y and Z
@@ -50,17 +50,17 @@ fn window(c: &mut Cursor<'_>) -> FrameResult<Option<Window>> {
 fn layer(c: &mut Cursor<'_>, header: Vec<u8>) -> FrameResult<WinLayer> {
     let name = text(c.name()?);
     c.plain()?;
-    c.plain()?; // storage
+    let storage = kept(c.plain()?);
     let mut annotations = Vec::new();
     while let Some(header) = c.listed_record()? {
         annotations.push(annotation(c, header)?);
     }
     let mut columns = Vec::new();
     while let Some(record) = c.listed_record()? {
-        c.plain()?; // storage
+        let storage = kept(c.plain()?);
         let note = c.runs()?;
         c.plain()?;
-        columns.push(parse_column(&record, note, TextCode::Utf8));
+        columns.push(WinColumn { storage, ..parse_column(&record, note, TextCode::Utf8) });
     }
     while c.listed_record()?.is_some() {}
     let mut axes = Vec::new();
@@ -71,8 +71,14 @@ fn layer(c: &mut Cursor<'_>, header: Vec<u8>) -> FrameResult<WinLayer> {
         }
         axes.push(group);
     }
-    c.plain()?;
-    Ok(WinLayer { name, header, annotations, columns, axes })
+    let note = c.plain()?;
+    let note = kept(&super::coding::unpack_runs(note).unwrap_or_else(|| note.to_vec()));
+    Ok(WinLayer { name, header, storage, note, annotations, columns, axes })
+}
+
+/// A storage as far as graphs are read from it: like in an `.opj` file, large blocks are not kept.
+fn kept(b: &[u8]) -> Vec<u8> {
+    if b.len() > KEEP_LIMIT as usize { Vec::new() } else { b.to_vec() }
 }
 
 fn annotation(c: &mut Cursor<'_>, header: Vec<u8>) -> FrameResult<WinAnnotation> {

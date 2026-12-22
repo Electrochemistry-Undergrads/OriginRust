@@ -86,6 +86,8 @@ pub struct ResolvedBreak {
     /// The unit positions the same values would have without the break.
     plain_from: f64,
     plain_to: f64,
+    /// The part after the break, up to this value, is drawn on a log10 scale.
+    log_to: Option<f64>,
 }
 
 impl ResolvedBreak {
@@ -117,6 +119,12 @@ impl ResolvedAxis {
         let u = self.plain_unit(v);
         if self.gaps.is_empty() || !u.is_finite() {
             return u;
+        }
+        for (k, g) in self.gaps.iter().enumerate() {
+            if let Some(end) = g.log_to.filter(|end| v >= g.to && v <= *end) {
+                let unit = (g.u_to, self.gaps.get(k + 1).map_or(1.0, |next| next.u_from));
+                return lerp(v.log10(), (g.to.log10(), end.log10()), unit);
+            }
         }
         // Each part between two breaks is drawn linearly (in the axis' own scale) in its share of the length.
         let segs = self.segments();
@@ -200,6 +208,12 @@ impl ResolvedAxis {
         let u = if self.gaps.is_empty() {
             u
         } else {
+            for (k, g) in self.gaps.iter().enumerate() {
+                let end = self.gaps.get(k + 1).map_or(1.0, |next| next.u_from);
+                if let Some(to) = g.log_to.filter(|_| u >= g.u_to && u <= end) {
+                    return 10f64.powf(lerp(u, (g.u_to, end), (g.to.log10(), to.log10())));
+                }
+            }
             // A position inside a gap reads as the value where that break starts.
             let segs = self.segments();
             let last = segs[segs.len() - 1];
@@ -552,20 +566,37 @@ fn apply_break(axis: &Axis, r: &mut ResolvedAxis) {
         if u_from <= floor || u_to >= 1.0 {
             continue;
         }
-        gaps.push(ResolvedBreak { from: b.from, to: b.to, u_from, u_to, plain_from, plain_to });
+        gaps.push(ResolvedBreak { from: b.from, to: b.to, u_from, u_to, plain_from, plain_to, log_to: None });
         used.push(*b);
     }
     if gaps.is_empty() {
         return;
     }
     let eps = 1e-9 * (r.max - r.min);
-    let inside = |v: f64| gaps.iter().any(|g| v > g.from + eps && v < g.to - eps);
+    let cut: Vec<(f64, f64)> = gaps.iter().map(|g| (g.from, g.to)).collect();
+    let inside = |v: f64| cut.iter().any(|(from, to)| v > from + eps && v < to - eps);
     let mut ticks: Vec<(f64, String)> =
         r.major.iter().copied().zip(r.labels.iter().cloned()).filter(|(v, _)| !inside(*v)).collect();
     if matches!(r.scale, ScaleKind::Linear | ScaleKind::CustomFormula) {
         for (k, b) in used.iter().enumerate() {
-            let Some(step) = b.step_after.filter(|s| s.is_finite() && *s > 0.0) else { continue };
             let end = used.get(k + 1).map_or(r.max, |next| next.from);
+            if b.log_after && b.to > 0.0 && r.scale == ScaleKind::Linear {
+                gaps[k].log_to = Some(end);
+                ticks.retain(|(v, _)| *v < b.to - eps || *v > end + eps);
+                r.minor.retain(|v| *v < b.to - eps || *v > end + eps);
+                let decades = (b.to.log10() - 1e-9).ceil() as i32..=(end.log10() + 1e-9).floor() as i32;
+                let after: Vec<f64> = decades.clone().map(pow10).collect();
+                let labels = after.iter().map(|v| linear_labels(axis, &[*v], *v).remove(0)).collect::<Vec<_>>();
+                ticks.extend(after.into_iter().zip(labels));
+                // the minor ticks divide each decade in equal steps
+                let n = b.minor_after.unwrap_or(axis.minor_ticks).min(20);
+                for e in decades.start() - 1..=*decades.end() {
+                    let steps = (1..=n).map(|m| pow10(e) * (1.0 + 9.0 * f64::from(m) / f64::from(n + 1)));
+                    r.minor.extend(steps.filter(|v| *v > b.to + eps && *v < end - eps));
+                }
+                continue;
+            }
+            let Some(step) = b.step_after.filter(|s| s.is_finite() && *s > 0.0) else { continue };
             ticks.retain(|(v, _)| *v < b.to - eps || *v > end + eps);
             let after = linear_major(b.to, end, step, false).0;
             let labels = linear_labels(axis, &after, step);
@@ -726,6 +757,10 @@ fn resolve_linear(axis: &Axis, data: Option<(f64, f64)>, free: (bool, bool)) -> 
         shifted(&mut major);
         minor = linear_minor(min - anchor, max - anchor, step, axis.minor_ticks);
         shifted(&mut minor);
+    }
+    // A step longer than the axis marks its two ends (T744).
+    if fixed_step.is_some_and(|s| s > max - min) {
+        major = vec![min, max];
     }
     let labels = linear_labels(axis, &major, step);
     ResolvedAxis {

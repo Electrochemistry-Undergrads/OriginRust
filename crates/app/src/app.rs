@@ -10734,6 +10734,12 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         if p.y_error.is_some_and(|e| columns.contains(&e)) {
                             p.y_error = None;
                         }
+                        if p.error.minus_column.is_some_and(|e| columns.contains(&e)) {
+                            p.error.minus_column = None;
+                        }
+                        if p.decor.colors.as_ref().and_then(|c| c.by).is_some_and(|c| columns.contains(&c)) {
+                            p.decor.colors = None;
+                        }
                         if p.x_error.is_some_and(|e| columns.contains(&e)) {
                             p.x_error = None;
                         }

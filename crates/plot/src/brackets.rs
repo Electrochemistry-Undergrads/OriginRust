@@ -118,13 +118,12 @@ fn tops(sources: &[&PlotData], scale: ScaleKind) -> (BTreeMap<i64, f64>, Option<
         if pd.pie.is_some() || pd.hex.is_some() || pd.ridge.is_some() || pd.treemap.is_some() || pd.sunburst.is_some() {
             continue;
         }
-        let dir = pd.plot.error.direction;
         for i in pd.rows() {
             let (x, y) = (pd.x_at(i), pd.y_at(i));
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            let above = pd.reach(pd.err_at(i), dir).map_or(0.0, |(_, a)| a);
+            let above = pd.err_reach(i).map_or(0.0, |(_, a)| a);
             let mut top = y + above;
             if pd.bar.is_some() {
                 top = top.max(pd.oy);

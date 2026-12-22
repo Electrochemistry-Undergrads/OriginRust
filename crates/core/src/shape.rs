@@ -70,6 +70,9 @@ pub struct Shape {
     /// Arrow head length in points, measured along the line (arrows only).
     #[serde(default = "default_head")]
     pub head_pt: f64,
+    /// The width of the head in points; without one it is 0.7 of the length.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_width_pt: Option<f64>,
     /// The arrow also has a head at its start.
     #[serde(default)]
     pub head_at_start: bool,
@@ -122,6 +125,7 @@ impl Shape {
             dash: Dash::Solid,
             fill: (kind == ShapeKind::Rectangle).then_some(Self::DEFAULT_RECT_FILL),
             head_pt: Self::DEFAULT_HEAD_PT,
+            head_width_pt: None,
             head_at_start: false,
             group: None,
             picture: None,

@@ -45,6 +45,10 @@ pub(crate) struct PlotData<'a> {
     pub err: Option<Cow<'a, [f64]>>,
     /// X error values, drawn as horizontal error bars.
     pub xerr: Option<&'a [f64]>,
+    /// The lower half of the Y errors when it has a column of its own.
+    pub err_minus: Option<&'a [f64]>,
+    /// The colours of the points from the plot's colour list, by row.
+    pub list_colors: Option<Vec<Option<sheaf_core::Color>>>,
     /// The lower ends of the bars of a floating column plot.
     pub base: Option<&'a [f64]>,
     /// Bottom and top of every bar of a stacked column plot, per row (100 % plots scaled).
@@ -92,6 +96,8 @@ pub(crate) struct PlotData<'a> {
     pub closing: Option<usize>,
     /// The cells of the label column of a plot whose data labels come from a column, one per row.
     pub label_texts: Option<Vec<String>>,
+    /// How the worksheet shows the Y values, for data labels.
+    pub label_format: sheaf_core::format::NumberFormat,
     /// The observations a histogram plot bins (shown, unmasked rows of its Y column), kept for rugs
     /// because `x`/`y` hold bin centres and counts; `None` for other kinds.
     pub hist_raw: Option<Vec<f64>>,
@@ -531,6 +537,34 @@ impl PlotData<'_> {
         })
     }
 
+    /// The reach of the Y error of row `i` below and above its value, `None` when it has none.
+    pub fn err_reach(&self, i: usize) -> Option<(f64, f64)> {
+        let Some(minus) = self.err_minus else { return self.reach(self.err_at(i), self.plot.error.direction) };
+        let above = self.reach(self.err_at(i), ErrorDirection::Plus).map(|r| r.1);
+        let below = self.reach(minus.get(i).copied().unwrap_or(f64::NAN), ErrorDirection::Minus).map(|r| r.0);
+        (above.is_some() || below.is_some()).then(|| (below.unwrap_or(0.0), above.unwrap_or(0.0)))
+    }
+
+    /// True when the points of the plot do not all look the same: sizes or colours from a column, a colour list, or
+    /// points with a style of their own.
+    pub fn varied(&self) -> bool {
+        self.size_z.is_some()
+            || self.color_z.is_some()
+            || self.list_colors.is_some()
+            || !self.plot.decor.points.is_empty()
+    }
+
+    /// The style of its own that the point of row `i` has.
+    pub fn point_style(&self, i: usize) -> Option<&sheaf_core::point_style::PointStyle> {
+        self.plot.decor.points.iter().rev().find(|p| p.row == i)
+    }
+
+    /// The colour of row `i`: its own, else the one of the colour list, else none.
+    pub fn point_color(&self, i: usize) -> Option<sheaf_core::Color> {
+        let listed = || self.list_colors.as_ref().and_then(|c| c.get(i)).copied().flatten();
+        self.point_style(i).and_then(|p| p.color).or_else(listed)
+    }
+
     pub fn err_at(&self, i: usize) -> f64 {
         self.err.as_deref().and_then(|e| e.get(i)).copied().unwrap_or(f64::NAN)
     }
@@ -688,6 +722,8 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             filters: project.plot_row_filters(plot),
             err: err.map(Cow::Borrowed),
             xerr,
+            err_minus: plot.error.minus_column.and_then(|id| project.numeric(id)),
+            list_colors: plot.decor.colors.as_ref().map(|c| c.of_rows(y.len(), c.by.and_then(|id| project.column(id)))),
             base,
             stack: None,
             start,
@@ -729,6 +765,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             wf: None,
             ribbon: None,
             surface: None,
+            label_format: project.column(plot.y).map_or_else(Default::default, |c| c.format),
             label_texts: match plot.decor.labels.form {
                 LabelForm::Column { column } if plot.decor.labels.enable => project.column(column).map(cell_texts),
                 _ => None,
@@ -1070,9 +1107,9 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
     let columns: Vec<usize> = (0..plots.len()).filter(|&i| plots[i].plot.kind.is_bar()).collect();
     let Some(&first) = columns.first() else { return };
     let s = bar_spacing(&plots[first]);
-    // Histogram bars touch.
+    // Histogram bars touch unless they have a gap of their own.
     let gap = if plots[first].plot.kind == PlotKind::Histogram {
-        0.0
+        percent(plots[first].plot.hist.gap_pct.unwrap_or(0.0), 0.0, 100.0, 0.0) / 100.0
     } else if let Some(w) = bars.width_pct {
         // Width (in %) replaces the gap: the bars together take that share of the spacing.
         1.0 - percent(w, 0.0, 100.0, 100.0 - sheaf_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
@@ -1360,7 +1397,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
             }
             if dim == value_dim {
                 let v = if transposed { x } else { y };
-                if let Some((below, above)) = pd.reach(pd.err_at(i), dir) {
+                if let Some((below, above)) = pd.err_reach(i) {
                     add(v - below);
                     add(v + above);
                 }

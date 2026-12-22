@@ -1,12 +1,13 @@
-//! Format > Snap Objects to Grid (T743, graphing "Snap Objects to Grid").
+//! Format > Snap Objects to Grid (T743, graphing 22.16).
 //!
-//! Origin's documentation: while the switch is on, a graph object that is moved or resized snaps to
-//! the lines of the page's object grid, and the point that snaps is the object's top-left corner
-//! unless its Position tab says otherwise. Sheaf has no such tab, so it is always the top-left corner.
+//! Origin's help: while the switch is on, a graph object that is moved or resized snaps to the grid
+//! lines, and the point that snaps is the object's top-left corner unless its Position tab says
+//! otherwise. Sheaf has no such setting, so a move always snaps the top-left corner.
 //!
-//! Sheaf's choices where the documentation is silent (not measured): the grid does not have to be
-//! shown; it is the Object Grid also while the coarser Layer Grid is shown; several objects moved
-//! together keep their places relative to each other, and the corner of the box around them all snaps.
+//! Sheaf's choices where the help is silent (not measured): the grid does not have to be shown; it is
+//! the Object Grid also while the coarser Layer Grid is shown; a resize snaps the dragged corner;
+//! several objects moved together keep their places relative to each other, and the corner of the box
+//! around them all snaps.
 
 use sheaf_core::graph::{Graph, PageGrid};
 use sheaf_plot::LayerGeometry;
@@ -30,12 +31,17 @@ impl Snap {
     }
 
     /// The move that takes `anchor` to the grid point nearest to where `delta` would put it. No
-    /// movement stays no movement, so a press without a drag never shifts an object.
+    /// movement stays no movement, so a press without a drag never shifts an object, and an object
+    /// already on that point gets exactly zero: the drawn bounds of text and legends are rounded to
+    /// 0.001 point, and that must not make an undo step for nothing.
     pub fn shift(self, anchor: (f64, f64), delta: (f64, f64)) -> (f64, f64) {
         if delta == (0.0, 0.0) {
             return delta;
         }
-        let on_grid = |at: f64, by: f64, step: f64| ((at + by) / step).round() * step - at;
+        let on_grid = |at: f64, by: f64, step: f64| {
+            let shift = ((at + by) / step).round() * step - at;
+            if shift.abs() < 0.01 { 0.0 } else { shift }
+        };
         (on_grid(anchor.0, delta.0, self.step.0), on_grid(anchor.1, delta.1, self.step.1))
     }
 }
@@ -81,5 +87,7 @@ mod tests {
         let back = s.shift((13.0, 27.0), (-9.0, 24.0));
         assert_eq!((13.0 + back.0, 27.0 + back.1), (0.0, 60.0));
         assert_eq!(s.shift((13.0, 27.0), (0.0, 0.0)), (0.0, 0.0));
+        // a corner already on a grid point, but for rounding, is not moved by a hair
+        assert_eq!(s.shift((10.001, 19.999), (0.4, -0.4)), (0.0, 0.0));
     }
 }

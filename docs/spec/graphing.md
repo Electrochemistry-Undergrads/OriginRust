@@ -7426,6 +7426,45 @@ and crosshair. This is the default Data Reader report. Configurable
 report layouts and the separate Annotation and Data Cursor tools are
 outside this slice.
 
+### 22.16 Format > Snap Objects to Grid (T743, 2026-12-22, documentation contract, not measured)
+
+Origin's help says the option, available in Format while a graph is active, snaps graph objects to the
+grid lines when they are moved or resized. The point that snaps is the object's top-left corner by
+default. The Position tab of Object Properties can choose another one. The Origin 4.0 manual adds
+that an object added to the page while the option is on is placed on the grid. The current help does
+not repeat that. Newer Origin versions also let the user set the grid spacing.
+[Origin Help, Add Grid to Layer or Page](https://docs.originlab.com/origin-help/add-grid-graphlayout/),
+[Origin 4.0 manual, Customizing a Graph](https://www.originlab.com/pdfs/11_customizegraph.pdf)
+
+In Sheaf the item is a ticked switch of the active graph page, off by default. It is undoable and
+saved per graph in `.sheaf`. Projects saved before it open with it off. It does not change the page,
+print or export. While it is on, the grid is the Object Grid of 22.12: 36 equal intervals along each
+page dimension.
+
+- **Move.** Text labels, tables, drawn objects and pictures, the legend, axis titles, colour and bubble
+  scales and trendline labels go to the grid point nearest to where they were dragged. The top-left
+  corner of the drawn bounds lands on it, also for turned text. A drawn object counts from its own
+  points, without its line width or arrow heads.
+- **Several objects.** A Shift+click selection or a group keeps its layout. The top-left corner of the
+  box around all of them lands on the grid.
+- **Resize.** The dragged corner or line end of a drawn object lands on the grid. The other one stays.
+  A resize that would make the object flat is refused, as without the switch.
+- The selection handles show the snapped place during the drag.
+- A press without a movement changes nothing. A drag that ends on the grid point the object is
+  already on makes no undo step.
+
+Sheaf's choices where the help says nothing, **not measured**: the grid need not be shown; objects use
+the Object Grid even while the Layer Grid is shown; a resize snaps the dragged corner and not the
+top-left one; both directions snap in every drag; a scale stays inside the page even where the nearest
+grid point would put it partly outside. Straight lines at an axis value do not snap: they follow the
+value. Align and Make Same Size, typed positions and drawing a new object do not snap.
+
+**`.opj`:** where Origin stores the switch is not known. Sheaf does not write it into the `.opj`. The
+save says so and the companion `.opj.sheaf` keeps it. An `.opj` read without its companion has it off.
+
+**Left:** another snapping corner (Sheaf's Object Properties has no Position tab), snapping at
+placement, an adjustable spacing.
+
 ## 23. View > Zoom All and the Tools-bar Scale In / Scale Out (T69, measured 2026-11-15, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graph; one run with a right-Y layer from `layadd type:=righty`; one with both axes logarithmic; a 4-graph project), a 1024x768 Origin window, drags and clicks sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@DRAG`, `@CLICK`, `@DCLICK`, `@KEYDOWN`, `@SHOT`, `@CURSOR`) and the axis ends read after each action with `?layer.x.from` / `.to` / `layer.y.from` / `.to` (raw outputs and pictures are local: `re-workspace/scratch/t69/`, `*.out.txt`, `*.png`). Anything not listed is **unmeasured**.

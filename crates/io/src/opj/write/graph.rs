@@ -285,6 +285,7 @@ impl Writer {
             layer_drawing_order: style.layer_drawing_order,
             axis_layer_icons: style.axis_layer_icons,
             grid: style.grid,
+            snap_objects: style.snap_objects,
             master_items_on_screen: style.master_items_on_screen,
             use_master_items: style.use_master_items,
             legend_translation: style.legend_translation.clone(),
@@ -292,6 +293,9 @@ impl Writer {
         };
         if *style != supported_style {
             notes.push("the page's border, layer icons, window title choice and comments were not written".into());
+        }
+        if style.snap_objects {
+            notes.push("the page's Snap Objects to Grid switch was not written".into());
         }
         if style.layer_drawing_order != LayerDrawingOrder::default() {
             notes.push("the page's layer drawing order flag was not written".into());

@@ -404,3 +404,7 @@ pub(super) fn fill_pattern(code: u8) -> (FillPattern, f64) {
     };
     (pattern, [2.5, 4.0, 6.0][usize::from((code - 1) % 3)])
 }
+
+#[cfg(test)]
+#[path = "details_tests.rs"]
+mod tests;

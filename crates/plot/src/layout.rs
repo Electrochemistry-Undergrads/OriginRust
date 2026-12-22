@@ -1038,6 +1038,8 @@ fn layer_scene(
         }
         None => (xa, ya),
     };
+    let behind = ItemList::Plots;
+    crate::shapes::draw_shapes(&mut scene.plots, &mut scene.objects, layer, index, geom.frame, m, behind);
     if let (Some(grid), Some(field)) = (&layer_data.field, &layer.field)
         && layer.display.show_data
     {
@@ -1474,7 +1476,7 @@ fn draw_legend_and_labels(
         text::place_label(out, m, &label.text, &label.font, pos, label.rotation_deg, &label_plot_color);
         rec(objects, out, start, ObjectKind::Label(k), &[]);
     }
-    crate::shapes::draw_shapes(out, objects, layer, index, f, m);
+    crate::shapes::draw_shapes(out, objects, layer, index, f, m, ItemList::Overlay);
     if layer.legend.on_top {
         legend(objects, out);
     }

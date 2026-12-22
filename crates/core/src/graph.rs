@@ -153,6 +153,11 @@ impl Graph {
                     *c = f(*c);
                 }
             }
+            if let Some(field) = &mut layer.field {
+                for c in field.source.columns_mut() {
+                    *c = f(*c);
+                }
+            }
             for sl in &mut layer.slopes {
                 sl.plot = f(sl.plot);
                 sl.x = sl.x.map(f);
@@ -496,6 +501,99 @@ pub enum FieldSource {
     /// normalized to fractions) and the value `z`, read like scattered XYZ points over the
     /// fractions of `a` and `b`.
     Ternary { a: ColumnId, b: ColumnId, c: ColumnId, z: ColumnId },
+    /// A block of worksheet cells: the rows `first_row..end_row` (0-based) of these columns (Origin's virtual
+    /// matrix, T744). The columns stand side by side along X and the rows upwards along Y, or the other way
+    /// round when `rows_along_x` is set, each at 1, 2, 3, ...
+    Cells {
+        columns: Vec<ColumnId>,
+        first_row: usize,
+        end_row: usize,
+        #[serde(default, skip_serializing_if = "is_false")]
+        rows_along_x: bool,
+    },
+}
+
+impl FieldSource {
+    /// Every column the source reads.
+    fn columns_mut(&mut self) -> Vec<&mut ColumnId> {
+        match self {
+            FieldSource::Matrix { .. } => Vec::new(),
+            FieldSource::Xyz { x, y, z } => vec![x, y, z],
+            FieldSource::Ternary { a, b, c, z } => vec![a, b, c, z],
+            FieldSource::Cells { columns, .. } => columns.iter_mut().collect(),
+        }
+    }
+}
+
+/// Levels and colours set one by one (imported graphs, T744). They replace the levels and the palette of the field.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LevelTable {
+    /// The levels from the lowest to the highest, at least two and rising.
+    pub values: Vec<f64>,
+    /// The colour of each band between two levels, one fewer than the levels.
+    pub colors: Vec<Color>,
+    /// The colours of values below the lowest and above the highest level; `None` leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<Color>,
+    /// The levels (by position) with a contour line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<usize>,
+    /// Where contour lines have their labels: X, Y and the level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<[f64; 3]>,
+}
+
+impl LevelTable {
+    /// The colour of a value; `None` for one that is missing or left out.
+    pub fn color_of(&self, v: f64) -> Option<Color> {
+        let (first, last) = (self.values.first()?, self.values.last()?);
+        if v.is_nan() {
+            None
+        } else if v < *first {
+            self.below
+        } else if v > *last {
+            self.above
+        } else {
+            let band = self.values.partition_point(|level| *level <= v).saturating_sub(1);
+            self.colors.get(band.min(self.colors.len().saturating_sub(1))).copied()
+        }
+    }
+
+    /// Whether the levels rise and there is one colour for each band.
+    pub fn is_valid(&self) -> bool {
+        self.values.len() >= 2
+            && self.colors.len() + 1 == self.values.len()
+            && self.values.iter().all(|v| v.is_finite())
+            && self.values.windows(2).all(|w| w[0] < w[1])
+    }
+}
+
+/// Where a colour scale stands and what it shows, when that was set (imported graphs, T744).
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScalePlace {
+    /// The upper left corner of the bar, in widths and heights of the layer's frame from its upper left corner.
+    pub x: f64,
+    pub y: f64,
+    /// The height of the bar in heights of the frame, with the cells for values beyond the scale.
+    pub height: f64,
+    pub width_pt: f64,
+    /// Show the cells for values beyond the scale.
+    pub ends: bool,
+    /// Show ticks beside the labels.
+    pub ticks: bool,
+    /// Which levels have a label; the highest one always has.
+    pub labels: ScaleLabels,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum ScaleLabels {
+    /// Every `step`-th level from the lowest.
+    Every { step: usize },
+    /// Round values at even distances.
+    Round,
 }
 
 /// How the cells of the field are drawn.
@@ -549,6 +647,8 @@ pub struct ColorScale {
     pub title: Option<String>,
     pub font: Font,
     pub title_font: Font,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<ScalePlace>,
 }
 
 /// A heat map or contour plot that fills a layer.
@@ -571,6 +671,8 @@ pub struct FieldPlot {
     /// paints them light gray, measured by T401).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub above_color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<LevelTable>,
 }
 
 impl FieldPlot {
@@ -579,6 +681,7 @@ impl FieldPlot {
         match &self.source {
             FieldSource::Xyz { x, y, z } => vec![*x, *y, *z],
             FieldSource::Ternary { a, b, c, z } => vec![*a, *b, *c, *z],
+            FieldSource::Cells { columns, .. } => columns.clone(),
             FieldSource::Matrix { .. } => Vec::new(),
         }
     }

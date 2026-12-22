@@ -133,6 +133,11 @@ pub(crate) trait Values {
     fn values(&mut self, set: &DataSetInfo) -> Result<Result<Decoded, String>, FrameError>;
     /// The masked rows of a data set.
     fn masked(&mut self, set: &DataSetInfo) -> Result<BTreeSet<usize>, FrameError>;
+    /// The id of the object that names the worksheet cells a data set stands for, with the titles for X, Y and Z
+    /// (only known of `.opju` files).
+    fn cells_object(&self, _set: &DataSetInfo) -> Option<(u32, [String; 3])> {
+        None
+    }
 }
 
 impl<R: Read + Seek> Values for Frames<R> {

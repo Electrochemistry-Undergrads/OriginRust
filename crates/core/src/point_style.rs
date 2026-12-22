@@ -3,7 +3,7 @@
 
 use crate::color::Color;
 use crate::column::{Column, ColumnData};
-use crate::graph::{FillPattern, SymbolInterior, SymbolShape};
+use crate::graph::{FillPattern, LevelTable, SymbolInterior, SymbolShape};
 use crate::ids::ColumnId;
 use serde::{Deserialize, Serialize};
 
@@ -39,11 +39,18 @@ pub struct PointColors {
     /// place of its first appearance in the column. `None` counts the rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<ColumnId>,
+    /// Colours by the value in the column `by`; they replace the list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub levels: Option<LevelTable>,
 }
 
 impl PointColors {
     /// The colour of each of `rows` rows; `column` is the one named by `by`. A row without a value has none.
     pub fn of_rows(&self, rows: usize, column: Option<&Column>) -> Vec<Option<Color>> {
+        if let Some(table) = &self.levels {
+            let values = column.and_then(|c| c.numeric()).unwrap_or(&[]);
+            return (0..rows).map(|r| values.get(r).and_then(|v| table.color_of(*v))).collect();
+        }
         let n = self.colors.len();
         if n == 0 {
             return vec![None; rows];
@@ -88,7 +95,7 @@ mod tests {
 
     #[test]
     fn the_colours_of_a_list_are_taken_by_row_and_by_the_text_of_a_column() {
-        let list = PointColors { colors: vec![Color::RED, Color::BLACK], by: None };
+        let list = PointColors { colors: vec![Color::RED, Color::BLACK], by: None, levels: None };
         assert_eq!(list.of_rows(3, None), [Some(Color::RED), Some(Color::BLACK), Some(Color::RED)]);
         let mut c = Column::new(ColumnId(1), "A", crate::Designation::Y, ColumnData::text(Vec::new()));
         c.data = ColumnData::text(["b", "a", "", "b"].map(String::from).to_vec());

@@ -30,6 +30,9 @@ const TABLE_BITS: std::ops::RangeInclusive<u8> = 1..=16;
 /// The entry of a data set's storage that holds the texts of its cells.
 const POOL_NAME: &[u8] = b"_MSER_STRINGS_PSET";
 const POOL_HEAD: usize = 24;
+/// The entry of a data set that stands for worksheet cells, and where it names the object with the cells.
+const CELLS_NAME: &[u8] = b"_virtual_series";
+const CELLS_OBJECT_AT: usize = 16;
 
 /// Stands where the length of the values would be when the file does not state it.
 const LENGTH_NOT_KNOWN: u64 = 0x2222_2222_2222_2222;
@@ -354,11 +357,15 @@ impl Sink for Elements<'_> {
     }
 }
 
-/// The texts of a data set: NUL-terminated, one after the other. They are an entry of the storage behind
-/// the values: its name, two type bytes, the size of what follows
-/// the next byte: the unpacked size and an LZ4 block.
+/// The texts of a data set: NUL-terminated, one after the other.
 fn text_pool(storage: &[u8]) -> Option<Vec<u8>> {
-    let at = storage.windows(POOL_NAME.len()).position(|w| w == POOL_NAME)? + POOL_NAME.len();
+    Some(entry(storage, POOL_NAME)?.get(POOL_HEAD..)?.to_vec())
+}
+
+/// An entry of the storage behind the values: its name, two type bytes, the size of what follows
+/// the next byte: the unpacked size and an LZ4 block.
+fn entry(storage: &[u8], name: &[u8]) -> Option<Vec<u8>> {
+    let at = storage.windows(name.len()).position(|w| w == name)? + name.len();
     let mut c = Cursor::new(storage, at);
     c.take(2).ok()?;
     let size = c.number().ok()?;
@@ -366,8 +373,7 @@ fn text_pool(storage: &[u8]) -> Option<Vec<u8>> {
     let mut c = Cursor::new(c.take(size).ok()?, 0);
     let unpacked = c.u32().ok()? as usize;
     let packed = c.rest();
-    let all = if packed.len() == unpacked { packed.to_vec() } else { unpack_lz4(packed, unpacked)? };
-    Some(all.get(POOL_HEAD..)?.to_vec())
+    if packed.len() == unpacked { Some(packed.to_vec()) } else { unpack_lz4(packed, unpacked) }
 }
 
 impl Coded<'_> {
@@ -378,6 +384,18 @@ impl Coded<'_> {
 }
 
 impl Values for Coded<'_> {
+    fn cells_object(&self, set: &DataSetInfo) -> Option<(u32, [String; 3])> {
+        let all = entry(self.part(*self.pools.get(&set.data.pos)?), CELLS_NAME)?;
+        let mut c = Cursor::new(&all, CELLS_OBJECT_AT);
+        let id = c.u32().ok()?;
+        c.u32().ok()?;
+        let mut title = || {
+            let len = c.u32().ok()? as usize;
+            Some(String::from_utf8_lossy(c.take(len).ok()?).trim_end_matches('\0').to_string())
+        };
+        Some((id, std::array::from_fn(|_| title().unwrap_or_default())))
+    }
+
     fn values(&mut self, set: &DataSetInfo) -> Result<Result<Decoded, String>, FrameError> {
         let low = (set.type_code & 0xFF) as u8;
         let mixed = set.type_code & TYPE_MIXED != 0;

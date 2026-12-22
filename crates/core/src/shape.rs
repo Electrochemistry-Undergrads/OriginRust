@@ -88,6 +88,9 @@ pub struct Shape {
     /// rectangle moves and stretches the outline. Empty for every other kind.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outline: Vec<(f64, f64)>,
+    /// The object is drawn before the plots of its layer, so that they cover it (T744).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub behind_data: bool,
 }
 
 /// A PNG picture kept in the project (written as base64 text), with its size in pixels.
@@ -126,6 +129,7 @@ impl Shape {
             fill: (kind == ShapeKind::Rectangle).then_some(Self::DEFAULT_RECT_FILL),
             head_pt: Self::DEFAULT_HEAD_PT,
             head_width_pt: None,
+            behind_data: false,
             head_at_start: false,
             group: None,
             picture: None,

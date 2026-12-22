@@ -7,6 +7,7 @@
 //! warning. Nothing here panics on short or odd records.
 
 use super::details::{self, Tint, tint};
+use super::field;
 use super::objects::{self, Place};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use argos_core::color::Color;
@@ -15,11 +16,11 @@ use argos_core::graph::*;
 use argos_core::ids::{ColumnId, WindowId};
 use argos_core::point_style::PointColors;
 use argos_core::shape::{Shape, ShapeKind};
-use argos_core::template::Template;
+use argos_core::template::{FieldTemplate, Template};
 use std::collections::HashMap;
 
 /// Page sizes in the window header are in 1/600 inch.
-const PAGE_UNITS_PER_INCH: f64 = 600.0;
+pub(super) const PAGE_UNITS_PER_INCH: f64 = 600.0;
 /// Line widths and symbol sizes in curve records are in 1/500 point.
 const CURVE_UNITS_PER_POINT: f64 = 500.0;
 
@@ -106,6 +107,9 @@ const AXIS_FORMAT_AT: usize = 0x25;
 /// Label type "date" in the low nibble of the format byte.
 const AXIS_DATE_LABELS: u8 = 3;
 const AXIS_CATEGORY_LABELS: u8 = 10;
+/// The labels are the texts of the data set in the field that follows.
+const AXIS_CELL_LABELS: u8 = 1;
+const AXIS_LABEL_SET_AT: usize = 0x23;
 const AXIS_FIXED_DECIMALS_BIT: u8 = 0x80;
 const AXIS_LINE_WIDTH_AT: usize = 0x15;
 const AXIS_TICKS_AT: usize = 0x25;
@@ -235,7 +239,7 @@ const FONT_CODES: [(u32, &str); 4] =
 const SYMBOL_FONT: &str = "Symbol";
 
 /// The family of the font code whose low and high halves stand at `at`.
-fn font_family(b: &[u8], at: (usize, usize)) -> Option<&'static str> {
+pub(super) fn font_family(b: &[u8], at: (usize, usize)) -> Option<&'static str> {
     let code = u32::from(u16_at(b, at.1)) << 16 | u32::from(u16_at(b, at.0));
     FONT_CODES.iter().find(|(c, _)| *c == code).map(|(_, name)| *name)
 }
@@ -315,12 +319,18 @@ pub(crate) struct Columns<'a> {
     pub of_set: &'a HashMap<usize, ColumnId>,
     /// By the name of the data set, `Book1_B`.
     pub named: &'a HashMap<String, ColumnId>,
+    /// The blocks of cells that heat maps show, and what else is not a column.
+    pub extras: &'a field::Extras,
 }
 
 /// [`build_from`] without the names of the data sets.
 #[cfg(test)]
 pub(crate) fn build(w: &Window, column_of_set: &HashMap<usize, ColumnId>, warnings: &mut Vec<String>) -> Graph {
-    build_from(w, &Columns { of_set: column_of_set, named: &HashMap::new() }, warnings)
+    build_from(
+        w,
+        &Columns { of_set: column_of_set, named: &HashMap::new(), extras: &field::Extras::default() },
+        warnings,
+    )
 }
 
 /// Reads one graph window. `column_of_set` maps the 0-based position of a data set to the column
@@ -469,14 +479,18 @@ fn build_layer(
         if let Some(blocks) = layer.axes.get(group).filter(|b| b.len() >= 6) {
             let side = axis_side(blocks, first);
             apply_axis_blocks(axis, blocks, side);
+            apply_cell_labels(axis, blocks, side, &columns.extras.texts);
             axis.side = side;
-            if side == AxisSide::Opposite && shown(blocks, AXIS_LABELS) && shown(blocks, AXIS_LINE) {
-                axis.opposite_style.show_tick_labels = Some(true);
-            } else if side == AxisSide::Normal && shown(blocks, AXIS_OPPOSITE_LABELS) && shown(blocks, AXIS_OPPOSITE) {
+            let both = match side {
+                AxisSide::Opposite => [AXIS_LABELS, AXIS_LINE],
+                _ => [AXIS_OPPOSITE_LABELS, AXIS_OPPOSITE],
+            };
+            if side != AxisSide::Hidden && both.iter().all(|k| shown(blocks, *k)) {
                 axis.opposite_style.show_tick_labels = Some(true);
             }
         } else if let Some(blocks) = layer.axes.get(group) {
             apply_axis_blocks(axis, blocks, AxisSide::Normal);
+            apply_cell_labels(axis, blocks, AxisSide::Normal, &columns.extras.texts);
         }
         axis.show_title = false;
         if let (Some(min), Some(max)) = (axis.min, axis.max)
@@ -619,7 +633,11 @@ fn build_layer(
         scale: layer_scale(h),
     };
     if frame_size.0 > 0.0 && frame_size.1 > 0.0 {
-        let drawn = layer.annotations.iter().filter(|a| !hidden(a) && !annotation_name(a).starts_with('_'));
+        let shown = |a: &&WinAnnotation| !hidden(a) && !annotation_name(a).starts_with('_');
+        if layer.annotations.iter().filter(shown).any(objects::is_picture) {
+            notes.push("a picture on the graph was not imported".into());
+        }
+        let drawn = layer.annotations.iter().filter(shown);
         let drawn = drawn.zip(1..).flat_map(|(a, k)| objects::shapes(a, &place, k));
         let lines = objects::reference_lines(&details::reference_lines(&layer.storage), &place);
         // the legend covers the reference lines
@@ -632,6 +650,24 @@ fn build_layer(
     let mut run = GroupRun::default();
     for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !is_error_plot(rec)) {
         let before = out.plots.len();
+        if out.field.is_none() && matches!(u8_at(&rec.record, CURVE_TYPE_AT), field::HEAT_MAP | field::XYZ_CONTOUR) {
+            out.field = read_field(rec, layer, frame_size, columns, notes);
+            if out.field.is_some() {
+                // a heat map or a contour closes the box of the layer
+                (out.x_axis.show_opposite, out.y_axis.show_opposite) = (true, true);
+                let block = usize::from(u16_at(&rec.record, CURVE_Y_AT)).checked_sub(1);
+                if let Some(cells) = block.and_then(|set| columns.extras.blocks.get(&set)) {
+                    let [x, y, _] = &cells.titles;
+                    for (axis, title) in [(&mut out.x_axis, x), (&mut out.y_axis, y)] {
+                        if axis.show_title && axis.title.is_none() {
+                            axis.title = Some(title.clone());
+                        }
+                    }
+                }
+                curves.push(Curve { record: i, data: CurveData::of(rec), plot: None });
+                continue;
+            }
+        }
         read_curve(&mut out, &mut run, i, rec, columns, notes);
         for p in &mut out.plots[before..] {
             p.visible = !marks_shown || is_marked_shown(rec);
@@ -686,6 +722,72 @@ fn build_layer(
     let drawn = |p: usize| out.plots[..p].iter().filter(|q| q.visible).count();
     let numbers = (0..layer.columns.len()).map(|i| plot_of(i).filter(|&p| out.plots[p].visible).map(drawn)).collect();
     (out, numbers)
+}
+
+/// A heat map or a contour: its cells or columns, its levels and colours, and the colour scale (T744).
+fn read_field(
+    rec: &WinColumn,
+    layer: &WinLayer,
+    frame: (f64, f64),
+    columns: &Columns,
+    notes: &mut Vec<String>,
+) -> Option<FieldPlot> {
+    let r = &rec.record;
+    let set = |at: usize| usize::from(u16_at(r, at)).checked_sub(1);
+    let of_set = |at: usize| set(at).and_then(|i| columns.of_set.get(&i)).copied();
+    let cells = u8_at(r, CURVE_TYPE_AT) == field::HEAT_MAP;
+    let source = if cells {
+        let block = columns.extras.blocks.get(&set(CURVE_Y_AT)?)?.clone();
+        FieldSource::Cells {
+            columns: block.columns,
+            first_row: block.first_row,
+            end_row: block.end_row,
+            rows_along_x: block.rows_along_x,
+        }
+    } else {
+        let (z, y) = (of_set(CURVE_Y_AT)?, of_set(CURVE_X_AT)?);
+        FieldSource::Xyz { x: *columns.extras.x_of.get(&y)?, y, z }
+    };
+    let template = if cells { FieldTemplate::HeatMap } else { FieldTemplate::ContourFill };
+    let mut out = template.new_graph(WindowId(0), "", source).layers.remove(0).field?;
+    let Some(levels) = field::levels(rec) else {
+        notes.push("the colours of a heat map or contour could not be read; usual ones are used".into());
+        return Some(out);
+    };
+    out.lines = !levels.table.lines.is_empty();
+    out.labels = false;
+    if let Some(size) = levels.label_size_pt {
+        out.label_font.size_pt = size;
+    }
+    let scale = layer.annotations.iter().find(|a| annotation_name(a) == field::SCALE_NAME && !hidden(a));
+    out.scale = match scale {
+        Some(a) => {
+            let mut scale = field::color_scale(a, frame, levels.per_major, &out.scale);
+            // the automatic title is the one of the Z values
+            if scale.title.as_ref().is_some_and(|t| t.starts_with("%(?")) {
+                let set = set(CURVE_Y_AT);
+                scale.title = set.and_then(|s| columns.extras.blocks.get(&s)).map(|b| b.titles[2].clone());
+            }
+            scale
+        }
+        None => ColorScale { visible: false, ..out.scale },
+    };
+    out.table = Some(levels.table);
+    Some(out)
+}
+
+/// The cells beside a heat map name its columns and rows: the texts stand at 1, 2, 3, ... of the axis.
+fn apply_cell_labels(axis: &mut Axis, blocks: &[Vec<u8>], side: AxisSide, texts: &HashMap<usize, Vec<String>>) {
+    let at = if side == AxisSide::Opposite { AXIS_OPPOSITE_LABELS } else { AXIS_LABELS };
+    let Some(b) = blocks.get(at).filter(|b| u8_at(b, AXIS_FORMAT_AT) & 0x0F == AXIS_CELL_LABELS) else { return };
+    let Some(texts) = usize::from(u16_at(b, AXIS_LABEL_SET_AT)).checked_sub(1).and_then(|set| texts.get(&set)) else {
+        return;
+    };
+    // an empty cell leaves its place blank; a tick with an empty label would show the number
+    let label = |t: &String| if t.is_empty() { " ".to_string() } else { t.clone() };
+    axis.special_ticks =
+        texts.iter().zip(1..).map(|(t, i)| SpecialTick { value: f64::from(i), label: label(t) }).collect();
+    axis.special_ticks_only = true;
 }
 
 /// True for a plot whose record says that it is shown.
@@ -1694,6 +1796,12 @@ fn read_curve(
     if kind.has_symbols() && (1..=100).contains(&edge) {
         plot.symbol.edge_width_pt = plot.symbol.size_pt / 2.0 * f64::from(edge) / 100.0;
     }
+    if kind == PlotKind::Box
+        && let Some(color) = color_code(r, CURVE_LINE_COLOR_AT)
+    {
+        // a box has the colour of its lines, not the one of its symbols
+        plot.symbol.color = color;
+    }
     if kind == PlotKind::Column {
         plot.line.width_pt = width.min(2.0);
         // A column plot keeps the width of its bars in the size field: (100 - gap) * 50, so 4000 is
@@ -1734,14 +1842,21 @@ fn read_curve(
     let by_column = || details::data_set(rec, details::COLOR_ROLE).and_then(|name| columns.named.get(&name)).copied();
     let colors = |by: Option<ColumnId>| {
         let colors = details::color_list(&rec.note);
-        (!colors.is_empty()).then_some(PointColors { colors, by })
+        (!colors.is_empty()).then_some(PointColors { colors, by, levels: None })
     };
     match tint(r, if barred { CURVE_FILL_AT } else { CURVE_LINE_COLOR_AT }) {
         Tint::ByPoint => plot.decor.colors = colors(None),
         Tint::ByColumn if by_column().is_some() => plot.decor.colors = colors(by_column()),
         Tint::Mapped if by_column().is_some() => {
-            plot.color_from = by_column();
-            notes.push("a plot is coloured by a colour map; Argos's own levels are used".into());
+            // the levels of a plot coloured by itself count its points per area, which the file does not hold
+            let by_itself = by_column() == Some(y);
+            let levels = field::levels(rec).map(|l| l.table).filter(|_| !by_itself);
+            if levels.is_some() {
+                plot.decor.colors = Some(PointColors { colors: Vec::new(), by: by_column(), levels });
+            } else {
+                plot.color_from = by_column();
+                notes.push("a plot is coloured by a colour map; Argos's own levels are used".into());
+            }
         }
         Tint::ByColumn | Tint::Mapped => {
             notes.push("a plot takes its colours from data that is not a worksheet column".into());
@@ -1758,26 +1873,30 @@ fn read_curve(
 }
 
 #[cfg(test)]
+#[path = "graph_look_tests.rs"]
+mod look_tests;
+
+#[cfg(test)]
 mod tests {
     use super::super::window::ANN_NAME_AT;
     use super::*;
 
-    fn put_u16(b: &mut [u8], at: usize, v: u16) {
+    pub(super) fn put_u16(b: &mut [u8], at: usize, v: u16) {
         b[at..at + 2].copy_from_slice(&v.to_le_bytes());
     }
 
-    fn put_f64(b: &mut [u8], at: usize, v: f64) {
+    pub(super) fn put_f64(b: &mut [u8], at: usize, v: f64) {
         b[at..at + 8].copy_from_slice(&v.to_le_bytes());
     }
 
-    fn window_header() -> Vec<u8> {
+    pub(super) fn window_header() -> Vec<u8> {
         let mut h = vec![0u8; 195];
         put_u16(&mut h, PAGE_WIDTH_AT, 6000);
         put_u16(&mut h, PAGE_HEIGHT_AT, 3000);
         h
     }
 
-    fn layer_header() -> Vec<u8> {
+    pub(super) fn layer_header() -> Vec<u8> {
         let mut h = vec![0u8; 361];
         put_f64(&mut h, X_MIN_AT, 0.0);
         put_f64(&mut h, X_MAX_AT, 10.0);
@@ -1795,7 +1914,7 @@ mod tests {
         h
     }
 
-    fn curve(y: u16, x: u16, ptype: u16, color: [u8; 4]) -> WinColumn {
+    pub(super) fn curve(y: u16, x: u16, ptype: u16, color: [u8; 4]) -> WinColumn {
         let mut r = vec![0u8; 515];
         put_u16(&mut r, CURVE_Y_AT, y);
         put_u16(&mut r, CURVE_X_AT, x);
@@ -1819,7 +1938,7 @@ mod tests {
         }
     }
 
-    fn text_annotation(name: &str, text: &str, size: u16, rect: [u16; 4]) -> WinAnnotation {
+    pub(super) fn text_annotation(name: &str, text: &str, size: u16, rect: [u16; 4]) -> WinAnnotation {
         let mut header = vec![0u8; 131];
         for (k, v) in rect.iter().enumerate() {
             put_u16(&mut header, ANN_RECT_AT + 2 * k, *v);
@@ -1830,7 +1949,7 @@ mod tests {
         WinAnnotation { header, block1, block2: text.as_bytes().to_vec(), ..Default::default() }
     }
 
-    fn axis_blocks(font: u8, labels: bool, ticks: u8, opposite: bool) -> Vec<Vec<u8>> {
+    pub(super) fn axis_blocks(font: u8, labels: bool, ticks: u8, opposite: bool) -> Vec<Vec<u8>> {
         let mut blocks = vec![vec![0u8; 515]; 6];
         blocks[AXIS_LABELS][AXIS_FONT_AT] = font;
         blocks[AXIS_LABELS][AXIS_FLAGS_AT] = if labels { 0x40 } else { 0 };
@@ -1841,7 +1960,7 @@ mod tests {
         blocks
     }
 
-    fn window() -> Window {
+    pub(super) fn window() -> Window {
         let layer = WinLayer {
             storage: Vec::new(),
             note: Vec::new(),
@@ -1869,7 +1988,7 @@ mod tests {
         }
     }
 
-    fn ids() -> HashMap<usize, ColumnId> {
+    pub(super) fn ids() -> HashMap<usize, ColumnId> {
         (0..6).map(|i| (i, ColumnId(100 + i as u64))).collect()
     }
 

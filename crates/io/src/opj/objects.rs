@@ -10,10 +10,12 @@ use argos_core::shape::{Shape, ShapeKind};
 
 /// Class of an annotation: the byte in its header.
 const ANN_CLASS_AT: usize = 0x02;
+/// Setting objects and pictures.
+const CLASS_EMBEDDED: u8 = 0x23;
 const CLASS_LINE: u8 = 0x22;
 const CLASS_BOX: u8 = 0x21;
-/// A bit that some objects have besides; what it says is not known.
-const CLASS_OTHER_BIT: u8 = 0x10;
+/// Set for an object that lies behind the data.
+const CLASS_BEHIND_BIT: u8 = 0x10;
 /// Where the numbers of an object's place are measured (low nibble of the flag byte `0x28`).
 const ATTACH_AT: usize = 0x28;
 // The style block of a line.
@@ -116,14 +118,24 @@ fn curve_points(c: [(f64, f64); 4]) -> Vec<(f64, f64)> {
         .collect()
 }
 
+/// Whether an annotation is a picture put on the graph, such as a copy of another graph (Origin names it `EMF`).
+pub(super) fn is_picture(a: &WinAnnotation) -> bool {
+    u8_at(&a.header, ANN_CLASS_AT) & !CLASS_BEHIND_BIT == CLASS_EMBEDDED && a.name(24).starts_with("EMF")
+}
+
 /// The shapes that draw an annotation: none for one that is not a drawn object. `group` is the number that the pieces
 /// of one object get.
 pub(super) fn shapes(a: &WinAnnotation, place: &Place<'_>, group: u32) -> Vec<Shape> {
-    match u8_at(&a.header, ANN_CLASS_AT) & !CLASS_OTHER_BIT {
+    let class = u8_at(&a.header, ANN_CLASS_AT);
+    let mut out = match class & !CLASS_BEHIND_BIT {
         CLASS_LINE => line(a, place, group),
         CLASS_BOX => boxed(a, place).into_iter().collect(),
         _ => Vec::new(),
+    };
+    for shape in &mut out {
+        shape.behind_data = class & CLASS_BEHIND_BIT != 0;
     }
+    out
 }
 
 fn line(a: &WinAnnotation, place: &Place<'_>, group: u32) -> Vec<Shape> {

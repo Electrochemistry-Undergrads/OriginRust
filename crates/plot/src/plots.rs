@@ -1203,7 +1203,8 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let place = |cat: f64, val: f64| {
         if transposed { geom.checked_data_to_page(val, cat) } else { geom.checked_data_to_page(cat, val) }
     };
-    // On a logarithmic category axis the bars are equally wide on the page: their places are counted in decades.
+    // On a logarithmic category axis the bars are equally wide on the page: their places are counted in decades, and
+    // they are twice as wide as on a linear axis (bars of 50 % touch there in Origin's own previews, T744).
     let category_scale = if transposed { geom.y.scale } else { geom.x.scale };
     let decades = (category_scale == ScaleKind::Log10 && !histogram).then(|| log_spacing(pd)).flatten();
     for i in pd.rows() {
@@ -1211,7 +1212,7 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
         let base = pd.base_at(i).unwrap_or(default_base);
         let (left, right) = match decades {
             Some(per_slot) => {
-                let at = |v: f64| 10f64.powf(cat.log10() + v / slot.spacing * per_slot);
+                let at = |v: f64| 10f64.powf(cat.log10() + 2.0 * v / slot.spacing * per_slot);
                 (at(slot.left), at(slot.left + slot.width))
             }
             None => (cat + slot.left, cat + slot.left + slot.width),

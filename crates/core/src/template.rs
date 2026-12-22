@@ -2849,8 +2849,10 @@ impl FieldTemplate {
                 title: None,
                 font: Font::new(DEFAULT_FONT, 8.0),
                 title_font: Font::new(DEFAULT_FONT, 12.0),
+                place: None,
             },
             above_color: None,
+            table: None,
         });
         g
     }

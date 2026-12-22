@@ -1989,3 +1989,13 @@ Empty cell and "missing" (NaN) should be distinct states, both displayed as blan
 6. Format code numbering between LabTalk `wks.col.format` (1..) and Origin C (0..) in this version.
 7. Mask storage and its propagation to plots and exports.
 8. Sparklines and sampling interval details (P2).
+
+## Empty cells, cell formulas and small numbers of imported sheets (T744, 2026-12-22)
+
+- A cell of a Text & Numeric column that was never filled or was cleared is an **empty text** and shows nothing; a missing **number** shows `--`.
+  Both count as missing. The `.argos` and `.opj` writers keep the difference.
+- Text cells that start with `=` are cell formulas; after the import they are worked out like formulas typed in. One that cannot be read stays a text.
+- General numbers below 0.001 are shown in scientific notation (`1.23E-4`).
+- Units that bring their own brackets (`[g]`, `(g)`) get no second pair in an axis title.
+- The shown label rows, the active sheet, the looks of cell ranges and custom number formats of columns made by formulas come from the file like those of
+  any other column (opj-format.md 14.7).

@@ -12,6 +12,7 @@
 
 pub(crate) mod dataset;
 mod details;
+pub(crate) mod field;
 pub(crate) mod frame;
 mod graph;
 mod grid_style;
@@ -112,6 +113,7 @@ impl OpjImport {
                     p.decor.colors = p.decor.colors.take().filter(|c| c.by.as_ref().is_none_or(known));
                     known(&p.y)
                 });
+                layer.field = layer.field.take().filter(|f| f.referenced_columns().iter().all(known));
                 // The stack offsets are found by Y column, so they are renumbered too.
                 layer.plot_offsets.retain_mut(|o| {
                     o.follows = o.follows.filter(known);
@@ -127,10 +129,8 @@ impl OpjImport {
             by_name.insert(file_name, id);
         }
         // Origin leaves masked points out of the pictures it keeps of its graphs.
-        let masked = |p: &argos_core::Project| {
-            p.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty())
-        };
-        project.hide_masked = masked(&project);
+        let masked = project.workbooks().flat_map(|b| &b.sheets).flat_map(|s| &s.columns).any(|c| !c.mask.is_empty());
+        project.hide_masked = masked;
         // T471: matrix books keep their names, long names and sheets.
         for book in self.matrices {
             let (name, active) = (book.name.clone(), book.active_sheet);
@@ -479,6 +479,7 @@ pub(crate) fn build<V: Values>(
         skipped: BTreeMap::new(),
         counts: Counts::default(),
         column_of_set: HashMap::new(),
+        sheet_of_id: HashMap::new(),
     };
     let mut workbooks = b.workbooks(&windows).map_err(from_frame)?;
     let (matrices, matrix_sets) = b.matrices(&windows).map_err(from_frame)?;
@@ -488,7 +489,9 @@ pub(crate) fn build<V: Values>(
     let loose = b.loose_books(&workbooks, &plotted, nameless).map_err(from_frame)?;
     let named: HashMap<String, ColumnId> =
         b.column_of_set.iter().filter_map(|(set, id)| Some((b.sets.get(*set)?.name.clone(), *id))).collect();
-    let columns = graph::Columns { of_set: &b.column_of_set, named: &named };
+    let cells: Vec<_> = b.sets.iter().enumerate().filter_map(|(i, s)| Some((i, b.f.cells_object(s)?))).collect();
+    let extras = field::Extras::new(&cells, &tail.ranges, &b.sheet_of_id, &workbooks);
+    let columns = graph::Columns { of_set: &b.column_of_set, named: &named, extras: &extras };
     let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))
@@ -574,6 +577,8 @@ struct Builder<V> {
     skipped: BTreeMap<String, usize>,
     counts: Counts,
     /// 0-based position of a data set -> the column imported from it (for the plots of graphs).
+    /// The workbook and the sheet (positions) by the object id of the sheet.
+    sheet_of_id: HashMap<u32, (usize, usize)>,
     column_of_set: HashMap<usize, ColumnId>,
 }
 
@@ -770,9 +775,11 @@ impl<V: Values> Builder<V> {
                         sheet.name, w.name
                     ));
                 }
+                self.sheet_of_id.insert(graph::u32_at(&layer.header, SHEET_ID_AT), (out.len(), n));
                 wb.sheets.push(sheet);
             }
             if wb.sheets.iter().all(|s| s.columns.is_empty()) {
+                self.sheet_of_id.retain(|_, place| place.0 < out.len());
                 continue;
             }
             wb.active_sheet = usize::from(active).min(wb.sheets.len() - 1);
@@ -919,6 +926,8 @@ fn is_matrix(w: &window::Window) -> bool {
 
 /// Offset in a column record of the number that ties the column to the recalculation records.
 const COL_OBJECT_AT: usize = 0x1E2;
+/// Where the header of a worksheet layer holds the object id of the sheet.
+const SHEET_ID_AT: usize = 0x101;
 /// Width of the name in the header of a sheet annotation.
 const ANNOTATION_NAME_WIDTH: usize = 28;
 /// The kind byte of the annotation that holds a column formula.

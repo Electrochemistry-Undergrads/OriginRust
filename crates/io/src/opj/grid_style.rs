@@ -344,3 +344,7 @@ fn number_formats(sheet: &mut Worksheet, ranges: &[Range], head: usize, columns:
         }
     }
 }
+
+#[cfg(test)]
+#[path = "grid_style_tests.rs"]
+mod tests;

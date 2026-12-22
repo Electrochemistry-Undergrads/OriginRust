@@ -6,6 +6,7 @@
 //! Nothing here fails the import. A file whose tail cannot be read as described has no folders
 //! and no recalculation table; when the folder tree was found but is damaged, a note says so.
 
+use super::field::{RangeObject, range_objects};
 use super::frame::{FrameError, FrameResult, Frames};
 use super::strings::c_bytes;
 use super::strings::decode_cp1252;
@@ -57,6 +58,8 @@ pub(crate) struct Tail {
     /// The root folder; `None` when the file has no readable tree.
     pub root: Option<TreeFolder>,
     pub recalcs: Vec<Recalc>,
+    /// The objects that name blocks of worksheet cells.
+    pub ranges: Vec<RangeObject>,
     /// The Notes windows in file order (T470); `None` for the results log, so that the positions the
     /// folders give stay right.
     pub notes: Vec<Option<TreeNote>>,
@@ -91,7 +94,7 @@ pub(crate) fn scan<R: Read + Seek>(f: &mut Frames<R>, windows: usize) -> Tail {
             // the empty block, the block that closes the tree, then the attribute records
             let closed = f.block().is_ok() && f.block().is_ok();
             if closed {
-                tail.recalcs = recalc_table(f);
+                (tail.recalcs, tail.ranges) = attribute_tables(f);
             } else {
                 tail.problem = Some("the folder tree is not closed properly".to_string());
             }
@@ -190,20 +193,30 @@ fn folder<R: Read + Seek>(f: &mut Frames<R>, depth: usize, listing: &mut Listing
     Ok(out)
 }
 
-/// Reads the attribute records and returns the table of record 2. Damage gives what was read.
-fn recalc_table<R: Read + Seek>(f: &mut Frames<R>) -> Vec<Recalc> {
+/// The attribute record of the recalculation table and the one of the blocks of cells.
+pub(crate) const RECALC_RECORD: u32 = 2;
+pub(crate) const RANGE_RECORD: u32 = 3;
+
+/// Reads the attribute records and returns the tables of two of them. Damage gives what was read.
+fn attribute_tables<R: Read + Seek>(f: &mut Frames<R>) -> (Vec<Recalc>, Vec<RangeObject>) {
+    let mut out = (Vec::new(), Vec::new());
     for _ in 0..16 {
-        let Ok(head) = f.raw(28) else { return Vec::new() };
+        let Ok(head) = f.raw(28) else { break };
         if u32_at(&head, 0) != Some(0x1000) {
-            return Vec::new();
+            break;
         }
-        let (Some(index), Some(size)) = (u32_at(&head, 4), u32_at(&head, 8)) else { return Vec::new() };
-        let Ok(body) = f.raw(size) else { return Vec::new() };
-        if index == 2 {
-            return parse_table(&body);
+        let (Some(index), Some(size)) = (u32_at(&head, 4), u32_at(&head, 8)) else { break };
+        let Ok(body) = f.raw(size) else { break };
+        match index {
+            RECALC_RECORD => out.0 = parse_table(&body),
+            RANGE_RECORD => {
+                out.1 = range_objects(&body);
+                break;
+            }
+            _ => {}
         }
     }
-    Vec::new()
+    out
 }
 
 /// The formula entries of the recalculation table: a 16-byte head with the number of entries, then the

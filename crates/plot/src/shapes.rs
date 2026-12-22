@@ -133,8 +133,10 @@ pub(crate) fn draw_shapes(
     index: usize,
     f: Rect,
     m: &dyn TextMeasurer,
+    list: ItemList,
 ) {
-    for (k, shape) in layer.shapes.iter().enumerate() {
+    let behind = matches!(list, ItemList::Plots);
+    for (k, shape) in layer.shapes.iter().enumerate().filter(|(_, s)| s.behind_data == behind) {
         let start = out.len();
         out.extend(shape_items(shape, f));
         // The recorded bounds include the stroke, so a thick line is picked on its visible width
@@ -147,7 +149,7 @@ pub(crate) fn draw_shapes(
             .map(|b| Rect { x: b.x - half, y: b.y - half, w: b.w + 2.0 * half, h: b.h + 2.0 * half })
             .into_iter()
             .collect();
-        hit::record(objects, out, start, ObjectKind::Shape(k), index, ItemList::Overlay, &padded, m);
+        hit::record(objects, out, start, ObjectKind::Shape(k), index, list, &padded, m);
     }
 }
 

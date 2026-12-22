@@ -4,17 +4,17 @@
 //! layer and shows eight handles; a drag inside it moves the layer (Shift: along one axis only), a
 //! drag of a handle resizes it (Ctrl: the proportions stay).
 //!
-//! Sheaf's choices: a click that makes another layer active does only that, so the empty part must
+//! Argos's choices: a click that makes another layer active does only that, so the empty part must
 //! be clicked once more to select; objects that can be dragged themselves keep their drag; a layer
 //! stays on the page and at least [`MIN_SIDE`] of it wide and high. The new frame is stored by the
 //! code of Layer Management, so linked layers follow their parent.
 
+use argos_core::WindowId;
+use argos_core::graph::{Frame, Graph};
+use argos_plot::hit::Hit;
+use argos_plot::scene::ObjectKind;
+use argos_plot::{LayerGeometry, Rect};
 use eframe::egui::{self, Color32, CursorIcon, Key, PointerButton, Pos2, Rect as ScreenRect, Stroke, Vec2};
-use sheaf_core::WindowId;
-use sheaf_core::graph::{Frame, Graph};
-use sheaf_plot::hit::Hit;
-use sheaf_plot::scene::ObjectKind;
-use sheaf_plot::{LayerGeometry, Rect};
 
 use crate::actions::Action;
 use crate::page_snap::Snap;

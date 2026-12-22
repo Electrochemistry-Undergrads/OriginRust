@@ -1,14 +1,14 @@
 //! Moving and resizing a layer with the mouse, and Format > Snap Layers to Grid (T752).
 
 use super::*;
-use sheaf_core::graph::{Frame, Graph};
-use sheaf_core::layers::NewLayerKind;
+use argos_core::graph::{Frame, Graph};
+use argos_core::layers::NewLayerKind;
 
 /// An empty spot of the frame of the sample graph: between its curves and its legend.
 const BLANK: (f64, f64) = (0.45, 0.2);
 
 /// The sample graph with its layer in a known place, where the labels have room.
-fn setup(tag: &str) -> Harness<'static, SheafApp> {
+fn setup(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(&format!("layer-mouse-{tag}"))]);
     edit_graph(&mut h, |g| g.layers[0].frame = PLACE);
     h
@@ -16,28 +16,28 @@ fn setup(tag: &str) -> Harness<'static, SheafApp> {
 
 const PLACE: Frame = Frame { left: 0.31, top: 0.27, width: 0.45, height: 0.43 };
 
-fn frame(h: &Harness<'static, SheafApp>, layer: usize) -> Frame {
+fn frame(h: &Harness<'static, ArgosApp>, layer: usize) -> Frame {
     graph(h).page_frame(layer)
 }
 
-fn selected(h: &Harness<'static, SheafApp>) -> Option<usize> {
+fn selected(h: &Harness<'static, ArgosApp>) -> Option<usize> {
     graph_ui(h).layer_drag.selected()
 }
 
 /// The screen point of a point of the page, in page fractions.
-fn page_at(h: &Harness<'static, SheafApp>, x: f64, y: f64) -> egui::Pos2 {
+fn page_at(h: &Harness<'static, ArgosApp>, x: f64, y: f64) -> egui::Pos2 {
     let p = &graph(h).page;
     graph_ui(h).page_point(x * p.width_pt, y * p.height_pt).unwrap()
 }
 
 /// The screen point at fractions of the frame of a layer.
-fn layer_at(h: &Harness<'static, SheafApp>, layer: usize, x: f64, y: f64) -> egui::Pos2 {
+fn layer_at(h: &Harness<'static, ArgosApp>, layer: usize, x: f64, y: f64) -> egui::Pos2 {
     let f = frame(h, layer);
     page_at(h, f.left + x * f.width, f.top + y * f.height)
 }
 
 /// A distance on the page, in page fractions, on the screen.
-fn by(h: &Harness<'static, SheafApp>, dx: f64, dy: f64) -> egui::Vec2 {
+fn by(h: &Harness<'static, ArgosApp>, dx: f64, dy: f64) -> egui::Vec2 {
     page_at(h, dx, dy) - page_at(h, 0.0, 0.0)
 }
 
@@ -50,7 +50,7 @@ fn button(pos: egui::Pos2, pressed: bool, modifiers: egui::Modifiers) -> egui::E
     egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers }
 }
 
-fn click_with(h: &mut Harness<'static, SheafApp>, at: egui::Pos2, modifiers: egui::Modifiers) {
+fn click_with(h: &mut Harness<'static, ArgosApp>, at: egui::Pos2, modifiers: egui::Modifiers) {
     pause(h);
     for event in [egui::Event::PointerMoved(at), button(at, true, modifiers), button(at, false, modifiers)] {
         h.event_modifiers(event, modifiers);
@@ -59,7 +59,7 @@ fn click_with(h: &mut Harness<'static, SheafApp>, at: egui::Pos2, modifiers: egu
     settle(h);
 }
 
-fn drag_with(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos2, modifiers: egui::Modifiers) {
+fn drag_with(h: &mut Harness<'static, ArgosApp>, from: egui::Pos2, to: egui::Pos2, modifiers: egui::Modifiers) {
     for event in [
         egui::Event::PointerMoved(from),
         button(from, true, modifiers),
@@ -74,7 +74,7 @@ fn drag_with(h: &mut Harness<'static, SheafApp>, from: egui::Pos2, to: egui::Pos
 }
 
 /// Selects the layer of the one-layer graph by a click on its empty part.
-fn select(h: &mut Harness<'static, SheafApp>) {
+fn select(h: &mut Harness<'static, ArgosApp>) {
     let at = frame_point(h, BLANK.0, BLANK.1);
     click_at(h, at);
     assert_eq!(selected(h), Some(0));
@@ -164,7 +164,7 @@ fn esc_and_a_changed_project_cancel_the_drag() {
     let from = frame_point(&h, BLANK.0, BLANK.1);
     let to = from + by(&h, 0.1, 0.1);
     let none = egui::Modifiers::NONE;
-    let press = |h: &mut Harness<'static, SheafApp>| {
+    let press = |h: &mut Harness<'static, ArgosApp>| {
         for event in [egui::Event::PointerMoved(from), button(from, true, none), egui::Event::PointerMoved(to)] {
             h.event(event);
             h.step();
@@ -353,7 +353,7 @@ fn snap_layers_to_grid_puts_the_corner_or_the_dragged_edges_on_the_layer_grid() 
 #[test]
 fn the_switch_and_the_new_place_are_saved_and_an_old_page_reads_as_off() {
     let dir = save_dir("layer-mouse");
-    let path = dir.join("moved.sheaf");
+    let path = dir.join("moved.argos");
     let mut h = setup("save");
     menu(&mut h, "Format", "Snap Layers to Grid");
     select(&mut h);
@@ -367,7 +367,7 @@ fn the_switch_and_the_new_place_are_saved_and_an_old_page_reads_as_off() {
     let again = project(&h2).graphs().next().unwrap();
     assert!(again.page.style.snap_layers);
     assert_eq!(again.layers[0].frame, want.layers[0].frame);
-    let old: sheaf_core::graph::PageStyle = serde_json::from_str("{}").unwrap();
+    let old: argos_core::graph::PageStyle = serde_json::from_str("{}").unwrap();
     assert!(!old.snap_layers);
 }
 
@@ -381,7 +381,7 @@ fn hidden_layers_are_not_selected_and_round_and_3d_layers_move_like_others() {
     click_with(&mut h, at, egui::Modifiers::ALT);
     assert_eq!(selected(&h), None);
     for coords in
-        [sheaf_core::graph::Coords::Polar(Default::default()), sheaf_core::graph::Coords::Space3d(Default::default())]
+        [argos_core::graph::Coords::Polar(Default::default()), argos_core::graph::Coords::Space3d(Default::default())]
     {
         let mut h = setup("round");
         edit_graph(&mut h, move |g| g.layers[0].coords = coords);

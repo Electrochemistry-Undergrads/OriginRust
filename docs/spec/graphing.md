@@ -7201,7 +7201,7 @@ a resized one its corners.
 [Add Grid to Layer or Page](https://docs.originlab.com/origin-help/add-grid-graphlayout/)
 These pages were read through a search service, not opened.
 
-**What Sheaf does** (`crates/app/src/layer_drag.rs`, `Graph::place_layer`):
+**What Argos does** (`crates/app/src/layer_drag.rs`, `Graph::place_layer`):
 
 - A click on the empty part of the active layer selects it. A click that makes another layer active does
   only that. Alt+click selects the layer under the pointer at once, also on a plot. An unselected layer
@@ -7216,17 +7216,17 @@ These pages were read through a search service, not opened.
 - Shift and Ctrl act as documented. An edge resized with Ctrl keeps the top or left edge in place. A layer
   with Link Axis Length to Scale (18.7a) always keeps its proportions.
 - The layers linked to a layer follow it. A linked layer drawn exactly in its parent's frame (a right Y
-  or top X layer) takes the parent along. Any other linked layer (an inset, a panel) moves alone. Sheaf
+  or top X layer) takes the parent along. Any other linked layer (an inset, a panel) moves alone. Argos
   has no stored switch for this yet; the box in Layer Management > Link stays grey.
 - The layer, with the layers that follow it, stays on the page, or no further outside than it was.
-  Sheaf draws a layer smaller when its labels do not fit on the page, so a place in the grey area
+  Argos draws a layer smaller when its labels do not fit on the page, so a place in the grey area
   would not show as one. A move keeps the stored size, also when the layer is drawn smaller near the edge.
   The least width and height are 4 % of the page.
 - Hidden layers cannot be selected. Polar, ternary, 3D and pie layers move and resize by their frame like
   the others.
 - Snap uses the 25 intervals of 22.13, shown or not. A move brings the top left corner to the nearest
   lines and a resize only the dragged edges. With Ctrl the leading edge snaps and the other one follows
-  the proportions. The switch is saved with the graph in `.sheaf` (`PageStyle::snap_layers`, off by
+  the proportions. The switch is saved with the graph in `.argos` (`PageStyle::snap_layers`, off by
   default, not written when off) and is not written to `.opj`.
 
 Not built: arrow keys for a selected layer, several selected layers (Shift+Alt+click), Delete.

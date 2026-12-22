@@ -1373,7 +1373,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
         revision: u64,
-        frame: sheaf_core::graph::Frame,
+        frame: argos_core::graph::Frame,
         resize: bool,
     },
     MoveLayerScale {

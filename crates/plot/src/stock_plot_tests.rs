@@ -1,8 +1,8 @@
 //! Stock plots (T108, graphing spec "Stock plots").
 
 use super::*;
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 /// Origin's probe data: open, high, low, close over five days.
 fn project() -> (Project, Vec<ColumnId>) {

@@ -1,16 +1,16 @@
 //! Peak Analyzer themes (T169): named Peak Analyzer settings, saved from the Peak Analyzer window and
 //! used by Analysis > Peaks and Baseline > Batch Peak Analysis Using Theme.... One JSON file,
-//! `peak-themes.json` next to the autosave settings ([`default_path`]), holding every theme. Sheaf's own
+//! `peak-themes.json` next to the autosave settings ([`default_path`]), holding every theme. Argos's own
 //! file kind; Origin's dialog themes are never read or written. Rules in `docs/spec/analysis-tools.md`,
 //! "Peak Analyzer themes and batch peak analysis".
 
 use crate::recovery;
-use sheaf_core::analysis::PeakChainSpec;
+use argos_core::analysis::PeakChainSpec;
 use std::path::{Path, PathBuf};
 
 /// The file name of the store, inside the settings folder.
 pub const FILE_NAME: &str = "peak-themes.json";
-/// The most characters a theme name keeps (Sheaf's choice).
+/// The most characters a theme name keeps (Argos's choice).
 pub const MAX_NAME_CHARS: usize = 60;
 
 /// The store's file: `peak-themes.json` beside the autosave settings. `None` when the environment gives
@@ -114,10 +114,10 @@ pub fn delete(path: &Path, name: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::analysis::{ChainBaseline, ChainOptions, FindMethod, LimitMode};
+    use argos_core::analysis::{ChainBaseline, ChainOptions, FindMethod, LimitMode};
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-io-peak-themes-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-io-peak-themes-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("settings").join(FILE_NAME)
     }

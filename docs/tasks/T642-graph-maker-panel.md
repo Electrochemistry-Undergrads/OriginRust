@@ -1,6 +1,6 @@
 # T642: Graph Maker Panel slot
 
-**Status:** done 2026-12-03 (Claude Windows "claude:3", graphing "Graph Maker"). Left item of T641; Sheaf's own
+**Status:** done 2026-12-03 (Claude Windows "claude:3", graphing "Graph Maker"). Left item of T641; Argos's own
 layout (Origin 2016 has no Graph Maker).
 **Size:** S.
 

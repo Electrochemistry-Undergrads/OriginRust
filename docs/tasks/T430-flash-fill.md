@@ -1,12 +1,12 @@
 # T430: Column > Flash Fill (Origin 2026 Flash Fill and Smart Formula)
 
 **Status:** done 2026-11-24 (Claude Windows "claude:work", workbook-model.md 13r, expression-language.md `token`).
-Type what a column should hold in one or more of its cells, then use Column > Flash Fill.... Sheaf finds one rule that
+Type what a column should hold in one or more of its cells, then use Column > Flash Fill.... Argos finds one rule that
 builds every example from the columns to the left: fixed text, a whole cell, a word (counted from the start or the
 end) or its first letter, each as typed or in upper or lower case. The Flash Fill window shows the rule as a formula
 and a preview of the first rows. Fill Values writes the texts; Keep Formula sets the column formula (recalculated
 automatically), so the column follows its sources. Either is one undo step. Formulas use the new expression function
-`token(s, n)`. Sheaf's own design (Origin 2016 has no Flash Fill).
+`token(s, n)`. Argos's own design (Origin 2016 has no Flash Fill).
 **Size:** M. **Source:** origin-2026-2027-gaps.md, "Flash Fill and Smart Formula".
 
 ## Left

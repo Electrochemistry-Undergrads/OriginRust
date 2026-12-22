@@ -1,8 +1,9 @@
 //! Graph > New Layer(Axes) > Open Dialog, with a captured graph and source layer.
+use crate::buttons::PushButton as _;
+use argos_core::graph::{Graph, ScaleLink};
+use argos_core::layers::{NewLayerKind, UserDefinedLayer};
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::graph::{Graph, ScaleLink};
-use sheaf_core::layers::{NewLayerKind, UserDefinedLayer};
-use sheaf_core::{Document, WindowId};
 
 pub enum LayerChoice {
     Preset(NewLayerKind),
@@ -109,7 +110,7 @@ impl AddLayerDialog {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         self.formula_error = if self.user_defined { self.validate_formulas(doc, graph) } else { None };
                         if self.formula_error.is_some() {
                             return;
@@ -126,7 +127,7 @@ impl AddLayerDialog {
                             auto_offset: supports_auto_offset && self.auto_offset,
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });
@@ -145,7 +146,7 @@ impl AddLayerDialog {
         if layer.coords.ternary().is_some() || (custom[0] && layer.coords.polar().is_some()) {
             return Some("Choose Independent or Straight for axes with fixed coordinate limits.");
         }
-        let Ok(geometry) = sheaf_plot::layout_geometry(doc.project(), self.graph) else {
+        let Ok(geometry) = argos_plot::layout_geometry(doc.project(), self.graph) else {
             return Some("The parent layer's scale could not be resolved.");
         };
         let Some(limits) = geometry.get(parent) else {

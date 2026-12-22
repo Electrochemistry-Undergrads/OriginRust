@@ -5,8 +5,8 @@ use crate::gadget::{FftView, GadgetKind, fft_plot};
 
 /// 400 points at X = 0, 0.25 ... 99.75 of `0.5 + 2 sin(2 pi 0.5 x) + sin(2 pi 1.2 x)`, the data Origin's gadget was
 /// measured on.
-fn open_wave(name: &str) -> (Harness<'static, SheafApp>, WindowId, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-fft-{name}-{}", std::process::id()));
+fn open_wave(name: &str) -> (Harness<'static, ArgosApp>, WindowId, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-fft-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("wave.csv");

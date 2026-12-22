@@ -7,8 +7,8 @@ use crate::fonts::TextMeasurer;
 use crate::hit;
 use crate::plots::{butt_line_stroke, line_stroke};
 use crate::scene::{Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
-use sheaf_core::graph::{Layer, LineStyle};
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::graph::{Layer, LineStyle};
+use argos_core::shape::{Shape, ShapeKind};
 
 /// Segments of the polygon that stands for an ellipse (every renderer takes straight segments).
 const ELLIPSE_SEGMENTS: usize = 96;
@@ -78,7 +78,7 @@ pub(crate) fn shape_items(shape: &Shape, f: Rect) -> Vec<Item> {
             line_to(&mut d, to.0, to.1);
             items.push(Item::Path { d, fill: None, stroke: Some(stroke) });
             for h in heads {
-                let mut solid = line_stroke(&LineStyle { dash: sheaf_core::graph::Dash::Solid, ..style.clone() });
+                let mut solid = line_stroke(&LineStyle { dash: argos_core::graph::Dash::Solid, ..style.clone() });
                 solid.width = shape.width_pt.min(1.0);
                 items.push(Item::Path { d: polygon(&h), fill: Some(shape.color), stroke: Some(solid) });
             }

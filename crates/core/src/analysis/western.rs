@@ -1,5 +1,5 @@
 //! Statistics > Western Blot Quantification as a tool of `Project::analyze` (T584; Origin 2027's assay apps, not in
-//! Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::western`; `docs/spec/statistics.md`
+//! Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::western`; `docs/spec/statistics.md`
 //! section 54 says what is computed and written.
 
 use super::dist::{GraphPlot, Look, Output, XyGraph};

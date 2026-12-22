@@ -1,12 +1,12 @@
 """Prints crates/calc/tests/fixtures/sarima_reference.rs: seasonal ARIMA by conditional sum of squares for
-`sheaf_calc::arima` (T446), from numpy and scipy.
+`argos_calc::arima` (T446), from numpy and scipy.
 
-Written independently of Sheaf: the seasonal and ordinary polynomials are multiplied with numpy.polymul, the series is
+Written independently of Argos: the seasonal and ordinary polynomials are multiplied with numpy.polymul, the series is
 differenced with numpy (np.diff at lag 1, y[s:] - y[:-s] at the period), the conditional errors (0 before the full AR
 polynomial's last lag) are a plain loop, forecasts recurse with future errors 0 and are integrated back by cumulative
 sums per lag, and the bands use psi weights from the full AR polynomial times the differencing operators. Standard
 errors at given coefficients: sigma^2 (J'J)^-1 with J by the complex step. The fitted sum of squares comes from
-scipy.optimize.minimize (Nelder-Mead, BFGS, Nelder-Mead); the test requires Sheaf's to be no worse.
+scipy.optimize.minimize (Nelder-Mead, BFGS, Nelder-Mead); the test requires Argos's to be no worse.
 
 Usage: python3 tools/sarima-ref.py > crates/calc/tests/fixtures/sarima_reference.rs
 None of these numbers come from Origin.

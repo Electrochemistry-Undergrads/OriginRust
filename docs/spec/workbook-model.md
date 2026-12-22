@@ -125,7 +125,7 @@ Date/time: a Date/Time column stores a double: whole part = day count in a Julia
 
 Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made ourselves.
 
-- **Date numbers.** `date(2026,11,11)` is 2461355, `date(1970,1,1)` is 2440587, `date(1900,1,1)` is 2415020 and `date(2000,1,1)` is 2451544. So a date at midnight is a whole number, equal to the number of days since 1970-01-01 plus 2440587 (the astronomical day number minus one). A date with a time is that whole number plus the day fraction: 2026-11-11 13:45:10 is 2461355.5730324076. A cell holding 2461000.5 shows as 11/21/2025 (the whole part picks the day; .5 is noon of that day). Sheaf stores exactly this number, so that a later `.opj` writer produces what Origin reads.
+- **Date numbers.** `date(2026,11,11)` is 2461355, `date(1970,1,1)` is 2440587, `date(1900,1,1)` is 2415020 and `date(2000,1,1)` is 2451544. So a date at midnight is a whole number, equal to the number of days since 1970-01-01 plus 2440587 (the astronomical day number minus one). A date with a time is that whole number plus the day fraction: 2026-11-11 13:45:10 is 2461355.5730324076. A cell holding 2461000.5 shows as 11/21/2025 (the whole part picks the day; .5 is noon of that day). Argos stores exactly this number, so that a later `.opj` writer produces what Origin reads.
 - **Time of day.** `time(13,45,10)` is 0.57303240740740735, the fraction of a day. A Time column holds only the fraction. Fractional seconds are kept (13:45:10.250 imports as 0.5730353009).
 - **Format codes in LabTalk.** `wks.col1.format` is 3 for Time, 4 for Date and 7 for Text & Numeric (the default of an imported text column). `wks.col1.subformat` picks the display pattern.
 - **Date subformats** (value 2026-11-11 13:45:10 unless noted): 1 `11/11/2026` (month, day, year without leading zeros: 2026-02-05 shows `2/5/2026`), 2 `Wednesday, November 11, 2026`, 3 `Nov 11`, 4 `11/11`, 5 `11`, 6 `Wed`, 7 `W`, 8 `2026`, 9 `26`, 10 `11/11/2026 13:45`, 11 `11/11/2026 13:45:10`, 12 `261111`, 13 `261111 13:45`, 14 `261111 13:45:10`, 15 `261111 1345`, 16 `261111 134510`, 17 `Nov`, 18 `N`, 19 `Q4`, 20 `11-11-2026` (`2-5-2026` for February 5). Time of day is 24-hour in the date-time patterns.
@@ -134,23 +134,23 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
 - **Time columns, hours, sign and elapsed days** (measured 2026-11-13, `wks.col1.format` 3). While the number is below 240 days (239.9999 gives `5759:59:51`; 240 gives `00:00:00`) the patterns with `HH` count **all** the hours: 1.0625 days is `25:30` as `HH:mm`, 2.5 is `60:00:00`, 100.5 is `2412:00:00`, `2530` as `HHmm`; from 240 days on, only the time of day is shown (1000.5 and 2461355.5 are `12:00:00`). The 12-hour patterns and the minute patterns wrap (1.0625 is `01 AM` and, as `mm:ss`, `30:00`). The `DDD` patterns count the whole days at any size (2461355.5 is `2461355:12` as `DDD:HH`; 1.0625 is `001:01`); the hours there reach 24 but the days do not carry. **A negative number is written like its magnitude behind a minus sign**: -0.0625 is `-01:30`, -1.0625 is `-25:30`, -1.0625 as `DDD:HH` is `-001:01`, -2.5 is `-60:00:00`, -0.5 as `hh pm` is `-12 PM`, -1000.5 is `-12:00:00`; the sign stays when the rest rounds to zero (-1E-9 is `-00:00:00`) and is missing only for 0.
 - **Odd corner**: `date(1,1,1)` returned 2451910 (year 1 taken as 2001), so very old dates through that function are not a reliable reference.
 
-### What Sheaf implements (crates/core/src/datetime.rs, format.rs)
+### What Argos implements (crates/core/src/datetime.rs, format.rs)
 
 - Cells stay `f64`. `NumberFormat` gained `Date(pattern)`, `Time(pattern)` and `DateTime(date pattern, time pattern)`; project files written before this change still load because the old variants are unchanged.
 - Date patterns: `M/d/yyyy`, `M-d-yyyy`, `dd/MM/yyyy`, `dd-MM-yyyy`, `dd.MM.yyyy`, `yyyy-MM-dd`, `dd-MMM-yyyy`. Time patterns: `HH:mm`, `HH:mm:ss`, `HH:mm:ss.fff`. Added 2026-11-13 (column-formats): the other measured date subformats as patterns (`dddd, MMMM d, yyyy`, `MMM d`, `M/d`, `d`, `ddd`, weekday letter, `yyyy`, `yy`, `yyMMdd`, `MMM`, month letter, quarter `Q4`; 19 in all, Origin's list has 20 and its date-time subformats 10-16 are covered by Date and time) and the 17 measured time subformats as `TimePattern`s in the order and with the labels of Origin's list (`HH:mm` ... `DDD:HH:mm:ss.######`; the pattern that an earlier build called `fff` and showed as milliseconds is Origin's `DDD`, project files that hold it as `millis` still load). `format_time` (`crates/core/src/datetime.rs`) rounds to the step of the pattern, counts the hours below 240 days and writes the minus sign as measured above; each rule has a test with the measured text.
-- Display types in Column Properties: Numeric, Text, Text & Numeric, Time, Date, Month, Day of Week (and Sheaf's Date and time). `NumberFormat::Month(style)` and `Weekday(style)` show a number as a name. **Measured in Origin (2026-11-13, `wks.col1.format` 5 and 6, `wks.col1.subformat` 1 to 3, text read with `cell(r,c)$`):**
+- Display types in Column Properties: Numeric, Text, Text & Numeric, Time, Date, Month, Day of Week (and Argos's Date and time). `NumberFormat::Month(style)` and `Weekday(style)` show a number as a name. **Measured in Origin (2026-11-13, `wks.col1.format` 5 and 6, `wks.col1.subformat` 1 to 3, text read with `cell(r,c)$`):**
   - Month: the whole part of the number counts (cut toward zero: 1.5 and 6.9 are January and June), 1 is January and 12 is December, and the cycle repeats (13 is January, 100 and 1E6 and 1E9 are April, 2147483647 is July). 0, 0.5, every negative number, and anything from 2147483648 up show an empty cell.
-  - Day of Week: the whole part counts, **0 and 7 are Sunday, 1 is Monday, 2 Tuesday, up to 6 Saturday**, repeating every 7 (8 is Monday, 14 Sunday, 100 Tuesday, 1E6 Monday). This is not the numbering of the calendar weekday (the date 2461355 would be a Monday here, though 2026-11-11 is a Wednesday): the column only reads the number. -0.5 and -0.9999 cut to 0 and show Sunday; -1 and below, and 2147483648 and up, show an empty cell. (The earlier Sheaf rule, 1 = Sunday, was wrong.)
+  - Day of Week: the whole part counts, **0 and 7 are Sunday, 1 is Monday, 2 Tuesday, up to 6 Saturday**, repeating every 7 (8 is Monday, 14 Sunday, 100 Tuesday, 1E6 Monday). This is not the numbering of the calendar weekday (the date 2461355 would be a Monday here, though 2026-11-11 is a Wednesday): the column only reads the number. -0.5 and -0.9999 cut to 0 and show Sunday; -1 and below, and 2147483648 and up, show an empty cell. (The earlier Argos rule, 1 = Sunday, was wrong.)
   - Name styles: `subformat` 1 = abbreviation (`Jan`, `Mon`), 2 = full name (`January`, `Monday`), 3 = first letter (`J`, `M`, so Tuesday and Thursday both give `T`). The Display list of the Column Properties dialog is the three samples of the style, not words: for Month `Jan | January | J`, for Day of Week `Mon | Monday | M`; the first is the default.
   - The Format list of the dialog holds, in this order, Numeric, Text, Time, Date, Month, Day of Week, Text & Numeric; the Plot Designation list X, Y, Z, X Error, Y Error, Label, Disregard, Group, Subject.
-  Sheaf shows the same samples in the Display list (`NameStyle::sample`).
-- Numeric display in Column Properties (measured in Origin 2026-11-13; `wks.col1.subformat`, `wks.col1.digitMode`, `wks.col1.digits`, text read with `cell(r,c)$`, and the dialog's combo boxes read item by item). The **Display** list is `Decimal:1000` (plain, `subformat` 1), `Scientific:1E3` (2), `Engineering:1K` (3), `Decimal:1,000` (thousands separators, 4) and Custom; the **Digits** list is `Default Decimal Digits`, `Set Decimal Places=` and `Significant Digits=` (`digitMode` 0, 1, 2). So the name `Decimal:1000` is the plain display and the comma form is `Decimal:1,000` (Sheaf had them the other way round). The digits apply to every display:
+  Argos shows the same samples in the Display list (`NameStyle::sample`).
+- Numeric display in Column Properties (measured in Origin 2026-11-13; `wks.col1.subformat`, `wks.col1.digitMode`, `wks.col1.digits`, text read with `cell(r,c)$`, and the dialog's combo boxes read item by item). The **Display** list is `Decimal:1000` (plain, `subformat` 1), `Scientific:1E3` (2), `Engineering:1K` (3), `Decimal:1,000` (thousands separators, 4) and Custom; the **Digits** list is `Default Decimal Digits`, `Set Decimal Places=` and `Significant Digits=` (`digitMode` 0, 1, 2). So the name `Decimal:1000` is the plain display and the comma form is `Decimal:1,000` (Argos had them the other way round). The digits apply to every display:
   - **Engineering** has no exponent form with a capital E. The mantissa runs from 1 up to 1000 and the exponent is a multiple of 3, written as an SI letter: `a` 1E-18, `f`, `p`, `n`, `µ` (micro sign, U+00B5), `m`, none, `k`, `M`, `G`, `T`, `P`, `E` 1E18. There is no `y`, `z`, `Z` or `Y`. Outside that range the exponent is written in **lower case, without plus, in steps of 3**: 1.5E-19 shows `150.0e-21` (one digit), 1.5E-24 `1.5e-24`, 1.5E21 `1.5e21`, 1.5E24 `1.5e24`, 1.5E25 `15.0e24`, 1.5E30 `1.5e30`. Negative numbers: `-15.0k`.
   - **Set Decimal Places=** n: n digits after the point of the mantissa, zeros kept (15000 with 1 is `15.0k`, 0.0025 with 2 is `2.50m`, 47 with 1 is `47.0`, 0 with 1 is `0.0`; with 0 digits 0.0025 is `3m`). Ties round up (2.5 gives 3, 12.5 gives 13), unlike C's printf.
   - **Default Decimal Digits**: 5 digits after the point, trailing zeros dropped: 15000 is `15k`, 0.0025 `2.5m`, 1234567 `1.23457M`, 12345.678 `12.34568k`, 0.1 `100m`, 0 `0`.
   - **Significant Digits=** n counts the digits of the mantissa: 15000 with 3 is `15.0k`, 1234567 `1.23M`, 12345.678 with 2 is `12k`. When the integer part of the mantissa has more digits than n, the text becomes `1.2E+02` (capital E, sign, two exponent digits; 123456789012 with 2 is `1.2E+02G`, 15 with 1 is `2E+01`, 999.9 with 2 is `1.0E+03`), except that a power of ten with exactly one digit too many stays plain (100 with 2 digits is `100`, 10 with 1 is `10`; 110 and 101 with 2 digits give `1.1E+02` and `1.0E+02`); 999.9 with 3 digits is `1000`.
   - The letter is chosen from the value rounded to about six significant digits and the mantissa is not corrected afterwards: 999.96 with 1 decimal is `1000.0` (not `1.0k`), 999999 with 1 decimal is `1000.0k`, 0.99999 is `1000.0m`, but 999999.5 and 999999.96 are `1.0M` (7 digits or more round up to the next letter). Two edge cases of this are not matched exactly: 9.99999E-19 shows `1.0a` and an Engineering value just below 1E6 with significant digits shows `1.000M` (one digit more than the others).
-  - The "Significant Digits=" mode of a plain Decimal:1000 column shows the same text without the letters (15 with 3 is `15.0`, 1100 with 3 is `1.10E+03`, 1000 with 3 is `1000`); Since T314 Sheaf's `Significant` display follows it (see the next point).
+  - The "Significant Digits=" mode of a plain Decimal:1000 column shows the same text without the letters (15 with 3 is `15.0`, 1100 with 3 is `1.10E+03`, 1000 with 3 is `1000`); Since T314 Argos's `Significant` display follows it (see the next point).
   - **Measured again on a wider list (T314, Origin 2016, 2026-11-21, `re-workspace/scratch/t314`)**: plain
     display with Significant Digits= n: with `e` the exponent of the value, plain text with `n - 1 - e`
     decimals and zeros kept while `-3 <= e < n` (15 with 3 is `15.0`, 0.00123 with 3 `0.00123`, 0.0999 with
@@ -168,7 +168,7 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
     is 0.99500000000000000 at 17 digits). Scientific with Set Decimal Places follows the same rule (2.675 with 2
     decimals `2.67E+00`, 1.005 `1.00E+00`). **Set Decimal Places** on the plain display rounds differently: ties up
     on the shortest decimal that gives the double back, so 2.675 with 2 decimals is `2.68`, 0.125 `0.13`, 1.005
-    `1.01`, 0.95 with 1 `1.0`, while 2.6749999999999994 is `2.67` and 0.12499999999999999 `0.12`. Sheaf's
+    `1.01`, 0.95 with 1 `1.0`, while 2.6749999999999994 is `2.67` and 0.12499999999999999 `0.12`. Argos's
     `NumberFormat::Significant` and `Scientific` (`format_significant`, `format_scientific`) and `Decimal` /
     `DecimalGrouped` (`fixed_shortest_half_up`) copy both rules. **Engineering** (measured 2026-12-08 with 42
     cases) divides the value by the letter's power of ten and rounds that double the same two ways: Set Decimal
@@ -177,22 +177,22 @@ Runs went through `tools/origin-ref` (`run-labtalk-lines.ps1`) on inputs we made
     2.6749999999999998 at 17 digits, and 0.95 with 2 digits `9.5E+02m` from 949.99999999999989).
     Scientific with Default Decimal Digits is `NumberFormat::ScientificAuto` (T317), "Scientific (default digits)"
     in Column Properties.
-  Sheaf: `NumberFormat::EngineeringSi(d)` (and the older `Engineering(d)`, which now means the same), `EngineeringSig(n)` and `EngineeringAuto`; the Display list of Sheaf's dialog folds Origin's two lists into one. The scaling power of ten is parsed from its decimal representation, rather than computed with `powi`, so a value such as `1e-24` normalizes to exactly `1` and keeps the requested significant digits (`1e-24` with one digit, `1.0e-24` with two).
+  Argos: `NumberFormat::EngineeringSi(d)` (and the older `Engineering(d)`, which now means the same), `EngineeringSig(n)` and `EngineeringAuto`; the Display list of Argos's dialog folds Origin's two lists into one. The scaling power of ten is parsed from its decimal representation, rather than computed with `powi`, so a value such as `1e-24` normalizes to exactly `1` and keeps the requested significant digits (`1e-24` with one digit, `1.0e-24` with two).
 - Switching Format between Numeric, Text and Text & Numeric converts the cells (`Column::convert_storage`): numbers become the text they show, text is read as numbers where it can be.
-- Column short name (measured in Origin 2026-11-13, Column Properties box and `wks.col1.name$` alike): at most 18 characters, a longer name is **cut to 18 without a message** (`abcdefghijklmnopqrstuvwxyz` becomes `abcdefghijklmnopqr`); letters, digits and dots stay and every other character (space, underscore, hyphen, slash, brackets, `%`, `#`, `$`, `@`, `*`, `,`, `:`) is dropped (`a b_c-d.e` becomes `abcd.e`); a first digit is allowed; a name that another column of the sheet has (any case) is refused and the column keeps its name. Sheaf: `column::clean_short_name`, used by the Column Properties dialog (it shows the cleaned name, and still says so when the name is empty or taken). The importer's rules for header cells are in import-ascii.md section 3. Book short names (measured in Origin 2016 on 2026-11-15 with `win -r`, `re-workspace/scratch/bookname`): only ASCII
+- Column short name (measured in Origin 2026-11-13, Column Properties box and `wks.col1.name$` alike): at most 18 characters, a longer name is **cut to 18 without a message** (`abcdefghijklmnopqrstuvwxyz` becomes `abcdefghijklmnopqr`); letters, digits and dots stay and every other character (space, underscore, hyphen, slash, brackets, `%`, `#`, `$`, `@`, `*`, `,`, `:`) is dropped (`a b_c-d.e` becomes `abcd.e`); a first digit is allowed; a name that another column of the sheet has (any case) is refused and the column keeps its name. Argos: `column::clean_short_name`, used by the Column Properties dialog (it shows the cleaned name, and still says so when the name is empty or taken). The importer's rules for header cells are in import-ascii.md section 3. Book short names (measured in Origin 2016 on 2026-11-15 with `win -r`, `re-workspace/scratch/bookname`): only ASCII
 letters and digits stay (space, `_`, `-`, `.`, `/`, `#`, brackets are dropped, so `a.b` becomes `ab`, unlike a column
 name), a name that is then empty or starts with a digit gets an `A` in front (`1abc` becomes `A1abc`, `___` becomes
 `A`), and the result is cut to 13 characters without a message (`12345678901234` becomes `A123456789012`). A name
-another window has brings up a message (not measured further). Sheaf: `project::clean_window_name` and
+another window has brings up a message (not measured further). Argos: `project::clean_window_name` and
 `Project::rename_window` (refuses a name in use, any case, and changes `[Old]` in column formulas to the new name),
 used by the Short Name field of the window's Properties (rename) window. Graph windows have their own rule (measured
 with `win -r` in Origin 2016 on 2026-12-02, `re-workspace/scratch/graph-names`, local only): letters, digits, `_` and
 `-` stay and every other character is dropped (`a.b`, `a#b`, `a(b)`, `a+b` give `ab`, `my graph` gives `mygraph`), a
-leading digit stays (`1abc`), and the result is cut to 24 characters without a message. Sheaf:
+leading digit stays (`1abc`), and the result is cut to 24 characters without a message. Argos:
 `project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names. A graph name with nothing
-left (`###`) becomes `A` in Origin's `win -r` (measured T725), and in Sheaf's rename; Batch Plotting falls back to
-`Graph` (Sheaf's rule). Renaming a window to a name another window has opens a dialog in Origin (the script stops there).
-- `.opj` writer: display formats are not stored (it counts them in `formats_dropped`); the new formats are kept only in the `.opj.sheaf` companion / project file.
+left (`###`) becomes `A` in Origin's `win -r` (measured T725), and in Argos's rename; Batch Plotting falls back to
+`Graph` (Argos's rule). Renaming a window to a name another window has opens a dialog in Origin (the script stops there).
+- `.opj` writer: display formats are not stored (it counts them in `formats_dropped`); the new formats are kept only in the `.opj.argos` companion / project file.
 - The calendar is the proleptic Gregorian one; no time zone, no leap seconds. Display rounds to the millisecond and then truncates to the unit shown, like Origin.
 - Typing a date or time into a date column sets the number; the formula engine sees plain numbers, so `col(A) - col(A)[1]` gives days (times 1440 for minutes). Origin's `date()` and `time()` functions are not in the expression language yet.
 - A date column as X gives date tick labels (see `docs/spec/graphing.md` for ticks): steps are round times (1 to 30 s, 1 to 30 min, 1 to 12 h, 1 to 7 days, then 1-2-5 days); a step of a day or more shows the date, a shorter one the time of day, with the date added when the axis crosses midnight. Calendar months and years are not tick steps yet.
@@ -263,7 +263,7 @@ Rules:
 - Missing in, missing out. Text in a numeric operation counts as missing (Text & Numeric format). [W]
 - Whole-column functions (`mean`, `total`, `max`, `stddev`, `min`, `count`, `median`) return a scalar that is then broadcast to every row.
 - Before-script uses LabTalk (variables, `range` definitions, X-function calls); the Rust app can offer a simple variable-assignment list instead (P1).
-- Recalculation behaviour, measured in Origin and as built in Sheaf, is in section 10a.
+- Recalculation behaviour, measured in Origin and as built in Argos, is in section 10a.
 - Saved formulas can be stored/loaded by name; there is a shipped list of examples (`formula.txt`: power operator, conditional operator `?:`, string concatenation `+`, `%()` substitution, user function definitions, moving subranges, 3-sigma band masks). [F]
 
 Example formulas relevant to the owner: `col(B)/0.0707` (current density with area), `col(B)-mean(col(B)[1:10])`, `col(A)*1000` (V to mV), `i` (row index), `(i-1)*0.01` (time from sampling).
@@ -274,19 +274,19 @@ What Origin does, from its documentation and from black-box runs (a hidden Origi
 
 - **[M] Formula text.** The formula of a column reads back as `wks.col2.formula$`. The mode could not be read back through any property name we tried, so the mode itself is taken from the documentation (section 10).
 - **[M] Auto follows its source.** After the whole source column was assigned (`col(A) = {5,6,7,8}`) the Auto column had the new values, but only after a short pause: Origin recalculates on its idle loop, not inside the assignment. The test runs showed the old value right after the assignment and the new one about a second later.
-- **[?] Sources that shrink (Sheaf's choice; a script cannot settle it).** An Auto or Manual formula without a row range covers the whole column, so when its sources get shorter (a shorter re-import) the result is cut to the same length, and when every source is empty the result is emptied. A formula with an explicit row range leaves the rows outside it alone. Tried in Origin 2016 (T702, 2026-12-13, `re-workspace/scratch/t701`, with pauses and `doc -uw` after each step): none of the script ways to shorten a source triggers Auto. `col(A)={7,8}` and `col(A)=data(1,3)` write only their rows and leave the rest of A, and the Auto column keeps its old values; `col(A)=col(A)*1` does not recalculate either. `impasc` of a shorter file into the same sheet replaced A and B with 2 rows and left the Auto column C at its 5 old values, without recalculating it. `mark -d col(A) -b 3 -e 5` deletes those rows from every column of the sheet, the formula column included, and deleting all rows that way leaves only the formula column, with its old values. So the rule after a real recalculation stays unmeasured; the window's own re-import and Recalculate are the cases to try by hand.
+- **[?] Sources that shrink (Argos's choice; a script cannot settle it).** An Auto or Manual formula without a row range covers the whole column, so when its sources get shorter (a shorter re-import) the result is cut to the same length, and when every source is empty the result is emptied. A formula with an explicit row range leaves the rows outside it alone. Tried in Origin 2016 (T702, 2026-12-13, `re-workspace/scratch/t701`, with pauses and `doc -uw` after each step): none of the script ways to shorten a source triggers Auto. `col(A)={7,8}` and `col(A)=data(1,3)` write only their rows and leave the rest of A, and the Auto column keeps its old values; `col(A)=col(A)*1` does not recalculate either. `impasc` of a shorter file into the same sheet replaced A and B with 2 rows and left the Auto column C at its 5 old values, without recalculating it. `mark -d col(A) -b 3 -e 5` deletes those rows from every column of the sheet, the formula column included, and deleting all rows that way leaves only the formula column, with its old values. So the rule after a real recalculation stays unmeasured; the window's own re-import and Recalculate are the cases to try by hand.
 - **[M] Chain A to B to C.** With B = col(A)*10 (Auto) and C = col(B)+1 (Auto), changing A updated B and then C (B was 60 and C was 61 after A[2] became 6). Dependency order, not column order, decides.
 - **[M] Manual does not follow.** A Manual column kept its old values after the source changed, and a None column also kept them. Writing the formula again with `csetvalue` is what updates it from a script; we found no script command that only recalculates, and no script access to the pending (yellow) state. The pending mark and the Recalculate command come from the documentation (green: up to date, yellow: update pending, red: broken).
-- **[M] Hand edits.** In a column set to Auto or Manual, assigning a value to a cell from a script was ignored (the cell kept the formula result); in a None column the assignment was kept. This matches the lock icon: a column with a recalculating formula is protected. In Sheaf the grid does not open an editor on such a column and the action says why.
-- **[M] Cell assignment from a script did not trigger Auto** in our runs (`col(A)[2] = 20`), while a whole-column assignment did. Edits in the worksheet window are the documented case for Auto; we could not drive those from a script, so Sheaf recalculates after every kind of change.
-- **[M] Renaming a source column** left the formula text of the dependent column unchanged (`col(A)*10` stayed). Whether it then keeps working could not be settled from the script, so Sheaf's rule below is our choice.
+- **[M] Hand edits.** In a column set to Auto or Manual, assigning a value to a cell from a script was ignored (the cell kept the formula result); in a None column the assignment was kept. This matches the lock icon: a column with a recalculating formula is protected. In Argos the grid does not open an editor on such a column and the action says why.
+- **[M] Cell assignment from a script did not trigger Auto** in our runs (`col(A)[2] = 20`), while a whole-column assignment did. Edits in the worksheet window are the documented case for Auto; we could not drive those from a script, so Argos recalculates after every kind of change.
+- **[M] Renaming a source column** left the formula text of the dependent column unchanged (`col(A)*10` stayed). Whether it then keeps working could not be settled from the script, so Argos's rule below is our choice.
 - **[W] A formula that reads its own column** reverts to None (section 10).
-- **[?] Cycles (B reads C, C reads B) and deleting a source column** could not be reproduced by script in the time spent. Sheaf's rules below are our choice.
+- **[?] Cycles (B reads C, C reads B) and deleting a source column** could not be reproduced by script in the time spent. Argos's rules below are our choice.
 
-Sheaf's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_column_values_with`, `refresh_formulas`, `recalculate`, `recalculate_pending`, `recalculate_since`):
+Argos's rules (the `RecalcMode` and `FormulaState` of a column; `Project::set_column_values_with`, `refresh_formulas`, `recalculate`, `recalculate_pending`, `recalculate_since`):
 
 1. A formula column stores its formula, its mode (None, Auto, Manual) and its row range (a column set on "all rows" has none and follows the length of its inputs). Projects without these keys load as mode None. The CH Instruments importer's `col*1000` formulas stay None: they are one-time values.
-2. Auto and Manual formulas read local columns or explicit cross-sheet/book references such as `[Book1]Sheet2!col(A)` and `2!wcol(1)` (expression-language.md, Cross-sheet and cross-book columns). Reads are matched by short name, quoted long name or column position within the selected sheet. Workbook short names (preferred), unique display titles and sheet names ignore ASCII case; sheet positions are 1-based. Ambiguous book titles are refused. This qualified formula syntax is Sheaf's extension of Origin's documented range notation; installed Origin 2016 requires range variables.
+2. Auto and Manual formulas read local columns or explicit cross-sheet/book references such as `[Book1]Sheet2!col(A)` and `2!wcol(1)` (expression-language.md, Cross-sheet and cross-book columns). Reads are matched by short name, quoted long name or column position within the selected sheet. Workbook short names (preferred), unique display titles and sheet names ignore ASCII case; sheet positions are 1-based. Ambiguous book titles are refused. This qualified formula syntax is Argos's extension of Origin's documented range notation; installed Origin 2016 requires range variables.
 3. Every change made through a `Document` edit (cell edit, import, analysis result, delete or rename of a column, set column values) is followed, inside the same undo step, by a project-wide pass over Auto and Manual columns. Data, names, label metadata, display formats and parameter edits invalidate readers. Structural edits re-resolve references and invalidate changed bindings; unrelated new books do not mark Manual formulas pending. Undo and redo restore whole snapshots, so remote sources and their dependents come back together.
 4. The pass runs formula columns in dependency order across books and sheets. An Auto column runs when one of its inputs changed or was itself just recalculated; a Manual column is marked Pending instead and keeps its values. The Recalculate command runs one column now, then local and remote columns that read it.
 5. Only the rows of the stored range are written (default: as many rows as the longest input). Rows outside it keep their values.
@@ -341,7 +341,7 @@ Run through `tools/origin-ref/run-labtalk-lines.ps1` on a book whose first colum
 
 - A missing value (and the empty text) counts as the **smallest** value: first when ascending, last when descending.
 - Text compares without regard to case ("b" and "B" are equal keys).
-- The order of equal keys is **not stable** in Origin (ascending: keys 1 at rows 3, 5, 7 came out as rows 7, 3, 5; keys 2 kept their order); it cannot be copied, so Sheaf keeps equal keys in their order.
+- The order of equal keys is **not stable** in Origin (ascending: keys 1 at rows 3, 5, 7 came out as rows 7, 3, 5; keys 2 kept their order); it cannot be copied, so Argos keeps equal keys in their order.
 - `Project::sort_sheet`, `sort_range`, `sort_columns` and the nested sort (`Project::sort_nested`) follow this.
 
 Selected-range behavior follows the published [Sorting Worksheet Data](https://docs.originlab.com/origin-help/wks-sort-data/) reference. Sort Range and Sort Columns > Ascending/Descending reorder the selected data together by its leftmost column. **Each Column Ascending/Descending** sorts each column independently. A rectangular cell selection or row-header selection limits the sorted rows; rows outside it and unselected columns keep their values. Selecting whole columns retains the full-column behavior. Label cells do not enable sorting of the data beneath them.
@@ -350,7 +350,7 @@ Sort Columns > Custom and the column-header context menu now open the existing n
 
 ### 13.1a Mask, measured with Origin (task T10)
 
-`wcellmask irng:=<range>` masks the cells of a range. `stats` on a column with one of five cells masked reports n = 4 (the masked value is left out). In a graph (line + symbol, five points, the third masked, exported to PNG) the masked point stays plotted: its symbol is drawn **red**, and so are the two line segments that meet at it. Sheaf: `Column::mask` (a set of rows), Column > Mask > Apply / Remove / Swap on the selected cells; analysis, statistics and fits read `Column::numeric_unmasked`; the mask moves with its rows in sorts, inserts and deletes; the plot draws masked points red (`draw_masked`). Masking from the graph: Data > Mask Data Points (graphing.md 20, T48). The `.opj` reader and writer keep masks since 2026-11-15 (opj-format 3.2); the mask colour, Disable Masking and Hide Masked Points are not in the file (Origin keeps them as settings).
+`wcellmask irng:=<range>` masks the cells of a range. `stats` on a column with one of five cells masked reports n = 4 (the masked value is left out). In a graph (line + symbol, five points, the third masked, exported to PNG) the masked point stays plotted: its symbol is drawn **red**, and so are the two line segments that meet at it. Argos: `Column::mask` (a set of rows), Column > Mask > Apply / Remove / Swap on the selected cells; analysis, statistics and fits read `Column::numeric_unmasked`; the mask moves with its rows in sorts, inserts and deletes; the plot draws masked points red (`draw_masked`). Masking from the graph: Data > Mask Data Points (graphing.md 20, T48). The `.opj` reader and writer keep masks since 2026-11-15 (opj-format 3.2); the mask colour, Disable Masking and Hide Masked Points are not in the file (Origin keeps them as settings).
 
 **Change Color, Disable Masking, Mask Cells by Condition (measured 2026-11-15, Origin 2016, `re-workspace/scratch/t10m`):**
 - Column > Mask holds Apply, Remove, Swap, Change Color and Disable Masking; Mask Cells by Condition... is its own item
@@ -367,22 +367,22 @@ Sort Columns > Custom and the column-header context menu now open the existing n
   (one set separates n - 1 from n; `>=` fits as well); `cond` 1 to 5 are the five comparisons in the dialog's order;
   with Use Absolute Values `|y|` is compared with `|value|` (`|y| > -1` leaves 0 and 1 unmasked); without Keep Existing
   Mask the column's old mask is replaced, with it the new cells are added.
-Sheaf: `Project::mask_color` (saved with the project, Origin keeps it as a setting) and `cycle_mask_color`; Disable
+Argos: `Project::mask_color` (saved with the project, Origin keeps it as a setting) and `cycle_mask_color`; Disable
 Masking is one project switch (`Project::set_masking_disabled`) copied into every column after each edit, so columns
 made later follow it (`Column::active_mask` is what analysis, plots, the categorical tools and conditional formatting
 read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`.
 - Masked cells in the worksheet (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t10-mask-cells`, local only):
   the text of a masked cell, numbers and text alike, is drawn in the mask colour (pure red, 255 0 0, at first; pure
   green after one Change Color) on the cell's usual white background, with no fill. With Disable Masking the masked
-  cells look like ordinary ones (black text) until masking is enabled again. Sheaf draws them the same way
+  cells look like ordinary ones (black text) until masking is enabled again. Argos draws them the same way
   (`grid::set_mask_color`, from `Project::mask_color_rgb` every frame).
 - Hide masked points (Origin's Mask toolbar switch `@MP`, measured 2026-11-15 with the same graph): the masked point
   and the two segments that meet at it disappear, leaving a gap as for a missing value; the axis range stayed as it
-  was (the axes were not rescaled in that run). Sheaf: `Project::hide_masked`, Column > Mask > Hide Masked Points
-  (Show Masked Points while on; Sheaf has no Mask toolbar, so the switch sits in this submenu); graphs treat hidden
+  was (the axes were not rescaled in that run). Argos: `Project::hide_masked`, Column > Mask > Hide Masked Points
+  (Show Masked Points while on; Argos has no Mask toolbar, so the switch sits in this submenu); graphs treat hidden
   masked rows as missing values, analysis is unchanged. The worksheet shows a masked cell's text in the mask colour (see above).
 
-### 13.2 Worksheet operations in Sheaf (T10)
+### 13.2 Worksheet operations in Argos (T10)
 
 - Edit > Insert and Delete (also the cell and row-number menus): with whole columns selected, Insert adds one new Y column before each selected column's block (as many as are selected) and Delete removes the columns; with rows or a block of cells selected, Insert adds blank cells above the selection and Delete removes the selected cells, moving the cells below, in the columns the selection covers (all columns for whole rows). Columns that recalculate from a formula are left alone. This follows how Origin documents the commands; the GUI result was not measured.
 - Column > Move Columns (To First, Left, Right, To Last) keeps the selected columns in their order; Hide Selected / Unhide All set `Column::hidden`; the grid skips hidden columns and the cursor keys jump over them. Column Width (Column Properties, characters, default 8) is `Column::width`.
@@ -394,19 +394,19 @@ read); `sheetops::MaskCondition` and `Worksheet::mask_by_condition`.
   (the gap and the rows past A's end are left out), while `col(A)<2 || col(B)>15` keeps all 8 and `col(A)==1/0` finds
   the gap and the two rows past A's end. A column formula compares a gap as -1.23456789e-300 instead (T685,
   expression-language 5); the row condition host asks for the query rule (`Host::query_comparisons`).
-- Worksheet > Transpose, Stack Columns, Unstack Columns, Split Columns, Reduce Rows (`reshape.rs`, one window each) write a **new sheet** of the workbook, so the source stays and one undo removes the result. Measured with `wtranspose iw:=<range>`: three columns of two rows become two columns of three rows (new column j is old row j), the columns are named A, B, ... and the label rows (long name, unit) of the first columns stay in place; Origin's default output replaces the sheet, and `ow:=<new>` makes a new sheet named after the function. Sheaf always makes a new sheet. Stack (a `Source` text column and a `Value` column), Unstack (key column and value column, one column per key), Split (pieces of n rows) and Reduce (every n rows by average, sum, minimum, maximum, median or first) are Sheaf's reading of the Origin commands; their option names could not be found by scripting, so their exact output layout was not compared.
+- Worksheet > Transpose, Stack Columns, Unstack Columns, Split Columns, Reduce Rows (`reshape.rs`, one window each) write a **new sheet** of the workbook, so the source stays and one undo removes the result. Measured with `wtranspose iw:=<range>`: three columns of two rows become two columns of three rows (new column j is old row j), the columns are named A, B, ... and the label rows (long name, unit) of the first columns stay in place; Origin's default output replaces the sheet, and `ow:=<new>` makes a new sheet named after the function. Argos always makes a new sheet. Stack (a `Source` text column and a `Value` column), Unstack (key column and value column, one column per key), Split (pieces of n rows) and Reduce (every n rows by average, sum, minimum, maximum, median or first) are Argos's reading of the Origin commands; their option names could not be found by scripting, so their exact output layout was not compared.
 - Column > Set as Categorical (`Column::categorical`, a toggle) and the designations Group (G) and Subject (S) in Set As and Column Properties. Origin accepts the column type codes 7, 8 and 9 in `wks.colN.type` (set through scripting; which code is which was not read back as a name), so the codes of Group and Subject in a file are not known: the `.opj` writer stores them as unused and names them in the save warnings. Categorical columns are offered first as the key of Unstack Columns; no analysis tool reads Group or Subject yet.
-- The `.opj` writer does not store hidden columns or column widths: `Writer::finish` names them in the save warnings, so the `.sheaf` companion keeps them.
+- The `.opj` writer does not store hidden columns or column widths: `Writer::finish` names them in the save warnings, so the `.argos` companion keeps them.
 
 ### 13.2a Plots follow worksheet filters (T10, 2026-11-14)
 
 The published [Data Filter reference](https://docs.originlab.com/origin-help/wks-datafilter/)
 says filter-hidden rows are excluded from plotting by default and that edited data requires
-Reapply Filter. Sheaf now follows the stored filter for plotting as it already did for the
+Reapply Filter. Argos now follows the stored filter for plotting as it already did for the
 worksheet and analysis. This change uses the public reference, not a new installed-Origin probe.
 
 `Project::plot_row_filters` collects active filters on a plot's X, Y and auxiliary source columns
-from worksheets whose Ignore Hidden Rows setting is on. When sources span worksheets, Sheaf
+from worksheets whose Ignore Hidden Rows setting is on. When sources span worksheets, Argos
 requires a row to pass every collected filter.
 That intersection is Origin's too (measured T724, Origin 2016: X from Sheet1 filtered by `col(A) > 2` (rows 3-6), Y from
 Sheet2 filtered by `col(B) < 25` (rows 1-4); `plotxy` across the two sheets and `layer -a` gave X 12.75..14.25 and
@@ -424,8 +424,8 @@ Disabling or removing a filter restores its source rows to the graph. Clearing I
 in Worksheet Properties also restores those rows to the plot's input. These edits undo and redo
 with the worksheet.
 The same plot data feeds the graph window and image/vector figure exports. The `.opj` writer
-still warns that it cannot store worksheet filters; the `.sheaf` companion retains them. Numeric data, formula evaluation, filter
-persistence and the existing explicit Reapply behavior are unchanged. Sheaf still has one filter
+still warns that it cannot store worksheet filters; the `.argos` companion retains them. Numeric data, formula evaluation, filter
+persistence and the existing explicit Reapply behavior are unchanged. Argos still has one filter
 per worksheet, lacks the Ignore Hidden Rows override, and retains original category tick/radar
 spoke positions rather than compressing their labels. Date/text filters and independently hidden
 rows remain separate work. Only the Data Reader was updated here; the graph gadgets followed in
@@ -461,7 +461,7 @@ row/column order. Go to and leaving the last label row also land on visible cell
 that hides the active cell moves it to a visible cell within the selection or to the next
 visible entry row; an editor that becomes hidden is cancelled. New/imported-table UI
 regressions verify movement, edit commits, block traversal and unchanged hidden values.
-This is Sheaf keyboard consistency, not a new Origin shortcut/default measurement.
+This is Argos keyboard consistency, not a new Origin shortcut/default measurement.
 
 This selection behavior follows the owner's report, not a new measurement of Origin.
 
@@ -476,12 +476,12 @@ remain plain table rows when pasted into data cells. Direct label-cell copy/past
 Paste accepts tab-separated or comma-separated external text, choosing tabs outside quoted fields
 first. Quoted single fields and multiline fields are supported; quotes within ordinary text or
 without a complete quoted field stay literal. Core round-trip tests and UI tests on both new and imported tables cover
-field boundaries, Unicode, Copy/Cut, Paste, and Undo/Redo. These are Sheaf data-preservation rules;
+field boundaries, Unicode, Copy/Cut, Paste, and Undo/Redo. These are Argos data-preservation rules;
 The Origin 2016 measurements and remaining transport differences are recorded below.
 
 ### 13.4a Origin 2016 clipboard defaults (T07 follow-up, 2026-11-14)
 
-Measured through COM under `Global\SheafOriginReference`, using synthetic columns and the real
+Measured through COM under `Global\ArgosOriginReference`, using synthetic columns and the real
 Copy menu commands (57634, full precision 38798, including labels 38799, labels only 38801,
 formula only 38800). Raw scripts, `.tsv` clipboard text and JSON are local-only in
 `re-workspace/scratch/t07-origin-copy-defaults/`; `probe3.log` includes a formula created by
@@ -504,10 +504,10 @@ recorded. Clipboard data was retained in memory for restoration, and no project 
   instance; changing `@PLO` to 1 did not change the tested 2016 output. No rule for other
   versions or configurations is inferred.
 
-**Sheaf fixes:** Copy/Cut now represent stored missing Numeric and Text & Numeric cells with
+**Argos fixes:** Copy/Cut now represent stored missing Numeric and Text & Numeric cells with
 `--` (empty text remains empty), and Copy including label rows retains the empty F(x) row.
 Core Origin regressions and UI tests on both new/imported worksheets cover these changes and
-numeric paste/Undo. Parameter rows retain Sheaf's displayed alphabetical order (the existing
+numeric paste/Undo. Parameter rows retain Argos's displayed alphabetical order (the existing
 model decision); missing cells beyond the stored column length retain their existing empty-field
 behavior because that case was not measured independently.
 
@@ -528,8 +528,8 @@ newline. Copy including label rows uses displayed data and the rows measured abo
 and Ctrl+Shift+C keep their precision/label behavior when the native window bridge sends a Copy
 event instead of a key event. Origin's `@CWACC` preference is not imported.
 
-The same clipboard transaction publishes `OriginRust.Sheaf.Worksheet.v1`, a private lossless
-table. A receiving Sheaf instance reads both forms under one clipboard lock, verifies that the
+The same clipboard transaction publishes `OriginRust.Argos.Worksheet.v1`, a private lossless
+table. A receiving Argos instance reads both forms under one clipboard lock, verifies that the
 private external text exactly matches the actual Unicode clipboard contents, and uses the full
 data for worksheet paste. The incoming paste event may contain the raw text or the window
 bridge's one-pass CRLF-to-LF normalization. Literal CR-CR-LF sequences and final-newline differences
@@ -537,7 +537,7 @@ are preserved/checked. A changed clipboard, absent/private-invalid data or an ex
 copy uses the incoming text. The format is independent of project/column identifiers and remains
 readable after the writing process exits. Label-cell and text-editor copies remain plain text.
 
-The private bytes are `SHEAFWK1`, two little-endian u64 UTF-8 byte lengths (external then full
+The private bytes are `ARGOSWK1`, two little-endian u64 UTF-8 byte lengths (external then full
 table), and those UTF-8 strings. Length arithmetic, version and UTF-8 are checked; padding after
 the declared data is ignored. The total private payload is capped at 128 MiB. If native writing
 or payload allocation fails, or on non-Windows systems, Copy keeps the existing lossless text
@@ -551,7 +551,7 @@ project action; paste and cut retain their existing Undo/Redo boundaries.
 Validation: Origin fixtures cover displayed and 15-digit text; core tests cover empty text rows;
 pure payload tests cover versions, lengths, Unicode and event normalization; UI tests cover both
 new/imported tables, exact numeric bits, modifiers, labels, empty cells, Cut/Paste and Undo.
-The manual example `cargo run -p sheaf-app --example worksheet_clipboard_probe` verifies the real
+The manual example `cargo run -p argos-app --example worksheet_clipboard_probe` verifies the real
 Windows formats. A second `read` process recovered exact data after the writer exited, and an
 `external` process verified that replacing the clipboard with the same Unicode-only text removes
 the private data. The local scratch wrapper preserved/restored the prior clipboard data object.
@@ -571,7 +571,7 @@ selected and reading the clipboard (`tools/origin-ref/origin-dialog.ps1 -NoDialo
 (Long Name Bee, Units mA, Comments note, no formula; 10 20 30) and C (Long Name Double, F(x) `col(B)*2`;
 20 40 60); rows end in CRLF, no line break after the last:
 
-| Item | Text | Sheaf |
+| Item | Text | Argos |
 |---|---|---|
 | Copy (formula) | a tab, then `col(B)*2` (the F(x)= row) | `CopyPart::Formula` |
 | Copy (label rows) | Long Name, Units, Comments, then F(x)= | `CopyPart::LabelRows` (then the user parameter rows) |
@@ -580,12 +580,12 @@ selected and reading the clipboard (`tools/origin-ref/origin-dialog.ps1 -NoDialo
 | Copy (including label rows) | Long Name, Units, Comments, F(x)=, then the values | unchanged (13.4) |
 
 - With a block of cells selected, Origin greys the four (and Copy (including label rows)); with whole
-  columns they are enabled. Sheaf refuses the four unless whole columns or the whole sheet are selected
+  columns they are enabled. Argos refuses the four unless whole columns or the whole sheet are selected
   ("Select whole columns first"); Copy including label rows stays enabled for a block, as before.
 - Keys: Ctrl+J is Copy formula in a workbook and Copy Page in a graph (the key goes to the command that can
-  run, as Ctrl+G); Ctrl+Alt+J and Ctrl+Shift+A as Origin. Ctrl+Shift+J stays View > Full Screen in Sheaf,
+  run, as Ctrl+G); Ctrl+Alt+J and Ctrl+Shift+A as Origin. Ctrl+Shift+J stays View > Full Screen in Argos,
   so Copy label rows has no key (which one Origin runs in a workbook was not checked).
-- Where the user parameter rows go in Origin's text was not measured (Sheaf puts them after the other
+- Where the user parameter rows go in Origin's text was not measured (Argos puts them after the other
   label rows, as Copy including label rows does).
 
 ## 13b. Cell formats (T59)
@@ -594,7 +594,7 @@ Manual formatting of data cells and label cells: bold, italic, underline, font, 
 fill colour, horizontal alignment (`crates/core/src/cellformat.rs`, `Worksheet.cell_formats`).
 Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on Windows
 (2026-11-15, GUI 3 Cell formatting). The model rules, dialog scope, conditional precedence and
-`.opj` storage below remain Sheaf's choices unless explicitly stated otherwise.
+`.opj` storage below remain Argos's choices unless explicitly stated otherwise.
 
 - **Storage.** An ordered list of ranges. A range is column ids plus either a data-row span
   (first row, optional last row; no last row runs to the end of the data and beyond) or label rows
@@ -619,13 +619,13 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   the span are formatted too).
 - **Toolbar/keys.** Underline and fill use the existing range fields. Origin 2016 measurements
   (GUI 3, 2026-11-16) confirm per-cell U and Ctrl+B/I/U, Fill Color/None, and data-only whole-column
-  underline distinct from label underline. Sheaf uses one Undo per key or palette change, leaves
+  underline distinct from label underline. Argos uses one Undo per key or palette change, leaves
   source columns/formulas alone and rejects stale requests and effective no-ops.
 - **Custom toolbar colours.** Worksheet text/fill Custom... accepts opaque RGB bytes, with a
   preview and explicit OK/Enter or Cancel/Escape. GUI 3 records the native chooser and target
   measurements. This one-off dialog starts at the current manual colour (white for no fill),
-  a Sheaf policy; drafts do not mutate the project. Existing range/request fields preserve
-  independent labels/data, compact whole columns, other styles and `.sheaf`/companion saves.
+  an Argos policy; drafts do not mutate the project. Existing range/request fields preserve
+  independent labels/data, compact whole columns, other styles and `.argos`/companion saves.
   Stale selection/generation/revision and effective no-ops create no history entry.
 - **Reusable custom wells.** The toolbar's numeric text/fill chooser and Format Cells
   share the graph/editor profile pool (graphing7.12; GUI3). Add saves only a present
@@ -634,11 +634,11 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   changes while retaining preferences. Removing a well changes no draft or applied
   format. Existing range/label/whole-column/history/stale and save/export paths
   remain unchanged. This is a documented reusable-chooser contract with explicit
-  Sheaf menu/profile policies, not a new Native2016 measurement. No model fields
+  Argos menu/profile policies, not a new Native2016 measurement. No model fields
   or project palette are added; unused wells stay profile-only.
 - **Classic presets.** The worksheet Font Color and Fill Color menus include all 24 native
   Classic RGB colours (GUI 3, measurements 2026-11-16). The additional 16 names are grouped in a
-  submenu, a Sheaf UI choice. They reuse the same captured range changes and persistence as
+  submenu, an Argos UI choice. They reuse the same captured range changes and persistence as
   basic/custom colours, including stale-target rejection and independent data/label styles.
 - **Dialog scope.** Set Data Style > More... reuses the selected-range Format Cells window.
   Origin 2016 has no Default data-style command; Rich Text/Wrap Text/Float remain separate,
@@ -654,8 +654,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   duplicate and project/companion save carry it with the worksheet. The existing batch ReplaceSheet
   path starts with default formatting, matching its existing range-format reset policy. The grid
   cache includes defaults even when no manual ranges exist. Print/image and Excel reuse effective
-  style resolution. `.opj` warns and requires its full `.sheaf` companion for these fonts.
-  Excel writes current values and blank cells inside the used rectangle; it cannot retain Sheaf's
+  style resolution. `.opj` warns and requires its full `.argos` companion for these fonts.
+  Excel writes current values and blank cells inside the used rectangle; it cannot retain Argos's
   future-cell inheritance, and import still does not read cell styles.
 - **Label size defaults.** Optional `font_defaults.long_name_size_pt`, `units_size_pt` and
   `comments_size_pt` store independent sparse point sizes below manual label ranges. Old sheets
@@ -663,7 +663,7 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   per-column records, leaves data and other label categories independent,
   and uses the existing 4..96 pt bounds. The F4 dialog keeps category drafts and commits all
   changed categories in one Undo; Cancel/Escape discard unapplied drafts. These draft rules
-  and retained manual-label precedence are Sheaf policy, not measured Native parity. Native
+  and retained manual-label precedence are Argos policy, not measured Native parity. Native
   category sizes/new columns and specific-over-bulk priority were measured (GUI3); family and
   manual-label precedence remain open. Print/image/grid use existing effective label resolution
   and derived geometry; empty printed labels remain under T27's existing omission policy.
@@ -683,7 +683,7 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   search and retained category drafts. The official Format-tab manual supports the control
   contract (GUI3); Native family mutation/future inheritance/manual/Automatic parity remains
   unverified after excluded ineffective attempts and a later COM registration refusal. These
-  inheritance/reset rules are Sheaf policies.
+  inheritance/reset rules are Argos policies.
 - **Column Labels font defaults (T59, 2026-11-21).** The sparse
   `font_defaults.column_labels` entry supplies family and point size independently
   for Long Name, Units, Comments, formula and parameter label cells, including
@@ -813,7 +813,7 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   and derived row geometry keep enlarged cells visible in grid/print/image output. Geometry
   uses format intervals, not one record per data row. Derived heights can shrink with the font;
   Origin retains enlarged row heights, which the current model cannot persist.
-- **Files.** `.sheaf` and the `.opj` companion keep everything. The `.opj` writer holds none and
+- **Files.** `.argos` and the `.opj` companion keep everything. The `.opj` writer holds none and
   warns ("N sheet(s) have cell formatting ..."). Excel export combines resolved manual styles
   with each column's numeric/date/time code. Fonts use the worksheet default Arial 9 pt,
   explicit sizes use the same 4..96 pt clamp, and bold/italic/underline, RGB text/fill and
@@ -825,7 +825,7 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   and omitted label-row formatting generate warnings. Future-cell styling is not exported.
   Conditional colours use the existing effective precedence as a static snapshot, with a warning
   that rules are not written. Transparent resets remain resets; partial alpha is written as
-  opaque RGB with a warning. These are Sheaf export choices, not new Origin measurements.
+  opaque RGB with a warning. These are Argos export choices, not new Origin measurements.
   The Excel importer still reads data/column number formats rather than cell styles.
 
 ## 13c. Fill Column With patterns (T74, measured 2026-11-15, Origin 2016)
@@ -833,7 +833,7 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 Column > Fill Column With (and the column header's Fill Column with) > A set of Numbers..., A set of
 Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Functions `patternN`,
 `patternD`, `patternT`. Measured by running them from LabTalk (`tools/origin-ref/run-labtalk-lines.ps1`,
-`re-workspace/scratch/t74/f1` and `f2`, local only) and copied in `sheaf_core::fill_pattern`
+`re-workspace/scratch/t74/f1` and `f2`, local only) and copied in `argos_core::fill_pattern`
 (tests `crates/core/src/fill_pattern/tests.rs` hold the measured cases):
 
 - **Run**: from `from` toward `to` by `inc`, `to` included when a step lands on it (1 to 10 by 3 is 1, 4,
@@ -848,12 +848,12 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   2024-12-31); seconds, minutes and hours as fractions of a day. The column becomes a Date column (Origin
   format 4) or, for times, a Time column (format 3); a text fill leaves Text & Numeric (format 7).
 - **Rows**: the fill writes from the first row; rows below it keep their values (1 to 3 into a column of 1
-  to 8 leaves 4 to 8). Sheaf also drops the column's formula, since the values no longer follow it.
+  to 8 leaves 4 to 8). Argos also drops the column's formula, since the values no longer follow it.
 - **Text items** are separated by whitespace. Paired double quotes group a value containing spaces,
-  as in `Boston "New York" Chicago`. A number item is stored as a number. Sheaf rejects an unmatched
+  as in `Boston "New York" Chicago`. A number item is stored as a number. Argos rejects an unmatched
   quote and keeps the dialog open for correction. Origin documents paired quotes. Its handling of literal
   quotes and malformed input remains unmeasured. [OriginLab's patternT reference](https://docs.originlab.com/x-function/ref/patternt/)
-- **Window** (Sheaf's layout, Origin's window not opened): From, To, Increment (with the unit list for dates;
+- **Window** (Argos's layout, Origin's window not opened): From, To, Increment (with the unit list for dates;
   Date or Time), Mode Repeat or Random, the repeat counts or the set size. Defaults as the X-Functions: 1 to
   10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to
   12:00 by an hour. OK fills every selected column, one undo step ("Fill column"); a refused fill (no
@@ -866,11 +866,11 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
     numbers with mean 0 and SD 1 (as `grnd()`). Each column gets its own random numbers.
   - On whole columns they write every row of the sheet (its longest column: Row Numbers on an empty B next to a
     5-row A wrote 1 to 5), and 32 rows into a sheet without rows (Origin's new sheet has 32; it wrote 41 when the
-    maximized window had grown the sheet to 41 rows, which Sheaf's sheets do not do). Text cells and the
+    maximized window had grown the sheet to 41 rows, which Argos's sheets do not do). Text cells and the
     column's formula go; the number format stays.
   - On a selected range of two or more cells they write only those cells (`Project::fill_quick_rows`): Row
     Numbers on C2:C4 of an empty C wrote 2, 3 and 4 (each cell's own row number) and left C1 empty. The column's
-    other cells keep their values. One selected cell fills the whole column (Sheaf's rule, not measured).
+    other cells keep their values. One selected cell fills the whole column (Argos's rule, not measured).
   - Not measured: several columns at once and the random items (the automated menu did not open their submenu
     reliably), and Origin's generator.
 
@@ -880,28 +880,28 @@ Column > Set Sampling Interval... and Show X Column... (and the same two items o
 menu) are Origin's X-Functions `colint` (Initial X Value, default 1; X Increment, default 1; Units; Long
 Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTalk
 (`tools/origin-ref/run-labtalk-lines.ps1`, `re-workspace/scratch/t84/s1`-`s3`, local only) and copied in
-`sheaf_core::sampling` (tests `crates/core/src/sampling/tests.rs`):
+`argos_core::sampling` (tests `crates/core/src/sampling/tests.rs`):
 
 - **The interval** gives row `i` (from 0) the X value `x0 + i * inc`, with an X long name and units
   (`wks.col.xinit`, `xinc`, `xname$`, `xunits$`; `xof()` gave 0 to 2 for x0 = 0, inc = 0.5). An initial
   value and increment of 1 clear it (Origin's own hint in the window). Several selected columns get the
   same interval.
 - **Plots** of the column use the interval even when an X column stands to its left: a scatter of B with
-  x0 = 0, inc = 0.5 drew X from 0 to 2 (axis -0.5 to 2.5), not the X column's 1 to 5. Sheaf gives such a
+  x0 = 0, inc = 0.5 drew X from 0 to 2 (axis -0.5 to 2.5), not the X column's 1 to 5. Argos gives such a
   plot no X column and draws it at the interval; the X axis title is the interval's long name and units
-  (Sheaf's choice; Origin's title not measured). A negative increment works (100, 98, 96).
+  (Argos's choice; Origin's title not measured). A negative increment works (100, 98, 96).
 - **Show X Column** inserts a new column directly left of the column, named as a new column (the next
   free letter: E, then F), with the interval's long name and units and as many rows as the column (3 for
   a 3-row column in a 5-row sheet). Without Clear Sampling Interval it is a **Disregard** column (type 2)
   and the interval stays, so plots still use the interval; with it, it is an **X** column (type 4) and the
   interval is cleared, so the column now plots against it (axis 95 to 101 for 100, 98, 96). Showing it
-  again inserts another copy. A column without an interval shows nothing: Origin's `colshowx` fails; Sheaf
+  again inserts another copy. A column without an interval shows nothing: Origin's `colshowx` fails; Argos
   keeps the window open with "column B has no sampling interval to show" and changes nothing.
-- **Windows** (Sheaf's layout; Origin's windows not opened): Set Sampling Interval has the four fields
+- **Windows** (Argos's layout; Origin's windows not opened): Set Sampling Interval has the four fields
   filled from the first selected column's interval (1, 1 and empty without one) and Origin's hint line; Show
   X Column has the one check box. OK changes every selected column, one undo step each ("Set sampling
   interval", "Show X column").
-- **Files**: the interval is saved with the column in `.sheaf` (`"sampling": {"x0", "inc", "long_name",
+- **Files**: the interval is saved with the column in `.argos` (`"sampling": {"x0", "inc", "long_name",
   "units"}`). Since T303 the `.opj` reader and writer keep the first X and the step where Origin does (the
   column record's `0x1D2`/`0x1DA`, opj-format 4.3); only the interval's X long name and units are not in
   the `.opj` written (the save warning names them, the companion keeps them).
@@ -910,11 +910,11 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
   a plot whose Y column has an interval draws it there even when the plot names an X column (as plots
   made by analysis tools or Add Plot can), with the interval's title on the X axis. Origin writes such a
   column as belonging to no X column (T303).
-- **From X Column** (T228, Sheaf's button, **not measured**; Origin's `vinc` / `vinc_check` X-Functions
+- **From X Column** (T228, Argos's button, **not measured**; Origin's `vinc` / `vinc_check` X-Functions
   are for internal use): when the first selected column has an X column, Set Sampling Interval has a
   "From X Column" button. It checks the X values (up to the last number) the way `vinc` does: the mean
   step is (last - first) / (count - 1), and the column is evenly spaced when no step differs from it by
-  more than 1e-6 of the step (`sheaf_core::sampling::check_increment`, Sheaf's tolerance). Evenly spaced,
+  more than 1e-6 of the step (`argos_core::sampling::check_increment`, Argos's tolerance). Evenly spaced,
   the button fills Initial X Value with the first value and X Increment with the mean step, and Units and
   Long Name with the X column's when it has them; otherwise the window says "X column A is not evenly
   spaced: a step differs from the mean step M by D" (or "needs at least two numbers and no gaps" for
@@ -927,7 +927,7 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
   10.4, 9.6 and 0.1, 0.104, 0.096 pass at 0.05 and fail at 0.039 (relative). It then returns the mean step
   (negative for falling values); otherwise it fails and returns 0, also for a single value. A missing cell is
   read as about 0 (steps 1, -1, 3 for 0, 1, missing, 3). `check_increment` is the same test, with the sample
-  standard deviation as `sd` and `ORIGIN_TOLERANCE` = 0.05; Sheaf refuses a missing value instead, and From X
+  standard deviation as `sd` and `ORIGIN_TOLERANCE` = 0.05; Argos refuses a missing value instead, and From X
   Column keeps the 1e-6 tolerance because the interval then replaces the X values exactly.
 
 ## 13e. Swap Columns and Paste Transpose (T86, 2026-11-16)
@@ -936,14 +936,14 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
   (`re-workspace/scratch/t86/w1`, local only; `crates/core/tests/swap_transpose.rs`): with exactly two
   columns selected they exchange places, each taking everything of its own along (B and D of A..E give A,
   D, C, B, E; D keeps its long name, units, Y-error designation and width, B its width of 12). With one or
-  three columns selected `colswap` fails and nothing changes; Sheaf says "Select exactly two columns to
-  swap". One undo step ("Swap columns"). Origin opened no window from LabTalk; Sheaf opens none.
+  three columns selected `colswap` fails and nothing changes; Argos says "Select exactly two columns to
+  swap". One undo step ("Swap columns"). Origin opened no window from LabTalk; Argos opens none.
 - **Paste Transpose** (Edit menu and the data cell's menu) pastes the clipboard's block with its rows as
   columns and its columns as rows, at the active cell, by the rules of an ordinary paste (section 13.3:
   columns added at the right when needed, an empty column takes the type of what is pasted, a number
   column with data keeps its type, columns a formula keeps up to date are left alone). Short rows of the
   text give empty cells. One undo step ("Paste transpose"); the next ordinary paste is not transposed.
-  Sheaf's rule, not measured in Origin (a menu-only command that a script cannot reach with the
+  Argos's rule, not measured in Origin (a menu-only command that a script cannot reach with the
   clipboard).
 
 ## 13f. Column data range: Set As Begin, Set As End, Reset to Full Range (T87, measured 2026-11-16)
@@ -951,21 +951,21 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
 Edit > Set As Begin, Set As End and Reset to Full Range (workbook), and the data cell's Set as Begin and
 Set as End. Measured in Origin 2016 with the LabTalk commands behind them (`set col(B) -b n`, `-e n`,
 `get col(B) -b`; `re-workspace/scratch/t87/r1` and a screenshot, local only) and copied in
-`sheaf_core::data_range`:
+`argos_core::data_range`:
 
 - A column's **data range** is its rows from a begin to an end; the values outside stay stored (a dump of
   the sheet still read them, and setting begin 1 and end 6 brought them back).
 - The **worksheet shows the cells outside blank** (B begun at row 3: rows 1 and 2 empty; C ended at row 4:
   rows 5 and 6 empty).
 - **Plots and statistics use only the rows inside**: B (10 to 60) from row 2 to 4 gave `stats` n = 3, mean
-  30, and its scatter's X axis went from 1.5 to 4.5. Sheaf's plots leave the rows out;
+  30, and its scatter's X axis went from 1.5 to 4.5. Argos's plots leave the rows out;
   Statistics on Columns and Rows now also use the saved ranges (T126/T127 below). Other analysis readers remain open.
-- **Sheaf's commands**: Set As Begin makes the top selected row the first row of every selected column's
+- **Argos's commands**: Set As Begin makes the top selected row the first row of every selected column's
   range, Set As End the bottom selected row the last; a begin after the end drops the end (and the other
   way round). Reset to Full Range clears the range of every column of the active sheet. One undo step each
   ("Set as begin", "Set as end", "Reset to full range"). Which columns Origin's menu commands change was
   not checked in its window.
-- **Files**: saved with the column in `.sheaf` (`"data_range": {"begin", "end"}`, rows from 0). The `.opj`
+- **Files**: saved with the column in `.argos` (`"data_range": {"begin", "end"}`, rows from 0). The `.opj`
   written here does not hold it: the save warning names it, and the companion keeps it. The graph's own
   Data > Reset to Full Range (display range of a plot) is a different command and stays grey.
 
@@ -985,7 +985,7 @@ range does not restrict univariate Y statistics. Outside rows are excluded and
 do not increase Missing. Existing mask/filter/missing handling within the
 intersection, units, report layout, all optional statistics and output history
 stay unchanged. Empty intersections use existing empty statistics (N=0,
-Missing=0, sum0, undefined values NaN), an explicit Sheaf edge policy. Bounds are
+Missing=0, sum0, undefined values NaN), an explicit Argos edge policy. Bounds are
 clamped with a saturating inclusive-end conversion, including persisted ranges
 beyond the available data. Source data and range metadata remain untouched.
 
@@ -998,10 +998,10 @@ analysis readers remain T87 leftovers. No shared input-loader, Core model, IO/sc
 The [official rowstats reference](https://docs.originlab.com/x-function/ref/rowstats/)
 describes seven row quantities within an input range. The [Statistics on Rows
 guide](https://docs.originlab.com/origin-help/statistics-on-rows/) excludes missing
-observations. With the existing T87 saved-range contract, Sheaf now admits a
+observations. With the existing T87 saved-range contract, Argos now admits a
 contributor at its original worksheet row only when both the resolved request span
 and that column's own Begin/End range contain the row. This per-column intersection
-is explicit Sheaf policy, not a fresh Native2016 rowstats measurement; no COM retry
+is explicit Argos policy, not a fresh Native2016 rowstats measurement; no COM retry
 or repair was made. Each input's range is resolved once, not once per output cell.
 
 No rows are compressed or shifted. Existing mask/filter handling, numerical
@@ -1018,7 +1018,7 @@ the shared input loader, T126 reader, other tools, model and IO/schema stay fixe
 The column header's Copy Columns to... is Origin's `colcopy` (Source Column(s); Destination Column(s),
 default `<new>!<new>`; Copy Data, Copy Format, Ignore Hidden Rows, Long Name, Units, Comments, Parameters,
 User-Defined Parameters, all on). Measured from LabTalk (`re-workspace/scratch/t89/c1`, `c2`, local only)
-and copied in `sheaf_core::copy_columns`:
+and copied in `argos_core::copy_columns`:
 
 - **No destination** (`<new>!<new>`): a new sheet of the source's book (Sheet2, Sheet3, ...; corrected
   2026-12-02, `t89/c8`: the 2026-11-16 note said a new book, but its own output showed the source book); the
@@ -1031,30 +1031,30 @@ and copied in `sheaf_core::copy_columns`:
   overwritten column keeps its own. `usrdef` copies the user-defined parameters by name: the source's row
   overwrites the destination's row of the same name, a name the destination lacks is added as a new row,
   and the destination's other rows keep their values; unticked, a new sheet gets no user parameter row and
-  an overwritten column keeps its own. Sheaf has no system Parameters row, so only User-Defined Parameters
+  an overwritten column keeps its own. Argos has no system Parameters row, so only User-Defined Parameters
   has a box; it copies by name as measured.
 - **Into a column** (`orng:=[Dst]Sheet1!col(B)`): two copies overwrote B and filled C (a new column after
   the last, a Y-error column as its source); B kept its short name and took the copy's long name. The
   sheet grows to the copies' rows.
 - **`<new>` column**: added after the last column with the next letter (D). **`<new>!<new>`** in a book:
   a new sheet (Sheet2).
-- Sheaf's window (layout Sheaf's; Origin's not opened): New sheet in a workbook (the default, the source's
+- Argos's window (layout Argos's; Origin's not opened): New sheet in a workbook (the default, the source's
   book) / New book / Columns of a
   sheet (workbook, sheet, and the first column overwritten or `<new>` after the last), and the check boxes
   Copy Data, Ignore Hidden Rows, Copy Format (display format and width), Long Name, Units, Comments and
   User-Defined Parameters.
-  An unticked part leaves the destination's own (measured for the parameter rows; Sheaf's choice for the
+  An unticked part leaves the destination's own (measured for the parameter rows; Argos's choice for the
   others). One undo step ("Copy columns").
 
 Ignore Hidden Rows starts checked. It copies only rows shown by each source sheet's active
 filter and compacts them in their original order. Clearing the option copies all stored rows.
-The option applies when Copy Data is on. Sheaf preserves source data and filters, keeps missing
+The option applies when Copy Data is on. Argos preserves source data and filters, keeps missing
 cells and storage types, and stops a short column after its last stored row when compacting.
 The existing row order is captured before any destination column is overwritten. These
-details use Sheaf's row model. The filter-copy contract and default come from the
+details use Argos's row model. The filter-copy contract and default come from the
 [Origin `colcopy` reference](https://docs.originlab.com/x-function/ref/colcopy/).
 
-## 13g-1. Mirror columns (T435, Origin 2026b's mirror columns; Sheaf's own design)
+## 13g-1. Mirror columns (T435, Origin 2026b's mirror columns; Argos's own design)
 
 Copy Columns to... has "Mirror (live): the copies follow their source columns" (`Project::mirror_columns_to`).
 The copies go where Copy Columns to puts them (new book, new sheet, a sheet's columns), every row (Copy Data and
@@ -1095,16 +1095,16 @@ new source columns (only Mirror Sheet's sheets do).
 ## 13h. Sheet tab names: Sheet Name to Show, Duplicate Without Data (T90, measured 2026-11-16, Origin 2016)
 
 Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-dialog.ps1 -NoDialog`,
-`@RCLICK`/`@CLICK`/`@SHOT`, `re-workspace/scratch/t90`, local only) and copied in `sheaf_core::sheet_tab`:
+`@RCLICK`/`@CLICK`/`@SHOT`, `re-workspace/scratch/t90`, local only) and copied in `argos_core::sheet_tab`:
 
-- **Insert** and **Add** (T212, Sheaf's rule, not measured here) make a sheet with columns A(X) and
+- **Insert** and **Add** (T212, Argos's rule, not measured here) make a sheet with columns A(X) and
   B(Y), as File > New > Worksheet does, so that it can be typed into at once (it used to have no
   columns, hence no cells). One undo step ("Insert sheet", "Add sheet").
-- A sheet has a short name and a **long name** (`wks.longname$`). Sheaf keeps it in `Worksheet::long_name`
-  (saved in `.sheaf`; Name and Comments... has a Long Name field).
+- A sheet has a short name and a **long name** (`wks.longname$`). Argos keeps it in `Worksheet::long_name`
+  (saved in `.argos`; Name and Comments... has a Long Name field).
 - Name and Comments also edits plain-text, multiline worksheet comments. OK saves the draft
   with the sheet's names in one undo step. Cancel discards it. The tab tooltip shows the
-  names and the nonempty comments. Sheaf preserves comments when duplicating a sheet or
+  names and the nonempty comments. Argos preserves comments when duplicating a sheet or
   replacing its imported data. The editor and tab hover are documented for Origin 2019b
   and earlier. [Origin worksheet Name and Comments](https://docs.originlab.com/quick-help/add-worksheet-comment-name/)
 - **Sheet Name to Show** has three items in Origin 2016: Long Name if available, Short Name (ticked for a
@@ -1112,27 +1112,27 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
   choice is **per sheet**: Long Name on Sheet1 showed "Potential scan" on its tab and left Sheet2's tab
   "Sheet2" although Sheet2 had a long name. Long Name if available falls back to the short name. Long Name on a
   sheet without a long name shows an **empty tab** (only the tab's outline; measured 2026-12-02, Origin 2016:
-  `re-workspace/scratch/t90-empty`, local only); Sheaf paints it a few spaces wide so it can be clicked, and
+  `re-workspace/scratch/t90-empty`, local only); Argos paints it a few spaces wide so it can be clicked, and
   screen readers hear the short name.
   One undo step ("Sheet name to show").
 - **Duplicate Without Data** adds the copy after the last sheet, named as a new sheet (the first free
   SheetN: Sheet3 next to Sheet1 and Sheet2), with the long name followed by " 1" ("Potential scan 1"; a
-  further copy takes " 2" in Sheaf), and makes it active. It keeps the columns with their short names,
-  designations, long names, units and formulas (`i*2` stayed, the cells were empty). Sheaf also keeps
+  further copy takes " 2" in Argos), and makes it active. It keeps the columns with their short names,
+  designations, long names, units and formulas (`i*2` stayed, the cells were empty). Argos also keeps
   formats, widths, user parameters, conditional and cell formats, and drops values, masks, notes and the
   filter. One undo step ("Duplicate sheet without data").
 - The `.opj` writer reports sheet names, tab display choices and comments it cannot represent.
-  The `.opj.sheaf` companion preserves them. Native `.sheaf` files store the comments directly.
+  The `.opj.argos` companion preserves them. Native `.argos` files store the comments directly.
   Older files without this field load with empty comments.
 - **Activate This Sheet in All Books in Folder** (T277, Origin 2027's "activate the same sheet in all
-  workbooks of a folder"; the release note gives no more, so the rule is Sheaf's): in every workbook of
+  workbooks of a folder"; the release note gives no more, so the rule is Argos's): in every workbook of
   the book's Explorer folder (not its subfolders) that has a sheet of the clicked sheet's name, in any
   case, that sheet becomes the active one. Books without such a sheet are left alone, and the status bar
   says how many changed and how many have no sheet of that name. Like clicking a tab, it is a view change,
   not an undo step.
 - **Navigate...** (T93) opens "Navigate Worksheets - Book1" in Origin 2016: a table of the sheets (Index,
   Creation Index, Name with the short name, Columns, Size(KB), Comments, Type "Flat Sheet", Source), the
-  active sheet selected, an Actions menu and Apply Reorder (greyed), OK and Close. Sheaf's window has Index,
+  active sheet selected, an Actions menu and Apply Reorder (greyed), OK and Close. Argos's window has Index,
   Name, Long Name, Columns, Rows and Comments. The Comments cell previews the first line and shows the
   full saved text on hover. Clicking an index or name picks a sheet, OK or a double click goes to it,
   and Close or Escape closes. Name and Comments is the editing route.
@@ -1156,8 +1156,8 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
   - Delete asks "Do you want to delete the selected worksheets?" (Yes, No; Escape is No), then removes
     the sheets and their columns from plots ("Delete sheets"). The active sheet stays active when it is
     kept. Origin 2016 then asks a second time ("Are you sure you want to delete the sheet?", OK and
-    Cancel); Sheaf asks once. Delete stays enabled with every sheet selected: Origin then deletes the
-    workbook, its window closes, and Sheaf does the same (one undo step, "Delete window").
+    Cancel); Argos asks once. Delete stays enabled with every sheet selected: Origin then deletes the
+    workbook, its window closes, and Argos does the same (one undo step, "Delete window").
   - Move Before lists the sheets as "1 Sheet1", "2 Sheet2", ...; choosing one puts the selected sheets,
     together and in their order, right before it. A selected sheet and the sheet right after the
     selection are greyed, since moving before them changes nothing (with Sheet2 of three selected, only
@@ -1169,10 +1169,10 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
     nothing when the shown order is the sheet order.
   - Move to New Book (T184) moves the sheets, in their order, to one new workbook with the old one's long
     name ("Move sheets to new book"); their columns keep their identities, so graphs of them still plot
-    them. Sheaf greys it when every sheet is selected (Origin 2016 leaves it enabled). Duplicate to New
+    them. Argos greys it when every sheet is selected (Origin 2016 leaves it enabled). Duplicate to New
     Book copies the sheets with their data and new columns into one new workbook ("Duplicate sheets to
     new book").
-  - Sheaf's, after later Origins' help (not in Origin 2016's menu): Move to Book lists the project's
+  - Argos's, after later Origins' help (not in Origin 2016's menu): Move to Book lists the project's
     other workbooks (T191, Origin's Move to Selected Book): the sheets go after that workbook's last
     sheet, the first of them active; a name the workbook already has gets the next free number (`Sheet1`
     becomes `Sheet11`). Columns keep their identities, so graphs follow; greyed when every sheet is
@@ -1185,7 +1185,7 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
 - The sheet tab's Duplicate (T93, measured in Origin 2016 on 2026-12-02) also adds the copy after the
   last sheet with the name of `Workbook::copy_name` (Sheet1 of Sheet1, Sheet2, Data gave Sheet3), and the
   copy becomes the active sheet ("Duplicate sheet").
-- Clicking a Navigate Worksheets header in Sheaf previews its ascending order. Click it again for
+- Clicking a Navigate Worksheets header in Argos previews its ascending order. Click it again for
   descending order. Index refers to the workbook order before applying. Apply Reorder commits the
   displayed permutation in one undo step and keeps the active worksheet. Equal values keep their
   workbook order. Finish any other open dialog before applying the reorder, since it may refer to
@@ -1204,7 +1204,7 @@ sheet Long Name, Units, Comments, F(x)=, Row Labels, both headers and both grids
 inventory had listed Row Labels for Column Label Rows as a submenu of the label rows; in Origin 2016 it is
 one switch, the titles left of the label rows.)
 
-Sheaf's corner menu is that list (`sheaf_core::sheet_view`, saved per sheet in `.sheaf`; Sheaf's choice,
+Argos's corner menu is that list (`argos_core::sheet_view`, saved per sheet in `.argos`; Argos's choice,
 the per-book or per-sheet scope was not checked): Long Name, Units, Comments and F(x)= hide or show their
 label row; Row Labels hides the row titles; Column Grid and Row Grid the vertical and horizontal lines
 between data cells. One undo step each ("Worksheet view"). Grey: Parameters (Origin's system rows),
@@ -1213,11 +1213,11 @@ written here does not hold the switches (the save warning names the sheets).
 
 **Column Header and Row Header (T92).** Origin's View-tab illustration distinguishes the
 top short-name band from the left gutter containing the label titles and data row numbers.
-Sheaf's Column Header switch collapses the top band, and Row Header collapses the gutter.
+Argos's Column Header switch collapses the top band, and Row Header collapses the gutter.
 The label cells and data cells remain in the grid. Row Labels controls the label titles
 when the gutter is visible. These switches default to on in older projects, are saved per
 sheet, and each creates one undo step. When the corner is hidden, the sheet tab's View
-submenu offers both switches. The recovery menu and exact geometry are Sheaf choices.
+submenu offers both switches. The recovery menu and exact geometry are Argos choices.
 [Origin Worksheet Properties View tab](https://docs.originlab.com/origin-help/wksproperties-dialog-view-tab/)
 
 **Sampling Interval row (T94, measured 2026-11-16):** after `colint` gave B x0 = 0, inc =
@@ -1226,19 +1226,19 @@ F(x)=, with "0.5 (s)" in B (the increment and the units in parentheses) and empt
 corner switch hides it again. The column heads also changed: B became "B(Y#)" with a small icon, A "A(X1)"
 and C "C(Y1)" (designation numbers appear once a column has its own X).
 
-Sheaf shows the row after F(x)= when the sheet has a sampling interval. The corner switch
+Argos shows the row after F(x)= when the sheet has a sampling interval. The corner switch
 saves an explicit show or hide choice per sheet and supports Undo and Redo. Legacy sheets use
 automatic visibility. A row explicitly shown on a sheet without intervals has empty cells.
 Zero-start intervals display the increment with optional units as in the measured case.
 [Origin's metadata guide](https://docs.originlab.com/labtalk/guide/accessing-metadata/)
-describes the read-only row and its offset and increment. Sheaf displays nonzero starts in
+describes the read-only row and its offset and increment. Argos displays nonzero starts in
 the single-line form `x0 = 2, dx = 0.5 (s)` and uses round-trippable numeric text. Cells without
 an interval are empty. The displayed value can be copied. Edit the underlying metadata via
 Set Sampling Interval. Column heading icons and print/export support are follow-up work.
 
 **Sparklines (T175, 2026-11-19, not measured).** Origin draws a sparkline, a small graph of a column,
 in the Sparklines label row; its column header item Add or Update Sparklines... opens the `sparklines`
-X-Function's options. Sheaf has no dialog and no graph object in the cell:
+X-Function's options. Argos has no dialog and no graph object in the cell:
 
 - Column header > **Add or Update Sparklines...** marks the selected columns (`Column::sparkline`) and
   turns on the sheet's Sparklines row (`SheetView::sparklines`), as one undo step ("Add or Update
@@ -1248,7 +1248,7 @@ X-Function's options. Sheaf has no dialog and no graph object in the cell:
 - In the row, each marked column draws its finite values against their row number as a 1 px line in
   the text colour, from the first value at the left to the last at the right and from the smallest at
   the bottom to the largest at the top, inside a 3 px margin. Long columns are thinned to about one
-  point per pixel. Unmarked columns' cells stay empty. The row is 32 px high (twice a text row), Sheaf's
+  point per pixel. Unmarked columns' cells stay empty. The row is 32 px high (twice a text row), Argos's
   choice. The line follows the data as it changes ("Update" needs no action).
 - The cells are read-only: editing them does nothing, and Cut, Copy, Paste and Clear on them only say
   that sparklines are drawn from the column's values. Printing and worksheet images leave the row out.
@@ -1263,7 +1263,7 @@ multipage worksheet PDF.
 [Origin Worksheet Properties View](https://docs.originlab.com/origin-help/wksproperties-dialog-view-tab/),
 [Origin worksheet PDF export](https://docs.originlab.com/user-guide/publishing-and-export/#as-multipage-pdf-file)
 
-Sheaf draws the outline around the shown rows and visible columns of the printed table. The dashed cuts
+Argos draws the outline around the shown rows and visible columns of the printed table. The dashed cuts
 use the project's paper, orientation, margins, and font metrics through the same pagination as Print
 and Print Preview (`SheetTable::page_breaks`). The menu item is ticked when enabled. The switch is off
 on a new sheet, is saved per sheet, and takes one undo step ("Worksheet view"). The lines appear on screen only.
@@ -1284,8 +1284,8 @@ a Categories cell opens Origin's editor, where the user can change the order or 
 list of the project's graphs; OK adds a sheet after the last one, named after the graph (`Graph1`, then
 `Graph12`, ... when the name is taken), that shows that graph in place of the grid, live and as its window
 does (clicks, menus and edits act on the graph), one undo step ("Add Graph as Sheet"). The graph window stays
-in the project (Origin embeds the graph; that was not measured, so Sheaf keeps both). Deleting the graph
-leaves the sheet with a note. The sheet has no columns; it is saved in `.sheaf` (the sheet's `graph_sheet`,
+in the project (Origin embeds the graph; that was not measured, so Argos keeps both). Deleting the graph
+leaves the sheet with a note. The sheet has no columns; it is saved in `.argos` (the sheet's `graph_sheet`,
 following the graph's id on Append), dropped from workbook templates, and left out of an `.opj` with a
 warning (as Notes sheets are).
 
@@ -1294,7 +1294,7 @@ of the project's graphs; OK puts that graph in the cell, one undo step ("Insert 
 picture of the graph fitted into it on white (drawn again whenever the project changes); a double click
 opens the graph window instead of editing the cell. One graph per cell (inserting again replaces it); the
 cell's Remove Graph takes it out ("Remove Graph"). The graph follows its column when columns get new ids
-and goes with a deleted column; it is saved in `.sheaf` (the sheet's `cell_graphs`), dropped from workbook
+and goes with a deleted column; it is saved in `.argos` (the sheet's `cell_graphs`), dropped from workbook
 templates, not written to `.opj`, and not printed or exported with the sheet. Rows inserted or deleted
 above do not move it. The row number's Insert Graph... stays grey. Origin's sizing and embedding were not
 measured.
@@ -1304,7 +1304,7 @@ lists the numeric columns of the cell's sheet (the cell's own column first chose
 that column's values as a small line on white, as the Sparklines row does (T175: finite values, first to
 last, filling the cell), one undo step ("Insert Sparklines"). One sparkline per cell; Remove Sparkline
 takes it out. It follows both columns when they get new ids and goes when either is deleted; saved in
-`.sheaf` (the sheet's `cell_sparklines`), not written to `.opj`, not printed. Origin's dialog (it can make
+`.argos` (the sheet's `cell_sparklines`), not written to `.opj`, not printed. Origin's dialog (it can make
 several at once and pick rows) was not measured.
 
 **Pictures in cells (T202, 2026-11-20, not measured).** A data cell's right-click Insert Images from Files...
@@ -1320,7 +1320,7 @@ measured.
 right-click Insert Arrow > Arrow draws a black arrow across the cell from left to right (head at the right
 end); Double Arrow puts heads at both ends; one undo step ("Insert Arrow"). One arrow per cell (inserting
 again replaces it); Remove Arrow takes it out. It follows its column like the other cell objects, is
-saved in `.sheaf` (the sheet's `cell_arrows`), not written to `.opj` and not printed. A row number's
+saved in `.argos` (the sheet's `cell_arrows`), not written to `.opj` and not printed. A row number's
 right-click Insert Graph... puts the picked graph in that row's first visible cell (as a data cell's Insert
 Graph..., T194). Origin's arrow direction, style and row behaviour were not measured.
 
@@ -1328,7 +1328,7 @@ Graph..., T194). Origin's arrow direction, style and row behaviour were not meas
 
 Model and reasons: [ADR 0014](../adr/0014-cell-links.md). Origin's link storage and paste rules were not
 measured. In a workbook, Edit > Paste Link (Ctrl+Alt+V) and Paste Link Transpose (also on a data cell's
-right-click menu) link cells to the block last copied in Sheaf (Copy; a Cut leaves nothing to link to):
+right-click menu) link cells to the block last copied in Argos (Copy; a Cut leaves nothing to link to):
 from the clicked cell down and right, cell for cell, or with rows and columns swapped for Transpose. A
 linked cell takes its source's value at once and whenever the source changes, inside the same undo step
 (numbers exactly, text as text, a missing value as an empty cell); plots, formulas and analysis see the
@@ -1336,7 +1336,7 @@ value. Cells past the sheet's last column and cells of formula columns are left 
 how many). Remove Links (Edit menu, data cell, column header) drops the links of the selected cells and
 keeps their values; typing into a linked cell replaces its value and ends its link. A linked cell shows a
 small blue corner at its bottom left. Links follow their columns through re-ids and go with a deleted
-column; a sheet copied on its own (Duplicate) loses them. They are saved in `.sheaf` (the sheet's
+column; a sheet copied on its own (Duplicate) loses them. They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. The graph window's Paste Link stays grey.
 
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
@@ -1357,10 +1357,10 @@ Measured hits (book with B "Current density", mA; a line graph of B): "density" 
 `[Book1]Sheet1!B"Current density"` Column / Long Name (text objects as drawn); "Graph" gave `[Graph1]`
 Graph / Short Name; "30" with Data in Cells gave column B once, attribute Data Cells.
 
-Sheaf (`crate::project_find` in the app, window `dialogs/find_project.rs`) searches supported window
+Argos (`crate::project_find` in the app, window `dialogs/find_project.rs`) searches supported window
 types and their contents. Select... shows the sheet's
 Comments switch and the column's Units and F(x) switches; axis titles are searched as drawn
-(`sheaf_plot::axis_title`), legends with `%(n)`
+(`argos_plot::axis_title`), legends with `%(n)`
 replaced by the plots' names, and text labels by their text. The window stays open and keeps its settings for
 the session.
 
@@ -1369,13 +1369,13 @@ single click on a result only selects its row: with Book1 active, clicking the `
 Book1 active (`%H`, `page.name$`). A double-click goes to the hit: the same row made Graph1 the active window;
 with Graph1 active, double-clicking the `[Book1]Sheet1!B"Current density"` hit made Book1 active, and in a book
 whose Sheet2 was active it switched to Sheet1 (`wks.name$`). It selects nothing in the sheet (no column is
-highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Sheaf does the same: a click
+highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Argos does the same: a click
 selects the row, a double-click brings the window forward (folders, sheets, cell notes and Notes windows as
 before), and a column hit shows its sheet without selecting the column. Double-clicking a data-cell hit and a
 folder hit were not measured separately.
 
 The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
-Sheaf's **Notes** switch searches window short names, long names and comments. **Notes Content**
+Argos's **Notes** switch searches window short names, long names and comments. **Notes Content**
 searches Notes window bodies, cell notes and sticky notes. Each matching cell note has its own range
 with the cell address, such as `[Book1]Sheet1!B3`. Activating it opens the worksheet and selects the
 cell when visible. Both switches start checked and respect Within. The documented content scope
@@ -1383,32 +1383,32 @@ includes Notes windows and cell notes. [OriginLab's Find guide](https://docs.ori
 
 The archived Origin 2016 Select Metadata capture has Sheet > Comments checked by default, as also
 documented under Sheet metadata in [Finding in Origin Project](https://docs.originlab.com/origin-help/finding-project/).
-Sheaf searches the full saved worksheet comment by default. Select... can turn Comments off while
+Argos searches the full saved worksheet comment by default. Select... can turn Comments off while
 retaining sheet name matches. Each matching comment gives one `[Book]Sheet` row with Element **Sheet**
 and Attribute **Comments**, using the existing sheet navigation. This result row and click behavior
-follow Sheaf's existing sheet hits. They were not measured separately in Origin 2016.
+follow Argos's existing sheet hits. They were not measured separately in Origin 2016.
 
 Within defaults to **Entire Project**, as seen in the Origin 2016 capture. **Active Folder**
 restricts the search to books and graphs in the selected Project Explorer folder.
 **Active Folder and Subfolders** includes windows below that folder. These two scopes
 follow the [Origin Find documentation](https://docs.originlab.com/origin-help/finding-project/#within).
 Current Path shows the Explorer folder. The scope choice stays selected for the session,
-and each Find uses the folder and membership at the time of the search. Sheaf uses a window's
+and each Find uses the folder and membership at the time of the search. Argos uses a window's
 own folder for its results and treats windows without explicit membership as root windows.
 Clicking a hit that View Windows hides first activates the window's folder so the result
 can be shown.
 
-The archived Select Metadata capture shows Folder Name and Comments checked. Sheaf includes
+The archived Select Metadata capture shows Folder Name and Comments checked. Argos includes
 folder names and full comments by default within the selected scope. Clear Folder to omit both,
 or clear Folder Comments under Select... to keep only name matches. A folder hit shows its path
 and activates that folder when double-clicked. Folder info variables remain open.
 
 The archived Origin 2016 results show Folder after Attribute, with the root's short name
-`UNTITLED` in graph, legend, column and data cell rows. Sheaf fills the column with the
+`UNTITLED` in graph, legend, column and data cell rows. Argos fills the column with the
 containing folder's name for each window and its contents, using the project root for
-windows without explicit subfolder membership. For a folder metadata hit, Sheaf displays
+windows without explicit subfolder membership. For a folder metadata hit, Argos displays
 that folder's own name and uses its full path in Range. The archived results measured
-root window hits. The nested-folder and folder metadata display rules follow Sheaf's
+root window hits. The nested-folder and folder metadata display rules follow Argos's
 Project Explorer membership.
 
 ## 13k. Export > Worksheet as Image (T97, measured 2026-11-16, Origin 2016)
@@ -1423,10 +1423,10 @@ heads, the row numbers or grid lines, and runs down all the sheet's rows (691 x 
 of the default 32-row sheet, about 300 dpi). With no file name the script wrote ".png"; a token such as
 `<short>` in the name was not replaced.
 
-Sheaf: one picture of the active sheet (its data rows, not empty spare rows), drawn from the printed table
-(`sheaf_core::sheet_print`) with the heads, row numbers and grid left out (`sheaf_plot::sheet_image_svg`).
+Argos: one picture of the active sheet (its data rows, not empty spare rows), drawn from the printed table
+(`argos_core::sheet_print`) with the heads, row numbers and grid left out (`argos_plot::sheet_image_svg`).
 The save window offers PNG (300 dpi), PDF and SVG; the name defaults to `<book long name or name>_<sheet>.png`
-in the project's folder (Sheaf's choice). The raster-format follow-up below adds JPEG, TIFF, BMP, GIF,
+in the project's folder (Argos's choice). The raster-format follow-up below adds JPEG, TIFF, BMP, GIF,
 TGA, PCX and PSD. Section 13k.2 adds EPS and EMF.
 
 ### 13k.1 Additional worksheet raster formats (2026-11-17)
@@ -1436,9 +1436,9 @@ support the added types. File filters and extension dispatch now expose JPG/JPEG
 TIF/TIFF, BMP, GIF, TGA, PCX and PSD. The new sheet_image_bytes facade routes the
 unchanged worksheet SVG through existing graph raster encoders; PNG/PDF/SVG keep
 their prior functions. No new Native measurement, COM retry or codec/layout/font
-change is claimed. SVG remains an existing Sheaf addition to the measured list.
+change is claimed. SVG remains an existing Argos addition to the measured list.
 
-Defaults are explicit Sheaf choices: fixed300dpi in the App, graph RasterOptions
+Defaults are explicit Argos choices: fixed300dpi in the App, graph RasterOptions
 defaults (24-bit colour, JPEG quality90, TIFF LZW), opaque formats flattened onto
 white, palette GIF and flattened RGB PSD without editable layers. Resolution is
 written where the existing encoder supports it. The existing400M-pixel cap applies
@@ -1469,7 +1469,7 @@ depth, quality, compression and overwrite controls are also open.
 **Export Area** starts at **Whole**. **Selection** exports the data cells selected when the
 dialog opened. The image shows the visible cells in worksheet order, including nonadjacent
 column selections, with their source formatting. Both areas support the same raster and
-vector formats. Origin documents Whole, Selection and Visible. Sheaf's selection layout uses
+vector formats. Origin documents Whole, Selection and Visible. Argos's selection layout uses
 the existing worksheet print metrics. Visible area and the effect of Origin's
 Begin/End settings remain open.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
@@ -1483,7 +1483,7 @@ number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; 
 Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
 default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
 
-Sheaf: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
+Argos: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
 Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
 the chosen file). Every sheet, the first too, goes by the rule
 (`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
@@ -1501,12 +1501,12 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - The book kept its three columns: the file's fourth column was **not** added.
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
-Sheaf replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
+Argos replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
 continue to use them. The status line reports extra file columns and existing columns emptied when
 the file grows narrower. The whole operation is one undo step ("Re-import").
 
 Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
-the workbook source in `.sheaf`. Re-Import Directly and Auto Refresh reuse them, and older sources
+the workbook source in `.argos`. Re-Import Directly and Auto Refresh reuse them, and older sources
 use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
 same settings to the chosen file. Origin documents reuse of saved options and an option-editing
 dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
@@ -1528,7 +1528,7 @@ window is not offered). Selected Range Only for structure-only imports remains o
 Measured with screenshots (`re-workspace/scratch/t100`, local only; Book1 in the root folder, Book2 in a
 folder Sub made with `pe_mkdir`/`pe_cd`):
 
-- **View Windows** (the explorer folder's menu; Sheaf's View menu too) offered None and **Windows in
+- **View Windows** (the explorer folder's menu; Argos's View menu too) offered None and **Windows in
   Active Folder** (ticked, Origin's default) on the root folder's menu. With it, selecting Sub showed only
   Book2's window (Book1 was hidden), activated Book2 and added " - /Sub/" to the main title; the root
   showed only Book1. The Window menu's window list then listed only the folder's windows.
@@ -1541,7 +1541,7 @@ folder Sub made with `pe_mkdir`/`pe_cd`):
   Windows, New Window, New Folder, View Windows, Send Graphs to PowerPoint..., Slide Show of Graphs...,
   Properties... (Alt+Enter); a subfolder's adds Delete Folder, Rename (F2), Restricted in Viewer.
 
-Sheaf: `Project::view_windows` (saved in `.sheaf`, one undo step to change) with None, Windows in Active
+Argos: `Project::view_windows` (saved in `.argos`, one undo step to change) with None, Windows in Active
 Folder (default) and Active Folder and Subfolders (the third as the inventory names it; Origin's root
 menu showed two). The workspace draws only the shown windows and the Window menu lists only them; when
 the folder changes and the active window is not shown, the folder's most recent window comes forward.
@@ -1568,7 +1568,7 @@ puts each column's value in 0 Long Name, 1 Comments, 2 appended to the Long Name
 parameter row; `dir`/`vmode`/`threshold`/`label` merge small values into "Others"; `exrow`/`excol`
 add extra values; the output defaults to a new sheet of the input book.
 
-Sheaf (`crates/core/src/pivot.rs`, `crates/app/src/dialogs/pivot.rs`), choices **unmeasured**:
+Argos (`crates/core/src/pivot.rs`, `crates/app/src/dialogs/pivot.rs`), choices **unmeasured**:
 
 - Worksheet > Pivot Table... opens the window with the selected columns (or the sheet's first
   columns) as row source, column source and data, then `wpivot`'s defaults. OK writes a new sheet
@@ -1593,7 +1593,7 @@ Sheaf (`crates/core/src/pivot.rs`, `crates/app/src/dialogs/pivot.rs`), choices *
 
 **Measured in Origin 2016 (T276, 2026-11-21)**, `wpivot` on Region (A: East, West, East, North, West,
 East, North, East), Product (B: pen, pen, ink, pen, ink, pad, ink, pen) and Sales (C: 5, 3, 2, 7, 4, 1, 6,
-8), read cell by cell (`re-workspace/scratch/pivot-measure/`); Sheaf now matches every item:
+8), read cell by cell (`re-workspace/scratch/pivot-measure/`); Argos now matches every item:
 
 - The sheet is `Pivot1`, `Pivot2`, ... of the input book; counts, sums, means, maxima and missing
   combinations (0, or `--` with `zero:=0`) as above.
@@ -1616,15 +1616,15 @@ East, North, East), Product (B: pen, pen, ink, pen, ink, pad, ink, pen) and Sale
 
 Origin saves a workbook as a template (`.otw`/`.otwu`) from File > Save Template As..., and File > New >
 From Template lists workbook templates by file name (T103 measured the submenu: `Assays.ogw` and the like).
-Nothing about what an Origin workbook template keeps was measured (Origin COM was unavailable); Sheaf's
+Nothing about what an Origin workbook template keeps was measured (Origin COM was unavailable); Argos's
 choices below are **unmeasured**, and Origin's own template files are never read or written.
 
 - **Saving** (File > Save Template As... on a workbook; greyed without a template folder): the same name
   prompt as a graph template (graphing 24), filled with the book's short name; OK writes
-  `<name>.sheafbooktemplate` in the same templates folder. Graph and workbook templates have names of
+  `<name>.argosbooktemplate` in the same templates folder. Graph and workbook templates have names of
   their own: a workbook template never replaces a graph template of the same name, and the reverse. The
-  file is a `.sheaf` archive with the marker `"template": "workbook"` holding one workbook without values.
-- **What is kept** (`sheaf_core::BookTemplate::from_workbook`): the book's long name and every sheet (name,
+  file is a `.argos` archive with the marker `"template": "workbook"` holding one workbook without values.
+- **What is kept** (`argos_core::BookTemplate::from_workbook`): the book's long name and every sheet (name,
   long name, comments, tab label, view switches, frozen panes, category fonts, row filter, conditional
   formats, cell formats), and per column the short and long names, units, comments, user parameter rows,
   designation, number format, storage kind (numeric, text, text & numeric), width, hidden and categorical
@@ -1654,7 +1654,7 @@ choices below are **unmeasured**, and Origin's own template files are never read
 ## 13p. File > Batch Processing... (T165, 2026-11-19, not measured)
 
 Origin's Batch Processing (`batchProcess`) runs an analysis template on many data files. Its dialog and
-options were not measured (Origin COM unavailable, OriginLab's help pages for it not read); Sheaf's
+options were not measured (Origin COM unavailable, OriginLab's help pages for it not read); Argos's
 window is its own, **unmeasured**:
 
 - File > Batch Processing... (workbook and graph windows; greyed without a template folder) opens
@@ -1682,7 +1682,7 @@ window is its own, **unmeasured**:
   cells kept. With Delete Intermediate Books the books made are deleted with their analysis runs once
   the summary is made. All of it is the one undo step; the summary comes to the front and the status
   line names it.
-- Without a window (T235): `sheaf batch FILES... -t TEMPLATE.sheafbooktemplate [-o project]
+- Without a window (T235): `argos batch FILES... -t TEMPLATE.argosbooktemplate [-o project]
   [--append] [--summary SHEET [--identifier NAME] [--delete-books] [--summary-csv FILE]]` does the same
   run (`Project::batch_process`, shared with the window), reading the files with the usual read
   options; an unreadable file is skipped with a warning, a summary sheet the template lacks is an
@@ -1695,10 +1695,10 @@ window is its own, **unmeasured**:
 ## 13q. Add Column to All Sheets (T359, 2026-11-22, not measured)
 
 Origin 2026b can add or insert a matching column with its formula in several related sheets of a workbook, folder
-or project; Origin 2016 cannot, so this is Sheaf's own. Column > Add Column to All Sheets... asks for a Long Name,
+or project; Origin 2016 cannot, so this is Argos's own. Column > Add Column to All Sheets... asks for a Long Name,
 Units, an optional Set Column Values formula with its Recalculate mode (None, Auto, Manual) and the sheets: every
 sheet of this workbook (default) or every sheet of every workbook. OK adds one Y column at the end of each of those
-sheets (`Project::add_column_across_sheets`, `sheaf_core::across`); the formula runs in each sheet against that
+sheets (`Project::add_column_across_sheets`, `argos_core::across`); the formula runs in each sheet against that
 sheet's own columns (`col(B)*2` reads each sheet's B). A formula that fails in any sheet adds nothing and the window
 names the sheet. One undo step ("Add column to all sheets").
 
@@ -1711,7 +1711,7 @@ T418: "Only the ticked sheets" lists every sheet of every workbook ("Book1 / She
 sheets ticked; OK adds the column to the ticked ones only (`AcrossScope::Sheets`), in book and sheet order. With none
 ticked the window says there are no sheets to add the column to.
 
-## 13r. Column > Flash Fill (T430, 2026-11-24; Origin 2026's Flash Fill and Smart Formula, Sheaf's own, not measured)
+## 13r. Column > Flash Fill (T430, 2026-11-24; Origin 2026's Flash Fill and Smart Formula, Argos's own, not measured)
 
 Origin 2026 infers a text rule from an example, previews it, and fills static values or keeps a calculation. Origin
 2016 has no Flash Fill.
@@ -1763,7 +1763,7 @@ Origin 2026 infers a text rule from an example, previews it, and fills static va
   first or last characters of words, conditional rules, suggestions while typing, picking the source columns, and a
   number result in Keep Formula for a text rule (the formula gives text).
 
-## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Sheaf's own, not measured)
+## 13s. View > Project Browser (T433, 2026-11-24; Origin 2025b's Project Browser, Argos's own, not measured)
 
 Origin 2025b added a Project Browser that searches a project-wide list of sheets, columns, graphs and folders,
 previews matches and edits the metadata of several at once. Origin 2016 has none.
@@ -1792,10 +1792,10 @@ previews matches and edits the metadata of several at once. Origin 2016 has none
   edited like a column's. The preview says a matrix book's sheets and a sheet's rows x columns; Go To opens the book.
 - **Not done:** other metadata, and a picture preview of a graph.
 
-## 13t. File > Import > Auto Refresh (T442, 2026-11-25; Origin 2019b Data Connectors / 2026 periodic refresh, Sheaf's own, not measured)
+## 13t. File > Import > Auto Refresh (T442, 2026-11-25; Origin 2019b Data Connectors / 2026 periodic refresh, Argos's own, not measured)
 
 Origin keeps a linked source in a workbook and reloads it on a configurable, pausable timer. Origin 2016 has only
-Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
+Re-Import (13l, T98). Argos adds a timer to Re-Import Directly.
 
 - **The window "Auto Refresh"** (File > Import, on an imported workbook, below Re-Import...): the source file; Check
   every [N] seconds (5 to 86400; 60 for a book without a refresh); Only when the file has changed (on); Paused (off);
@@ -1807,20 +1807,20 @@ Re-Import (13l, T98). Sheaf adds a timer to Re-Import Directly.
   follow) and one "Re-import" undo step; the status line says what was read.
 - **Failure:** a file that cannot be read pauses the book's refresh (an "Auto Refresh" step) with a message, so a
   missing file is not tried again until the user unpauses it.
-- **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.sheaf` file; the timer runs while the
+- **Saved:** the setting is in the workbook (`Workbook::refresh`) in the `.argos` file; the timer runs while the
   project is open.
 
 
 Keep the data out of the project file (T534, Origin's Data Connector option, not measured): the Auto Refresh window
 has "Keep the data out of the project file" (`Workbook::skip_saving_data`, saved with the book). The project file
 then holds the book's columns, labels and link but empty data members; opening the project reads the source again
-with the saved importer settings (`sheaf_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
+with the saved importer settings (`argos_io::read_skipped_books`, as Re-Import Directly), keeping column ids so plots
 and formulas keep their data. A source that cannot be read leaves the book empty with a note in the opening
 messages. The option works with or without the timer; Stop Refreshing keeps it.
 
-## 13t2. File > Import > Data Connector (T625, 2026-12-02; Origin 2019b Data Connectors, Sheaf's own window, not measured)
+## 13t2. File > Import > Data Connector (T625, 2026-12-02; Origin 2019b Data Connectors, Argos's own window, not measured)
 
-Origin 2019b shows a workbook's link to its source as a data connector with a chosen subset of the data. Sheaf's
+Origin 2019b shows a workbook's link to its source as a data connector with a chosen subset of the data. Argos's
 imported books already keep their source file and reader settings (13l, T98; PDF pages, T601); this window shows that
 link and its subset and gathers the commands that act on it.
 
@@ -1840,7 +1840,7 @@ link and its subset and gathers the commands that act on it.
   Connector are then greyed for the book.
 - Every command closes the window.
 
-## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Sheaf's own rules, not measured)
+## 13u. Cell formulas and the Formula Bar (T448, 2026-11-25; Origin 2019 / 2021, Argos's own rules, not measured)
 
 Origin 2019 calculates individual cells alongside column formulas and Origin 2021 edits their expressions in a
 Formula Bar. Origin 2016 has neither.
@@ -1865,18 +1865,18 @@ Formula Bar. Origin 2016 has neither.
   before the row (`A1*$A$1` in row 1 becomes `A3*$A$1` in row 3); a reference to a column the sheet does not have
   is left as typed. One undo step, "Fill Down".
 - **The Formula Bar:** View > Formula Bar (on a workbook) shows or hides it for every workbook; it is off to start
-  with (Sheaf's choice, so the grid keeps its place). It is a strip above each workbook's grid (below its sticky
+  with (Argos's choice, so the grid keeps its place). It is a strip above each workbook's grid (below its sticky
   notes): the current cell's name (`B1`, when exactly one cell is selected), `fx`, and a text box with `=` and the
   cell's formula, or the cell as shown. Enter writes the text as if typed into the cell; leaving the box otherwise,
   or Esc, changes nothing.
-- **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.sheaf` file.
+- **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.argos` file.
 - **Moving rows (T462):** inserting, deleting and sorting rows move a formula cell with its row (as cell notes move);
   a deleted row's formula goes with it.
 - **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
   `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the
   comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
-  INT and MOD keep Sheaf's meaning, truncation and the dividend's sign); one that cannot be read is pasted as its text,
+  INT and MOD keep Argos's meaning, truncation and the dividend's sign); one that cannot be read is pasted as its text,
   as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
   `=IF(A1>1, 2, 3)` pastes as one cell.
   The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed
@@ -1901,7 +1901,7 @@ Formula Bar. Origin 2016 has neither.
   reference moved past the last column, or onto a column whose short name a reference cannot spell, becomes `#REF!`.
 - **Formula marker (T631):** a cell that holds a cell formula has a small blue triangle in its upper-left corner (a
   note keeps its red tab in the upper right) and shows `=formula` when the pointer rests on it, unless the cell has
-  a note, whose popup wins. Sheaf's own look.
+  a note, whose popup wins. Argos's own look.
 - **Other workbooks (T632):** `[Book2]Sheet1!B3` and `[Book2]Sheet1!A1:A5` read a sheet of another workbook, named
   by its short name in any case; they become the column formula's `[Book2]Sheet1!col(B)[3]`. A book, sheet or column
   that does not exist leaves the reference as typed (the formula cannot run, its cell stays empty). Fill Right leaves
@@ -1912,10 +1912,10 @@ Formula Bar. Origin 2016 has neither.
   relative columns as Fill Right by its distance from the top-left cell. One undo step, "Fill Block".
 - **Not done:** cell formulas in `.opj` files.
 
-## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Sheaf's own, not measured)
+## 13v. Worksheet > Data Sets (T533, 2026-11-30; Origin 2026b Pro's Life Science structured tables, slice 1, Argos's own, not measured)
 
 Origin 2026b gives experimental data explicit group, replicate, time or survival roles and offers table-specific
-graphs and analyses. Origin 2016 has none. Sheaf's first slice covers data sets with replicates.
+graphs and analyses. Origin 2016 has none. Argos's first slice covers data sets with replicates.
 
 - **Roles:** a data set is the columns of a sheet whose user parameter `Group` holds its name; a column's `Role` is
   `Replicate 1`, `Replicate 2`, ... (or `Value` for a data set of one column) for its replicates, or `Mean`, `SD`,

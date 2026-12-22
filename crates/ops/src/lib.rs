@@ -1,4 +1,4 @@
-//! The work behind `sheaf` (the command line) and `sheaf-mcp`: import, plot, export, analyze and
+//! The work behind `argos` (the command line) and `argos-mcp`: import, plot, export, analyze and
 //! fit as functions that take a request and return data. Nothing here prints; the callers say
 //! what to show.
 

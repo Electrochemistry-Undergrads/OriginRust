@@ -7,7 +7,7 @@ matched by T301 (2026-11-21): book named after the file (long name with the exte
 
 ## Done
 
-- `sheaf_io::image_import` decodes PNG, JPEG, GIF and BMP to gray levels. Its `image` dependency is
+- `argos_io::image_import` decodes PNG, JPEG, GIF and BMP to gray levels. Its `image` dependency is
   the version already in the lockfile, with decoders only. `matrix_view::import_image` makes the
   matrix book, and File > Import > Image... is live.
 - Tests: `image_import::tests` and `matrix_window::an_imported_picture_becomes_a_matrix_of_gray_levels`.

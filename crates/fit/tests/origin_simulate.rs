@@ -3,8 +3,8 @@
 //! `tests/data/origin_simulate_gauss.tsv` is the sheet Origin wrote for Gauss with the window's
 //! defaults (probe `re-workspace/scratch/t47/d6`, local only).
 
-use sheaf_fit::library;
-use sheaf_fit::simulate::{Spacing, default_range, initial_params, simulate, x_values};
+use argos_fit::library;
+use argos_fit::simulate::{Spacing, default_range, initial_params, simulate, x_values};
 
 #[test]
 fn gauss_with_origins_window_defaults_gives_origins_sheet() {

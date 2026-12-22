@@ -24,12 +24,12 @@ use crate::ternary;
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, PlotError, Rect};
-use sheaf_core::Color;
-use sheaf_core::graph::{
+use argos_core::Color;
+use argos_core::graph::{
     Axis, AxisSide, Font, Graph, Layer, LayerDrawingOrder, Legend, LegendPosition, LegendScope, LegendTranslation,
     LineStyle, Page, Plot, PlotKind, ScaleKind, ScaleLink, StatPlot, TickDirection,
 };
-use sheaf_core::{Project, WindowId};
+use argos_core::{Project, WindowId};
 use std::borrow::Cow;
 
 /// Builds the scene of a graph.
@@ -243,7 +243,7 @@ pub(crate) fn resolve_dim(
     axis: &Axis,
     dim: Dim,
     sources: &[&data::PlotData],
-    (layer, bracket_step): (&sheaf_core::graph::Layer, f64),
+    (layer, bracket_step): (&argos_core::graph::Layer, f64),
     fields: &[&crate::field::FieldGrid],
 ) -> ResolvedAxis {
     let first = sources.first().copied();
@@ -266,7 +266,7 @@ pub(crate) fn resolve_dim(
             if sources.is_empty()
                 && !fields.is_empty()
                 && axis.major_step.is_none()
-                && axis.scale == sheaf_core::graph::ScaleKind::Linear
+                && axis.scale == argos_core::graph::ScaleKind::Linear
                 && hi > lo =>
         {
             field_axis = Axis { major_step: Some(crate::ticks::nearest_nice_step((hi - lo) / 7.0)), ..axis.clone() };
@@ -283,7 +283,7 @@ pub(crate) fn resolve_dim(
     }
     let boxes: Vec<&data::BoxStats> = sources.iter().filter_map(|pd| pd.boxed.as_ref()).collect();
     let ridges: Vec<&crate::ridgeline::RidgeData> = sources.iter().filter_map(|pd| pd.ridge.as_ref()).collect();
-    let mut resolved = if dim == Dim::Y && !ridges.is_empty() && axis.scale == sheaf_core::graph::ScaleKind::Linear {
+    let mut resolved = if dim == Dim::Y && !ridges.is_empty() && axis.scale == argos_core::graph::ScaleKind::Linear {
         // Ridgelines: one baseline per column at 1, 2, 3, ... named by its column; the axis reaches
         // below the first baseline (and its rug) and above the highest peak (graphing spec 14.23).
         let n = ridges.len() as f64;
@@ -340,7 +340,7 @@ pub(crate) fn resolve_dim(
                     let half = pd.bar.map_or(0.5, |b| b.spacing / 2.0);
                     range = Some((lo - half, hi + half));
                     let base = drawn.as_ref().unwrap_or(axis);
-                    drawn = Some(Axis { auto_range: sheaf_core::graph::AutoRange::Tight, ..base.clone() });
+                    drawn = Some(Axis { auto_range: argos_core::graph::AutoRange::Tight, ..base.clone() });
                 }
                 Dim::Y => {
                     // Bars rise from their base: 0, or the plot's offset in a stacked layer.
@@ -355,14 +355,14 @@ pub(crate) fn resolve_dim(
                     if blo == bhi
                         && hi < bhi
                         && lo < hi
-                        && base_axis.auto_range == sheaf_core::graph::AutoRange::Nice
+                        && base_axis.auto_range == argos_core::graph::AutoRange::Nice
                         && base_axis.min.is_none()
                         && base_axis.max.is_none()
                         && base_axis.major_step.is_none()
-                        && !matches!(base_axis.tick_format, sheaf_core::graph::TickFormat::DateTime(_))
+                        && !matches!(base_axis.tick_format, argos_core::graph::TickFormat::DateTime(_))
                     {
                         let (from, to, step) =
-                            sheaf_core::autorange::column_range(lo, hi, bhi, base_axis.rescale_margin_pct);
+                            argos_core::autorange::column_range(lo, hi, bhi, base_axis.rescale_margin_pct);
                         drawn =
                             Some(Axis { min: Some(from), max: Some(to), major_step: Some(step), ..base_axis.clone() });
                     }
@@ -384,7 +384,7 @@ pub(crate) fn resolve_dim(
         }
         if dim == Dim::X && linear && drawn.is_none() && sources.first().is_some_and(|pd| pd.plot.kind.is_area()) {
             // Area plots reach the frame at both ends: Origin gives them no margin in X (measured).
-            drawn = Some(Axis { auto_range: sheaf_core::graph::AutoRange::Tight, ..axis.clone() });
+            drawn = Some(Axis { auto_range: argos_core::graph::AutoRange::Tight, ..axis.clone() });
         }
         if dim == Dim::Y
             && linear
@@ -414,7 +414,7 @@ pub(crate) fn resolve_dim(
             } else {
                 1.0
             };
-            let step = sheaf_core::autorange::linear_step(span) / 2.0;
+            let step = argos_core::autorange::linear_step(span) / 2.0;
             let margin = axis.rescale_margin_pct / 100.0 * span;
             let from = ((lo - margin) / step + 1e-9).floor() * step;
             let to = ((hi.max(lo + span) + margin) / step - 1e-9).ceil() * step;
@@ -487,7 +487,7 @@ fn group_geometry(
             polar::radar_axis(pds[i].plots.first().and_then(|pd| pd.spokes.as_deref()).unwrap_or(&[]))
         }
         Some(p) => polar::angle_axis(axis, p.angle_unit),
-        None => polar::angle_axis(axis, sheaf_core::graph::AngleUnit::Degrees),
+        None => polar::angle_axis(axis, argos_core::graph::AngleUnit::Degrees),
     };
     // The scale of the three axes of a ternary layer.
     let ternary_scale = |i: usize| {
@@ -552,7 +552,7 @@ fn group_geometry(
                 if g.explorer.is_some_and(|e| e.rescale_y)
                     && let Some((lo, hi)) = interval_y_extent(&pds[i].plots, x0, x1)
                 {
-                    let (a, b, _) = sheaf_core::autorange::linear_range(lo, hi, l.y_axis.rescale_margin_pct);
+                    let (a, b, _) = argos_core::autorange::linear_range(lo, hi, l.y_axis.rescale_margin_pct);
                     if b > a && a.is_finite() && b.is_finite() {
                         (y0, y1) = (a, b);
                     }
@@ -577,7 +577,7 @@ fn group_geometry(
     let linked_height = rl
         .xy_ratio
         .filter(|_| cartesian && root_x.gaps.is_empty() && root_y.gaps.is_empty())
-        .and_then(|r| sheaf_core::graph::xy_ratio_height(nominal.w, root_x.scale_span(), root_y.scale_span(), r));
+        .and_then(|r| argos_core::graph::xy_ratio_height(nominal.w, root_x.scale_span(), root_y.scale_span(), r));
     if let Some(h) = linked_height {
         nominal.h = h;
     }
@@ -1418,7 +1418,7 @@ fn draw_legend_and_labels(
                     TitleSource::Text(s) => s,
                 }
             });
-            named = sheaf_core::graph::TextLabel { text, ..label.clone() };
+            named = argos_core::graph::TextLabel { text, ..label.clone() };
             &named
         } else {
             label
@@ -1609,7 +1609,7 @@ const BREAK_MARK_PT: f64 = 8.0;
 /// Draws the axis lines of a layer: each shown axis on its own edge and, with `show_opposite`,
 /// on the edge across. `xc` and `yc` are the axes' line colors.
 /// Length and half width in points of the arrowhead of an axis line `width` points thick (T245): 5 and
-/// 1.75 times the width, at least 6 and 2 points. Sheaf's own sizes; Origin's are not measured.
+/// 1.75 times the width, at least 6 and 2 points. Argos's own sizes; Origin's are not measured.
 pub(crate) fn arrow_size(width: f64) -> (f64, f64) {
     let w = if width.is_finite() { width.max(0.0) } else { 0.0 };
     ((5.0 * w).max(6.0), (1.75 * w).max(2.0))
@@ -2036,7 +2036,7 @@ pub(crate) fn resolved_title(
 }
 
 /// Titles and explicit legend patterns share the bounded scalar-metadata formatter.
-pub(crate) fn title_option_text(project: &Project, column: &sheaf_core::Column, option: &str) -> String {
+pub(crate) fn title_option_text(project: &Project, column: &argos_core::Column, option: &str) -> String {
     crate::axis_title_format::render(option, |code| token_option_text(project, column, code))
         .unwrap_or_else(|| token_option_text(project, column, option))
 }
@@ -2047,9 +2047,9 @@ pub(crate) fn title_option_text(project: &Project, column: &sheaf_core::Column, 
 /// and `@L` the long name; `@LU` the units; `@LC` the comments; `@LS` and `@C` the short name; `@LA`
 /// the long name, else the short name; `@LN` the comments, else the long name, else the short name,
 /// then ` (units)`; `@D` `Book_Column`; `@W` the book's short name, `@WL` its long name, `@WS` the
-/// sheet's name; `@LP` (a system parameter row Sheaf has not) nothing; `@LD"name"` the exact
+/// sheet's name; `@LP` (a system parameter row Argos has not) nothing; `@LD"name"` the exact
 /// named user row (empty if missing); any other option `###`.
-pub(crate) fn token_option_text(project: &Project, c: &sheaf_core::Column, option: &str) -> String {
+pub(crate) fn token_option_text(project: &Project, c: &argos_core::Column, option: &str) -> String {
     if let Some(name) = named_user_parameter(option) {
         return c.params.get(name).cloned().unwrap_or_default();
     }
@@ -2097,7 +2097,7 @@ pub(crate) fn named_user_parameter(option: &str) -> Option<&str> {
 /// `[Book1]Sheet1!Col("Volt")[1:5]` (the long name quoted, else the short name); every other option as
 /// in an axis title ([`token_option_text`]: `@LL`, `@LU`, `@LC`, `@LS`, `@LG`, `@LA`, `@LN`, `@L`, `@U`,
 /// `@C`, `@D`, `@W`, `@WS`, `@WL`, `@LP`; unknown ones `###`).
-pub(crate) fn legend_name(project: &Project, plot: &sheaf_core::graph::Plot, option: &str) -> String {
+pub(crate) fn legend_name(project: &Project, plot: &argos_core::graph::Plot, option: &str) -> String {
     let option = option.trim();
     if option.is_empty() {
         return project.plot_label(plot);
@@ -2192,7 +2192,7 @@ pub(crate) fn first_title(project: &Project, axis: &Axis, pds: &[PlotData], y_ax
 
 /// What names an axis: a column (its labels make the title) or a fixed text.
 pub(crate) enum TitleSource<'a> {
-    Column(&'a sheaf_core::Column),
+    Column(&'a argos_core::Column),
     Text(String),
 }
 
@@ -2744,8 +2744,8 @@ fn draw_legend(
                         styles.for_legend(row).map(|mut sym| {
                             sym.size_pt = size.unwrap_or(sym.size_pt);
                             // Origin 2016 shows "1" for Number and "a" for either letter shape (T323).
-                            if sym.shape == sheaf_core::graph::SymbolShape::CapitalLetter {
-                                sym.shape = sheaf_core::graph::SymbolShape::SmallLetter;
+                            if sym.shape == argos_core::graph::SymbolShape::CapitalLetter {
+                                sym.shape = argos_core::graph::SymbolShape::SmallLetter;
                             }
                             sym
                         })
@@ -2840,7 +2840,7 @@ fn draw_legend(
                             out,
                             Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
                             plot.symbol.color,
-                            &sheaf_core::graph::FillStyle {
+                            &argos_core::graph::FillStyle {
                                 transparency_pct: plot.ridge.fill_transparency_pct.round().clamp(0.0, 100.0) as u8,
                                 ..plot.decor.fill
                             },

@@ -1,8 +1,8 @@
 //! Origin 2016 layer.show / layer -h controls, graphing 21.13.
 use super::*;
-use sheaf_core::graph::LegendScope;
-use sheaf_core::layers::NewLayerKind;
-use sheaf_core::template::Template;
+use argos_core::graph::LegendScope;
+use argos_core::layers::NewLayerKind;
+use argos_core::template::Template;
 
 fn fixture() -> (Project, WindowId) {
     let (mut p, g) = tests::project(Template::Line, vec![0., 1., 2.], vec![vec![0., 3., 1.]]);
@@ -83,7 +83,7 @@ fn show_labels_off_hides_the_legend_free_labels_and_drawn_objects_only() {
     let (mut p, g) = tests::project(Template::Line, vec![0., 1., 2.], vec![vec![0., 3., 1.]]);
     {
         let layer = &mut p.graph_mut(g).unwrap().layers[0];
-        layer.labels.push(sheaf_core::graph::TextLabel::new("note", 0.5, 0.5, layer.x_axis.title_font.clone()));
+        layer.labels.push(argos_core::graph::TextLabel::new("note", 0.5, 0.5, layer.x_axis.title_font.clone()));
     }
     let kinds = |p: &Project| -> Vec<scene::ObjectKind> {
         let s = layout::build_scene(p, g, &FixedMetrics).unwrap();

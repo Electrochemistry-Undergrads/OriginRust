@@ -1,8 +1,8 @@
-//! Edit Function for a definition Sheaf did not write (T742): the description, the initial values and the formula
+//! Edit Function for a definition Argos did not write (T742): the description, the initial values and the formula
 //! are changed in the file's own text, and everything else in it stays.
 
 use super::super::fit_builder::{FitBuilder, InPlace};
-use sheaf_fit::fdf::{FdfEdit, FdfFunction, edit_fdf, parse_fdf};
+use argos_fit::fdf::{FdfEdit, FdfFunction, edit_fdf, parse_fdf};
 
 /// The draft of an imported definition, or `None` when it cannot be used for a fit (code that cannot be read, more
 /// variables than a fit takes).

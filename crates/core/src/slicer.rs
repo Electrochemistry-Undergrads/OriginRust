@@ -4,7 +4,7 @@
 //! itself is not filtered (unlike Column > Filter). As the worksheet filter, the rows are worked out when the
 //! slicer is applied and kept until it is applied again.
 //!
-//! Sheaf's choices (Origin 2025 not measured here): page scope, or one layer's scope (T444; Origin also offers plot
+//! Argos's choices (Origin 2025 not measured here): page scope, or one layer's scope (T444; Origin also offers plot
 //! scope); one or more slicer columns of one sheet, a row shown when every column's value is ticked (T487); values
 //! read as the column shows them (numbers without a trailing ".0"). Extract (T444) copies the rows the slicer shows
 //! of its sheet to a new workbook.

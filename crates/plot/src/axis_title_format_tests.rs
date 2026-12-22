@@ -1,7 +1,7 @@
 //! Bounded metadata patterns in Cartesian axis-title substitutions (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn formatted_titles() -> (Project, WindowId) {
     let (mut p, g) =
@@ -202,7 +202,7 @@ fn non_column_automatic_fallbacks_keep_the_existing_text() {
     let (mut p, g) = formatted_titles();
     p.graph_mut(g).unwrap().layers[0].plots[0].x = None;
     assert_eq!(title_text(&title_items(&p, g, ObjectKind::XTitle)), "Row");
-    p.graph_mut(g).unwrap().layers[0].plots[0].kind = sheaf_core::graph::PlotKind::Histogram;
+    p.graph_mut(g).unwrap().layers[0].plots[0].kind = argos_core::graph::PlotKind::Histogram;
     p.graph_mut(g).unwrap().layers[0].y_axis.title = Some("%(?Y,@(@LL<@LU>)) / %(2,@(@LL<@LU>))".into());
     let items = title_items(&p, g, ObjectKind::YTitle);
     assert_eq!(title_text(&items), "Count / Current 2<mA>");

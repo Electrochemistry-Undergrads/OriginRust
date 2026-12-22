@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::shape::{Shape, ShapeKind};
 
-fn setup(tag: &str, kind: ShapeKind) -> Harness<'static, SheafApp> {
+fn setup(tag: &str, kind: ShapeKind) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(&format!("shape-resize-{tag}"))]);
     let id = graph(&h).id;
     let mut shape = Shape::new(kind, (0.7, 0.7), (0.3, 0.3));

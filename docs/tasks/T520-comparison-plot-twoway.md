@@ -3,7 +3,7 @@
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 23). T64's last "Left" (Origin 2027): the report
 of a two-way ANOVA with a means comparison makes a Multiple Comparisons Plot of factor A's levels, factor B's levels or
 the cells (with the interaction), with the brackets of that factor's comparison rows, from the report sheet's button
-(dialog "Factor"), `sheaf analyze anova2 --comparison-plot --factor a|b|cells` and MCP. Not measured in Origin.
+(dialog "Factor"), `argos analyze anova2 --comparison-plot --factor a|b|cells` and MCP. Not measured in Origin.
 **Size:** S. **Spec:** statistics 23.
 
 ## Left

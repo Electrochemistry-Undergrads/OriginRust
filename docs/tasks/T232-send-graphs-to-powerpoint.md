@@ -1,9 +1,9 @@
 # T232: Send Graphs to PowerPoint (parity "Send to PowerPoint or Word")
 
 **Status:** done 2026-11-20 (Claude Windows "claude:1"), **not measured** in Origin. The graph page's Send
-Graphs to PowerPoint... (active graph or all graphs) and `sheaf export project -o slides.pptx` write a
+Graphs to PowerPoint... (active graph or all graphs) and `argos export project -o slides.pptx` write a
 PowerPoint file with one 16:9 slide per graph, the graph as a PNG fitted and centred
-(`sheaf_io::pptx`, `sheaf_ops::render::write_graphs_pptx`). Opened in PowerPoint through COM without repair.
+(`argos_io::pptx`, `argos_ops::render::write_graphs_pptx`). Opened in PowerPoint through COM without repair.
 **Size:** S. **Source:** feature-parity "Send to PowerPoint or Word" (sendppt).
 **Spec:** `docs/spec/graphing.md` 17.11.
 

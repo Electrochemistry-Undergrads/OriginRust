@@ -1,12 +1,12 @@
 //! Tests of the whole pipeline: project -> scene -> SVG / PNG / PDF.
 
 use super::*;
-use sheaf_core::graph::{
+use argos_core::graph::{
     Connect, DropLine, LabelForm, LabelPosition, PlotKind, ScaleKind, SymbolShape, TickDirection, TickLabelSource,
 };
-use sheaf_core::panels::{PanelLayout, PanelOrder};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::panels::{PanelLayout, PanelOrder};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 /// A project with one workbook: X "Potential (V)" and the given Y columns.
 pub(crate) fn project(template: Template, x: Vec<f64>, ys: Vec<Vec<f64>>) -> (Project, WindowId) {
@@ -201,7 +201,7 @@ fn plots_with_missing_or_text_y_columns_are_skipped() {
     let book = p.workbooks().next().unwrap().id;
     let t = p.add_column(book, 0, Designation::Y, ColumnData::text(vec!["a".into(), "b".into(), "c".into()])).unwrap();
     p.add_plot(g, 0, t).unwrap();
-    p.add_plot(g, 0, sheaf_core::ColumnId(999_999)).unwrap_err();
+    p.add_plot(g, 0, argos_core::ColumnId(999_999)).unwrap_err();
     let svg = svg_of(&p, g);
     let d = doc(&svg);
     assert_eq!(paths_in(with_class(&d, "plots")[0]).len(), 1);
@@ -232,7 +232,7 @@ fn alpha_dash_and_width_reach_the_svg() {
         let line = &mut p.graph_mut(g).unwrap().layers[0].plots[0].line;
         line.color = Color::rgba(255, 0, 0, 128);
         line.width_pt = 2.0;
-        line.dash = sheaf_core::graph::Dash::Dash;
+        line.dash = argos_core::graph::Dash::Dash;
     }
     let svg = svg_of(&p, g);
     let d = doc(&svg);
@@ -354,7 +354,7 @@ fn log_axis_places_decades_evenly() {
         assert!(t.contains(&label.to_string()), "{label} in {t:?}");
     }
     // With the scientific format they are powers of ten with a raised exponent.
-    p.graph_mut(g).unwrap().layers[0].x_axis.tick_format = sheaf_core::graph::TickFormat::Scientific(0);
+    p.graph_mut(g).unwrap().layers[0].x_axis.tick_format = argos_core::graph::TickFormat::Scientific(0);
     let t = texts(&doc(&svg_of(&p, g)));
     assert!(t.iter().filter(|s| *s == "10").count() >= 4, "{t:?}");
     assert!(t.contains(&"3".to_string()));
@@ -362,7 +362,7 @@ fn log_axis_places_decades_evenly() {
 
 #[test]
 fn every_scale_type_draws_with_its_own_ticks() {
-    use sheaf_core::graph::ScaleKind::*;
+    use argos_core::graph::ScaleKind::*;
     for kind in [Ln, Log2, Reciprocal, OffsetReciprocal, Probability, Probit, Logit, Weibull] {
         let (mut p, g) = project(Template::Line, vec![1.0, 2.0, 3.0, 4.0], vec![vec![5.0, 20.0, 50.0, 90.0]]);
         p.graph_mut(g).unwrap().layers[0].y_axis.scale = kind;
@@ -434,11 +434,11 @@ fn free_labels_and_legend_frame() {
         let layer = &mut p.graph_mut(g).unwrap().layers[0];
         layer.legend.frame = true;
         layer.legend.background = Some(Color::WHITE);
-        layer.labels.push(sheaf_core::graph::TextLabel {
+        layer.labels.push(argos_core::graph::TextLabel {
             text: "peak".into(),
             x: 0.5,
             y: 0.5,
-            font: sheaf_core::graph::Font::new("Arial", 10.0),
+            font: argos_core::graph::Font::new("Arial", 10.0),
             rotation_deg: 45.0,
             table: false,
             group: None,
@@ -456,7 +456,7 @@ fn free_labels_and_legend_frame() {
 
 #[test]
 fn legend_stays_inside_the_frame_in_every_corner() {
-    use sheaf_core::graph::LegendPosition::*;
+    use argos_core::graph::LegendPosition::*;
     let (mut p, g) = project(Template::Line, vec![0.0, 1.0], vec![vec![0.0, 1.0], vec![1.0, 0.0]]);
     let f = layout_geometry(&p, g).unwrap()[0].frame;
     for pos in [TopLeft, TopRight, BottomLeft, BottomRight, Manual { x: 0.5, y: 0.5 }] {
@@ -611,7 +611,7 @@ fn pdf_is_a_real_pdf() {
 
 #[test]
 fn export_by_extension() {
-    let dir = std::env::temp_dir().join(format!("sheaf-plot-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-plot-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (p, g) = red_line_project();
     for (name, magic) in [("a.svg", &b"<svg"[..]), ("b.PNG", b"\x89PNG"), ("c.pdf", b"%PDF")] {
@@ -731,7 +731,7 @@ pub(crate) fn golden_data() -> (Vec<f64>, impl Fn(f64) -> Vec<f64>) {
 /// `tests/golden/`. Text is measured with [`FixedMetrics`] and the data uses
 /// only plain arithmetic, so the output does not depend on installed fonts or
 /// on the platform's math library. After an intended change of the rendering,
-/// run the tests once with the environment variable `SHEAF_UPDATE_GOLDEN=1`
+/// run the tests once with the environment variable `ARGOS_UPDATE_GOLDEN=1`
 /// to rewrite the stored files, and look at them before committing.
 fn check_golden(name: &str, template: Template) {
     let (x, curve) = golden_data();
@@ -742,19 +742,19 @@ fn check_golden(name: &str, template: Template) {
 pub(crate) fn compare_golden(name: &str, svg: &str) {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(format!("{name}.svg"));
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, svg).unwrap();
         return;
     }
     let stored = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}; run with SHEAF_UPDATE_GOLDEN=1 to create it", path.display()));
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}; run with ARGOS_UPDATE_GOLDEN=1 to create it", path.display()));
     // Git may check the file out with Windows line ends.
     let stored = stored.replace("\r\n", "\n");
     assert!(
         stored == svg,
         "the rendering of the '{name}' template changed; if that is intended, run the tests with \
-         SHEAF_UPDATE_GOLDEN=1 and look at {}",
+         ARGOS_UPDATE_GOLDEN=1 and look at {}",
         path.display()
     );
 }
@@ -844,8 +844,8 @@ fn column_plots_draw_one_filled_bar_per_value() {
     let (mut p, g) = project(Template::Scatter, x.clone(), vec![vec![1.0, 2.0, 3.0, 2.0]]);
     {
         let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
-        plot.kind = sheaf_core::graph::PlotKind::Column;
-        plot.symbol.color = sheaf_core::color::Color::rgb(0, 107, 172);
+        plot.kind = argos_core::graph::PlotKind::Column;
+        plot.symbol.color = argos_core::color::Color::rgb(0, 107, 172);
     }
     let svg = svg_of(&p, g);
     let d = doc(&svg);
@@ -1160,7 +1160,7 @@ fn invalid_links_draw_independent_layers() {
     }
     // A chain: layer 2 links to layer 1, which links to layer 0. Layer 2 is drawn on its own.
     let (mut p, g) = squares_and_line();
-    let third = sheaf_core::template::right_y_layer(&p.graph(g).unwrap().layers[1], 1);
+    let third = argos_core::template::right_y_layer(&p.graph(g).unwrap().layers[1], 1);
     p.graph_mut(g).unwrap().layers.push(third);
     let geoms = fixed_geometry(&p, g);
     assert_eq!(geoms.len(), 3);
@@ -1216,7 +1216,7 @@ fn a_right_axis_on_the_cv_template_keeps_the_closed_black_box() {
 
 // ----- stacked curves and waterfall (graphing spec section 13) --------------
 
-use sheaf_core::graph::Stack;
+use argos_core::graph::Stack;
 
 const AUTO10: Stack = Stack::Auto { gap_percent: 10.0 };
 
@@ -1256,11 +1256,11 @@ fn y_range(p: &Project, g: WindowId) -> Option<(f64, f64)> {
     data::axis_range(data::collect(p, layer).plots.iter(), data::Dim::Y, layer.y_axis.scale)
 }
 
-fn plot_column(p: &Project, g: WindowId, index: usize) -> sheaf_core::ColumnId {
+fn plot_column(p: &Project, g: WindowId, index: usize) -> argos_core::ColumnId {
     p.graph(g).unwrap().layers[0].plots[index].y
 }
 
-fn set_values(p: &mut Project, column: sheaf_core::ColumnId, values: Vec<f64>) {
+fn set_values(p: &mut Project, column: argos_core::ColumnId, values: Vec<f64>) {
     p.column_mut(column).unwrap().data = ColumnData::numeric(values);
 }
 
@@ -1395,7 +1395,7 @@ fn a_fitted_curve_moves_with_its_data_and_takes_no_place_of_its_own() {
     assert_eq!(members, vec![Some(0), Some(1), Some(1), Some(2)]);
     assert_eq!(d.members, 3);
     // A curve that follows a column the layer does not plot stays where it is.
-    p.graph_mut(g).unwrap().layers[0].plot_offset_mut(fit).follows = Some(sheaf_core::ColumnId(999_999));
+    p.graph_mut(g).unwrap().layers[0].plot_offset_mut(fit).follows = Some(argos_core::ColumnId(999_999));
     assert_eq!(y_offsets(&p, g)[2], 0.0);
 }
 
@@ -1492,7 +1492,7 @@ fn a_waterfall_draws_later_curves_moved_and_the_first_on_top() {
         for axis in [&mut layer.x_axis, &mut layer.y_axis] {
             axis.show_opposite = true;
             axis.opposite_ticks = true;
-            axis.major_grid = Some(sheaf_core::graph::LineStyle::solid(Color::rgb(200, 200, 200), 0.5));
+            axis.major_grid = Some(argos_core::graph::LineStyle::solid(Color::rgb(200, 200, 200), 0.5));
         }
         layer.legend.visible = false;
     }
@@ -1574,8 +1574,8 @@ fn golden_waterfall_template() {
 
 #[test]
 fn a_date_column_as_x_gives_date_tick_labels() {
-    use sheaf_core::datetime::{DatePattern, TimePattern, date_value, time_value};
-    use sheaf_core::format::NumberFormat;
+    use argos_core::datetime::{DatePattern, TimePattern, date_value, time_value};
+    use argos_core::format::NumberFormat;
     let t0 = date_value(2026, 11, 11).unwrap() + time_value(13, 0, 0.0).unwrap();
     // Two hours, one point every 10 minutes.
     let x: Vec<f64> = (0..13).map(|i| t0 + f64::from(i) * 10.0 / 1440.0).collect();
@@ -1767,7 +1767,7 @@ fn labels_from_a_chosen_column() {
     assert!(t.contains(&"Name".to_string()) && !t.contains(&"Row".to_string()), "{t:?}");
     // A chosen column that no longer exists gives numbers again.
     p.graph_mut(g).unwrap().layers[0].x_axis.tick_label_source =
-        TickLabelSource::Column { column: sheaf_core::ColumnId(999_999) };
+        TickLabelSource::Column { column: argos_core::ColumnId(999_999) };
     let geom = &fixed_geometry(&p, g)[0];
     assert_eq!((geom.x.min, geom.x.max), (0.5, 4.5));
     assert_eq!(geom.x.labels[0], "1");
@@ -2175,7 +2175,7 @@ fn the_panels_of_a_stack_share_one_x_axis_that_covers_every_panel() {
     assert!(fixed_geometry(&p, g).iter().all(|geom| geom.x.max == 3.0));
     p.graph_mut(g).unwrap().layers[0].x_axis.max = None;
     // Without the X link each panel has its own X range; the panel keeps its place.
-    p.graph_mut(g).unwrap().layers[1].link.as_mut().unwrap().x = sheaf_core::graph::ScaleLink::None;
+    p.graph_mut(g).unwrap().layers[1].link.as_mut().unwrap().x = argos_core::graph::ScaleLink::None;
     let geoms = fixed_geometry(&p, g);
     assert_eq!((geoms[0].x.min, geoms[0].x.max), (-1.5, 1.5));
     assert_eq!((geoms[1].x.min, geoms[1].x.max), (-0.5, 2.5));
@@ -2184,7 +2184,7 @@ fn the_panels_of_a_stack_share_one_x_axis_that_covers_every_panel() {
 
 #[test]
 fn a_panel_with_an_invalid_link_is_drawn_on_its_own() {
-    use sheaf_core::graph::{LayerLink, ScaleLink};
+    use argos_core::graph::{LayerLink, ScaleLink};
     let x: Vec<f64> = (0..=10).map(f64::from).collect();
     for (layer, parent) in [(0, 0), (1, 5), (1, 1)] {
         let curves = vec![curve("A", "mA", &x, |v| v), curve("B", "mA", &x, |v| -v)];
@@ -2590,7 +2590,7 @@ fn plot_columns_pairs_the_columns_of_a_floating_column() {
 }
 
 /// A scatter plot of three points with error 1 in Y and 0.5 in X.
-fn error_project(direction: sheaf_core::graph::ErrorDirection, cap: f64) -> (Project, WindowId) {
+fn error_project(direction: argos_core::graph::ErrorDirection, cap: f64) -> (Project, WindowId) {
     let mut p = Project::new();
     let book = p.add_workbook("b");
     p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
@@ -2621,7 +2621,7 @@ fn error_path(p: &Project, g: WindowId) -> String {
 
 #[test]
 fn error_bars_follow_direction_and_cap_width() {
-    use sheaf_core::graph::ErrorDirection::{Both, Minus, Plus};
+    use argos_core::graph::ErrorDirection::{Both, Minus, Plus};
     // 3 points, two axes; per point and axis: Both = bar + 2 caps, Plus and Minus = bar + 1 cap.
     let moves = |d: &str| d.matches('M').count();
     let (p, g) = error_project(Both, 8.0);
@@ -2641,7 +2641,7 @@ fn error_bars_follow_direction_and_cap_width() {
 
 #[test]
 fn error_bars_widen_the_automatic_range_on_their_side() {
-    use sheaf_core::graph::ErrorDirection::{Both, Plus};
+    use argos_core::graph::ErrorDirection::{Both, Plus};
     let (p, g) = error_project(Both, 8.0);
     let l = layer_data(&p, g);
     assert_eq!(data::axis_range(l.plots.iter(), data::Dim::Y, ScaleKind::Linear), Some((3.0, 7.0)));
@@ -2757,7 +2757,7 @@ fn golden_floating_bar_template() {
 
 #[test]
 fn golden_xy_error_bars() {
-    let (p, g) = error_project(sheaf_core::graph::ErrorDirection::Both, 8.0);
+    let (p, g) = error_project(argos_core::graph::ErrorDirection::Both, 8.0);
     compare_golden("xy-error", &svg_of(&p, g));
 }
 
@@ -3059,7 +3059,7 @@ fn a_histogram_counts_into_origins_automatic_bins() {
 fn histogram_bins_can_be_chosen() {
     let (mut p, g) = single_column_project(Template::Histogram, HIST_PROBE.to_vec());
     p.graph_mut(g).unwrap().layers[0].plots[0].hist =
-        sheaf_core::graph::HistogramStyle { bin_size: Some(10.0), begin: Some(40.0), end: Some(70.0), gap_pct: None };
+        argos_core::graph::HistogramStyle { bin_size: Some(10.0), begin: Some(40.0), end: Some(70.0), gap_pct: None };
     let l = layer_data(&p, g);
     let pd = &l.plots[0];
     assert_eq!((0..pd.end).map(|i| pd.y[i]).collect::<Vec<_>>(), vec![5.0, 3.0, 4.0]);
@@ -3111,9 +3111,9 @@ fn bubble_probe(template: Template) -> (Project, WindowId) {
         .unwrap();
     p.add_column(book, 0, Designation::Z, ColumnData::numeric(vec![1.0, 4.0, 2.0, 9.0, 3.0, 6.0, 8.0, 5.0])).unwrap();
     let g = p.plot_columns(template, &[y]).unwrap();
-    if let Some(dir) = std::env::var_os("SHEAF_T12_OUT") {
+    if let Some(dir) = std::env::var_os("ARGOS_T12_OUT") {
         let png = crate::render_png(&p, g, 300.0).unwrap();
-        std::fs::write(std::path::Path::new(&dir).join(format!("sheaf-{}.png", template.name())), png).unwrap();
+        std::fs::write(std::path::Path::new(&dir).join(format!("argos-{}.png", template.name())), png).unwrap();
     }
     (p, g)
 }
@@ -3166,9 +3166,9 @@ fn golden_bubble_color_mapped_template() {
 /// The pie of Origin's probe: values 3, 5, 2, 7, 4 (21 in all).
 fn pie_probe() -> (Project, WindowId) {
     let (p, g) = project(Template::Pie, vec![1.0, 2.0, 3.0, 4.0, 5.0], vec![vec![3.0, 5.0, 2.0, 7.0, 4.0]]);
-    if let Some(dir) = std::env::var_os("SHEAF_T12_OUT") {
+    if let Some(dir) = std::env::var_os("ARGOS_T12_OUT") {
         let png = crate::render_png(&p, g, 300.0).unwrap();
-        std::fs::write(std::path::Path::new(&dir).join("sheaf-pie.png"), png).unwrap();
+        std::fs::write(std::path::Path::new(&dir).join("argos-pie.png"), png).unwrap();
     }
     (p, g)
 }
@@ -3344,7 +3344,7 @@ fn polar_data_to_page_and_page_to_data_invert_each_other() {
     }
     // The same with the rotation and sense of the layer changed.
     let (mut p, g) = polar_probe(Template::Polar);
-    if let Some(sheaf_core::graph::Coords::Polar(c)) = p.graph_mut(g).map(|g| &mut g.layers[0].coords) {
+    if let Some(argos_core::graph::Coords::Polar(c)) = p.graph_mut(g).map(|g| &mut g.layers[0].coords) {
         c.zero_deg = 90.0;
         c.clockwise = true;
     }
@@ -3380,7 +3380,7 @@ fn the_radius_axis_of_a_polar_layer_follows_the_radius_values() {
     close(radii(1.13, 2.37), (1.0, 2.5, 0.5));
     close(radii(0.0, 2.37), (0.0, 3.0, 1.0));
     close(radii(3.2, 87.0), (0.0, 100.0, 20.0));
-    // (Origin kept steps of 0.5 and a limit of 2.25 for data -1 to 2; Sheaf only cuts the lower limit at 0.)
+    // (Origin kept steps of 0.5 and a limit of 2.25 for data -1 to 2; Argos only cuts the lower limit at 0.)
     assert_eq!(radii(-1.0, 2.0).0, 0.0);
     close(radii(1.45, 2.05), (1.4, 2.1, 0.2));
     // The angle axis ignores the data.
@@ -3443,8 +3443,8 @@ fn the_radius_axis_stands_left_of_the_circle_in_two_pieces_when_there_is_a_hole(
 #[test]
 fn a_polar_layer_in_radians_has_eight_ticks_labelled_in_pi() {
     let (mut p, g) = polar_probe(Template::Polar);
-    if let Some(sheaf_core::graph::Coords::Polar(c)) = p.graph_mut(g).map(|g| &mut g.layers[0].coords) {
-        c.angle_unit = sheaf_core::graph::AngleUnit::Radians;
+    if let Some(argos_core::graph::Coords::Polar(c)) = p.graph_mut(g).map(|g| &mut g.layers[0].coords) {
+        c.angle_unit = argos_core::graph::AngleUnit::Radians;
     }
     let geom = &crate::layout_geometry(&p, g).unwrap()[0];
     assert_eq!((geom.x.min, geom.x.max), (0.0, std::f64::consts::TAU));
@@ -3778,13 +3778,13 @@ fn floating_bar_and_column_legends_list_the_last_plot_first() {
 
 // ----- drawn objects (graphing spec section 17) ----------------------------
 
-fn graph_with_one_of_each_shape() -> (sheaf_core::Project, sheaf_core::WindowId) {
-    use sheaf_core::shape::{Shape, ShapeKind};
+fn graph_with_one_of_each_shape() -> (argos_core::Project, argos_core::WindowId) {
+    use argos_core::shape::{Shape, ShapeKind};
     let (x, curve) = golden_data();
     let (mut p, g) = project(Template::Line, x, vec![curve(30.0)]);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     let mut line = Shape::new(ShapeKind::Line, (0.1, 0.1), (0.4, 0.1));
-    line.dash = sheaf_core::graph::Dash::Dash;
+    line.dash = argos_core::graph::Dash::Dash;
     let mut arrow = Shape::new(ShapeKind::Arrow, (0.1, 0.3), (0.4, 0.5));
     arrow.color = Color { r: 200, g: 0, b: 0, a: 255 };
     arrow.head_at_start = true;
@@ -3828,7 +3828,7 @@ fn drawn_shapes_are_picked_by_outline_or_fill() {
 fn an_unfilled_rectangle_is_hit_on_its_edge_and_a_filled_ellipse_inside_only() {
     use crate::hit::{Hit, hit_test};
     use crate::scene::ObjectKind;
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
     let (x, curve) = golden_data();
     let (mut p, g) = project(Template::Line, x, vec![curve(30.0)]);
     let mut rect = Shape::new(ShapeKind::Rectangle, (0.1, 0.1), (0.4, 0.4));
@@ -3850,7 +3850,7 @@ fn an_unfilled_rectangle_is_hit_on_its_edge_and_a_filled_ellipse_inside_only() {
 fn the_topmost_of_overlapping_drawn_objects_is_picked() {
     use crate::hit::{Hit, hit_test};
     use crate::scene::ObjectKind;
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
     let (x, curve) = golden_data();
     let (mut p, g) = project(Template::Line, x, vec![curve(30.0)]);
     let fill = Some(Color { r: 200, g: 220, b: 255, a: 255 });
@@ -3864,7 +3864,7 @@ fn the_topmost_of_overlapping_drawn_objects_is_picked() {
     cover.fill = fill;
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     layer.shapes = vec![big, small, cover];
-    layer.labels.push(sheaf_core::graph::TextLabel::new("peak", 0.8, 0.8, sheaf_core::graph::Font::new("Arial", 10.0)));
+    layer.labels.push(argos_core::graph::TextLabel::new("peak", 0.8, 0.8, argos_core::graph::Font::new("Arial", 10.0)));
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let f = scene.layers[0].clip;
     let at = |x: f64, y: f64| hit_test(&scene, (f.x + x * f.w, f.y + y * f.h), 2.0);
@@ -3878,7 +3878,7 @@ fn the_topmost_of_overlapping_drawn_objects_is_picked() {
 fn a_thick_line_is_picked_on_its_visible_width() {
     use crate::hit::{Hit, hit_test};
     use crate::scene::ObjectKind;
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
     let (x, curve) = golden_data();
     let (mut p, g) = project(Template::Line, x, vec![curve(30.0)]);
     let mut line = Shape::new(ShapeKind::Line, (0.1, 0.5), (0.4, 0.5));
@@ -3949,7 +3949,7 @@ fn drop_lines_run_to_the_left_and_bottom_edges_in_the_plot_colour_by_default() {
     let blue = Color { r: 0, g: 0, b: 255, a: 255 };
     plot.decor.drop.horizontal = DropLine {
         on: true,
-        dash: sheaf_core::graph::Dash::Dash,
+        dash: argos_core::graph::Dash::Dash,
         width_pt: 2.0,
         color: Some(blue),
         ..DropLine::default()
@@ -4034,7 +4034,7 @@ fn the_layer_frame_draws_with_hidden_axes_and_uses_the_plot_rectangle() {
 fn the_display_tab_hides_data_unclips_it_and_puts_the_grid_on_top() {
     let (mut p, g) = decor_graph();
     p.graph_mut(g).unwrap().layers[0].y_axis.major_grid =
-        Some(sheaf_core::graph::LineStyle::solid(Color::rgb(200, 200, 200), 0.5));
+        Some(argos_core::graph::LineStyle::solid(Color::rgb(200, 200, 200), 0.5));
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let (grid, plots) = (scene.layers[0].grid.len(), scene.layers[0].plots.len());
     assert!(grid > 0 && plots > 0);
@@ -4059,7 +4059,7 @@ fn the_display_tab_hides_data_unclips_it_and_puts_the_grid_on_top() {
 
 #[test]
 fn print_svg_uses_saved_asymmetric_margins_and_rejects_invalid_setup() {
-    use sheaf_core::page_setup::{Margins, Orientation, Paper};
+    use argos_core::page_setup::{Margins, Orientation, Paper};
     let (mut p, g) = project(Template::Line, vec![0., 1.], vec![vec![0., 1.]]);
     let page = &mut p.graph_mut(g).unwrap().page;
     page.width_pt = 400.;
@@ -4170,7 +4170,7 @@ fn hidden_masked_points_leave_a_gap_and_nothing_red() {
 /// the layer taller than the page. Breaks switch the link off.
 #[test]
 fn a_linked_x_y_ratio_keeps_the_width_and_lets_the_height_follow_the_ranges() {
-    use sheaf_core::graph::AxisBreak;
+    use argos_core::graph::AxisBreak;
     let (mut p, g) = line_project_for_ratio();
     let set = |p: &mut Project, x: (f64, f64), y: (f64, f64)| {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
@@ -4200,15 +4200,15 @@ fn a_linked_x_y_ratio_keeps_the_width_and_lets_the_height_follow_the_ranges() {
     assert!((broken.h / broken.w - 24.0 / 15.0).abs() > 1e-3, "{broken:?}");
 }
 
-fn line_project_for_ratio() -> (Project, sheaf_core::WindowId) {
-    use sheaf_core::{ColumnData, Designation};
+fn line_project_for_ratio() -> (Project, argos_core::WindowId) {
+    use argos_core::{ColumnData, Designation};
     let mut p = Project::new();
     let book = p.add_workbook("R");
     let x: Vec<f64> = (0..=10).map(f64::from).collect();
     let y: Vec<f64> = x.iter().map(|v| 2.0 * v).collect();
     p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
     let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
-    let g = p.plot_columns(sheaf_core::template::Template::Line, &[yc]).unwrap();
+    let g = p.plot_columns(argos_core::template::Template::Line, &[yc]).unwrap();
     (p, g)
 }
 
@@ -4216,8 +4216,8 @@ fn line_project_for_ratio() -> (Project, sheaf_core::WindowId) {
 /// band of the break's gap (graphing spec 3.6); the page's "Connect line across Axis Break" draws it through.
 #[test]
 fn a_line_across_an_axis_break_is_cut_over_the_gap_unless_the_page_connects_it() {
-    use sheaf_core::graph::AxisBreak;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::graph::AxisBreak;
+    use argos_core::{ColumnData, Designation};
     let mut p = Project::new();
     let book = p.add_workbook("B");
     let x: Vec<f64> = (0..=10).map(f64::from).collect();
@@ -4263,7 +4263,7 @@ fn a_line_across_an_axis_break_is_cut_over_the_gap_unless_the_page_connects_it()
 /// pieces, and one line with the switch). A value that cannot be placed (here -1 on a log axis) still breaks it.
 #[test]
 fn connect_line_across_missing_data_joins_the_points_around_missing_rows() {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let mut p = Project::new();
     let book = p.add_workbook("M");
     let x: Vec<f64> = (0..=10).map(f64::from).collect();
@@ -4295,7 +4295,7 @@ fn connect_line_across_missing_data_joins_the_points_around_missing_rows() {
         if let ColumnData::Numeric(v) = &mut col.data {
             std::sync::Arc::make_mut(v)[2] = -1.0;
         }
-        pr.graph_mut(g).unwrap().layers[0].y_axis.scale = sheaf_core::graph::ScaleKind::Log10;
+        pr.graph_mut(g).unwrap().layers[0].y_axis.scale = argos_core::graph::ScaleKind::Log10;
     }
     assert_eq!(pieces(&p), 2);
 }
@@ -4395,9 +4395,9 @@ fn cumulative_skips_filtered_rows_and_the_range_follows_what_is_shown() {
     let book = p.workbooks().next().unwrap().id;
     let keep: Vec<bool> = (0..21).map(|r| r >= 10).collect();
     p.workbook_mut(book).unwrap().sheets[0].filter =
-        Some(sheaf_core::rowfilter::RowFilter { condition: "x>=10".into(), enabled: true, keep });
+        Some(argos_core::rowfilter::RowFilter { condition: "x>=10".into(), enabled: true, keep });
     let layer = &p.graph(g).unwrap().layers[0];
-    let add = sheaf_core::stack::cumulative_add(&p, layer);
+    let add = argos_core::stack::cumulative_add(&p, layer);
     assert_eq!(add[2].as_ref().unwrap()[3], 0.0, "filtered rows add nothing");
     assert_eq!(add[2].as_ref().unwrap()[12], 12.0 + 24.0);
     // Shown rows 10..=20: the lowest drawn Y is the bottom curve at X = 10 and the highest 120.
@@ -4420,7 +4420,7 @@ fn a_fitted_curve_of_a_cumulative_member_rides_on_the_sum_below_it() {
 // ----- stacked histograms (graphing spec 13.16) -------------------------------
 
 /// Three numeric columns with different ranges in one sheet.
-fn stacked_hist_project() -> (Project, Vec<sheaf_core::ColumnId>) {
+fn stacked_hist_project() -> (Project, Vec<argos_core::ColumnId>) {
     let mut p = Project::new();
     let book = p.add_workbook("data");
     let cols = [
@@ -4448,7 +4448,7 @@ fn stacked_histograms_make_native_bottom_first_panels_with_independent_bins_and_
     for (k, l) in graph.layers.iter().enumerate() {
         assert_eq!(l.plots.len(), 1);
         assert_eq!(l.plots[0].y, ys[k]);
-        assert_eq!(l.plots[0].kind, sheaf_core::graph::PlotKind::Histogram);
+        assert_eq!(l.plots[0].kind, argos_core::graph::PlotKind::Histogram);
         assert!(l.plots[0].hist.bin_size.is_some());
         assert!(l.link.is_none());
         assert!(l.x_axis.show_tick_labels);
@@ -4544,7 +4544,7 @@ fn golden_cumulative_lines() {
 
 // ----- waterfall colour mapping (graphing spec 13.17) ---------------------------
 
-fn mapped_waterfall(mode: sheaf_core::graph::WaterfallColor) -> (Project, WindowId) {
+fn mapped_waterfall(mode: argos_core::graph::WaterfallColor) -> (Project, WindowId) {
     let fs: [Of; 3] = [&|x| x, &|x| 2.0 * x, &|x| 4.0 * x];
     let (mut p, g) = stacked(Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 }, &fs);
     p.graph_mut(g).unwrap().layers[0].waterfall_color = mode;
@@ -4552,7 +4552,7 @@ fn mapped_waterfall(mode: sheaf_core::graph::WaterfallColor) -> (Project, Window
 }
 
 /// The stroke colours of the paths of the first layer's plots.
-fn plot_stroke_colors(p: &Project, g: WindowId) -> Vec<sheaf_core::Color> {
+fn plot_stroke_colors(p: &Project, g: WindowId) -> Vec<argos_core::Color> {
     let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
     let mut out = Vec::new();
     for l in &scene.layers {
@@ -4567,7 +4567,7 @@ fn plot_stroke_colors(p: &Project, g: WindowId) -> Vec<sheaf_core::Color> {
 
 #[test]
 fn z_mapping_colours_each_curve_as_a_whole_by_its_z_and_draws_a_colour_scale() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     let (mut p, g) = mapped_waterfall(WaterfallColor::Z);
     // Z from a numeric long name; the other curves use their place in the stack (1 and 3).
     let c = plot_column(&p, g, 1);
@@ -4590,7 +4590,7 @@ fn z_mapping_colours_each_curve_as_a_whole_by_its_z_and_draws_a_colour_scale() {
 
 #[test]
 fn y_mapping_colours_segments_by_the_mean_y_of_their_ends_over_one_scale() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     let (p, g) = mapped_waterfall(WaterfallColor::Y);
     let layer = &p.graph(g).unwrap().layers[0];
     let d = data::collect(&p, layer);
@@ -4609,13 +4609,13 @@ fn waterfall_native_y_ramp_runs_from_red_low_to_blue_high() {
     let (mut p, g) = project(Template::Line, vec![0.0, 1.0, 2.0, 3.0], vec![vec![0.0, 0.0, 10.0, 10.0]]);
     let layer = &mut p.graph_mut(g).unwrap().layers[0];
     layer.stack = Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 };
-    layer.waterfall_color = sheaf_core::graph::WaterfallColor::Y;
+    layer.waterfall_color = argos_core::graph::WaterfallColor::Y;
     assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(255, 0, 0), Color::rgb(0, 255, 0), Color::rgb(0, 0, 255)]);
 }
 
 #[test]
 fn waterfall_native_z_ramp_assigns_red_low_and_blue_high() {
-    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Z);
+    let (p, g) = mapped_waterfall(argos_core::graph::WaterfallColor::Z);
     // Curves paint back to front: ordinal Z=3, 2, 1.
     assert_eq!(plot_stroke_colors(&p, g), vec![Color::rgb(0, 0, 255), Color::rgb(0, 255, 0), Color::rgb(255, 0, 0)]);
 }
@@ -4632,7 +4632,7 @@ fn color_bar_strip_colors(items: &[scene::Item]) -> Vec<Color> {
 
 #[test]
 fn waterfall_native_scale_has_blue_at_top_and_red_at_bottom() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     for mode in [WaterfallColor::Y, WaterfallColor::Z] {
         let (p, g) = mapped_waterfall(mode);
         let layer = &p.graph(g).unwrap().layers[0];
@@ -4649,7 +4649,7 @@ fn waterfall_native_scale_has_blue_at_top_and_red_at_bottom() {
 
 #[test]
 fn generic_color_bar_retains_blue_low_and_red_high_on_waterfall_layers() {
-    let (p, g) = mapped_waterfall(sheaf_core::graph::WaterfallColor::Y);
+    let (p, g) = mapped_waterfall(argos_core::graph::WaterfallColor::Y);
     let layer = &p.graph(g).unwrap().layers[0];
     let mut items = Vec::new();
     hexbin::draw_color_bar(
@@ -4697,7 +4697,7 @@ fn same_pieces(a: &[Vec<(f64, f64)>], b: &[Vec<(f64, f64)>]) {
 
 /// The geometry of the Y mapped waterfall equals that of the uncoloured one after `setup`.
 fn y_mapped_geometry_matches_plain(setup: impl Fn(&mut Project, WindowId)) -> Vec<Vec<(f64, f64)>> {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     let (mut p, g) = mapped_waterfall(WaterfallColor::None);
     setup(&mut p, g);
     let plain = merged_line_pieces(&p, g);
@@ -4732,7 +4732,7 @@ fn y_mapping_keeps_the_spline_connect_geometry() {
 
 #[test]
 fn y_mapping_honours_missing_data_and_connect_across_missing() {
-    use sheaf_core::graph::WaterfallColor;
+    use argos_core::graph::WaterfallColor;
     let setup = |p: &mut Project, g: WindowId| {
         let c = plot_column(p, g, 0);
         let mut v = p.numeric(c).unwrap().to_vec();
@@ -4756,7 +4756,7 @@ fn y_mapping_honours_missing_data_and_connect_across_missing() {
 
 #[test]
 fn y_mapping_cuts_lines_at_axis_breaks() {
-    use sheaf_core::graph::AxisBreak;
+    use argos_core::graph::AxisBreak;
     let without = y_mapped_geometry_matches_plain(|_, _| {}).len();
     let cut = y_mapped_geometry_matches_plain(|p, g| {
         let l = &mut p.graph_mut(g).unwrap().layers[0];
@@ -4813,7 +4813,7 @@ fn stacked_histogram_bins_ignore_masked_and_filtered_outliers() {
 /// category (graphing 18.12).
 #[test]
 fn column_labels_are_centred_on_their_own_bar_in_a_group() {
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::{ColumnData, Designation};
     let mut p = Project::new();
     let book = p.add_workbook("C");
     p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();

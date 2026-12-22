@@ -1,7 +1,7 @@
 # T76: Grouped Columns (indexed data) and Grouped Box Charts (B4 slice)
 
 **Status:** Done 2026-11-16 (Claude macOS, branch `grouped-indexed`; graphing 14.28). Built from Origin's documentation on a
-machine without Origin: every choice the documentation does not give is Sheaf's and **unmeasured** (14.28).
+machine without Origin: every choice the documentation does not give is Argos's and **unmeasured** (14.28).
 **Size:** M. **Branch:** `grouped-indexed`.
 **Spec:** [graphing.md 14.28](../spec/graphing.md). **Inventory:** Plot > Column/Bar/Pie > Grouped Columns (indexed data) and
 Plot > Statistics > Grouped Box Charts (2 greyed items, both `B4`).
@@ -27,8 +27,8 @@ Charts (template `grouped-box`). Both plot straight from the selected columns, w
 1. Core: `Template::GroupedColumns`/`GroupedBox`, `Plot.indexed`, `Project::plot_indexed`, level helpers (`core/src/indexed.rs`).
 2. Plot: means with SD/SE error bars, dodged boxes per level, category X axis (`plot/src/data.rs`, `layout.rs`, `plots.rs`).
 3. App: both Plot menu items, selection rule and status warning, Plot Details > Error Bar (None, SD, SE).
-4. CLI/MCP: `sheaf plot -t grouped-columns|grouped-box -y DATA --group G1[,G2] [--group-error none|sd|se]`.
-5. `.opj` export writes plain plots with a save warning; `.sheaf` round-trips the field.
+4. CLI/MCP: `argos plot -t grouped-columns|grouped-box -y DATA --group G1[,G2] [--group-error none|sd|se]`.
+5. `.opj` export writes plain plots with a save warning; `.argos` round-trips the field.
 6. Tests (core, plot, app `ui_tests/grouped_indexed.rs`, cli `tests/grouped_indexed.rs`, io `graph_feature_tests.rs`); docs.
 
 ## Done when

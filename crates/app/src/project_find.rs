@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use sheaf_core::{ColumnId, Project, WindowId};
+use argos_core::{ColumnId, Project, WindowId};
 
 use crate::panels::explorer;
 
@@ -240,7 +240,7 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
             for (i, layer) in g.layers.iter().enumerate() {
                 let at = |what: &str| format!("[{}]Layer{}!{what}", g.name, i + 1);
                 for (vertical, code) in [(false, "XB"), (true, "YL")] {
-                    let title = sheaf_plot::axis_title(project, g.id, i, vertical).unwrap_or_default();
+                    let title = argos_plot::axis_title(project, g.id, i, vertical).unwrap_or_default();
                     if spec.matches(&title) {
                         hits.push(FindHit {
                             range: at(code),
@@ -413,7 +413,7 @@ fn legend_shown(project: &Project, graph: WindowId, layer: usize) -> String {
     let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return String::new() };
     let names: Vec<String> =
         l.plots.iter().map(|p| project.column(p.y).map(|c| c.display_name().to_string()).unwrap_or_default()).collect();
-    let mut text = sheaf_plot::legend_text(project, graph, layer).unwrap_or_default();
+    let mut text = argos_plot::legend_text(project, graph, layer).unwrap_or_default();
     for (i, n) in names.iter().enumerate().rev() {
         text = text.replace(&format!("%({})", i + 1), n);
     }
@@ -423,8 +423,8 @@ fn legend_shown(project: &Project, graph: WindowId, layer: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation};
 
     /// Origin's probe project: Book1 with A 1..4 and B 10..40 (Current density, mA), a line graph of B.
     fn project() -> Project {
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn sticky_notes_are_found_with_the_notes() {
-        use sheaf_core::sticky::NoteTarget;
+        use argos_core::sticky::NoteTarget;
         let mut p = project();
         let (g, b) = (p.graphs().next().unwrap().id, p.workbooks().next().unwrap().id);
         for (t, text) in [
@@ -529,7 +529,7 @@ mod tests {
     fn worksheet_comments_search_the_full_text_and_respect_metadata_switches() {
         let mut p = project();
         let book = p.workbooks().next().unwrap().id;
-        let mut control = sheaf_core::Worksheet::new("Control");
+        let mut control = argos_core::Worksheet::new("Control");
         control.long_name = "Baseline reference".into();
         control.comments = "Second sweep\nBaseline and baseline drift".into();
         p.workbook_mut(book).unwrap().sheets.push(control);
@@ -549,7 +549,7 @@ mod tests {
 
     #[test]
     fn folder_scope_gates_graph_and_workbook_hits_by_window_membership() {
-        use sheaf_core::project::Folder;
+        use argos_core::project::Folder;
 
         let mut p = project();
         let root_book = p.workbooks().next().unwrap().id;
@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn folder_metadata_uses_names_and_full_comments_with_the_selected_scope() {
-        use sheaf_core::project::Folder;
+        use argos_core::project::Folder;
 
         let mut p = Project::new();
         p.root.name = "Survey".into();

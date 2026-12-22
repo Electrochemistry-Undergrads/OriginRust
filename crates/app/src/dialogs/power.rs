@@ -1,11 +1,12 @@
 //! Statistics > Power and Sample Size: one window for the power of a t test, the one-way ANOVA or a proportion or
 //! variance test (T415), or the sample size that reaches a wanted power. It needs no worksheet data; the result goes to a new workbook.
 
+use crate::buttons::PushButton as _;
+use argos_core::Document;
+use argos_core::analysis::Report;
+use argos_core::analysis::{PowerGoal, PowerKind, PowerSpec};
 use eframe::egui;
 use egui::DragValue;
-use sheaf_core::Document;
-use sheaf_core::analysis::Report;
-use sheaf_core::analysis::{PowerGoal, PowerKind, PowerSpec};
 
 /// The window of one power analysis.
 pub struct PowerDialog {
@@ -205,13 +206,13 @@ impl PowerDialog {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     match self.run(doc) {
                         Ok(report) => outcome = PowerOutcome::Done(Box::new(report)),
                         Err(e) => self.problem = Some(e),
                     }
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.push_button("Cancel").clicked() {
                     outcome = PowerOutcome::Closed;
                 }
             });

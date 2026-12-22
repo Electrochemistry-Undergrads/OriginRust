@@ -3,9 +3,9 @@
 //! dialog has Origin's tabs Input, Model, Descriptive Statistics, Means Comparison and Power Analysis; its Mean
 //! Plot tab, the Raw data layout and the Output tab are not built (the results go to a new sheet).
 
+use argos_core::ColumnId;
+use argos_core::analysis::{MeansComparison, PartialCorrSpec, ThreeWayAnovaSpec, ThreeWayEffect, ThreeWayTerms};
 use eframe::egui::{self, DragValue, Ui};
-use sheaf_core::ColumnId;
-use sheaf_core::analysis::{MeansComparison, PartialCorrSpec, ThreeWayAnovaSpec, ThreeWayEffect, ThreeWayTerms};
 
 /// The seven means comparison methods of the three-way ANOVA, in Origin's order.
 const METHODS: [MeansComparison; 7] = [
@@ -128,7 +128,7 @@ pub struct Anova3State {
 }
 
 impl Default for Anova3State {
-    /// Sheaf's own defaults for what Origin's dialog starts with (not read from Origin): all descriptive
+    /// Argos's own defaults for what Origin's dialog starts with (not read from Origin): all descriptive
     /// statistics, Tukey, no Levene, no power; the model has every interaction.
     fn default() -> Self {
         Anova3State {
@@ -270,7 +270,7 @@ impl Anova3State {
                 ui.weak(
                     "Pairs of the levels of A, B and C and of the cells of A*B. Origin's means comparison of the \
                      other interactions was not measured; its Holm columns pair each p-value with another \
-                     threshold, which is not reproduced (Sheaf lists the pairs by increasing p).",
+                     threshold, which is not reproduced (Argos lists the pairs by increasing p).",
                 );
             }
             Tab::Power => {
@@ -296,12 +296,12 @@ mod tests {
     use super::*;
 
     fn columns(n: usize) -> Vec<(ColumnId, String)> {
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let book = p.add_workbook("t");
         (0..n)
             .map(|i| {
                 let id = p
-                    .add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0]))
+                    .add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0]))
                     .unwrap();
                 (id, format!("C{i}"))
             })

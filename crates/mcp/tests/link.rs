@@ -1,18 +1,18 @@
-//! The link between `sheaf-mcp --attach` and the app (docs/spec/mcp.md section 11), tested with the real
+//! The link between `argos-mcp --attach` and the app (docs/spec/mcp.md section 11), tested with the real
 //! proxy code over a real socket (a Unix socket, and loopback TCP with its token) and a LinkServer in this
 //! process whose jobs a test thread runs the way the app's UI thread will.
 
+use argos_core::Document;
+use argos_mcp::files::Protected;
+use argos_mcp::link::client::{self, ClientOptions};
+use argos_mcp::link::discovery;
+use argos_mcp::link::frame::{self, Line};
+use argos_mcp::link::host::{Event, Job, LinkConfig, LinkServer, StartError, sweep};
+use argos_mcp::link::proto::{self, NoticeKind, Request};
+use argos_mcp::link::transport::{Endpoint, Kind, Listener, Stream};
+use argos_mcp::proxy::{self, ProxyConfig};
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_core::Document;
-use sheaf_mcp::files::Protected;
-use sheaf_mcp::link::client::{self, ClientOptions};
-use sheaf_mcp::link::discovery;
-use sheaf_mcp::link::frame::{self, Line};
-use sheaf_mcp::link::host::{Event, Job, LinkConfig, LinkServer, StartError, sweep};
-use sheaf_mcp::link::proto::{self, NoticeKind, Request};
-use sheaf_mcp::link::transport::{Endpoint, Kind, Listener, Stream};
-use sheaf_mcp::proxy::{self, ProxyConfig};
-use sheaf_mcp::roots::Roots;
 use std::io::{BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -300,7 +300,7 @@ impl Assistant {
     fn init(&self) {
         self.send(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test-client", "version": "1.0"}}}));
-        assert_eq!(self.reply(1)["result"]["serverInfo"]["name"], "sheaf-mcp");
+        assert_eq!(self.reply(1)["result"]["serverInfo"]["name"], "argos-mcp");
     }
 
     fn request(&self, id: u64, name: &str, args: Value) {
@@ -398,7 +398,7 @@ fn a_change_made_through_the_link_is_one_named_undo_step() {
 }
 
 fn proto_not_attached() -> String {
-    sheaf_mcp::exec::NOT_ATTACHED.to_string()
+    argos_mcp::exec::NOT_ATTACHED.to_string()
 }
 
 #[test]
@@ -432,7 +432,7 @@ fn the_proxy_sends_absolute_roots_only() {
     let roots = Roots::new(&[PathBuf::from("."), PathBuf::from("src")]).unwrap();
     let cfg = ProxyConfig::new(&roots);
     assert_eq!(cfg.roots.len(), 2);
-    let expected_root = sheaf_mcp::roots::plain(here.canonicalize().unwrap());
+    let expected_root = argos_mcp::roots::plain(here.canonicalize().unwrap());
     for r in &cfg.roots {
         assert!(Path::new(r).is_absolute() && Path::new(r).starts_with(&expected_root), "{r}");
     }
@@ -732,7 +732,7 @@ fn a_cancelled_call_that_waited_behind_another_never_runs() {
     // A is with the app (queued); B waits in the proxy behind it.
     who.request(2, "list_contents", json!({}));
     who.request(3, "list_contents", json!({}));
-    eventually("call 2 to wait in Sheaf", || a.exec.held_queued() == 1);
+    eventually("call 2 to wait in Argos", || a.exec.held_queued() == 1);
     std::thread::sleep(Duration::from_millis(50));
     for id in [3, 2] {
         who.send(json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}}));
@@ -801,7 +801,7 @@ fn a_socket_path_that_is_too_long_is_refused_with_the_way_out() {
     let dir = scratch.0.join("a".repeat(90)).join("run");
     let err = LinkServer::start(&dir, LinkConfig::new("1")).err().unwrap();
     assert!(
-        matches!(&err, StartError::Unusable(m) if m.contains("SHEAF_MCP_RUN_DIR") && m.contains("too long")),
+        matches!(&err, StartError::Unusable(m) if m.contains("ARGOS_MCP_RUN_DIR") && m.contains("too long")),
         "{err}"
     );
     // The lock was given back.
@@ -836,7 +836,7 @@ fn turning_the_link_off_with_clients_connected_is_prompt_and_leaves_no_files() {
         let r = who.reply(2)["result"].clone();
         assert_eq!((r["isError"].clone(), text(&r)), (json!(true), proto::CLOSED_FOR_ASSISTANT.to_string()));
         let r = who.call(3, "list_contents", json!({}));
-        assert!(text(&r).contains("no Sheaf is listening"), "{r}");
+        assert!(text(&r).contains("no Argos is listening"), "{r}");
         assert!(text(&r).contains(dir.to_str().unwrap()), "names the folder: {r}");
         // The lock is free again.
         assert!(discovery::acquire_lock(&dir).is_ok());
@@ -968,10 +968,10 @@ fn the_owner_replacing_the_project_tells_the_assistant_once() {
     let who = a.assistant();
     who.init();
     // A call that waits is answered with the news, and the notice that follows is not told again. The
-    // call must be queued in Sheaf before the project is replaced (T240: a fixed sleep was too short
+    // call must be queued in Argos before the project is replaced (T240: a fixed sleep was too short
     // under load, so the replace closed a connection still saying hello, or came before the call).
     who.request(2, "list_contents", json!({}));
-    eventually("call 2 to wait in Sheaf", || a.exec.held_queued() == 1);
+    eventually("call 2 to wait in Argos", || a.exec.held_queued() == 1);
     a.server.drop_connections(NoticeKind::Replaced);
     let r = who.reply(2)["result"].clone();
     assert_eq!((r["isError"].clone(), text(&r)), (json!(true), proto::REPLACED_FOR_ASSISTANT.to_string()));
@@ -1061,10 +1061,10 @@ fn the_binary_attaches_to_the_app_and_says_where_it_looked_when_there_is_none() 
     use std::process::{Command, Stdio};
     let a = app("bin", Kind::native());
     let run = |scratch: &Scratch, run_dir: &Path| -> Vec<Value> {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_argos-mcp"))
             .args(["--attach", "--root"])
             .arg(scratch.root())
-            .env("SHEAF_MCP_RUN_DIR", run_dir)
+            .env("ARGOS_MCP_RUN_DIR", run_dir)
             .env("HOME", &scratch.0)
             .env("LOCALAPPDATA", &scratch.0)
             .env("XDG_DATA_HOME", &scratch.0)
@@ -1094,7 +1094,7 @@ fn the_binary_attaches_to_the_app_and_says_where_it_looked_when_there_is_none() 
     assert_eq!(replies.len(), 3);
     assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 18);
     assert_eq!(replies[2]["result"]["isError"], false, "{}", replies[2]);
-    assert!(replies[0]["result"]["instructions"].as_str().unwrap().contains("attached to Sheaf"));
+    assert!(replies[0]["result"]["instructions"].as_str().unwrap().contains("attached to Argos"));
     a.stop();
 
     let none = Scratch::new("none");
@@ -1102,5 +1102,5 @@ fn the_binary_attaches_to_the_app_and_says_where_it_looked_when_there_is_none() 
     assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 18, "tools/list needs no app");
     let message = text(&replies[2]["result"]);
     assert_eq!(replies[2]["result"]["isError"], true);
-    assert!(message.contains("no Sheaf is listening") && message.contains(none.run().to_str().unwrap()), "{message}");
+    assert!(message.contains("no Argos is listening") && message.contains(none.run().to_str().unwrap()), "{message}");
 }

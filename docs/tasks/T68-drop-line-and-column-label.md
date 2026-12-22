@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-15 (Claude Windows, branch `plot-types-b4`; graphing 18.12). Left: the rest of B4
 in PLAN order (Grouped Columns (indexed data), Grouped Box Charts, Interval Plot, ...); the X axis and frame of
-the Column template itself still differ from Origin's ColumnLabel export (Sheaf draws the top/right frame lines
+the Column template itself still differ from Origin's ColumnLabel export (Argos draws the top/right frame lines
 and ticks every 2 here; Origin ticks every category, range 0.5..6.5) — that is the Column template, not this slice.
 **Size:** S. **Branch:** `plot-types-b4`.
 

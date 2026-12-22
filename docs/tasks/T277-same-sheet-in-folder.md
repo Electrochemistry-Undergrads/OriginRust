@@ -4,7 +4,7 @@
 sheet tab's menu has Activate This Sheet in All Books in Folder: every workbook of the book's Explorer
 folder (not its subfolders) with a sheet of the same name (any case) shows that sheet. Not measured
 (Origin 2027 is not installed; the release note names only the feature): the matching rule and the
-menu wording are Sheaf's.
+menu wording are Argos's.
 **Size:** S. **Spec:** `docs/spec/workbook-model.md` 13h.
 
 ## Tests

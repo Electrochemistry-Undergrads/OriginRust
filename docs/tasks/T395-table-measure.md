@@ -2,7 +2,7 @@
 
 **Status:** done 2026-11-23 (Claude Windows "claude:work", graphing "Tables"). Origin 2016's Graph > New Table window
 ("Add a linked table to a graph or a layout") has Layer, Number of Columns 5 and Number of Rows 8 (each 1 to 9),
-Table Title, Show Column Labels (off) and Table Name. Sheaf's New Table now starts with 8 rows of 5 cells and
+Table Title, Show Column Labels (off) and Table Name. Argos's New Table now starts with 8 rows of 5 cells and
 grows to at most 9 rows and 9 columns.
 **Size:** S. **Follows:** T136. **Spec:** graphing "Tables".
 

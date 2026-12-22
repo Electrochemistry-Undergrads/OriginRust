@@ -19,10 +19,10 @@ lines of the sheet, as Origin 2016's switches, ticked when shown.
 ## Origin facts
 
 The 2016 corner menu shows both header switches checked by default. The documented View tab
-identifies their screen bands. Workbook-model 13i records the reference and Sheaf's layout,
+identifies their screen bands. Workbook-model 13i records the reference and Argos's layout,
 per-sheet switches and recovery menu.
 
 ## Done when
 
-The nine items are enabled, ticked as measured and saved in `.sheaf` (named in the `.opj` save warning if
+The nine items are enabled, ticked as measured and saved in `.argos` (named in the `.opj` save warning if
 the writer cannot store them), one undo step each, fmt/clippy/tests pass, inventory and spec updated.

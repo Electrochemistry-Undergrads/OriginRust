@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::graph::{Connect, FillUnderMode};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{Connect, FillUnderMode};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 fn project(xs: Vec<f64>, ys: Vec<f64>, xmax: f64) -> (Project, WindowId, ColumnId) {
     let mut p = Project::new();

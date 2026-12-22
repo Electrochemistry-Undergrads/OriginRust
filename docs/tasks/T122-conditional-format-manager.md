@@ -34,11 +34,11 @@ undo. Fmt, strict Clippy and the full tests pass.
 
 ## Row dragging (2026-12-08)
 
-The grip follows the documented blank area to the left of a format name. Sheaf inserts the moved
+The grip follows the documented blank area to the left of a format name. Argos inserts the moved
 format at the dropped row, preserves the order of intervening formats, and keeps the moved format
 selected. Escape, an outside drop, the same row, or a document edit during dragging makes no
 additional project/history change. Grips are disabled during name/range editing. These cancellation
-and stale-index guards are Sheaf policies; no Origin 2016 measurement is claimed.
+and stale-index guards are Argos policies; no Origin 2016 measurement is claimed.
 
 Three App UI regressions cover long moves in both directions, selection, complete project
 undo/redo, cancellation and a concurrent reorder. The first regression was run before implementation

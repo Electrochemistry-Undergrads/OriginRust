@@ -1,8 +1,8 @@
-//! View > Project Browser (T433; Origin 2025b's Project Browser, Sheaf's own design): one list of the project's
+//! View > Project Browser (T433; Origin 2025b's Project Browser, Argos's own design): one list of the project's
 //! workbooks, sheets, columns and graphs with their metadata, searched as you type, from which an item is opened
 //! or the Long Name, Units or Comments of many items are set at once.
 //!
-//! Sheaf's choices (Origin 2025b not measured here, Origin 2016 has none): books, sheets and columns in project
+//! Argos's choices (Origin 2025b not measured here, Origin 2016 has none): books, sheets and columns in project
 //! order and then graphs; a search matches any of the name, location, Long Name, Units and Comments, ignoring
 //! case; a field an item does not have (a graph's Units) is left alone.
 

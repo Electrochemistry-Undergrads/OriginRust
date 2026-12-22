@@ -1,7 +1,7 @@
 """Prints crates/calc/tests/fixtures/capability_reference.rs: process capability indices and parts per million for
-`sheaf_calc::capability` (T365), from numpy and scipy.
+`argos_calc::capability` (T365), from numpy and scipy.
 
-- d2(n) is integrated numerically (scipy.integrate.quad of 1 - Phi(x)^n - (1 - Phi(x))^n), independent of Sheaf's
+- d2(n) is integrated numerically (scipy.integrate.quad of 1 - Phi(x)^n - (1 - Phi(x))^n), independent of Argos's
   six-decimal table.
 - Lognormal: maximum likelihood of the logs (divisor n); Weibull: the shape solved with brentq on the profile
   likelihood equation. Quantiles and tails from scipy.stats.

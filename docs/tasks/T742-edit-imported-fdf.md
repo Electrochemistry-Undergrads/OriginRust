@@ -5,7 +5,7 @@
 
 ## Goal
 
-Edit Function in Tools > Fitting Function Organizer also works for `.FDF` files that Sheaf did not write, and loses
+Edit Function in Tools > Fitting Function Organizer also works for `.FDF` files that Argos did not write, and loses
 nothing the file holds.
 
 ## Origin facts

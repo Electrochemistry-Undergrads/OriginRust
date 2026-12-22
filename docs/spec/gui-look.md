@@ -1,4 +1,4 @@
-# How Origin looks and behaves: the interface, described for Sheaf
+# How Origin looks and behaves: the interface, described for Argos
 
 Interface compatibility reference for workbook and graph windows, menus, dialogs and controls.
 Reference images are local development artifacts; filenames below identify the relevant views.
@@ -111,7 +111,7 @@ bold [seen]. The horizontal divider can be dragged. Context menus [spec F].
 
 ### Existing command entry points (T63)
 
-Sheaf's Standard Duplicate button uses the active workbook or graph, even when a different
+Argos's Standard Duplicate button uses the active workbook or graph, even when a different
 Explorer row is selected, and is state-disabled without an active window. Explorer's window
 context Duplicate uses that clicked window, including a hidden one. Both call the existing
 Window > Duplicate operation, show and activate the copy, and create one undo step. Four UI
@@ -120,13 +120,13 @@ context cancellation and Undo/Redo; the existing Explorer and Window-menu tests 
 
 The Plot > Statistics Probability Plot and Q-Q Plot entries remain unavailable, assigned to
 B8/T14 after the T63 C review. The published [plot_prob defaults](https://docs.originlab.com/x-function/ref/plot_prob/)
-include Blom scores and a 95% confidence band; Sheaf's existing descriptive-statistics tools
+include Blom scores and a 95% confidence band; Argos's existing descriptive-statistics tools
 use Filliben positions and lack that band control. Their dispatch cannot establish equivalent
 Plot-menu behavior. The existing tools remain documented in statistics section 16; no new
 Origin 2016 numeric measurement was made by this entry-point review.
 
 
-### Format bar: selected graph text (Sheaf, T58 slice 3)
+### Format bar: selected graph text (Argos, T58 slice 3)
 
 For a selected title, label or legend, the bar shows its installed font family and point size,
 pressed Bold/Italic state, size increase/decrease and a Font Color menu with all 24 Classic
@@ -281,7 +281,7 @@ Pictures: `gr-plain.png` area, `wb-*.png`, `rc-*.png`, `wb-m04-column.png`; seco
 - **Ctrl+U in a workbook**: the Tools menu shows Ctrl+U beside Options [seen 2, `toolsmenu.png`],
   but pressing Ctrl+U with a column selected in a workbook did not open Options; it switched
   on the Underline button of the format toolbar and underlined the cell text [seen 2,
-  `opts.png`]. Sheaf should not bind Ctrl+U to Options inside a worksheet.
+  `opts.png`]. Argos should not bind Ctrl+U to Options inside a worksheet.
 - **Set Column Values dialog** [seen, `m4.png`; seen 2, `setvals.png`, opened by Ctrl+Q with the
   column selected]: title "Set Values - [Book1]Sheet1!Col("Signal")", a text menu line "Formula,
   wcol(1), Col(A), Function, Variables, Options", a row "Row (i): From <auto> To <auto>", a
@@ -292,11 +292,11 @@ Pictures: `gr-plain.png` area, `wb-*.png`, `rc-*.png`, `wb-m04-column.png`; seco
   second box "Before Formula Scripts" with its own grey hint. The dialog is small (about 425 x
   335 px), has minimise, a disabled maximise and a close X (no "?"); the formula box has the
   text cursor on opening [seen 2].
-- **Sheaf Set Multiple Columns Values (T53, 2026-11-15).** Column > Set Multiple Columns Values...
+- **Argos Set Multiple Columns Values (T53, 2026-11-15).** Column > Set Multiple Columns Values...
   (Ctrl+Shift+Q; the Column menu and the column right-click menu) is enabled when two or more
   columns of the sheet are selected and greyed with the hint "Select two or more columns first"
   otherwise; Set Column Values (Ctrl+Q) stays one-column only. It opens the same Set Values
-  window with these differences, all Sheaf choices and not measured in Origin: the title reads
+  window with these differences, all Argos choices and not measured in Origin: the title reads
   "Set Multiple Columns Values - [Book1]Sheet1!Col(B:D)" (`B:D` for three or more side-by-side
   columns, otherwise the short names with commas, such as `Col(B, D)`); the `Col(B:D)=` label
   has no first/previous/next/last buttons (the window edits the selection together); the
@@ -310,10 +310,10 @@ Pictures: `gr-plain.png` area, `wb-*.png`, `rc-*.png`, `wb-m04-column.png`; seco
   Windows measurements still to make with `tools/origin-ref`: the window title, whether the
   navigation buttons are hidden or step through the selection, and the label text beside the
   row range (see `docs/spec/expression-language.md` section 7 for the `j` measurements).
-- **Sheaf Set Values function search (T09, 2026-11-14).** Find beside the column navigation,
+- **Argos Set Values function search (T09, 2026-11-14).** Find beside the column navigation,
   or Function > Search Functions, opens Search and Insert Functions. Keyword matches cover
   the names, categories, arguments and descriptions in the existing Function-menu catalog;
-  multiple words must all match, without case sensitivity. A selected entry shows Sheaf's
+  multiple words must all match, without case sensitivity. A selected entry shows Argos's
   own description and example. Add Function, a double click, or Enter from the search field
   inserts through the same formula-cursor path as the Function menu. Cancel, Escape and the
   search window's close button keep the staged formula and worksheet data. Choosing a
@@ -322,7 +322,7 @@ Pictures: `gr-plain.png` area, `wb-*.png`, `rc-*.png`, `wb-m04-column.png`; seco
   This follows Origin's published [Search and Insert Functions behavior](https://docs.originlab.com/origin-help/wks-setcolval-menuopt-dialog/).
   The installed-2016 capture attempts (local `scratch/t09-function-search`: Ctrl+Q found no
   dialog, and `csetvalue -d` returned false) did not produce a usable control capture. The
-  search-window layout and the multi-keyword matching rule are Sheaf choices; no new installed
+  search-window layout and the multi-keyword matching rule are Argos choices; no new installed
   Origin layout/default measurement is claimed. Formula-search UI tests live in
   `dialogs/set_values.rs`, separately from other sessions' app UI regressions.
 - **Workbook File menu** [seen 2, `wb-file.png`, `wb-file-more.png`]. Short form: Open... (Ctrl+O),
@@ -387,7 +387,7 @@ W:labtalk/ref/wks-obj, W:originlab.com/2023]:
   clicking Freeze Panes; `wks.frozen$=""` unfreezes. So the frozen part is everything above and left of
   the selected cell; a whole row freezes rows only and a whole column columns only (inferred).
 
-Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
+Argos's choices, all **unmeasured** (to check on Windows against Origin):
 
 - **Counting.** Rows count in displayed rows (with a filter, the first n rows that pass) and columns in
   visible columns (hidden ones are skipped), both in sheet order. The label rows are not counted: they
@@ -399,7 +399,7 @@ Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
 - **Toggle.** The one command freezes from the selection when nothing is frozen and unfreezes whatever is
   frozen otherwise, whatever the selection. It is one undo step, "Freeze panes" or "Unfreeze panes". The
   shortcut does not work while a cell or label is being edited.
-- **State.** Per sheet, saved in `.sheaf` (`frozen`: rows, columns; absent when nothing is frozen). The
+- **State.** Per sheet, saved in `.argos` (`frozen`: rows, columns; absent when nothing is frozen). The
   `.opj` writer cannot store it: saving to `.opj` warns and the companion keeps it.
 - **Clamping.** The setting is never changed by the window size; when drawing, the frozen rows leave at
   least three body rows and the frozen block (row header and columns) takes at most half of the width.
@@ -435,9 +435,9 @@ Origin facts (from the help pages and X-Function reference, not measured; no Ori
 - Highlight Top Bottom is `wcolortb`: Top N Items, Top N%, Bottom N Items, Bottom N%, on the selected
   columns. Its default N and colours are not documented.
 
-Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
+Argos's choices, all **unmeasured** (to check on Windows against Origin):
 
-- **Rules.** Per sheet (`cond_formats`, saved in `.sheaf`, absent when empty), a list: name, range
+- **Rules.** Per sheet (`cond_formats`, saved in `.argos`, absent when empty), a list: name, range
   (columns by id plus first row and an optional last row, none meaning to the end of the data), rule
   and colours. A selection of whole columns, rows or the sheet, or a block of cells, gives the range;
   a block that reaches the last data row follows the data from then on. A label cell or nothing
@@ -451,7 +451,7 @@ Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
   switchable off) for the maximum and the minimum, Origin's defaults above, row-wise.
 - **Top Bottom.** Window with Name, Mode (Top N Items, Top N%, Bottom N Items, Bottom N%), N (default
   10, so "Top 10 Items") and one Fill/Font pair, defaulting to the Min Max maximum colours for Top and
-  the minimum colours for Bottom (Sheaf's own). Each column of the selection is ranked on its own. N %
+  the minimum colours for Bottom (Argos's own). Each column of the selection is ranked on its own. N %
   is taken of the numbers in the column and rounds up (at least one item).
 - **Order.** A new rule goes to the top of the list; the earlier rule wins the whole cell, so a cell
   coloured by a rule is not touched by a later one. Filtered (hidden) rows are ranked like the others.
@@ -481,7 +481,7 @@ Generation** (Limited Mixing, 3-Color Limited Mixing with **Middle Position** By
 Percent or By Value, Introducing Other Colors in Mixing, Load Palette), **Flip**, **Below** and
 **Above** colours for values outside From..To. A new rule goes on top; the upper rule wins.
 
-Sheaf's choices, all **unmeasured**:
+Argos's choices, all **unmeasured**:
 
 - **Scope.** One set of levels over the whole range (all its columns and rows together); the same
   numbers count as for the other rules (text, empty, NaN and masked cells are left out). Each level
@@ -502,16 +502,16 @@ Sheaf's choices, all **unmeasured**:
   Colors span the heatmap levels using RGB interpolation between adjacent list entries. Flip reverses
   the sampled colors. The rule stores the selected list name and RGB values, which reopen in Edit
   Rule. OriginLab documents the palette controls. The interpolation and selection of built-in lists
-  follow Sheaf's existing palette behavior. [Conditional Heatmap documentation](https://docs.originlab.com/origin-help/conditional-format/#Colors)
+  follow Argos's existing palette behavior. [Conditional Heatmap documentation](https://docs.originlab.com/origin-help/conditional-format/#Colors)
 - **Palette files (2026-12-01).** Select Palette > Load JASC Palette imports a `.pal` text file.
   [Origin Color Manager](https://docs.originlab.com/origin-help/color-manager/) lists JASC among its
   import formats. The [public format description](https://developer.gimp.org/core/standards/)
-  specifies the JASC-PAL header, version 0100, a color count and RGB integer triplets. Sheaf accepts
+  specifies the JASC-PAL header, version 0100, a color count and RGB integer triplets. Argos accepts
   1 to 256 colors, LF or CRLF, optional UTF-8 BOM and surrounding field whitespace, up to 64 KiB.
   Invalid headers, counts, RGB values, missing or extra colors report an error and keep the draft's
   prior palette. Cancelling the chooser changes nothing. The rule embeds the file's name and RGB
   values, so deleting or changing the source file does not change the worksheet or Edit Rule.
-  The direct import route and its bounds are Sheaf policy, with no new native measurement.
+  The direct import route and its bounds are Argos policy, with no new native measurement.
   Other palette-file formats and complementary mixing remain open.
 - **Adobe ACT files (2026-12-09).** Select Palette > Load Adobe ACT Palette loads
   a `.act` RGB table through the shared bounded reader described in graphing7.12.
@@ -536,7 +536,7 @@ Sheaf's choices, all **unmeasured**:
 - **Defaults** (Origin's are not documented): Auto Rescale, Linear, By Count 10, Fill Background
   with contrast text, Limited Mixing from white RGB(255,255,255) to RGB(248,105,107); Middle
   RGB(255,235,132) at 50 %. Introducing Other Colors in Mixing remains disabled.
-- **Files.** `.sheaf` and the `.opj.sheaf` companion keep the rule; `.opj` warns as for the other
+- **Files.** `.argos` and the `.opj.argos` companion keep the rule; `.opj` warns as for the other
   rules; XLSX writes the current colours as a snapshot, with the same warning.
 - One undo step, "Conditional heatmap"; Remove Conditional Format removes it like the other rules.
 
@@ -550,7 +550,7 @@ Items and Least Frequent N% (cumulative frequency >= 1 - N %). Conditional Outli
 "as in a box chart": **IQR** with **Coef** (default 1.5; fences Q1 - Coef x IQR and Q3 + Coef x IQR,
 3 for the outer fences) or **SD** (the box chart's Whisker Range = SD) with Coef.
 
-Sheaf's choices, all **unmeasured**:
+Argos's choices, all **unmeasured**:
 
 - **Pareto items.** Every non-empty, unmasked cell of the whole range is an item: a number (equal
   numbers, 0 and -0 included, are one item) or a text (text cells of Text & Numeric and text
@@ -576,7 +576,7 @@ double-click, **Range** is reselected or typed, **Edit Rule** reopens the rule's
 Up**/**Move Down** (or dragging a row) reorder and **Remove** deletes; a new format is added at the
 top and the upper format wins where ranges overlap.
 
-Sheaf's choices, all **unmeasured**:
+Argos's choices, all **unmeasured**:
 
 - The window lists Name, Range (the columns' short names and rows, for example `B, C; rows 1 to
   end`) and Rule (a few words: `Top 10 Items`, `Highlight Min Max, column-wise`, `Heatmap, 10
@@ -601,7 +601,7 @@ Sheaf's choices, all **unmeasured**:
   [Manager documentation](https://docs.originlab.com/origin-help/conditional-format/#Edit_the_Conditional_Format)
   describes dragging from that left-hand area to change priority; this was checked in the docs on
   2026-12-08, not measured in Origin 2016, which has no conditional-format manager.
-  Sheaf moves the complete format to the destination row, keeps the intervening formats in order,
+  Argos moves the complete format to the destination row, keeps the intervening formats in order,
   and keeps the moved format selected. The whole drag is one "Move conditional format" undo step.
   Dropping on the source row, outside the list, or after Escape changes no rule or history entry.
   A drag also expires if the document changes before release; it cannot apply an old row index to
@@ -611,7 +611,7 @@ Sheaf's choices, all **unmeasured**:
   the notation above; a block that reaches the last data row follows the data (`B[2]:B[0]`). Enter applies it and
   Escape discards it, as for a typed range; the editor gets the keyboard back when the mouse button goes up. What was selected before the edit began, a label cell, and a selection
   on another sheet or in another workbook change nothing. Origin's documentation says the range can be reselected
-  but not how the window behaves meanwhile; keeping the window in place, with the sheet usable beside it, is Sheaf's.
+  but not how the window behaves meanwhile; keeping the window in place, with the sheet usable beside it, is Argos's.
 
 
 #### Conditional Highlight (T123)
@@ -625,7 +625,7 @@ example `x == "Male"`); Date/Time columns name 2 to 5 after, on or after, before
 20132812 = RGB(204,51,51) by default. `extend` colours whole rows; values may come from a fly-out
 of statistics functions.
 
-Sheaf's choices, all **unmeasured**:
+Argos's choices, all **unmeasured**:
 
 - The window: Condition (Origin's nine names, a value, two values for Between, a text box for Text
   that contains and Custom), Join (None, And, Or) with a second condition, and the Fill/Font pair
@@ -634,7 +634,7 @@ Sheaf's choices, all **unmeasured**:
   "not equal to". Equality is exact. Between includes both values, in either order.
 - Text that contains matches the cell's text as the worksheet shows it (numbers too, for example
   `5` in `2.5`), case-sensitive; an empty text matches nothing.
-- Custom is an expression of Sheaf's expression language in `x`, the cell's number, true when not
+- Custom is an expression of Argos's expression language in `x`, the cell's number, true when not
   zero (`x > 2 && mod(x, 2) == 0`); it may use functions and constants but no other names and no
   columns, and OK refuses one that does not parse or uses another name, saying why. Text values in
   custom conditions (`x == "Male"`) are not supported: text cells never match Custom.
@@ -654,9 +654,9 @@ W:origin-help/insnote-to-wkscell, W:x-function/ref/insertcmt]:
 - Not documented: how to delete a note, the tab's colour and size, behaviour under sort/insert/delete,
   export.
 
-Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
+Argos's choices, all **unmeasured** (to check on Windows against Origin):
 
-- **Storage.** Per sheet (`Worksheet.notes`, core `notes.rs`, saved in `.sheaf`, absent when empty): a
+- **Storage.** Per sheet (`Worksheet.notes`, core `notes.rs`, saved in `.argos`, absent when empty): a
   list sorted by column id and data row, so the saved form is deterministic and a lookup is a binary
   search (no per-cell scan). Plain text only; empty text is never stored. A note may sit on an empty
   cell (beyond the data rows) and then follows its row position like any other.
@@ -683,7 +683,7 @@ Sheaf's choices, all **unmeasured** (to check on Windows against Origin):
   Duplicate (window or sheet) and File > Append keep the notes, on the copy's own columns.
 - **Not carried.** Operations that build a new sheet (Transpose, Stack/Unstack, Split Columns, Reduce
   Rows, Filter Rows to a new sheet) do not copy notes; neither do the `.opj` writer (save to `.opj`
-  warns "N cell note(s) are not written"; the `.opj.sheaf` companion keeps them), CSV and Excel export.
+  warns "N cell note(s) are not written"; the `.opj.argos` companion keeps them), CSV and Excel export.
 - **Left out.** Notes window, rich text, `@NCP`, Mini Toolbar button, hovering only on the tab, notes
   on labels/headers.
 
@@ -708,21 +708,21 @@ Raw captures remain local in `re-workspace/scratch/t59-format-toolbar/`; palette
 foregrounded the main window between opening and picking were excluded because that closes the
 popup. The toolbar and worksheet area used for measurements were unobscured.
 
-Sheaf's shared **Format toolbar** targets selected cells, whole rows/columns, or the selected
+Argos's shared **Format toolbar** targets selected cells, whole rows/columns, or the selected
 label cell. Font, Size, Bold, Italic, Underline, the basic eight text colours and eight fill colours plus None apply in one "Format cells"
 undo step, leaving values and number formats untouched. Mixed family/size fields are blank;
-Bold/Italic/Underline use the first displayed selected cell's state (mixed Underline is Sheaf's
+Bold/Italic/Underline use the first displayed selected cell's state (mixed Underline is Argos's
 existing toolbar policy; its mixed state was not separately measured). Selecting another cell, sheet or
 workbook, editing a cell, or changing the document makes an older toolbar request inert.
 Whole columns include future rows and keep compact format ranges. Size accepts 4..96 pt (0
-restores the default); these bounds remain Sheaf's existing policy, not a measured Origin limit.
+restores the default); these bounds remain Argos's existing policy, not a measured Origin limit.
 Worksheet size-step controls stay disabled as observed; graph controls keep their own behaviour.
 
 Further Origin 2016 measurements (Windows, 2026-11-16, synthetic cells): the U button and
 Ctrl+B/I/U toggle Bold/Italic/Underline on the selected cell. Fill Color red changes only A1's
 background; None clears it. Ctrl+U on a Long Name label toggles that label separately. Ctrl+U
 on a whole column underlines its data cells while its Long Name label stays
-unchanged. Sheaf implements these target distinctions through the existing format ranges.
+unchanged. Argos implements these target distinctions through the existing format ranges.
 Keyboard formatting belongs to worksheet selections when the grid has the keyboard; text
 editors, dialogs, popups and Project Explorer retain their keys. Graph Ctrl+I stays Zoom In.
 Each key press is one Undo step; multiple presses in a frame retain their order. Fill palettes
@@ -735,12 +735,12 @@ use the separate profile policy below.
 **Conditional and manual fill priority (documentation audit, 2026-12-07).** Origin's current
 [Basic Operations on Worksheet](https://docs.originlab.com/origin-help/basic-operations-on-wks/)
 documents matched conditional fill above manual Style-toolbar fill, with banded rows below both.
-Sheaf's existing resolver follows the first two levels: a matching rule supplies its fill without
+Argos's existing resolver follows the first two levels: a matching rule supplies its fill without
 replacing the saved manual range. An unmatched cell or a removed rule reveals the manual fill.
 The grid, print/image tables and Excel snapshot all use that resolver. A Core integration regression
 covers both application orders, match/unmatch/rematch, rule removal, unaffected cells and unchanged
 saved ranges. This establishes the documented fill contract, not Native2016 precedence, text-colour
-priority, banded-row support or rule-overlap parity. Conditional text colours retain Sheaf's existing
+priority, banded-row support or rule-overlap parity. Conditional text colours retain Argos's existing
 priority policy pending measurement; no rendering, format model or mutation rule changes.
 
 **Custom worksheet colours (Origin 2016, measured 2026-11-16).** Both Font Color and Fill Color
@@ -751,10 +751,10 @@ neighbouring cells and values stayed intact. The Custom list dropdown instead of
 Load and Open Increment Editor (not invoked). Captures/control dumps remain local in
 `re-workspace/scratch/t59-custom-colors/`; only the owned unobscured dialogs/results are evidence.
 
-Sheaf adds **Custom...** to the worksheet Font Color and Fill Color menus. Its one-off RGB
+Argos adds **Custom...** to the worksheet Font Color and Fill Color menus. Its one-off RGB
 chooser validates whole numbers 0..255, previews the opaque colour and applies on OK or Enter;
 Cancel, Escape and the close box discard the draft. Starting from the current manual colour
-(white when fill is None) is Sheaf policy, differing from the measured empty native slot. A
+(white when fill is None) is Argos policy, differing from the measured empty native slot. A
 choice changes only the captured range and property, preserving other styles and data, with
 one Undo for an effective change. Selection, project-generation or revision changes invalidate
 the request. Text and fill survive native project and `.opj` companion reopen through the
@@ -769,10 +769,10 @@ not a fresh Native field-bound or HSL-edit measurement. The conversion follows t
 [HSL/sRGB mathematical model](https://www.w3.org/TR/css-color-4/#hsl-to-rgb).
 
 The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
-HTML fields and add Hue, Saturation and Luminance fields. Sheaf accepts whole numbers
+HTML fields and add Hue, Saturation and Luminance fields. Argos accepts whole numbers
 0..255, rounds the conversion to opaque RGB bytes, wraps hue 255 to hue 0 and seeds hue
 0 from gray RGB. These input bounds, rounding, achromatic choice and compact layout are
-explicit Sheaf policies; exact Native HSL mutation and edge behaviour remain unmeasured.
+explicit Argos policies; exact Native HSL mutation and edge behaviour remain unmeasured.
 The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
 draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
 colour recovers the draft. A saved colour resets all three forms. Merely displaying
@@ -800,12 +800,12 @@ draft or document. None and nonopaque drafts cannot be added. The existing RGBA
 control and optional-colour checkbox retain their behavior. Cancel keeps added
 preferences and discards unapplied formatting. Context removal edits only the
 pool, preserving drafts and applied colours. Compact menu layout, shared profile,
-capacity/order, atomic storage and failure behavior are explicit Sheaf policies,
+capacity/order, atomic storage and failure behavior are explicit Argos policies,
 not measured Native2016 layout or file formats. Category defaults/families, model,
 grid, print/export and IO engines are unchanged; existing fields preserve applied
 colours. Unused wells remain profile-only, with no project palette or new list format.
 
-**Format Cells draft lifetime (T59, Sheaf policy, 2026-12-09).**
+**Format Cells draft lifetime (T59, Argos policy, 2026-12-09).**
 The dialog captures the document generation and revision with its existing cell or
 label target. An external edit, Undo/Redo, view adjustment that changes the document
 revision, or whole-project replacement closes the old dialog without applying its
@@ -822,7 +822,7 @@ format calculations keep their behavior. Closing a stale window retains formats
 already applied and discards only its remaining local draft; existing history and
 preference storage are unchanged. No model, Core, IO or project-file fields are added.
 
-**Format Cells numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+**Format Cells numeric RGB/HSL drafts (T59, Argos policy, 2026-12-08).**
 The two optional text/fill controls add a separate RGB / HSL... entry. Six numeric
 fields accept whole numbers from 0 to 255; the last edited RGB or HSL group controls
 preview, Use, Enter and the draft's Add to Custom. Valid edits synchronize the
@@ -845,7 +845,7 @@ pool's existing rejection rule. Worksheet Properties' shared optional-colour wid
 and the separate worksheet toolbar chooser are unchanged. HTML entry, native picker
 geometry, eyedropper and named/project palettes remain separate work.
 
-**Worksheet Properties numeric RGB/HSL drafts (T59, Sheaf policy, 2026-12-08).**
+**Worksheet Properties numeric RGB/HSL drafts (T59, Argos policy, 2026-12-08).**
 The nine Format categories reuse the Format Cells numeric chooser above, alongside
 their existing optional RGBA swatches and saved wells. Each category's stored text
 and fill seed the fields independently; an absent colour uses the existing black
@@ -861,13 +861,13 @@ in the per-category Properties draft. Numeric Cancel/dismissal and outer Cancel 
 their separate boundaries. Existing project-generation, revision and sheet guards
 still close stale Properties windows. The original swatches and None checkboxes,
 parent Escape handling, validation/apply engine and the numeric chooser body/math
-are unchanged. The compact adapter, byte input and context-reset policies are Sheaf
+are unchanged. The compact adapter, byte input and context-reset policies are Argos
 choices; the archived worksheet display tuples support the shared scale inference,
 not new native Properties HSL mutation, bounds or rounding evidence. No fresh native
 measurement is claimed. HTML input, eyedropper and named/project palettes remain
 separate work.
 
-**Format Cells and Properties HTML follow-up (T59, Sheaf policy, 2026-12-09).**
+**Format Cells and Properties HTML follow-up (T59, Argos policy, 2026-12-09).**
 The shared numeric chooser above adds an HTML field while retaining its RGB / HSL...
 entry label and all six numeric fields. It reuses the checked graph HTML draft logic:
 six ASCII hexadecimal RGB digits, optional `#`, either letter case and surrounding
@@ -876,7 +876,7 @@ last edited RGB, HSL or HTML input controls preview, Use, Enter and Add; invalid
 active input cannot fall back to an older valid representation. Valid edits update
 the other representations, while an untouched RGB seed and its source opacity stay
 exact. HTML edits retain typed spelling; opening or numeric edits show uppercase
-`#RRGGBB`. These bounded syntax and synchronization rules are Sheaf policy; the
+`#RRGGBB`. These bounded syntax and synchronization rules are Argos policy; the
 documented HTML-input contract below supplies no new native mutation measurement.
 
 Use/Enter still choose only the local optional colour, and outer Apply/OK commits
@@ -891,10 +891,10 @@ Eyedropper, native chooser geometry and named/project palettes remain separate w
 **Worksheet HTML colour entry (T59, documented contract, 2026-12-08).**
 Origin's [custom-colour documentation](https://docs.originlab.com/origin-help/customize-plotcolor/#Defining_a_Custom_Color)
 describes HTML input alongside RGB and HSL. This is documentation evidence, not a new Origin 2016
-measurement. Sheaf's worksheet toolbar Font Color/Fill Color > Custom... choosers add an HTML
+measurement. Argos's worksheet toolbar Font Color/Fill Color > Custom... choosers add an HTML
 field. The bounded syntax is six RGB hex digits, with an optional `#`, either letter case and
 optional surrounding whitespace. Three-digit shorthand, alpha bytes and colour names are rejected;
-these syntax limits are Sheaf policy for the existing opaque RGB chooser.
+these syntax limits are Argos policy for the existing opaque RGB chooser.
 
 Valid HTML updates RGB and the rounded HSL display; valid RGB or HSL edits and saved-well
 choices update HTML. Opening or choosing a well displays uppercase `#RRGGBB`; typing retains
@@ -915,8 +915,8 @@ that fill while retaining Royal text, with neighbouring cells and source values 
 Captures and RGB measurements remain local in `re-workspace/scratch/t59-classic-colors/`.
 Dark Yellow is RGB 128/128/0, Olive is 0/128/0 and Royal is 0/0/160; Green remains 0/255/0.
 
-Sheaf keeps the eight existing named choices and adds **More Classic colors** with the other
-16 to worksheet Font Color and Fill Color. The compact text-submenu grouping is a Sheaf UI
+Argos keeps the eight existing named choices and adds **More Classic colors** with the other
+16 to worksheet Font Color and Fill Color. The compact text-submenu grouping is an Argos UI
 choice; Origin uses swatches. These choices use the existing captured range requests, effective
 no-op checks and one-step Undo, including independent labels and compact whole columns. Both
 menu levels close after a choice; the separate Custom... RGB chooser remains available. Graph
@@ -937,7 +937,7 @@ those colours also followed the sorted values, becoming blue, green, red.
 In the third worksheet, fills initially covered both columns, but `c1:=1 c2:=1`
 sorted only A. A became 10, 20, 30 with blue, white, red fills. B stayed 300, 100, 200
 with its original red, blue, white fills. These controls confirm the selected-column
-manual text/fill portion of Sheaf's existing format-reordering policy
+manual text/fill portion of Argos's existing format-reordering policy
 (`cellformat::sorting_moves_formats_with_their_rows`); no runtime change was needed.
 
 All 36 before/after numeric readbacks and six original PNGs were checked; the PNGs were
@@ -963,7 +963,7 @@ white, yellow; initial text colours were red, blue, `color(green)`, black.
   red/white/blue/yellow and text became red/green/blue/black.
 
 The fills and text colours followed the observed row permutation in every case.
-Sheaf already moves manual formats with values and keeps equal-key rows stable in
+Argos already moves manual formats with values and keeps equal-key rows stable in
 both directions (`Project::sort_range_in_rows` and `sort_nested_in_rows`). Its ascending
 tie order therefore differs from this native fixture. No general Origin tie algorithm
 or stable-sort guarantee follows from these examples, and no sort-engine change is made.
@@ -992,7 +992,7 @@ Both columns initially had red/blue/white/yellow fills, or red/blue/green/black 
 The missing-key row kept its blue manual fill/text and its B = 901 identity in both
 directions. The other rows' colours also followed their values in both columns.
 These controls extend the measured manual-colour policy to numeric missing keys;
-Sheaf already moves manual formats with the row permutation, so no runtime change
+Argos already moves manual formats with the row permutation, so no runtime change
 was needed. Masked rows, other style properties, conditional precedence and native
 storage remain outside these controls. Earlier sort paragraphs retain their dated scope.
 
@@ -1011,7 +1011,7 @@ minimum, including label rows, filtered views and frozen panes. Geometry stores 
 intervals and draws only visible rows. Manual data-font edits through the toolbar or Format
 Cells retain the greatest measured height before or after the edit, following the existing
 Origin 2016 growth/shrink observations above. The minimums are saved in compact row intervals;
-whole-column targets include their open-ended tails as Sheaf policy. They follow whole-row
+whole-column targets include their open-ended tails as Argos policy. They follow whole-row
 insert/delete, and survive project saves and OPJ companions. Bare legacy OPJ saves report their
 omission. Explicit row heights and fitted sheet dimensions override these minimums. Label rows
 retain derived heights, and category-default edits do not create new minimums.
@@ -1046,7 +1046,7 @@ control lists and PID/start-time cleanup proofs stay in ignored scratch
 
 Changing this worksheet category does **not** auto-fit Origin's existing fixed-height rows;
 large text clips. A later manual cell-font edit can grow its row based on neighboring text.
-Sheaf's category-default policy still derives row heights from effective Data fonts in the
+Argos's category-default policy still derives row heights from effective Data fonts in the
 grid, print and image paths, subject to saved manual-font minimums and explicit sizes. Category
 edits do not create retained minimums; this is separate from Origin's fixed-height category behavior.
 
@@ -1076,16 +1076,16 @@ with REGDB_E_CLASSNOTREG before creating an instance or sending input. No regist
 installation change was made. All owned instances/guards closed and foreign identities were
 preserved; ignored `t59-label-default-families/native-proof.json` records zero positive applied
 label-family measurements. Family selection follows the documented contract below; current/future
-inheritance, manual priority and Automatic remain explicit Sheaf policies, unverified in Native.
+inheritance, manual priority and Automatic remain explicit Argos policies, unverified in Native.
 
-Sheaf enables Format > Worksheet... (F4) with a separate Worksheet Properties window, a Format
+Argos enables Format > Worksheet... (F4) with a separate Worksheet Properties window, a Format
 section and Data, Long Name, Units and Comments Apply To categories. Data family/size reach
 all current and future data cells;
 manual per-range properties take precedence. Drafts and Cancel/Escape are inert, each Apply/OK
 is one Undo step, and stale document/sheet requests close. Unchanged OK creates no history.
 The three supported label categories expose installed family and point size and reach existing/future columns
 independently. Switching categories retains drafts; Apply/OK writes all changed drafts together.
-The compact layout, draft policy and manual-label precedence are Sheaf choices; manual-label
+The compact layout, draft policy and manual-label precedence are Argos choices; manual-label
 priority remains unverified against Native. Existing derived label heights remain in use.
 Family-only edits keep point-size overrides absent. Automatic clears only the category family.
 The value then comes from the next category or the existing Arial fallback.
@@ -1103,12 +1103,12 @@ and 20 for Units and Comments. The category kept Origin's fixed row heights.
 The family choice is documented. The live probe measured point sizes.
 [Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-Sheaf's Column Labels category sets family and size for those same label cells.
+Argos's Column Labels category sets family and size for those same label cells.
 Manual properties take precedence, followed by the individual Long Name, Units or
 Comments setting and then Column Labels. The category's Automatic family and
 Default size restore inheritance for that property. Type 0 to select Default size.
 The dialog retains drafts when switching categories and commits them together.
-Sheaf continues to derive row heights from the effective text.
+Argos continues to derive row heights from the effective text.
 
 **Header fonts (T59).** In a private Origin 2016 workbook, Column Header at 18 pt
 enlarged the column names, including a newly added column. Row Header at 20 pt
@@ -1118,7 +1118,7 @@ heights fixed in the probe, clipping some of the larger captions. The Format
 tab manual documents the family control. The live probe measured size.
 [Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-Sheaf's Column Header and Row Header categories set family and point size
+Argos's Column Header and Row Header categories set family and point size
 independently. Existing and future headings share each setting. Automatic
 family and Default size (enter 0) restore the default for that property. The
 grid derives enough height for visible heading text, including in frozen
@@ -1139,7 +1139,7 @@ assignment produced identical worksheet pixels in both runs. The confirmed
 mutation used the documented worksheet properties.
 [LabTalk Wks object](https://docs.originlab.com/labtalk/ref/wks-obj/)
 
-In Sheaf, F4 > Standard sets the base family and point size for data, headings
+In Argos, F4 > Standard sets the base family and point size for data, headings
 and label text. Each specific category or manual cell property can override
 either part. Set the size to 0 or Default to restore inheritance, including in
 Data. Grid widths and base row heights scale by the Standard point size divided
@@ -1155,7 +1155,7 @@ order gave the same result. A new column displaying a formula also used
 18 pt. Origin kept the label row height fixed during these changes.
 [Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-In Sheaf, F4 > F(x)= sets the formula label cells' family and size. Manual
+In Argos, F4 > F(x)= sets the formula label cells' family and size. Manual
 formatting wins per property, followed by F(x)=, Column Labels and Standard.
 Automatic family and Default size clear the corresponding override. The grid,
 print and worksheet images use the resolved font. Excel reports that it omits
@@ -1169,7 +1169,7 @@ category palette was applied. Setting the same cell colors on A2 after the
 category change produced the same result.
 [Worksheet Properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
 
-In Sheaf, choose Data in Worksheet Properties to set or clear text and fill
+In Argos, choose Data in Worksheet Properties to set or clear text and fill
 defaults independently. The color controls use the same picker and saved RGB
 wells as Format Cells. Apply and OK commit the active drafts in one Undo
 step. Conditional colors keep their existing priority, followed by manual
@@ -1185,7 +1185,7 @@ appearance. Manual Long Name colors set before the category palette and
 manual Units colors set after it both took precedence.
 [Worksheet Properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
 
-In Sheaf, choose Column Labels to set independent text and fill defaults for
+In Argos, choose Column Labels to set independent text and fill defaults for
 these label rows. The Data and Column Labels drafts survive switching
 categories and commit together on Apply or OK. Manual formatting resolves
 each property first. The grid, print and worksheet images use the result.
@@ -1198,7 +1198,7 @@ new columns. The parameter row retained the Column Labels colors. Manual
 colors on Long Name and Units cells took precedence before and after the
 category changes. [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-Sheaf exposes text and fill controls for the four rows in Worksheet
+Argos exposes text and fill controls for the four rows in Worksheet
 Properties. Clearing either control restores that property's Column Labels
 default. The picker, saved RGB wells, Apply and Undo are shared with the
 other categories. Excel writes the resolved colors for exported labels and
@@ -1210,7 +1210,7 @@ Column Header fill. Row Header colors reached the row numbers and label
 captions. Data and label cells kept their colors.
 [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-Sheaf uses those scopes for the two Worksheet Properties categories. The
+Argos uses those scopes for the two Worksheet Properties categories. The
 grid draws selection colors on selected headings, and print uses the
 worksheet palette. Worksheet images omit these headings. Excel reports
 that heading colors are omitted.
@@ -1227,7 +1227,7 @@ The same Standard assignments through `wproperties` produced pixel-identical
 regions in both orders, while explicit category assignments changed the
 worksheet. [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-Sheaf uses those Standard scopes beneath individual, category and manual
+Argos uses those Standard scopes beneath individual, category and manual
 colors. Clearing either Standard control restores the ordinary fallback for
 that property. The grid, print and worksheet images use the resolved styles.
 Excel writes the styles in the current rectangle and exported label rows.
@@ -1241,7 +1241,7 @@ gave pixel-identical worksheet regions. The current Format-tab help lists
 both Data and Standard.
 [Origin Worksheet Properties Format tab](https://docs.originlab.com/origin-help/wksproperties-dialog-format-tab/)
 
-In Sheaf, the Data checkbox starts indeterminate until a sheet has a saved
+In Argos, the Data checkbox starts indeterminate until a sheet has a saved
 choice. The default hides numeric markers in the grid and shows them in
 print and worksheet images. Check the box to hide the markers in all three
 views, or clear it to show them. Apply and OK save the choice for the sheet
@@ -1256,7 +1256,7 @@ returned the worksheet region to its original pixels.
 [Origin Worksheet Properties View tab](https://docs.originlab.com/origin-help/wksproperties-dialog-view-tab/)
 [Origin worksheet properties settings](https://docs.originlab.com/x-function/ref/wproperties/)
 
-In Sheaf, Worksheet Properties opens on Format. Its View tab edits the same
+In Argos, Worksheet Properties opens on Format. Its View tab edits the same
 six switches as the worksheet corner menu. Apply and OK commit View and
 Format drafts in one Undo step.
 
@@ -1271,7 +1271,7 @@ checked, a request for three rows retained three rows of data and the test
 window displayed 14 rows.
 [Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
 
-Sheaf's Size tab sets the grid allocation and column count. Added rows stay
+Argos's Size tab sets the grid allocation and column count. Added rows stay
 sparse and added columns start empty. The tab identifies reductions that
 affect stored data or columns. A retained locked column with values below
 the requested count prevents that resize. The dialog permits up to
@@ -1289,7 +1289,7 @@ and new percentages entered at 18 pt still used the original 16 px and
 default PDF output matched byte for byte at the default, 300%, and 0%.
 [Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
 
-Sheaf displays its automatic grid measurements until the values are
+Argos displays its automatic grid measurements until the values are
 edited. Explicit percentages round to whole grid pixels and work on the
 scrolling and frozen parts of the sheet. A hidden View heading keeps its
 measurement for when it is shown again. Numbers entered with a Standard
@@ -1307,7 +1307,7 @@ the defaults, five at 200% row height, and ten with those rows and 300%
 column width.
 [Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
 
-Sheaf saves the two bulk sizes and applies them to the grid, printed
+Argos saves the two bulk sizes and applies them to the grid, printed
 pages, and worksheet images. Column Properties can set a width for an
 individual column after the bulk edit. The grid keeps rows at least one
 pixel tall and columns at least eight pixels wide. Printed pages and
@@ -1320,7 +1320,7 @@ it fixed. The test worksheet exported identical PNG pixels and decoded
 PDF drawing operations at zero and 20 points.
 [Origin Worksheet Properties Size tab](https://docs.originlab.com/origin-help/wksproperties-dialog-size-tab/)
 
-Sheaf accepts 0 to 255 points and keeps the gap above the scrolling
+Argos accepts 0 to 255 points and keeps the gap above the scrolling
 grid. Zero removes it. The worksheet tabs stay available in short
 windows.
 
@@ -1333,7 +1333,7 @@ The three-row sheet retained that count on Enter in its last row,
 including when Enter committed a cell edit.
 [Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
 
-Sheaf's Miscellaneous tab saves the switch per worksheet. A larger
+Argos's Miscellaneous tab saves the switch per worksheet. A larger
 viewport can increase the sparse allocation without adding an Undo
 step. An explicit smaller Row Number still trims the data to the
 requested row, and Auto Add Rows keeps enough blank rows for the
@@ -1349,7 +1349,7 @@ PNG used the fitted dimensions, and the default PDF went from four
 pages to one in the 80-row fixture.
 [Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
 
-Sheaf applies the fit when the switch is enabled and follows later
+Argos applies the fit when the switch is enabled and follows later
 viewport changes. It keeps the fitted sizes when the switch is cleared.
 The stored sizes also drive worksheet image and PDF geometry.
 Scroll remains available on an axis if a long sheet reaches the
@@ -1365,7 +1365,7 @@ Y-axis maximum from 4.5 to 1,250 when the outlier was included. Origin
 documents the setting for rows hidden by a data filter or Hide Rows.
 [OriginLab hidden-row reference](https://docs.originlab.com/quick-help/exclude-hidden-filter-rows/)
 
-Sheaf checks the box by default. Clear it to use the worksheet's
+Argos checks the box by default. Clear it to use the worksheet's
 filter-hidden values in plots and analyses. Each source worksheet supplies
 its own setting. The filter controls which rows the worksheet displays.
 Apply and OK save the setting as one Undo step.
@@ -1377,7 +1377,7 @@ targeted cells. Origin documents the minimum width for empty cells, the
 maximum width for filled cells and -1 for automatic row height.
 [Origin Worksheet Properties Miscellaneous tab](https://docs.originlab.com/origin-help/wksproperties-dialog-misc-tab/)
 
-Sheaf measures the displayed text and its cell font. A whole-sheet resize
+Argos measures the displayed text and its cell font. A whole-sheet resize
 also accounts for visible headings and labels when sizing columns. Width
 bounds use worksheet characters and height bounds use lines. The action
 sets the touched column widths and body row heights in one Undo step.
@@ -1393,7 +1393,7 @@ Rich Text/Float/Disable Editing are off, Allow Enter/Wrap Text are on, Ellipsis 
 Merge is None. Other controls and mutation/precedence rules were not measured.
 
 The stock **Set Data Style** submenu contains Rich Text, Wrap Text, Float and More...; there is
-no Default entry. More... opens that same selected-range Format Cells dialog. Sheaf enables More
+no Default entry. More... opens that same selected-range Format Cells dialog. Argos enables More
 through its existing Format Cells command. Rich Text works since T208 (2026-11-20, not measured): a ticked
 switch that turns a cell-format property on or off for the selected cells (one undo step, "Set Data
 Style"; off by default, as measured); a cell with it on draws Origin's label markup (`\b()`, `\i()`,
@@ -1410,11 +1410,11 @@ also uses Set Data Style > Rich Text for report cells. Raw captures and control 
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
 named default-action follow-up were excluded from behavioural claims.
 
-Sheaf's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
+Argos's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
 retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,
 text/fill colour, horizontal alignment, Clear Formats, OK, Cancel and Apply. It starts from the
 first selected cell and applies only changed properties. The layout and choices of that subset
-remain Sheaf's policy; Origin's text-control and per-cell numeric-display features are not supplied
+remain Argos's policy; Origin's text-control and per-cell numeric-display features are not supplied
 by this window. Vertical alignment, named/project palettes and remaining dialog/precedence
 measurements remain open.
 **Vertical alignment probe (Origin 2016, 2026-11-16).** A numeric data cell A1 was
@@ -1430,7 +1430,7 @@ The [official Format-tab reference](https://docs.originlab.com/origin-help/wkspr
 lists font family/size and colour controls; that current reference is separate from the
 2016 measurements. A supported vertical-alignment route and its mutation rules still
 need to be established before adding a per-range model field or a live control.
-Sheaf retains its current placement. The successful selected-A1 and settled Format/Size
+Argos retains its current placement. The successful selected-A1 and settled Format/Size
 captures, control lists, hashes and cleanup proof are local in
 `re-workspace/scratch/t59-cell-vertical-align/native-proof.json`. The unsuccessful script
 command, unselected-cell dialog, incorrect tab clicks and early paint snapshots are
@@ -1555,12 +1555,12 @@ Origin 2016 (scripted clicks and pictures, scratch `re-workspace/scratch/t60/zoo
   changes nothing.
 - View > Zoom All: corrected in graphing 23.1 (a zoom of the active graph so that all objects, also those outside the page, fit; the "Hit ESC" reminder belongs to Full Screen).
 
-Sheaf (`crates/app/src/graph_zoom.rs`, `graph_view.rs`): the same Zoom In mode (one click, x2,
+Argos (`crates/app/src/graph_zoom.rs`, `graph_view.rs`): the same Zoom In mode (one click, x2,
 re-centred, up to 3200 %), Zoom Out by halves to 25 %, Whole Page, the Zoom-Panning tool (drag, +/-
 x1.25/x0.85 about the middle, arrows 2 pt, wheel x1.25/x0.85 a notch about the pointer: the wheel's
-factor and anchor are Sheaf's choice) on the Tools bar, manual scroll bars, and, without the tool,
+factor and anchor are Argos's choice) on the Tools bar, manual scroll bars, and, without the tool,
 the wheel scrolling a zoomed page (Shift+wheel sideways) and Ctrl+wheel zooming about the pointer
-(Sheaf's choices: Origin's wheel without the tool was not measured). Zoom is per window, screen-only
+(Argos's choices: Origin's wheel without the tool was not measured). Zoom is per window, screen-only
 and not saved; every click, drag and hit-test goes through the zoomed transform. The page raster is
 capped at 4096 px a side (the texture is stretched beyond that). Origin's additional scroll
 margin remains open. Zoom All and the Tools-bar
@@ -1568,9 +1568,9 @@ Scale In/Scale Out are T69 (graphing 23, built).
 
 The Standard toolbar shows the active graph's actual zoom rounded to a whole percent and
 offers the five measured presets. Type a whole number with an optional `%` and press Enter.
-Escape or moving focus away discards the draft. Sheaf clamps values to 25–3200 percent and
+Escape or moving focus away discards the draft. Argos clamps values to 25–3200 percent and
 keeps the current view centre where the scroll range allows. The field and presets apply only
-to graph windows. The validation and centre anchoring are Sheaf choices.
+to graph windows. The validation and centre anchoring are Argos choices.
 [Origin graph page zoom](https://docs.originlab.com/origin-help/zoom-graphpage/)
 
 ## 5. Dialogs, as seen
@@ -1705,7 +1705,7 @@ disabled controls are grey; blue bold text marks a hint or a state message.
   spectrum data and Goal"). The page itself: "Recalculate" drop-down (Manual), a blue sentence
   describing the goal, **Goal** with five radio buttons (Integrate Peaks (selected), Create
   Baseline, Subtract Baseline, Find Peaks, Fit Peaks (Pro)), and an "Input" tree node with a
-  read-only range box (`[Book1]Sheet1!(A"Conc",B"Signal")`). So Sheaf's peak analysis could
+  read-only range box (`[Book1]Sheet1!(A"Conc",B"Signal")`). So Argos's peak analysis could
   be a wizard of pages with Goal, Baseline Mode, Baseline Treatment, Find Peaks, Integrate Peaks
   and Finish. Pages after the first [not seen].
 - **Analysis, Statistics, Image, Format, Help menus** [seen, `wb-analysis.png`]: Analysis:
@@ -1842,7 +1842,7 @@ tolerance. Thus `!=` is deliberately not the complement of tolerant `=`. Numeric
 numbers, whereas String searches use displayed text and preserve ordinary substring replacement
 when wildcards are off. Wildcard replacement substitutes the entire matching cell with literal text.
 
-Sheaf follows these measured controls and rules in the existing dialog, with a shared Find/Replace
+Argos follows these measured controls and rules in the existing dialog, with a shared Find/Replace
 window, preserved inputs across its tabs, selected-cell seeding and one undo step per replacement
 action. Formula columns retain their existing replacement protection. Search, invalid input, Close
 and Escape create no document edit. Case and whole-cell String behavior remains available; old
@@ -1862,10 +1862,10 @@ visible. Whole-column and row-header selections offer it, including a column wit
 value and a single whole row; a single selected data cell does not. The final fresh-range probe
 explicitly restores the checked setting; its control dump and action log confirm it.
 
-Sheaf snapshots the opening columns and rows, offering that checked scope for blocks, columns,
+Argos snapshots the opening columns and rows, offering that checked scope for blocks, columns,
 rows and Select All. Numeric and String searches (including backward search and wildcards),
 single replacement and Replace All respect it. Clearing numeric nonmatches also stays inside
-the range. Finding a cell moves Sheaf's worksheet selection to that hit; the saved search range
+the range. Finding a cell moves Argos's worksheet selection to that hit; the saved search range
 survives until a successful unchecked search, which hides the option. Origin instead retains
 the visible selected rectangle while showing a restricted hit. Four additional UI regressions
 and one matching fixture cover range retention, option visibility, both replacement paths,
@@ -1931,7 +1931,7 @@ the Go To dialog open. The earlier all-black choose/reset images are excluded as
 the clear `verified-menu/` captures and post-OK coordinates supersede them.
 Select Columns opens a separate Column Browser, defaulting to Current Sheet and offering project,
 folder, recursive folder and book scopes, a column table and Add/Remove controls. That general
-browser is now available from Sheaf's Go To flyout (follow-up below).
+browser is now available from Argos's Go To flyout (follow-up below).
 
 The Column Browser follow-up (`re-workspace/scratch/t02-column-browser/verified/` and
 `followup/`) uses eight isolated Origin 2016 instances, each with explicit input-field resets.
@@ -1953,14 +1953,14 @@ performs the navigation. Browser Cancel preserves the parent's typed column and 
 
 Thus Go To uses the chosen column's position in its original worksheet; choosing a column from
 another book does not activate that book. Several added columns behave as the last column in
-this Origin version. Sheaf copies both observed rules, including the qualified display string.
+this Origin version. Argos copies both observed rules, including the qualified display string.
 Editing the column field, picking a normal flyout item or Reset discards the browser choice;
 Reset still preserves Row. The five scope labels are Current Project, Current Folder, Current
 Folder (recursive), Current Book and Current Sheet. Scope can persist in Origin across temporary
 instances: the final restore explicitly selects Current Sheet, with its control dump retained.
 Cancelled Go To commands return false even though the browser was successfully captured.
 
-Sheaf lists the current project's column metadata and filters these scopes without changing
+Argos lists the current project's column metadata and filters these scopes without changing
 workbook data, folder contents or activation. Folder scopes use the original workbook's folder;
 unlisted windows belong to root. Added ranges survive scope changes. The browser starts at
 Current Sheet each time; preferences are not saved. The parent remains open on browser Cancel
@@ -1982,7 +1982,7 @@ disabled block button, so its activation/result are excluded; later probes check
 enablement and skip disabled buttons. One composite capture failed to open the browser and
 is excluded; its fresh-instance retry supplies the valid block-plus-singleton observation.
 
-Sheaf now supports plain, Ctrl/Command and Shift row clicks, Shift+Up/Down and select-all
+Argos now supports plain, Ctrl/Command and Shift row clicks, Shift+Up/Down and select-all
 while the top table has focus. Add preserves selected columns in table order; block add
 requires consecutive columns in one worksheet. Blocks remain single lower rows for Remove
 and reference transfer. Scope changes clear the top selection and preserve added ranges.
@@ -2020,7 +2020,7 @@ per case: 18 valid cases. The first empty-sheet attempt used two columns, which 
 parent flyout and caused the fixed menu click to miss the browser; that case is excluded and
 replaced by the four-column capture. Scope is explicitly restored to Current Sheet.
 
-Sheaf uses the measured sheet bound and leading-integer conversion, retains reversed and
+Argos uses the measured sheet bound and leading-integer conversion, retains reversed and
 single-row intervals, and refuses invalid bounds without closing the child. A block's row subset
 stays attached to its added range when another lower row is removed. Enter accepts the default
 without toggling Entire Column(s), and respects a focused Cancel button. Ten additional UI
@@ -2047,17 +2047,17 @@ reaches C6. The failed first follow-up batch left the browser open after an Esca
 ended at its own instance watchdog; it is excluded. The seven repeated cases use fresh instances
 and explicit Cancel buttons, and the final capture restores Current Sheet.
 
-Sheaf now implements these temporary exclusions, nearest-row selection, original column ordinals,
+Argos now implements these temporary exclusions, nearest-row selection, original column ordinals,
 scope/reopen reset and independent lower ranges. Seven UI regressions cover both single-row
 positions, duplicate names, both multi-selection orders, all-column removal, scope/reopen reset,
 already-added ranges and gapped block refusal, with unchanged project data and history.
 
-Sheaf's Go To now follows the measured input order/focus, right-aligned OK/Cancel and optional-coordinate, zero/end,
+Argos's Go To now follows the measured input order/focus, right-aligned OK/Cancel and optional-coordinate, zero/end,
 extension and clamping behavior. Its capacity remains data length plus 30 spare view rows;
 there is no new stored worksheet row count. Short names and the first matching long name are
 accepted, ignoring ASCII case; numeric input keeps its index meaning. Rows use nonnegative 32-bit
 integer input; the exact native upper bound was not stress-tested. The size/current hint reports
-Sheaf's actual view and first selected coordinate. No project data or undo state is
+Argos's actual view and first selected coordinate. No project data or undo state is
 changed by navigation, empty OK, Cancel or Escape. A fresh reveal target clears stale cell
 geometry so the selected blank row can actually scroll into view. Explicit far-column jumps use
 the full horizontal distance rather than stopping after four viewport-sized steps; the column
@@ -2075,7 +2075,7 @@ all windows of the same folder, including floating and hidden windows; the selec
 blue frame; arrow keys and a mouse click also select; clicking Ctrl alone closes it. LabTalk:
 `doc -nav` then Tab [W:origin-help/operate-childwindow-basic].
 
-Sheaf's choices (unmeasured, the documentation gives no order, Esc or sizes):
+Argos's choices (unmeasured, the documentation gives no order, Esc or sizes):
 
 - **Order:** most recently activated first (`Workspace::recent_order`; activation by click, menu,
   Project Explorer, Go To, opening). So the first Ctrl+Tab selects the second card, the previous
@@ -2094,7 +2094,7 @@ Sheaf's choices (unmeasured, the documentation gives no order, Esc or sizes):
 - **macOS:** Ctrl is the physical Control key (Cmd+Tab belongs to the system); the Window menu
   shows the shortcut as the Control symbol plus Tab. On Windows and Linux it is Ctrl+Tab.
 - **Windows listed:** all windows of the Project Explorer's selected folder (not subfolders),
-  hidden ones marked "(hidden)" and drawn paler. Sheaf has no floating windows. With 0 or 1
+  hidden ones marked "(hidden)" and drawn paler. Argos has no floating windows. With 0 or 1
   window Ctrl+Tab does nothing.
 - **Menu:** Window > Window Switcher opens it held open (no Ctrl to release): Tab / arrows move,
   Enter or a click chooses, Esc closes.
@@ -2125,13 +2125,13 @@ Sheaf's choices (unmeasured, the documentation gives no order, Esc or sizes):
   graph), Ctrl+T (Toolbars), Alt+1 to Alt+9 for panels, F3, F4, F5 (Refresh), F7, F8, F12
   (Layer Contents) [seen, seen 2].
 
-## 7. Differences between Origin's interface and Sheaf's present app
+## 7. Differences between Origin's interface and Argos's present app
 
 Updated 2026-11-12 after the ADR 0007 work (the first version of this table, from the study, described
 the old tabbed app and is in git history). Element by element gaps are listed in
 `docs/audit/origin-differences-2026-11-12.md` sections A and B; this table keeps only the big picture.
 
-| Origin | Sheaf now |
+| Origin | Argos now |
 |---|---|
 | Child windows floating in a grey workspace, cascade, own title bars with minimise/maximise/close | Same (Window > Cascade, Tile). A maximised child still draws its own title bar; Origin moves its buttons into the menu-bar row |
 | Project Explorer at the left edge (folder tree over window list with Name, Long Name, Short Name, Type) | Same columns and folder tree (`panels/explorer.rs`); not auto-hide; folder Rename/Delete and keys F2, Del, Ctrl+A missing |
@@ -2141,6 +2141,7 @@ the old tabbed app and is in git history). Element by element gaps are listed in
 | Status bar with data statistics, AU, angle unit, active object | Average/Sum/Count, AU : ON, reference and Radian boxes; reference lacks Origin's `1: ` prefix and `col[r1:r2]` range |
 | Plot Details dialog with layer/plot tree on the left, tabs; axis dialog with Horizontal/Vertical list | Same layout with OK/Cancel/Apply; several tabs and controls missing (audit B) |
 | Light, small, flat Windows controls (9 pt Segoe UI), grey workspace | Light theme, Segoe UI from the Windows font folder when present, grey workspace |
+| Flat tool buttons, grey push buttons | On purpose different, the owner's choice of 2026-12-22 (T745): white tool buttons with a dark border and blue, vermilion or green accents; blue push buttons |
 
 
 ## 8. Unknowns left after the second study
@@ -2157,7 +2158,7 @@ the old tabbed app and is in git history). Element by element gaps are listed in
 4. Exact RGB values (measured by eye from pictures, not sampled).
 5. How windows behave when the main window is resized, and the exact docking behaviour of the
    Object Manager and of the Results Log.
-6. Dark mode: Origin has none; Sheaf can offer it as an extra.
+6. Dark mode: Origin has none; Argos can offer it as an extra.
 7. What decides which tab the Options dialog opens on (it showed Numeric Format every time).
 
 What the second study settled: the column header, cell, sheet tab, legend and layer icon menus;
@@ -2180,7 +2181,7 @@ be probed (Origin's COM class was unregistered), so this follows Origin's docume
   - Page Up or Left: the previous one.
   - Home and End: the ends. The last graph stays on a further step.
   - Esc ends the show.
-- **Sheaf internals:** `view_modes::dependent_graphs`, `FullScreen::slide_show`, `next_slide`.
+- **Argos internals:** `view_modes::dependent_graphs`, `FullScreen::slide_show`, `next_slide`.
 
 ### Favorites (T130, 2026-11-18, not measured)
 
@@ -2216,8 +2217,8 @@ Project... stays grey.
 ### Sample Projects (T133, 2026-11-18)
 
 Origin 2016 has File > Open Sample Projects and Help > Open Sample Projects > Sample Projects, which open
-the sample `.opju` files it installs. Sheaf has no such files: it builds its samples on the spot from
-formulas and a fixed pseudo-random sequence (`sheaf_core::samples`), so every opening is the same.
+the sample `.opju` files it installs. Argos has no such files: it builds its samples on the spot from
+formulas and a fixed pseudo-random sequence (`argos_core::samples`), so every opening is the same.
 
 - **The window "Sample Projects":** both menu items open it. It lists the samples with a one-line
   description. Open, or a double-click, opens the selected one; Cancel or Esc closes the window.
@@ -2234,17 +2235,17 @@ formulas and a fixed pseudo-random sequence (`sheaf_core::samples`), so every op
 ### Options (T134, 2026-11-18, not measured)
 
 Origin 2016's Tools > Options... is a window with ten tabs. It could not be probed (Origin's COM class was
-unregistered). Sheaf's Options window is the home of its own application settings and starts with two
+unregistered). Argos's Options window is the home of its own application settings and starts with two
 tabs.
 
 - **Open/Close:** "Autosave the project" and the interval in minutes (1 to 120). These are the same settings
   as Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery
   folder says that nothing is written.
-- **File Locations:** the folders Sheaf keeps its files in, read only: Settings, Recovery files, User
+- **File Locations:** the folders Argos keeps its files in, read only: Settings, Recovery files, User
   templates, Graph themes, Dialog themes and Fitting functions. "(none in this run)" means the run has no
   such folder.
 - **Buttons:** OK; Cancel, Esc or the close box change nothing.
-- **Shortcut:** Origin's menu shows Ctrl+U beside Options. Sheaf does not bind it, because Ctrl+U is
+- **Shortcut:** Origin's menu shows Ctrl+U beside Options. Argos does not bind it, because Ctrl+U is
   Underline in worksheets and text editors (Origin itself did not open Options with Ctrl+U in a
   worksheet, see above).
 
@@ -2252,7 +2253,7 @@ tabs.
 ### Repeat Last Analysis (T360, 2026-11-22, not measured)
 
 Origin 2026 can repeat the last action on another selection and reopen the last tool; Origin 2016 cannot, so this
-is Sheaf's own. Analysis > Repeat Last Analysis (just above Most Recently Used Items) runs the last tool that ran
+is Argos's own. Analysis > Repeat Last Analysis (just above Most Recently Used Items) runs the last tool that ran
 from its window (OK or Apply), with the same options, on the columns now chosen in the active workbook, or on the
 active data plot of a graph; with nothing chosen it takes the active sheet's Y columns. No window opens; the result
 goes where the tool puts it, as one undo step named after the tool, and the status line says what was repeated.
@@ -2268,7 +2269,7 @@ the item asks for a workbook. Other workbooks are not visited.
 ### Interactive formula references (T423, 2026-11-24, not measured)
 
 Origin 2025b inserts a cell, column or range into the formula being edited by clicking or dragging in the sheet;
-Origin 2016 cannot, so this is Sheaf's own. While the Set Column Values window is open, a new selection in any
+Origin 2016 cannot, so this is Argos's own. While the Set Column Values window is open, a new selection in any
 workbook's sheet goes into the formula at its cursor: one whole column as `col(B)`, one cell as `col(B)[3]`, cells of
 one column as `col(B)[2:5]` (1-based rows). A sheet other than the window's gets `Sheet2!` in front, another
 workbook `[Book2]Sheet1!`. Selections of several columns, rows or the whole sheet insert nothing; the selection the
@@ -2277,17 +2278,17 @@ sheet has when the window opens does not count.
 ### Find in Project Files (T361, 2026-11-22, not measured)
 
 Origin 2026 searches a collection of saved projects for text in metadata, graph labels, notes and data cells and opens
-the matching project; Origin 2016 cannot, so the window is Sheaf's own. File > Find in Project Files... has Find What,
+the matching project; Origin 2016 cannot, so the window is Argos's own. File > Find in Project Files... has Find What,
 Folder (typed or Browse..., starting at the open project's folder), Include Subfolders (on), Case Sensitive, Match
-Whole Word and Data in Cells (on). Find All opens every `.sheaf`, `.opj` and `.opju` file there read-only
-(`sheaf_io::open_project`) and searches the whole project with Find in Project's rules (T95, `project_find`: names,
+Whole Word and Data in Cells (on). Find All opens every `.argos`, `.opj` and `.opju` file there read-only
+(`argos_io::open_project`) and searches the whole project with Find in Project's rules (T95, `project_find`: names,
 long names, comments, units, data cells, text on graphs); the files with hits are listed with their count (a file
 that cannot be read is listed with the reason), and the chosen file's first 20 hits are shown under it. Open closes
 the window and opens that project (asking to save first when the open project has unsaved changes). Notes windows
 are searched too (T407: their short and long names and their text, one hit each, element "Notes"; Find in Project's
-Notes Windows option, on by default, Sheaf's own since Origin 2016's Find in Project has none). Find All searches on
+Notes Windows option, on by default, Argos's own since Origin 2016's Find in Project has none). Find All searches on
 a background thread (T441): the files with hits appear as they are found, a spinner and "Searching n of N files..."
 show the progress, Stop (enabled only then) ends the search after the file in hand, and closing the window or Open
 stops it too; Find All is disabled while a search runs. After Open, once the project has opened (also after the
-question about unsaved changes), the same search runs on it and Sheaf goes to its first hit as Find in Project's
+question about unsaved changes), the same search runs on it and Argos goes to its first hit as Find in Project's
 hit list does (T449); the status line gives the number of hits and the first one.

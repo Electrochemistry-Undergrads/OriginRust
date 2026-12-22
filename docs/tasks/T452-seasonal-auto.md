@@ -1,7 +1,7 @@
 # T452: ARIMA order search over the seasonal orders
 
 **Status:** done 2026-11-25 (Claude Windows "claude:gmail", statistics 43). T446's "Left": with a seasonal period,
-`sheaf analyze arima --auto` and the window's "Choose p and q by AIC" treat the given seasonal P and Q as maxima, so
+`argos analyze arima --auto` and the window's "Choose p and q by AIC" treat the given seasonal P and Q as maxima, so
 every P' <= P, Q' <= Q (D fixed) joins the AIC search. Not measured in Origin.
 **Size:** S. **Spec:** statistics 43.
 

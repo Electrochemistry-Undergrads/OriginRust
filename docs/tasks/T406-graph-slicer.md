@@ -3,7 +3,7 @@
 **Status:** done 2026-11-23 (Claude Windows "claude:work", graphing "Graph Slicer"). Graph > Graph Slicer... picks a
 category column of the graph's source sheet and ticks the values to show. Every plot from that sheet then draws only
 the matching rows (page scope), without filtering the worksheet. It is one undo step and saves with the project.
-Remove Slicer takes it off. Sheaf's own design (Origin 2016 has no slicer).
+Remove Slicer takes it off. Argos's own design (Origin 2016 has no slicer).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Graph Slicer".
 
 ## Left

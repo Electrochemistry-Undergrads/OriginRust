@@ -1,17 +1,17 @@
 //! `simulate_curve` and `list_simulate_functions`: the numbers are those of the shared operation behind
-//! `sheaf simulate`, a request that fails changes nothing, and the new sheet is one undo step of the session.
+//! `argos simulate`, a request that fails changes nothing, and the new sheet is one undo step of the session.
 
+use argos_mcp::Server;
+use argos_mcp::roots::Roots;
+use argos_ops::simulate::{SimulateSpec, run_standalone};
 use serde_json::{Value, json};
-use sheaf_mcp::Server;
-use sheaf_mcp::roots::Roots;
-use sheaf_ops::simulate::{SimulateSpec, run_standalone};
 use std::path::PathBuf;
 
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
-        let p = std::env::temp_dir().join(format!("sheaf-mcp-simulate-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-mcp-simulate-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Dir(p.canonicalize().unwrap())

@@ -5,10 +5,11 @@
 
 use super::frame::{DialogButton, button_row};
 use super::graph_props::group_box;
+use crate::buttons::{PushButton as _, push};
+use argos_core::column::{DEFAULT_WIDTH, Storage};
+use argos_core::format::{NameStyle, NumberFormat};
+use argos_core::{Column, ColumnId, Designation, Document, Project, Worksheet};
 use eframe::egui::{self, DragValue};
-use sheaf_core::column::{DEFAULT_WIDTH, Storage};
-use sheaf_core::format::{NameStyle, NumberFormat};
-use sheaf_core::{Column, ColumnId, Designation, Document, Project, Worksheet};
 
 pub struct ColumnPropsDialog {
     column: ColumnId,
@@ -156,10 +157,10 @@ impl ColumnPropsDialog {
             .resizable(false)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(prev.is_some(), egui::Button::new("<< Prev")).clicked() {
+                    if ui.add_enabled(prev.is_some(), push(egui::Button::new("<< Prev"))).clicked() {
                         step = Some(Step::Prev);
                     }
-                    if ui.add_enabled(next.is_some(), egui::Button::new("Next >>")).clicked() {
+                    if ui.add_enabled(next.is_some(), push(egui::Button::new("Next >>"))).clicked() {
                         step = Some(Step::Next);
                     }
                 });
@@ -202,11 +203,11 @@ impl ColumnPropsDialog {
                         if let Some((id, s)) = &source {
                             ui.horizontal(|ui| {
                                 ui.label(format!("Mirror of {s}"));
-                                if ui.button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
+                                if ui.push_button("Go To Source").on_hover_text(format!("Show {s}")).clicked() {
                                     self.go_to = Some(*id);
                                 }
                                 stop_mirroring = ui
-                                    .button("Stop Mirroring")
+                                    .push_button("Stop Mirroring")
                                     .on_hover_text(
                                         "Keep the values as plain data; the column no longer follows its source",
                                     )
@@ -218,7 +219,7 @@ impl ColumnPropsDialog {
                             for (id, m) in &mirrors {
                                 ui.horizontal(|ui| {
                                     ui.label(m);
-                                    if ui.button("Go To").on_hover_text(format!("Show {m}")).clicked() {
+                                    if ui.push_button("Go To").on_hover_text(format!("Show {m}")).clicked() {
                                         self.go_to = Some(*id);
                                     }
                                 });
@@ -270,7 +271,7 @@ impl ColumnPropsDialog {
     fn apply(&mut self, doc: &mut Document) -> bool {
         // As in Origin, the box keeps letters, digits and dots, drops every other character and cuts
         // the name to 18 characters; the cleaned name is shown again in the box.
-        let name = sheaf_core::column::clean_short_name(&self.short_name);
+        let name = argos_core::column::clean_short_name(&self.short_name);
         self.short_name = name.clone();
         if name.is_empty() {
             self.problem = Some("The short name needs at least one letter or digit.".to_string());
@@ -328,7 +329,7 @@ impl ColumnPropsDialog {
     }
 }
 
-/// The kinds of the Format list, in Origin's names, with Sheaf's "Date and time" last.
+/// The kinds of the Format list, in Origin's names, with Argos's "Date and time" last.
 const KINDS: [&str; 8] = ["Numeric", "Text", "Text & Numeric", "Time", "Date", "Month", "Day of Week", "Date and time"];
 
 /// Which entry of [`KINDS`] a column with this storage and format shows.
@@ -350,7 +351,7 @@ fn kind_of(storage: Storage, format: NumberFormat) -> usize {
 /// Switches to kind `kind`: sets the storage and a format that suits it, keeping the numeric
 /// display format when the kind stays a plain number.
 fn choose_kind(storage: &mut Storage, format: &mut NumberFormat, kind: usize) {
-    use sheaf_core::datetime::{DatePattern, TimePattern};
+    use argos_core::datetime::{DatePattern, TimePattern};
     let plain = matches!(kind_of(*storage, *format), 0..=2) && !matches!(*storage, Storage::Text);
     match kind {
         0..=2 => {
@@ -388,7 +389,7 @@ fn choose_kind(storage: &mut Storage, format: &mut NumberFormat, kind: usize) {
 /// significant digits) and Decimal:1,000 (thousands separators); dates and times have their patterns, months and weekdays
 /// their name styles.
 fn format_rows(ui: &mut egui::Ui, storage: &mut Storage, format: &mut NumberFormat) {
-    use sheaf_core::datetime::{DatePattern, TimePattern};
+    use argos_core::datetime::{DatePattern, TimePattern};
     let mut kind = kind_of(*storage, *format);
     ui.label("Format");
     egui::ComboBox::from_id_salt("column_format").selected_text(KINDS[kind]).show_ui(ui, |ui| {
@@ -471,7 +472,7 @@ fn number_display(ui: &mut egui::Ui, format: &mut NumberFormat) {
         _ => (0, 3),
     };
     // Origin's Display list is Decimal:1000, Scientific:1E3, Engineering:1K, Decimal:1,000 and its
-    // Digits list Default Decimal Digits, Set Decimal Places=, Significant Digits=; Sheaf folds the
+    // Digits list Default Decimal Digits, Set Decimal Places=, Significant Digits=; Argos folds the
     // two lists into one.
     let styles = [
         "Automatic",

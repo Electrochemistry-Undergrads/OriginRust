@@ -3,13 +3,13 @@
 **Status:** done 2026-11-21 (Claude Windows "claude:fe4b", matrices 6 and 7g). Measured on the picture
 Origin 2016 exports of its CONTGRAY template. The map is drawn as cells in 8 major steps of 6 bands. Its
 32 grays follow `i = min(floor(32 k / (n - 1)), 31)` with level `(i << 3) | (i >> 2)`, exact for all 48
-bands. Values outside the scale are blue above and red below. X tick labels are upright. Sheaf's
+bands. Values outside the scale are blue above and red below. X tick labels are upright. Argos's
 `grayscale` template and Gray palette now match this.
 **Size:** S. **Follows:** T201. **Spec:** matrices 6 (Colours), 7g.
 
 ## Left
 
-- Origin's colour scale title (Sheaf draws none for any template).
+- Origin's colour scale title (Argos draws none for any template).
 - The grays for 32 bands or fewer (the rule is assumed to hold).
 
 ## Tests

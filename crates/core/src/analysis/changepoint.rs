@@ -1,5 +1,5 @@
 //! Statistics > Change Point Analysis as a tool of `Project::analyze` (T346; the change-point app of Origin
-//! 2019b, not in Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::changepoint`;
+//! 2019b, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::changepoint`;
 //! `docs/spec/statistics.md` section 30 says what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order; its X column (or the row number) only places

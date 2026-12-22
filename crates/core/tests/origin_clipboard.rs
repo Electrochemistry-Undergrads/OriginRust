@@ -1,8 +1,8 @@
 //! Origin 2016 menu 57634/38798/38799 measurements, 2026-11-14. Raw synthetic probes:
-//! scratch/t07-origin-copy-defaults. Clipboard CRLFs are normalized for Sheaf's LF transport.
-use sheaf_core::clipboard::{CopyOptions, parse_table};
-use sheaf_core::format::{NumberFormat, format_full_precision};
-use sheaf_core::{ColumnData, Designation, Project};
+//! scratch/t07-origin-copy-defaults. Clipboard CRLFs are normalized for Argos's LF transport.
+use argos_core::clipboard::{CopyOptions, parse_table};
+use argos_core::format::{NumberFormat, format_full_precision};
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn origin_decimal_copy_keeps_missing_numeric_cells_distinct_from_empty_text() {

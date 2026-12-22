@@ -14,9 +14,9 @@ use crate::hit;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject, line_to, move_to};
 use crate::ticks::{ResolvedAxis, decimal, linear_labels};
-use sheaf_core::Project;
-use sheaf_core::graph::{Axis, Font, Layer, LineStyle, ScaleKind, TickFormat};
-use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::Project;
+use argos_core::graph::{Axis, Font, Layer, LineStyle, ScaleKind, TickFormat};
+use argos_core::straight_line::{StraightLine, StraightLineLabel};
 
 /// Distance from the line to the label's centre, as a fraction of the frame's width or height.
 const LABEL_GAP: f64 = 0.05;

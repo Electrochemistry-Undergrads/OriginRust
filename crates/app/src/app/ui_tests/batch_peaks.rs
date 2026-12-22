@@ -3,7 +3,7 @@
 use super::*;
 
 fn peak_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut text = String::from("x,a,b\n");
@@ -26,7 +26,7 @@ fn a_peak_analyzer_theme_is_saved_and_run_on_every_curve_of_the_sheet() {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 900.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     let ctx = h.ctx.clone();
@@ -42,7 +42,7 @@ fn a_peak_analyzer_theme_is_saved_and_run_on_every_curve_of_the_sheet() {
     h.event(egui::Event::Text("Two peaks".into()));
     settle(&mut h);
     click(&mut h, "Save as Theme");
-    assert_eq!(sheaf_io::peak_themes::names(&themes), ["Two peaks"]);
+    assert_eq!(argos_io::peak_themes::names(&themes), ["Two peaks"]);
     h.state_mut().analysis = None;
     settle(&mut h);
 

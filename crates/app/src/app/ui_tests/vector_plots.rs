@@ -1,9 +1,9 @@
 //! Plot > Specialized > Vector XYAM and Vector XYXY (T107, graphing spec "Vector plots").
 
 use super::*;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::template::Template;
-use sheaf_core::vector::{VectorAngleConvention, VectorPosition};
+use argos_core::graph::PlotKind;
+use argos_core::template::Template;
+use argos_core::vector::{VectorAngleConvention, VectorPosition};
 
 #[test]
 fn vector_xyam_plots_the_selected_y_angle_and_magnitude_columns() {
@@ -13,12 +13,12 @@ fn vector_xyam_plots_the_selected_y_angle_and_magnitude_columns() {
     let ctx = h.ctx.clone();
     // A fourth column for the magnitudes.
     h.state_mut().doc.apply("Add", |p| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
+        p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0]))
             .unwrap();
     });
     let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
     h.state_mut().apply(
-        Action::PlotColumns { book, columns: cols.clone(), template: sheaf_core::template::Template::VectorXyam },
+        Action::PlotColumns { book, columns: cols.clone(), template: argos_core::template::Template::VectorXyam },
         &ctx,
     );
     settle(&mut h);
@@ -33,7 +33,7 @@ fn vector_xyam_plots_the_selected_y_angle_and_magnitude_columns() {
 fn vector_details_edits_position_and_arrow_style_with_live_preview_and_undo() {
     let mut h = start(vec![data_file("vector-details")]);
     let book = project(&h).workbooks().next().unwrap().id;
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Make vector plot", |p| {
         let cols: Vec<_> = p.workbook(book).unwrap().sheet().columns.iter().skip(1).map(|c| c.id).collect();
         let mag = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![50.0, 100.0, 100.0])).unwrap();
@@ -41,12 +41,12 @@ fn vector_details_edits_position_and_arrow_style_with_live_preview_and_undo() {
     });
     settle(&mut h);
     let ctx = h.ctx.clone();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
         settle(h);
         click(h, "Vector");
     };
-    let plot = |h: &Harness<'static, SheafApp>| project(h).graph(id).unwrap().layers[0].plots[0].clone();
+    let plot = |h: &Harness<'static, ArgosApp>| project(h).graph(id).unwrap().layers[0].plots[0].clone();
     let before = plot(&h);
     open(&mut h);
     assert_eq!(plot(&h), before);
@@ -92,7 +92,7 @@ fn xyam_vector_convention_shows_presets_and_edits_the_custom_offset() {
     h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
     settle(&mut h);
     click(&mut h, "Vector");
-    let convention = |h: &Harness<'static, SheafApp>| {
+    let convention = |h: &Harness<'static, ArgosApp>| {
         project(h).graph(id).unwrap().layers[0].plots[0].decor.vector.unwrap().convention
     };
     assert_eq!(convention(&h), Polar);
@@ -126,7 +126,7 @@ fn xyam_real_world_magnitude_previews_and_undoes_the_mode() {
     });
     settle(&mut h);
     let before = project(&h).graph(id).unwrap().clone();
-    let before_svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let before_svg = argos_plot::render_svg(project(&h), id).unwrap();
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::GraphProperties { graph: id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
     settle(&mut h);
@@ -137,7 +137,7 @@ fn xyam_real_world_magnitude_previews_and_undoes_the_mode() {
     let mut expected = before.clone();
     expected.layers[0].plots[0].decor.vector.as_mut().unwrap().real_world_space = true;
     assert_eq!(project(&h).graph(id), Some(&expected));
-    assert_ne!(sheaf_plot::render_svg(project(&h), id).unwrap(), before_svg);
+    assert_ne!(argos_plot::render_svg(project(&h), id).unwrap(), before_svg);
     click(&mut h, "OK");
     assert_eq!(project(&h).graph(id), Some(&expected));
     menu(&mut h, "Edit", "Undo Change graph settings");
@@ -156,7 +156,7 @@ fn xyxy_vector_endpoints_rebind_the_x_and_y_columns() {
 
 fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str) {
     let path = data_file(fixture);
-    let saved = path.with_file_name("vectors.sheaf");
+    let saved = path.with_file_name("vectors.argos");
     let mut h = start(vec![path]);
     let book = project(&h).workbooks().next().unwrap().id;
     let mut graph_id = WindowId(0);
@@ -169,7 +169,7 @@ fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str)
         let new_b = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![9.0, 10.0, 11.0, 12.0])).unwrap();
         new_columns = Some((new_a, new_b));
         p.add_column(book, 0, Designation::Label, ColumnData::text(vec!["text".into()])).unwrap();
-        p.workbook_mut(book).unwrap().sheets.push(sheaf_core::Worksheet::new("Other sheet"));
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::Worksheet::new("Other sheet"));
         let other = p.add_column(book, 1, Designation::Y, ColumnData::numeric(vec![0.0])).unwrap();
         p.column_mut(other).unwrap().short_name = "Other".into();
         if template == Template::VectorXyam {
@@ -181,14 +181,14 @@ fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str)
     });
     settle(&mut h);
     let ctx = h.ctx.clone();
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         h.state_mut()
             .apply(Action::GraphProperties { graph: graph_id, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
         settle(h);
         click(h, "Vector");
         assert!(has_label(h, heading));
     };
-    let rebind = |h: &mut Harness<'static, SheafApp>| {
+    let rebind = |h: &mut Harness<'static, ArgosApp>| {
         h.get_by_value("Col(C)").click();
         settle(h);
         assert!(h.query_by_label("Col(G)").is_none(), "text column");
@@ -200,7 +200,7 @@ fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str)
     };
 
     let before = project(&h).graph(graph_id).unwrap().clone();
-    let before_svg = sheaf_plot::render_svg(project(&h), graph_id).unwrap();
+    let before_svg = argos_plot::render_svg(project(&h), graph_id).unwrap();
     let mut expected = before.clone();
     let spec = expected.layers[0].plots[0].decor.vector.as_mut().unwrap();
     (spec.a, spec.b) = new_columns.unwrap();
@@ -208,7 +208,7 @@ fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str)
     open(&mut h);
     rebind(&mut h);
     assert_eq!(project(&h).graph(graph_id), Some(&expected));
-    assert_ne!(sheaf_plot::render_svg(project(&h), graph_id).unwrap(), before_svg);
+    assert_ne!(argos_plot::render_svg(project(&h), graph_id).unwrap(), before_svg);
     click(&mut h, "Cancel");
     assert_eq!(project(&h).graph(graph_id), Some(&before));
 
@@ -217,8 +217,8 @@ fn check_vector_data_selectors(template: Template, fixture: &str, heading: &str)
     click(&mut h, "Apply");
     click(&mut h, "Cancel");
     assert_eq!(project(&h).graph(graph_id), Some(&expected));
-    sheaf_io::save::save_project(project(&h), &saved).unwrap();
-    let reopened = sheaf_io::open_project(&saved).unwrap().project;
+    argos_io::save::save_project(project(&h), &saved).unwrap();
+    let reopened = argos_io::open_project(&saved).unwrap().project;
     assert_eq!(reopened.graph(graph_id), Some(&expected));
     menu(&mut h, "Edit", "Undo Change graph settings");
     assert_eq!(project(&h).graph(graph_id), Some(&before));

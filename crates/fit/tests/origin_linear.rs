@@ -7,8 +7,8 @@
 //! relative, because Origin stops that iteration at a tolerance of 1e-9 and so its own numbers are
 //! only that exact. The tolerance is written at every comparison.
 
-use sheaf_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
-use sheaf_fit::{FitError, FitReport, Weighting};
+use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
+use argos_fit::{FitError, FitReport, Weighting};
 
 #[path = "fixtures/linear_origin.rs"]
 mod fixtures;
@@ -383,7 +383,7 @@ fn shape_of_the_report() {
     assert_eq!(rep.covariance[1], rep.covariance[2]);
     close(rep.covariance[0].sqrt(), rep.params[0].std_error, 1e-12, "covariance diagonal");
     assert!(rep.params.iter().all(|p| p.dependency.is_nan()));
-    assert_eq!(rep.status, sheaf_fit::FitStatus::Exact);
+    assert_eq!(rep.status, argos_fit::FitStatus::Exact);
     assert!(rep.warnings.is_empty());
     let a = rep.anova.unwrap();
     close(a.model_ss + a.error_ss, a.total_ss, 1e-12, "sums of squares add up");

@@ -1,30 +1,30 @@
 //! Save Window As and window files (T54, `docs/spec/window-files.md`): the File menu, opening
-//! `.sheafbook` and `.sheafgraph` files as an append, and the Recent Books and Recent Graphs lists.
+//! `.argosbook` and `.argosgraph` files as an append, and the Recent Books and Recent Graphs lists.
 //! Every test uses a recent file of its own in a temporary folder.
 
 use super::*;
-use sheaf_io::recent::RecentList;
+use argos_io::recent::RecentList;
 
 /// More frames than the usual settle: a window that was just added needs them before the menu bar
 /// of its kind is drawn.
-fn settle(h: &mut Harness<'static, SheafApp>) {
+fn settle(h: &mut Harness<'static, ArgosApp>) {
     h.run_steps(30);
 }
 
 /// A fresh, empty folder for one test.
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-savewin-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-savewin-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    sheaf_io::recent::normalize(&std::fs::canonicalize(&dir).unwrap())
+    argos_io::recent::normalize(&std::fs::canonicalize(&dir).unwrap())
 }
 
-fn start_with(paths: Vec<PathBuf>, recent_path: Option<PathBuf>) -> Harness<'static, SheafApp> {
+fn start_with(paths: Vec<PathBuf>, recent_path: Option<PathBuf>) -> Harness<'static, ArgosApp> {
     let startup = Startup { paths, recent_path, ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
@@ -36,16 +36,16 @@ fn csv_in(dir: &Path, file: &str) -> PathBuf {
     path
 }
 
-fn names(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn names(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     project(h).windows.iter().map(|w| w.name().to_string()).collect()
 }
 
-fn id_of(h: &Harness<'static, SheafApp>, name: &str) -> WindowId {
+fn id_of(h: &Harness<'static, ArgosApp>, name: &str) -> WindowId {
     project(h).windows.iter().find(|w| w.name() == name).unwrap_or_else(|| panic!("no window {name}")).id()
 }
 
 /// The X and Y numbers of every plot of a graph, by plot.
-fn plotted(h: &Harness<'static, SheafApp>, graph: &str) -> Vec<(Vec<f64>, Vec<f64>)> {
+fn plotted(h: &Harness<'static, ArgosApp>, graph: &str) -> Vec<(Vec<f64>, Vec<f64>)> {
     let p = project(h);
     let g = p.graph(id_of(h, graph)).unwrap();
     let numbers = |id| p.column(id).unwrap().numeric().unwrap().to_vec();
@@ -53,29 +53,29 @@ fn plotted(h: &Harness<'static, SheafApp>, graph: &str) -> Vec<(Vec<f64>, Vec<f6
 }
 
 /// The numbers of one column of a workbook.
-fn book_column(h: &Harness<'static, SheafApp>, book: &str, short: &str) -> Vec<f64> {
+fn book_column(h: &Harness<'static, ArgosApp>, book: &str, short: &str) -> Vec<f64> {
     project(h).workbook(id_of(h, book)).unwrap().sheet().column_by_name(short).unwrap().numeric().unwrap().to_vec()
 }
 
 /// Saves the window of this name as a window file (what File > Save Window As... does after the
 /// chooser).
-fn save_as(h: &mut Harness<'static, SheafApp>, window: &str, path: PathBuf) -> bool {
+fn save_as(h: &mut Harness<'static, ArgosApp>, window: &str, path: PathBuf) -> bool {
     let id = id_of(h, window);
     h.state_mut().save_window_to(id, path)
 }
 
 /// A new, empty project (the answer to File > New > Project), the recent file kept.
-fn new_project(h: &mut Harness<'static, SheafApp>) {
+fn new_project(h: &mut Harness<'static, ArgosApp>) {
     let ctx = h.ctx.clone();
     h.state_mut().do_pending(Pending::New, &ctx);
     settle(h);
 }
 
-fn open_recent(h: &mut Harness<'static, SheafApp>, list: &str) {
+fn open_recent(h: &mut Harness<'static, ArgosApp>, list: &str) {
     menu_path(h, &["File", list]);
 }
 
-fn entry<'a>(h: &'a Harness<'static, SheafApp>, n: &str, stem: &'a str) -> egui_kittest::Node<'a> {
+fn entry<'a>(h: &'a Harness<'static, ArgosApp>, n: &str, stem: &'a str) -> egui_kittest::Node<'a> {
     h.query_all_by_label_contains(stem)
         .find(|node| {
             let label = node.accesskit_node().label().unwrap_or_default().to_string();
@@ -86,10 +86,10 @@ fn entry<'a>(h: &'a Harness<'static, SheafApp>, n: &str, stem: &'a str) -> egui_
 
 /// Imports a CSV (Book1 and Graph1), saves the graph and the book as window files and starts over
 /// with an empty project. Returns the harness, the graph file and the book file.
-fn saved_graph_and_book(tag: &str) -> (Harness<'static, SheafApp>, PathBuf, PathBuf, PathBuf) {
+fn saved_graph_and_book(tag: &str) -> (Harness<'static, ArgosApp>, PathBuf, PathBuf, PathBuf) {
     let dir = scratch(tag);
     let mut h = start_with(vec![csv_in(&dir, "run.csv")], Some(dir.join("recent.json")));
-    let (graph, book) = (dir.join("fig.sheafgraph"), dir.join("data.sheafbook"));
+    let (graph, book) = (dir.join("fig.argosgraph"), dir.join("data.argosbook"));
     assert!(save_as(&mut h, "Graph1", graph.clone()));
     assert!(save_as(&mut h, "Book1", book.clone()));
     new_project(&mut h);
@@ -120,7 +120,7 @@ fn a_saved_graph_opens_in_a_new_project_with_its_book_and_plots_the_same_data() 
     let mut h = start_with(vec![csv_in(&dir, "run.csv")], Some(dir.join("recent.json")));
     let before = plotted(&h, "Graph1");
     assert!(!before.is_empty());
-    let file = dir.join("fig.sheafgraph");
+    let file = dir.join("fig.argosgraph");
     assert!(save_as(&mut h, "Graph1", file.clone()));
     assert!(file.exists());
 
@@ -212,12 +212,12 @@ fn a_dropped_window_file_and_one_on_the_command_line_are_opened_as_an_append() {
 fn a_project_and_a_window_file_given_together_open_the_project_and_add_the_window() {
     let dir = scratch("together");
     let mut h = start_with(vec![csv_in(&dir, "run.csv")], Some(dir.join("recent.json")));
-    let book = dir.join("only.sheafbook");
+    let book = dir.join("only.argosbook");
     assert!(save_as(&mut h, "Book1", book.clone()));
     h.state_mut().doc.apply("New workbook", |p| {
         p.add_workbook("Other");
     });
-    let project_path = dir.join("p.sheaf");
+    let project_path = dir.join("p.argos");
     assert!(h.state_mut().save_to(project_path.clone()));
     new_project(&mut h);
     h.state_mut().open_paths(vec![book, project_path], false);
@@ -232,7 +232,7 @@ fn saving_a_window_lists_it_in_recent_books_or_recent_graphs_and_the_file() {
     let dir = scratch("lists");
     let file = dir.join("recent.json");
     let mut h = start_with(vec![csv_in(&dir, "run.csv")], Some(file.clone()));
-    let (graph, book) = (dir.join("fig.sheafgraph"), dir.join("data.sheafbook"));
+    let (graph, book) = (dir.join("fig.argosgraph"), dir.join("data.argosbook"));
     assert!(save_as(&mut h, "Graph1", graph.clone()));
     assert!(save_as(&mut h, "Book1", book.clone()));
     assert_eq!(h.state().recent.graphs(), std::slice::from_ref(&graph));
@@ -318,7 +318,7 @@ fn clear_recent_books_and_graphs_empty_one_list_each() {
 fn a_damaged_window_file_adds_nothing_and_is_not_listed() {
     let dir = scratch("damaged");
     let mut h = start_with(vec![], Some(dir.join("recent.json")));
-    let bad = dir.join("bad.sheafgraph");
+    let bad = dir.join("bad.argosgraph");
     std::fs::write(&bad, "this is not an archive").unwrap();
     h.state_mut().open_paths(vec![bad], false);
     settle(&mut h);
@@ -332,19 +332,19 @@ fn a_damaged_window_file_adds_nothing_and_is_not_listed() {
 fn a_name_without_the_extension_gets_it_and_a_project_file_is_never_written_over() {
     let dir = scratch("ext");
     let mut h = start_with(vec![csv_in(&dir, "run.csv")], Some(dir.join("recent.json")));
-    let project_file = dir.join("keep.sheaf");
+    let project_file = dir.join("keep.argos");
     std::fs::write(&project_file, "a project that must stay").unwrap();
     assert!(save_as(&mut h, "Book1", dir.join("plain")));
-    assert!(dir.join("plain.sheafbook").exists());
+    assert!(dir.join("plain.argosbook").exists());
     assert!(save_as(&mut h, "Graph1", project_file.clone()));
     assert_eq!(std::fs::read_to_string(&project_file).unwrap(), "a project that must stay");
-    assert!(dir.join("keep.sheaf.sheafgraph").exists());
+    assert!(dir.join("keep.argos.argosgraph").exists());
     // The extension of the other kind is not taken for the right one.
-    assert!(save_as(&mut h, "Graph1", dir.join("g.sheafbook")));
-    assert!(dir.join("g.sheafbook.sheafgraph").exists());
+    assert!(save_as(&mut h, "Graph1", dir.join("g.argosbook")));
+    assert!(dir.join("g.argosbook.argosgraph").exists());
     // Upper case is the same extension.
-    assert!(save_as(&mut h, "Book1", dir.join("UP.SHEAFBOOK")));
-    assert!(dir.join("UP.SHEAFBOOK").exists());
+    assert!(save_as(&mut h, "Book1", dir.join("UP.ARGOSBOOK")));
+    assert!(dir.join("UP.ARGOSBOOK").exists());
 }
 
 #[test]
@@ -359,7 +359,7 @@ fn a_formula_that_reads_a_book_outside_the_window_is_dropped_and_the_owner_is_to
         let col = p.column_mut(first).unwrap();
         col.formula = Some("[Other]Sheet1!col(A)*2".to_string());
     });
-    let file = dir.join("book1.sheafbook");
+    let file = dir.join("book1.argosbook");
     assert!(save_as(&mut h, "Book1", file.clone()));
     let (title, text) = h.state().message.clone().expect("a note");
     assert_eq!(title, "Notes about the saved window");
@@ -374,22 +374,22 @@ fn a_formula_that_reads_a_book_outside_the_window_is_dropped_and_the_owner_is_to
 }
 
 /// A project file of a book named `book`, with a clean start: an empty project is open afterwards.
-fn project_with(h: &mut Harness<'static, SheafApp>, dir: &Path, file: &str, book: &str) -> PathBuf {
+fn project_with(h: &mut Harness<'static, ArgosApp>, dir: &Path, file: &str, book: &str) -> PathBuf {
     let mut p = Project::new();
     p.add_workbook(book);
     let path = dir.join(file);
-    sheaf_io::save::save_project(&p, &path).unwrap();
+    argos_io::save::save_project(&p, &path).unwrap();
     new_project(h);
     path
 }
 
 /// The long names of the workbooks, in order.
-fn books(h: &Harness<'static, SheafApp>) -> Vec<String> {
+fn books(h: &Harness<'static, ArgosApp>) -> Vec<String> {
     project(h).workbooks().map(|b| b.long_name.clone()).collect()
 }
 
 /// Makes the open project dirty with a workbook of its own.
-fn make_dirty(h: &mut Harness<'static, SheafApp>) {
+fn make_dirty(h: &mut Harness<'static, ArgosApp>) {
     h.state_mut().doc.apply("New workbook", |p| {
         p.add_workbook("Mine");
     });
@@ -399,7 +399,7 @@ fn make_dirty(h: &mut Harness<'static, SheafApp>) {
 #[test]
 fn a_window_file_picked_in_open_asks_nothing_and_a_project_asks_only_when_changed() {
     let (mut h, dir, graph, _book) = saved_graph_and_book("picked");
-    let other = project_with(&mut h, &dir, "p.sheaf", "Other");
+    let other = project_with(&mut h, &dir, "p.argos", "Other");
     make_dirty(&mut h);
     h.state_mut().open_picked(graph);
     settle(&mut h);
@@ -420,7 +420,7 @@ fn a_window_file_picked_in_open_asks_nothing_and_a_project_asks_only_when_change
 #[test]
 fn a_project_picked_in_open_with_no_changes_opens_at_once() {
     let (mut h, dir, _graph, _book) = saved_graph_and_book("picked-clean");
-    let other = project_with(&mut h, &dir, "p.sheaf", "Other");
+    let other = project_with(&mut h, &dir, "p.argos", "Other");
     h.state_mut().open_picked(other);
     settle(&mut h);
     assert!(h.state().pending.is_none());
@@ -430,7 +430,7 @@ fn a_project_picked_in_open_with_no_changes_opens_at_once() {
 #[test]
 fn a_project_and_a_window_file_dropped_with_unsaved_changes_ask_then_open_both() {
     let (mut h, dir, _graph, book) = saved_graph_and_book("together-dirty");
-    let other = project_with(&mut h, &dir, "p.sheaf", "Other");
+    let other = project_with(&mut h, &dir, "p.argos", "Other");
     make_dirty(&mut h);
     h.state_mut().open_paths(vec![book.clone(), other.clone()], false);
     settle(&mut h);
@@ -455,7 +455,7 @@ fn a_project_and_a_window_file_dropped_with_unsaved_changes_ask_then_open_both()
 fn a_window_file_is_not_added_when_the_project_given_with_it_cannot_be_opened() {
     let (mut h, dir, _graph, book) = saved_graph_and_book("bad-project");
     make_dirty(&mut h);
-    let bad = dir.join("bad.sheaf");
+    let bad = dir.join("bad.argos");
     std::fs::write(&bad, b"this is not a project").unwrap();
     // Dirty: after the question.
     h.state_mut().open_paths(vec![book.clone(), bad.clone()], false);

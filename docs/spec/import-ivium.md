@@ -1,10 +1,10 @@
 # Importing Ivium potentiostat files
 
-T741. Origin 2026 has an Ivium connector. Its workbook layout is not documented, so this reader is Sheaf's own and not
+T741. Origin 2026 has an Ivium connector. Its workbook layout is not documented, so this reader is Argos's own and not
 measured in Origin. The file layout is known from the behaviour of published open-source readers and one public
 impedance sample. Time-domain files have not been tried with a real file; the tests use files written to the layout
-below. Sheaf reads Ivium native files (`.idf`, `.ids`, in any letter case) that have a `primary_data` line, through the
-ordinary import (`sheaf import FILE`, File > Import, drag and drop; `sheaf_io::ivium`). Other `.idf` files are read as
+below. Argos reads Ivium native files (`.idf`, `.ids`, in any letter case) that have a `primary_data` line, through the
+ordinary import (`argos import FILE`, File > Import, drag and drop; `argos_io::ivium`). Other `.idf` files are read as
 before.
 
 ## 1. Layout read
@@ -46,4 +46,4 @@ The `osc_data` blocks (raw oscillation data; the import warns), the other keys, 
 
 - `crates/io/src/ivium.rs`: impedance with NUL bytes; voltammetry with CRLF and the column order of other methods; two
   sets with one title; short sets and bad rows; large row counts, empty sets and other column counts; `osc_data`.
-- `crates/cli/tests/import_ivium.rs`: `sheaf import` of an `.ids` saved and loaded back; an `.idf` without data sets.
+- `crates/cli/tests/import_ivium.rs`: `argos import` of an `.ids` saved and loaded back; an `.idf` without data sets.

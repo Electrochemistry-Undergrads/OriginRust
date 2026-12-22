@@ -41,7 +41,7 @@ head = '''//! Origin's answers to the discfreqs runs of tools/origin-ref/stats5/
 //! Origin shows them (five decimals); `names` and `units` are the long names and units of the result columns.
 #![allow(dead_code)]
 
-use sheaf_calc::Category;
+use argos_calc::Category;
 
 pub struct DiscCase {
     pub name: &'static str,

@@ -1,8 +1,9 @@
-//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Sheaf's
+//! Tools > Fitting Function Builder... (F8, T132): a fit function of one's own, y = f(x) in Argos's
 //! expression language with named parameters and their initial values, saved as an Origin `.FDF` file in
 //! the user's fitting-function folder; Analysis > Fitting's "Load .FDF" category reads it. Built from
 //! Origin's documented behaviour, not measured; rules in `docs/spec/fitting.md`, "Fitting Function Builder".
 
+use crate::buttons::PushButton as _;
 use eframe::egui;
 
 pub enum BuilderOutcome {
@@ -31,7 +32,7 @@ pub struct FitBuilder {
     pub formula: String,
     /// Why the function cannot be saved, after the last Save.
     pub problem: Option<String>,
-    /// Set while a definition Sheaf did not write is edited in the Fitting Function Organizer.
+    /// Set while a definition Argos did not write is edited in the Fitting Function Organizer.
     pub in_place: Option<InPlace>,
 }
 
@@ -81,8 +82,8 @@ impl FitBuilder {
             return Err("the function name takes letters, digits and _ only".into());
         }
         let params = parse_params(&self.params)?;
-        let text = sheaf_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
-        let f = sheaf_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
+        let text = argos_fit::fdf::write_fdf(name, self.description.trim(), &params, self.formula.trim());
+        let f = argos_fit::fdf::parse_fdf(&text).map_err(|e| e.to_string())?;
         f.to_fit_function().map_err(|e| e.to_string())?;
         Ok(text)
     }
@@ -134,7 +135,7 @@ impl FitBuilder {
             .show(ctx, |ui| {
                 self.fields(ui);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         match self.build() {
                             Ok(text) => {
                                 self.problem = None;
@@ -143,7 +144,7 @@ impl FitBuilder {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = BuilderOutcome::Closed;
                     }
                 });

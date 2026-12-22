@@ -1,6 +1,6 @@
 //! Statistics > Stability Study as a tool of `Project::analyze` (T368; Origin 2027's Quality improvement app for
-//! stability studies, not in Origin 2016, so the layout is Sheaf's own). The numerics are in
-//! `sheaf_calc::stability`; `docs/spec/statistics.md` section 38 says what is computed and written.
+//! stability studies, not in Origin 2016, so the layout is Argos's own). The numerics are in
+//! `argos_calc::stability`; `docs/spec/statistics.md` section 38 says what is computed and written.
 //!
 //! The chosen columns are the time, the response and, optionally, the batch (numbers or text).
 

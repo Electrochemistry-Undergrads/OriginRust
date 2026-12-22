@@ -1,10 +1,10 @@
 //! Changes the description, the initial values and the formula of an `.FDF` file in its own text, so that everything
 //! else in the file (comments, bounds, constraints, derived parameters, starting-value code, line ends) stays as it
-//! was. Used by the Fitting Function Organizer for definitions Sheaf did not write (T742).
+//! was. Used by the Fitting Function Organizer for definitions Argos did not write (T742).
 
 use super::{FdfFunction, clean_value, parse_fdf, to_fdf_formula};
 use crate::report::FitError;
-use sheaf_expr::Expr;
+use argos_expr::Expr;
 
 /// What a definition should say after [`edit_fdf`]. A field equal to what the file already says leaves its text alone.
 #[derive(Debug, Clone, PartialEq)]

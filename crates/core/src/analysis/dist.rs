@@ -1,5 +1,5 @@
 //! The distribution tools of `Project::analyze`: distribution fit, probability plot and Q-Q plot. The numerics
-//! are in `sheaf_calc` (`distfit`); what the tools compute and report is written down in
+//! are in `argos_calc` (`distfit`); what the tools compute and report is written down in
 //! `docs/spec/statistics.md`, section 16.
 
 use super::statistics::num;
@@ -147,7 +147,7 @@ fn number_column(name: &str, units: &str, designation: Designation, values: Vec<
 #[derive(Debug, Clone, PartialEq)]
 pub struct DistFitSpec {
     /// The families to fit, in the order of the result rows. Origin refuses the whole run when one of them cannot
-    /// take the data (a lognormal for a number that is not above zero), and so does Sheaf.
+    /// take the data (a lognormal for a number that is not above zero), and so does Argos.
     pub families: Vec<Family>,
 }
 
@@ -214,7 +214,7 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
     // ... goodness-of-fit table (one row per test) ...
     let (mut g_data, mut g_dist, mut g_test) = (vec![], vec![], vec![]);
     let (mut g_stat, mut g_p, mut g_dec) = (vec![], vec![], vec![]);
-    // ... and Sheaf's own extras, one row per fit.
+    // ... and Argos's own extras, one row per fit.
     let (mut x_data, mut x_dist) = (vec![], vec![]);
     let (mut x_n, mut x_ll, mut x_aic, mut x_bic) = (vec![], vec![], vec![], vec![]);
     for inp in inputs {
@@ -294,7 +294,7 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 .collect::<Vec<_>>()
                 .join("; ");
             notes.push(format!(
-                "{}, {}: {} ({limits}); {tests}. Sheaf extras: log-likelihood {}, AIC {}, BIC {} (at the maximum likelihood estimates).",
+                "{}, {}: {} ({limits}); {tests}. Argos extras: log-likelihood {}, AIC {}, BIC {} (at the maximum likelihood estimates).",
                 inp.label,
                 family.name(),
                 param_text(family, &r.params),
@@ -311,7 +311,7 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
         }
     }
     let extra = |mut c: SheetColumn| {
-        c.comments = "Sheaf extra, not an Origin output".to_string();
+        c.comments = "Argos extra, not an Origin output".to_string();
         c
     };
     let on_sheet = vec![
@@ -361,7 +361,7 @@ pub struct ProbPlotSpec {
     /// `plot_prob` documents Blom's as its default.
     pub scores: calc::PlotScores,
     /// Probability plot: a confidence band of this level (0.95 for 95 %) round the fitted line, Origin
-    /// 2016's for every family (T151, measured by T308; `sheaf_calc::distfit::confidence_band`).
+    /// 2016's for every family (T151, measured by T308; `argos_calc::distfit::confidence_band`).
     pub band: Option<f64>,
     /// Q-Q plot: the ordered data on X and the quantiles on Y, as Origin's guide describes (T151);
     /// scipy's order (quantiles on X) without it.
@@ -419,7 +419,7 @@ pub(super) fn prob_plot(spec: &ProbPlotSpec, inputs: &[Input<'_>]) -> Result<Out
                 let percent: Vec<f64> = pp.positions.iter().map(|p| p * 100.0).collect();
                 // The fitted quantiles between Origin's reference-line ends: half the first point's
                 // percent and 100 minus that (measured). Origin joins the two ends with a straight line,
-                // which is the fit on the family's own axes; Sheaf samples the quantile between them so
+                // which is the fit on the family's own axes; Argos samples the quantile between them so
                 // that a gamma fit, curved on a probability axis, is drawn as it is.
                 let p_lo = pp.positions[0] / 2.0;
                 let (z_lo, z_hi) = (
@@ -655,7 +655,7 @@ mod tests {
     }
 
     #[test]
-    fn distribution_fit_has_origins_parameter_table_goodness_of_fit_table_and_sheaf_extras() {
+    fn distribution_fit_has_origins_parameter_table_goodness_of_fit_table_and_argos_extras() {
         let (mut p, ids) = project();
         let r = run(&mut p, &ids[..1], Tool::DistFit(DistFitSpec::default()));
         assert!(r.message.contains("Distribution fit") && r.message.contains("DistFit1"), "{}", r.message);
@@ -696,7 +696,7 @@ mod tests {
         let decisions = texts(&p, &r, "Decision");
         assert!(decisions.iter().all(|d| d == "--" || d.starts_with("Reject ") || d.starts_with("Can't reject ")));
         assert_eq!(decisions[0], "Can't reject Normal", "{decisions:?}");
-        // Sheaf's extras: one row per family, labelled as such.
+        // Argos's extras: one row per family, labelled as such.
         let (ll, aic, bic) = (cell(&p, &r, "Log-likelihood"), cell(&p, &r, "AIC"), cell(&p, &r, "BIC"));
         let (k, n) = ([2.0, 2.0, 1.0, 2.0, 2.0], 24.0_f64);
         for i in 0..5 {
@@ -704,7 +704,7 @@ mod tests {
             assert!((bic[i] - (k[i] * n.ln() - 2.0 * ll[i])).abs() < 1e-9);
         }
         let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
-        assert!(ws.columns.iter().find(|c| c.long_name == "AIC").unwrap().comments.contains("Sheaf extra"));
+        assert!(ws.columns.iter().find(|c| c.long_name == "AIC").unwrap().comments.contains("Argos extra"));
         assert!(r.notes.iter().any(|n| n.contains("lowest AIC")), "{:?}", r.notes);
         let table = r.table.unwrap();
         assert_eq!(table.headers, ["Estimate", "Lower 95%", "Upper 95%"]);

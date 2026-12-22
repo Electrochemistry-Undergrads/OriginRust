@@ -12,7 +12,7 @@ of a layer background are still named in a warning.
 ## Measured
 
 `re-workspace/scratch/t477`: `layer.color=color(yellow)`, `color(red)` and `color(255,128,0)` against a plain graph (`p1.opj`, `p2.opj`).
-A file Sheaf wrote (ignored test `write_layer_color_project_for_origin`) gave `layer.color` 2 and 30769937 (the RGB code of 17, 131, 213)
+A file Argos wrote (ignored test `write_layer_color_project_for_origin`) gave `layer.color` 2 and 30769937 (the RGB code of 17, 131, 213)
 in Origin.
 
 ## Tests

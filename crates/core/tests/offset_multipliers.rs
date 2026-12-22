@@ -1,7 +1,7 @@
-use sheaf_core::graph::{PlotOffset, Stack};
-use sheaf_core::stack::{Place, places};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, Project};
+use argos_core::graph::{PlotOffset, Stack};
+use argos_core::stack::{Place, places};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, Project};
 
 #[test]
 fn old_offsets_load_with_identity_multipliers_and_keep_the_old_json_shape() {

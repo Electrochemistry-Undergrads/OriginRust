@@ -2,8 +2,8 @@
 //! choices, T250).
 
 use crate::panels::explorer;
-use sheaf_core::project::Folder;
-use sheaf_core::{Project, WindowId};
+use argos_core::project::Folder;
+use argos_core::{Project, WindowId};
 use std::collections::{BTreeMap, HashSet};
 
 pub(crate) struct FolderScope {

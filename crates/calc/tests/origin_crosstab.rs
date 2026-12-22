@@ -15,14 +15,14 @@
 //!   where the exact value is 0.98571428571428), so no tighter bound is honest.
 //! - Fisher two-sided, tables without a tied mirror table: 1e-8 absolute. Tables with a tied mirror (equal
 //!   exact probability): Origin sometimes includes the mirror and sometimes not, decided by its numerical noise
-//!   (25 of 44 include it, 19 do not; no rule reproduces it). Sheaf always includes the tie, so for these the
-//!   test accepts either value (with or without the mirror) and counts how often Sheaf's choice matches.
+//!   (25 of 44 include it, 19 do not; no rule reproduces it). Argos always includes the tie, so for these the
+//!   test accepts either value (with or without the mirror) and counts how often Argos's choice matches.
 
 #[path = "fixtures/origin_crosstab.rs"]
 mod fixtures;
 
+use argos_calc::Crosstab;
 use fixtures::*;
-use sheaf_calc::Crosstab;
 use statrs::function::gamma::ln_gamma;
 
 fn table(t: &[&[usize]]) -> Crosstab {
@@ -53,7 +53,7 @@ fn pmf(t: &Crosstab) -> (Vec<f64>, usize) {
 #[test]
 fn fisher_matches_origin() {
     assert!(FISHER.len() >= 50);
-    let (mut tied, mut tied_same_as_sheaf) = (0, 0);
+    let (mut tied, mut tied_same_as_argos) = (0, 0);
     for c in FISHER {
         let t = table(c.table);
         let f = t.fisher().unwrap();
@@ -70,13 +70,13 @@ fn fisher_matches_origin() {
             let ok = |v: f64| (v - c.two_sided).abs() <= 1e-8;
             assert!(ok(with_ties) || ok(without_ties), "{}: Origin {:e} matches neither tie rule", c.name, c.two_sided);
             if ok(f.p_two_sided) {
-                tied_same_as_sheaf += 1;
+                tied_same_as_argos += 1;
             }
         }
     }
-    // Origin includes the tied mirror in 25 of 44 tied tables; Sheaf always does.
+    // Origin includes the tied mirror in 25 of 44 tied tables; Argos always does.
     assert_eq!(tied, 44);
-    assert_eq!(tied_same_as_sheaf, 25);
+    assert_eq!(tied_same_as_argos, 25);
 }
 
 #[test]
@@ -152,7 +152,7 @@ fn ratio_limits_follow_alpha() {
 
 /// A zero cell: measured on one table, [[5,0],[1,4]] (c03_2x2_zero of the earlier screenshot run, empty cell
 /// b): the odds ratio and its limits are `--` (NaN); a zero relative risk is 0 with limits 0 and 0; an
-/// undefined one (zero denominator) is `--`. An empty a, c or d was not measured; Sheaf treats them like b
+/// undefined one (zero denominator) is `--`. An empty a, c or d was not measured; Argos treats them like b
 /// (the second table below is that unmeasured choice, not an Origin number).
 #[test]
 fn zero_cells_follow_origin() {

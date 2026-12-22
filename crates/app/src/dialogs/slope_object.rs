@@ -2,9 +2,10 @@
 //! colour (Auto is the plot's), width and decimal places. OK and Apply are one undo step each.
 
 use super::graph_props::color_button;
+use crate::buttons::PushButton as _;
+use argos_core::graph::SlopeAnnotation;
+use argos_core::{Color, ColumnId, Document, WindowId};
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::SlopeAnnotation;
-use sheaf_core::{Color, ColumnId, Document, WindowId};
 
 pub struct SlopeDialog {
     graph: WindowId,
@@ -92,14 +93,14 @@ impl SlopeDialog {
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         self.apply(doc);
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.button("Apply").clicked() {
+                    if ui.push_button("Apply").clicked() {
                         self.apply(doc);
                     }
                 });

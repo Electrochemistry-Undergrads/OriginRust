@@ -5,7 +5,7 @@
 Measured in Origin 2016 (`re-workspace/scratch/t302`, local): `interp1xy` and `interp1` add one Y
 column per input at the end of the input's sheet, "Interpolated Y1", "Interpolated Y2", ..., comment
 "<Linear|Spline|B-Spline|Akima spline> interp of <column>", no X column; the even grid is the column's
-sampling interval. Sheaf's Interpolate (window, CLI, MCP) now does the same instead of writing X and Y
+sampling interval. Argos's Interpolate (window, CLI, MCP) now does the same instead of writing X and Y
 to a new sheet.
 **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 5 (Where the results go).
 

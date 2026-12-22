@@ -1,7 +1,7 @@
 //! Bounded combined metadata in authored legends and ordinary plot-name substitutions (T58).
 use super::*;
 use crate::scene::{Item, ObjectKind, TextItem};
-use sheaf_core::{Color, template::Template};
+use argos_core::{Color, template::Template};
 
 fn project() -> (Project, WindowId) {
     let (mut p, g) =

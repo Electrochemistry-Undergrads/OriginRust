@@ -1,8 +1,8 @@
 //! Finding the workbook, sheet, graph and columns a request names.
 
 use anyhow::{Result, anyhow, bail};
-use sheaf_core::project::Window;
-use sheaf_core::{ColumnId, Project, WindowId};
+use argos_core::project::Window;
+use argos_core::{ColumnId, Project, WindowId};
 
 /// Finds the Y columns named on the command line in one sheet.
 pub fn named_columns(project: &Project, book: WindowId, sheet: usize, names: &[String]) -> Result<Vec<ColumnId>> {

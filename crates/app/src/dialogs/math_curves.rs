@@ -1,10 +1,10 @@
 //! The option controls of Analysis > Mathematics > Average Multiple Curves and Intersect. (Polygon
 //! Area has no options.) The window frame is the shared one of `analysis.rs`.
 
+use argos_core::analysis::{AverageMethod, AverageSpec, CommonX, IntersectSpec, Tool, XRange};
 use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{AverageMethod, AverageSpec, CommonX, IntersectSpec, Tool, XRange};
 
-/// Origin's Averaged X choices (and Sheaf's "X values of one curve").
+/// Origin's Averaged X choices (and Argos's "X values of one curve").
 const X_MODES: [&str; 4] = ["Same as Source X", "Common X Range", "Full X Range", "X values of one curve"];
 
 /// What the three tools keep between frames.

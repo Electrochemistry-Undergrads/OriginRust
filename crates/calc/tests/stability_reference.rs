@@ -4,7 +4,7 @@
 #[path = "fixtures/stability_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::stability::{StabilityModel, StabilityOptions, stability};
+use argos_calc::stability::{StabilityModel, StabilityOptions, stability};
 
 fn close(a: f64, b: f64, rel: f64, what: &str) {
     if b.is_nan() {

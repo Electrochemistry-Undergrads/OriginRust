@@ -1,8 +1,8 @@
 //! View's documented alias reuses the existing layer-visibility engine.
 use super::*;
-use sheaf_core::layers::NewLayerKind;
+use argos_core::layers::NewLayerKind;
 
-fn setup(tag: &str, multiple: bool) -> Harness<'static, SheafApp> {
+fn setup(tag: &str, multiple: bool) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Graph1 - sample");
     let id = graph(&h).id;
@@ -20,7 +20,7 @@ fn setup(tag: &str, multiple: bool) -> Harness<'static, SheafApp> {
     }
     h
 }
-fn choose(h: &mut Harness<'static, SheafApp>) {
+fn choose(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["View", "Show", "Active Layer Only"]);
 }
 
@@ -35,7 +35,7 @@ fn view_toggle_targets_the_active_layer_preserves_settings_and_shares_one_step_h
         let before = project(&h).clone();
         let original = graph(&h).clone();
         let geometry =
-            sheaf_plot::layout_geometry(project(&h), id).unwrap().iter().map(|l| l.frame).collect::<Vec<_>>();
+            argos_plot::layout_geometry(project(&h), id).unwrap().iter().map(|l| l.frame).collect::<Vec<_>>();
         choose(&mut h);
         let mut expected = before.clone();
         for (i, l) in expected.graph_mut(id).unwrap().layers.iter_mut().enumerate() {
@@ -45,10 +45,10 @@ fn view_toggle_targets_the_active_layer_preserves_settings_and_shares_one_step_h
         assert_eq!(h.state().menu_context().active_layer_only, Some(true));
         assert_eq!(h.state().doc.undo_label(), Some("Hide other layers"));
         assert_eq!(
-            sheaf_plot::layout_geometry(project(&h), id).unwrap().iter().map(|l| l.frame).collect::<Vec<_>>(),
+            argos_plot::layout_geometry(project(&h), id).unwrap().iter().map(|l| l.frame).collect::<Vec<_>>(),
             geometry
         );
-        let scene = sheaf_plot::graph_scene(project(&h), id).unwrap();
+        let scene = argos_plot::graph_scene(project(&h), id).unwrap();
         assert!(scene.layers.iter().flat_map(|l| &l.objects).all(|o| o.layer == target));
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before);
@@ -86,14 +86,14 @@ fn shortcut_and_icon_menu_share_hidden_target_and_show_all_behavior_and_saves() 
     choose(&mut h);
     assert_eq!(graph(&h), &expected);
     let dir = save_dir("view-active-only-save");
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let path = dir.join(format!("isolated.{ext}"));
-        let saved = sheaf_io::save::save_project(project(&h), &path).unwrap();
+        let saved = argos_io::save::save_project(project(&h), &path).unwrap();
         if ext == "opj" {
             assert!(saved.companion.is_some());
             assert!(saved.warnings.iter().any(|w| w.contains("hidden layer visibility was not written")));
         }
-        assert_eq!(sheaf_io::open_project(&path).unwrap().project.graph(id), Some(&expected));
+        assert_eq!(argos_io::open_project(&path).unwrap().project.graph(id), Some(&expected));
     }
 }
 

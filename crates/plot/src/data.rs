@@ -1,13 +1,13 @@
 //! Reading the numbers of the plots of a layer.
 
 use crate::{Rect, stack};
-use sheaf_core::datetime::DatePattern;
-use sheaf_core::format::NumberFormat;
-use sheaf_core::graph::{
+use argos_core::datetime::DatePattern;
+use argos_core::format::NumberFormat;
+use argos_core::graph::{
     Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot, TickFormat,
     TickLabelSource,
 };
-use sheaf_core::{Column, Project};
+use argos_core::{Column, Project};
 use std::borrow::Cow;
 
 /// Where the bars of one column plot stand at each X position (graphing spec 14.4), in X axis units.
@@ -39,16 +39,16 @@ pub(crate) struct PlotData<'a> {
     /// Rows of the Y column that are masked (none while masking is disabled): drawn in
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
     pub mask: Option<&'a std::collections::BTreeSet<usize>>,
-    pub mask_color: sheaf_core::Color,
+    pub mask_color: argos_core::Color,
     /// Active filters on the source worksheets. Indices remain original worksheet rows.
-    pub filters: Vec<&'a sheaf_core::rowfilter::RowFilter>,
+    pub filters: Vec<&'a argos_core::rowfilter::RowFilter>,
     pub err: Option<Cow<'a, [f64]>>,
     /// X error values, drawn as horizontal error bars.
     pub xerr: Option<&'a [f64]>,
     /// The lower half of the Y errors when it has a column of its own.
     pub err_minus: Option<&'a [f64]>,
     /// The colours of the points from the plot's colour list, by row.
-    pub list_colors: Option<Vec<Option<sheaf_core::Color>>>,
+    pub list_colors: Option<Vec<Option<argos_core::Color>>>,
     /// The lower ends of the bars of a floating column plot.
     pub base: Option<&'a [f64]>,
     /// Bottom and top of every bar of a stacked column plot, per row (100 % plots scaled).
@@ -97,7 +97,7 @@ pub(crate) struct PlotData<'a> {
     /// The cells of the label column of a plot whose data labels come from a column, one per row.
     pub label_texts: Option<Vec<String>>,
     /// How the worksheet shows the Y values, for data labels.
-    pub label_format: sheaf_core::format::NumberFormat,
+    pub label_format: argos_core::format::NumberFormat,
     /// The observations a histogram plot bins (shown, unmasked rows of its Y column), kept for rugs
     /// because `x`/`y` hold bin centres and counts; `None` for other kinds.
     pub hist_raw: Option<Vec<f64>>,
@@ -116,7 +116,7 @@ pub(crate) struct PlotData<'a> {
     /// The samples of a Piper diagram (T117); `None` for other kinds.
     pub piper: Option<crate::piper_plot::PiperData>,
     /// The layer's Data > Analysis Markers settings (T135).
-    pub marker_display: sheaf_core::data_markers::MarkerDisplay,
+    pub marker_display: argos_core::data_markers::MarkerDisplay,
     /// The lines and axes of a layer's parallel plots, held by the first of them; `None` for other plots.
     pub parallel: Option<Box<crate::parallel::ParallelData>>,
     /// What a treemap plot draws; `None` for other kinds.
@@ -143,7 +143,7 @@ pub(crate) struct PlotData<'a> {
 /// the whole layer) and `z` the curve's own value for Z mapping.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct WaterfallColors {
-    pub mode: sheaf_core::graph::WaterfallColor,
+    pub mode: argos_core::graph::WaterfallColor,
     pub lo: f64,
     pub hi: f64,
     pub z: f64,
@@ -183,10 +183,10 @@ pub(crate) struct PieData {
     pub values: Vec<f64>,
     /// The legend text of each slice: the X column's cell, or the row number.
     pub names: Vec<String>,
-    pub colors: Vec<sheaf_core::Color>,
+    pub colors: Vec<argos_core::Color>,
     /// The font of the percentages and of the legend.
-    pub label_font: sheaf_core::graph::Font,
-    pub legend_font: sheaf_core::graph::Font,
+    pub label_font: argos_core::graph::Font,
+    pub legend_font: argos_core::graph::Font,
 }
 
 /// Width of a box, in X axis units (measured: 0.8 of the spacing of the boxes).
@@ -199,7 +199,7 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
         return None;
     }
     v.sort_by(|a, b| a.total_cmp(b));
-    let q = |p: f64| sheaf_calc::stats::quantile_origin(&v, p);
+    let q = |p: f64| argos_calc::stats::quantile_origin(&v, p);
     let (q1, median, q3) = (q(0.25), q(0.5), q(0.75));
     let fence = 1.5 * (q3 - q1);
     let (lo_fence, hi_fence) = (q1 - fence, q3 + fence);
@@ -217,7 +217,7 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
 /// and error values; a box plot gets the boxes of the categories of its subset, dodged next to those of the other
 /// subgroup plots (`slot` of `slots`). Returns false when nothing can be drawn.
 fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize) -> bool {
-    use sheaf_core::indexed::{level_text, sort_levels};
+    use argos_core::indexed::{level_text, sort_levels};
     let Some(ix) = pd.plot.indexed.as_ref() else { return false };
     let Some(group) = project.column(ix.group) else { return false };
     let subset = ix.subset.as_ref().and_then(|(c, l)| project.column(*c).map(|c| (c, l.as_str())));
@@ -285,15 +285,15 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
             };
             means.push(if v.is_empty() { f64::NAN } else { mean });
             errs.push(match ix_error(pd.plot) {
-                sheaf_core::graph::IndexedError::None => f64::NAN,
-                sheaf_core::graph::IndexedError::Sd => sd,
-                sheaf_core::graph::IndexedError::Se => sd / n.sqrt(),
+                argos_core::graph::IndexedError::None => f64::NAN,
+                argos_core::graph::IndexedError::Sd => sd,
+                argos_core::graph::IndexedError::Se => sd / n.sqrt(),
             });
         }
         pd.x = Some(Cow::Owned((1..=names.len()).map(|k| k as f64).collect()));
         pd.end = means.len();
         pd.y = Cow::Owned(means);
-        pd.err = (ix_error(pd.plot) != sheaf_core::graph::IndexedError::None).then_some(Cow::Owned(errs));
+        pd.err = (ix_error(pd.plot) != argos_core::graph::IndexedError::None).then_some(Cow::Owned(errs));
     }
     pd.categories = Some(names);
     true
@@ -304,7 +304,7 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
 /// fewer than two numbers). A Pareto plot is read from the cells of its column: its categories are the distinct
 /// values, most frequent first, at 1, 2, ...; the bars are the counts, the curve the running percent.
 fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
-    use sheaf_core::graph::{IntervalError, StatPlot};
+    use argos_core::graph::{IntervalError, StatPlot};
     let Some(stat) = pd.plot.stat.clone() else { return false };
     match stat {
         StatPlot::Interval { error, level } => {
@@ -312,11 +312,11 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
             if values.is_empty() {
                 return false;
             }
-            let st = sheaf_calc::stats::stats(&values);
+            let st = argos_calc::stats::stats(&values);
             let half = match error {
                 IntervalError::Sd => st.sd,
                 IntervalError::Se => st.sem,
-                IntervalError::Ci => sheaf_calc::stats::mean_confidence_limits(&st, level / 100.0).1 - st.mean,
+                IntervalError::Ci => argos_calc::stats::mean_confidence_limits(&st, level / 100.0).1 - st.mean,
             };
             pd.x = Some(Cow::Owned(vec![slot as f64]));
             pd.y = Cow::Owned(vec![st.mean]);
@@ -347,7 +347,7 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
         }
         StatPlot::Pareto | StatPlot::ParetoCumulative => {
             let Some(col) = project.column(pd.plot.y) else { return false };
-            let counts = sheaf_core::indexed::counts_descending(col);
+            let counts = argos_core::indexed::counts_descending(col);
             let total: usize = counts.iter().map(|(_, n)| *n).sum();
             if total == 0 {
                 return false;
@@ -380,13 +380,13 @@ fn stat_data(project: &Project, pd: &mut PlotData, slot: usize) -> bool {
     true
 }
 
-fn ix_error(plot: &Plot) -> sheaf_core::graph::IndexedError {
-    plot.indexed.as_ref().map_or(sheaf_core::graph::IndexedError::None, |i| i.error)
+fn ix_error(plot: &Plot) -> argos_core::graph::IndexedError {
+    plot.indexed.as_ref().map_or(argos_core::graph::IndexedError::None, |i| i.error)
 }
 
 /// The bins of a histogram plot as the points of a column plot: bin centres and counts. `None`
 /// without numbers or with a bin size that cannot be used.
-fn histogram_points(values: &[f64], style: &sheaf_core::graph::HistogramStyle) -> Option<(Vec<f64>, Vec<f64>)> {
+fn histogram_points(values: &[f64], style: &argos_core::graph::HistogramStyle) -> Option<(Vec<f64>, Vec<f64>)> {
     let f = histogram_freq(values, style)?;
     Some((f.rows.iter().map(|r| r.center).collect(), f.rows.iter().map(|r| r.count as f64).collect()))
 }
@@ -394,9 +394,9 @@ fn histogram_points(values: &[f64], style: &sheaf_core::graph::HistogramStyle) -
 /// The bins of a histogram plot (also those of a ridgeline's block bars).
 pub(crate) fn histogram_freq(
     values: &[f64],
-    style: &sheaf_core::graph::HistogramStyle,
-) -> Option<sheaf_calc::freq::Freq> {
-    use sheaf_calc::freq::{BinSize, FreqOptions, freq_counts};
+    style: &argos_core::graph::HistogramStyle,
+) -> Option<argos_calc::freq::Freq> {
+    use argos_calc::freq::{BinSize, FreqOptions, freq_counts};
     let opts = FreqOptions {
         min: style.begin,
         max: style.end,
@@ -555,12 +555,12 @@ impl PlotData<'_> {
     }
 
     /// The style of its own that the point of row `i` has.
-    pub fn point_style(&self, i: usize) -> Option<&sheaf_core::point_style::PointStyle> {
+    pub fn point_style(&self, i: usize) -> Option<&argos_core::point_style::PointStyle> {
         self.plot.decor.points.iter().rev().find(|p| p.row == i)
     }
 
     /// The colour of row `i`: its own, else the one of the colour list, else none.
-    pub fn point_color(&self, i: usize) -> Option<sheaf_core::Color> {
+    pub fn point_color(&self, i: usize) -> Option<argos_core::Color> {
         let listed = || self.list_colors.as_ref().and_then(|c| c.get(i)).copied().flatten();
         self.point_style(i).and_then(|p| p.color).or_else(listed)
     }
@@ -583,10 +583,10 @@ pub(crate) struct LayerData<'a> {
     pub field: Option<crate::field::FieldGrid>,
 }
 
-pub(crate) use sheaf_core::stack::row_range;
+pub(crate) use argos_core::stack::row_range;
 
 /// [`collect`] for every layer of a graph, with the hexbin plots binned for the nominal frame of their layer.
-pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a sheaf_core::graph::Graph) -> Vec<LayerData<'a>> {
+pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a argos_core::graph::Graph) -> Vec<LayerData<'a>> {
     let mut all: Vec<LayerData> = g.layers.iter().map(|layer| collect(project, layer)).collect();
     // Graph Slicer (T406): the plots from the slicer's sheet show only its rows.
     if g.slicer.is_some() {
@@ -616,13 +616,13 @@ pub(crate) fn collect_graph<'a>(project: &'a Project, g: &'a sheaf_core::graph::
 /// Z value. The Y scale runs over the shown, finite Y values of every curve in the layer; the Z scale over the Z
 /// values of the curves.
 fn attach_waterfall_colors(project: &Project, layer: &Layer, plots: &mut [PlotData]) {
-    use sheaf_core::graph::{Stack, WaterfallColor};
+    use argos_core::graph::{Stack, WaterfallColor};
     let mode = layer.waterfall_color;
     if mode == WaterfallColor::None || !matches!(layer.stack, Stack::Waterfall { .. }) {
         return;
     }
     let zs: Vec<f64> =
-        plots.iter().map(|pd| sheaf_core::stack::waterfall_z(project, pd.plot, pd.member.unwrap_or(0))).collect();
+        plots.iter().map(|pd| argos_core::stack::waterfall_z(project, pd.plot, pd.member.unwrap_or(0))).collect();
     let values: Vec<f64> = match mode {
         WaterfallColor::Z => zs.clone(),
         _ => plots
@@ -644,7 +644,7 @@ fn attach_waterfall_colors(project: &Project, layer: &Layer, plots: &mut [PlotDa
 /// The X value of the `k`-th row of the column scatter plot at position `g + 1` (0-based `g`): the position
 /// plus a fixed pseudo-random shift of up to 0.15 either way (the golden-ratio sequence, so the picture is the
 /// same every time). Origin's points stayed within about +-0.15 of their column (measured); its jitter rule
-/// itself was not measured, so the sequence is Sheaf's choice.
+/// itself was not measured, so the sequence is Argos's choice.
 fn column_jitter(g: usize, k: usize) -> f64 {
     let u = ((k as f64 + 1.0) * 0.618_033_988_749_894_9).fract();
     (g + 1) as f64 + (u - 0.5) * 0.30
@@ -655,7 +655,7 @@ fn column_jitter(g: usize, k: usize) -> f64 {
 /// the stack).
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
-    let mut cumulative = sheaf_core::stack::cumulative_add(project, layer);
+    let mut cumulative = argos_core::stack::cumulative_add(project, layer);
     let mut plots = Vec::new();
     let mut boxes = 0usize;
     let mut scatter_columns = 0usize;
@@ -913,7 +913,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             }
             PlotKind::ColumnScatter => {
                 scatter_columns += 1;
-                // Every row stands at the plot's position, spread by Sheaf's own deterministic jitter
+                // Every row stands at the plot's position, spread by Argos's own deterministic jitter
                 // (Origin's rule was not measured; its points stayed within about +-0.15).
                 let pos = scatter_columns as f64;
                 pd.x = Some(Cow::Owned((0..pd.y.len()).map(|k| column_jitter(scatter_columns - 1, k)).collect()));
@@ -972,7 +972,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             }
             PlotKind::MarginalHistogram | PlotKind::MarginalBox => {
                 let values = pd.visible_values().into_owned();
-                let side = plot.decor.marginal.unwrap_or(sheaf_core::marginal::MarginalSide::Top);
+                let side = plot.decor.marginal.unwrap_or(argos_core::marginal::MarginalSide::Top);
                 let bins = plot.kind == PlotKind::MarginalHistogram;
                 let slot = f64::from(plot.decor.marginal_slot.unwrap_or(1));
                 pd.marginal = crate::marginal_plot::MarginalData::new(&values, side, &plot.hist, bins, slot);
@@ -1030,7 +1030,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     if let (Some(grid), Some(polar)) = (field.as_mut(), layer.coords.polar())
         && !polar.radar
     {
-        grid.wrap_full_circle(polar.radius == sheaf_core::graph::RadiusColumn::Y);
+        grid.wrap_full_circle(polar.radius == argos_core::graph::RadiusColumn::Y);
     }
     LayerData { plots, members, bracket_step: std::cell::Cell::new(0.0), field }
 }
@@ -1038,11 +1038,11 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
 /// Reads the two columns of a plot of a polar layer as `(angle, radius)`: `x` becomes the angle
 /// and `y` the radius, whichever column the layer takes the radius from (a missing X column is
 /// the row number). Error bars are not drawn in polar layers.
-fn polar_columns(pd: &mut PlotData, radius: sheaf_core::graph::RadiusColumn) {
+fn polar_columns(pd: &mut PlotData, radius: argos_core::graph::RadiusColumn) {
     pd.err = None;
     pd.xerr = None;
     pd.x_format = None;
-    if radius == sheaf_core::graph::RadiusColumn::X {
+    if radius == argos_core::graph::RadiusColumn::X {
         let angle = std::mem::replace(&mut pd.y, Cow::Owned(Vec::new()));
         let r = pd.x.take().unwrap_or_else(|| Cow::Owned((1..=angle.len()).map(|i| i as f64).collect()));
         pd.end = pd.end.min(r.len());
@@ -1112,9 +1112,9 @@ fn place_bars(plots: &mut [PlotData], bars: &BarSpacing) {
         percent(plots[first].plot.hist.gap_pct.unwrap_or(0.0), 0.0, 100.0, 0.0) / 100.0
     } else if let Some(w) = bars.width_pct {
         // Width (in %) replaces the gap: the bars together take that share of the spacing.
-        1.0 - percent(w, 0.0, 100.0, 100.0 - sheaf_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
+        1.0 - percent(w, 0.0, 100.0, 100.0 - argos_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
     } else {
-        percent(bars.gap_pct, 0.0, 100.0, sheaf_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
+        percent(bars.gap_pct, 0.0, 100.0, argos_core::graph::DEFAULT_BAR_GAP_PCT) / 100.0
     };
     let overlap = percent(bars.overlap_pct, -100.0, 100.0, 0.0) / 100.0;
     // Stacked plots share one slot, which stands where the first of them stands; so do floating ones.

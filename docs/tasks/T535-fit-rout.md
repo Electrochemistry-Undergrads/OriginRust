@@ -3,7 +3,7 @@
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", fitting "Robust fit and outlier removal"). The gaps row
 "Assay analysis and dose-response extensions" (Origin 2027) left robust-regression outliers: nonlinear fits can run
 ROUT (Motulsky and Brown 2006): a Cauchy-weighted robust fit, a false-discovery-rate outlier test at Q and the
-least-squares fit without the outliers, from the NLFit window, `sheaf fit --rout Q` and MCP. Not measured in Origin.
+least-squares fit without the outliers, from the NLFit window, `argos fit --rout Q` and MCP. Not measured in Origin.
 **Size:** S. **Spec:** fitting.md, "Robust fit and outlier removal".
 
 ## Left

@@ -1,8 +1,8 @@
 """Prints crates/calc/tests/fixtures/arima_se_reference.rs: ARIMA coefficient standard errors and automatic order
-choice for `sheaf_calc::arima` (T428), from numpy and scipy.
+choice for `argos_calc::arima` (T428), from numpy and scipy.
 
 - Standard errors at given coefficients: sigma^2 (J'J)^-1, with J the derivatives of the conditional errors taken by
-  the complex step (the error recursion run in complex numbers with a step of 1e-30 i), independent of Sheaf's
+  the complex step (the error recursion run in complex numbers with a step of 1e-30 i), independent of Argos's
   differentiated recursion, and numpy.linalg.inv.
 - Order choice: every p <= 2, q <= 2 fitted by scipy.optimize.minimize (Nelder-Mead, BFGS, Nelder-Mead, as in
   tools/arima-ref.py); the order with the smallest AIC = m ln(2 pi SS / m) + m + 2 (k + 1). The series are simulated

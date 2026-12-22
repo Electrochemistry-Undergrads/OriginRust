@@ -1,4 +1,4 @@
-//! `--margin`, `--border-width` and a `%` size of `sheaf plot` (Origin's export margin and size options).
+//! `--margin`, `--border-width` and a `%` size of `argos plot` (Origin's export margin and size options).
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -14,7 +14,7 @@ fn data(dir: &std::path::Path) -> PathBuf {
 }
 
 fn run(data: &std::path::Path, out: &std::path::Path, extra: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf")).arg("plot").arg(data).arg("-o").arg(out).args(extra).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_argos")).arg("plot").arg(data).arg("-o").arg(out).args(extra).output().unwrap()
 }
 
 /// The size in points of the root element of an SVG.
@@ -28,7 +28,7 @@ fn svg_size(path: &std::path::Path) -> (f64, f64) {
 
 #[test]
 fn margin_modes_change_the_exported_area() {
-    let dir: PathBuf = std::env::temp_dir().join(format!("sheaf-cli-margin-{}", std::process::id()));
+    let dir: PathBuf = std::env::temp_dir().join(format!("argos-cli-margin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let data = data(&dir);
@@ -60,7 +60,7 @@ fn margin_modes_change_the_exported_area() {
 
 #[test]
 fn bad_margin_and_size_options_are_refused() {
-    let dir: PathBuf = std::env::temp_dir().join(format!("sheaf-cli-margin-bad-{}", std::process::id()));
+    let dir: PathBuf = std::env::temp_dir().join(format!("argos-cli-margin-bad-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let data = data(&dir);

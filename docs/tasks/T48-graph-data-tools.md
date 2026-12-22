@@ -1,6 +1,6 @@
 # T48: Graph Data menu tools: Mask, Remove Bad and Move Data Points
 
-**Status:** done, merged 2026-11-15 (Claude macOS "mac-datatools"; graphing.md 20): core `Document::mask_points`/`remove_bad_points`/`move_point`, the three Data menu modes with Data Reader hit-testing (offsets, multipliers, log axes, waterfall, Skip Points, clipping), analysis links follow masks. Reviewed by three agents with each finding checked; nine fixed. Follow-up 2026-11-15 (graphing.md 20.4 to 20.6): Mask and Remove Bad measured in Origin 2016 and Sheaf changed to match (click masks, Tab active plot, Space freehand, U unmask, Remove Bad = pick then Enter, undo texts "Set Mask Data" and "Remove Data Point", reach about 9 points, right-click ends). Left: Move Data Points could not be measured (unchanged Sheaf design), other plot kinds, Hide Masked Points, filters, clipped points, Skip Points, waterfall unmeasured in Origin, the menu's plot list and the toolbar flyout; display range and markers. Brief written from
+**Status:** done, merged 2026-11-15 (Claude macOS "mac-datatools"; graphing.md 20): core `Document::mask_points`/`remove_bad_points`/`move_point`, the three Data menu modes with Data Reader hit-testing (offsets, multipliers, log axes, waterfall, Skip Points, clipping), analysis links follow masks. Reviewed by three agents with each finding checked; nine fixed. Follow-up 2026-11-15 (graphing.md 20.4 to 20.6): Mask and Remove Bad measured in Origin 2016 and Argos changed to match (click masks, Tab active plot, Space freehand, U unmask, Remove Bad = pick then Enter, undo texts "Set Mask Data" and "Remove Data Point", reach about 9 points, right-click ends). Left: Move Data Points could not be measured (unchanged Argos design), other plot kinds, Hide Masked Points, filters, clipped points, Skip Points, waterfall unmeasured in Origin, the menu's plot list and the toolbar flyout; display range and markers. Brief written from
 parity row "Data menu" (P1, ✗: every item of the graph's Data menu is grey) and T10's leftover "masking
 from the graph".
 **Size:** M. **Branch:** `graph-data-tools`. **Model:** Sonnet. No Origin needed for the mechanism; cursor
@@ -22,7 +22,7 @@ comes from, is one undo step, and analysis and plots follow as they do for works
   the active plot only or all plots in the layer, rectangle vs click selection, Esc/double-click to end,
   whether Remove Bad Data Points deletes the row or sets the cell missing, whether Move Data Points moves
   X and Y or Y only, and the Ctrl/Shift modifiers). Measure on Windows with `tools/origin-ref` and record
-  in graphing.md. Until then Sheaf's choices, labelled: active plot only; rectangle drag to mask, click on
+  in graphing.md. Until then Argos's choices, labelled: active plot only; rectangle drag to mask, click on
   a masked point unmasks; Remove Bad sets the plot's Y cell missing (rows kept); Move changes X and Y;
   Esc or the Pointer tool ends the mode.
 
@@ -30,7 +30,7 @@ comes from, is one undo step, and analysis and plots follow as they do for works
 
 - `crates/app/src/menus.rs` `data_menu`: enable Mask Data Points, Remove Bad Data Points, Move Data Points
   (keep Set Display Range, Reset to Full Range, Mark Data Range, Clear Data Markers, Analysis Markers and
-  Lock Position grey: they need a column display range, which Sheaf does not have yet).
+  Lock Position grey: they need a column display range, which Argos does not have yet).
 - `crates/app/src/graph_view.rs` and the graph tool state (find how the Data Reader and the drawing tools
   are modes of the graph: `GraphTool` or similar): three new modes; hit-testing of points through the
   plot's data mapping (reuse the Data Reader's nearest-point code; respect offsets, multipliers, log axes,
@@ -42,7 +42,7 @@ comes from, is one undo step, and analysis and plots follow as they do for works
 
 ## Steps
 
-1. Spec section with Sheaf's choices labelled and the Windows measurements listed.
+1. Spec section with Argos's choices labelled and the Windows measurements listed.
 2. Core edits with tests (mask/unmask by cells, missing, move; undo restores; recalculating columns and
    analysis links follow).
 3. App modes, menu items, hit-testing and overlay; UI tests: a drag over two points masks exactly those two

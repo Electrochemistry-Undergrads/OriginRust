@@ -1,18 +1,18 @@
-//! `sheaf plot -t scatter-matrix` (T114): every pair of the Y columns in an n x n grid of layers.
+//! `argos plot -t scatter-matrix` (T114): every pair of the Y columns in an n x n grid of layers.
 
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-scatmat-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-scatmat-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -22,16 +22,16 @@ fn csv(dir: &std::path::Path) -> PathBuf {
     path
 }
 
-fn plot(tag: &str, extra: &[&str]) -> sheaf_core::project::Project {
+fn plot(tag: &str, extra: &[&str]) -> argos_core::project::Project {
     let dir = scratch(tag);
     let csv = csv(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let mut args = vec!["plot", csv.to_str().unwrap(), "-t", "scatter-matrix"];
     args.extend_from_slice(extra);
     args.extend_from_slice(&["-o", svg.to_str().unwrap(), "--save", saved.to_str().unwrap()]);
-    let (ok, e) = sheaf(&args);
+    let (ok, e) = argos(&args);
     assert!(ok, "{e}");
-    sheaf_io::project_file::load(&saved).unwrap()
+    argos_io::project_file::load(&saved).unwrap()
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn png_and_svg_output_succeed() {
     let csv = csv(&dir);
     for name in ["o.png", "o.svg"] {
         let out = dir.join(name);
-        let (ok, e) = sheaf(&[
+        let (ok, e) = argos(&[
             "plot",
             csv.to_str().unwrap(),
             "-t",
@@ -87,7 +87,7 @@ fn bad_selections_and_options_are_refused() {
         let mut args = vec!["plot", c];
         args.extend_from_slice(extra);
         args.extend_from_slice(&["-o", o]);
-        let (ok, e) = sheaf(&args);
+        let (ok, e) = argos(&args);
         assert!(!ok && e.contains(needle), "{extra:?}: {e}");
     };
     refused(&["-t", "scatter-matrix", "-y", "a"], "2 to 8");

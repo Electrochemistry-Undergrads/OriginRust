@@ -1,17 +1,17 @@
-//! `sheaf import` of a JCAMP-DX spectrum (T646): compressed `##XYDATA=` into an X and a Y column.
+//! `argos import` of a JCAMP-DX spectrum (T646): compressed `##XYDATA=` into an X and a Y column.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-jcamp-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-jcamp-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -28,10 +28,10 @@ fn a_jcamp_spectrum_imports_as_x_and_y() {
     let dir = scratch("import");
     let path = dir.join("vapour.jdx");
     std::fs::write(&path, text).unwrap();
-    let out_path = dir.join("vapour.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("vapour.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!(s.name, "vapour");
     assert_eq!(s.columns[0].numeric().unwrap(), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);

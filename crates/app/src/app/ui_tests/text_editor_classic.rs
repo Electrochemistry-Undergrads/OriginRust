@@ -1,8 +1,8 @@
 //! Classic choices remain inline text drafts through the shared text editor.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn extra(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn extra(h: &mut Harness<'static, ArgosApp>, name: &str) {
     menu_path(h, &["Text color", "More Classic colors", name]);
     assert!(h.query_by_label("Black").is_none(), "both colour menus close after a choice");
 }
@@ -25,7 +25,7 @@ fn classic_royal_keeps_unicode_script_selection_and_restores_typing_focus() {
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
     assert_eq!(labels(&h)[0].text, r"μA cm\+(\c14(-1))");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|run| run.text == "-1" && run.scale < 1.0 && run.color == Some(Color::rgb(0, 0, 160))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);
     ctrl(&mut h, egui::Key::Z);
@@ -60,7 +60,7 @@ const CLASSIC: [(&str, u8, [u8; 3]); 24] = [
     ("Dark Gray", 24, [64, 64, 64]),
 ];
 
-fn choice(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn choice(h: &mut Harness<'static, ArgosApp>, name: &str) {
     if ["Black", "Red", "Green", "Blue", "Cyan", "Magenta", "Yellow", "White"].contains(&name) {
         menu_path(h, &["Text color", name]);
     } else {
@@ -68,14 +68,14 @@ fn choice(h: &mut Harness<'static, SheafApp>, name: &str) {
     }
 }
 
-fn texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color)> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn texts(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<(String, Color)> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(|item| {
-            if let sheaf_plot::scene::Item::Text(text) = item { Some((text.text.clone(), text.color)) } else { None }
+            if let argos_plot::scene::Item::Text(text) = item { Some((text.text.clone(), text.color)) } else { None }
         })
         .collect()
 }
@@ -157,10 +157,10 @@ fn extra_classic_titles_and_legend_preserve_references_fonts_and_roundtrip() {
     }
     assert_eq!(texts(&h, ObjectKind::Legend).iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(), ["up", "down"]);
     let directory = save_dir("editor-classic-roundtrip");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("classic-editor.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         let layer = &reopened.project.graphs().next().unwrap().layers[0];
         assert_eq!(layer.x_axis.title, expected.x_axis.title);
         assert_eq!(layer.y_axis.title, expected.y_axis.title);
@@ -182,12 +182,12 @@ fn extra_classic_choice_seeds_custom_rgb_without_losing_the_selection() {
     menu_path(&mut h, &["Text color", "Custom RGB..."]);
     click(&mut h, "Apply color");
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "royal");
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "royal");
     assert!(labels(&h)[0].text.contains(r"\c27262977("));
     let rendered = texts(&h, ObjectKind::Label(0));
     assert!(!rendered.is_empty() && rendered.iter().all(|(_, c)| *c == Color::rgb(0, 0, 160)));
-    let path = save_dir("editor-classic-rgb-seed").join("classic-label.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
+    let path = save_dir("editor-classic-rgb-seed").join("classic-label.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
 }
 
 #[test]

@@ -1,13 +1,13 @@
 # Importing HDF5 files
 
 T665. Origin 2016 has an HDF5 filter (`Filters/HDF5.oif`, X-Function `impHDF5`, `*.h5; *.he5; *.hdf5`, "file version up
-to 1.8.2"; its Origin C in `OriginC/OriginLab/HDF5MANAGER.H`, on the HDF5 library). Sheaf reads HDF5 files through the
-ordinary import (`sheaf import FILE`, File > Import, whose chooser lists `.h5`, `.hdf5` and `.he5`, drag and drop;
-`sheaf_io::hdf5`), recognised by the HDF5 signature at 0 or after a user block (512, 1024 ... bytes). The reading
+to 1.8.2"; its Origin C in `OriginC/OriginLab/HDF5MANAGER.H`, on the HDF5 library). Argos reads HDF5 files through the
+ordinary import (`argos import FILE`, File > Import, whose chooser lists `.h5`, `.hdf5` and `.he5`, drag and drop;
+`argos_io::hdf5`), recognised by the HDF5 signature at 0 or after a user block (512, 1024 ... bytes). The reading
 follows the HDF5 file format specification (no HDF5 library). The layout was measured in Origin 2016 on 2026-12-12
 (T686, `impHDF5 fname:=...` on hand-written files, `re-workspace/scratch/t685-imports/hdf5`). Origin's HDF5 library
 (1.8.6) needs B-tree nodes written at their full size (2K entries), or it reads past the end of the file and the import
-fails; Sheaf reads both.
+fails; Argos reads both.
 
 ## 1. File
 
@@ -26,7 +26,7 @@ fails; Sheaf reads both.
 
 ## 2. Workbook
 
-| | Origin 2016 (measured, T686) | Sheaf |
+| | Origin 2016 (measured, T686) | Argos |
 |---|---|---|
 | Datasets read | all | the same |
 | Order | datasets of more dimensions first (3-D before 2-D, a 1 x N dataset counts as 2-D); within each group its own datasets, then its subgroups, in name order | the same |
@@ -55,4 +55,4 @@ fails; Sheaf reads both.
 - `crates/io/src/hdf5/tests.rs` (T672): compound datasets of datatype versions 1 and 3, with number, string and
   nested record members.
 - `crates/io/src/hdf5/tests.rs` (T686): Origin's dataset order by rank and first-column designation.
-- `crates/cli/tests/import_hdf5.rs`: `sheaf import` of an HDF5 file.
+- `crates/cli/tests/import_hdf5.rs`: `argos import` of an HDF5 file.

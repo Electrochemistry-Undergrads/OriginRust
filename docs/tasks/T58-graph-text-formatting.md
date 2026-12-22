@@ -38,7 +38,7 @@ Whole-object toolbar slice (`codex/t58-format-toolbar`): shared target/snapshot/
 installed family, size, Bold/Italic, measured 1.2 size scaling and eight basic font colours for
 selected labels/legends/titles. Seven toolbar locations enabled; the six other toolbar controls
 and two title-menu entries remain. Graphing 7.4 records measured controls and the native legend
-Bold/Italic difference; Sheaf's whole-font flags are explicit choices. No renderer/editor,
+Bold/Italic difference; Argos's whole-font flags are explicit choices. No renderer/editor,
 worksheet adapter or new model/file-format fields in this slice. UI regressions cover selection,
 Undo/Redo, validation, stale actions/palettes, SVG and native/companion saves. Remaining steps are
 still open; the renderer and text-editor results above are preserved.
@@ -102,7 +102,7 @@ the real RGB popup with verified channel values; editor/test source hashes are u
 Full named Classic editor palette (`codex/t58-classic-editor-colors`): the shared
 label/title/legend Text color menu keeps its eight basic choices and adds the other 16 in
 More Classic colors, using all 24 measured index/RGB values from graphing 7.2/7.8. The compact
-menu grouping is Sheaf policy. Existing draft, typing focus, automatic text, Apply/OK/Cancel,
+menu grouping is Argos policy. Existing draft, typing focus, automatic text, Apply/OK/Cancel,
 history, style/reference/base-font and project/companion rules are reused; a named choice
 also seeds the custom RGB picker. Six UI regressions cover every index and rendered RGB,
 Unicode/script selection, idempotence, automatic-text dismissal, titles/legend persistence
@@ -132,7 +132,7 @@ base fonts, literal blocks and legend references. Search/dismissal keeps automat
 changes stay drafts through the existing Apply/OK/Cancel/history paths. Six UI and four helper
 regressions cover Unicode/scripts/focus, rendered families, styles, Symbol mapping, unsafe
 fragments, project replacement and native/companion persistence. Graphing 7.5/7.6 records the
-existing accepted Origin controls and the explicitly separate Sheaf picker policy. Remaining
+existing accepted Origin controls and the explicitly separate Argos picker policy. Remaining
 combined-script insertion, special escape aliases and other palette lists/storage stay open.
 Fmt, strict workspace/all-target Clippy, all 4,248 workspace tests (eight ignored), all 110
 related formatting UI/helper/preview tests, inventory 306 and eight Python tooling tests pass
@@ -146,7 +146,7 @@ commas, Unicode, styles/fonts and outside text survive, while unsafe fragments a
 sample/row-spanning selections remain unchanged. The action stays a draft, restores typing
 focus after the column, and reuses preview/Apply/OK/Cancel/history/persistence. Six UI and four
 helper regressions cover actual shared-column glyphs, scope, syntax, stale projects and saves.
-Graphing 7.10 separates the existing native renderer measurements from this Sheaf UI policy.
+Graphing 7.10 separates the existing native renderer measurements from this Argos UI policy.
 Native whole-object Bold/Italic differences, special escape aliases, other palette lists/storage
 and further properties-dialog measurements remain open.
 Fmt, strict workspace/all-target Clippy, all 4,262 workspace tests (eight ignored), all 120
@@ -162,7 +162,7 @@ custom controls, graph Fill/Line and inline editor colours are separate. Seven U
 cover all four targets/rendered colours, boundaries, invalid text, reseeding/no-op, Enter/Cancel,
 stale requests, inline-colour precedence, styles and native/companion persistence. Fresh owned
 Origin RGB/black/white property and pixel controls are recorded in graphing 7.4; the malformed
-first pilot is excluded and the numeric submenu is explicit Sheaf layout. Other colour lists,
+first pilot is excluded and the numeric submenu is explicit Argos layout. Other colour lists,
 Auto, palette storage, special escape aliases and native dialog measurements remain open.
 Fmt, strict workspace/all-target Clippy, all 4,274 workspace tests (eight ignored), all 127
 related formatting UI/helper/preview tests, inventory 299 and eight Python tooling tests pass
@@ -181,7 +181,7 @@ Inventory 293 and eight Python tooling tests pass with frozen source/goldens and
 
 Protected substitution text renders `\h(...)` literally and prevents symbol and name
 expansion inside legend `\h(...)` and `\v(...)` spans. Graphing 7.11 records the documented
-example and Sheaf's literal-body rules. Formatting, strict workspace Clippy, Nextest (4,562 passed and
+example and Argos's literal-body rules. Formatting, strict workspace Clippy, Nextest (4,562 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
 `\cpN(text)` resolves the indexed plot's representative color in free graph labels and
@@ -214,7 +214,7 @@ adapter. Coordinate shared `graph.rs`, `toolbar.rs`, actions and menus with othe
 Format-bar remainder slice (format-bar-rest): Underline, Superscript, Subscript, Greek, Fill Color and Line Color
 are enabled for their graph targets (new `object_format` module, graphing 7.4): whole-text markup on labels and
 explicit axis titles, Fill on rectangles/circles and the legend background, Line on drawn objects and straight lines.
-Whole-text wrapping, target limits and palettes are unmeasured Sheaf choices; Origin 2016 measurement, the title
+Whole-text wrapping, target limits and palettes are unmeasured Argos choices; Origin 2016 measurement, the title
 menu items and the editor remain open.
 
 ## Goal
@@ -228,7 +228,7 @@ Classic object Fill/Line palette follow-up (`codex/t58-object-classic-colors`): 
 rectangle/circle/legend-fill and drawn-object/straight-line targets offer all 24 Classic colours,
 retaining the basic eight and adding More Classic colors. Fresh Origin 2016 rectangle/line
 getters and 24 EMF pen/brush controls establish the RGB values (graphing 7.4). Menu grouping
-and legend mapping remain explicit Sheaf choices. Existing captured requests, selection,
+and legend mapping remain explicit Argos choices. Existing captured requests, selection,
 history and saves are reused; no model, renderer, IO or public basic-palette change.
 Custom object RGB, Auto, other lists and palette storage remain open.
 Fmt, strict workspace/all-target Clippy and all 4,307 tests pass on the integrated worksheet
@@ -241,7 +241,7 @@ Custom object RGB follow-up (`codex/t58-object-rgb`): the existing supported Fil
 offer Custom RGB... with validated channels, preview, Apply/Cancel and Enter. Fresh Origin 2016
 rectangle fill/outline and straight-line controls establish five RGB values including black,
 white and mixed channel boundaries (graphing 7.4). Numeric menu layout, white draft seed for None
-and the existing legend mapping remain Sheaf choices. Captured request, selection, history,
+and the existing legend mapping remain Argos choices. Captured request, selection, history,
 stale/no-op and native/companion rules are reused; all 24 Classic presets and None remain.
 No model/backend/font/worksheet picker changes. Auto, other lists and palette storage remain open.
 Fmt, strict workspace/all-target Clippy and all 4,360 workspace tests pass (eight ignored),
@@ -254,7 +254,7 @@ Installed font abbreviations (`codex/t58-inline-font-aliases`, 2026-11-18): grap
 expands a case-insensitive family prefix when it identifies one installed family. Exact
 family names take priority and ambiguous prefixes use the existing fallback. Layout and
 SVG use the same resolved family, including for nested Symbol and paired-script runs.
-All 666 plot-crate tests passed. Graphing 7.6 records Sheaf's matching policy and the
+All 666 plot-crate tests passed. Graphing 7.6 records Argos's matching policy and the
 remaining Native 2016 and configurable-default gaps. Formatting, strict workspace Clippy, Nextest (4,474 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
@@ -262,25 +262,25 @@ Overbar (`codex/t58-text-overbar`, 2026-11-18): graph labels, titles and legends
 `\ab(text)` to draw a bar over the enclosed text. The renderer keeps one continuous stroke
 through nested styles and paired scripts, with the same glyph placement and advance. SVG
 and other backends receive that stroke from the shared scene. Graphing 7.11 records the
-documented contract and Sheaf's placement choices. Native geometry, dot and tilde remain
+documented contract and Argos's placement choices. Native geometry, dot and tilde remain
 open. Formatting, strict workspace Clippy, Nextest (4,485 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
 Dot and tilde accents (`codex/t58-text-accents`, 2026-11-18): `\ad(text)` and `\at(text)`
 use the shared accent-span renderer. The marks center over the text, stack with overbars,
 and retain placement through paired scripts, rotation and SVG output. Graphing 7.11 records
-the documented syntax and Sheaf's nominal geometry. Formatting, strict workspace Clippy, Nextest (4,487 passed and
+the documented syntax and Argos's nominal geometry. Formatting, strict workspace Clippy, Nextest (4,487 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
 Legend line separators (`codex/t58-text-line-spacing`, 2026-11-18): a standalone `\sep:nn`
 adds a percentage of the base font size between standard legend entries. Separators leave
 column membership intact, and the frame height accounts for the gaps. Graphing 7.11 records
-the Origin 2022b syntax and Sheaf's column and placement rules. Formatting, strict workspace Clippy, Nextest (4,489 passed and
+the Origin 2022b syntax and Argos's column and placement rules. Formatting, strict workspace Clippy, Nextest (4,489 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
 Free graph-label line separators (2026-11-18): explicit line breaks and standalone `\sep:nn`
 use shared scene rows. Font styles and rotation span the label, and the label stays one pickable
-object. Graphing 7.11 records the documented escape and Sheaf's row geometry. Formatting, strict workspace Clippy, Nextest (4,536 passed and
+object. Graphing 7.11 records the documented escape and Argos's row geometry. Formatting, strict workspace Clippy, Nextest (4,536 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 
 Prime notation follow-up (codex/t58-escape-alias-audit, 2026-11-16): exact closed
@@ -291,14 +291,14 @@ Native glyph geometry/combining offsets. The alias audit retains 7.6's deferral
 of post-2016 special defaults; no lookup or font configuration is invented.
 Six regressions compare parser, style restoration, literal/malformed/depth rules,
 placement/rotation, exports and real graph contexts with Unicode controls.
-Fmt, strict workspace/all-target Clippy and all 4,369 tests pass (eight ignored), including all six new regressions. Inventory283 and eight Python tests pass with all 912 source/fixture/asset hashes frozen. Fresh actual/Unicode/verbatim desktop captures were inspected; actual and Unicode PNG exports match all pixels, while verbatim differs. Raw notation and graphs survive .sheaf and OPJ companion saves. All own build/app/helper actors are terminal; remaining T58 controls and other claims stay open.
+Fmt, strict workspace/all-target Clippy and all 4,369 tests pass (eight ignored), including all six new regressions. Inventory283 and eight Python tests pass with all 912 source/fixture/asset hashes frozen. Fresh actual/Unicode/verbatim desktop captures were inspected; actual and Unicode PNG exports match all pixels, while verbatim differs. Raw notation and graphs survive .argos and OPJ companion saves. All own build/app/helper actors are terminal; remaining T58 controls and other claims stay open.
 
 Reusable Custom RGB wells (codex/t58-color-list-storage, 2026-11-17): graph font,
 fill and line pickers share a profile pool. Add to Custom saves a valid draft
 without editing the graph; Cancel leaves the preference available. Choosing a
 well reuses captured requests and existing history; context removal changes only
 the pool. Graphing7.12 separates FAQ130's documented 2016+ custom wells from later
-Color Manager/system-list features and records all storage/UI policies as Sheaf
+Color Manager/system-list features and records all storage/UI policies as Argos
 choices. Applied colours keep existing saves/exports; unused wells are not a
 project palette. Worksheet/editor reuse, named lists, OTH/PAL, Auto and broader
 native measurements remain open. No fresh Native measurement is claimed.
@@ -318,7 +318,7 @@ existing selection/caret RGB command and numeric-field seed. Existing Apply/OK,
 Cancel, automatic-text, legend-reference, base-font and generation rules remain.
 Only Picker::show and new UI regressions change; pool storage, rewrite/apply
 engines, toolbar and worksheet controls are unchanged. Graphing7.12 identifies
-the compact inline integration as Sheaf policy under the documentation contract,
+the compact inline integration as Argos policy under the documentation contract,
 without a new Native2016 measurement. Worksheet reuse, named/project palettes,
 OTH/PAL, Auto and other remaining measurements stay open.
 Fmt, strict workspace/all-target Clippy, all4,440 tests (eight ignored),
@@ -334,7 +334,7 @@ and menu-name pilots are excluded; six production lines stay fixed through valid
 
 Worksheet-sourced point labels use the shared renderer for inline styles, scripts, literal
 spans and plot colors. Frame and White Out widths follow the rendered text. The documented
-Label-column escape behavior and Sheaf's plot-slot rules are recorded in graphing 7.11.
+Label-column escape behavior and Argos's plot-slot rules are recorded in graphing 7.11.
 
 Conditional horizontal spacing supports bare `\sc` and grouped `\sc(text)` in the
 shared graph text parser. Missing metadata can leave consecutive escapes, which render
@@ -345,7 +345,7 @@ probe, which drew the escape literally.
 Literal legend captions use `\ww(text)` and wrap within a width budget derived from the
 layer frame. Continuation lines are left-aligned, retain their entry's legend column and
 expand the frame without repeating the sample. Graphing 7.11 records the current
-documentation, the single-line Origin 2016 probe and Sheaf's width rule.
+documentation, the single-line Origin 2016 probe and Argos's width rule.
 
 Custom legend text accepts `%(CRLF)`, `%(CR)` and `%(LF)` before plot substitutions.
 They use the normal legend row layout and stay literal in protected spans and worksheet
@@ -367,7 +367,7 @@ switch.
 
 Individual legend markers accept `\l(n,s:points)` and `\l(n,s:pPercent)` for
 scatter and Line+Symbol samples. Graphing 6.4 records the Origin 2016 dimensions
-and Sheaf's normalized sizing rules. The plotted marks and caption positions
+and Argos's normalized sizing rules. The plotted marks and caption positions
 retain their existing geometry.
 
 Data-backed marker samples also accept a one-based source row, as in
@@ -378,22 +378,22 @@ Graphing 6.4 records the scope and Origin 2016 measurements.
 Line samples accept `\l(n,LineWidth:points)`, `\l(n,LineWidth:pPercent)` and
 `\l(n,Length:pPercent)`. The stroke and layout use the sample overrides while
 the plot retains its saved style. Graphing 6.4 records the current OriginLab
-examples, the Origin 2016 probes and Sheaf's spacing rule.
+examples, the Origin 2016 probes and Argos's spacing rule.
 
 Line+Symbol legend samples accept `style:s` for a single marker, `style:l`
 for the line, and `style:sls` for a line joining two markers. The selected
 components share the ordinary sample's layout and use any applicable size
 overrides. Text Color Follows Plot uses the stroke color for line-only samples.
-Graphing 6.4 records the current OriginLab examples and Sheaf's placement rules.
+Graphing 6.4 records the current OriginLab examples and Argos's placement rules.
 
 Fixed axis-title font colours (2026-12-01): preset and custom toolbar colours disable
 the selected X or Y title's Follow Plot flag, even when the stored RGB is unchanged.
 The colour and flag share one history step; other font changes keep Follow Plot.
-Graphing 7.4 distinguishes this Sheaf toolbar policy from the documented axis-title
+Graphing 7.4 distinguishes this Argos toolbar policy from the documented axis-title
 option and the renderer's existing first-plot limitation. Fmt, strict App all-target
 Clippy, all 26 focused formatting tests and inventory pass, including the regression
 that failed on the baseline, rendered colours, whole-project scope, Undo/Redo, stale
-requests and exact graph/SVG reopen in `.sheaf` and OPJ companion saves. The worksheet
+requests and exact graph/SVG reopen in `.argos` and OPJ companion saves. The worksheet
 context dispatch stays fixed. Full workspace verification and local merge remain
 pending; toolbar Auto and the title substitution renderer are unchanged.
 Fresh Origin 2016 fixed-title property reads and EMF colours confirm red X and blue
@@ -414,7 +414,7 @@ existing saved font underline on explicit labels and X/Y titles. Turning it off
 clears the flag and any single outer underline wrapper in one history step,
 preserving partial inline styles, other font fields and the selected object.
 Other markup buttons retain the flag; ordinary markup toggles are unchanged.
-Graphing 7.4 records this Sheaf policy without new native parity claims or model
+Graphing 7.4 records this Argos policy without new native parity claims or model
 fields. Both new regressions fail on the unchanged baseline. Fmt, strict App
 all-target Clippy, all 38 related tests, inventory and frozen-source checks pass
 with the fix, including both axes, rendering, history, partial-style preservation
@@ -425,7 +425,7 @@ Dynamic-text underline follow-up (2026-12-01): the Format toolbar toggles the
 existing font underline for legends and automatic or empty X/Y titles, preserving
 raw references, metadata-derived names, colour-follow flags and source data. The
 explicit non-empty label/title markup route and worksheet range behavior remain
-unchanged. Graphing 7.4 records this Sheaf policy without a new Native2016 parity
+unchanged. Graphing 7.4 records this Argos policy without a new Native2016 parity
 claim or model field. Both new UI regressions fail on the unchanged baseline
 because Underline is disabled. Fmt, strict App all-target Clippy, all 38
 related graph/worksheet formatting tests, inventory and frozen-source checks pass.
@@ -450,7 +450,7 @@ resolve current-layer numeric `%(n,@option)` references with the existing metada
 Follow Plot uses the first valid explicit numeric source's colour; original plot slots stay stable
 when another plot is hidden. Fixed RGB, automatic titles, axis/tick colours and raw saved text stay
 unchanged. Protected/unsupported numeric references stay literal and inserted metadata is not rescanned.
-Graphing 7.4 records the documentation contract and Sheaf's multiple-reference priority policy.
+Graphing 7.4 records the documentation contract and Argos's multiple-reference priority policy.
 Review coverage includes inherited facing titles, hidden primary titles, inward placement and
 independent opposed layers with different indexed sources. Facing overrides do not store a
 separate title string; no new Core field or pairing semantics are introduced.
@@ -482,10 +482,10 @@ layout. Record unmeasured choices explicitly; do not describe them as measured O
 - `crates/app/src/toolbar.rs`: `Bar::Format` is inert (`FontBox`, `SizeBox`, `g` buttons). Add a
   shared target/dispatch contract for selected graph text, editor selection and T59 cells.
 - `crates/app/src/dialogs/text_object.rs`, `graph_props.rs`: reusable selection-format editor,
-  buttons and `sheaf_plot` preview. `graph_view.rs` supplies selected `ObjectKind` and layer.
+  buttons and `argos_plot` preview. `graph_view.rs` supplies selected `ObjectKind` and layer.
 - `crates/app/src/menus.rs`: X/Y Axis Title entries open that title's editor.
 - `crates/io/src/opj`: preserve escapes; write supported font fields or warn and preserve them
-  in the companion (ADR 0008). `.sheaf` must preserve every new field.
+  in the companion (ADR 0008). `.argos` must preserve every new field.
 
 ## Steps
 
@@ -500,12 +500,12 @@ layout. Record unmeasured choices explicitly; do not describe them as measured O
    T59 before merging. Fill and line colour may apply to selected plots/shapes only after their
    semantics are verified. Remove each of the 13 toolbar locations only when it works.
 4. Measure the unresolved Origin behaviour, record it and fix differences. Until then clearly
-   label Sheaf choices (for example whole-object font flags or a provisional size increment).
+   label Argos choices (for example whole-object font flags or a provisional size increment).
 
 ## Done when
 
 Titles/labels/legend can be formatted without typing escapes; nested scripts/Greek preview and
-exports agree; undo/redo and `.sheaf` plus `.opj`/companion round trips preserve the result. All
+exports agree; undo/redo and `.argos` plus `.opj`/companion round trips preserve the result. All
 15 inventory locations are enabled or reassigned with reasons, and task-workflow checks pass.
 
 ## Don't
@@ -518,7 +518,7 @@ make toolbar actions change raw worksheet values or silently drop formatting on 
 
 Scoped implementation: `\h(...)` and `\v(...)` protect automatic `%(?X...)` /
 `%(?Y...)` title tokens, including nested style wrappers. Escaped block markers keep
-ordinary substitution; unclosed blocks protect the remaining text by Sheaf policy.
+ordinary substitution; unclosed blocks protect the remaining text by Argos policy.
 Inserted metadata is not rescanned, and rendering preserves the project. The escape
 table supports literal blocks; this slice claims no new native 2016 measurement.
 See graphing §7.11 for the bounded rules. Baseline scene regression failed with
@@ -534,7 +534,7 @@ column while Follow Plot uses the referenced plot's style. Hidden slots retain t
 numbers, fixed RGB remains available, missing X sources stay literal, and rendering
 preserves saved titles and data. Literal/escaped blocks and inserted metadata keep
 their substitution rules. The LabTalk guide documents these designations; lowercase
-handling and incomplete-source behavior are Sheaf policy. No new native measurement
+handling and incomplete-source behavior are Argos policy. No new native measurement
 is claimed. Z and broader complex forms stay open. See graphing §7.4.
 The baseline failed with literal `%(2X,@LL)` instead of `Current 1`. Formatting,
 strict Plot all-target Clippy, all 865 Plot library tests (eight new scene cases),
@@ -547,7 +547,7 @@ owning graph's saved layer and plot slots. Unqualified indices stay local to the
 title's layer. Text and followed colour share this context in ordinary, paired
 and inward titles; hidden slots, fixed RGB, tick colours and no-rescan rules are
 preserved. Invalid sources remain literal. The LabTalk guide documents qualified
-numeric forms; whitespace and incomplete-source handling remain Sheaf policy.
+numeric forms; whitespace and incomplete-source handling remain Argos policy.
 No new native 2016 measurement is claimed. Z and broader complex
 forms stay open. See graphing §7.4. The scene baseline failed with literal
 `%(2.1X,@LL)` instead of `Current 1`. Formatting, strict Plot all-target Clippy,
@@ -564,7 +564,7 @@ automatic-title rules and options. The already-collected plot data supplies the
 first drawable source for text and followed colour. Histogram Count/data titles,
 missing-X and empty-layer fallbacks, local tokens, literals, metadata, fixed RGB,
 tick colours and paired/inward titles retain their existing rules. The LabTalk
-guide documents this notation; the current first-drawable index remains Sheaf
+guide documents this notation; the current first-drawable index remains Argos
 policy. Page title-index controls, Z and broader complex forms stay open. No new native
 measurement is claimed. The scene baseline failed with literal `%(2.?Y)` instead
 of `Current 2 (mA)`. Formatting, strict Plot all-target Clippy, all 884 Plot library
@@ -582,7 +582,7 @@ expressions stay literal as whole compounds. Unicode, punctuation, styles,
 protected fields, metadata no-rescan, source colours and fixed RGB are preserved;
 non-column Row/Count fallbacks keep their existing text. The shared scalar and
 legend decoders are unchanged. Graphing §7.4 records the documented syntax and
-explicit Sheaf lexical/fallback policies, without a new native measurement.
+explicit Argos lexical/fallback policies, without a new native measurement.
 The baseline failed with literal `%(2,@(@LL<@LU>))` instead of `Current 2<mA>`.
 Formatting, strict Plot all-target Clippy, all 895 Plot library tests (eleven new
 scene cases), inventory and diff checks pass. Shared scalar/legend decoder bodies
@@ -599,7 +599,7 @@ rules. Hidden or shared panel titles remain available in the editor preview.
 Raster controls compare the result with independently specified literal text and
 colour, and verify the source document, revision and dirty state are unchanged.
 The baseline ran four preview tests: three passed and the new cross-layer case
-failed with an unresolved token. This corrects Sheaf's preview context; no new
+failed with an unresolved token. This corrects Argos's preview context; no new
 native measurement is claimed. See graphing §7.4.
 Formatting, strict App all-target Clippy, all 75 related editor/preview tests
 (seven new cases), inventory and diff checks pass. Three inspected preview
@@ -617,7 +617,7 @@ and saved choices reset both fields. Inline formatting, Unicode/script selection
 typing focus, automatic references, base fonts, draft/history and native/companion
 saves retain their existing paths. Add saves only a custom well until a colour is
 chosen. The baseline's RGB control passed while HTML input was absent. Graphing
-§7.9 records the public documentation and bounded Sheaf policies; no new native
+§7.9 records the public documentation and bounded Argos policies; no new native
 measurement is claimed. Full workspace verification and local-main integration
 remain pending outside the previously frozen formatting batch.
 Formatting, strict App all-target Clippy, all 82 related editor tests (seven new
@@ -634,7 +634,7 @@ case and outer whitespace. HTML and RGB synchronize, with the last edited form
 governing preview, Apply, Enter and Add to Custom. Invalid HTML cannot reuse old
 RGB; RGB editing recovers a valid draft. Existing captured target validation,
 Cancel, Classic/None choices, saved wells, history and project saves are reused.
-Graphing §7.4 records these bounded Sheaf policies and the public help reference,
+Graphing §7.4 records these bounded Argos policies and the public help reference,
 without claiming new native 2016 measurements. The baseline's Classic control
 passed while the HTML field was absent. The original check workflow was
 interrupted before Clippy produced a result; no tests had started. Scoped checks
@@ -655,7 +655,7 @@ Titles and legends read the selected column's named label-row value through
 `@LD"name"`. Numeric, X/Y, automatic and qualified source selection and title
 colours retain their existing behavior. Metadata is not rescanned, and ordinary
 scalar fields, legend samples/fonts and the project remain unchanged. Graphing
-§7.4 records the documented notation and bounded Sheaf name/missing-value
+§7.4 records the documented notation and bounded Argos name/missing-value
 policies; ordinal/system rows and named fields inside metadata patterns remain
 open. No new native measurement is claimed. The baseline's long-name control
 passed while the named parameter rendered `###` instead of `scan-17`. The change
@@ -725,7 +725,7 @@ Font Color > Custom RGB... adds HTML hex entry for selected legend/title/label b
 The private draft synchronizes decimal channels and six-digit HTML input and feeds the existing
 preview, preference-only Add to Custom, Apply/Enter and captured request. Invalid input cannot
 apply a previous valid value; equivalent spellings preserve no-op history. Graphing7.12 records
-the documented chooser contract and Sheaf syntax policies, without a new Native2016 measurement.
+the documented chooser contract and Argos syntax policies, without a new Native2016 measurement.
 Raw text, inline colour precedence, model fields and the renderer retain their existing paths.
 
 Three App regressions cover rendered legend colour, complete project Undo/Redo, validation,
@@ -760,7 +760,7 @@ font scope are reused. Saved colours remain RGB; no renderer/model/IO, worksheet
 chooser, inline editor or HTML-parser changes are included.
 
 Graphing §7.4 separates the three archived worksheet RGB/HSL display tuples from
-the explicit Sheaf conversion, input and layout policies. No new Native2016 HSL
+the explicit Argos conversion, input and layout policies. No new Native2016 HSL
 mutation or graph-picker measurement is claimed. The pre-implementation baseline
 has one expected missing-Hue failure and one passing RGB/HTML preservation control.
 Formatting, strict App/all-target Clippy, all 23 related colour tests, the
@@ -797,7 +797,7 @@ existing RGB and HTML forms. It reuses the checked shared byte-scale conversion;
 an unedited exact RGB seed is preserved. Invalid active input disables Apply,
 Enter and Add, and valid edits in another form recover the draft. Saved colours,
 presets, None, captured targets, cancellation and one-step history retain their
-existing paths. Graphing 7.4 separates these Sheaf policies from the archived
+existing paths. Graphing 7.4 separates these Argos policies from the archived
 worksheet display evidence; no new native object-HSL measurement is claimed.
 
 The unchanged-production baseline has one expected missing-Hue failure and one
@@ -822,7 +822,7 @@ the selected-text/caret command and typing focus; editor Apply/OK, Cancel, autom
 references, base fonts, history and project/companion persistence remain unchanged.
 Add stores only RGB preferences. No HTML-parser, text-encoding, selection/apply,
 renderer, preview, worksheet or model changes are included. Graphing §7.9 records
-the bounded Sheaf policies and archived display evidence, with no new native HSL
+the bounded Argos policies and archived display evidence, with no new native HSL
 mutation or editor-picker measurement.
 
 The genuine baseline has one expected missing-Hue failure and one passing exact
@@ -863,7 +863,7 @@ The shared Custom RGB controls can import JASC-PAL colours into the existing pre
 pool without applying a document draft. This reuses the unchanged T120 bounded file reader;
 complete-file validation, unique append order, duplicate no-op and atomic 64-colour capacity
 checks preserve existing wells. The existing profile save/session-fallback policy is retained.
-The UI and merge policy are Sheaf choices, not measured Origin2016 workflow parity. Named lists,
+The UI and merge policy are Argos choices, not measured Origin2016 workflow parity. Named lists,
 OTH/other palette formats, palette export and project palettes remain open (graphing7.12).
 
 Three UI regressions exercise actual import controls, generated CRLF/BOM files, malformed-file
@@ -906,7 +906,7 @@ Plain plot-name substitutions balance the same compounds. Validation rejects an
 unsupported whole compound before any lookup or nested reference/keyword expansion;
 inserted metadata is never rescanned. Existing samples, source numbering, page
 translation modes, scalar options and title semantics remain unchanged (graphing7.4).
-This uses documented syntax with explicit bounded Sheaf policies; no new native
+This uses documented syntax with explicit bounded Argos policies; no new native
 Origin 2016 measurement is claimed.
 
 The unchanged production baseline fails the combined caption (`###)`) while the
@@ -926,7 +926,7 @@ A bounded inline file panel exports the current preference wells in order as pub
 text, reusing the unchanged atomic byte-write body extracted from the existing JSON saver.
 Export/Cancel/error retry leave the document, colour draft, history and preference file alone;
 empty pools cannot export, and the active preference file is refused as a destination. The
-import child and T120 parser remain unchanged. The UI and destination policies are Sheaf
+import child and T120 parser remain unchanged. The UI and destination policies are Argos
 choices, not new Origin2016 workflow or palette-file parity; named lists, OTH/other palette
 formats and project palettes remain open (graphing7.12).
 
@@ -946,7 +946,7 @@ The shared palette reader accepts public Adobe Color Table files for Custom well
 and Conditional Heatmap. The new ACT entries preserve existing JASC controls and
 reuse complete-file validation, existing preference/capacity/history behaviour and
 embedded heatmap palette values. Graphing 7.12 and the Conditional Heatmap spec
-separate documented Origin 2021 support from explicit Sheaf bounds/RGB-only policies;
+separate documented Origin 2021 support from explicit Argos bounds/RGB-only policies;
 there is no Native 2016 ACT measurement. JASC/export/pool schema/math remain unchanged.
 Other palette formats and the remaining brief items stay open.
 
@@ -970,7 +970,7 @@ The shared reader validates the complete RIFF/chunk/padding/data/count structure
 GDI RGB usage flags before mutation, preserving existing ordered atomic well imports,
 preferences and embedded heatmap palettes. Extended/YUV/XYZ/system-index palettes
 remain unsupported. Graphing 7.12 and the Conditional Heatmap spec distinguish the
-public format and documented earlier Origin support from explicit Sheaf validation
+public format and documented earlier Origin support from explicit Argos validation
 policies, without a fresh Native 2016 file/workflow measurement. JASC logic, ACT,
 export/math/model/parent Apply/history remain unchanged; one unknown-header diagnostic
 is updated. Other palette formats and the remaining brief work stay open.

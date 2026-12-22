@@ -2,7 +2,7 @@ use super::*;
 
 /// An XYZ file on an 11 x 11 grid: z = 1.5 + 0.8 x - 0.6 y plus a little fixed noise.
 fn xyz_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut text = String::from("x,y,z\n");
@@ -16,7 +16,7 @@ fn xyz_file(tag: &str) -> PathBuf {
 }
 
 /// Starts with the file and designates its third column as Z.
-fn start_xyz(tag: &str) -> Harness<'static, SheafApp> {
+fn start_xyz(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![xyz_file(tag)]);
     let z = project(&h).workbooks().next().unwrap().sheet().column_by_name("C").unwrap().id;
     h.state_mut().doc.apply("Set Z", |p| p.column_mut(z).unwrap().designation = Designation::Z);
@@ -73,10 +73,10 @@ fn a_plane_is_fitted_from_the_window_and_the_results_are_one_undo_step() {
 
 #[test]
 fn a_matrix_is_surface_fitted_through_xyz_columns() {
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 6, cols: 6, ranges: Some((0.0, 5.0, 0.0, 5.0)) })

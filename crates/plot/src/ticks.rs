@@ -1,10 +1,10 @@
 //! Axis resolution: turns the axis settings and the data range into limits,
 //! tick positions and tick label text (spec section 2).
 
-use sheaf_core::autorange::{self, LogTicks};
-use sheaf_core::datetime::{self, DatePattern, TimePattern};
-use sheaf_core::graph::{AutoRange, Axis, AxisBreak, ScaleKind, TickFormat};
-use sheaf_core::scales::FormulaTransform;
+use argos_core::autorange::{self, LogTicks};
+use argos_core::datetime::{self, DatePattern, TimePattern};
+use argos_core::graph::{AutoRange, Axis, AxisBreak, ScaleKind, TickFormat};
+use argos_core::scales::FormulaTransform;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -497,7 +497,7 @@ fn apply_label_formula(axis: &Axis, r: &mut ResolvedAxis, formula: &str, with_af
             return Vec::new();
         }
         let mapped: Vec<f64> =
-            values.iter().map(|v| sheaf_core::scales::eval_tick_formula(formula, *v).unwrap_or(f64::NAN)).collect();
+            values.iter().map(|v| argos_core::scales::eval_tick_formula(formula, *v).unwrap_or(f64::NAN)).collect();
         let step = spacing(&mapped);
         let step = if step.is_finite() { step } else { 1.0 };
         let good: Vec<f64> = mapped.iter().map(|v| if v.is_finite() { *v } else { 0.0 }).collect();
@@ -629,7 +629,7 @@ pub(crate) fn resolve_category(axis: &Axis, rows: Option<(f64, f64)>) -> Resolve
     // steps, as Origin 2016 does for a text X column (`autorange::label_range`, measured 2026-12-08: 10 rows give
     // 0..11, 40 rows -2.5..43.5).
     // A long axis that falls back to a coarser step keeps half a step of room (not measured).
-    let (auto_min, auto_max) = match sheaf_core::autorange::label_range(lo, hi, axis.rescale_margin_pct) {
+    let (auto_min, auto_max) = match argos_core::autorange::label_range(lo, hi, axis.rescale_margin_pct) {
         (from, to, _) if axis.auto_range == AutoRange::Nice && hi > lo && to - from <= CATEGORY_TICKS_MAX => {
             (from.min(lo - 0.5), to.max(hi + 0.5))
         }
@@ -1047,8 +1047,8 @@ pub(crate) fn tests_axis() -> Axis {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::Color;
-    use sheaf_core::graph::{Font, TickDirection};
+    use argos_core::Color;
+    use argos_core::graph::{Font, TickDirection};
 
     pub(super) fn axis() -> Axis {
         Axis {
@@ -1326,7 +1326,7 @@ mod tests {
 
     #[test]
     fn date_axis_uses_round_times_and_date_labels() {
-        use sheaf_core::datetime::{date_value, time_value};
+        use argos_core::datetime::{date_value, time_value};
         let mut a = axis();
         a.tick_format = TickFormat::DateTime(DatePattern::Iso);
         let d0 = date_value(2026, 11, 1).unwrap();
@@ -1483,8 +1483,8 @@ mod tests {
 #[cfg(test)]
 mod feature_tests {
     use super::*;
-    use sheaf_core::Color;
-    use sheaf_core::graph::{AxisBreak, SpecialTick};
+    use argos_core::Color;
+    use argos_core::graph::{AxisBreak, SpecialTick};
 
     fn fixed(min: f64, max: f64, step: f64) -> Axis {
         Axis { min: Some(min), max: Some(max), major_step: Some(step), ..tests_axis() }
@@ -1511,7 +1511,7 @@ mod feature_tests {
     }
 
     /// Unit positions of the break ends read off Origin 2016's PNG exports (1600 px wide, axis -25 to 125,
-    /// Auto Position, automatic Break Half Length; graphing spec 3.6) and the gap of Sheaf's default 1.75 %.
+    /// Auto Position, automatic Break Half Length; graphing spec 3.6) and the gap of Argos's default 1.75 %.
     #[test]
     fn several_breaks_share_the_axis_as_in_origin() {
         let tol = 0.0015; // about 1.3 px of the 879 px Y axis

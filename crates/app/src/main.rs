@@ -1,19 +1,19 @@
 //! The desktop application.
 //!
 //! ```text
-//! sheaf-app                      start with an empty project
-//! sheaf-app lab.sheaf            open a project (Save writes .opj by default)
-//! sheaf-app old.opj              import the workbooks of an Origin project
-//! sheaf-app run1.txt run2.txt    import data files with default settings and plot them
-//! sheaf-app results.xlsx         import every sheet of an Excel workbook (also .xls, .xlsm)
+//! argos-app                      start with an empty project
+//! argos-app lab.argos            open a project (Save writes .opj by default)
+//! argos-app old.opj              import the workbooks of an Origin project
+//! argos-app run1.txt run2.txt    import data files with default settings and plot them
+//! argos-app results.xlsx         import every sheet of an Excel workbook (also .xls, .xlsm)
 //! ```
 //!
-//! The project is autosaved to a recovery folder of Sheaf's own while it has unsaved changes, and the
+//! The project is autosaved to a recovery folder of Argos's own while it has unsaved changes, and the
 //! next start offers it back after a crash (`docs/spec/autosave.md`). `--recovery-dir DIR` uses another
 //! folder and `--no-recovery` turns recovery off for the run (no folder is read or written).
 //!
 //! `--mcp` turns on the AI link at start, as Tools > AI Assistants (MCP) does: an assistant started
-//! with `sheaf-mcp --attach` can then work on the open project (`docs/spec/mcp.md` section 11). The
+//! with `argos-mcp --attach` can then work on the open project (`docs/spec/mcp.md` section 11). The
 //! switch is never saved, so a run without the flag starts with the link off.
 //!
 //! Two more options exist so the interface can be checked without a person
@@ -29,6 +29,7 @@
 mod actions;
 mod app;
 mod autosave;
+mod buttons;
 mod custom_colors;
 mod data_tools;
 mod dialogs;
@@ -75,9 +76,9 @@ mod workspace;
 
 use std::path::PathBuf;
 
-/// Sheaf's icon (the owner's S logo in paper white on a rust tile, made by `tools/make-icon.py`). eframe shows it on the
+/// Argos's icon (the owner's S logo in paper white on a rust tile, made by `tools/make-icon.py`). eframe shows it on the
 /// window, in the macOS Dock and in the Windows taskbar, also when the app is started with `cargo run`.
-const ICON_PNG: &[u8] = include_bytes!("../assets/icon/sheaf-256.png");
+const ICON_PNG: &[u8] = include_bytes!("../assets/icon/argos-256.png");
 
 fn app_icon() -> eframe::egui::IconData {
     eframe::icon_data::from_png_bytes(ICON_PNG).unwrap_or_default()
@@ -87,20 +88,20 @@ fn main() -> eframe::Result {
     #[cfg(target_os = "linux")]
     file_dialog::watch_log();
     let mut startup = app::Startup {
-        recovery_dir: sheaf_io::recovery::default_dir(),
-        settings_path: sheaf_io::recovery::default_settings_path(),
-        recent_path: sheaf_io::recent::default_path(),
+        recovery_dir: argos_io::recovery::default_dir(),
+        settings_path: argos_io::recovery::default_settings_path(),
+        recent_path: argos_io::recent::default_path(),
         format_clipboard_path: format_clip_ui::default_path(),
         custom_colors_path: custom_colors::default_path(),
-        themes_dir: sheaf_io::themes::default_dir(),
-        import_filters_path: sheaf_io::recovery::default_settings_path()
+        themes_dir: argos_io::themes::default_dir(),
+        import_filters_path: argos_io::recovery::default_settings_path()
             .map(|p| p.with_file_name("import-filters.json")),
-        templates_dir: sheaf_io::user_templates::default_dir(),
-        graph_themes_dir: sheaf_io::graph_themes::default_dir(),
-        peak_themes_path: sheaf_io::peak_themes::default_path(),
-        fit_functions_dir: sheaf_io::recovery::default_settings_path()
+        templates_dir: argos_io::user_templates::default_dir(),
+        graph_themes_dir: argos_io::graph_themes::default_dir(),
+        peak_themes_path: argos_io::peak_themes::default_path(),
+        fit_functions_dir: argos_io::recovery::default_settings_path()
             .and_then(|p| p.parent().map(|d| d.join("fitfunc"))),
-        mcp_dirs: Some(sheaf_io::recovery::run_dir_candidates()),
+        mcp_dirs: Some(argos_io::recovery::run_dir_candidates()),
         ..Default::default()
     };
     let mut args = std::env::args().skip(1);
@@ -125,11 +126,11 @@ fn main() -> eframe::Result {
             .with_inner_size([1280.0, 800.0])
             .with_min_inner_size([640.0, 400.0])
             .with_drag_and_drop(true)
-            .with_app_id("sheaf")
+            .with_app_id("argos")
             .with_icon(app_icon()),
         ..Default::default()
     };
-    eframe::run_native(app::APP_NAME, options, Box::new(|cc| Ok(Box::new(app::SheafApp::new(cc, startup)))))
+    eframe::run_native(app::APP_NAME, options, Box::new(|cc| Ok(Box::new(app::ArgosApp::new(cc, startup)))))
 }
 
 #[cfg(test)]

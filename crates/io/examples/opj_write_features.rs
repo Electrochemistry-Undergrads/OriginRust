@@ -1,7 +1,7 @@
 //! Writes sample projects with column formulas and with nested folders as Origin project files,
 //! for checking them in Origin itself with `tools/origin-ref/opj-verify-features.ps1`.
 //!
-//! Usage: `cargo run -p sheaf-io --example opj_write_features -- <output folder>`
+//! Usage: `cargo run -p argos-io --example opj_write_features -- <output folder>`
 //!
 //! - `formulas.opj`: formula columns of every recalculate mode (None, Auto, Manual), a formula
 //!   that reads two columns, one that fills only some rows, one that reads another formula column,
@@ -13,11 +13,11 @@
 //! - `deep.opj`: folders nested twelve levels deep with a window in the deepest, and a folder with
 //!   a name of 100 characters holding another window.
 
-use sheaf_core::Project;
-use sheaf_core::column::{Column, ColumnData, Designation, RecalcMode};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::project::Folder;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::Project;
+use argos_core::column::{Column, ColumnData, Designation, RecalcMode};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::project::Folder;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::ops::Range;
 use std::path::Path;
 
@@ -136,7 +136,7 @@ fn main() {
     let all = [("formulas", formulas()), ("many", many(12)), ("folders", folders()), ("deep", deep())];
     for (name, project) in all {
         let path = dir.join(format!("{name}.opj"));
-        match sheaf_io::opj::write_file(&project, &path) {
+        match argos_io::opj::write_file(&project, &path) {
             Ok(warnings) => {
                 println!("{} written, {} warning(s)", path.display(), warnings.len());
                 for w in warnings {

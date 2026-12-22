@@ -4,10 +4,10 @@
 //! Specification, Forward-Backward Filtering; for the FIR app also Window and Scale Passband);
 //! the preview panels of Origin's dialogs are not built. Spec: `docs/spec/analysis-tools.md` 17.
 
-use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IirMethod, IirSpec, MagnitudeUnit, Tool,
 };
+use eframe::egui::{self, DragValue};
 
 /// The two filters' options; the window uses the one of its kind.
 #[derive(Debug, Clone, Copy, Default)]
@@ -39,7 +39,7 @@ fn nyquist_start(unit: FreqUnit, fs: Option<f64>, auto_fs: Option<f64>) -> f64 {
     if unit == FreqUnit::Hz { fs.or(auto_fs).unwrap_or(1000.0) / 2.0 } else { 1.0 }
 }
 
-/// A frequency that is Sheaf's default until "Auto" is unticked.
+/// A frequency that is Argos's default until "Auto" is unticked.
 fn auto_value(ui: &mut egui::Ui, label: &str, value: &mut Option<f64>, start: f64) {
     ui.horizontal(|ui| {
         ui.label(label);
@@ -174,7 +174,7 @@ pub fn iir_options(ui: &mut egui::Ui, spec: &mut IirSpec, auto_fs: Option<f64>) 
                 }
             });
     });
-    order_row(ui, &mut spec.order, true, sheaf_core::analysis::IIR_MAX_ORDER);
+    order_row(ui, &mut spec.order, true, argos_core::analysis::IIR_MAX_ORDER);
     let minimum = spec.order.is_none();
     let note = iir_cutoff_note(spec.method);
     let IirSpec { response, unit, sample_frequency, cutoff, cutoff2, pass, pass2, stop, stop2, .. } = spec;
@@ -224,7 +224,7 @@ pub fn fir_options(ui: &mut egui::Ui, spec: &mut FirSpec, auto_fs: Option<f64>) 
     if spec.method == FirMethod::LeastSquares && spec.order.is_none() {
         spec.order = Some(20);
     }
-    order_row(ui, &mut spec.order, spec.method == FirMethod::Window, sheaf_core::analysis::FIR_MAX_ORDER);
+    order_row(ui, &mut spec.order, spec.method == FirMethod::Window, argos_core::analysis::FIR_MAX_ORDER);
     let even_needed = matches!(spec.response, FilterResponse::HighPass | FilterResponse::BandStop);
     if even_needed && spec.order.is_some_and(|n| !n.is_multiple_of(2)) {
         ui.colored_label(ui.visuals().warn_fg_color, "High pass and band stop filters need an even order.");

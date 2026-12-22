@@ -1,4 +1,4 @@
-//! LaTeX math in graph text (T436; Origin 2023b's built-in equation rendering, slice 1, Sheaf's own): a `$...$`
+//! LaTeX math in graph text (T436; Origin 2023b's built-in equation rendering, slice 1, Argos's own): a `$...$`
 //! span holding a backslash, `^`, `_` or `{` is LaTeX math and becomes the label markup of `crate::markup` before the
 //! text is laid out, so it draws (and exports as vectors) with the label's font:
 //!

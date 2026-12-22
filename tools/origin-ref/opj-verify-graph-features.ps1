@@ -12,7 +12,7 @@
   frame, the number of plots) to <OutDir>\<file>.origin.txt and the graph as <OutDir>\<file>.<graph>.png
   (expGraph, 800 pixels wide). The project is never saved.
 
-  Like the other scripts it takes the system-wide lock Global\SheafOriginReference, is killed by a
+  Like the other scripts it takes the system-wide lock Global\ArgosOriginReference, is killed by a
   watchdog after -TimeoutSec seconds (a modal dialog in a hidden Origin would otherwise hang it)
   and closes only the Origin instance that it started.
 
@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 $failed = 0
 
-$lock = New-Object System.Threading.Mutex($false, 'Global\SheafOriginReference')
+$lock = New-Object System.Threading.Mutex($false, 'Global\ArgosOriginReference')
 try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(60)) } catch [System.Threading.AbandonedMutexException] { $held = $true }
 if (-not $held) { throw 'Another Origin reference run held the lock for more than 60 minutes.' }
 try {

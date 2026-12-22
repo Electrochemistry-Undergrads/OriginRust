@@ -14,7 +14,7 @@ struct Dir(PathBuf);
 impl Dir {
     fn new(tag: &str) -> Self {
         let path = std::env::temp_dir().join(format!(
-            "sheaf-mcp-regression-{tag}-{}-{}",
+            "argos-mcp-regression-{tag}-{}-{}",
             std::process::id(),
             NEXT_DIR.fetch_add(1, Ordering::Relaxed)
         ));
@@ -30,7 +30,7 @@ impl Drop for Dir {
 }
 
 fn raw_session(root: &Path, input: Vec<u8>) -> Vec<Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sheaf-mcp"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_argos-mcp"))
         .args(["--root"])
         .arg(root)
         .stdin(Stdio::piped())
@@ -163,7 +163,7 @@ fn binary_cv_import_splits_scans_preserves_values_and_round_trips() {
             call(1, "import_files", json!({"files": ["cv.dat"]})),
             call(2, "list_contents", json!({})),
             call(3, "read_columns", json!({"columns": ["A", "B", "C", "D", "E", "F"], "to": 2})),
-            call(4, "save_project", json!({"path": "cv.sheaf"})),
+            call(4, "save_project", json!({"path": "cv.argos"})),
         ],
     );
     assert_eq!(data(&replies, 1)["errors"], json!([]));
@@ -191,7 +191,7 @@ fn binary_cv_import_splits_scans_preserves_values_and_round_trips() {
     let reopened = session(
         &dir.0,
         &[
-            call(1, "open_project", json!({"path": "cv.sheaf"})),
+            call(1, "open_project", json!({"path": "cv.argos"})),
             call(2, "read_columns", json!({"columns": ["A", "B", "C", "D", "E", "F"], "to": 2})),
         ],
     );
@@ -239,14 +239,14 @@ fn binary_two_channel_amperometry_keeps_channel_order_and_integrates_charge() {
 }
 
 fn write_project(path: &Path) -> Vec<u8> {
-    let mut project = sheaf_core::Project::new();
+    let mut project = argos_core::Project::new();
     let book = project.add_workbook("");
     for (designation, values) in
-        [(sheaf_core::Designation::X, vec![0.0, 1.0, 2.0, 3.0]), (sheaf_core::Designation::Y, vec![1.0, 2.0, 3.0, 4.0])]
+        [(argos_core::Designation::X, vec![0.0, 1.0, 2.0, 3.0]), (argos_core::Designation::Y, vec![1.0, 2.0, 3.0, 4.0])]
     {
-        project.add_column(book, 0, designation, sheaf_core::ColumnData::numeric(values)).unwrap();
+        project.add_column(book, 0, designation, argos_core::ColumnData::numeric(values)).unwrap();
     }
-    sheaf_io::save::save_project(&project, path).unwrap();
+    argos_io::save::save_project(&project, path).unwrap();
     std::fs::read(path).unwrap()
 }
 
@@ -342,10 +342,10 @@ impl Junction {
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:SHEAF_TEST_JUNCTION -Target $env:SHEAF_TEST_TARGET | Out-Null",
+                "$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:ARGOS_TEST_JUNCTION -Target $env:ARGOS_TEST_TARGET | Out-Null",
             ])
-            .env("SHEAF_TEST_JUNCTION", link)
-            .env("SHEAF_TEST_TARGET", target)
+            .env("ARGOS_TEST_JUNCTION", link)
+            .env("ARGOS_TEST_TARGET", target)
             .output()
             .unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -390,7 +390,7 @@ fn windows_junctions_cannot_read_or_write_outside_the_root() {
             call(7, "export_data", json!({"path": "escape/data.csv"})),
             call(8, "export_graph", json!({"path": "escape/figure.svg"})),
             call(9, "read_columns", json!({"columns": ["A", "B"]})),
-            call(10, "save_project", json!({"path": "safe/saved.sheaf"})),
+            call(10, "save_project", json!({"path": "safe/saved.argos"})),
         ],
     );
     data(&replies, 1);
@@ -402,11 +402,11 @@ fn windows_junctions_cannot_read_or_write_outside_the_root() {
     }
     assert_eq!(data(&replies, 9)["rows"], json!([[0.0, 1.0], [1.0, 2.0]]));
     data(&replies, 10);
-    assert!(inside.join("saved.sheaf").is_file());
+    assert!(inside.join("saved.argos").is_file());
     assert_eq!(std::fs::read(outside.join("data.csv")).unwrap(), csv);
     assert_eq!(std::fs::read(outside.join("project.opj")).unwrap(), original);
     assert!(!outside.join("project.opj.bak").exists());
-    assert!(!outside.join("project.opj.sheaf").exists());
+    assert!(!outside.join("project.opj.argos").exists());
     assert!(!outside.join("new").exists());
     assert!(!outside.join("figure.svg").exists());
 }

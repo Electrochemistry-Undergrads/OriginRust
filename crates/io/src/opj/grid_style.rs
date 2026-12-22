@@ -3,12 +3,12 @@
 
 use super::graph::u16_at;
 use super::window::{WinAnnotation, WinLayer};
-use sheaf_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
-use sheaf_core::color::Color;
-use sheaf_core::column::ColumnData;
-use sheaf_core::format::NumberFormat;
-use sheaf_core::ids::ColumnId;
-use sheaf_core::worksheet::Worksheet;
+use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, LabelKind};
+use argos_core::color::Color;
+use argos_core::column::ColumnData;
+use argos_core::format::NumberFormat;
+use argos_core::ids::ColumnId;
+use argos_core::worksheet::Worksheet;
 
 const PLAIN: (&str, [u8; 4]) = ("__LayerGridStyle", [0xF3, 0xC1, 0x7D, 0x5A]);
 const PACKED: (&str, [u8; 4]) = ("_LGS2", [0xF3, 0x83, 0xF7, 0xD3]);

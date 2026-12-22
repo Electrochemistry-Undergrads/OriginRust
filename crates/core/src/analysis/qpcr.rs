@@ -1,5 +1,5 @@
 //! Statistics > qPCR > Relative Quantification and Standard Curve as tools of `Project::analyze` (T397; Origin
-//! 2027's assay apps, not in Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::qpcr`;
+//! 2027's assay apps, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::qpcr`;
 //! `docs/spec/statistics.md` section 50 says what is computed and written.
 //!
 //! **Several reference genes** (T585): with two or more reference Ct columns, a well's reference Ct is their mean, so
@@ -9,7 +9,7 @@
 //! **One amplification factor per reference gene** (T616): with factors `E_j`, the reference quantity is the
 //! geometric mean of `E_j^(dCt_j)` (Pfaffl's ratio with several references, Hellemans et al. 2007). That is one
 //! reference with the geometric-mean factor `exp(mean ln E_j)` and the well's Ct weighted by `ln E_j`
-//! (`sum ln E_j Ct_j / sum ln E_j`), which is what goes to `sheaf_calc::qpcr`; equal factors give the plain mean.
+//! (`sum ln E_j Ct_j / sum ln E_j`), which is what goes to `argos_calc::qpcr`; equal factors give the plain mean.
 //!
 //! **Reference-gene stability** (T617): with two or more reference genes, each gene's geNorm M (Vandesompele et al.
 //! 2002) is the mean, over the other genes, of the sample SD across the wells of the pairwise log2 quantity ratio

@@ -8,7 +8,7 @@
 // Origin prints 17 significant digits; keep them as printed.
 #![allow(clippy::excessive_precision)]
 
-use sheaf_calc::{CurveOp, curve_math_const, curve_math_ref};
+use argos_calc::{CurveOp, curve_math_const, curve_math_ref};
 
 fn close(name: &str, got: f64, want: f64) {
     if want.is_nan() {

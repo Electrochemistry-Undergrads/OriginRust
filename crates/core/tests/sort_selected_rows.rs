@@ -1,5 +1,5 @@
-use sheaf_core::sheetops::SortKey;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
+use argos_core::sheetops::SortKey;
+use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
 
 fn sample() -> (Document, WindowId, Vec<ColumnId>) {
     let mut p = Project::new();

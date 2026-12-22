@@ -1,4 +1,4 @@
-//! Cell formulas (T448; Origin 2019's cell formulas and Origin 2021's Formula Bar, Sheaf's own rules): a worksheet
+//! Cell formulas (T448; Origin 2019's cell formulas and Origin 2021's Formula Bar, Argos's own rules): a worksheet
 //! cell typed as `=expression` keeps the expression and shows its value, recalculated inside every edit's undo step
 //! (as cell links are, T211). The expression is a column formula (`docs/spec/expression-language.md`) in which a
 //! spreadsheet reference names a cell of the sheet:
@@ -12,7 +12,7 @@
 //! - `$A$1`, `A$1` and `$A1` are the same cell as `A1`; the `$` before the row keeps it when the formula is filled
 //!   down (T455: Fill Down copies a cell's formula to the rows below with its other row numbers shifted).
 //!
-//! Sheaf's choices (Origin 2019 not measured here): formulas that read other formula cells are worked out in up to
+//! Argos's choices (Origin 2019 not measured here): formulas that read other formula cells are worked out in up to
 //! ten passes, so chains settle; a formula that cannot be read or run leaves its cell empty; typing a value over the
 //! cell drops its formula. A formula cell moves with its row when rows are inserted, deleted or sorted (T462).
 //! Its references to the sheet's own cells follow rows inserted or deleted there, as in a spreadsheet (T491): a
@@ -658,8 +658,8 @@ pub(crate) fn rename_references(
     out
 }
 
-/// Spreadsheet function names that differ in Sheaf's cell formulas (T499; `AVERAGE` T492), any case. `INT` and
-/// `MOD` are left alone: Sheaf has functions of those names (`int` truncates, `mod` keeps the dividend's sign).
+/// Spreadsheet function names that differ in Argos's cell formulas (T499; `AVERAGE` T492), any case. `INT` and
+/// `MOD` are left alone: Argos has functions of those names (`int` truncates, `mod` keeps the dividend's sign).
 const SPREADSHEET_NAMES: [(&str, &str); 8] = [
     ("average", "mean"),
     ("stdev", "sd"),
@@ -671,7 +671,7 @@ const SPREADSHEET_NAMES: [(&str, &str); 8] = [
     ("trunc", "int"),
 ];
 
-/// A spreadsheet formula in the spelling of Sheaf's cell formulas (T492, T499): the function names of
+/// A spreadsheet formula in the spelling of Argos's cell formulas (T492, T499): the function names of
 /// [`SPREADSHEET_NAMES`] replaced, `PI()` written `pi`, the comparisons `=` and `<>` written `==` and `!=`; other
 /// names are the same in both (any case: IF, MEDIAN, VAR, SQRT ...), text in quotes stays.
 pub fn spreadsheet_names(formula: &str) -> String {
@@ -722,8 +722,8 @@ pub fn spreadsheet_names(formula: &str) -> String {
                 after += 1;
             }
             if chars.get(after) == Some(&'(') {
-                if let Some((_, sheaf)) = SPREADSHEET_NAMES.iter().find(|(n, _)| name.eq_ignore_ascii_case(n)) {
-                    out.push_str(sheaf);
+                if let Some((_, argos)) = SPREADSHEET_NAMES.iter().find(|(n, _)| name.eq_ignore_ascii_case(n)) {
+                    out.push_str(argos);
                     i = k;
                     continue;
                 }
@@ -1068,7 +1068,7 @@ impl Project {
     /// The formula is checked first: one that cannot be read is refused.
     pub fn set_cell_formula(&mut self, column: ColumnId, row: usize, formula: &str) -> Result<(), ProjectError> {
         let src = self.translated(column, formula).ok_or(ProjectError::NoSuchColumn(column))?;
-        sheaf_expr::Expr::parse(&src).map_err(|e| ProjectError::CellFormula(e.to_string()))?;
+        argos_expr::Expr::parse(&src).map_err(|e| ProjectError::CellFormula(e.to_string()))?;
         let sheet = self.sheet_of_mut(column).ok_or(ProjectError::NoSuchColumn(column))?;
         sheet.cell_formulas.retain(|f| !(f.column == column && f.row == row));
         sheet.cell_formulas.push(CellFormula { column, row, formula: formula.trim().to_string() });
@@ -1092,7 +1092,7 @@ impl Project {
         }
         let all = found.len();
         found
-            .retain(|f| self.translated(f.column, &f.formula).is_some_and(|src| sheaf_expr::Expr::parse(&src).is_ok()));
+            .retain(|f| self.translated(f.column, &f.formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok()));
         let left = all - found.len();
         if found.is_empty() {
             return left;
@@ -1204,7 +1204,7 @@ impl Project {
         let mut n = 0;
         for (column, row, formula, text) in cells {
             let formula = spreadsheet_names(&formula);
-            let readable = self.translated(column, &formula).is_some_and(|src| sheaf_expr::Expr::parse(&src).is_ok());
+            let readable = self.translated(column, &formula).is_some_and(|src| argos_expr::Expr::parse(&src).is_ok());
             if readable && let Some(sheet) = self.sheet_of_mut(column) {
                 sheet.cell_formulas.retain(|f| !(f.column == column && f.row == row));
                 sheet.cell_formulas.push(CellFormula { column, row, formula });
@@ -1283,8 +1283,8 @@ impl Project {
     fn evaluate_cell(&self, column: ColumnId, src: &str) -> Option<Value> {
         let text = self.evaluate_in_sheet(column, src).ok()?;
         Some(match text {
-            sheaf_expr::Value::Num(x) => Value::Number(x),
-            sheaf_expr::Value::Text(t) => Value::Text(t),
+            argos_expr::Value::Num(x) => Value::Number(x),
+            argos_expr::Value::Text(t) => Value::Text(t),
         })
     }
 }
@@ -1362,13 +1362,13 @@ mod tests {
     #[test]
     fn pasted_spreadsheet_formulas_become_cell_formulas() {
         assert_eq!(spreadsheet_names("AVERAGE(A1:A3) + Pi() * average (B1:B2)"), "mean(A1:A3) + pi * mean (B1:B2)");
-        // T499: comparisons and more names; Sheaf's own spelling stays.
+        // T499: comparisons and more names; Argos's own spelling stays.
         assert_eq!(spreadsheet_names("IF(A1=2, STDEV.S(B1:B3), A1<>3)"), "IF(A1==2, sd(B1:B3), A1!=3)");
         assert_eq!(
             spreadsheet_names("A1==2 + (A1<=1) + (A1>=1) + (A1!=1) + POWER(A1, 2)"),
             "A1==2 + (A1<=1) + (A1>=1) + (A1!=1) + pow(A1, 2)"
         );
-        assert_eq!(spreadsheet_names("\"a=b\" + MOD(A1, 2)"), "\"a=b\" + MOD(A1, 2)", "quotes and Sheaf's mod stay");
+        assert_eq!(spreadsheet_names("\"a=b\" + MOD(A1, 2)"), "\"a=b\" + MOD(A1, 2)", "quotes and Argos's mod stay");
         assert_eq!(
             spreadsheet_names("\"AVERAGE(x)\" + MYAVERAGE(A1) + SQRT(A1)"),
             "\"AVERAGE(x)\" + MYAVERAGE(A1) + SQRT(A1)"
@@ -1378,7 +1378,7 @@ mod tests {
         let a = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
         let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![9.0; 3])).unwrap();
         p.set_cell_formula(c, 2, "A1*1000").unwrap();
-        // Two rows into B: a formula, a number, Excel names, a formula Sheaf cannot read (stays as typed text).
+        // Two rows into B: a formula, a number, Excel names, a formula Argos cannot read (stays as typed text).
         let r = p.paste_text(b, 0, 1, 0, "=A1*10\n5\n=AVERAGE(A1:A3)+PI()-pi").unwrap();
         assert_eq!(r.formulas, 2);
         assert_eq!(p.cell_formula(c, 0), Some("A1*10"));

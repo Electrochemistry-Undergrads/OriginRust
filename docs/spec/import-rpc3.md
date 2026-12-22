@@ -1,10 +1,10 @@
 # Importing MTS RPC III time-history files
 
 T517. Origin 2026 lists RPC3 among the connectors released with its Reliability and Survival Analysis app; Origin
-2016 has none, so this reader is Sheaf's own and not measured in Origin (no real RPC III files were available; the
-tests use files written to the layout below). Sheaf reads RPC III binary files of any extension (`.rsp`, `.drv`,
+2016 has none, so this reader is Argos's own and not measured in Origin (no real RPC III files were available; the
+tests use files written to the layout below). Argos reads RPC III binary files of any extension (`.rsp`, `.drv`,
 `.tim` ...), recognised by a first record named `FORMAT` whose value starts with `BINARY`, through the ordinary import
-(`sheaf import FILE`, File > Import, drag and drop; `sheaf_io::rpc3`).
+(`argos import FILE`, File > Import, drag and drop; `argos_io::rpc3`).
 
 ## 1. Layout read
 
@@ -36,4 +36,4 @@ records, writing RPC III files; the DMD connector of the same release (Ivium is 
 ## 4. Tests
 
 - `crates/io/src/rpc3.rs`: two scaled integer channels across two groups; big-endian floats; a short file; refusals.
-- `crates/cli/tests/import_rpc3.rs`: `sheaf import` of an `.rsp` saved and loaded back.
+- `crates/cli/tests/import_rpc3.rs`: `argos import` of an `.rsp` saved and loaded back.

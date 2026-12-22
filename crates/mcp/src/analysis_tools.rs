@@ -1,11 +1,11 @@
-//! The analysis tools `analyze` accepts: their names, options and how the options become a
-//! `sheaf_ops::analyze::Job`. The numbers come from the same code as `sheaf analyze`.
+//! The analysis tools `analyze` accepts: their names, options and how the options become an
+//! `argos_ops::analyze::Job`. The numbers come from the same code as `argos analyze`.
 
 use crate::bridge::{self, Filter};
 use anyhow::{Result, anyhow, bail};
+use argos_core::analysis::{self, BaselineSpec, InterpSpec, Tool};
+use argos_ops::analyze::{Job, OperandSpec, parse_pair};
 use serde_json::{Map, Value, json};
-use sheaf_core::analysis::{self, BaselineSpec, InterpSpec, Tool};
-use sheaf_ops::analyze::{Job, OperandSpec, parse_pair};
 
 /// One option of a tool, as `list_analysis_tools` shows it.
 pub struct OptionDesc {
@@ -368,14 +368,14 @@ const ALIASES: [(&str, &str); 2] = [("peaks", "find_peaks"), ("stats", "statisti
 /// line writes (`export`, `save`: use `export_data` and `save_project`) and the read options.
 pub fn bridge_filter() -> Filter {
     Filter::excluding(["input", "y", "book", "sheet", "rows", "x_range", "export", "save"])
-        .and_excluding(bridge::ids_of::<sheaf_ops::args::ReadOptions>())
+        .and_excluding(bridge::ids_of::<argos_ops::args::ReadOptions>())
 }
 
-/// A tool of `sheaf analyze` that has no hand-mapped version: its options come from clap.
+/// A tool of `argos analyze` that has no hand-mapped version: its options come from clap.
 pub struct Bridged {
     /// The name `analyze` takes: the command-line name with `_` for `-`.
     pub name: String,
-    /// The subcommand of `sheaf analyze`.
+    /// The subcommand of `argos analyze`.
     pub command: String,
     pub summary: String,
     pub schema: Value,
@@ -387,7 +387,7 @@ fn hand_name_of(registry: &[ToolDesc], snake: &str) -> Option<&'static str> {
     registry.iter().find(|t| t.name == snake).map(|t| t.name)
 }
 
-/// Every subcommand of `sheaf analyze` that is not hand-mapped, in the command line's order.
+/// Every subcommand of `argos analyze` that is not hand-mapped, in the command line's order.
 pub fn bridged() -> Vec<Bridged> {
     let reg = registry();
     let analyze = bridge::subcommand(&["analyze"]).expect("the analyze command exists");
@@ -465,7 +465,7 @@ fn bridged_options(schema: &Value) -> Vec<Value> {
 }
 
 /// The registry as `list_analysis_tools` returns it: the hand-mapped tools, then every other tool
-/// of `sheaf analyze` with the options of its command-line definition. A bridged tool also carries
+/// of `argos analyze` with the options of its command-line definition. A bridged tool also carries
 /// `bridged: true` and its JSON Schema.
 pub fn describe() -> Value {
     let mut tools: Vec<Value> = registry()

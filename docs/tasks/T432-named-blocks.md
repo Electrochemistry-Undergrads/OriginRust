@@ -3,7 +3,7 @@
 **Status:** done 2026-11-24 (Claude Windows "claude:1", expression-language "Named cells"), not measured (Origin 2022
 feature). Define Name... on cells of several adjacent columns names the block; statistics (`total`, `mean`, `count`,
 `sd`, `max`, `min`, ...) take every cell of it, and a formula using it depends on all its columns.
-`NamedCell::last_column`, `Project::define_block`, `sheaf_expr::Host::named_block`.
+`NamedCell::last_column`, `Project::define_block`, `argos_expr::Host::named_block`.
 **Size:** S. **Source:** HANDOFF C, the rest of T400.
 
 ## Tests

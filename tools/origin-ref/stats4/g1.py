@@ -49,5 +49,5 @@ for ci, c in enumerate(cases):
                 out += f"col({i+1})[{r+1}] = 0/0;\n"
     k = len(c['groups'])
     for m in c['methods']:
-        out += f"double r{ci}_{m} = sheaf_mc({k}, {m}, {c['alpha']});\n?r{ci}_{m}\n#[Book{ci+1}]Sheet1\n"
+        out += f"double r{ci}_{m} = argos_mc({k}, {m}, {c['alpha']});\n?r{ci}_{m}\n#[Book{ci+1}]Sheet1\n"
 open(sys.argv[2], 'w').write(out)

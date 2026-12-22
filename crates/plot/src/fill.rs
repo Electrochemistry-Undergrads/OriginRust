@@ -9,8 +9,8 @@
 use crate::Rect;
 use crate::pie::hatch;
 use crate::scene::{Item, Stroke, line_to, move_to};
-use sheaf_core::Color;
-use sheaf_core::graph::{BackgroundStyle, BorderStyle, FillStyle, Gradient, opacity_for};
+use argos_core::Color;
+use argos_core::graph::{BackgroundStyle, BorderStyle, FillStyle, Gradient, opacity_for};
 
 /// A gradient is drawn as at least this many bands, and one per this many points of its length.
 const MIN_BANDS: usize = 4;
@@ -184,7 +184,7 @@ pub(crate) fn draw_border(out: &mut Vec<Item>, bg: &BackgroundStyle, frame: Rect
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::graph::{FillPattern, GradientDirection};
+    use argos_core::graph::{FillPattern, GradientDirection};
 
     fn square() -> Rect {
         Rect { x: 10.0, y: 20.0, w: 40.0, h: 30.0 }

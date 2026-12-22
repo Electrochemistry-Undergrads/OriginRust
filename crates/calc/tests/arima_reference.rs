@@ -1,11 +1,11 @@
 //! ARIMA by conditional sum of squares against numpy and scipy, made by `tools/arima-ref.py` (T376; none of these
 //! numbers come from Origin). At scipy's parameters the errors, forecasts and standard errors agree to 1e-10
-//! relative; Sheaf's own fit must reach a sum of squares no more than 1e-8 (relative) above scipy's.
+//! relative; Argos's own fit must reach a sum of squares no more than 1e-8 (relative) above scipy's.
 
 #[path = "fixtures/arima_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::arima::{ArimaOrder, css, fit, forecast};
+use argos_calc::arima::{ArimaOrder, css, fit, forecast};
 
 fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() <= 1e-10 * b.abs().max(1.0), "{what}: {a} vs {b}");
@@ -28,7 +28,7 @@ fn arima_matches_numpy_and_scipy() {
         let f = fit(c.y, order, 6).unwrap();
         assert!(
             f.ss <= c.ss * (1.0 + 1e-8),
-            "{}: Sheaf SS {} at {:?} vs scipy {} at {:?}",
+            "{}: Argos SS {} at {:?} vs scipy {} at {:?}",
             c.name,
             f.ss,
             f.params,

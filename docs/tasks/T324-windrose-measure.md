@@ -4,7 +4,7 @@
 Specialized > Wind Rose - Raw Data) was measured on three sets of speeds. It uses 16 sectors centred on north and
 counts, not percent. Its speed step is the 1-2-5 value nearest a fifth of the top speed, its bands run up to the
 first multiple above it with an open ">= top" band, and its colours are black, yellow, red, blue, green, cyan.
-Sheaf's Raw Data now does the same.
+Argos's Raw Data now does the same.
 **Size:** S. **Follows:** T113. **Spec:** graphing 36.
 
 ## Left

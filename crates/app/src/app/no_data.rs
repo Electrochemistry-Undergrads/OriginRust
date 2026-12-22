@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use sheaf_core::template::Template;
-use sheaf_io::project_file;
+use argos_core::template::Template;
+use argos_io::project_file;
 
-use super::SheafApp;
+use super::ArgosApp;
 
-impl SheafApp {
+impl ArgosApp {
     /// File > New > Graph: an empty graph from the default template, one undo step, shown on top.
     pub(super) fn new_graph(&mut self) {
         let mut new = None;
@@ -30,7 +30,7 @@ impl SheafApp {
         let mut chooser = crate::file_dialog::FileDialog::new()
             .set_title("Save project without data")
             .add_filter("Origin project (*.opj)", &["opj"])
-            .add_filter("Sheaf project (*.sheaf)", &[project_file::EXTENSION])
+            .add_filter("Argos project (*.argos)", &[project_file::EXTENSION])
             .set_file_name(suggested);
         if let Some(dir) = self.folder() {
             chooser = chooser.set_directory(dir);
@@ -41,7 +41,7 @@ impl SheafApp {
     }
 
     /// Writes the data-free copy to `path` (`.opj` is added to a name that is neither `.opj`
-    /// nor `.sheaf`). Returns `true` when a file was written.
+    /// nor `.argos`). Returns `true` when a file was written.
     pub(super) fn save_project_without_data_to(&mut self, mut path: PathBuf) -> bool {
         let known = path
             .extension()
@@ -74,7 +74,7 @@ impl SheafApp {
         }
         let mut copy = self.doc.project().without_data();
         copy.window_places = self.workspace.places();
-        match sheaf_io::save::save_project(&copy, &path) {
+        match argos_io::save::save_project(&copy, &path) {
             Ok(outcome) => {
                 self.say(format!("Saved without data: {}", outcome.status()));
                 if let Some(text) = outcome.details() {

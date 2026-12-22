@@ -1,9 +1,9 @@
 # T383: Network plots
 
 **Status:** done 2026-11-22 (Claude Windows "claude:1", graphing 14.33), not measured (Origin 2021b feature).
-Plot > Categorical > Network Plot and `sheaf plot -t network [--group S,T] [-y WEIGHT]`: undirected edges of a source
+Plot > Categorical > Network Plot and `argos plot -t network [--group S,T] [-y WEIGHT]`: undirected edges of a source
 and a target column, counted or weighted, placed by a deterministic force-directed layout; nodes sized by weighted
-degree, edges by weight. `PlotKind::Network`, `sheaf_calc::network`.
+degree, edges by weight. `PlotKind::Network`, `argos_calc::network`.
 **Size:** M. **Source:** HANDOFF C, origin-2026-2027-gaps "Network and grouped marginal plots".
 
 ## Tests

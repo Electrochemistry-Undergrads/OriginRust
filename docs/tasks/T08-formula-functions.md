@@ -1,4 +1,4 @@
-# T08: Missing Set Column Values functions in `sheaf-expr`
+# T08: Missing Set Column Values functions in `argos-expr`
 
 **Status:** groups 1–5 implemented (`04a8a80`, `d8d1416`), including text-valued formulas,
 local `now()`/`today()`, measured running `sum` and row-counting `count`, and `cell()` dependencies.
@@ -7,7 +7,7 @@ headers `G/L/U/C/O` with separate metadata dependencies, `char`/`code`, explicit
 compatibility, formatting columns, and direct-column Text defaults that follow format edits.
 Reference sources, unmeasured edge choices and regressions are in expression-language.md section 3.
 Parameter label rows added on branch `codex/formula-parameter-labels` (2026-11-14): named text
-reads, explicit `value(...$)` conversion, `Dn` aliases in Sheaf's displayed row order, Auto/Manual
+reads, explicit `value(...$)` conversion, `Dn` aliases in Argos's displayed row order, Auto/Manual
 recalculation, undo and project save/reopen. Scalar reads and conversions measured in Origin;
 the existing alphabetical row order and remaining name-syntax limits are documented in the spec.
 Validation on Windows, Rust 1.99.1, after merging `0b9bd4e`: formatting, strict all-target
@@ -16,16 +16,16 @@ Cross-sheet/book `col()` references (group 6) added on branch `codex/formula-cro
 named/positional sheets, project-wide dependency order and cycles, remote metadata and parameter
 rows, Manual/Auto/None, source removal/rebinding, Undo/Redo and native/companion persistence.
 Origin 2016 range-variable vectors measured; direct qualified formula syntax and recalculation
-rules are documented Sheaf extensions, with published Origin range notation as their basis.
+rules are documented Argos extensions, with published Origin range notation as their basis.
 Workbook-title lookup is measured in Origin; short-name precedence and ambiguous-title refusal
-are explicit Sheaf rules. Final validation on integrated `d04e909` plus this change: formatting,
+are explicit Argos rules. Final validation on integrated `d04e909` plus this change: formatting,
 strict workspace/all-target Clippy and all workspace tests pass (2,047 passed, three existing
 ignored; 17 new regressions: core 12, expression 4, I/O 1).
 String-expression `%(...)` added on branch `codex/formula-string-substitution`: interpolation
 inside quoted strings, standalone numeric conversion, TAB/CRLF and literal `%%(`, with existing
 column/metadata dependencies, recalculation modes, undo and native/companion persistence.
 Scalar strings, numeric conversion and escaping measured in Origin 2016; per-row formulas
-and the narrower conversion-only data boundary are documented Sheaf choices.
+and the narrower conversion-only data boundary are documented Argos choices.
 Validation on integrated `0666218` plus this change and the Windows XDG test-fixture repair:
 formatting, strict workspace/all-target Clippy and the full workspace suite pass
 (2,128 passed, three existing ignored; 12 new expression/core/I/O regressions).

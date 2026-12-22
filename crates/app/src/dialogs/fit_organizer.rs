@@ -9,10 +9,11 @@ mod in_place;
 
 use super::fit::{Series, draw_xy};
 use super::fit_builder::FitBuilder;
+use crate::buttons::{PushButton as _, push};
+use argos_core::fitting::FunctionInfo;
+use argos_fit::fdf::{FdfFunction, parse_fdf};
+use argos_fit::{library, simulate};
 use eframe::egui::{self, RichText};
-use sheaf_core::fitting::FunctionInfo;
-use sheaf_fit::fdf::{FdfFunction, parse_fdf};
-use sheaf_fit::{library, simulate};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -54,7 +55,7 @@ struct SampleCurve {
 impl FitOrganizer {
     pub fn new(user_folder: Option<&Path>) -> Self {
         FitOrganizer {
-            functions: sheaf_core::fitting::builtin_functions(),
+            functions: argos_core::fitting::builtin_functions(),
             user_functions: user_folder.map(user_functions).unwrap_or_default(),
             selected: None,
             show_sample: false,
@@ -89,7 +90,7 @@ impl FitOrganizer {
                     if ui
                         .add_enabled(
                             self.user_folder.is_some() && self.draft.is_none(),
-                            egui::Button::new("New Function"),
+                            push(egui::Button::new("New Function")),
                         )
                         .on_disabled_hover_text(if self.draft.is_some() {
                             "Save or cancel the current function draft first."
@@ -105,7 +106,7 @@ impl FitOrganizer {
                         _ => false,
                     };
                     if ui
-                        .add_enabled(self.draft.is_none() && editable, egui::Button::new("Edit Function"))
+                        .add_enabled(self.draft.is_none() && editable, push(egui::Button::new("Edit Function")))
                         .on_disabled_hover_text(if self.draft.is_some() {
                             "Save or cancel the current function draft first."
                         } else {
@@ -167,7 +168,7 @@ impl FitOrganizer {
                         ui.label("No sample curve is available for this function.");
                     }
                 }
-                if ui.button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.push_button("Close").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
             });
@@ -222,8 +223,8 @@ impl FitOrganizer {
         let mut save = false;
         let mut cancel = false;
         ui.horizontal(|ui| {
-            save = ui.button("Save").clicked();
-            cancel = ui.button("Cancel").clicked();
+            save = ui.push_button("Save").clicked();
+            cancel = ui.push_button("Cancel").clicked();
         });
         if cancel {
             self.draft = None;
@@ -284,7 +285,7 @@ impl FitOrganizer {
                     row("Function Form", "Expression".into());
                     row(
                         "Function",
-                        f.formula.as_ref().map_or("(computed by Sheaf, no formula)".into(), |e| format!("y = {e}")),
+                        f.formula.as_ref().map_or("(computed by Argos, no formula)".into(), |e| format!("y = {e}")),
                     );
                     row("Peak Function", if f.category == "Peak Functions" { "Yes" } else { "No" }.into());
                     &f.derived

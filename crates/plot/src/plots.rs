@@ -7,7 +7,7 @@ use crate::fill::{fill_polygon, fill_rect};
 use crate::fonts::TextMeasurer;
 use crate::scene::{Anchor, Cap, Item, Join, Stroke, TextItem, line_to, move_to, push_num};
 use crate::{markup, text};
-use sheaf_core::graph::{
+use argos_core::graph::{
     Connect, DataLabels, DropColorMode, DropTarget, ErrorDirection, FillUnderMode, LabelForm, LabelFrame,
     LabelPosition, LineStyle, PLUS_MINUS_NEGATIVE, PLUS_MINUS_POSITIVE, PlotKind, ScaleKind, SymbolInterior,
     SymbolShape, SymbolStyle,
@@ -63,7 +63,7 @@ pub(crate) fn draw_plot(
     geom: &LayerGeometry,
     next: Option<&PlotData>,
     m: &dyn TextMeasurer,
-    label_plot_color: &impl Fn(usize) -> Option<sheaf_core::Color>,
+    label_plot_color: &impl Fn(usize) -> Option<argos_core::Color>,
 ) {
     let plot = pd.plot;
     if let Some(markers) = plot.decor.markers
@@ -73,7 +73,7 @@ pub(crate) fn draw_plot(
     }
     if plot.kind == PlotKind::Piper {
         // Origin's Piper axis labels (T389) in a 10 pt Arial.
-        crate::piper_plot::draw(out, pd, geom, &sheaf_core::graph::Font::new("Arial", 10.0));
+        crate::piper_plot::draw(out, pd, geom, &argos_core::graph::Font::new("Arial", 10.0));
         return;
     }
     if plot.kind == PlotKind::Kde2d {
@@ -204,7 +204,7 @@ pub(crate) fn draw_plot(
 /// Filled modes of "Fill Area Under Curve": Normal fills to the frame bottom (not Y = 0),
 /// while Inclusive closes each finite run directly between its endpoints. A missing point
 /// breaks the area, as it breaks the line.
-fn draw_fill_under(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, color: sheaf_core::Color) {
+fn draw_fill_under(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, color: argos_core::Color) {
     if pd.plot.decor.fill_under_mode.is_sidelines() {
         // The outline modes are part of the connecting stroke, avoiding double opacity at joins.
         return;
@@ -262,7 +262,7 @@ fn draw_fill_under(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, col
 /// the point of `next` (the next plot of the layer) at the same row.
 ///
 /// With the "Y Value: Plus-Minus" colour each segment takes one of two fixed colours by the sign
-/// of the value (Sheaf's own, unmeasured): for a drop to the axis, the plotted Y value; for a drop
+/// of the value (Argos's own, unmeasured): for a drop to the axis, the plotted Y value; for a drop
 /// to the next plot, the coordinate of the segment's start along the direction the segment runs
 /// (the horizontal value when it runs sideways, as in an exchanged lollipop). A point or a
 /// partner point that is missing, NaN or masked gives no segment.
@@ -303,7 +303,7 @@ fn draw_drop_lines(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, nex
                 segs.push(((x, y), (x, f.y + f.h), pd.y_at(i)));
             }
         }
-        let stroke = |color: sheaf_core::Color| {
+        let stroke = |color: argos_core::Color| {
             line_stroke(&LineStyle {
                 color,
                 width_pt: l.width_pt,
@@ -345,7 +345,7 @@ fn draw_drop_lines(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, nex
 /// The text of a data label: the value as the worksheet shows it by default (up to 15
 /// significant digits, scientific beyond).
 fn label_number(v: f64) -> String {
-    sheaf_core::format::format_general(v, 15)
+    argos_core::format::format_general(v, 15)
 }
 
 /// Data labels (Origin's Label tab): the label form's text next to each point, a quarter of the
@@ -355,7 +355,7 @@ fn draw_data_labels(
     pd: &PlotData,
     geom: &LayerGeometry,
     m: &dyn TextMeasurer,
-    plot_color: &impl Fn(usize) -> Option<sheaf_core::Color>,
+    plot_color: &impl Fn(usize) -> Option<argos_core::Color>,
 ) {
     let labels = &pd.plot.decor.labels;
     let size = labels.font.size_pt;
@@ -385,7 +385,7 @@ fn draw_data_labels(
             Some(d) if v.is_finite() => format!("{v:.*}", usize::from(d)),
             // as the worksheet shows it
             _ => match pd.label_format {
-                sheaf_core::format::NumberFormat::General => label_number(v),
+                argos_core::format::NumberFormat::General => label_number(v),
                 format => format.format(v),
             },
         };
@@ -446,7 +446,7 @@ fn draw_data_labels(
 /// Arial background (30 pt "12345": 100 x 40 pixels in a 900-pixel-wide page export).
 fn draw_label_background(out: &mut Vec<Item>, text: &TextItem, width: f64) {
     if let Some(d) = label_box_path(text, width, 0.05 * text.size, 0.0) {
-        out.push(Item::Path { d, fill: Some(sheaf_core::Color::WHITE), stroke: None });
+        out.push(Item::Path { d, fill: Some(argos_core::Color::WHITE), stroke: None });
     }
 }
 
@@ -471,7 +471,7 @@ fn draw_label_frame(out: &mut Vec<Item>, text: &TextItem, width: f64, labels: &D
         let shift = 6.0;
         out.push(Item::Rect {
             rect: Rect { x: x0 + shift, y: y0 + shift, w: x1 - x0, h: y1 - y0 },
-            fill: Some(sheaf_core::Color::BLACK),
+            fill: Some(argos_core::Color::BLACK),
             stroke: None,
         });
     }
@@ -705,14 +705,14 @@ fn symbol_line_gaps(pd: &PlotData, geom: &LayerGeometry, stroke: &Stroke) -> Opt
 /// ordinary line (in the curve's Z colour with Z mapping).
 fn draw_line_or_mapped(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     match pd.wf {
-        Some(wf) if wf.mode == sheaf_core::graph::WaterfallColor::Y => draw_line_y_mapped(out, pd, geom, &wf),
+        Some(wf) if wf.mode == argos_core::graph::WaterfallColor::Y => draw_line_y_mapped(out, pd, geom, &wf),
         _ => draw_line(out, pd, geom),
     }
 }
 
 /// Origin's waterfall mapping runs red-low to blue-high (graphing 13.17).
 /// Keep the generic colour ramp unchanged for other plot types and scales.
-pub(crate) fn waterfall_color(t: f64) -> sheaf_core::Color {
+pub(crate) fn waterfall_color(t: f64) -> argos_core::Color {
     map_color(1.0 - t)
 }
 
@@ -735,8 +735,8 @@ fn push_y_mapped(
 ) {
     let value = |p: (f64, f64)| geom.page_to_data(p.0, p.1).1 - offset;
     for sub in crate::hit::subpaths(d) {
-        let mut run: Option<(sheaf_core::Color, String)> = None;
-        let mut flush = |run: &mut Option<(sheaf_core::Color, String)>| {
+        let mut run: Option<(argos_core::Color, String)> = None;
+        let mut flush = |run: &mut Option<(argos_core::Color, String)>| {
             if let Some((color, d)) = run.take() {
                 out.push(Item::Path { d, fill: None, stroke: Some(Stroke { color, ..base.clone() }) });
             }
@@ -780,7 +780,7 @@ fn draw_line_with(
     mapped: Option<&crate::data::WaterfallColors>,
 ) {
     let mut style = pd.plot.line.clone();
-    if let Some(wf) = pd.wf.filter(|w| w.mode == sheaf_core::graph::WaterfallColor::Z) {
+    if let Some(wf) = pd.wf.filter(|w| w.mode == argos_core::graph::WaterfallColor::Z) {
         style.color = waterfall_color(wf.fraction(wf.z));
     }
     let stroke = line_stroke(&style);
@@ -1250,7 +1250,7 @@ const BOX_MEAN_PT: f64 = 5.0;
 /// legend of squares and names at the top right, and a black frame around the layer (measured).
 fn draw_pie(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     use crate::scene::{Anchor, TextItem};
-    use sheaf_core::Color;
+    use argos_core::Color;
     let Some(pie) = &pd.pie else { return };
     let f = geom.frame;
     out.push(Item::Rect { rect: f, fill: None, stroke: Some(Stroke::solid(Color::BLACK, 1.0)) });
@@ -1510,14 +1510,14 @@ pub(crate) const BUBBLE_MAX_PT: f64 = 20.0;
 
 /// The colour of a colour mapped symbol at `t` in 0..1: blue, cyan, green, yellow, red (a stand-in:
 /// Origin's default colour map was not measured).
-pub(crate) fn map_color(t: f64) -> sheaf_core::Color {
+pub(crate) fn map_color(t: f64) -> argos_core::Color {
     const STOPS: [(f64, f64, f64); 5] =
         [(0.0, 0.0, 255.0), (0.0, 255.0, 255.0), (0.0, 255.0, 0.0), (255.0, 255.0, 0.0), (255.0, 0.0, 0.0)];
     let x = t.clamp(0.0, 1.0) * (STOPS.len() - 1) as f64;
     let i = (x.floor() as usize).min(STOPS.len() - 2);
     let f = x - i as f64;
     let mix = |a: f64, b: f64| (a + (b - a) * f).round() as u8;
-    sheaf_core::Color::rgb(
+    argos_core::Color::rgb(
         mix(STOPS[i].0, STOPS[i + 1].0),
         mix(STOPS[i].1, STOPS[i + 1].1),
         mix(STOPS[i].2, STOPS[i + 1].2),
@@ -1527,23 +1527,23 @@ pub(crate) fn map_color(t: f64) -> sheaf_core::Color {
 /// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels from the smallest to
 /// the largest Z, red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
 /// its lower bound and the last one also the largest Z.
-pub(crate) const SYMBOL_LEVELS: [sheaf_core::Color; 8] = [
-    sheaf_core::Color::rgb(0xFF, 0x00, 0x00),
-    sheaf_core::Color::rgb(0xFF, 0x84, 0x00),
-    sheaf_core::Color::rgb(0xFF, 0xFF, 0x00),
-    sheaf_core::Color::rgb(0x84, 0xFF, 0x00),
-    sheaf_core::Color::rgb(0x00, 0xFF, 0x00),
-    sheaf_core::Color::rgb(0x00, 0xFF, 0xFF),
-    sheaf_core::Color::rgb(0x00, 0x84, 0xFF),
-    sheaf_core::Color::rgb(0x00, 0x00, 0xFF),
+pub(crate) const SYMBOL_LEVELS: [argos_core::Color; 8] = [
+    argos_core::Color::rgb(0xFF, 0x00, 0x00),
+    argos_core::Color::rgb(0xFF, 0x84, 0x00),
+    argos_core::Color::rgb(0xFF, 0xFF, 0x00),
+    argos_core::Color::rgb(0x84, 0xFF, 0x00),
+    argos_core::Color::rgb(0x00, 0xFF, 0x00),
+    argos_core::Color::rgb(0x00, 0xFF, 0xFF),
+    argos_core::Color::rgb(0x00, 0x84, 0xFF),
+    argos_core::Color::rgb(0x00, 0x00, 0xFF),
 ];
 
 /// The colour scale's blocks below and above the levels (black, light grey).
-pub(crate) const BELOW_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0x00, 0x00, 0x00);
-pub(crate) const ABOVE_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0xC6, 0xC6, 0xC6);
+pub(crate) const BELOW_LEVELS: argos_core::Color = argos_core::Color::rgb(0x00, 0x00, 0x00);
+pub(crate) const ABOVE_LEVELS: argos_core::Color = argos_core::Color::rgb(0xC6, 0xC6, 0xC6);
 
 /// The level colour of a colour-mapped symbol at `t` in 0..1 (see [`SYMBOL_LEVELS`]).
-pub(crate) fn symbol_level_color(t: f64) -> sheaf_core::Color {
+pub(crate) fn symbol_level_color(t: f64) -> argos_core::Color {
     let k = ((t.clamp(0.0, 1.0) * SYMBOL_LEVELS.len() as f64).floor() as usize).min(SYMBOL_LEVELS.len() - 1);
     SYMBOL_LEVELS[k]
 }
@@ -1588,7 +1588,7 @@ impl<'a, 'p> VariedSymbols<'a, 'p> {
         self.style_at(row, Some(self.base.color))
     }
 
-    fn style_at(&self, row: Option<usize>, fallback_color: Option<sheaf_core::Color>) -> Option<SymbolStyle> {
+    fn style_at(&self, row: Option<usize>, fallback_color: Option<argos_core::Color>) -> Option<SymbolStyle> {
         let mut style = self.base.clone();
         let value_at = |z: &[f64]| row.and_then(|i| z.get(i)).copied().filter(|v| v.is_finite());
         if let Some((z, range)) = self.size {
@@ -1738,7 +1738,7 @@ pub(crate) fn push_symbols(out: &mut Vec<Item>, sym: &SymbolStyle, centres: &[(f
         out.push(symbol_item(d, sym));
         return;
     }
-    let fill = sym.fill_color.unwrap_or(sheaf_core::Color::WHITE);
+    let fill = sym.fill_color.unwrap_or(argos_core::Color::WHITE);
     out.push(Item::Path { d: d.clone(), fill: Some(fill), stroke: None });
     let r = size / 2.0;
     let mut marks = String::new();
@@ -1775,9 +1775,9 @@ pub(crate) fn push_symbols(out: &mut Vec<Item>, sym: &SymbolStyle, centres: &[(f
 }
 
 /// `c` moved the fraction `f` of the way to white.
-fn mix_white(c: sheaf_core::Color, f: f64) -> sheaf_core::Color {
+fn mix_white(c: argos_core::Color, f: f64) -> argos_core::Color {
     let m = |v: u8| (f64::from(v) + (255.0 - f64::from(v)) * f).round() as u8;
-    sheaf_core::Color { r: m(c.r), g: m(c.g), b: m(c.b), ..c }
+    argos_core::Color { r: m(c.r), g: m(c.g), b: m(c.b), ..c }
 }
 
 /// The corners of a polygon shape, or `None` for a circle, a stroke or a text shape.
@@ -1973,7 +1973,7 @@ pub(crate) fn smooth_for_test(connect: Connect, pts: &[(f64, f64)]) -> Vec<(f64,
 /// each marked point, with a short bar at the point whose length follows Data > Analysis Markers' size (a
 /// third of its height).
 fn draw_data_markers(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, (a, b): (usize, usize)) {
-    let stroke = Stroke::solid(sheaf_core::Color::rgb(255, 0, 0), 1.0);
+    let stroke = Stroke::solid(argos_core::Color::rgb(255, 0, 0), 1.0);
     let bar = pd.marker_display.size.half_height_pt() / 3.0;
     let (top, bottom) = (geom.frame.y, geom.frame.y + geom.frame.h);
     for row in [a, b] {
@@ -2027,10 +2027,10 @@ mod symbol_level_tests {
     #[test]
     fn a_row_without_a_colour_value_is_black_and_levels_follow_origin() {
         // Origin 2016 (T80, T737): eight levels from red to blue; a missing Z draws its symbol black.
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let book = p.add_workbook("");
-        let y = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
-        let g = p.add_graph(sheaf_core::template::Template::Scatter);
+        let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0])).unwrap();
+        let g = p.add_graph(argos_core::template::Template::Scatter);
         p.add_plot(g, 0, y).unwrap();
         let base = p.graph(g).unwrap().layers[0].plots[0].symbol.clone();
         let z = [1.0, f64::NAN, 3.0, 9.0];

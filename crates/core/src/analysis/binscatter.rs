@@ -1,5 +1,5 @@
 //! Statistics > Descriptive Statistics > Binned Scatter as a tool of `Project::analyze` (T356; Origin 2027's binned
-//! scatter, not in Origin 2016, so the layout is Sheaf's own). The numerics are in `sheaf_calc::binscatter`;
+//! scatter, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::binscatter`;
 //! `docs/spec/statistics.md` section 31 says what is computed and written.
 
 use super::dist::{GraphPlot, Output, XyGraph};

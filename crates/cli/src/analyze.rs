@@ -1,12 +1,12 @@
-//! `sheaf analyze`: run an analysis tool on worksheet columns without a window.
+//! `argos analyze`: run an analysis tool on worksheet columns without a window.
 
 use crate::args::*;
 use crate::commands::{is_project, load_project, read_data_file, save_project, write_sheet};
 use anyhow::Result;
-use sheaf_core::Project;
-use sheaf_core::analysis;
-use sheaf_ops::analyze::{Outcome, Target};
-use sheaf_ops::cli_analyze::{job_from, power_spec};
+use argos_core::Project;
+use argos_core::analysis;
+use argos_ops::analyze::{Outcome, Target};
+use argos_ops::cli_analyze::{job_from, power_spec};
 
 /// A number with six significant digits, without trailing zeros.
 pub(crate) fn short_number(v: f64) -> String {
@@ -72,7 +72,7 @@ fn print_table(t: &analysis::ResultTable) {
 /// `analyze power`: no data file, the table goes to the terminal (and `--export`).
 fn power(a: AnalyzeTool) -> Result<()> {
     let (spec, export) = power_spec(a)?;
-    let (project, report) = sheaf_ops::analyze::run_power(&spec)?;
+    let (project, report) = argos_ops::analyze::run_power(&spec)?;
     let ws = &project.workbook(report.book).expect("just added").sheets[0];
     println!("{:>12}  {:>12}", "Sample Size", "Power");
     let (size, power) = (ws.columns[0].numeric().unwrap_or(&[]), ws.columns[1].numeric().unwrap_or(&[]));
@@ -93,7 +93,7 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
     let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, export, save } = a else {
         unreachable!("called for the acceptance tool only");
     };
-    let spec = sheaf_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
+    let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
     let mut project = Project::new();
     let report = project.acceptance_sampling(&spec)?;
     let book = project.workbook(report.book).expect("just added");
@@ -118,7 +118,7 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
     if matches!(a.tool, AnalyzeTool::Acceptance { .. }) {
         return acceptance(a.tool);
     }
-    let plot = sheaf_ops::cli_analyze::comparison_plot_request(&a.tool)?;
+    let plot = argos_ops::cli_analyze::comparison_plot_request(&a.tool)?;
     let (target, job) = job_from(a.tool)?;
     let mut project = if is_project(&target.input) {
         load_project(&target.input)?
@@ -135,7 +135,7 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         x_range: target.x_range.clone(),
         read: crate::commands::read_settings(&target.read)?,
     };
-    let run = sheaf_ops::analyze::run_job(&mut project, &spec, job)?;
+    let run = argos_ops::analyze::run_job(&mut project, &spec, job)?;
     for w in &run.load_warnings {
         eprintln!("note: {w}");
     }
@@ -156,7 +156,7 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         }
     }
     if let Some(request) = &plot {
-        let graph = sheaf_ops::analyze::write_comparison_plot(&mut project, &run, request)?;
+        let graph = argos_ops::analyze::write_comparison_plot(&mut project, &run, request)?;
         let (name, what) =
             project.graph(graph).map_or_else(Default::default, |g| (g.name.clone(), g.long_name.to_lowercase()));
         println!("{what} {name} written to {}", request.path.display());

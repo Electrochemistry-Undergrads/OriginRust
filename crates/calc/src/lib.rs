@@ -1,4 +1,4 @@
-//! Numerical analysis tools of Sheaf: integration, differentiation, smoothing, normalisation,
+//! Numerical analysis tools of Argos: integration, differentiation, smoothing, normalisation,
 //! interpolation, baseline subtraction, peak finding and descriptive statistics.
 //!
 //! Every tool is a plain function over `&[f64]` slices with an options struct and a result struct.

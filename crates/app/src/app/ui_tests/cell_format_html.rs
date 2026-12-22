@@ -1,16 +1,16 @@
 //! HTML drafts share the checked numeric chooser without bypassing either outer dialog.
 use super::*;
-use sheaf_core::Color;
-use sheaf_core::cellformat::{CellFormat, FormatTarget};
+use argos_core::Color;
+use argos_core::cellformat::{CellFormat, FormatTarget};
 
-fn book(tag: &str) -> Harness<'static, SheafApp> {
+fn book(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "4.5");
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>, properties: bool) {
+fn open(h: &mut Harness<'static, ArgosApp>, properties: bool) {
     if properties {
         h.key_press(egui::Key::F4);
         settle(h);
@@ -30,15 +30,15 @@ fn prefix(properties: bool, fill: bool) -> &'static str {
     }
 }
 
-fn custom(h: &mut Harness<'static, SheafApp>, prefix: &str) {
+fn custom(h: &mut Harness<'static, ArgosApp>, prefix: &str) {
     click(h, &format!("{prefix}: RGB / HSL..."));
 }
 
-fn value(h: &Harness<'static, SheafApp>, prefix: &str, name: &str) -> Option<String> {
+fn value(h: &Harness<'static, ArgosApp>, prefix: &str, name: &str) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).accesskit_node().value()
 }
 
-fn field(h: &mut Harness<'static, SheafApp>, prefix: &str, name: &str, value: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, prefix: &str, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("{prefix}: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -70,7 +70,7 @@ fn cells_html_apply_only_after_outer_apply_preserve_opacity_captured_targets_and
         });
         settle(&mut h);
         let before = project(&h).clone();
-        let before_png = sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
+        let before_png = argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap();
         open(&mut h, properties);
         let text = prefix(properties, false);
         custom(&mut h, text);
@@ -116,21 +116,21 @@ fn cells_html_apply_only_after_outer_apply_preserve_opacity_captured_targets_and
         assert!(h.get_by_label("Apply").accesskit_node().is_disabled());
         click(&mut h, "Cancel");
         let dir = save_dir(&format!("cells-html-apply-{properties}"));
-        for extension in ["sheaf", "opj"] {
+        for extension in ["argos", "opj"] {
             let path = dir.join(format!("cells-html.{extension}"));
-            sheaf_io::save::save_project(project(&h), &path).unwrap();
-            let reopened = sheaf_io::open_project(&path).unwrap();
+            argos_io::save::save_project(project(&h), &path).unwrap();
+            let reopened = argos_io::open_project(&path).unwrap();
             assert_eq!(&reopened.project.workbooks().next().unwrap().sheets[0], sheet(&h));
         }
-        let svg = sheaf_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
+        let svg = argos_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
         assert!(String::from_utf8_lossy(&svg).contains("#11AA33"));
         std::fs::write(dir.join("cells-html.svg"), svg).unwrap();
-        std::fs::write(dir.join("cells-html.png"), sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap())
+        std::fs::write(dir.join("cells-html.png"), argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap())
             .unwrap();
         assert_eq!(project(&h), &expected);
         menu(&mut h, "Edit", "Undo");
         assert_eq!(project(&h), &before);
-        assert_eq!(sheaf_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
+        assert_eq!(argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap(), before_png);
         println!("CELLS_HTML_ARTIFACTS={}", dir.display());
     }
 }
@@ -251,7 +251,7 @@ fn cells_html_drafts_respect_cell_target_and_properties_revision_generation_guar
             field(&mut h, prefix, "HTML", "#11aa33");
             click(&mut h, &format!("Use {prefix}"));
             if replace {
-                let replacement = if properties { project(&h).clone() } else { sheaf_core::Project::default() };
+                let replacement = if properties { project(&h).clone() } else { argos_core::Project::default() };
                 h.state_mut().doc.replace(replacement);
             } else {
                 h.state_mut().doc.apply("Other edit", |p| {

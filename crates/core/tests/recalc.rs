@@ -1,7 +1,7 @@
 //! Column formulas that recalculate (Set Column Values: Recalculate None, Auto, Manual).
 
-use sheaf_core::formula::FormulaError;
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
+use argos_core::formula::FormulaError;
+use argos_core::{ColumnData, ColumnId, Designation, Document, FormulaState, Project, RecalcMode, WindowId};
 
 /// A workbook with a source column A = 1, 2, 3, 4 and four empty columns B to E.
 fn book() -> (Document, WindowId, Vec<ColumnId>) {
@@ -124,7 +124,7 @@ fn deleting_or_renaming_a_source_breaks_the_column_and_keeps_its_values() {
     assert_eq!(state(&d, c[1]), FormulaState::Current);
     d.apply("Delete", |p| {
         for w in &mut p.windows {
-            if let sheaf_core::Window::Workbook(b) = w {
+            if let argos_core::Window::Workbook(b) = w {
                 b.sheets[0].columns.retain(|x| x.id != c[0]);
             }
         }
@@ -216,7 +216,7 @@ fn the_mode_and_pending_mark_survive_json_and_old_projects_load() {
     // A project written before this feature has neither key.
     assert!(!serde_json::to_string(d.project().column(c[0]).unwrap()).unwrap().contains("recalc"));
     let old = r#"{"id":5,"short_name":"B","formula":"col(A)*2"}"#;
-    let col: sheaf_core::Column = serde_json::from_str(old).unwrap();
+    let col: argos_core::Column = serde_json::from_str(old).unwrap();
     assert_eq!((col.recalc, col.formula_state, col.formula_rows), (RecalcMode::None, FormulaState::Current, None));
 }
 
@@ -407,7 +407,7 @@ fn header_dependencies_mark_manual_results_pending_and_read_formula_text() {
 
 #[test]
 fn text_without_a_format_tracks_its_numeric_columns_display_format() {
-    use sheaf_core::format::NumberFormat;
+    use argos_core::format::NumberFormat;
     let (mut d, _, c) = book();
     d.apply("Decimal places", |p| p.column_mut(c[0]).unwrap().format = NumberFormat::Decimal(2));
     set(&mut d, c[1], "text(col(A))$", RecalcMode::Auto).unwrap();
@@ -438,7 +438,7 @@ fn text_without_a_format_tracks_its_numeric_columns_display_format() {
 
 #[test]
 fn text_uses_engineering_and_month_column_formats_but_explicit_general_overrides_them() {
-    use sheaf_core::format::{NameStyle, NumberFormat};
+    use argos_core::format::{NameStyle, NumberFormat};
     let (mut d, _, c) = book();
     d.apply("Engineering", |p| {
         let a = p.column_mut(c[0]).unwrap();

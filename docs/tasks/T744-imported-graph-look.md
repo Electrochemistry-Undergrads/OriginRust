@@ -12,7 +12,7 @@ left out of a graph's look.
 ## How it is measured
 
 Origin keeps a small picture of every graph and workbook in the project. The 199 openly licensed `.opju` files used for T743
-give pictures to compare with `sheaf export --graph`. Files and pictures are not committed; tests use synthetic records.
+give pictures to compare with `argos export --graph`. Files and pictures are not committed; tests use synthetic records.
 
 ## What is to be read (bytes in opj-format.md section 14)
 

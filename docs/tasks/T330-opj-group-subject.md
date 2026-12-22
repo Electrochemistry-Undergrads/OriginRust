@@ -5,7 +5,7 @@
 local): LabTalk `wks.col.type` 8 is Group and 9 is Subject; the column record stores them as role 7 and 8
 (the type minus one), with the Y type word 0x6121, belonging to the X column. The `.opj` reader now reads
 7 and 8 as Group and Subject and the writer writes them, instead of storing "unused" with a warning;
-Origin 2016 read both roles back from a file Sheaf wrote.
+Origin 2016 read both roles back from a file Argos wrote.
 **Size:** S. **Spec:** `docs/spec/opj-format.md` 4.3.
 
 ## Tests

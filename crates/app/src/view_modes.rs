@@ -8,15 +8,16 @@
 //! View also draws the text without smoothing. Full Screen shows only the page over the whole
 //! screen until Esc.
 
+use crate::buttons::PushButton as _;
 use crate::graph_zoom::MARGIN;
+use argos_core::graph::PageGrid;
+use argos_core::project::ViewMode;
+use argos_core::{Color, Project, WindowId};
+use argos_plot::scene::{Item, LayerScene, ObjectKind, Scene, Stroke, line_to, move_to};
+use argos_plot::ticks::ResolvedAxis;
 use eframe::egui::{self, Color32, Key, Rect, TextureHandle, TextureOptions, Vec2, vec2};
-use sheaf_core::graph::PageGrid;
-use sheaf_core::project::ViewMode;
-use sheaf_core::{Color, Project, WindowId};
-use sheaf_plot::scene::{Item, LayerScene, ObjectKind, Scene, Stroke, line_to, move_to};
-use sheaf_plot::ticks::ResolvedAxis;
 
-fn axis_lines(scene: &Scene) -> impl Iterator<Item = (usize, sheaf_plot::Rect)> + '_ {
+fn axis_lines(scene: &Scene) -> impl Iterator<Item = (usize, argos_plot::Rect)> + '_ {
     let objects = scene.layers.iter().flat_map(|drawn| &drawn.objects);
     objects.filter(|object| matches!(object.kind, ObjectKind::XAxis | ObjectKind::YAxis)).flat_map(|object| {
         object
@@ -34,11 +35,11 @@ fn axis_lines(scene: &Scene) -> impl Iterator<Item = (usize, sheaf_plot::Rect)> 
     })
 }
 
-fn primary_axis_lines(scene: &Scene, layer: usize) -> impl Iterator<Item = sheaf_plot::Rect> + '_ {
+fn primary_axis_lines(scene: &Scene, layer: usize) -> impl Iterator<Item = argos_plot::Rect> + '_ {
     axis_lines(scene).filter_map(move |(owner, bounds)| (owner == layer).then_some(bounds))
 }
 
-fn axis_segments(line: sheaf_plot::Rect, axis: &ResolvedAxis) -> Vec<[(f64, f64); 2]> {
+fn axis_segments(line: argos_plot::Rect, axis: &ResolvedAxis) -> Vec<[(f64, f64); 2]> {
     let mut gaps: Vec<_> = axis.gaps.iter().map(|gap| gap.span(axis.reversed)).collect();
     gaps.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
     // Like the resolved Y scale, the vertical line runs from the bottom to the top.
@@ -53,7 +54,7 @@ pub(crate) fn draw_active_axes(
     painter: &egui::Painter,
     scene: &Scene,
     layer: usize,
-    geometry: &sheaf_plot::LayerGeometry,
+    geometry: &argos_plot::LayerGeometry,
     to_screen: &impl Fn((f64, f64)) -> egui::Pos2,
     colour: Color32,
 ) {
@@ -149,7 +150,7 @@ fn grid_underlay(scene: &Scene, scale: f64, intervals: u32) -> LayerScene {
         line_to(&mut path, width, y);
     }
     LayerScene {
-        clip: sheaf_plot::Rect { x: 0.0, y: 0.0, w: width, h: height },
+        clip: argos_plot::Rect { x: 0.0, y: 0.0, w: width, h: height },
         grid: vec![Item::Path {
             d: path,
             fill: None,
@@ -169,7 +170,7 @@ pub fn raster(
     scene: &mut Scene,
     scale: f64,
     grid: PageGrid,
-) -> Result<sheaf_plot::Raster, sheaf_plot::PlotError> {
+) -> Result<argos_plot::Raster, argos_plot::PlotError> {
     // The default Origin spacings measured in a fitted page (graphing 22.12 and 22.13).
     let intervals = match grid {
         PageGrid::Off => 0,
@@ -180,9 +181,9 @@ pub fn raster(
         scene.layers.insert(0, grid_underlay(scene, scale, intervals));
     }
     let raster = if mode == ViewMode::Draft {
-        sheaf_plot::render_scene_raster_draft(scene, scale)
+        argos_plot::render_scene_raster_draft(scene, scale)
     } else {
-        sheaf_plot::render_scene_raster(scene, scale)
+        argos_plot::render_scene_raster(scene, scale)
     };
     // Keep the original scene and its layer indices for picking and editing.
     if intervals > 0 {
@@ -248,7 +249,7 @@ pub fn neighbour(project: &Project, current: WindowId, key: Key) -> WindowId {
 }
 
 /// The graphs that plot any of `columns`, in window order (Slide Show of Dependent Graphs, T129).
-pub fn dependent_graphs(project: &Project, columns: &[sheaf_core::ColumnId]) -> Vec<WindowId> {
+pub fn dependent_graphs(project: &Project, columns: &[argos_core::ColumnId]) -> Vec<WindowId> {
     project.graphs().filter(|g| g.referenced_columns().iter().any(|c| columns.contains(c))).map(|g| g.id).collect()
 }
 
@@ -288,8 +289,8 @@ impl FullScreen {
             let stale =
                 self.texture.as_ref().is_none_or(|(rev, g, k, _)| *rev != revision || *g != self.graph || *k != key);
             if stale {
-                let scene = sheaf_plot::graph_screen_scene(project, self.graph);
-                let raster = scene.and_then(|s| sheaf_plot::render_scene_raster(&s, f64::from(key) / 50.0));
+                let scene = argos_plot::graph_screen_scene(project, self.graph);
+                let raster = scene.and_then(|s| argos_plot::render_scene_raster(&s, f64::from(key) / 50.0));
                 if let Ok(r) = raster {
                     let size = [r.width as usize, r.height as usize];
                     let image = egui::ColorImage::from_rgba_unmultiplied(size, &r.rgba);
@@ -315,7 +316,7 @@ impl FullScreen {
                     ui.add_space(6.0);
                     ui.checkbox(&mut self.never_remind, "Do not show this message in the future");
                     ui.add_space(6.0);
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                         self.reminder = false;
                     }
                 });
@@ -356,8 +357,8 @@ mod tests {
 
     #[test]
     fn alignment_grids_are_rasterized_under_the_graph_and_leave_the_scene_intact() {
-        let page = sheaf_plot::Rect { x: 0.0, y: 0.0, w: 72.0, h: 72.0 };
-        let shape = sheaf_plot::Rect { x: 20.0, y: 20.0, w: 20.0, h: 20.0 };
+        let page = argos_plot::Rect { x: 0.0, y: 0.0, w: 72.0, h: 72.0 };
+        let shape = argos_plot::Rect { x: 20.0, y: 20.0, w: 20.0, h: 20.0 };
         let mut scene = Scene {
             width: page.w,
             height: page.h,
@@ -429,7 +430,7 @@ mod tests {
 
     #[test]
     fn the_arrow_keys_and_home_and_end_move_between_the_graphs() {
-        use sheaf_core::template::Template;
+        use argos_core::template::Template;
         let mut p = Project::new();
         let (a, b, c) = (p.add_graph(Template::Line), p.add_graph(Template::Line), p.add_graph(Template::Line));
         assert_eq!(neighbour(&p, a, Key::ArrowRight), b);
@@ -442,7 +443,7 @@ mod tests {
 
     #[test]
     fn view_modes_are_kept_in_the_project_and_page_view_is_not_stored() {
-        use sheaf_core::template::Template;
+        use argos_core::template::Template;
         let mut p = Project::new();
         let g = p.add_graph(Template::Line);
         assert_eq!(p.view_mode(g), ViewMode::Page);
@@ -456,11 +457,11 @@ mod tests {
     #[test]
     fn indicator_uses_rendered_primary_axes_of_the_selected_layer() {
         let mut project = Project::new();
-        let id = project.add_graph(sheaf_core::template::Template::Line);
+        let id = project.add_graph(argos_core::template::Template::Line);
         let graph = project.graph_mut(id).unwrap();
-        graph.add_layer(sheaf_core::layers::NewLayerKind::InsetWithData, 0).unwrap();
+        graph.add_layer(argos_core::layers::NewLayerKind::InsetWithData, 0).unwrap();
 
-        let scene = sheaf_plot::graph_scene(&project, id).unwrap();
+        let scene = argos_plot::graph_scene(&project, id).unwrap();
         let outer: Vec<_> = primary_axis_lines(&scene, 0).collect();
         let inset: Vec<_> = primary_axis_lines(&scene, 1).collect();
         assert_eq!((outer.len(), inset.len()), (2, 2));
@@ -469,7 +470,7 @@ mod tests {
         let graph = project.graph_mut(id).unwrap();
         graph.layers[1].display.show_x_axes = false;
         graph.layers[1].y_axis.offset_pct = 15.0;
-        let scene = sheaf_plot::graph_scene(&project, id).unwrap();
+        let scene = argos_plot::graph_scene(&project, id).unwrap();
         let lines: Vec<_> = primary_axis_lines(&scene, 1).collect();
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].w, 0.0);
@@ -477,15 +478,15 @@ mod tests {
         assert!(lines[0].x < old_y.x, "the indicator follows the displaced Y axis");
 
         project.graph_mut(id).unwrap().layers[1].display.hidden = true;
-        let scene = sheaf_plot::graph_scene(&project, id).unwrap();
+        let scene = argos_plot::graph_scene(&project, id).unwrap();
         assert_eq!(primary_axis_lines(&scene, 1).count(), 0);
         assert_eq!(primary_axis_lines(&scene, 9).count(), 0);
     }
 
     #[test]
     fn indicator_leaves_axis_breaks_open() {
-        use sheaf_core::graph::AxisBreak;
-        use sheaf_core::template::Template;
+        use argos_core::graph::AxisBreak;
+        use argos_core::template::Template;
 
         let mut project = Project::new();
         let id = project.add_graph(Template::Line);
@@ -496,9 +497,9 @@ mod tests {
         gap.auto_position = false;
         gap.position_pct = 30.0;
         axis.axis_breaks.push(gap);
-        let scene = sheaf_plot::graph_scene(&project, id).unwrap();
+        let scene = argos_plot::graph_scene(&project, id).unwrap();
         let line = primary_axis_lines(&scene, 0).find(|line| line.w == 0.0).unwrap();
-        let geometry = sheaf_plot::layout_geometry(&project, id).unwrap();
+        let geometry = argos_plot::layout_geometry(&project, id).unwrap();
         let segments = axis_segments(line, &geometry[0].y);
         let [[bottom, before_gap], [after_gap, top]] = segments.as_slice() else {
             panic!("expected two segments around the axis break, got {segments:?}");

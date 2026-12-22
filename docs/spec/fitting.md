@@ -1,6 +1,6 @@
 # Nonlinear curve fitting
 
-Summary. `sheaf-fit` fits a model `y = f(x; p)` to points by minimising the (weighted) sum of squared residuals with a Levenberg-Marquardt iteration, with optional bounds and fixed parameters, and returns the same `FitReport` as linear fitting. The built-in functions (206 of Origin's 237 that have one independent variable and a usable formula), user-defined formulas and imported `.FDF` files all become one `FitFunction`. Numbers are compared with Origin (section 6): same iteration counts, differences below 5e-10.
+Summary. `argos-fit` fits a model `y = f(x; p)` to points by minimising the (weighted) sum of squared residuals with a Levenberg-Marquardt iteration, with optional bounds and fixed parameters, and returns the same `FitReport` as linear fitting. The built-in functions (206 of Origin's 237 that have one independent variable and a usable formula), user-defined formulas and imported `.FDF` files all become one `FitFunction`. Numbers are compared with Origin (section 6): same iteration counts, differences below 5e-10.
 
 Sources: Origin's public documentation on nonlinear curve fit, the FDF files (parameter lists, bounds, formulas), and runs of Origin on data we generated (section 6). Everything below is written in our own words.
 
@@ -22,7 +22,7 @@ A user-defined function is created with `FitFunction::from_formula(name, "y0 + A
 
 ## 3. Algorithm
 
-Residuals are `r_i = sqrt(w_i) (y_i - f(x_i; p))` over the points with a finite x, y and weight. Weights: none (1), instrumental (`1/err^2`, the column holds the errors), statistical (`1/|y|`, the same rule as the linear fits, where Origin gave the `1/|y|` result for a negative y; a y of exactly zero is refused with an error that names the cause), direct (as given; a weight of zero or below leaves the point out, so it does not count in the degrees of freedom, and if too few points keep a positive weight the fit is refused). Direct weighting is the instrumental case with the error `1/sqrt(w)`: Origin's `nlbegin` offers only `none`, `ins` and `stat`, so direct weights were checked as Origin's instrumental fit of `err = 1/sqrt(w)` (section 6). Before fitting, a lower bound above the upper bound, a bound that is not a number, or a fixed parameter whose value is not finite is refused with an error; a sum of squares that overflows although the model is defined is reported as an overflow. With instrumental weights a negative error weighs as its absolute value, and an error of 0 stops the fit with an error that names the cause (measured T705, `nlfit` of a Line in Origin 2016: an error of -0.4 gives the same fit as 0.4, dof 6 of 8 points; with an error of 0 the fit does not run, no iteration and no chi-square). A missing error leaves the point out with a warning (Sheaf's choice: Origin's fit did not run with a missing error either).
+Residuals are `r_i = sqrt(w_i) (y_i - f(x_i; p))` over the points with a finite x, y and weight. Weights: none (1), instrumental (`1/err^2`, the column holds the errors), statistical (`1/|y|`, the same rule as the linear fits, where Origin gave the `1/|y|` result for a negative y; a y of exactly zero is refused with an error that names the cause), direct (as given; a weight of zero or below leaves the point out, so it does not count in the degrees of freedom, and if too few points keep a positive weight the fit is refused). Direct weighting is the instrumental case with the error `1/sqrt(w)`: Origin's `nlbegin` offers only `none`, `ins` and `stat`, so direct weights were checked as Origin's instrumental fit of `err = 1/sqrt(w)` (section 6). Before fitting, a lower bound above the upper bound, a bound that is not a number, or a fixed parameter whose value is not finite is refused with an error; a sum of squares that overflows although the model is defined is reported as an overflow. With instrumental weights a negative error weighs as its absolute value, and an error of 0 stops the fit with an error that names the cause (measured T705, `nlfit` of a Line in Origin 2016: an error of -0.4 gives the same fit as 0.4, dof 6 of 8 points; with an error of 0 the fit does not run, no iteration and no chi-square). A missing error leaves the point out with a warning (Argos's choice: Origin's fit did not run with a missing error either).
 
 Starting values: the parameter's own starting value, else the function's guess, else 1. A starting value outside its bounds is first moved onto the nearest bound; Origin does the same (its first iterate from the moved point is reproduced to 14 digits).
 
@@ -58,7 +58,7 @@ Stepping. `Fitter::new` prepares the fit, `step` makes one iteration of the abov
   `1 - 1/(R^-1)_ii` of the correlation matrix R: on that Gauss fit the square roots of the diagonal give Origin's four
   standard errors and the matrix gives its four dependencies to 1e-6 (`crates/core/src/fitting.rs`,
   `covariance_and_correlation_matrices_match_origin_2016_and_are_off_by_default`). Origin's own table layout (a
-  separate report branch with the parameter names as row headers) is not copied: Sheaf's report is flat sheets.
+  separate report branch with the parameter names as row headers) is not copied: Argos's report is flat sheets.
 
 ## 5. Library, starting values, FDF import, user functions
 
@@ -91,10 +91,10 @@ values in the table. Origin 2016's built-in files hold no starting values (`GAUS
 meanings and bounds only), and what its table shows with the tick off was **not measured** (the table is
 a grid the dialog probe cannot read; `nlbegin` takes no such option, `re-workspace/scratch/fit-autoinit/`).
 
-Sheaf (`FitRequest::auto_init`, default on): off, a nonlinear fit (curve or surface) skips the guess and
+Argos (`FitRequest::auto_init`, default on): off, a nonlinear fit (curve or surface) skips the guess and
 starts from the typed values, else the function's own (an FDF numeric initial value, a few library
 functions' non-degenerate values, otherwise 1, as Simulate Curve starts). Window: the tick above the
-Parameters table (not for the closed-form linear and polynomial fits); command line `sheaf fit
+Parameters table (not for the closed-form linear and polynomial fits); command line `argos fit
 --no-auto-init`.
 
 ### FDF import
@@ -139,7 +139,7 @@ Source: `nlbegin iy:=(1,2:3) func:=Gauss mode:=global nltree:=tt`, `tt.s_xc = 1`
 - ANOVA: model degrees of freedom = free parameters; the corrected total has `n - (number of datasets)` degrees of freedom and the sum of the datasets' sums about their own means; uncorrected total and F as in a single fit.
 - The iteration count is not in the report (`tt.niter` reads 0 in global mode), so only results are compared: values, errors, t, dependency, statistics, ANOVA agree within 1e-6 relative (test `global_fits_match_origin`; the smallest differences seen are well below that).
 
-`sheaf_fit::global::fit_global` stacks the datasets into one problem for the ordinary engine through a composite function whose x is the position in the stack, so bounds, fixed parameters, weights, damping and stopping are the single-fit ones; `GlobalFit::combined` is the stacked report (composite parameter names, ANOVA corrected total as above) and `GlobalFit::datasets` the view of each dataset in the function's parameter order (the dataset's own point count, residual sum of squares and R-square; the degrees of freedom and reduced chi-square of the whole fit; adjusted R-square blank as in Origin). A dataset's copy of a parameter can have its own start value or fixed value (`ParamOverride`).
+`argos_fit::global::fit_global` stacks the datasets into one problem for the ordinary engine through a composite function whose x is the position in the stack, so bounds, fixed parameters, weights, damping and stopping are the single-fit ones; `GlobalFit::combined` is the stacked report (composite parameter names, ANOVA corrected total as above) and `GlobalFit::datasets` the view of each dataset in the function's parameter order (the dataset's own point count, residual sum of squares and R-square; the degrees of freedom and reduced chi-square of the whole fit; adjusted R-square blank as in Origin). A dataset's copy of a parameter can have its own start value or fixed value (`ParamOverride`).
 
 `Project::fit_multi(requests, shared)`: `None` is independent fits (each as `Project::fit`); `Some(names)` a global fit (nonlinear models only). Every column still gets its fitted and residual columns, `FitNL<k>` sheets (values, errors and limits of the parameters it uses, with the whole fit's degrees of freedom), curve and graph entry; a global fit adds `FitNLGlobal<k>` (the composite table with Fixed and Shared columns) and its `Stats` sheet. All requests share the first one's model, settings, weighting, iteration limit and tolerance. The weight or error column of weighted fits is each column's own Y-error column (instrumental) or the one chosen column (direct). Nothing new is stored in the project beyond ordinary sheets and columns, so the `.opj` writer needs no new warning. Not offered: independent fits consolidated into one report sheet, replica fits, per-dataset start values and bounds in the window (the table applies to all datasets), unequal x per dataset is allowed.
 
@@ -155,11 +155,11 @@ What the buttons do in Origin:
 - **Fit until converged** (an icon button): iterates until the tolerance or the iteration limit (Advanced page, Fit Control) is reached; the dialog stays open and the button turns into OK.
 - **Fit** (text button): runs whatever iterations are still needed, writes the report and the output sheets, and closes the dialog.
 - **Done**: takes the values as they are, with no further iteration, converged or not, writes the results and closes.
-- **Cancel**: closes the dialog; nothing is written. The help does not say whether the iterated parameter values survive anywhere; since the results sheets are only made by Fit and Done, Sheaf keeps nothing.
+- **Cancel**: closes the dialog; nothing is written. The help does not say whether the iterated parameter values survive anywhere; since the results sheets are only made by Fit and Done, Argos keeps nothing.
 - When the iteration limit is hit, Fit ends there and the report carries the status "not converged"; the help suggests raising the limit and fitting again from the dialog.
 - Layout: tabs Settings / Code / Parameters / Bounds (upper panel), a button row, and a lower panel with the tabs Fit Curve, Formula, Sample Curve, Message, Function File, Residual and Hints; two arrow buttons show or hide each panel.
 
-Sheaf's window (`crates/app/src/dialogs/fit.rs`):
+Argos's window (`crates/app/src/dialogs/fit.rs`):
 
 - Same tabs; Settings has the list Function Selection, Data Selection, Fitted Curves, Find X/Y, Advanced, Output. Category and Function drop-downs live on Function Selection, the weights, column and rows on Data Selection.
 - Buttons: 1 Iteration, Fit until converged and Revert (Revert is ours) keep the window open and work on the Parameters table on a copy of the project; Fit and Done write the results through one `Document::edit` ("Fit", one undo step) and close; Cancel closes without writing.
@@ -180,23 +180,23 @@ Source: `fitcmpmodel result1:=[Book]FitNL1 result2:=[Book]FitNL2 aic:=1 bic:=1 f
 - F-test: the model with more degrees of freedom is the null model; `F = |(rss0 - rss1)/df1| / (rss1/df2)` with `df1` the difference of the degrees of freedom and `df2` those of the other model. Prob>F from the upper tail of F(df1, df2); below 0.05 the model with fewer degrees of freedom is preferred, otherwise the null model. Equal degrees of freedom give "No conclusion". Origin's printed Prob>F is off the exact upper tail (scipy and our value agree) by up to 4e-6 relative, and 1.6e-4 for probabilities near 1e-13; the test tolerances are 1e-5 and 1e-3.
 - The conclusions list one row per comparison that was switched on, in the order AIC, BIC, F-test; the test compares our verdict with each.
 
-Sheaf: `Project::compare_models(a, b)` fits both requests' models to the same Y column without placing their own report sheets and writes one sheet `FitCompare<n>` (Quantity, Model 1, Model 2, Text columns: points, parameters, degrees of freedom, residual sum of squares, AICc and weights, BIC and difference, F, df1, df2, Prob>F, the three conclusions, warnings). Analysis > Fitting > Compare Models... chooses the Y column and two models (Linear, Polynomial of order 2 or 3, any built-in function; default settings, no weights). `sheaf fit --model M --compare M2`.
+Argos: `Project::compare_models(a, b)` fits both requests' models to the same Y column without placing their own report sheets and writes one sheet `FitCompare<n>` (Quantity, Model 1, Model 2, Text columns: points, parameters, degrees of freedom, residual sum of squares, AICc and weights, BIC and difference, F, df1, df2, Prob>F, the three conclusions, warnings). Analysis > Fitting > Compare Models... chooses the Y column and two models (Linear, Polynomial of order 2 or 3, any built-in function; default settings, no weights). `argos fit --model M --compare M2`.
 
-Rank Models: Origin's `funcRank` could not be driven by script here (eight attempts with `funsel` trees and `rdRes` outputs gave no result sheet), so Sheaf's ranking is not compared with Origin. It fits each chosen built-in function and orders them by AICc (smallest first; a function whose AICc is undefined, or that cannot be fitted, goes last or is listed as skipped), with Akaike weight, BIC, BIC difference and adjusted R-square, using the criteria that are Origin-verified above. `Project::rank_models`, sheet `FitRank<n>`, Analysis > Fitting > Rank Models... (category list with Select all), `sheaf fit --rank F1,F2,...`.
+Rank Models: Origin's `funcRank` could not be driven by script here (eight attempts with `funsel` trees and `rdRes` outputs gave no result sheet), so Argos's ranking is not compared with Origin. It fits each chosen built-in function and orders them by AICc (smallest first; a function whose AICc is undefined, or that cannot be fitted, goes last or is listed as skipped), with Akaike weight, BIC, BIC difference and adjusted R-square, using the criteria that are Origin-verified above. `Project::rank_models`, sheet `FitRank<n>`, Analysis > Fitting > Rank Models... (category list with Select all), `argos fit --rank F1,F2,...`.
 
 ## 12. Multiple linear regression and linear fit with X error
 
-Multiple Linear Regression, source `fitMR dep:=... indep:=... mrtree:=mrt` (`tools/origin-ref/fitmr-gen.py`; fixture `crates/fit/tests/data/origin_fitmr.json`: free intercept with one, two and three variables, and an intercept held at 0, 1.5 and -2; test `multiple_regression_matches_origin`). Coefficients agree to 1e-9, standard errors, t-values, sums of squares, mean squares, RMSE, R-square, R, F to 1e-8, Prob>|t| and Prob>F to 1e-6. Definitions: degrees of freedom `n - p` with `p` the free coefficients; free intercept: total sum of squares about the mean, `n - 1` degrees of freedom; fixed intercept (at any value): total about zero, `n` degrees of freedom, as in the straight-line fit; ANOVA model row `tss - rss`. Origin's tree has no adjusted R-square or confidence limits; Sheaf computes them (`1 - (rss/dof)/(tss/total_df)`, t quantiles). `sheaf_fit::multi::fit_multiple`; `Project::fit_multiple_regression` adds fitted and residual columns after the Y column and the sheets `FitMR<n>` and `FitMR<n>Stats`. Rows with a missing value in any column are left out. Analysis > Fitting > Multiple Linear Regression... (Y, any number of X columns, fix intercept); `sheaf fit --regress X1,X2 [--fix Intercept=V]`.
+Multiple Linear Regression, source `fitMR dep:=... indep:=... mrtree:=mrt` (`tools/origin-ref/fitmr-gen.py`; fixture `crates/fit/tests/data/origin_fitmr.json`: free intercept with one, two and three variables, and an intercept held at 0, 1.5 and -2; test `multiple_regression_matches_origin`). Coefficients agree to 1e-9, standard errors, t-values, sums of squares, mean squares, RMSE, R-square, R, F to 1e-8, Prob>|t| and Prob>F to 1e-6. Definitions: degrees of freedom `n - p` with `p` the free coefficients; free intercept: total sum of squares about the mean, `n - 1` degrees of freedom; fixed intercept (at any value): total about zero, `n` degrees of freedom, as in the straight-line fit; ANOVA model row `tss - rss`. Origin's tree has no adjusted R-square or confidence limits; Argos computes them (`1 - (rss/dof)/(tss/total_df)`, t quantiles). `argos_fit::multi::fit_multiple`; `Project::fit_multiple_regression` adds fitted and residual columns after the Y column and the sheets `FitMR<n>` and `FitMR<n>Stats`. Rows with a missing value in any column are left out. Analysis > Fitting > Multiple Linear Regression... (Y, any number of X columns, fix intercept); `argos fit --regress X1,X2 [--fix Intercept=V]`.
 
-Linear Fit with X Error (`FitModel::LinearXError`). Origin's routine could not be reached by script (`nlfit` with an X-error column and `weight:=ins` weights by Y error only), so this is not compared with Origin. `sheaf_fit::xerr` minimises `sum (y - a - b x)^2 / (sy^2 + b^2 sx^2)` with York's iteration and gives York's standard errors multiplied by `sqrt(S/(n-2))` unless the scale switch is off; it reproduces the weighted straight-line fit for zero X error and York's published data set. The X-error column is the X-error column right after the Y column (as for plots), or `FitRequest::x_error`; weighting is none or instrumental (Y errors). Report sheets are `FitLinear<n>` like the straight line; confidence and prediction bands use the parameter covariance. Analysis > Fitting > Linear Fit with X Error... opens the Fit window with the category "Linear Fit with X Error" (no fixed parameters); `sheaf fit --model linearx --xerr COLUMN`.
+Linear Fit with X Error (`FitModel::LinearXError`). Origin's routine could not be reached by script (`nlfit` with an X-error column and `weight:=ins` weights by Y error only), so this is not compared with Origin. `argos_fit::xerr` minimises `sum (y - a - b x)^2 / (sy^2 + b^2 sx^2)` with York's iteration and gives York's standard errors multiplied by `sqrt(S/(n-2))` unless the scale switch is off; it reproduces the weighted straight-line fit for zero X error and York's published data set. The X-error column is the X-error column right after the Y column (as for plots), or `FitRequest::x_error`; weighting is none or instrumental (Y errors). Report sheets are `FitLinear<n>` like the straight line; confidence and prediction bands use the parameter covariance. Analysis > Fitting > Linear Fit with X Error... opens the Fit window with the category "Linear Fit with X Error" (no fixed parameters); `argos fit --model linearx --xerr COLUMN`.
 
 Storage: these tools only create ordinary worksheets and columns (no analysis-link or other new object), so the `.opj` writer needs no new warning.
 
-## 12a. Best Subset Selection (T347, Sheaf's own)
+## 12a. Best Subset Selection (T347, Argos's own)
 
 Origin's Best Subset Selection is a 2025b Pro app (not in Origin 2016, not run), so the definitions are
-the textbook ones (`sheaf_fit::subset`). Analysis > Fitting > Best Subset Selection... (the Multiple
-Linear Regression window's column picker), CLI `sheaf fit FILE --y Y --regress A,B,C --best-subsets`,
+the textbook ones (`argos_fit::subset`). Analysis > Fitting > Best Subset Selection... (the Multiple
+Linear Regression window's column picker), CLI `argos fit FILE --y Y --regress A,B,C --best-subsets`,
 MCP `fit` with the same options.
 
 - Every non-empty subset of the candidates (at most 15, so at most 32767 subsets) is fitted by ordinary
@@ -215,48 +215,48 @@ MCP `fit` with the same options.
 
 Analysis > Fitting > Simulate Curve (Origin's `simcurve` X-Function) makes the curve of a fit function for parameter values that are typed instead of fitted. Task T47. Simulate Surface (two independent variables) waits for matrices and stays grey.
 
-Status of the facts: the window, its per-function values, the output names and the Gauss values were measured in Origin 2016 on 2026-11-15 (13.1) and are copied; what is still labelled **Sheaf's choice** was not measured and may not be quoted as Origin's behaviour.
+Status of the facts: the window, its per-function values, the output names and the Gauss values were measured in Origin 2016 on 2026-11-15 (13.1) and are copied; what is still labelled **Argos's choice** was not measured and may not be quoted as Origin's behaviour.
 
 ### What is computed
 
-- The function is any entry of the fit library (`sheaf_fit::library`, the list the NLFit window offers; user-defined functions are not offered yet). Values come from `FitFunction::eval`, the evaluator of the fits, so the formula text, the Rust-coded Voigt and GammaCDF and the branch conditionals behave exactly as in a fit. `sheaf_fit::simulate::simulate(function, params, xs)` returns one value per X; a point where the function has no value (a logarithm of a negative number, a pole) is NaN, shown as a missing value. If there is no value at any X the call fails with a message instead of writing an empty column. Parameters must be finite numbers; their number must match the function's.
+- The function is any entry of the fit library (`argos_fit::library`, the list the NLFit window offers; user-defined functions are not offered yet). Values come from `FitFunction::eval`, the evaluator of the fits, so the formula text, the Rust-coded Voigt and GammaCDF and the branch conditionals behave exactly as in a fit. `argos_fit::simulate::simulate(function, params, xs)` returns one value per X; a point where the function has no value (a logarithm of a negative number, a pole) is NaN, shown as a missing value. If there is no value at any X the call fails with a message instead of writing an empty column. Parameters must be finite numbers; their number must match the function's.
 - Parameter bounds and "fixed" flags of the fit library are ignored: the typed values are used as they are (a width of -1 is the user's request, not an error).
-- **Starting values** (`initial_params`): for the 20 functions of Origin's "Origin Basic Functions" category that are in the library, the values Origin's window shows (13.1; typed values, so bounds are not applied). **Sheaf's choice** for the other functions: the function's own initial value where the library has one, otherwise 1 (what a fit starts from when it has no guess), moved into the parameter's default bounds if those exclude 1 (a lower bound of 3 gives 3); where 1 makes the function degenerate (division by zero, ln 0, overflow) another value: Beta w2 = w3 = 2 (Beta is measured now), BoxLucas2 a1 = 2, Log2P1 a = 0, Logarithm A = 0, MYEGA C = 0.1, SRichards1 d = 0.5, SRichards2 d = 2. A test simulates every library function at its starting values on X = 0.1 to 10 (Bradley on 0.1 to 0.9, where ln(-b ln x) exists) and requires finite values.
+- **Starting values** (`initial_params`): for the 20 functions of Origin's "Origin Basic Functions" category that are in the library, the values Origin's window shows (13.1; typed values, so bounds are not applied). **Argos's choice** for the other functions: the function's own initial value where the library has one, otherwise 1 (what a fit starts from when it has no guess), moved into the parameter's default bounds if those exclude 1 (a lower bound of 3 gives 3); where 1 makes the function degenerate (division by zero, ln 0, overflow) another value: Beta w2 = w3 = 2 (Beta is measured now), BoxLucas2 a1 = 2, Log2P1 a = 0, Logarithm A = 0, MYEGA C = 0.1, SRichards1 d = 0.5, SRichards2 d = 2. A test simulates every library function at its starting values on X = 0.1 to 10 (Bradley on 0.1 to 0.9, where ln(-b ln x) exists) and requires finite values.
 - X values (`x_values(from, to, points, spacing)`): linear `from (1 - t) + to t` with `t = i/(n-1)` (not `from + (to - from) t`, whose difference overflows for a range wider than the largest number), or logarithmic `exp(ln from + (ln to - ln from) i/(n-1))`, both with the first and last value exactly the typed bounds. Needs `points` of 2 to 1 000 000, finite bounds, `from != to` (`from > to` gives falling X), and positive bounds for logarithmic spacing. The X values may instead be those of an existing numeric column, row by row (a missing X gives a missing Y; text columns are refused).
-- **Defaults** (`SimulateCurveSpec::default()`, the window, `sheaf simulate`): Gauss, X from -1 to 5, 200 points, linear, as Origin's window (13.1). Choosing another function sets its X range (`default_range`: Origin's for the 20 measured functions, **Sheaf's choice** 1 to 10 for the others, valid for logarithmic spacing too).
+- **Defaults** (`SimulateCurveSpec::default()`, the window, `argos simulate`): Gauss, X from -1 to 5, 200 points, linear, as Origin's window (13.1). Choosing another function sets its X range (`default_range`: Origin's for the 20 measured functions, **Argos's choice** 1 to 10 for the others, valid for logarithmic spacing too).
 
 ### Where it goes
 
 `Tool::SimulateCurve(SimulateCurveSpec)` of `Project::analyze` writes a new sheet `Simulate<n>` in the workbook of the request's first column, with an X column and a Y column. The tool reads no data except an optional X column, so the request's `columns` only name the workbook (with an X column as source, pass that column).
 
-- **Names** (as Origin, 13.1): the X column's long name is `Simulated X1` and the Y column's `Simulated Y1`, each with the function's name (`Gauss`) as the comment. **Sheaf's choice**: with X of a column, the X column takes the source column's long name and unit and the comment `X of column C`; the report notes give the equation and the parameter list; the sheet name prefix `Simulate` is not Origin's.
-- **Sheaf's choice** (output): the tool always writes a new sheet of the workbook of the request's column. The window's Output list offers "New workbook" and "New sheet in <book>" for every workbook (default: the active one, or a new workbook if there is none); with X of a column the sheet goes to that column's workbook and the list is greyed. "New workbook" makes the workbook, runs the tool on a placeholder column, then drops the empty first sheet, all inside one undo step. Origin offers a new workbook or an existing sheet; whether it writes into an existing sheet is not known.
+- **Names** (as Origin, 13.1): the X column's long name is `Simulated X1` and the Y column's `Simulated Y1`, each with the function's name (`Gauss`) as the comment. **Argos's choice**: with X of a column, the X column takes the source column's long name and unit and the comment `X of column C`; the report notes give the equation and the parameter list; the sheet name prefix `Simulate` is not Origin's.
+- **Argos's choice** (output): the tool always writes a new sheet of the workbook of the request's column. The window's Output list offers "New workbook" and "New sheet in <book>" for every workbook (default: the active one, or a new workbook if there is none); with X of a column the sheet goes to that column's workbook and the list is greyed. "New workbook" makes the workbook, runs the tool on a placeholder column, then drops the empty first sheet, all inside one undo step. Origin offers a new workbook or an existing sheet; whether it writes into an existing sheet is not known.
 - `plot` draws the curve as a line graph (log10 X axis for logarithmic spacing; axis titles X and the function name) in the same step. One call to `analyze` is one undo step of the document: the sheet and the graph are removed together.
 - Recalculate: the tool can be linked (Auto or Manual). The link follows the X column of `SimulateX::OfColumn`; with a typed range nothing changes, so linking only makes sense with a column. The graph belongs to the first run; a repeated run replaces the values in the same columns and draws no second graph.
 - Storage: ordinary worksheet columns, a graph and the usual analysis link; the `.opj` writer needs no new warning.
 
 ### The window (Analysis > Fitting > Simulate Curve..., `crates/app/src/dialogs/simulate.rs`)
 
-Sheaf's own layout until the window of Origin is measured; every control below is **Sheaf's choice**.
+Argos's own layout until the window of Origin is measured; every control below is **Argos's choice**.
 
-- Category and Function lists (the categories and functions of `sheaf_fit::library::list()`; not shared with the NLFit window's code, which also carries the linear, polynomial and user-defined pages) and the formula under them.
+- Category and Function lists (the categories and functions of `argos_fit::library::list()`; not shared with the NLFit window's code, which also carries the linear, polynomial and user-defined pages) and the formula under them.
 - A parameter grid with one field per parameter, prefilled with `initial_params` of the function (the starting values of the tool, see above); choosing another function resets the values; "Initial values" puts them back. Typed values are used as typed, bounds are not applied.
 - X range (From, To, Points, "Logarithmic spacing") or "X of a column" (the numeric columns of the active sheet of the workbook that was active when the window opened; greyed when there are none). Points are not clamped in the field: a count below 2 or above `MAX_POINTS` is refused with the tool's message.
 - Output list (default "New workbook", as Origin's `(<new>,<new>)`) and "Plot the curve" (on by default, as Origin draws the curve; the tool's own default stays off, so the command line and MCP draw only when asked).
 - A live preview of the curve under the controls: the tool's own simulation on at most 400 points (at most 2000 rows of a chosen column), drawn with the fit window's small plot, redrawn when a setting or the project changes. An error that the run would give (equal bounds, log with a non-positive bound, a function with no value anywhere) is shown in red in place of the curve.
 - OK runs `Tool::SimulateCurve` through `Document::edit` as one undo step ("Undo Simulate curve"), focuses the new workbook (its new sheet active) and the graph if one was made, and puts the report message on the status line. A refused run changes nothing and keeps the window open with the message under the preview. Cancel, Escape and the close button change nothing. The window does not offer a Recalculate mode yet; the core tool is linkable (`LinkTool::SimulateCurve`).
-- `sheaf-app --show simulate[:FUNCTION]` opens the window on the first workbook (for screenshots).
+- `argos-app --show simulate[:FUNCTION]` opens the window on the first workbook (for screenshots).
 
 ### API
 
-`sheaf_fit::simulate`: `Spacing { Linear, Log }`, `MAX_POINTS`, `x_values`, `initial_params`, `resolve_params(function, &[(name, value)])` (names match exactly, else ignoring case when unambiguous; unknown or repeated names are errors), `simulate`, `describe_params`; `FitError::BadSimulation(String)`. `sheaf_core::analysis`: `SimulateCurveSpec { function, params, x, plot }`, `SimulateX { Range { from, to, points, spacing }, OfColumn(ColumnId) }`, `SimulateSpacing`, `Tool::SimulateCurve`.
+`argos_fit::simulate`: `Spacing { Linear, Log }`, `MAX_POINTS`, `x_values`, `initial_params`, `resolve_params(function, &[(name, value)])` (names match exactly, else ignoring case when unambiguous; unknown or repeated names are errors), `simulate`, `describe_params`; `FitError::BadSimulation(String)`. `argos_core::analysis`: `SimulateCurveSpec { function, params, x, plot }`, `SimulateX { Range { from, to, points, spacing }, OfColumn(ColumnId) }`, `SimulateSpacing`, `Tool::SimulateCurve`.
 
 ### Command line and MCP (`crates/ops/src/simulate.rs`)
 
-`sheaf simulate [INPUT] [--function NAME] [--param NAME=VALUE]... [--from A --to B --points N [--log] | --x-of COLUMN] [--book B --sheet S] [--plot FIGURE [--dpi D]] [--graph] [-o FILE] [--save PROJECT]` and `sheaf simulate --list`. `sheaf-ops` has one `SimulateSpec` and one `run(project, spec)` that call `Tool::SimulateCurve` on the project, so the numbers of the command line, the MCP server and the app are the same function of the same code; there is no second evaluator. All of it is **Sheaf's choice** (nothing is measured in Origin):
+`argos simulate [INPUT] [--function NAME] [--param NAME=VALUE]... [--from A --to B --points N [--log] | --x-of COLUMN] [--book B --sheet S] [--plot FIGURE [--dpi D]] [--graph] [-o FILE] [--save PROJECT]` and `argos simulate --list`. `argos-ops` has one `SimulateSpec` and one `run(project, spec)` that call `Tool::SimulateCurve` on the project, so the numbers of the command line, the MCP server and the app are the same function of the same code; there is no second evaluator. All of it is **Argos's choice** (nothing is measured in Origin):
 
 - The defaults are those of Origin's window: Gauss, X from -1 to 5, 200 points, linear; another function takes its own range (`default_range`). `--param` repeats and takes commas (`-p xc=5,w=2`); a parameter not given keeps the starting value that `--list` prints; names match as in `resolve_params`. A bound is not applied to a typed value.
-- `INPUT` (a data file, a `.sheaf`, `.opj` or `.opju` project) is the workbook that gets the new sheet `Simulate<n>`; the first column of the sheet only anchors the request. `--x-of COLUMN` takes the X values of that column (in `--sheet`, default the active sheet) and cannot be combined with `--from`, `--to`, `--points` or `--log`; it needs an input. Without `INPUT` the run makes a project of its own that holds only the new sheet.
+- `INPUT` (a data file, a `.argos`, `.opj` or `.opju` project) is the workbook that gets the new sheet `Simulate<n>`; the first column of the sheet only anchors the request. `--x-of COLUMN` takes the X values of that column (in `--sheet`, default the active sheet) and cannot be combined with `--from`, `--to`, `--points` or `--log`; it needs an input. Without `INPUT` the run makes a project of its own that holds only the new sheet.
 - `-o FILE` writes the X and Y columns (with the long names and comments as the sheet has them) as delimited text (tabs for `.tsv` and `.txt`, commas otherwise) or, for `.xlsx`, as an Excel workbook; `--save PROJECT` saves the project with the new sheet (and the graph); `--plot FIGURE` draws the curve (log spacing gives a log X axis) and writes the figure, and `--graph` only adds the graph to the saved project. With neither `-o` nor `--save` the curve is printed as CSV on standard output and the notes (equation, parameters, one-line summary) go to standard error, so a pipe gets only data.
 - `--list` prints each function with its parameters and their starting values.
 - A bad request (unknown function or parameter, fewer than 2 points, equal ends, a log range with a non-positive end, a function with no value on the range) is an error with a message and writes nothing.
@@ -307,21 +307,21 @@ Type" and a `noise` (%) variable, but the window does not show those defaults.
   window list as it opened) with one sheet of two columns: A (X), long name `Simulated X1`, comment
   `Gauss`; B (Y), long name `Simulated Y1`, comment `Gauss`; no units; 200 rows, X = -1 + 6 i / 199.
   A graph (`Graph1`, long name `Gauss`) is made too, its axis titles the column labels, X axis -2 to 6.
-- **Numbers**: the 200 values agree with Sheaf's evaluation of the library Gauss to 1e-12 (X to 1e-14);
+- **Numbers**: the 200 values agree with Argos's evaluation of the library Gauss to 1e-12 (X to 1e-14);
   `crates/fit/tests/origin_simulate.rs` with the sheet as `tests/data/origin_simulate_gauss.tsv`.
 
-What Sheaf copies: the values and X range of the 20 functions above that are in its library (not
-dHyperbl) as starting values (`sheaf_fit::simulate::initial_params`, `default_range`), 200 points,
+What Argos copies: the values and X range of the 20 functions above that are in its library (not
+dHyperbl) as starting values (`argos_fit::simulate::initial_params`, `default_range`), 200 points,
 Gauss -1 to 5 as the default, the long names `Simulated X1` / `Simulated Y1` with the function's name
-as the comment, and in the window a new workbook with a graph. Not copied: Noise Level (Sheaf has no
-noise), Recalculate None/Manual (Sheaf links Auto or Manual), the numbering of a second run's columns
-(unmeasured; Sheaf's run always writes a sheet of its own, so its columns are X1 and Y1).
+as the comment, and in the window a new workbook with a graph. Not copied: Noise Level (Argos has no
+noise), Recalculate None/Manual (Argos links Auto or Manual), the numbering of a second run's columns
+(unmeasured; Argos's run always writes a sheet of its own, so its columns are X1 and Y1).
 
 ### Still to measure on Windows
 
 1. Simulated values of ExpDec1, Boltzmann, Voigt and a branch function against Origin's sheet (only
    Gauss was compared), and logarithmic spacing (Origin's Log scale type).
-2. A second run into the same workbook (column numbering), the Noise Level (random noise, Sheaf has
+2. A second run into the same workbook (column numbering), the Noise Level (random noise, Argos has
    none), Apply, Recalculate Manual, user-defined functions, and the X range of the functions of the
    other 24 categories.
 
@@ -403,7 +403,7 @@ Plane function, `nlbeginz iz:=(1,2,3)`, `nlfit`, `nlend output:=1`):
   designations X, Y, Z (`wks.col.type` 4, 1 and 6). They are the fitted surface on a regular 50 x 50 grid over the data
   range of x and y (for x from 0 to 5: 0, 5/49, 2 x 5/49, ...), x changing fastest and y once per 50 rows; `FitZ` is the
   function at those points. Columns 4 to 8 start with the data x and y, the function at the data points (twice) and a
-  column of zeros in the first rows; what the last five columns are exactly was not worked out, and Sheaf does not
+  column of zeros in the first rows; what the last five columns are exactly was not worked out, and Argos does not
   write them.
 * The report sheet of a surface fit has the title "Nonlinear Surface Fit", the three input ranges (`[Book1]Sheet1!A`, `B`,
   `C`, as the cell range text `[1*:121*]`), the equation as `z=z0+a*x+b*y;` and otherwise the layout of the curve report
@@ -425,7 +425,7 @@ Plane function, `nlbeginz iz:=(1,2,3)`, `nlfit`, `nlend output:=1`):
   "Input Data" node whose range text is `[Book1]Sheet1!(A,B,C)`: one X, Y, Z triple. Find Z holds one node "Find Z from XY"
   with a check box. The Fitted Curves, Advanced and Output pages were not read (the clicks did not change the page).
 
-### What Sheaf does
+### What Argos does
 
 * Request: `FitRequest.surface = Some(SurfaceColumns { x, y })` and `FitRequest.y` is then the Z column. `x` and `y` left
   `None` are the sheet's own: the X column to the left of the Z column (as for curve fits) and the nearest column to its left
@@ -441,25 +441,25 @@ Plane function, `nlbeginz iz:=(1,2,3)`, `nlfit`, `nlend output:=1`):
   `FitSurface1` and `FitSurface1Stats`) with the parameter table and `FitSurface1Stats` with model, equation, data, rows,
   statistics, ANOVA and derived quantities (FWHM and volume of the peak surfaces), laid out as `FitNL1`; two columns after the Z column
   (fitted Z and residual, marked as fit results, so they are not offered as Y columns); and `FitSurfaceCurve1`, the 50 x 50
-  grid above with the columns `FitX`, `FitY`, `FitZ` (X, Y, Z designations). Sheaf adds the fitted and residual columns,
+  grid above with the columns `FitX`, `FitY`, `FitZ` (X, Y, Z designations). Argos adds the fitted and residual columns,
   which Origin's `nlend output:=1` run did not. There is no graph and `FitOutcome::curve_x` and `curve_y` are the grid's X and
   Z columns.
-* Saving: the results are ordinary sheets and columns, so the `.sheaf` file holds them (test
+* Saving: the results are ordinary sheets and columns, so the `.argos` file holds them (test
   `a_plane_is_fitted_and_the_results_are_placed`). `FitRequest` itself is not stored in a project, and there is no
-  recalculation link for any fit result in Sheaf (feature-parity: "analysis and fit results are not linked"), so
+  recalculation link for any fit result in Argos (feature-parity: "analysis and fit results are not linked"), so
   the surface results are static as the curve results are. The `.opj` writer does not write fit result sheets of either
-  kind (feature-parity), so the `.opj.sheaf` companion has nothing of its own for them.
+  kind (feature-parity), so the `.opj.argos` companion has nothing of its own for them.
 * Window: Analysis > Fitting > Nonlinear Surface Fit... (an item of Origin's own menu, measured earlier in
   `gui-look.md`, grey until now) opens the NLFit window with the category "Surface Fitting" (grey, as in Origin) and the function Gauss2D (Origin
-  starts with an empty function; Sheaf starts on Gauss2D so that the window can fit at once). With a surface function chosen, Data Selection shows three boxes X, Y and Z
+  starts with an empty function; Argos starts on Gauss2D so that the window can fit at once). With a surface function chosen, Data Selection shows three boxes X, Y and Z
   (the Z box is the column that is fitted; choosing it takes X and Y from the sheet's designations again), the Fitted
   Curves page says where the surface goes instead of the curve options, there are no bands and no other-dataset check
   boxes, and the lower panel's preview says there is nothing to preview. 1 Iteration, Fit until converged, Revert, Fit,
   Done and Cancel work as for curves (section 9) and Fit writes everything above in one undo step ("Fit"). The category and
-  function boxes list the 22 functions with their formulas written `z = ...`. The Settings list calls the fourth page "Find Z" as Origin does. Sheaf's single Input Data node is three boxes X, Y and Z;
-  the rest is the NLFit layout of section 9 with these differences. Sheaf's function names follow section 14 (`Cosine2D`,
+  function boxes list the 22 functions with their formulas written `z = ...`. The Settings list calls the fourth page "Find Z" as Origin does. Argos's single Input Data node is three boxes X, Y and Z;
+  the rest is the NLFit layout of section 9 with these differences. Argos's function names follow section 14 (`Cosine2D`,
   `GaussCum2D`, `LogisticCum2D`, `ExtremeCum2D`), not Origin's list order or names.
-* Command line: `sheaf fit FILE --z COLUMN [--x COLUMN] [--y COLUMN] --model Gauss2D` (also `--formula` in x and y with
+* Command line: `argos fit FILE --z COLUMN [--x COLUMN] [--y COLUMN] --model Gauss2D` (also `--formula` in x and y with
   `--params`, `--fdf`, `--init`, `--fix`, `--bounds`, `--weight`, `--rows`, `--x-range`, `--confidence`, `--max-iterations`,
   `--tolerance`, `--save`, `--export`); `--y` is then the Y column, not the fitted one. `--global`, `--regress`, `--compare`,
   `--rank`, `--xerr`, `--bands` and `--plot` are refused with a surface fit; `--list` shows the category "Surface Fitting".
@@ -472,7 +472,7 @@ The Fitted Curves, Advanced and Output pages of Origin's window with a surface f
 what a chosen function changes in the Data Selection page (the function was empty in the run); the "Find Z from XY" tool; what columns 4 to 8 of `FitSurfaceCurve1` hold; whether the grid
 size of 50 is a default that the window changes; weighted surface fits and surface fits with fixed or bounded
 parameters in Origin; Origin's response to a Z column that is not designated Z; the report sheet's layout in the
-application (Sheaf writes its own parameter and statistics sheets, as for curves); the three-variable functions,
+application (Argos writes its own parameter and statistics sheets, as for curves); the three-variable functions,
 Simulate Surface, and matrices.
 
 ## 16. Simulate Surface (`simsurface`; T91)
@@ -482,7 +482,7 @@ Analysis > Fitting > Simulate Surface... makes the XYZ data of a surface fit fun
 ### 16.1 The window "Simulate Surface: simsurface"
 
 - Controls in order: Recalculate (list None, Manual; default None), Category (an edit box, text `Surface Fitting`, not a list: only that category), Function (list of 22), Parameters (one field per parameter), X Minimum, X Maximum, X Points, Y Minimum, Y Maximum, Y Points, Noise Level (%), Result Data (edit box with two small buttons; default `(<new>,<new>,<new>)`), Auto Preview, Preview, Save, OK, Cancel, Apply and a preview pane on the right. A line of text under the title: "Generate surface data with specified surface function".
-- The Function list holds, in this order: Chebyshev2D, Cosine, DoseResp2D, Exponential2D, Extreme2D, ExtremeCum, Fourier2D, Gauss2D, Gaussian2D, GaussCum, LogisticCum, LogNormal2D, Lorentz2D, Parabola2D, Plane, Poly2D, Polynomial2D, Power2D, Rational2D, RationalTaylor, Voigt2D, Voigt2DMod. These are Origin's names (Sheaf's library names five of them with a `2D` suffix, fit-function-catalog "Surface Fitting"). **Default function Gauss2D.**
+- The Function list holds, in this order: Chebyshev2D, Cosine, DoseResp2D, Exponential2D, Extreme2D, ExtremeCum, Fourier2D, Gauss2D, Gaussian2D, GaussCum, LogisticCum, LogNormal2D, Lorentz2D, Parabola2D, Plane, Poly2D, Polynomial2D, Power2D, Rational2D, RationalTaylor, Voigt2D, Voigt2DMod. These are Origin's names (Argos's library names five of them with a `2D` suffix, fit-function-catalog "Surface Fitting"). **Default function Gauss2D.**
 - Each function comes with its own parameter values and ranges, always 20 points in X and in Y:
 
   | Function | Parameters | X and Y range | Noise |
@@ -521,11 +521,11 @@ Analysis > Fitting > Simulate Surface... makes the XYZ data of a surface fit fun
 - **Noise Level (%)**: noise is added to Z only (X and Y stay exact). The added value is `noise/100 * mean(z) * g_k` where `g_k` is a standard-normal-like sequence, the same sequence in every run of a fresh Origin (the first values are -0.80, -0.88, -0.89, 0.12, ...), so the residual at 100 % is exactly 10 times that at 10 %, row by row. On the default Gauss2D grid (20 by 20, mean z 0.1275) the residual of 100 % has standard deviation 0.1243 (0.975 of the mean z), of 10 % 0.01243, of 0 % zero. The scale `mean(z)` is what fits the two grids measured (3 by 2 and 20 by 20 give the same first value of `g`, -0.795 and -0.80); it is not tested on a surface whose mean is near 0 or negative, and Origin's random generator is not reproduced.
 - Origin's Result Data box takes three ranges: `(<new>,<new>,<new>)` makes the book above. A run with the third range mistyped as `0` wrote X and Y into a new book and the Z column into the active book (a fourth column `D(Z)` with the long name `0`): the three ranges are independent. Matrix output (a matrix as Result Data) was not tried.
 
-### 16.3 What Sheaf copies and what it decides
+### 16.3 What Argos copies and what it decides
 
-**Built (T91).** `sheaf_fit::simsurface` (the 22-function table `SAMPLES`, grid, seeded noise), `Tool::SimulateSurface` (sheet `SimulateSurface1`, long names and comments as 16.2), the window (Analysis > Fitting > Simulate Surface...), `sheaf simulate-surface` (with `--list`) and MCP `simulate_surface`. Checked against Origin: the Gauss2D values at noise 0 (1.4945338524781e-05 and 0.0038659201394728), the grid, the names, the 22 per-function parameter tables; not Origin: the noise sequence. At the window values Chebyshev2D (acos, defined on -1 to 1) has numbers at 4 of the 400 grid points and LogNormal2D (log, x and y above 0) at 100; the others at all but possibly a pole; the tool refuses a run with no number at all. Command line: `sheaf simulate-surface [INPUT] [--function F] [--param N=V,...] [--x-min A --x-max B --x-points N] [--y-min ...] [--noise PCT] [--seed N] [-o FILE] [--save PROJECT]` and `--list` (the brief named `sheaf simulate --surface`; a separate command keeps the curve options apart). MCP `simulate_surface {function?, params?, x_min?, x_max?, x_points?, y_min?, y_max?, y_points?, noise?, seed?, book?, values?}`, one undo step. All of it Sheaf's choice except the numbers listed as checked.
+**Built (T91).** `argos_fit::simsurface` (the 22-function table `SAMPLES`, grid, seeded noise), `Tool::SimulateSurface` (sheet `SimulateSurface1`, long names and comments as 16.2), the window (Analysis > Fitting > Simulate Surface...), `argos simulate-surface` (with `--list`) and MCP `simulate_surface`. Checked against Origin: the Gauss2D values at noise 0 (1.4945338524781e-05 and 0.0038659201394728), the grid, the names, the 22 per-function parameter tables; not Origin: the noise sequence. At the window values Chebyshev2D (acos, defined on -1 to 1) has numbers at 4 of the 400 grid points and LogNormal2D (log, x and y above 0) at 100; the others at all but possibly a pole; the tool refuses a run with no number at all. Command line: `argos simulate-surface [INPUT] [--function F] [--param N=V,...] [--x-min A --x-max B --x-points N] [--y-min ...] [--noise PCT] [--seed N] [-o FILE] [--save PROJECT]` and `--list` (the brief named `argos simulate --surface`; a separate command keeps the curve options apart). MCP `simulate_surface {function?, params?, x_min?, x_max?, x_points?, y_min?, y_max?, y_points?, noise?, seed?, book?, values?}`, one undo step. All of it Argos's choice except the numbers listed as checked.
 
-Copies: the 22 functions with Origin's names as the labels (a library name differs for five), the per-function parameter values and X/Y ranges above, 20 by 20 points, the grid formula, one new workbook with an XYZ sheet, the three long names with the function's name as comment, noise as a percentage of the mean of Z. **Sheaf's choice**: the random sequence (Sheaf's seeded generator, repeatable but not Origin's), Recalculate, the sheet name, matrix output, the column names of a second run in the same book (not measured). Compare Simulate Curve (section 13).
+Copies: the 22 functions with Origin's names as the labels (a library name differs for five), the per-function parameter values and X/Y ranges above, 20 by 20 points, the grid formula, one new workbook with an XYZ sheet, the three long names with the function's name as comment, noise as a percentage of the mean of Z. **Argos's choice**: the random sequence (Argos's seeded generator, repeatable but not Origin's), Recalculate, the sheet name, matrix output, the column names of a second run in the same book (not measured). Compare Simulate Curve (section 13).
 
 ## 17. Compare Datasets (`fitcmpdata`; T91)
 
@@ -535,9 +535,9 @@ Analysis > Fitting > Compare Datasets... compares two fit results of the same mo
 - The "..." buttons open a "Report Tree Browser" for report sheets of fit tools. **It says "No report sheet, Fit tools must be run first." after two fits made by script** (`nlbegin ... nlfit; nlend output:=1`, which `fitcmpmodel` accepts, section 11), also with the report sheet active. Typing `[Book1]FitNL1` and `[Book1]FitNL2` into the boxes and pressing OK made no output (the Messages Log got three entries). Called as a script, `fitcmpdata` returns false for every spelling tried (`[Book1]FitNL1`, with `!`, `!1`, `!(1,1)`, `!A1:B2`, quoted, with and without `rt`, `param`, `statics`); `fitcmpdata -h` returns true and prints to the log only. The reports the browser lists must come from fits run in the NLFit window (not tried here).
 - Not measured: the tests reported (F-test or other), the report layout, the sheet and column names, what "same model" requires, the behaviour for different functions.
 
-**Built (T91).** `sheaf_fit::compare_data` (the F-test on three fit reports), `Project::compare_datasets` (new sheet `FitCompareData<n>` with columns Quantity, the two dataset names, Text; Fit Parameters and Fit Statistics boxes and the names as in Origin's window), the window (Analysis > Fitting > Compare Datasets...: first and second Y column with their own X, one function of the library or a polynomial, names, the two boxes), `sheaf compare-datasets`. **Measured vs not**: only the window's controls and defaults are Origin's; the F-test, the per-parameter t-tests and the report layout are Sheaf's own (the window reads columns of a sheet, not Origin's report sheets, because Origin's report picker lists only fits made in the NLFit window). Tests `crates/fit/src/compare_data.rs`, `crates/core/tests/implicit_compare.rs`, `crates/cli/tests/fit_datasets.rs`.
+**Built (T91).** `argos_fit::compare_data` (the F-test on three fit reports), `Project::compare_datasets` (new sheet `FitCompareData<n>` with columns Quantity, the two dataset names, Text; Fit Parameters and Fit Statistics boxes and the names as in Origin's window), the window (Analysis > Fitting > Compare Datasets...: first and second Y column with their own X, one function of the library or a polynomial, names, the two boxes), `argos compare-datasets`. **Measured vs not**: only the window's controls and defaults are Origin's; the F-test, the per-parameter t-tests and the report layout are Argos's own (the window reads columns of a sheet, not Origin's report sheets, because Origin's report picker lists only fits made in the NLFit window). Tests `crates/fit/src/compare_data.rs`, `crates/core/tests/implicit_compare.rs`, `crates/cli/tests/fit_datasets.rs`.
 
-**Sheaf's choice until measured.** Two fits of one model (one function of the library) to two Y columns: both fitted independently, then one fit of the pooled data with all parameters shared; the report gives per parameter both values and errors, and an F-test of "one parameter set fits both datasets", `F = ((RSS_shared - RSS_1 - RSS_2)/p) / ((RSS_1 + RSS_2)/(n_1 + n_2 - 2p))` with `p` parameters and `Prob>F` from the upper tail of F(p, n_1 + n_2 - 2p); the names Data1 and Data2 are the defaults. The sheet is Sheaf's own layout and is marked so in the section of the brief; when Origin's report is measured (needs fits made in the NLFit window) its layout and test replace this.
+**Argos's choice until measured.** Two fits of one model (one function of the library) to two Y columns: both fitted independently, then one fit of the pooled data with all parameters shared; the report gives per parameter both values and errors, and an F-test of "one parameter set fits both datasets", `F = ((RSS_shared - RSS_1 - RSS_2)/p) / ((RSS_1 + RSS_2)/(n_1 + n_2 - 2p))` with `p` parameters and `Prob>F` from the upper tail of F(p, n_1 + n_2 - 2p); the names Data1 and Data2 are the defaults. The sheet is Argos's own layout and is marked so in the section of the brief; when Origin's report is measured (needs fits made in the NLFit window) its layout and test replace this.
 
 ## 18. Nonlinear Implicit Curve Fit (T91)
 
@@ -546,8 +546,8 @@ Analysis > Fitting > Nonlinear Implicit Curve Fit... fits `f(x, y, params) = 0` 
 - The implicit functions (fdf-format.md, fit-function-catalog.md): Circle `(x-xc)^2 + (y-yc)^2 - r^2`, Ellipse `((x-xc)/a)^2 + ((y-yc)/b)^2 - 1`, PlaneMod (three variables). The menu item opens the NLFit window (title "NLFit ()") with the Category box showing `Implicit` and the Function list `Circle | Ellipse | PlaneMod | <New...> | <Add...>`; the Iteration Algorithm box shows **Orthogonal Distance Regression (Pro)** (the other entry is Levenberg Marquardt). Tabs as in section 9.
 - It can be scripted with the ordinary fit commands: `nlbegin iy:=(1,2) func:=Circle nltree:=tt; nlfit; nlend output:=1;` gives a normal fit report sheet `FitNL1` (title "Nonlinear Curve Fit"; both input columns listed as `Indep`, ranges `[Book1]Sheet1!A` and `!B`; the equation line `f = (x-xc)^2 + (y-yc)^2 - r^2`; status "Succeeded(100)") and a sheet `FitNLCurve1` of 3859 rows by 6 columns (a dense curve, then the data and per-point values); the report's graph column names read "B vs. A". The report's function-name cell shows another function's name (`Gauss`) when run from script: not copied. `nlbegino` with the same arguments gave no report.
 - **The numbers**: xc 2.0013316329019277 (error 0.021154562615), yc 2.9711534273535309 (0.02123133529951), r 5.0035928649486374 (0.014985779192603); t values 94.6, 139.9, 333.9; Prob>|t| 0; points 24, degrees of freedom 21, Reduced Chi-Sqr 0.0053861099224216807 (residual sum of squares 0.1131083083708553 = 21 times that), R-Square(COD) 0.99981540526164769, Adj. R-Square 0.999797824810376. The ANOVA rows hold 0. The residual plots are not made ("Attention: No plot due to compution error").
-- **What it computes** (checked against numpy and scipy, not Origin's code): the parameters are those of the **geometric** circle fit (minimising the sum of squared orthogonal distances `(sqrt((x-xc)^2+(y-yc)^2) - r)^2`): `scipy.optimize.least_squares` on the distances gives xc 2.00133163, yc 2.97115343, r 5.00359228, within 6e-8 of Origin; the algebraic fit of `f` itself (a plain least-squares fit of `f = 0`) gives 2.00176, 2.97179, 5.00406 and is not what Origin reports. `scipy.odr` (ODRPACK, implicit model) gives 2.00133163, 2.97115345, 5.00359134, sum of squared deltas 0.1130241 and errors 0.021140, 0.021217, 0.014976; Origin 0.1131083 and 0.021155, 0.021231, 0.014986; the exact distance sum is 0.1132499. So Origin's solver is an ODRPACK-type orthogonal distance fit; its residual sum of squares and errors differ from scipy's by about 0.1 %. **Sheaf's choice**: the exact geometric sum of squares and errors `sqrt(s^2 diag((J^T J)^-1))` with the Jacobian of the distances and `s^2 = RSS/(n - p)` (0.021161, 0.021238, 0.014990, 0.03 % above Origin's); test tolerances 1e-6 on parameters and 2e-3 relative on statistics, labelled "scipy-checked, Origin within 0.2 %".
-**Built (T91).** `sheaf_fit::implicit` (Circle and Ellipse by Levenberg-Marquardt on the signed orthogonal distances; the ellipse's nearest point by a bracketed angle search), `Project::fit_implicit` (sheets `FitImplicit<n>` with Parameter, Value, Standard Error, t-Value, Prob>|t|, LCL, UCL, Dependency; `FitImplicit<n>Stats`; `FitImplicitCurve<n>` with 360 segments of the closed fitted curve; a `Distance of Y` column next to the Y column), the window (a mode of the fit-more window: X and Y column, Circle or Ellipse, confidence level; starting values estimated by the Kasa circle or the half ranges), `sheaf fit-implicit` (with `--init`, `--rows`, `--x-range`). **Measured vs not**: the circle is checked against Origin's report (`crates/fit/tests/origin_implicit.rs`: parameters 1e-6, errors, reduced chi-square and RSS 2e-3, R-square and adjusted R-square 2e-6); **R-square uses the total sum of squares of the X and Y values stacked about their common mean** (612.7385286 for the measured data, to 1e-9; found by comparing Origin's R-square with the data) and the adjusted value `1 - (n-1)/dof (1 - R2)`; the ANOVA table is not written (Origin's rows hold 0). The ellipse is **scipy-checked, not Origin** (parameters 1e-6, errors 1e-4). Not built: PlaneMod, the Levenberg Marquardt algorithm choice, weights, fixed parameters, the residual plots, Origin's 3859-row `FitNLCurve1` (Sheaf writes the 360-segment curve instead).
+- **What it computes** (checked against numpy and scipy, not Origin's code): the parameters are those of the **geometric** circle fit (minimising the sum of squared orthogonal distances `(sqrt((x-xc)^2+(y-yc)^2) - r)^2`): `scipy.optimize.least_squares` on the distances gives xc 2.00133163, yc 2.97115343, r 5.00359228, within 6e-8 of Origin; the algebraic fit of `f` itself (a plain least-squares fit of `f = 0`) gives 2.00176, 2.97179, 5.00406 and is not what Origin reports. `scipy.odr` (ODRPACK, implicit model) gives 2.00133163, 2.97115345, 5.00359134, sum of squared deltas 0.1130241 and errors 0.021140, 0.021217, 0.014976; Origin 0.1131083 and 0.021155, 0.021231, 0.014986; the exact distance sum is 0.1132499. So Origin's solver is an ODRPACK-type orthogonal distance fit; its residual sum of squares and errors differ from scipy's by about 0.1 %. **Argos's choice**: the exact geometric sum of squares and errors `sqrt(s^2 diag((J^T J)^-1))` with the Jacobian of the distances and `s^2 = RSS/(n - p)` (0.021161, 0.021238, 0.014990, 0.03 % above Origin's); test tolerances 1e-6 on parameters and 2e-3 relative on statistics, labelled "scipy-checked, Origin within 0.2 %".
+**Built (T91).** `argos_fit::implicit` (Circle and Ellipse by Levenberg-Marquardt on the signed orthogonal distances; the ellipse's nearest point by a bracketed angle search), `Project::fit_implicit` (sheets `FitImplicit<n>` with Parameter, Value, Standard Error, t-Value, Prob>|t|, LCL, UCL, Dependency; `FitImplicit<n>Stats`; `FitImplicitCurve<n>` with 360 segments of the closed fitted curve; a `Distance of Y` column next to the Y column), the window (a mode of the fit-more window: X and Y column, Circle or Ellipse, confidence level; starting values estimated by the Kasa circle or the half ranges), `argos fit-implicit` (with `--init`, `--rows`, `--x-range`). **Measured vs not**: the circle is checked against Origin's report (`crates/fit/tests/origin_implicit.rs`: parameters 1e-6, errors, reduced chi-square and RSS 2e-3, R-square and adjusted R-square 2e-6); **R-square uses the total sum of squares of the X and Y values stacked about their common mean** (612.7385286 for the measured data, to 1e-9; found by comparing Origin's R-square with the data) and the adjusted value `1 - (n-1)/dof (1 - R2)`; the ANOVA table is not written (Origin's rows hold 0). The ellipse is **scipy-checked, not Origin** (parameters 1e-6, errors 1e-4). Not built: PlaneMod, the Levenberg Marquardt algorithm choice, weights, fixed parameters, the residual plots, Origin's 3859-row `FitNLCurve1` (Argos writes the 360-segment curve instead).
 - Not measured: Ellipse and PlaneMod runs, weights, the Levenberg Marquardt choice, iteration counts, fixed parameters, what the 3859 rows of `FitNLCurve1` are (the implicit curve f = 0 on a grid of the range is the natural reading) and the window's other pages.
 
 ## Fitting Function Organizer (T105, measured 2026-11-16, Origin 2016)
@@ -563,13 +563,13 @@ References, Function Type Built-in, Function Model Explicit, Independent Variabl
 y, Parameter Names y0,xc,w,A, Function Form Expression, Function `y=y0 + (A/(w*sqrt(PI/2)))*exp(-2*((x-xc)/w)^2)`,
 Peak Function ticked, Parameter Settings; below, Equation (the typeset formula), Sample Curve and Hints tabs.
 
-Sheaf's organizer (`dialogs/fit_organizer.rs`) shows the built-in library
-(`sheaf_core::fitting::builtin_functions`) in a category tree. The definition panel shows
+Argos's organizer (`dialogs/fit_organizer.rs`) shows the built-in library
+(`argos_core::fitting::builtin_functions`) in a category tree. The definition panel shows
 Function Name, Category, Function Type Built-in, Function Model Explicit, Independent and Dependent
-Variables, Parameter Names, Function Form Expression, Function (the formula, or "computed by Sheaf" for the
+Variables, Parameter Names, Function Form Expression, Function (the formula, or "computed by Argos" for the
 two the library computes in code), Peak Function (its category is Peak Functions) and Derived Parameters.
 
-**Sample Curve** opens a preview below the selected function's definition. Sheaf evaluates the
+**Sample Curve** opens a preview below the selected function's definition. Argos evaluates the
 built-in model with the same starting parameters and X range as Simulate Curve (13.1). The
 preview updates when another function is selected and leaves the project untouched. Origin
 shows a static illustration of the built-in function's shape in its lower preview panel.
@@ -594,10 +594,10 @@ Close, the window close button and Escape also discard an unsaved draft. Creatin
 leaves the project, worksheet data and undo history unchanged. An existing filename causes
 an error asking for another name; new-file creation cannot overwrite it, including when
 another writer creates that filename first. The default draft and this collision rule are
-Sheaf policies. A failed write removes only the incomplete file just created by that Save.
+Argos policies. A failed write removes only the incomplete file just created by that Save.
 
 The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/) documents
-New Function and Save. This slice reuses Sheaf's existing simple expression editor; it adds
+New Function and Save. This slice reuses Argos's existing simple expression editor; it adds
 no fresh Native2016 measurement. The follow-up below covers bounded editing of saved
 expressions; the typeset Equation, Hints, References and Parameter Settings remain open.
 
@@ -610,7 +610,7 @@ the reloaded definition stays selected. An unchanged Save performs no write.
 Cancel, Close, the window close button and Escape discard the draft. Editing
 leaves worksheet data, the project and undo history unchanged.
 
-A file whose complete text Sheaf's own writer would reproduce is edited as a whole, parameter names
+A file whose complete text Argos's own writer would reproduce is edited as a whole, parameter names
 included. Any other definition that can be fitted is edited in place (T742, below). Built-ins, read-only
 files, symbolic links and definitions whose code cannot be read stay available for browsing. The editor rechecks that
 the original file exists, is a writable regular file and still has the captured
@@ -622,14 +622,14 @@ The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/
 documents modifying user functions, saving changes and cancelling unsaved edits;
 the [user-defined function tutorial](https://docs.originlab.com/tutorials/userdef-fitfunc/)
 also describes later editing through Organizer or Builder. The explicit Edit
-Function draft, fixed identity, in-place editing and stale-file checks are Sheaf
+Function draft, fixed identity, in-place editing and stale-file checks are Argos
 policies. This adds no fresh Native2016 measurement. The typeset Equation, Hints,
 References and Parameter Settings remain open.
 
-**Editing imported definitions in place (T742, 2026-12-22, Sheaf's own).** A definition from
+**Editing imported definitions in place (T742, 2026-12-22, Argos's own).** A definition from
 elsewhere may hold bounds, fixed parameters, constraints, derived parameters, comments and
 code that sets starting values. Edit Function shows its description, its parameters with their
-initial values (a name alone where the file gives none) and its formula in Sheaf's expression
+initial values (a name alone where the file gives none) and its formula in Argos's expression
 language. Save writes only what changed into the file's own text:
 
 - The description and each initial value replace their own characters. Flags such as `(F)`,
@@ -648,7 +648,7 @@ language. Save writes only what changed into the file's own text:
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 
 Origin 2016's Tools > Fitting Function Builder... (F8) is a wizard that writes a function definition file.
-It could not be probed (Origin's COM class was unregistered), so Sheaf's builder is one window built from
+It could not be probed (Origin's COM class was unregistered), so Argos's builder is one window built from
 Origin's documented behaviour and the `.FDF` format (`docs/spec/fdf-format.md`).
 
 - **The window "Fitting Function Builder":**
@@ -656,25 +656,25 @@ Origin's documented behaviour and the `.FDF` format (`docs/spec/fdf-format.md`).
   - Brief Description.
   - Parameters: `name=initial value` separated by commas. A missing value is 1. A name may not be `x` or
     `y`, or be repeated.
-  - y = the formula in Sheaf's expression language, with the independent variable `x`.
+  - y = the formula in Argos's expression language, with the independent variable `x`.
 - **Save:**
   - The function is first checked by writing the file and reading it back as a fit function; a problem is
     shown in the window and nothing is written.
-  - The file `<name>.FDF` goes to the user's fitting-function folder: `fitfunc` beside Sheaf's settings
+  - The file `<name>.FDF` goes to the user's fitting-function folder: `fitfunc` beside Argos's settings
     file.
   - Analysis > Fitting > Nonlinear Curve Fit loads it through its .FDF category.
-- **The written file** (`sheaf_fit::fdf::write_fdf`) has the sections General Information (Function Type
+- **The written file** (`argos_fit::fdf::write_fdf`) has the sections General Information (Function Type
   User-Defined, Function Form Expression), Fitting Parameters (Names, Meanings `?`, Initial Values
   `value(V)`, bounds `--(I, Off)`), Independent Variables `x`, Dependent Variables `y`, Formula
   `y=...;`, Controls, Constraints, Initializations and After Fitting. Lines end in CRLF.
-  - Function names are translated to Origin C, so the file reads back to the same function: Sheaf's `ln`
-    is written `log` (Origin C's natural log) and Sheaf's `log` (base 10) is written `log10`.
+  - Function names are translated to Origin C, so the file reads back to the same function: Argos's `ln`
+    is written `log` (Origin C's natural log) and Argos's `log` (base 10) is written `log10`.
 
 ## EC50 marks (T398, Origin 2027 Pro; not measured)
 
-Origin 2027 marks IC50/EC50 on dose-response fits; Origin 2016, whose fit graphs Sheaf copies, draws no such marks, so
+Origin 2027 marks IC50/EC50 on dose-response fits; Origin 2016, whose fit graphs Argos copies, draws no such marks, so
 they are opt-in: "Mark EC50 on the Graph (dose-response functions)" on the Fitted Curves page of the Fit window (a
-single fit; the marks go on the graph that shows the fitted curve, new or source), `sheaf fit ... --plot FIGURE
+single fit; the marks go on the graph that shows the fitted curve, new or source), `argos fit ... --plot FIGURE
 --mark-ec50`, or `Project::mark_ec50`. A fit qualifies when its function has an `EC50` derived value and `A1` and `A2`
 parameters (DoseResp, Logistic, Logistic5 and the like); otherwise the request is refused ("has no EC50 to mark") and
 nothing changes. Two dashed straight lines (section "Straight lines" of graphing, T67) in the fitted curve's colour,
@@ -688,9 +688,9 @@ and a text label with the EC50 itself instead of its log are not built.
 
 ## Robust fit and outlier removal (ROUT; T535, Origin 2027 assay tools; not measured)
 
-The gaps doc's "robust-regression outliers" of Origin 2027's assay analysis. Sheaf follows the ROUT method of Motulsky
+The gaps doc's "robust-regression outliers" of Origin 2027's assay analysis. Argos follows the ROUT method of Motulsky
 and Brown (BMC Bioinformatics 7:123, 2006; as in GraphPad Prism); nothing is measured in Origin. The NLFit window's
-"Robust fit, leave out outliers (ROUT)" with its Q (default 1 %), `sheaf fit ... --rout Q` (Q in percent) and the MCP
+"Robust fit, leave out outliers (ROUT)" with its Q (default 1 %), `argos fit ... --rout Q` (Q in percent) and the MCP
 `fit` tool's `rout` turn it on for a nonlinear, unweighted fit (`FitRequest::rout`; a straight-line or polynomial fit
 is refused with a message to use the Line function; weighted fits are refused).
 

@@ -9,7 +9,7 @@
 Before interpolating, Origin's `interp1trace` merges neighbouring points with the same X, then with the same Y, within
 1e-8 of the column's range. Measured: the tolerance compares each point with the previous one (a run chains), and the
 merged point takes the equal coordinate from the run's middle row (`(n - 1) / 2`, rounded down) and the mean of the
-other. Sheaf took the mean of both, which differed when the values were near-equal rather than equal.
+other. Argos took the mean of both, which differed when the values were near-equal rather than equal.
 
 ## Tests
 

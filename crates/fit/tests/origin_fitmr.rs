@@ -4,8 +4,8 @@
 //! t-values and probabilities, the sums of squares, mean squares, RMSE, degrees of freedom, R-square,
 //! R, F and Prob>F. (Adjusted R-square and the confidence limits are not in the tree.)
 
+use argos_fit::multi::{MultiOptions, fit_multiple};
 use serde_json::Value;
-use sheaf_fit::multi::{MultiOptions, fit_multiple};
 
 fn get(o: &Value, k: &str) -> Option<f64> {
     o.get(k).and_then(Value::as_f64)

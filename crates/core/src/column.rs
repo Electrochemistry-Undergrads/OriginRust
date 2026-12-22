@@ -312,7 +312,7 @@ pub struct Column {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_range: Option<crate::data_range::DataRange>,
     /// The values. Not part of the JSON description: the project file stores
-    /// column data separately (see the `sheaf-io` crate).
+    /// column data separately (see the `argos-io` crate).
     #[serde(skip)]
     pub data: ColumnData,
 }

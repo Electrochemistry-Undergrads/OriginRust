@@ -1,11 +1,12 @@
 //! The export window of File > Export > Worksheet as Excel: which sheets of the book go into the
-//! `.xlsx` file and which label rows are written above the data. Sheaf's own choices; Origin's
+//! `.xlsx` file and which label rows are written above the data. Argos's own choices; Origin's
 //! Excel export is not measured (`docs/spec/import-excel.md`).
 
 use super::export::ExportOutcome;
+use crate::buttons::{PushButton as _, push};
+use argos_core::{Document, WindowId, Worksheet};
+use argos_io::excel::{ExcelExportOptions, write_xlsx};
 use eframe::egui;
-use sheaf_core::{Document, WindowId, Worksheet};
-use sheaf_io::excel::{ExcelExportOptions, write_xlsx};
 use std::path::{Path, PathBuf};
 
 pub struct ExcelExportDialog {
@@ -97,13 +98,13 @@ impl ExcelExportDialog {
                 ui.add_space(6.0);
                 let any = self.selected.iter().any(|on| *on);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(any, egui::Button::new("Save as...")).clicked() {
+                    if ui.add_enabled(any, push(egui::Button::new("Save as..."))).clicked() {
                         let stem = if book.long_name.is_empty() { &book.name } else { &book.long_name };
                         if let Some(path) = self.choose(stem) {
                             outcome = self.save(&book.sheets, &path);
                         }
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = ExportOutcome::Closed;
                     }
                 });

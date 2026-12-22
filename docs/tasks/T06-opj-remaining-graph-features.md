@@ -8,7 +8,7 @@
 ## Background
 
 Saving to `.opj` writes what the writer knows; anything else is named in the save warnings, and the
-`<name>.opj.sheaf` companion keeps it. Already written: double-Y, stack Y offsets, bar gaps, axis
+`<name>.opj.argos` companion keeps it. Already written: double-Y, stack Y offsets, bar gaps, axis
 sides, automatic axis colours (13.12); area plots, decimal/scientific tick formats, column plot groups,
 panels as linked layers with scale links (13.13). Round trip checked on the owner's XRD project.
 
@@ -22,7 +22,7 @@ panels as linked layers with scale links (13.13). Round trip checked on the owne
 6. Grouped columns with error bars: done 2026-12-15 (claude:3), opens in Origin as drawn when the columns have an X column
    (opj-format 13.14); against row numbers Origin moves the error bars, and the save says so.
 7. The hidden end tick label of a stack.
-8. Window places (saved in `.sheaf` only).
+8. Window places (saved in `.argos` only).
 
 For 1-3 the way Origin stores them **was not found**.
 
@@ -34,17 +34,17 @@ For 1-3 the way Origin stores them **was not found**.
 3. Write the field in `crates/io/src/opj/write/graph.rs` / `graph_tables.rs` / `glayout.rs`, read it
    in `crates/io/src/opj/graph.rs`, remove the feature from the "not written" warning list in
    `crates/io/src/opj/write/mod.rs`.
-4. Verify: write with `sheaf export ... -o x.opj`, open in Origin
+4. Verify: write with `argos export ... -o x.opj`, open in Origin
    (`opj-verify-graph-features.ps1`), compare the exported picture by eye; add a case to
    `crates/io/src/opj/write/graph_feature_tests.rs`.
 5. Record the layout in opj-format.md as a new 13.14.
 
 ## Done when
 
-Each feature is written and re-read, opens in Origin as drawn by Sheaf, and is gone from the
+Each feature is written and re-read, opens in Origin as drawn by Argos, and is gone from the
 warnings; or the brief says "not found, probe X tried". Checks pass.
 
 ## Don't
 
-Never commit `.opj` files except `crates/io/tests/fixtures/sheaf-written.opj` (gitignore). The owner's
+Never commit `.opj` files except `crates/io/tests/fixtures/argos-written.opj` (gitignore). The owner's
 projects in the repo root are read-only inputs.

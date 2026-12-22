@@ -4,9 +4,9 @@
 use super::*;
 use crate::data::{BOX_WIDTH, Dim, box_stats};
 use crate::tests::{compare_golden, doc, svg_of, texts};
-use sheaf_core::graph::{IndexedError, PlotKind};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::{IndexedError, PlotKind};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 /// Group G (c, a, b ... in sheet order), subgroup S, and the data: a/u {1, 3}, a/v {10}, b/u {2, 4, 6},
 /// c/v {20, 30, 25, 100}; one row without a group, one without a value (both left out). Group c has no u,
@@ -179,7 +179,7 @@ fn the_y_range_covers_whiskers_and_outliers() {
     let l = data_of(&p, g);
     let b = &l.plots[0].gboxes[2];
     assert_eq!(b.whisker_high, 100.0);
-    let (lo, hi) = data::axis_range(l.plots.iter(), Dim::Y, sheaf_core::graph::ScaleKind::Linear).unwrap();
+    let (lo, hi) = data::axis_range(l.plots.iter(), Dim::Y, argos_core::graph::ScaleKind::Linear).unwrap();
     assert!(lo <= 1.0 && hi >= 100.0, "{lo} {hi}");
     // An outlier beyond the whisker is in the range too.
     let mut q = Project::new();
@@ -189,13 +189,13 @@ fn the_y_range_covers_whiskers_and_outliers() {
     let gq = q.plot_indexed(Template::GroupedBox, &[gc], yc).unwrap();
     let lq = data_of(&q, gq);
     assert_eq!(lq.plots[0].gboxes[0].outliers, vec![100.0]);
-    let (_, hi) = data::axis_range(lq.plots.iter(), Dim::Y, sheaf_core::graph::ScaleKind::Linear).unwrap();
+    let (_, hi) = data::axis_range(lq.plots.iter(), Dim::Y, argos_core::graph::ScaleKind::Linear).unwrap();
     assert!(hi >= 100.0, "{hi}");
     // A grouped column's range holds the error bars.
     let (mut p, g, ..) = indexed(Template::GroupedColumns, false);
     set_error(&mut p, g, IndexedError::Sd);
     let l = data_of(&p, g);
-    let (_, hi) = data::axis_range(l.plots.iter(), Dim::Y, sheaf_core::graph::ScaleKind::Linear).unwrap();
+    let (_, hi) = data::axis_range(l.plots.iter(), Dim::Y, argos_core::graph::ScaleKind::Linear).unwrap();
     assert!(hi >= 81.47, "{hi}");
 }
 
@@ -241,7 +241,7 @@ fn stat_project(template: Template) -> (Project, WindowId) {
 
 #[test]
 fn interval_points_are_the_column_means_with_a_t_confidence_interval() {
-    use sheaf_core::graph::{IntervalError, StatPlot};
+    use argos_core::graph::{IntervalError, StatPlot};
     let (mut p, g) = stat_project(Template::IntervalPlot);
     let l = data_of(&p, g);
     assert_eq!(l.plots.len(), 2);
@@ -289,7 +289,7 @@ fn interval_plot_draws_symbols_bars_and_column_names() {
     assert!(t.iter().any(|s| s == "A") && t.iter().any(|s| s == "B" || s == "Y"), "{t:?}");
     // The mean is a solid circle (the documented BoxInterval look).
     let sym = p.graph(g).unwrap().layers[0].plots[0].symbol.clone();
-    assert!(sym.shape == sheaf_core::graph::SymbolShape::Circle && sym.filled);
+    assert!(sym.shape == argos_core::graph::SymbolShape::Circle && sym.filled);
     compare_golden("interval-plot", &svg);
 }
 
@@ -319,7 +319,7 @@ fn histogram_probabilities_steps_through_the_cumulative_percent_of_the_bins() {
     let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 1.2, 2.1, 2.2, 2.8, 3.5])).unwrap();
     let g = p.plot_columns(Template::HistogramProbabilities, &[y]).unwrap();
     let style =
-        sheaf_core::graph::HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0), gap_pct: None };
+        argos_core::graph::HistogramStyle { bin_size: Some(1.0), begin: Some(1.0), end: Some(4.0), gap_pct: None };
     {
         let gr = p.graph_mut(g).unwrap();
         assert_eq!(gr.layers.len(), 2, "the histogram and the linked right-Y layer");
@@ -327,7 +327,7 @@ fn histogram_probabilities_steps_through_the_cumulative_percent_of_the_bins() {
             l.plots[0].hist = style;
         }
         let right = &gr.layers[1];
-        assert_eq!(right.plots[0].stat, Some(sheaf_core::graph::StatPlot::HistogramCumulative));
+        assert_eq!(right.plots[0].stat, Some(argos_core::graph::StatPlot::HistogramCumulative));
         assert_eq!((right.y_axis.min, right.y_axis.max), (Some(0.0), Some(100.0)));
         assert_eq!(right.y_axis.title.as_deref(), Some("Cumulative Percent"));
         assert_eq!(gr.layers[0].y_axis.title.as_deref(), Some("Counts"));

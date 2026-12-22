@@ -1,11 +1,11 @@
 use super::*;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::ffi::OsString;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-io-recovery-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-io-recovery-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -56,14 +56,14 @@ fn the_folders_follow_each_platforms_convention() {
     let win = env(&[("LOCALAPPDATA", "C:/Users/a/AppData/Local"), ("APPDATA", "C:/Users/a/AppData/Roaming")]);
     assert_eq!(
         recovery_dir_for(Platform::Windows, &win),
-        Some(PathBuf::from("C:/Users/a/AppData/Local").join("Sheaf").join("Recovery"))
+        Some(PathBuf::from("C:/Users/a/AppData/Local").join("Argos").join("Recovery"))
     );
     assert_eq!(
         settings_path_for(Platform::Windows, &win),
-        Some(PathBuf::from("C:/Users/a/AppData/Roaming").join("Sheaf").join("autosave.json"))
+        Some(PathBuf::from("C:/Users/a/AppData/Roaming").join("Argos").join("autosave.json"))
     );
     let mac = env(&[("HOME", "/Users/a")]);
-    let support = PathBuf::from("/Users/a/Library/Application Support/Sheaf");
+    let support = PathBuf::from("/Users/a/Library/Application Support/Argos");
     assert_eq!(recovery_dir_for(Platform::Mac, &mac), Some(support.join("Recovery")));
     assert_eq!(settings_path_for(Platform::Mac, &mac), Some(support.join("autosave.json")));
     // XDG paths must pass the host platform's Path::is_absolute, even when simulating Linux.
@@ -76,15 +76,15 @@ fn the_folders_follow_each_platforms_convention() {
         "XDG_CONFIG_HOME" => Some(config.as_os_str().to_os_string()),
         _ => None,
     };
-    assert_eq!(recovery_dir_for(Platform::Other, &xdg), Some(data.join("sheaf").join("recovery")));
-    assert_eq!(settings_path_for(Platform::Other, &xdg), Some(config.join("sheaf").join("autosave.json")));
+    assert_eq!(recovery_dir_for(Platform::Other, &xdg), Some(data.join("argos").join("recovery")));
+    assert_eq!(settings_path_for(Platform::Other, &xdg), Some(config.join("argos").join("autosave.json")));
 }
 
 #[test]
 fn without_xdg_variables_the_home_folder_is_used_and_without_home_there_is_no_folder() {
     let home = env(&[("HOME", "/home/a"), ("XDG_DATA_HOME", "relative/dir"), ("XDG_CONFIG_HOME", "")]);
-    assert_eq!(recovery_dir_for(Platform::Other, &home), Some(PathBuf::from("/home/a/.local/share/sheaf/recovery")));
-    assert_eq!(settings_path_for(Platform::Other, &home), Some(PathBuf::from("/home/a/.config/sheaf/autosave.json")));
+    assert_eq!(recovery_dir_for(Platform::Other, &home), Some(PathBuf::from("/home/a/.local/share/argos/recovery")));
+    assert_eq!(settings_path_for(Platform::Other, &home), Some(PathBuf::from("/home/a/.config/argos/autosave.json")));
     let none = env(&[]);
     assert_eq!(recovery_dir_for(Platform::Other, &none), None);
     assert_eq!(recovery_dir_for(Platform::Mac, &none), None);
@@ -153,11 +153,11 @@ fn a_session_writes_the_project_and_a_sidecar_that_load_reads_back() {
     let found = list_orphans(&dir);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].id, id);
-    assert_eq!(found[0].project, dir.join(format!("{id}.sheaf")));
+    assert_eq!(found[0].project, dir.join(format!("{id}.argos")));
     let sidecar = found[0].sidecar.clone().unwrap();
     assert_eq!(sidecar.original_path(), Some(PathBuf::from("/lab/run 7.opj")));
     assert_eq!(sidecar.pid, std::process::id());
-    assert_eq!(sidecar.sheaf_version, env!("CARGO_PKG_VERSION"));
+    assert_eq!(sidecar.argos_version, env!("CARGO_PKG_VERSION"));
     assert!(sidecar.saved_at > 1_700_000_000);
     assert_eq!(load(&found[0]).unwrap(), p);
 }
@@ -171,11 +171,11 @@ fn a_project_never_saved_has_no_original_in_the_sidecar() {
 }
 
 #[test]
-fn a_recovery_file_is_always_a_sheaf_project_never_an_opj() {
+fn a_recovery_file_is_always_an_argos_project_never_an_opj() {
     let dir = scratch("native");
     let id = crashed(&dir, &project(&[1.0]), Some(Path::new("/lab/x.opj")));
-    assert_eq!(file_names(&dir), vec![format!("{id}.json"), format!("{id}.lock"), format!("{id}.sheaf")]);
-    assert!(project_file::load(&dir.join(format!("{id}.sheaf"))).is_ok());
+    assert_eq!(file_names(&dir), vec![format!("{id}.argos"), format!("{id}.json"), format!("{id}.lock")]);
+    assert!(project_file::load(&dir.join(format!("{id}.argos"))).is_ok());
 }
 
 #[test]
@@ -184,12 +184,12 @@ fn a_later_save_replaces_the_recovery_of_the_same_session() {
     let session = Session::start(&dir).unwrap();
     session.save(&project(&[1.0]), None).unwrap();
     let second = project(&[1.0, 2.0, 3.0, 4.0]);
-    session.save(&second, Some(Path::new("/x.sheaf"))).unwrap();
+    session.save(&second, Some(Path::new("/x.argos"))).unwrap();
     drop(session);
     let found = list_orphans(&dir);
     assert_eq!(found.len(), 1);
     assert_eq!(load(&found[0]).unwrap(), second);
-    assert_eq!(found[0].sidecar.as_ref().unwrap().original.as_deref(), Some("/x.sheaf"));
+    assert_eq!(found[0].sidecar.as_ref().unwrap().original.as_deref(), Some("/x.argos"));
 }
 
 #[test]
@@ -228,7 +228,7 @@ fn dropping_a_session_keeps_its_recovery_files() {
         panic!("simulated crash");
     }));
     assert!(result.is_err());
-    assert!(dir.join(format!("{id}.sheaf")).exists());
+    assert!(dir.join(format!("{id}.argos")).exists());
     assert!(dir.join(format!("{id}.json")).exists());
     assert_eq!(list_orphans(&dir).len(), 1);
 }
@@ -247,7 +247,7 @@ fn a_project_file_without_a_lock_file_is_listed() {
 #[test]
 fn a_corrupt_project_file_is_listed_and_load_fails_cleanly() {
     let dir = scratch("corrupt");
-    std::fs::write(dir.join("1-2-3.sheaf"), b"this is not a zip archive").unwrap();
+    std::fs::write(dir.join("1-2-3.argos"), b"this is not a zip archive").unwrap();
     let found = list_orphans(&dir);
     assert_eq!(found.len(), 1);
     assert!(found[0].sidecar.is_none());
@@ -278,9 +278,9 @@ fn the_newest_recovery_comes_first() {
     let old = crashed(&dir, &project(&[1.0]), None);
     let mid = crashed(&dir, &project(&[2.0]), None);
     let new = crashed(&dir, &project(&[3.0]), None);
-    set_mtime(&dir.join(format!("{old}.sheaf")), now - Duration::from_secs(7200));
-    set_mtime(&dir.join(format!("{mid}.sheaf")), now - Duration::from_secs(3600));
-    set_mtime(&dir.join(format!("{new}.sheaf")), now);
+    set_mtime(&dir.join(format!("{old}.argos")), now - Duration::from_secs(7200));
+    set_mtime(&dir.join(format!("{mid}.argos")), now - Duration::from_secs(3600));
+    set_mtime(&dir.join(format!("{new}.argos")), now);
     let ids: Vec<String> = list_orphans(&dir).into_iter().map(|r| r.id).collect();
     assert_eq!(ids, vec![new, mid, old]);
 }
@@ -288,12 +288,12 @@ fn the_newest_recovery_comes_first() {
 #[test]
 fn temporary_files_and_unrelated_files_are_not_listed() {
     let dir = scratch("ignored");
-    std::fs::write(dir.join(".1-2-3.sheaf.99.tmp"), b"half").unwrap();
-    std::fs::write(dir.join(".hidden.sheaf"), b"x").unwrap();
+    std::fs::write(dir.join(".1-2-3.argos.99.tmp"), b"half").unwrap();
+    std::fs::write(dir.join(".hidden.argos"), b"x").unwrap();
     std::fs::write(dir.join("notes.txt"), b"x").unwrap();
     std::fs::write(dir.join("data.opj"), b"x").unwrap();
-    std::fs::write(dir.join("a b.sheaf"), b"x").unwrap();
-    std::fs::create_dir(dir.join("9-9-9.sheaf")).unwrap();
+    std::fs::write(dir.join("a b.argos"), b"x").unwrap();
+    std::fs::create_dir(dir.join("9-9-9.argos")).unwrap();
     std::fs::write(dir.join("1-2-3.lock"), b"").unwrap();
     assert!(list_orphans(&dir).is_empty());
     assert!(list_orphans(&dir.join("missing")).is_empty());
@@ -304,9 +304,9 @@ fn temporary_files_and_unrelated_files_are_not_listed() {
 fn links_are_neither_listed_nor_followed() {
     let dir = scratch("links");
     let elsewhere = scratch("links-target");
-    let target = elsewhere.join("precious.sheaf");
+    let target = elsewhere.join("precious.argos");
     project_file::save(&project(&[1.0]), &target).unwrap();
-    std::os::unix::fs::symlink(&target, dir.join("4-5-6.sheaf")).unwrap();
+    std::os::unix::fs::symlink(&target, dir.join("4-5-6.argos")).unwrap();
     assert!(list_orphans(&dir).is_empty());
     // A link in the place of a sidecar or lock file is not removed through or followed either.
     let id = crashed(&dir, &project(&[2.0]), None);
@@ -332,7 +332,7 @@ fn discard_removes_the_three_files_and_only_those() {
     discard(&found[0]).unwrap();
     assert!(list_orphans(&dir).is_empty());
     let mut expected =
-        vec![format!("{}.json", keep.id()), format!("{}.lock", keep.id()), format!("{}.sheaf", keep.id())];
+        vec![format!("{}.json", keep.id()), format!("{}.lock", keep.id()), format!("{}.argos", keep.id())];
     expected.sort();
     assert_eq!(file_names(&dir), expected);
     // Discarding what is gone already is not an error.
@@ -404,8 +404,8 @@ fn prune_drops_old_orphans_and_keeps_young_and_live_ones() {
     let young = crashed(&dir, &project(&[2.0]), None);
     let live = Session::start(&dir).unwrap();
     live.save(&project(&[3.0]), None).unwrap();
-    set_mtime(&dir.join(format!("{old}.sheaf")), now - 31 * day);
-    set_mtime(&dir.join(format!("{young}.sheaf")), now - 29 * day);
+    set_mtime(&dir.join(format!("{old}.argos")), now - 31 * day);
+    set_mtime(&dir.join(format!("{young}.argos")), now - 29 * day);
     set_mtime(&live.project_path(), now - 40 * day);
     assert_eq!(prune(&dir, MAX_AGE, now), 1);
     let ids: Vec<String> = list_orphans(&dir).into_iter().map(|r| r.id).collect();
@@ -423,7 +423,7 @@ fn prune_removes_old_leftovers_but_not_young_ones_or_a_live_lock() {
     let live = Session::start(&dir).unwrap();
     let stale_lock = dir.join("7-7-7.lock");
     let stale_json = dir.join("8-8-8.json");
-    let stale_tmp = dir.join(".9-9-9.sheaf.1.tmp");
+    let stale_tmp = dir.join(".9-9-9.argos.1.tmp");
     let young_lock = dir.join("6-6-6.lock");
     let unrelated = dir.join("notes.txt");
     for f in [&stale_lock, &stale_json, &stale_tmp, &young_lock, &unrelated] {
@@ -443,15 +443,15 @@ fn files_that_are_not_ours_are_never_listed_or_pruned() {
     let now = SystemTime::now();
     let day = Duration::from_secs(24 * 3600);
     let names = [
-        "notes.sheaf",
+        "notes.argos",
         "thesis.json",
         "config.json",
         "package.lock",
         ".x.tmp",
-        ".notes.sheaf.1.tmp",
-        "1-2.sheaf",
+        ".notes.argos.1.tmp",
+        "1-2.argos",
         "1-2-3-4.json",
-        "a-b-c.sheaf",
+        "a-b-c.argos",
     ];
     for name in names {
         std::fs::write(dir.join(name), b"x").unwrap();
@@ -486,30 +486,30 @@ fn the_run_folder_candidates_come_in_order_without_duplicates() {
     let forced = root.join("forced");
     let runtime = root.join("runtime");
     let all = |name: &str| match name {
-        "SHEAF_MCP_RUN_DIR" => Some(forced.as_os_str().to_os_string()),
+        "ARGOS_MCP_RUN_DIR" => Some(forced.as_os_str().to_os_string()),
         "XDG_RUNTIME_DIR" => Some(runtime.as_os_str().to_os_string()),
         "HOME" => Some(OsString::from("/home/a")),
         _ => None,
     };
     assert_eq!(
         run_dir_candidates_for(Platform::Other, &all),
-        vec![forced.clone(), runtime.join("sheaf"), PathBuf::from("/home/a/.local/share/sheaf/run")]
+        vec![forced.clone(), runtime.join("argos"), PathBuf::from("/home/a/.local/share/argos/run")]
     );
     // Only Linux has a runtime folder; the variable is ignored elsewhere.
     assert_eq!(
         run_dir_candidates_for(Platform::Mac, &all),
-        vec![forced.clone(), PathBuf::from("/home/a/Library/Application Support/Sheaf/run")]
+        vec![forced.clone(), PathBuf::from("/home/a/Library/Application Support/Argos/run")]
     );
     let win = env(&[("LOCALAPPDATA", "C:/Users/a/AppData/Local")]);
     assert_eq!(
         run_dir_candidates_for(Platform::Windows, &win),
-        vec![PathBuf::from("C:/Users/a/AppData/Local").join("Sheaf").join("run")]
+        vec![PathBuf::from("C:/Users/a/AppData/Local").join("Argos").join("run")]
     );
     // A relative override or runtime folder is not used.
-    let relative = env(&[("SHEAF_MCP_RUN_DIR", "run"), ("XDG_RUNTIME_DIR", "rt"), ("HOME", "/home/a")]);
+    let relative = env(&[("ARGOS_MCP_RUN_DIR", "run"), ("XDG_RUNTIME_DIR", "rt"), ("HOME", "/home/a")]);
     assert_eq!(
         run_dir_candidates_for(Platform::Other, &relative),
-        vec![PathBuf::from("/home/a/.local/share/sheaf/run")]
+        vec![PathBuf::from("/home/a/.local/share/argos/run")]
     );
     assert!(run_dir_candidates_for(Platform::Other, &env(&[])).is_empty());
 }

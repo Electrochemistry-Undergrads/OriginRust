@@ -1,7 +1,7 @@
 # T369: Acceptance sampling by attributes
 
 **Status:** done 2026-11-22 (Claude Windows "claude:1", statistics 39). HANDOFF C (Origin 2026b Pro app
-"Acceptance Sampling"): Statistics > Acceptance Sampling... and `sheaf analyze acceptance` design the single
+"Acceptance Sampling"): Statistics > Acceptance Sampling... and `argos analyze acceptance` design the single
 sampling plan with the smallest sample meeting the producer's and consumer's risks at the AQL and LTPD, or
 evaluate a plan given by hand, with the binomial OC curve and, with a lot size, AOQ, AOQL and ATI; a new
 workbook and an OC graph. Checked against scipy, not measured in Origin.

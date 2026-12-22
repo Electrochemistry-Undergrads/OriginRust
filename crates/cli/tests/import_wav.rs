@@ -1,17 +1,17 @@
-//! `sheaf import` of a WAV sound file (T647): a column per channel with a sampling interval of 1/rate.
+//! `argos import` of a WAV sound file (T647): a column per channel with a sampling interval of 1/rate.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-wav-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-wav-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -36,10 +36,10 @@ fn a_wav_file_imports_as_one_column_per_channel() {
     let dir = scratch("import");
     let path = dir.join("tone.wav");
     std::fs::write(&path, bytes).unwrap();
-    let out_path = dir.join("tone.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("tone.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!(s.name, "tone");
     assert_eq!(s.columns[0].long_name, "tone-Left");

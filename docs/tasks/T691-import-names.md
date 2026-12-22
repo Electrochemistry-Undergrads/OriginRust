@@ -12,7 +12,7 @@ name is the whole file name (as before).
 ## Left
 
 - Origin also renames the book's short name from the file (letters and digits only, at most 13, `A` before a leading
-  digit); Sheaf's imports keep a free `Book<n>`. Every import path (CLI, window, batch) and many tests use that name,
+  digit); Argos's imports keep a free `Book<n>`. Every import path (CLI, window, batch) and many tests use that name,
   so the change is left for a brief of its own.
 
 ## Tests

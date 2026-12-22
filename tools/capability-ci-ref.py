@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/capability_ci_reference.rs: confidence intervals of Pp and Ppk for
-`sheaf_calc::capability::capability_with` (T425), from numpy and scipy.
+`argos_calc::capability::capability_with` (T425), from numpy and scipy.
 
 Pp = (USL - LSL) / 6 s and Ppk = min(mean - LSL, USL - mean) / 3 s with the sample standard deviation s; Pp's interval
 from scipy.stats.chi2 (n - 1 degrees of freedom), Ppk's by Bissell's approximation with scipy.stats.norm. The Box-Cox

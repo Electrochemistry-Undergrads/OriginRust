@@ -26,11 +26,11 @@ mod write;
 pub use write::{OpjWrite, julian_day_now, write, write_file, write_named};
 
 use crate::error::IoError;
+use argos_core::column::{Column, Designation, RecalcMode};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::worksheet::{ImportSource, Workbook, Worksheet};
 use dataset::{DataSetInfo, Values};
 use frame::{FrameError, Frames};
-use sheaf_core::column::{Column, Designation, RecalcMode};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::worksheet::{ImportSource, Workbook, Worksheet};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
@@ -47,7 +47,7 @@ pub struct OpjImport {
     pub signature: String,
     /// The graph windows, in file order. Their plots refer to the ids of the columns in
     /// `workbooks`; [`OpjImport::into_project`] renumbers both together.
-    pub graphs: Vec<sheaf_core::graph::Graph>,
+    pub graphs: Vec<argos_core::graph::Graph>,
     /// The folders directly under the root folder of the project, with the windows each lists by
     /// name. Windows that no folder lists are in the root.
     pub folders: Vec<OpjFolder>,
@@ -59,7 +59,7 @@ pub struct OpjImport {
     /// log is left out (T470).
     pub notes: Vec<(String, String)>,
     /// The matrix books in file order, each with its sheets (T471). Ids are placeholders.
-    pub matrices: Vec<sheaf_core::matrix::MatrixBook>,
+    pub matrices: Vec<argos_core::matrix::MatrixBook>,
 }
 
 /// A folder of the project explorer as the file lists it.
@@ -77,8 +77,8 @@ impl OpjImport {
     /// Trailing missing cells of every column are dropped: Origin stores at
     /// least 32 cells per column, so a column with 5 values would otherwise
     /// show 27 empty rows that the user never entered.
-    pub fn into_project(self) -> sheaf_core::Project {
-        let mut project = sheaf_core::Project::new();
+    pub fn into_project(self) -> argos_core::Project {
+        let mut project = argos_core::Project::new();
         let mut renumbered: HashMap<ColumnId, ColumnId> = HashMap::new();
         let mut by_name: HashMap<String, WindowId> = HashMap::new();
         let cell_formulas = self.version.parse::<f64>().is_ok_and(|v| v >= CELL_FORMULAS_SINCE);
@@ -117,8 +117,8 @@ impl OpjImport {
                     o.follows = o.follows.filter(known);
                     known(&o.column)
                 });
-                if layer.plot_offsets.is_empty() && layer.stack == sheaf_core::graph::Stack::Individual {
-                    layer.stack = sheaf_core::graph::Stack::None;
+                if layer.plot_offsets.is_empty() && layer.stack == argos_core::graph::Stack::Individual {
+                    layer.stack = argos_core::graph::Stack::None;
                 }
             }
             graph.remap_columns(&|id| renumbered.get(&id).copied().unwrap_or(id));
@@ -157,8 +157,8 @@ impl OpjImport {
 
 impl OpjFolder {
     /// The folder of the project model; windows the import does not have are left out.
-    fn to_core(&self, by_name: &HashMap<String, WindowId>) -> sheaf_core::project::Folder {
-        sheaf_core::project::Folder {
+    fn to_core(&self, by_name: &HashMap<String, WindowId>) -> argos_core::project::Folder {
+        argos_core::project::Folder {
             name: self.name.clone(),
             folders: self.folders.iter().map(|f| f.to_core(by_name)).collect(),
             windows: self.windows.iter().filter_map(|n| by_name.get(n).copied()).collect(),
@@ -171,7 +171,7 @@ impl OpjFolder {
 /// `wks.colN.xinit` / `xinc`): the first X at `0x1D2` and the step at `0x1DA` (f64), the column that
 /// "belongs to" no X column (`0x23` is 0). Origin keeps 1 and 1 there for a column without an
 /// interval; a column that has one beside an X column also gets 0xFFFF at `0x33`.
-fn column_sampling(record: &[u8]) -> Option<sheaf_core::sampling::SamplingInterval> {
+fn column_sampling(record: &[u8]) -> Option<argos_core::sampling::SamplingInterval> {
     let f64_at = |at: usize| record.get(at..at + 8).map(|b| f64::from_le_bytes(b.try_into().expect("8 bytes")));
     let u16_at = |at: usize| record.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
     if u16_at(0x23)? != 0 {
@@ -180,7 +180,7 @@ fn column_sampling(record: &[u8]) -> Option<sheaf_core::sampling::SamplingInterv
     let (x0, inc) = (f64_at(0x1D2)?, f64_at(0x1DA)?);
     let marked = u16_at(0x33) == Some(0xFFFF);
     let usable = x0.is_finite() && inc.is_finite() && inc != 0.0;
-    (usable && (marked || (x0, inc) != (1.0, 1.0))).then(|| sheaf_core::sampling::SamplingInterval {
+    (usable && (marked || (x0, inc) != (1.0, 1.0))).then(|| argos_core::sampling::SamplingInterval {
         x0,
         inc,
         long_name: String::new(),
@@ -191,12 +191,12 @@ fn column_sampling(record: &[u8]) -> Option<sheaf_core::sampling::SamplingInterv
 /// A numeric column's display from its column record (T337, measured in Origin 2016): `0x1E` holds the
 /// display in its high nibble (0 Decimal, 1 Scientific, 2 Engineering, 3 Decimal:1,000) over a low nibble
 /// of 0 (the Numeric format); `0x1F` the digits (decimal places + 3, `0x80 | n` significant digits, 0 the
-/// default). `None` for anything else, which keeps Sheaf's own default.
+/// default). `None` for anything else, which keeps Argos's own default.
 ///
 /// A low nibble of 9 is Text & Numeric with the same displays, and 5 in the high nibble a custom format, whose text is in
 /// the storage of the column (T744).
-fn column_display(rec: &window::WinColumn) -> Option<sheaf_core::format::NumberFormat> {
-    use sheaf_core::format::NumberFormat as F;
+fn column_display(rec: &window::WinColumn) -> Option<argos_core::format::NumberFormat> {
+    use argos_core::format::NumberFormat as F;
     let record = &rec.record;
     let (value_type, digits) = (*record.get(0x1E)?, *record.get(0x1F)?);
     if let Some(f) = date_time_display(value_type, digits) {
@@ -249,8 +249,8 @@ fn custom_format_text(storage: &[u8]) -> Option<String> {
 
 /// The custom formats that are a number of digits: `.2` decimal places, `*3` significant digits, `S.2` and `S*3` the
 /// same in scientific and `E.2`, `E*3` in engineering notation.
-fn custom_format(text: &str) -> Option<sheaf_core::format::NumberFormat> {
-    use sheaf_core::format::NumberFormat as F;
+fn custom_format(text: &str) -> Option<argos_core::format::NumberFormat> {
+    use argos_core::format::NumberFormat as F;
     let text = text.trim();
     let (kind, digits) = match text.strip_prefix(['S', 'E']) {
         Some(rest) => (text.chars().next(), rest),
@@ -270,10 +270,10 @@ fn custom_format(text: &str) -> Option<sheaf_core::format::NumberFormat> {
 }
 
 /// Origin's Date display list in the order of `wks.colN.subformat` 1 to 20 (workbook-model.md, measured
-/// 2026-11-13) as Sheaf formats.
-pub(crate) const DATE_SUBFORMATS: [sheaf_core::format::NumberFormat; 20] = {
-    use sheaf_core::datetime::{DatePattern as D, TimePattern as T};
-    use sheaf_core::format::NumberFormat as F;
+/// 2026-11-13) as Argos formats.
+pub(crate) const DATE_SUBFORMATS: [argos_core::format::NumberFormat; 20] = {
+    use argos_core::datetime::{DatePattern as D, TimePattern as T};
+    use argos_core::format::NumberFormat as F;
     [
         F::Date(D::Mdy),
         F::Date(D::LongDate),
@@ -302,34 +302,34 @@ pub(crate) const DATE_SUBFORMATS: [sheaf_core::format::NumberFormat; 20] = {
 /// nibble of byte `0x26` of a tick label block): the same list as the Date subformats (T475; opj-format.md
 /// 13.14 saw numbers 1 to 13 drawn as that list). A format with a time of day gives its date part;
 /// month/day/year for anything else.
-pub(crate) fn tick_date_pattern(index: u8) -> sheaf_core::datetime::DatePattern {
-    use sheaf_core::format::NumberFormat as F;
+pub(crate) fn tick_date_pattern(index: u8) -> argos_core::datetime::DatePattern {
+    use argos_core::format::NumberFormat as F;
     match DATE_SUBFORMATS.get(usize::from(index)) {
         Some(F::Date(p) | F::DateTime(p, _)) => *p,
-        _ => sheaf_core::datetime::DatePattern::Mdy,
+        _ => argos_core::datetime::DatePattern::Mdy,
     }
 }
 
 /// The date tick-label format number (minus 1) of a date pattern, when Origin's list has it within
 /// the 4 bits that hold it (T475).
-pub(crate) fn tick_date_index(p: sheaf_core::datetime::DatePattern) -> Option<u8> {
-    use sheaf_core::format::NumberFormat as F;
+pub(crate) fn tick_date_index(p: argos_core::datetime::DatePattern) -> Option<u8> {
+    use argos_core::format::NumberFormat as F;
     DATE_SUBFORMATS.iter().position(|f| *f == F::Date(p)).filter(|&i| i < 16).map(|i| i as u8)
 }
 
 /// The name styles of Origin's Month and Day of Week displays in the order of their subformats 1 to 3.
-const NAME_STYLES: [sheaf_core::format::NameStyle; 3] =
-    [sheaf_core::format::NameStyle::Short, sheaf_core::format::NameStyle::Full, sheaf_core::format::NameStyle::Letter];
+const NAME_STYLES: [argos_core::format::NameStyle; 3] =
+    [argos_core::format::NameStyle::Short, argos_core::format::NameStyle::Full, argos_core::format::NameStyle::Letter];
 
 /// A Date, Time, Month or Day of Week column's display from the value-type byte (`0x1E`: 3 Date, 2 Time,
 /// 4 Month, 5 Day of Week in the low nibble) and the next byte (`0x1F`: the subformat minus 1), as
 /// Origin 2016 writes them (T474, measured: `wks.colN.format` 4, 3, 5, 6 with every subformat).
-fn date_time_display(value_type: u8, index: u8) -> Option<sheaf_core::format::NumberFormat> {
-    use sheaf_core::format::NumberFormat as F;
+fn date_time_display(value_type: u8, index: u8) -> Option<argos_core::format::NumberFormat> {
+    use argos_core::format::NumberFormat as F;
     let i = usize::from(index);
     match value_type & 0x0F {
         0x03 => DATE_SUBFORMATS.get(i).copied(),
-        0x02 => sheaf_core::datetime::TimePattern::ALL.get(i).map(|t| F::Time(*t)),
+        0x02 => argos_core::datetime::TimePattern::ALL.get(i).map(|t| F::Time(*t)),
         0x04 => NAME_STYLES.get(i).map(|s| F::Month(*s)),
         0x05 => NAME_STYLES.get(i).map(|s| F::Weekday(*s)),
         _ => None,
@@ -338,12 +338,12 @@ fn date_time_display(value_type: u8, index: u8) -> Option<sheaf_core::format::Nu
 
 /// The value-type and subformat bytes of a Date, Time, Month or Day of Week display (T474); `None` for
 /// a display that Origin's lists do not have (such as `dd.MM.yyyy`).
-pub(crate) fn date_time_code(f: sheaf_core::format::NumberFormat) -> Option<(u8, u8)> {
-    use sheaf_core::format::NumberFormat as F;
+pub(crate) fn date_time_code(f: argos_core::format::NumberFormat) -> Option<(u8, u8)> {
+    use argos_core::format::NumberFormat as F;
     let at = |list: &[F]| list.iter().position(|x| *x == f).map(|i| i as u8);
     match f {
         F::Date(_) | F::DateTime(..) => at(&DATE_SUBFORMATS).map(|i| (0x03, i)),
-        F::Time(t) => sheaf_core::datetime::TimePattern::ALL.iter().position(|x| *x == t).map(|i| (0x02, i as u8)),
+        F::Time(t) => argos_core::datetime::TimePattern::ALL.iter().position(|x| *x == t).map(|i| (0x02, i as u8)),
         F::Month(s) => NAME_STYLES.iter().position(|x| *x == s).map(|i| (0x04, i as u8)),
         F::Weekday(s) => NAME_STYLES.iter().position(|x| *x == s).map(|i| (0x05, i as u8)),
         _ => None,
@@ -356,14 +356,14 @@ pub(crate) fn date_time_code(f: sheaf_core::format::NumberFormat) -> Option<(u8,
 fn column_width(record: &[u8]) -> Option<u16> {
     let tenths = u16::from_le_bytes([*record.get(0x4A)?, *record.get(0x4B)?]);
     let chars = ((f64::from(tenths) / 10.0).round() as u16).max(1);
-    (tenths > 0 && chars != sheaf_core::column::DEFAULT_WIDTH).then_some(chars)
+    (tenths > 0 && chars != argos_core::column::DEFAULT_WIDTH).then_some(chars)
 }
 
-fn trim_trailing_missing(column: &mut sheaf_core::Column) {
+fn trim_trailing_missing(column: &mut argos_core::Column) {
     let keep = match &column.data {
-        sheaf_core::ColumnData::Numeric(v) => v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1),
-        sheaf_core::ColumnData::Text(v) => v.iter().rposition(|t| !t.is_empty()).map_or(0, |i| i + 1),
-        sheaf_core::ColumnData::Mixed { numbers, texts } => {
+        argos_core::ColumnData::Numeric(v) => v.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1),
+        argos_core::ColumnData::Text(v) => v.iter().rposition(|t| !t.is_empty()).map_or(0, |i| i + 1),
+        argos_core::ColumnData::Mixed { numbers, texts } => {
             let last_number = numbers.iter().rposition(|x| !x.is_nan()).map_or(0, |i| i + 1);
             let last_text = texts.iter().rev().find(|(_, t)| !t.is_empty()).map_or(0, |(r, _)| r + 1);
             last_number.max(last_text)
@@ -374,7 +374,7 @@ fn trim_trailing_missing(column: &mut sheaf_core::Column) {
     }
     if let Some(v) = column.numeric_mut() {
         v.truncate(keep);
-        if let sheaf_core::ColumnData::Mixed { texts, .. } = &mut column.data {
+        if let argos_core::ColumnData::Mixed { texts, .. } = &mut column.data {
             std::sync::Arc::make_mut(texts).retain(|r, _| *r < keep);
         }
     } else if let Some(v) = column.text_mut() {
@@ -484,7 +484,7 @@ pub(crate) fn build<V: Values>(
     let named: HashMap<String, ColumnId> =
         b.column_of_set.iter().filter_map(|(set, id)| Some((b.sets.get(*set)?.name.clone(), *id))).collect();
     let columns = graph::Columns { of_set: &b.column_of_set, named: &named };
-    let mut graphs: Vec<sheaf_core::graph::Graph> = windows
+    let mut graphs: Vec<argos_core::graph::Graph> = windows
         .iter()
         .filter(|w| graph::is_graph(w))
         .map(|w| graph::build_from(w, &columns, &mut b.warnings))
@@ -608,8 +608,8 @@ impl<V: Values> Builder<V> {
     fn matrices(
         &mut self,
         windows: &[window::Window],
-    ) -> Result<(Vec<sheaf_core::matrix::MatrixBook>, usize), FrameError> {
-        use sheaf_core::matrix::{DEFAULT_RANGE, MAX_CELLS, MatrixBook, MatrixSheet};
+    ) -> Result<(Vec<argos_core::matrix::MatrixBook>, usize), FrameError> {
+        use argos_core::matrix::{DEFAULT_RANGE, MAX_CELLS, MatrixBook, MatrixSheet};
         let by_name: HashMap<String, usize> =
             self.sets.iter().enumerate().map(|(i, s)| (s.name.to_lowercase(), i)).collect();
         let mut books = Vec::new();
@@ -647,7 +647,7 @@ impl<V: Values> Builder<V> {
                     used += 1;
                     let info = self.sets[set].clone();
                     match self.f.values(&info)?.map(|d| d.data) {
-                        Ok(sheaf_core::ColumnData::Numeric(v)) => {
+                        Ok(argos_core::ColumnData::Numeric(v)) => {
                             if v.len() != rows * cols {
                                 self.warnings.push(format!(
                                     "Matrix sheet '{}' of '{}' stores {} number(s) for its {rows} x {cols} cells; the cells may be misplaced.",
@@ -675,7 +675,7 @@ impl<V: Values> Builder<V> {
                         // T473: the Z labels are the note of the sheet's column record, as for a column.
                         if let Some(rec) = layer.columns.first() {
                             let (long_name, units, comments) = rec.labels();
-                            sheet.z = sheaf_core::matrix::MatrixLabel {
+                            sheet.z = argos_core::matrix::MatrixLabel {
                                 long_name,
                                 units,
                                 comments: comments.replace("\r\n", "\n"),
@@ -750,7 +750,7 @@ impl<V: Values> Builder<V> {
                         col.format = f;
                     }
                     self.apply_formula(&mut col, layer, rec, &short);
-                    // T474: a date or time column with a display Sheaf knows shows its dates
+                    // T474: a date or time column with a display Argos knows shows its dates
                     let shown =
                         rec.record.len() > 0x1F && date_time_display(rec.record[0x1E], rec.record[0x1F]).is_some();
                     if is_time_type(rec.value_type) && !shown {

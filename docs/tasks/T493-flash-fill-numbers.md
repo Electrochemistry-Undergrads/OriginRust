@@ -1,7 +1,7 @@
 # T493: Flash Fill keeps numbers and dates
 
 **Status:** done 2026-11-27 (Claude Windows "claude:3", workbook-model 13r). Left item of T430/T468 (claude:work's,
-paused); Origin 2026's Flash Fill, Sheaf's own rules (not measured).
+paused); Origin 2026's Flash Fill, Argos's own rules (not measured).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Flash Fill and Smart Formula": numbers and dates.
 
 ## What it does

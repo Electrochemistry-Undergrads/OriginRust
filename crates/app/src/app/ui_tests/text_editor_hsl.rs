@@ -1,12 +1,12 @@
 //! HSL custom colours keep the selected-text editor's existing draft boundary.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Text color", "Custom RGB..."]);
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -18,11 +18,11 @@ fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn value(h: &Harness<'static, SheafApp>, name: &str) -> Option<String> {
+fn value(h: &Harness<'static, ArgosApp>, name: &str) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).accesskit_node().value()
 }
 
-fn hsl(h: &mut Harness<'static, SheafApp>, values: [&str; 3]) {
+fn hsl(h: &mut Harness<'static, ArgosApp>, values: [&str; 3]) {
     for (name, text) in ["Hue", "Saturation", "Luminance"].into_iter().zip(values) {
         channel(h, name, text);
     }
@@ -48,23 +48,23 @@ fn text_editor_hsl_preserves_unicode_script_selection_typing_focus_and_project_h
     type_into_text_window(&mut h, "-1", false);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(0, 170, 0))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);
     let saved = project(&h).clone();
     let dir = save_dir("editor-hsl-selection");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = dir.join(format!("hsl.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let back = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let back = argos_io::open_project(&path).unwrap();
         assert_eq!(back.project.graphs().next().unwrap().layers[0].labels, graph(&h).layers[0].labels);
     }
     let id = graph(&h).id;
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     assert!(svg.contains("#00AA00"));
     std::fs::write(dir.join("hsl.svg"), svg).unwrap();
-    std::fs::write(dir.join("hsl.png"), sheaf_plot::render_png(project(&h), id, 96.).unwrap()).unwrap();
+    std::fs::write(dir.join("hsl.png"), argos_plot::render_png(project(&h), id, 96.).unwrap()).unwrap();
     println!("EDITOR_HSL_ARTIFACTS={}", dir.display());
     assert_eq!(project(&h), &saved, "saving and rendering preserve the document");
     ctrl(&mut h, egui::Key::Z);
@@ -91,7 +91,7 @@ fn text_editor_hsl_exact_rgb_seed_control_keeps_existing_html_behavior() {
     click(&mut h, "Apply");
     let saved = project(&h).clone();
     let revision = h.state().doc.revision();
-    assert!(sheaf_plot::markup::parse(&labels(&h)[0].text).iter().all(|r| r.color == Some(Color::rgb(32, 128, 224))));
+    assert!(argos_plot::markup::parse(&labels(&h)[0].text).iter().all(|r| r.color == Some(Color::rgb(32, 128, 224))));
     open(&mut h);
     channel(&mut h, "HTML", "#2080E0");
     click(&mut h, "Apply color");
@@ -103,20 +103,20 @@ fn text_editor_hsl_exact_rgb_seed_control_keeps_existing_html_behavior() {
     assert_eq!(project(&h), &before);
 }
 
-fn texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color)> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn texts(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<(String, Color)> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = &scene.layers[0];
     let object = layer.objects.iter().find(|object| object.layer == 0 && object.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(|item| match item {
-            sheaf_plot::scene::Item::Text(text) => Some((text.text.clone(), text.color)),
+            argos_plot::scene::Item::Text(text) => Some((text.text.clone(), text.color)),
             _ => None,
         })
         .collect()
 }
 
-fn dismiss(h: &mut Harness<'static, SheafApp>) {
+fn dismiss(h: &mut Harness<'static, ArgosApp>) {
     for _ in 0..2 {
         h.key_press(egui::Key::Escape);
         settle(h);

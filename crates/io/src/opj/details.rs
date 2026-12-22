@@ -4,11 +4,11 @@
 use super::graph::{COLOR_AUTO, color_code, f64_at, u8_at, u16_at, u32_at};
 use super::window::{WinAnnotation, WinColumn};
 use crate::opju::unpack_runs;
-use sheaf_core::color::Color;
-use sheaf_core::graph::{
+use argos_core::color::Color;
+use argos_core::graph::{
     AxisBreak, BREAK_GAP_PCT, FillPattern, HistogramStyle, ScaleKind, SymbolInterior, SymbolShape,
 };
-use sheaf_core::point_style::PointStyle;
+use argos_core::point_style::PointStyle;
 
 // ----- axis breaks ---------------------------------------------------------------------------
 

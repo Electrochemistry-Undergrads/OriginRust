@@ -9,7 +9,7 @@
 
 - `Window::Layout(LayoutPage)` with graph items in page fractions, and the `Window` match arms
   everywhere: rename, append, duplicate, extract, templates, window files, `.opj` (left out with a
-  note), MCP context, Project Explorer and `sheaf info`.
+  note), MCP context, Project Explorer and `argos info`.
 - File > New > Layout and the Standard toolbar's New Layout. `WindowKind::Layout` gives the page a
   menu bar with Layout > Add Graph... (`dialogs/layout_add_graph.rs`). The page view is in
   `layout_view.rs`.
@@ -24,7 +24,7 @@
 ## Done in slice 3 (2026-11-20)
 
 - Layout > Export Page as Image... at 300 dpi (PNG, JPEG, TIFF, BMP): `layout_render.rs` in
-  sheaf-plot composes the graph pictures on a white page. Tests:
+  argos-plot composes the graph pictures on a white page. Tests:
   `layout_render::tests::graph_pictures_land_at_their_places_on_a_white_page` and
   `layout_page::a_layout_page_is_exported_as_a_picture_file`.
 
@@ -38,7 +38,7 @@
 ## Done in slice 5 (2026-11-20)
 
 - Layout > Add Worksheet...: `LayoutContent::Sheet { book, sheet }`, drawn with the worksheet image
-  (`sheaf_plot::sheet_image_raster`) on screen and in the page export
+  (`argos_plot::sheet_image_raster`) on screen and in the page export
   (`render_layout_item`, `layout_item_aspect`). Tests: `layout_page::tests` (core),
   `layout_render::tests` (plot), `layout_page::add_worksheet_puts_a_sheet_picture_on_the_layout_page`.
 
@@ -50,7 +50,7 @@
 
 ## Done in slice 7 (2026-11-20)
 
-- Export Page as Image... also writes SVG and PDF (`sheaf_plot::render_layout_svg`: nested item
+- Export Page as Image... also writes SVG and PDF (`argos_plot::render_layout_svg`: nested item
   SVGs with their ids prefixed). Tests: `layout_render::tests` and
   `layout_page::a_layout_page_is_exported_as_a_picture_file`.
 
@@ -58,7 +58,7 @@
 
 - Text items: `LayoutContent::Text { text, size }` (`LayoutItem` is no longer `Copy`), Layout > Add
   Text... and double-click editing (`dialogs/layout_text.rs`), drawn from
-  `sheaf_plot::layout_text_svg` on screen and in every export. Tests: `layout_page::tests` (core),
+  `argos_plot::layout_text_svg` on screen and in every export. Tests: `layout_page::tests` (core),
   `layout_render::tests` (plot), `layout_page::layout_text_is_added_and_a_double_click_edits_it`.
 
 ## Done in slice 9 (2026-11-20)

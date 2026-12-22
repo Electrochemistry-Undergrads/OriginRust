@@ -7,11 +7,11 @@ mod macprint;
 
 #[cfg(target_os = "macos")]
 fn main() {
+    use argos_core::page_setup::{Margins, Orientation, Paper};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSApplication, NSPaperOrientation};
-    use sheaf_core::page_setup::{Margins, Orientation, Paper};
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
 
     let mtm = MainThreadMarker::new().expect("run this example on the main thread");
     let _app = NSApplication::sharedApplication(mtm);
@@ -34,8 +34,8 @@ fn main() {
         project.page_setup.paper = paper;
         project.page_setup.orientation = orientation;
         project.page_setup.margins = Margins { left: 36., right: 72., top: 100., bottom: 80. };
-        let pdf = sheaf_plot::render_print_pdf(&project, graph).unwrap();
-        let prepared = macprint::prepare(&pdf, &project.page_setup, page, "Sheaf validation (cancel only)").unwrap();
+        let pdf = argos_plot::render_print_pdf(&project, graph).unwrap();
+        let prepared = macprint::prepare(&pdf, &project.page_setup, page, "Argos validation (cancel only)").unwrap();
         assert_eq!(prepared.page_count(), 1);
         let expected_paper = project.page_setup.paper_pt(page.0, page.1);
         let pdf_paper = prepared.pdf_paper_size().unwrap();
@@ -43,7 +43,7 @@ fn main() {
         assert!((pdf_paper.1 - expected_paper.1).abs() < 0.01);
         let operation = prepared.operation();
         assert!(operation.showsPrintPanel());
-        assert_eq!(operation.jobTitle().unwrap().to_string(), "Sheaf validation (cancel only)");
+        assert_eq!(operation.jobTitle().unwrap().to_string(), "Argos validation (cancel only)");
         let info = prepared.info();
         let expected_orientation = if orientation == Orientation::Portrait {
             NSPaperOrientation::Portrait

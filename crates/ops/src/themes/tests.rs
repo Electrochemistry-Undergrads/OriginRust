@@ -1,11 +1,11 @@
 use super::*;
-use sheaf_io::ascii::ImportSelection;
-use sheaf_io::batch::ImportMode;
-use sheaf_io::excel::SheetRef;
-use sheaf_io::themes::{record_last_used, save_theme};
+use argos_io::ascii::ImportSelection;
+use argos_io::batch::ImportMode;
+use argos_io::excel::SheetRef;
+use argos_io::themes::{record_last_used, save_theme};
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-ops-themes-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-ops-themes-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -31,7 +31,7 @@ fn busy_text_options() -> AsciiOptions {
         param_lines: vec![2, 3],
         param_name_from_first_cell: false,
         blocks: Blocks::Sheets,
-        non_numeric: sheaf_io::ascii::NonNumeric::Stop,
+        non_numeric: argos_io::ascii::NonNumeric::Stop,
         remove_leading_zeros: false,
         first_column_x: false,
         skip_rows: 2,
@@ -40,7 +40,7 @@ fn busy_text_options() -> AsciiOptions {
         columns: ImportSelection { first: 2, last: 9, read: 3, skip: 2 },
         dates: DateImport::AsText,
         date_order: DateOrder::Dmy,
-        sparklines: sheaf_io::ascii::AddSparklines::Yes,
+        sparklines: argos_io::ascii::AddSparklines::Yes,
     }
 }
 

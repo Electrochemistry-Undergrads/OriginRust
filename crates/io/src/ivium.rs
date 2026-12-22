@@ -1,5 +1,5 @@
 //! Ivium potentiostat native files (`.idf`, `.ids`) as workbooks (T741; `docs/spec/import-ivium.md`). Origin 2026 has
-//! an Ivium connector whose layout is not documented, so the workbook is Sheaf's own and nothing here is measured in
+//! an Ivium connector whose layout is not documented, so the workbook is Argos's own and nothing here is measured in
 //! Origin.
 //!
 //! The file is Latin-1 text with NUL bytes in places, LF or CRLF. It holds `Key=value` lines and, for each data set,
@@ -8,10 +8,10 @@
 //! blocks that may follow the rows are not read.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::collections::HashMap;
 use std::path::Path;
 

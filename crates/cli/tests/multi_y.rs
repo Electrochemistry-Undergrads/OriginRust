@@ -1,12 +1,12 @@
-//! `sheaf plot -t 3ys-y-yy` and the other three/four Y axes templates (T61, graphing spec 21.5).
+//! `argos plot -t 3ys-y-yy` and the other three/four Y axes templates (T61, graphing spec 21.5).
 
-use sheaf_core::Project;
-use sheaf_core::graph::{AxisSide, Graph};
+use argos_core::Project;
+use argos_core::graph::{AxisSide, Graph};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-multi-y-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-multi-y-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -24,8 +24,8 @@ fn data_file(dir: &Path) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -55,17 +55,17 @@ fn each_template_makes_its_layers_and_deals_the_columns_out_in_turn() {
     ] {
         let dir = scratch(name);
         let data = data_file(&dir);
-        let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-        let (ok, _, e) = sheaf(&["plot", &data, "-t", name, "-o", s(&svg), "--save", s(&saved)]);
+        let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+        let (ok, _, e) = argos(&["plot", &data, "-t", name, "-o", s(&svg), "--save", s(&saved)]);
         assert!(ok, "{name}: {e}");
-        let p = sheaf_io::project_file::load(&saved).expect("the saved project loads");
+        let p = argos_io::project_file::load(&saved).expect("the saved project loads");
         let g = graph(&p);
         assert_eq!(g.layers.len(), layers, "{name}");
         // Five columns round and round: layer 0 gets Ya and Yd (3 layers) or Ya and Ye (4 layers).
         assert_eq!(names(&p, 0)[0], "Ya");
         assert_eq!(names(&p, 1)[0], "Yb");
         let got: Vec<f64> = g.layers.iter().map(|l| l.y_axis.offset_pct).collect();
-        assert_eq!(got, offsets, "{name}: axis offsets survive the .sheaf file");
+        assert_eq!(got, offsets, "{name}: axis offsets survive the .argos file");
         assert!(g.layers[1..].iter().all(|l| l.link.is_some()));
         assert_eq!(g.layers[0].y_axis.side, AxisSide::Normal);
         let svg_text = std::fs::read_to_string(&svg).unwrap();
@@ -78,10 +78,10 @@ fn a_right_axis_choice_and_no_column_are_refused() {
     let dir = scratch("refuse");
     let data = data_file(&dir);
     let svg = dir.join("o.svg");
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "3ys-y-yy", "-y", "Ya", "--y2", "Yb", "-o", s(&svg)]);
+    let (ok, _, e) = argos(&["plot", &data, "-t", "3ys-y-yy", "-y", "Ya", "--y2", "Yb", "-o", s(&svg)]);
     assert!(!ok);
     assert!(e.contains("3ys-y-yy"), "{e}");
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "4ys-yy-yy", "--panels", "stack", "-o", s(&svg)]);
+    let (ok, _, e) = argos(&["plot", &data, "-t", "4ys-yy-yy", "--panels", "stack", "-o", s(&svg)]);
     assert!(!ok);
     assert!(e.contains("cannot be used with --panels"), "{e}");
 }
@@ -90,10 +90,10 @@ fn a_right_axis_choice_and_no_column_are_refused() {
 fn fewer_columns_than_layers_still_make_every_layer() {
     let dir = scratch("few");
     let data = data_file(&dir);
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
-    let (ok, _, e) = sheaf(&["plot", &data, "-t", "4ys-y-yyy", "-y", "Ya", "-o", s(&svg), "--save", s(&saved)]);
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
+    let (ok, _, e) = argos(&["plot", &data, "-t", "4ys-y-yyy", "-y", "Ya", "-o", s(&svg), "--save", s(&saved)]);
     assert!(ok, "{e}");
-    let p = sheaf_io::project_file::load(&saved).unwrap();
+    let p = argos_io::project_file::load(&saved).unwrap();
     assert_eq!(graph(&p).layers.len(), 4);
     assert_eq!(names(&p, 0), ["Ya"]);
     assert!(graph(&p).layers[3].plots.is_empty());

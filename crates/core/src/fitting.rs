@@ -1,7 +1,7 @@
 //! Curve fitting applied to worksheet columns, and where the results go
 //! (`docs/adr/0006-fit-results.md`).
 //!
-//! The numerics are in the `sheaf-fit` crate. This module connects them to
+//! The numerics are in the `argos-fit` crate. This module connects them to
 //! the project: it gathers the X, Y and Y-error values of one column over
 //! the chosen rows, hands them to a fit engine, and places the resulting
 //! [`FitReport`] in the workbook:
@@ -27,21 +27,21 @@ use crate::graph::{Dash, ErrorStyle, LineStyle, Plot, PlotKind};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
-pub use sheaf_fit::FitReport as Report;
-pub use sheaf_fit::FitStatus;
-pub use sheaf_fit::compare::{Comparison, Ranked, Verdict};
+pub use argos_fit::FitReport as Report;
+pub use argos_fit::FitStatus;
+pub use argos_fit::compare::{Comparison, Ranked, Verdict};
 
 mod datasets;
 mod more;
 mod surface;
+pub use argos_fit::nlsf::Algorithm;
+use argos_fit::{Bands, FitError, FitReport};
 pub use datasets::{CompareDatasetsOptions, CompareDatasetsOutcome, ImplicitOutcome, ImplicitRequest};
 pub use more::{BestSubsetOutcome, BestSubsetRequest, CompareOutcome, MultiRegOutcome, MultiRegRequest, RankOutcome};
-pub use sheaf_fit::nlsf::Algorithm;
-use sheaf_fit::{Bands, FitError, FitReport};
 pub use surface::{SURFACE_CATEGORY, surface_columns, surface_functions};
 
 /// Which kind of model is fitted. It decides the name of the report sheet
-/// and which engine of `sheaf-fit` runs.
+/// and which engine of `argos-fit` runs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FitModel {
     /// A straight line, parameters `Intercept` and `Slope` (Origin's "Linear Fit").
@@ -169,7 +169,7 @@ pub struct FitRequest {
     /// Origin 2016's report). The matrix is the one the standard errors come from.
     pub covariance_matrix: bool,
     /// Add Origin's "Correlation Matrix" the same way (comment "Correlation"), see
-    /// [`sheaf_fit::FitReport::correlation`].
+    /// [`argos_fit::FitReport::correlation`].
     pub correlation_matrix: bool,
     /// Iteration algorithm of a nonlinear fit (Origin's "Iteration Algorithm").
     pub algorithm: Algorithm,
@@ -181,7 +181,7 @@ pub struct FitRequest {
     /// (`docs/spec/fitting.md` section 15). `None` is a curve fit.
     pub surface: Option<SurfaceColumns>,
     /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
-    /// unweighted fits only, see [`sheaf_fit::rout`]). `None`: an ordinary fit.
+    /// unweighted fits only, see [`argos_fit::rout`]). `None`: an ordinary fit.
     pub rout: Option<f64>,
 }
 
@@ -500,7 +500,7 @@ impl Project {
     ///
     /// `engine` receives the X, Y and Y-error values of the chosen rows and returns the report
     /// with the fitted model. Callers normally use [`Project::fit`], which picks the engine of
-    /// `sheaf-fit` from the request's model; tests and special models pass their own.
+    /// `argos-fit` from the request's model; tests and special models pass their own.
     pub fn fit_with(
         &mut self,
         request: &FitRequest,
@@ -684,7 +684,7 @@ impl Project {
         let mut curve_ws = Worksheet::new(free_sheet_name(sheets, "FitCurve"));
 
         let p = &report.params;
-        let numbers = |f: &dyn Fn(&sheaf_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
+        let numbers = |f: &dyn Fn(&argos_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
         let level = format!("{}%", (report.confidence_level * 100.0 * 1e6).round() / 1e6);
         let param_columns: Vec<(Designation, String, ColumnData)> = vec![
             (Designation::Label, "Parameter".into(), ColumnData::text(p.iter().map(|q| q.name.clone()).collect())),
@@ -882,7 +882,7 @@ impl Project {
         })
     }
 
-    /// Fits one column with the engine of `sheaf-fit` that the request's model calls for, and
+    /// Fits one column with the engine of `argos-fit` that the request's model calls for, and
     /// places the results (see the module text and [`Project::fit_with`]).
     pub fn fit(&mut self, request: &FitRequest) -> Result<FitOutcome, FitRequestError> {
         if request.surface.is_some() {
@@ -1003,14 +1003,14 @@ impl Project {
         for r in requests {
             let d = self.collect_fit_data(r)?;
             extra.push(d.y_error.clone().unwrap_or_default());
-            sets.push(sheaf_fit::global::GlobalDataset { x: d.x, y: d.y });
+            sets.push(argos_fit::global::GlobalDataset { x: d.x, y: d.y });
         }
-        let mut go = sheaf_fit::global::GlobalOptions::new(flags);
+        let mut go = argos_fit::global::GlobalOptions::new(flags);
         go.weighting = match first.weighting {
-            FitWeighting::None => sheaf_fit::global::GlobalWeighting::None,
-            FitWeighting::Statistical => sheaf_fit::global::GlobalWeighting::Statistical,
-            FitWeighting::Instrumental => sheaf_fit::global::GlobalWeighting::Instrumental(extra),
-            FitWeighting::Direct => sheaf_fit::global::GlobalWeighting::Direct(extra),
+            FitWeighting::None => argos_fit::global::GlobalWeighting::None,
+            FitWeighting::Statistical => argos_fit::global::GlobalWeighting::Statistical,
+            FitWeighting::Instrumental => argos_fit::global::GlobalWeighting::Instrumental(extra),
+            FitWeighting::Direct => argos_fit::global::GlobalWeighting::Direct(extra),
         };
         go.max_iterations = first.max_iterations;
         go.algorithm = first.algorithm;
@@ -1018,7 +1018,7 @@ impl Project {
         go.confidence_level = first.confidence_level;
         let scaled = first.scale_errors || first.weighting == FitWeighting::None;
         go.scale_errors = Some(scaled);
-        let fit = sheaf_fit::global::fit_global(&func, &sets, &go)?;
+        let fit = argos_fit::global::fit_global(&func, &sets, &go)?;
 
         let func = std::rc::Rc::new(func);
         let mut outcomes = Vec::new();
@@ -1026,14 +1026,14 @@ impl Project {
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let derived = library_name
                 .as_ref()
-                .map(|n| sheaf_fit::library::derived_values(n, &report.params))
+                .map(|n| argos_fit::library::derived_values(n, &report.params))
                 .unwrap_or_default();
             let (for_curve, for_bands, view) = (func.clone(), func.clone(), report.clone());
             let model = FittedModel {
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
                 bands: Some(Box::new(move |xs, level| {
-                    sheaf_fit::bands::nl_bands(&for_bands, &view, xs, level, scaled)
+                    argos_fit::bands::nl_bands(&for_bands, &view, xs, level, scaled)
                 })),
                 derived,
             };
@@ -1052,9 +1052,9 @@ impl Project {
         let mut stats_ws = Worksheet::new(format!("{name}Stats"));
         let c = &fit.combined;
         let p = &c.params;
-        let numbers = |f: &dyn Fn(&sheaf_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
+        let numbers = |f: &dyn Fn(&argos_fit::Parameter) -> f64| ColumnData::numeric(p.iter().map(f).collect());
         let level = format!("{}%", (c.confidence_level * 100.0 * 1e6).round() / 1e6);
-        let flag = |on: &dyn Fn(&sheaf_fit::Parameter) -> bool, word: &str| {
+        let flag = |on: &dyn Fn(&argos_fit::Parameter) -> bool, word: &str| {
             ColumnData::text(p.iter().map(|q| if on(q) { word.to_string() } else { String::new() }).collect())
         };
         let cols: Vec<(Designation, String, ColumnData)> = vec![
@@ -1167,12 +1167,12 @@ impl Project {
     }
 }
 
-pub use sheaf_fit::library::FunctionInfo;
+pub use argos_fit::library::FunctionInfo;
 
 /// The built-in fit functions with their category, parameters and formula, for menus and
-/// `sheaf fit --list`.
+/// `argos fit --list`.
 pub fn builtin_functions() -> Vec<FunctionInfo> {
-    sheaf_fit::library::list()
+    argos_fit::library::list()
 }
 
 /// The parameter names of a model, in the order the report lists them. For an `.FDF` model the
@@ -1183,32 +1183,32 @@ pub fn model_parameters(model: &FitModel) -> Result<Vec<String>, FitError> {
         FitModel::Polynomial { order } => {
             std::iter::once("Intercept".to_string()).chain((1..=*order).map(|k| format!("B{k}"))).collect()
         }
-        FitModel::BuiltIn(name) => sheaf_fit::library::get(name)
+        FitModel::BuiltIn(name) => argos_fit::library::get(name)
             .ok_or_else(|| FitError::BadFunction(format!("there is no built-in fit function named '{name}'")))?
             .params
             .into_iter()
             .map(|p| p.name)
             .collect(),
         FitModel::Formula { params, .. } => {
-            sheaf_fit::nlsf::check_param_names("x", params.iter().map(String::as_str))
+            argos_fit::nlsf::check_param_names("x", params.iter().map(String::as_str))
                 .map_err(FitError::BadFunction)?;
             params.clone()
         }
         FitModel::Fdf(text) => {
-            sheaf_fit::fdf::parse_fdf(text)?.to_fit_function()?.params.into_iter().map(|p| p.name).collect()
+            argos_fit::fdf::parse_fdf(text)?.to_fit_function()?.params.into_iter().map(|p| p.name).collect()
         }
     })
 }
 
 /// Turns the request's weighting into the engines' form.
-fn weighting(d: &FitData) -> Result<sheaf_fit::Weighting, FitError> {
+fn weighting(d: &FitData) -> Result<argos_fit::Weighting, FitError> {
     Ok(match d.weighting {
-        FitWeighting::None => sheaf_fit::Weighting::None,
-        FitWeighting::Statistical => sheaf_fit::Weighting::Statistical,
-        FitWeighting::Instrumental => sheaf_fit::Weighting::Instrumental(
+        FitWeighting::None => argos_fit::Weighting::None,
+        FitWeighting::Statistical => argos_fit::Weighting::Statistical,
+        FitWeighting::Instrumental => argos_fit::Weighting::Instrumental(
             d.y_error.clone().ok_or_else(|| FitError::BadFunction("instrumental weighting needs Y errors".into()))?,
         ),
-        FitWeighting::Direct => sheaf_fit::Weighting::Direct(
+        FitWeighting::Direct => argos_fit::Weighting::Direct(
             d.y_error.clone().ok_or_else(|| FitError::BadFunction("direct weighting needs a weight column".into()))?,
         ),
     })
@@ -1271,13 +1271,13 @@ fn closed_form_fixed(settings: &[ParamSetting], allowed: &[&str]) -> Result<Vec<
 fn nl_function(
     model: &FitModel,
     settings: &[ParamSetting],
-) -> Result<(sheaf_fit::nlsf::FitFunction, Option<String>), FitError> {
-    use sheaf_fit::nlsf;
+) -> Result<(argos_fit::nlsf::FitFunction, Option<String>), FitError> {
+    use argos_fit::nlsf;
     let (mut func, library_name) = match model {
         FitModel::BuiltIn(name) => {
-            let f = sheaf_fit::library::get(name).ok_or_else(|| {
+            let f = argos_fit::library::get(name).ok_or_else(|| {
                 FitError::BadFunction(format!(
-                    "there is no built-in fit function named '{name}' (sheaf fit --list shows them all)"
+                    "there is no built-in fit function named '{name}' (argos fit --list shows them all)"
                 ))
             })?;
             let n = f.name.clone();
@@ -1287,7 +1287,7 @@ fn nl_function(
             let names: Vec<&str> = params.iter().map(String::as_str).collect();
             (nlsf::FitFunction::from_formula("User defined", formula, &names)?, None)
         }
-        FitModel::Fdf(text) => (sheaf_fit::fdf::parse_fdf(text)?.to_fit_function()?, None),
+        FitModel::Fdf(text) => (argos_fit::fdf::parse_fdf(text)?.to_fit_function()?, None),
         _ => unreachable!("matched above"),
     };
     apply_settings(&mut func, settings)?;
@@ -1295,7 +1295,7 @@ fn nl_function(
 }
 
 /// Applies the start values, fixed values and bounds of `settings` to the parameters of `func`.
-fn apply_settings(func: &mut sheaf_fit::nlsf::FitFunction, settings: &[ParamSetting]) -> Result<(), FitError> {
+fn apply_settings(func: &mut argos_fit::nlsf::FitFunction, settings: &[ParamSetting]) -> Result<(), FitError> {
     for s in settings {
         let Some(at) = func.params.iter().position(|p| p.name == s.name) else {
             let known: Vec<&str> = func.params.iter().map(|p| p.name.as_str()).collect();
@@ -1346,7 +1346,7 @@ fn apply_settings(func: &mut sheaf_fit::nlsf::FitFunction, settings: &[ParamSett
 }
 
 fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Result<FittedModel, FitError> {
-    use sheaf_fit::{linear, nlsf};
+    use argos_fit::{linear, nlsf};
     let w = weighting(d)?;
     if d.rout.is_some() && !matches!(model, FitModel::BuiltIn(_) | FitModel::Formula { .. } | FitModel::Fdf(_)) {
         return Err(FitError::Failed(
@@ -1389,11 +1389,11 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                     ));
                 }
             };
-            let opts = sheaf_fit::xerr::XErrOptions {
+            let opts = argos_fit::xerr::XErrOptions {
                 confidence_level: d.confidence_level,
                 scale_errors: scale_errors(d) || d.weighting == FitWeighting::None,
             };
-            let report = sheaf_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
+            let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);
             let cov = report.covariance.clone();
             let (dof, s2) = (report.stats.dof, report.stats.reduced_chi_sqr);
@@ -1440,12 +1440,12 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 algorithm: d.algorithm,
             };
             let report = match d.rout {
-                Some(q) => sheaf_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
+                Some(q) => argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
                 None => nlsf::fit(&func, &d.x, &d.y, &opts)?,
             };
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let derived =
-                library_name.map(|n| sheaf_fit::library::derived_values(&n, &report.params)).unwrap_or_default();
+                library_name.map(|n| argos_fit::library::derived_values(&n, &report.params)).unwrap_or_default();
             let func = std::rc::Rc::new(func);
             let for_curve = func.clone();
             let for_bands_report = report.clone();
@@ -1454,7 +1454,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
                 bands: Some(Box::new(move |xs, level| {
-                    sheaf_fit::bands::nl_bands(&func, &for_bands_report, xs, level, scaled)
+                    argos_fit::bands::nl_bands(&func, &for_bands_report, xs, level, scaled)
                 })),
                 derived,
             })
@@ -1466,10 +1466,10 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
 mod tests {
     use super::*;
     use crate::template::Template;
-    use sheaf_fit::{Anova, Parameter, Statistics};
+    use argos_fit::{Anova, Parameter, Statistics};
 
     /// A straight-line least-squares engine written out by hand, enough to test the placement
-    /// of results. The real engines live in `sheaf-fit`.
+    /// of results. The real engines live in `argos-fit`.
     fn line_engine(d: &FitData) -> Result<FittedModel, FitError> {
         let pts: Vec<(f64, f64)> =
             d.x.iter().zip(&d.y).filter(|(x, y)| x.is_finite() && y.is_finite()).map(|(x, y)| (*x, *y)).collect();

@@ -52,7 +52,7 @@ static void putcomp(Worksheet &wks, int at, int test, const vector<int> &fac, in
 
 // inter: 1 with interaction; method: 0 none, else the means comparison type of the library (1 Tukey,
 // 2 Bonferroni, 3 Sidak, 4 Fisher, 5 Scheffe; the library's header lists another order, these are measured).
-double sheaf_anova2(int inter, int nA, int nB, int method, double alpha)
+double argos_anova2(int inter, int nA, int nB, int method, double alpha)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset da(wks, 0), db(wks, 1), dc(wks, 2);
@@ -128,7 +128,7 @@ double sheaf_anova2(int inter, int nA, int nB, int method, double alpha)
 
 // One-way ANOVA means comparison of k (up to 6) groups in the first k columns of the active sheet; the results
 // go to columns k.. : the pairs' index, mean difference, standard error, statistic, probability, lcl, ucl.
-double sheaf_anova1k(int k, int method, double alpha)
+double argos_anova1k(int k, int method, double alpha)
 {
 	Worksheet wks = Project.ActiveLayer();
 	vector<double> data;

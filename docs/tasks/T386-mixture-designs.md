@@ -1,6 +1,6 @@
 # T386: Mixture designs for one or more totals
 
-**Status:** done 2026-11-22 (Claude Windows "claude:2"). Sheaf's own (Origin 2016 has no design of
+**Status:** done 2026-11-22 (Claude Windows "claude:2"). Argos's own (Origin 2016 has no design of
 experiments; Origin 2026b's mixture designs were not run).
 HANDOFF C / origin-2026-2027-gaps "Mixture designs with several totals". Simplex lattice {q, m} and
 simplex centroid designs, optional axial check blends and overall centroid, scaled from pseudo-components

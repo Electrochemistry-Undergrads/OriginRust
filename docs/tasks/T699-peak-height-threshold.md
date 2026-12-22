@@ -7,7 +7,7 @@ Origin 2016 with `pkfind` (`re-workspace/scratch/t699`, local only). From the sp
 ## What it does
 
 - Confirms the automatic threshold (no `value`) is 20 % of the largest `|y|`, not of the largest `y`.
-- A height of 0 that the user gives keeps every peak, as `pkfind value:=0` does; Sheaf used the automatic 20 %
+- A height of 0 that the user gives keeps every peak, as `pkfind value:=0` does; Argos used the automatic 20 %
   threshold for it. `PeakFilter::at_least` maps a given height; `PeakFilter::Height(0.0)` keeps meaning automatic, so
   saved settings read as before.
 

@@ -1,7 +1,7 @@
 # T505: Manhattan plot colours, gaps and hit labels
 
 **Status:** done 2026-11-27 (Claude Windows "claude:3", statistics 33). Left item of T362 (claude:gmail's); Origin's
-Manhattan Plot app was not run, so this is Sheaf's own.
+Manhattan Plot app was not run, so this is Argos's own.
 **Size:** S. **Source:** T362 "Left".
 
 ## What it does

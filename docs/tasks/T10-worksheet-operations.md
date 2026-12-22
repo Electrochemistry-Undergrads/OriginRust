@@ -32,5 +32,5 @@ behaviour is not obvious (sort stability, missing values in sorts, masked points
 
 ## Done when
 
-Each finished operation: menu item live, undo works, UI test, `.sheaf` and `.opj` save keep the new
+Each finished operation: menu item live, undo works, UI test, `.argos` and `.opj` save keep the new
 state or name it in the save warnings; checks pass.

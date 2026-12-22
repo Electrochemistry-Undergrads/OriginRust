@@ -1,4 +1,4 @@
-//! Graph windows of an `.opj` file turned into [`sheaf_core::graph::Graph`] (spec section 10).
+//! Graph windows of an `.opj` file turned into [`argos_core::graph::Graph`] (spec section 10).
 //!
 //! What is read: the page size, for each layer the frame, the X and Y axis ranges, scale type,
 //! tick settings and tick label size, the axis titles and free text labels, whether a legend
@@ -9,13 +9,13 @@
 use super::details::{self, Tint, tint};
 use super::objects::{self, Place};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
-use sheaf_core::color::Color;
-use sheaf_core::column::Designation;
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::point_style::PointColors;
-use sheaf_core::shape::{Shape, ShapeKind};
-use sheaf_core::template::Template;
+use argos_core::color::Color;
+use argos_core::column::Designation;
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::point_style::PointColors;
+use argos_core::shape::{Shape, ShapeKind};
+use argos_core::template::Template;
 use std::collections::HashMap;
 
 /// Page sizes in the window header are in 1/600 inch.
@@ -1629,7 +1629,7 @@ fn read_curve(
         Tint::ByColumn if by_column().is_some() => plot.decor.colors = colors(by_column()),
         Tint::Mapped if by_column().is_some() => {
             plot.color_from = by_column();
-            notes.push("a plot is coloured by a colour map; Sheaf's own levels are used".into());
+            notes.push("a plot is coloured by a colour map; Argos's own levels are used".into());
         }
         Tint::ByColumn | Tint::Mapped => {
             notes.push("a plot takes its colours from data that is not a worksheet column".into());
@@ -1852,7 +1852,7 @@ mod tests {
         assert_eq!(l.bars.overlap_pct, 0.0);
         // A layer without column plots keeps the default gap.
         let g = build(&window(), &ids(), &mut warnings);
-        assert_eq!(g.layers[0].bars, sheaf_core::graph::BarSpacing::default());
+        assert_eq!(g.layers[0].bars, argos_core::graph::BarSpacing::default());
         // A width outside 0..100 percent is not a gap.
         let mut w = window();
         let mut odd = curve(2, 1, 203, [0, 0, 0, 0]);

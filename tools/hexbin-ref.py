@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/mpl_hexbin.rs: reference hexagon counts from matplotlib for the
-hexagonal binning of `sheaf-calc` (`hexbin.rs`, the Hexbin plot).
+hexagonal binning of `argos-calc` (`hexbin.rs`, the Hexbin plot).
 
 Usage: python3 -I tools/hexbin-ref.py > crates/calc/tests/fixtures/mpl_hexbin.rs
 Needs numpy and matplotlib (the numbers in the repository were made with matplotlib 3.11.2, numpy 2.5.4).
@@ -8,7 +8,7 @@ None of the numbers come from Origin, which documents its Hexbin controls but no
 `matplotlib.axes.Axes.hexbin(gridsize=(nx, ny), extent=(xmin, xmax, ymin, ymax), mincnt=1)` lays two
 interleaved rectangular lattices over the extent, assigns each point to the nearer lattice centre with the
 distance `dx^2 + 3 dy^2` in cell units, and returns the centres and counts. Together the two lattices are the
-pointy-top offset-row lattice of Sheaf with `nx + 1` centres in the even rows, `ny + 1` even rows plus `ny`
+pointy-top offset-row lattice of Argos with `nx + 1` centres in the even rows, `ny + 1` even rows plus `ny`
 odd rows, a row spacing of `(ymax - ymin) / (2 ny)`. The script also recomputes the counts by brute force
 over the lattice centres with numpy and asserts that both agree, so the fixture is two independent
 implementations. The inputs come from fixed seeds.

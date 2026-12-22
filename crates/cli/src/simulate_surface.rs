@@ -1,11 +1,11 @@
-//! `sheaf simulate-surface`: XYZ data of a surface fit function on a grid.
+//! `argos simulate-surface`: XYZ data of a surface fit function on a grid.
 
 use crate::args::SimulateSurfaceArgs;
 use crate::commands::{is_project, load_project, read_data_file, read_settings, save_project, write_sheet};
 use anyhow::{Result, bail};
-use sheaf_core::Project;
-use sheaf_ops::cli_simulate::simulate_surface_spec;
-use sheaf_ops::simulate_surface::{list_functions, run};
+use argos_core::Project;
+use argos_ops::cli_simulate::simulate_surface_spec;
+use argos_ops::simulate_surface::{list_functions, run};
 
 fn print_list() {
     let functions = list_functions();
@@ -56,13 +56,13 @@ pub fn simulate_surface(a: SimulateSurfaceArgs) -> Result<()> {
     }
     say!("{}", result.summary(&project));
     if quiet {
-        let text = sheaf_ops::tabular::sheet_to_bytes(ws, sheaf_ops::tabular::SheetFormat::Csv)?;
+        let text = argos_ops::tabular::sheet_to_bytes(ws, argos_ops::tabular::SheetFormat::Csv)?;
         print!("{}", String::from_utf8_lossy(&text));
     }
     if let Some(path) = &a.output {
-        if sheaf_ops::tabular::is_xlsx_path(path) {
-            let request = sheaf_ops::tabular::XlsxRequest::default();
-            sheaf_ops::tabular::write_xlsx(&project, result.book, Some(&ws.name), &request, path)?;
+        if argos_ops::tabular::is_xlsx_path(path) {
+            let request = argos_ops::tabular::XlsxRequest::default();
+            argos_ops::tabular::write_xlsx(&project, result.book, Some(&ws.name), &request, path)?;
             println!("wrote {}", path.display());
         } else {
             write_sheet(ws, path)?;

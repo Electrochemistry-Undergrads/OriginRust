@@ -1,14 +1,14 @@
 use super::*;
 use crate::{open_project, project_file};
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::project::Window;
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::{Workbook, Worksheet};
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::project::Window;
+use argos_core::template::Template;
+use argos_core::worksheet::{Workbook, Worksheet};
 use std::time::{Duration, SystemTime};
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-io-save-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-io-save-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -87,12 +87,12 @@ fn a_name_without_extension_becomes_opj() {
 }
 
 #[test]
-fn an_explicit_sheaf_path_stays_a_sheaf_project_without_companion() {
-    let dir = scratch("sheaf");
-    let out = save_project(&project_with_graph(), &dir.join("lab.sheaf")).unwrap();
+fn an_explicit_argos_path_stays_an_argos_project_without_companion() {
+    let dir = scratch("argos");
+    let out = save_project(&project_with_graph(), &dir.join("lab.argos")).unwrap();
     assert!(out.main_written && out.companion.is_none());
-    assert_eq!(project_file::load(&dir.join("lab.sheaf")).unwrap().graphs().count(), 1);
-    assert!(!project_file::is_companion(&dir.join("lab.sheaf")));
+    assert_eq!(project_file::load(&dir.join("lab.argos")).unwrap().graphs().count(), 1);
+    assert!(!project_file::is_companion(&dir.join("lab.argos")));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
 }
 
@@ -104,7 +104,7 @@ fn worksheet_comments_round_trip_in_native_and_opj_companion_saves() {
     let text = "Thermal scan\nKeep baseline at 25 °C.\n";
     p.workbook_mut(book).unwrap().sheets[0].comments = text.into();
 
-    let native = dir.join("lab.sheaf");
+    let native = dir.join("lab.argos");
     let saved = save_project(&p, &native).unwrap();
     assert!(saved.main_written && saved.companion.is_none());
     let opened = open_project(&native).unwrap();
@@ -121,17 +121,17 @@ fn worksheet_comments_round_trip_in_native_and_opj_companion_saves() {
 
 #[test]
 fn formulas_and_folders_are_written_into_the_opj_and_need_no_companion() {
-    use sheaf_core::column::RecalcMode;
+    use argos_core::column::RecalcMode;
     let dir = scratch("formula-folder");
     let opj = dir.join("lab.opj");
     let mut p = workbook_project();
     let b = p.workbooks().next().unwrap().sheets[0].columns[1].id;
     p.set_column_values_with(b, "col(A)+3", None, RecalcMode::Auto).unwrap();
     let book = p.windows[0].id();
-    p.root.folders.push(sheaf_core::project::Folder { name: "Runs".into(), windows: vec![book], ..Default::default() });
+    p.root.folders.push(argos_core::project::Folder { name: "Runs".into(), windows: vec![book], ..Default::default() });
     let out = save_project(&p, &opj).unwrap();
     assert!(out.main_written && out.companion.is_none(), "{:?}", out.warnings);
-    assert!(!dir.join("lab.opj.sheaf").exists());
+    assert!(!dir.join("lab.opj.argos").exists());
     let opened = open_project(&opj).unwrap();
     assert!(!opened.companion_used);
     let col = &opened.project.workbooks().next().unwrap().sheets[0].columns[1];
@@ -147,7 +147,7 @@ fn a_graph_is_written_into_the_opj_and_needs_no_companion() {
     let opj = dir.join("lab.opj");
     let out = save_project(&project_with_graph(), &opj).unwrap();
     assert!(out.main_written && out.companion.is_none(), "{:?}", out.warnings);
-    assert!(!dir.join("lab.opj.sheaf").exists());
+    assert!(!dir.join("lab.opj.argos").exists());
     let opened = open_project(&opj).unwrap();
     assert!(!opened.companion_used);
     assert_eq!(opened.project.graphs().count(), 1, "the graph is read back from the .opj");
@@ -159,20 +159,20 @@ fn a_project_the_opj_cannot_hold_gets_a_companion_that_opening_uses() {
     let opj = dir.join("lab.opj");
     let out = save_project(&lossy_project(), &opj).unwrap();
     assert!(out.main_written);
-    let companion = dir.join("lab.opj.sheaf");
+    let companion = dir.join("lab.opj.argos");
     assert_eq!(out.companion.as_deref(), Some(companion.as_path()));
     assert!(out.warnings.iter().any(|w| w.contains("Windows-1252")), "{:?}", out.warnings);
-    assert!(out.status().contains("lab.opj.sheaf"));
+    assert!(out.status().contains("lab.opj.argos"));
     assert!(out.details().unwrap().contains("Windows-1252"));
     assert!(project_file::is_companion(&companion));
-    // The user's own lab.sheaf is a different name and is not created.
-    assert!(!dir.join("lab.sheaf").exists());
+    // The user's own lab.argos is a different name and is not created.
+    assert!(!dir.join("lab.argos").exists());
     // The opj alone has a question mark; opening it picks the companion, which has the character.
     let opened = open_project(&opj).unwrap();
     assert!(opened.companion_used && !opened.foreign);
     assert_eq!(long_name_of_b(&opened.project).as_deref(), Some("\u{3a9} (ohm)"));
     assert_eq!(opened.save_path.as_deref(), Some(opj.as_path()));
-    assert!(opened.warnings[0].contains("lab.opj.sheaf"));
+    assert!(opened.warnings[0].contains("lab.opj.argos"));
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn a_workbook_only_project_has_no_companion_and_an_old_marked_companion_is_delet
     let dir = scratch("clean");
     let opj = dir.join("lab.opj");
     save_project(&lossy_project(), &opj).unwrap();
-    let companion = dir.join("lab.opj.sheaf");
+    let companion = dir.join("lab.opj.argos");
     assert!(companion.exists());
     let out = save_project(&workbook_project(), &opj).unwrap();
     assert!(out.companion.is_none() && out.warnings.is_empty());
@@ -190,10 +190,10 @@ fn a_workbook_only_project_has_no_companion_and_an_old_marked_companion_is_delet
 }
 
 #[test]
-fn a_companion_that_sheaf_did_not_write_is_never_deleted() {
+fn a_companion_that_argos_did_not_write_is_never_deleted() {
     let dir = scratch("foreign-companion");
     let opj = dir.join("lab.opj");
-    let theirs = dir.join("lab.opj.sheaf");
+    let theirs = dir.join("lab.opj.argos");
     project_file::save(&workbook_project(), &theirs).unwrap();
     let out = save_project(&workbook_project(), &opj).unwrap();
     assert!(out.companion_removed.is_none());
@@ -217,7 +217,7 @@ fn a_refused_project_writes_the_companion_only_and_leaves_the_old_opj_alone() {
     assert!(!out.main_written);
     assert!(out.refusal.is_some());
     assert_eq!(std::fs::read(&opj).unwrap(), before, "the old .opj is untouched");
-    let companion = dir.join("lab.opj.sheaf");
+    let companion = dir.join("lab.opj.argos");
     assert!(project_file::is_companion(&companion));
     assert!(out.status().contains("Could not write"));
     assert!(out.details().unwrap().contains("not written"));
@@ -235,7 +235,7 @@ fn a_refused_project_with_no_old_opj_writes_no_opj() {
     let out = save_project(&p, &dir.join("lab.opj")).unwrap();
     assert!(!out.main_written);
     assert!(!dir.join("lab.opj").exists());
-    assert!(dir.join("lab.opj.sheaf").exists());
+    assert!(dir.join("lab.opj.argos").exists());
 }
 
 #[test]
@@ -256,25 +256,25 @@ fn opening_a_companion_by_name_saves_to_its_opj() {
     let dir = scratch("by-name");
     let opj = dir.join("lab.opj");
     save_project(&lossy_project(), &opj).unwrap();
-    let opened = open_project(&dir.join("lab.opj.sheaf")).unwrap();
+    let opened = open_project(&dir.join("lab.opj.argos")).unwrap();
     assert_eq!(opened.save_path.as_deref(), Some(opj.as_path()));
-    let plain = dir.join("plain.sheaf");
+    let plain = dir.join("plain.argos");
     project_file::save(&workbook_project(), &plain).unwrap();
     assert_eq!(open_project(&plain).unwrap().save_path.as_deref(), Some(plain.as_path()));
 }
 
 #[test]
 fn companion_names() {
-    assert_eq!(companion_path(Path::new("d/x.opj")), PathBuf::from("d/x.opj.sheaf"));
-    assert_eq!(companion_target(Path::new("d/x.opj.sheaf")), Some(PathBuf::from("d/x.opj")));
-    assert_eq!(companion_target(Path::new("d/x.sheaf")), None);
+    assert_eq!(companion_path(Path::new("d/x.opj")), PathBuf::from("d/x.opj.argos"));
+    assert_eq!(companion_target(Path::new("d/x.opj.argos")), Some(PathBuf::from("d/x.opj")));
+    assert_eq!(companion_target(Path::new("d/x.argos")), None);
 }
 
 #[test]
 fn a_companion_name_held_by_a_users_own_file_is_never_replaced() {
     let dir = scratch("clobber");
-    let companion = dir.join("lab.opj.sheaf");
-    // A plain .sheaf project (not marked as a companion) sits under the companion's name.
+    let companion = dir.join("lab.opj.argos");
+    // A plain .argos project (not marked as a companion) sits under the companion's name.
     project_file::save(&workbook_project(), &companion).unwrap();
     let before = std::fs::read(&companion).unwrap();
     let err = save_project(&lossy_project(), &dir.join("lab.opj")).unwrap_err();
@@ -354,7 +354,7 @@ fn a_polar_layer_is_kept_by_the_companion_and_the_opj_warns() {
     assert!(opened.companion_used);
     let layer = &opened.project.graphs().next().unwrap().layers[0];
     let polar = layer.coords.polar().expect("the polar layer comes back from the companion");
-    assert_eq!(polar.radius, sheaf_core::graph::RadiusColumn::X);
+    assert_eq!(polar.radius, argos_core::graph::RadiusColumn::X);
 }
 
 #[test]
@@ -385,12 +385,12 @@ fn a_save_to_opju_is_refused_and_writes_nothing() {
     assert!(matches!(err, IoError::OpjuWrite { .. }), "{err}");
     assert!(err.to_string().contains(".opj"), "the message points to .opj: {err}");
     assert!(!path.exists(), "no file is written");
-    assert!(!dir.join("fig.opju.sheaf").exists(), "and no companion");
+    assert!(!dir.join("fig.opju.argos").exists(), "and no companion");
 }
 
 #[test]
-fn page_setup_survives_a_sheaf_project_and_the_opj_companion() {
-    use sheaf_core::page_setup::{Margins, Orientation, PageSetup, Paper};
+fn page_setup_survives_an_argos_project_and_the_opj_companion() {
+    use argos_core::page_setup::{Margins, Orientation, PageSetup, Paper};
     let dir = scratch("page-setup");
     let mut p = project_with_graph();
     p.page_setup = PageSetup {
@@ -398,10 +398,10 @@ fn page_setup_survives_a_sheaf_project_and_the_opj_companion() {
         orientation: Orientation::Landscape,
         margins: Margins { left: 10.0, top: 20.0, right: 30.0, bottom: 40.0 },
     };
-    // A .sheaf project.
-    let out = save_project(&p, &dir.join("a.sheaf")).unwrap();
+    // A .argos project.
+    let out = save_project(&p, &dir.join("a.argos")).unwrap();
     assert!(out.main_written);
-    assert_eq!(project_file::load(&dir.join("a.sheaf")).unwrap().page_setup, p.page_setup);
+    assert_eq!(project_file::load(&dir.join("a.argos")).unwrap().page_setup, p.page_setup);
     // An .opj cannot hold it: the companion does, and opening the .opj takes the companion.
     let out = save_project(&p, &dir.join("b.opj")).unwrap();
     assert!(out.companion.is_some(), "{:?}", out.warnings);
@@ -416,14 +416,14 @@ fn page_setup_survives_a_sheaf_project_and_the_opj_companion() {
 
 #[test]
 fn automatic_legend_position_survives_native_and_companion_saves() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
     let dir = scratch("automatic-legend");
     let mut p = workbook_project();
     let column = p.workbooks().next().unwrap().sheet().columns[1].id;
     let graph = p.plot_columns(Template::Line, &[column]).unwrap();
     for position in [LegendPosition::Automatic, LegendPosition::TopRight, LegendPosition::Manual { x: 0.7, y: -0.1 }] {
         p.graph_mut(graph).unwrap().layers[0].legend.position = position;
-        let native = dir.join("legend.sheaf");
+        let native = dir.join("legend.argos");
         save_project(&p, &native).unwrap();
         assert_eq!(open_project(&native).unwrap().project, p);
     }
@@ -438,8 +438,8 @@ fn automatic_legend_position_survives_native_and_companion_saves() {
 }
 
 #[test]
-fn legend_follow_plot_color_survives_sheaf_bare_opj_and_companion_saves() {
-    use sheaf_core::{Color, graph::LegendPosition};
+fn legend_follow_plot_color_survives_argos_bare_opj_and_companion_saves() {
+    use argos_core::{Color, graph::LegendPosition};
     let dir = scratch("legend-follow-plot");
     let mut p = workbook_project();
     let column = p.workbooks().next().unwrap().sheet().columns[1].id;
@@ -459,9 +459,9 @@ fn legend_follow_plot_color_survives_sheaf_bare_opj_and_companion_saves() {
     assert_eq!(raw.graphs[0].layers[0].plots[0].line.color, Color::BLUE);
 
     p.graph_mut(graph).unwrap().layers[0].legend.font.color = Color::RED;
-    let sheaf = dir.join("legend.sheaf");
-    save_project(&p, &sheaf).unwrap();
-    assert_eq!(open_project(&sheaf).unwrap().project, p);
+    let argos = dir.join("legend.argos");
+    save_project(&p, &argos).unwrap();
+    assert_eq!(open_project(&argos).unwrap().project, p);
     let opj = dir.join("legend.opj");
     let out = save_project(&p, &opj).unwrap();
     assert!(out.warnings.iter().any(|w| w.contains("fixed legend text colour")), "{:?}", out.warnings);
@@ -485,7 +485,7 @@ fn a_project_without_data_reloads_with_its_columns_and_no_values_in_both_formats
     }
     let stripped = p.without_data();
     let dir = scratch("nodata");
-    for name in ["a.sheaf", "b.opj"] {
+    for name in ["a.argos", "b.opj"] {
         let path = dir.join(name);
         save_project(&stripped, &path).unwrap();
         let back = open_project(&path).unwrap().project;
@@ -517,8 +517,8 @@ fn window_comments_of_books_go_in_the_opj_itself() {
 
 #[test]
 fn custom_scale_links_round_trip_in_native_and_opj_companion_saves() {
-    use sheaf_core::graph::ScaleLink;
-    use sheaf_core::layers::UserDefinedLayer;
+    use argos_core::graph::ScaleLink;
+    use argos_core::layers::UserDefinedLayer;
 
     let dir = scratch("custom-scale-link");
     let mut project = project_with_graph();
@@ -533,7 +533,7 @@ fn custom_scale_links_round_trip_in_native_and_opj_companion_saves() {
         )
         .unwrap();
 
-    let native = dir.join("lab.sheaf");
+    let native = dir.join("lab.argos");
     let saved = save_project(&project, &native).unwrap();
     assert!(saved.main_written && saved.companion.is_none());
     let opened = open_project(&native).unwrap().project;
@@ -551,8 +551,8 @@ fn custom_scale_links_round_trip_in_native_and_opj_companion_saves() {
 
 #[test]
 fn nonlinear_custom_scale_preserves_formulas_in_project_and_companion() {
-    use sheaf_core::graph::ScaleKind;
-    use sheaf_core::scales::CustomScale;
+    use argos_core::graph::ScaleKind;
+    use argos_core::scales::CustomScale;
 
     let dir = scratch("nonlinear-custom-scale");
     let mut project = project_with_graph();
@@ -564,7 +564,7 @@ fn nonlinear_custom_scale_preserves_formulas_in_project_and_companion() {
     axis.min = Some(1.0);
     axis.max = Some(5.0);
 
-    let native = dir.join("lab.sheaf");
+    let native = dir.join("lab.argos");
     assert!(save_project(&project, &native).unwrap().main_written);
     let reopened = open_project(&native).unwrap().project;
     let axis = &reopened.graph(id).unwrap().layers[0].x_axis;

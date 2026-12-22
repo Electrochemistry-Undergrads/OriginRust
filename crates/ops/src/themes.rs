@@ -1,23 +1,23 @@
 //! Saved import settings on the command line: `--theme NAME` and `--last-used` read the same
-//! stores as the Dialog Theme row of the import windows (`sheaf_io::themes`) and turn the stored
+//! stores as the Dialog Theme row of the import windows (`argos_io::themes`) and turn the stored
 //! settings into [`ReadSettings`]. The command-line flags are applied over them (see [`merge`]).
 //! The rules are in `docs/spec/import-ascii.md`, section 17.
 
 use crate::read::{DataFormat, NoFlagOptions, ReadSettings, SharedOptions, ThousandsSetting};
 use anyhow::{Result, anyhow};
-use sheaf_core::datetime::DateOrder;
-use sheaf_io::ImportKind;
-use sheaf_io::ascii::{AsciiOptions, Blocks, DateImport, Delimiter, Thousands};
-use sheaf_io::chi::ChiOptions;
-use sheaf_io::excel::ExcelOptions;
-use sheaf_io::themes::{
+use argos_core::datetime::DateOrder;
+use argos_io::ImportKind;
+use argos_io::ascii::{AsciiOptions, Blocks, DateImport, Delimiter, Thousands};
+use argos_io::chi::ChiOptions;
+use argos_io::excel::ExcelOptions;
+use argos_io::themes::{
     self, AsciiSettings, ChiSettings, DEFAULT_LABEL, ExcelSettings, LAST_USED_LABEL, Settings, ThemeError,
 };
 use std::path::{Path, PathBuf};
 
 /// The environment variable that names the folder of the saved themes (tests set it, or give
 /// `--themes-dir`, so that they never read the real settings folder).
-pub const DIR_ENV: &str = "SHEAF_THEMES_DIR";
+pub const DIR_ENV: &str = "ARGOS_THEMES_DIR";
 
 /// The theme list entry the flags ask for: the name of `--theme`, or `<last used>` for
 /// `--last-used`; `None` when neither is given.
@@ -29,7 +29,7 @@ pub fn entry(theme: Option<&str>, last_used: bool) -> Option<String> {
     }
 }
 
-/// The folder of the theme files: `--themes-dir`, else `$SHEAF_THEMES_DIR`, else the settings folder.
+/// The folder of the theme files: `--themes-dir`, else `$ARGOS_THEMES_DIR`, else the settings folder.
 pub fn themes_dir(flag: Option<&Path>) -> Result<PathBuf> {
     if let Some(dir) = flag {
         return Ok(dir.to_path_buf());

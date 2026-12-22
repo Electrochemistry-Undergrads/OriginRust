@@ -8,9 +8,10 @@ mod drag;
 mod range;
 
 use super::cond_format::{range_text, rule_text};
+use crate::buttons::{PushButton as _, push};
+use argos_core::condformat::CondRange;
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::condformat::CondRange;
-use sheaf_core::{Document, WindowId};
 
 /// What the window asks of the application after a frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +63,7 @@ impl CondManagerDialog {
     }
 
     /// Puts a range selected on the worksheet into the open range editor; Enter applies it as if typed.
-    pub fn pick_range(&mut self, sheet: &sheaf_core::Worksheet, picked: &CondRange) {
+    pub fn pick_range(&mut self, sheet: &argos_core::Worksheet, picked: &CondRange) {
         if let Some(edit) = &mut self.range_edit {
             edit.text = range::format(sheet, picked);
             edit.invalid = false;
@@ -213,26 +214,26 @@ impl CondManagerDialog {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let sel = self.selected;
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Edit Rule")).clicked()
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Edit Rule"))).clicked()
                         && let Some(i) = sel
                     {
                         outcome = ManagerOutcome::EditRule { sheet: sheet_index, index: i };
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i > 0), egui::Button::new("Move Up")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i > 0), push(egui::Button::new("Move Up"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i - 1));
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), egui::Button::new("Move Down")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), push(egui::Button::new("Move Down"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i + 1));
                     }
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Remove")).clicked() {
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Remove"))).clicked() {
                         remove = sel;
                     }
                     ui.add_space(12.0);
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = ManagerOutcome::Closed;
                     }
                 });
@@ -300,9 +301,9 @@ impl CondManagerDialog {
 
 /// The rule list of one sheet of a workbook.
 fn formats_of(
-    p: &mut sheaf_core::Project,
+    p: &mut argos_core::Project,
     book: WindowId,
     sheet: usize,
-) -> Option<&mut Vec<sheaf_core::condformat::CondFormat>> {
+) -> Option<&mut Vec<argos_core::condformat::CondFormat>> {
     p.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)).map(|s| &mut s.cond_formats)
 }

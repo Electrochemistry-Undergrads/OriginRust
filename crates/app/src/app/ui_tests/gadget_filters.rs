@@ -84,8 +84,8 @@ fn cumulative_shading(case: ShadeCase) -> (Paths, Paths) {
         4.5
     };
     assert!((gadget.result(&x, &y).unwrap().area - area).abs() < 1e-12);
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap().remove(0);
-    let place = sheaf_plot::stack_places(project(&h), id, 0).unwrap()[1];
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap().remove(0);
+    let place = argos_plot::stack_places(project(&h), id, 0).unwrap()[1];
     let ctx = egui::Context::default();
     let output = ctx.run(egui::RawInput::default(), |ctx| {
         egui::CentralPanel::default().show(ctx, |ui| {

@@ -7,8 +7,8 @@ with `plotxy`, `layer.y.type=10` and `layer -a` (`re-workspace/scratch/t706`, lo
 
 ## Result
 
-The table of 15 ranges is in the spec. Origin's limit list reaches 0.0001 and 99.99 (Sheaf's stops at 0.001 and
-99.9), and no simple rule reproduces every default `inc`; Sheaf's thresholds match 12 of 15.
+The table of 15 ranges is in the spec. Origin's limit list reaches 0.0001 and 99.99 (Argos's stops at 0.001 and
+99.9), and no simple rule reproduces every default `inc`; Argos's thresholds match 12 of 15.
 
 ## Left
 

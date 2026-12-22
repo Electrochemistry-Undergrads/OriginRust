@@ -3,8 +3,8 @@
 
 use super::graph::{ANN_COLOR_AT, color_code, f64_at, u8_at, u16_at, u32_at};
 use super::window::WinAnnotation;
-use sheaf_core::graph::{Axis, Dash, ScaleKind};
-use sheaf_core::shape::{Shape, ShapeKind};
+use argos_core::graph::{Axis, Dash, ScaleKind};
+use argos_core::shape::{Shape, ShapeKind};
 
 /// Class of an annotation: the byte in its header.
 const ANN_CLASS_AT: usize = 0x02;

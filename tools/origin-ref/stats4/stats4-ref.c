@@ -17,7 +17,7 @@ static void put(Worksheet &wks, int col, const vector<double> &v)
 }
 
 // type: 1 Tukey, 2 Bonferroni, 3 Sidak, 4 Fisher, 5 Scheffe, 6 Dunnett, 7 Bonferroni-Holm, 8 Sidak-Holm
-double sheaf_mc(int k, int type, double alpha)
+double argos_mc(int k, int type, double alpha)
 {
 	Worksheet wks = Project.ActiveLayer();
 	vector<double> data;

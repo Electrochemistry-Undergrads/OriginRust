@@ -1,14 +1,14 @@
 //! Options of the Data Manipulation windows (Subtract Straight Line, Reduce Duplicate X Data, Reduce
 //! to Evenly Spaced X, Curve Translate X and Y) and of Mathematics > Median Filter, for the shared
 //! analysis window in `analysis.rs`. The tools themselves are `Tool::SubtractLine`, `ReduceDup`,
-//! `ReduceX`, `Translate` and `MedianFilter` of `sheaf_core::analysis` (spec:
+//! `ReduceX`, `Translate` and `MedianFilter` of `argos_core::analysis` (spec:
 //! `docs/spec/analysis-tools.md` section 12).
 
-use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{
+use argos_core::analysis::{
     DupMethod, LinePoint, MedianEdge, MedianFilterSpec, REDUCE_AUTO_FACTOR, ReduceDupSpec, ReduceGroup, ReduceMethod,
     ReduceOptions, Shift, SubtractLineSpec, Tool, TranslateAxis, TranslateSpec, dup_method_name,
 };
+use eframe::egui::{self, DragValue};
 
 use super::analysis::AnalysisKind;
 

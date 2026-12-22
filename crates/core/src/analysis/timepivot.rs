@@ -1,5 +1,5 @@
 //! Worksheet > Time Series Pivot as a tool of `Project::analyze` (T358; Origin 2025's Time Series Pivot, not in
-//! Origin 2016, so the rules and layout are Sheaf's own; `docs/spec/statistics.md` section 32).
+//! Origin 2016, so the rules and layout are Argos's own; `docs/spec/statistics.md` section 32).
 //!
 //! The X column holds date-time numbers (Origin's day numbers, [`crate::datetime`]); every chosen Y column is
 //! summarized per calendar period by one statistic. Periods without a value are left out.

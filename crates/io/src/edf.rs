@@ -14,15 +14,15 @@
 //! `(d - dmin) * gain + pmin` differs by under a step). Each column has a sampling interval starting at the
 //! recording's start as a date number, in steps of the whole duration / (samples - 1) days (taken from the start and end date numbers, as Origin did, so
 //! it carries their rounding), named by the label. Origin
-//! refuses EDF+ files; Sheaf reads them and leaves out their `EDF Annotations` signals.
+//! refuses EDF+ files; Argos reads them and leaves out their `EDF Annotations` signals.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::datetime;
-use sheaf_core::sampling::SamplingInterval;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::datetime;
+use argos_core::sampling::SamplingInterval;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most samples read per signal, and the most signals.
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn edf_plus_leaves_out_annotations() {
-        // Origin refuses EDF+; Sheaf reads the signals and leaves out the annotation channel.
+        // Origin refuses EDF+; Argos reads the signals and leaves out the annotation channel.
         let bytes = file(
             &[
                 S { label: "ECG", dim: "mV", p: (-5.0, 5.0), d: (-32768, 32767), records: vec![vec![1, 2, 3]] },

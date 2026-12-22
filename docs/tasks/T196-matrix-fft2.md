@@ -7,7 +7,7 @@
 
 ## Done
 
-- `sheaf_calc::fft2::fft2` (rustfft, rows then columns) and `Project::matrix_fft2`. `MatrixCmd::Fft2`
+- `argos_calc::fft2::fft2` (rustfft, rows then columns) and `Project::matrix_fft2`. `MatrixCmd::Fft2`
   and `MatrixCmd::Ifft2` are in the matrix bar's Analysis > Signal Processing > FFT and in the
   workbook and graph Analysis menus.
 - Tests: `fft2::tests::matches_numpy_fft2_and_inverts` and

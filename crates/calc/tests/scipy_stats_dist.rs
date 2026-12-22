@@ -4,7 +4,7 @@
 //! `dist_fit` follows Origin's Distribution Fit, which differs from scipy's maximum likelihood fit in the sigma of
 //! the normal and the lognormal (divisor n - 1, scipy: n) and so in what depends on it: the K-S distance and the
 //! Anderson-Darling A2 of those two families (spec 16.1). The expectations are converted accordingly:
-//! `sheaf_params` turns scipy's parameters into the fit's `params`; `DistFit::ml_params`, the log-likelihood, AIC
+//! `argos_params` turns scipy's parameters into the fit's `params`; `DistFit::ml_params`, the log-likelihood, AIC
 //! and BIC are scipy's (maximum likelihood) for every family; D of the normal and lognormal is checked at scipy's
 //! own parameters through `dist_cdf`, and at the fit's parameters for self-consistency. The Weibull keeps
 //! scipy's order (shape, scale) in `params`; Origin's report order is `Family::report_order`.
@@ -26,8 +26,8 @@
 #[path = "fixtures/scipy_stats_dist.rs"]
 mod fixtures;
 
+use argos_calc::*;
 use fixtures::*;
-use sheaf_calc::*;
 
 fn family(code: usize) -> Family {
     [Family::Normal, Family::Lognormal, Family::Exponential, Family::Gamma, Family::Weibull][code]
@@ -39,7 +39,7 @@ fn near(what: &str, got: f64, want: f64, rel: f64, abs: f64) {
 
 /// scipy's parameters in the definition of `DistFit::params`: the normal and lognormal SD with divisor n - 1
 /// (scipy: n).
-fn sheaf_params(fam: Family, p: &[f64], n: usize) -> Vec<f64> {
+fn argos_params(fam: Family, p: &[f64], n: usize) -> Vec<f64> {
     match fam {
         Family::Normal | Family::Lognormal => vec![p[0], p[1] * (n as f64 / (n as f64 - 1.0)).sqrt()],
         _ => p.to_vec(),
@@ -69,8 +69,8 @@ fn fits_match_scipy() {
         assert_eq!(r.n, c.data.len());
         assert_eq!(r.params.len(), c.params.len());
         let scipy_rel = if fam == Family::Weibull { 1e-4 } else { 1e-9 };
-        let want = sheaf_params(fam, c.params, c.data.len());
-        let want_scipy = sheaf_params(fam, c.params_scipy, c.data.len());
+        let want = argos_params(fam, c.params, c.data.len());
+        let want_scipy = argos_params(fam, c.params_scipy, c.data.len());
         for ((got, want), scipy) in r.params.iter().zip(&want).zip(&want_scipy) {
             near(&what("parameter"), *got, *want, 1e-9, 0.0);
             near(&what("parameter (scipy fit)"), *got, *scipy, scipy_rel, 0.0);
@@ -168,7 +168,7 @@ fn the_estimates_solve_the_likelihood_equations() {
         }
         // The scipy estimate is never better than ours.
         assert!(
-            dist_log_likelihood(fam, &sheaf_params(fam, c.params_scipy, c.data.len()), c.data)
+            dist_log_likelihood(fam, &argos_params(fam, c.params_scipy, c.data.len()), c.data)
                 <= r.log_likelihood + 1e-9
         );
     }

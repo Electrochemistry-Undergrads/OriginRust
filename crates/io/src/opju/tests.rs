@@ -6,8 +6,8 @@ use super::coding::EMPTY;
 use super::testutil::{classic, number, opju_from, plain, record};
 use super::*;
 use crate::opj::testutil::dataset_header;
-use sheaf_core::column::{Column, Designation};
-use sheaf_core::{ColumnData, Project};
+use argos_core::column::{Column, Designation};
+use argos_core::{ColumnData, Project};
 
 fn read(bytes: &[u8]) -> Result<OpjImport, IoError> {
     read_opju_bytes(bytes, Path::new("made.opju"))
@@ -36,7 +36,7 @@ fn small_project() -> Vec<u8> {
     let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.1, 0.2, f64::NAN, 0.4])).unwrap();
     let t = ["one", "two", "two", "\u{b5}m"].map(String::from).to_vec();
     p.add_column(book, 0, Designation::Label, ColumnData::text(t)).unwrap();
-    let graph = p.add_graph(sheaf_core::template::Template::Line);
+    let graph = p.add_graph(argos_core::template::Template::Line);
     p.add_plot_xy(graph, 0, Some(x), y, None).unwrap();
     opju_from(&crate::opj::write_named(&p, "small", 0.0).unwrap().bytes)
 }
@@ -166,7 +166,7 @@ fn damaged_bytes_and_cut_files_give_errors_not_panics() {
 
 #[test]
 fn open_project_gives_the_graph_of_an_opju_file() {
-    let dir = std::env::temp_dir().join(format!("sheaf-opju-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-opju-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("made.OPJU");
     std::fs::write(&path, small_project()).unwrap();
@@ -177,12 +177,12 @@ fn open_project_gives_the_graph_of_an_opju_file() {
     assert!(opened.warnings[0].contains("Unicode project"), "{:?}", opened.warnings);
 }
 
-/// Reads every `.opju` file of the folder in `SHEAF_OPJU_SAMPLES`; run by hand, no sample is part of the
+/// Reads every `.opju` file of the folder in `ARGOS_OPJU_SAMPLES`; run by hand, no sample is part of the
 /// repository.
 #[test]
-#[ignore = "needs a folder of .opju files in SHEAF_OPJU_SAMPLES"]
+#[ignore = "needs a folder of .opju files in ARGOS_OPJU_SAMPLES"]
 fn every_sample_file_is_read_to_its_end() {
-    let dir = std::env::var("SHEAF_OPJU_SAMPLES").expect("SHEAF_OPJU_SAMPLES");
+    let dir = std::env::var("ARGOS_OPJU_SAMPLES").expect("ARGOS_OPJU_SAMPLES");
     let mut n = 0;
     for e in std::fs::read_dir(dir).unwrap() {
         let path = e.unwrap().path();

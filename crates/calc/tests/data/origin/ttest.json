@@ -659,7 +659,7 @@
      "rel": 3e-06
     }
    },
-   "note": "Mean near 1e6: the difference of the mean and 1e6 keeps about 8 digits in doubles. The exact t is 0.8909617613; Origin is 1.6e-9 and Sheaf 2.6e-9 above it, so t is compared to 1e-8.",
+   "note": "Mean near 1e6: the difference of the mean and 1e6 keeps about 8 digits in doubles. The exact t is 0.8909617613; Origin is 1.6e-9 and Argos 2.6e-9 above it, so t is compared to 1e-8.",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -701,10 +701,10 @@
     }
    },
    "known": {
-    "lcl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off.",
-    "ucl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Sheaf's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off."
+    "lcl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Argos's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off.",
+    "ucl": "Origin's t quantile for 4 degrees of freedom is less exact than at 7 (the old 3e-6 tolerance): Argos's limits equal the exact ones (scipy) to the last digit, Origin's are 6e-6 off."
    },
-   "note": "Origin leaves missing values out; the test table drops NaN before calling Sheaf, as the app does.",
+   "note": "Origin leaves missing values out; the test table drops NaN before calling Argos, as the app does.",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -911,7 +911,7 @@
     }
    },
    "known": {
-    "t": "Every difference is exactly -1. Origin's standard deviation of the differences comes out about 3e-8 instead of 0, so its t is -7.5e7; Sheaf's is -inf. p and the limits agree."
+    "t": "Every difference is exactly -1. Origin's standard deviation of the differences comes out about 3e-8 instead of 0, so its t is -7.5e7; Argos's is -inf. p and the limits agree."
    },
    "note": "Every difference is -1, so the standard deviation of the differences is 0.",
    "origin": {

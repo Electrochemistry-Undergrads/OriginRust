@@ -958,7 +958,7 @@ impl Project {
 
     /// Opening a window file (File > Save Window As): like [`Project::append`], but the windows
     /// join this project's root folder and no folder is made (Origin adds a window to the active
-    /// folder; Sheaf has no active folder yet). `other`'s folders are dropped.
+    /// folder; Argos has no active folder yet). `other`'s folders are dropped.
     pub fn append_windows(&mut self, other: Project) -> (Vec<WindowId>, usize) {
         self.append_into(other, None)
     }
@@ -1834,7 +1834,7 @@ impl Project {
     /// Binned Data, measured by T319): the categories sorted by count, most first (equal counts in their order in
     /// the sheet), written to a new sheet "ParetoBinN" of the categories' book with the columns Data, Count and
     /// Cumulative Frequency (their comments the category column's name), and drawn from it as the raw-data Pareto
-    /// chart is. Rows without a category or a count are left out (Sheaf's choice).
+    /// chart is. Rows without a category or a count are left out (Argos's choice).
     pub fn plot_pareto_binned(&mut self, data: ColumnId, counts: ColumnId) -> Result<WindowId, ProjectError> {
         let dcol = self.column(data).ok_or(ProjectError::NoSuchColumn(data))?;
         let values = self.numeric(counts).ok_or(ProjectError::ParetoNeedsColumn)?.to_vec();
@@ -2250,7 +2250,7 @@ impl Project {
     /// Turns the plots of a new graph into a lollipop plot: vertical drop lines to the next data
     /// plot and, as Origin's template exchanges X and Y, each plot's X and Y columns traded (with
     /// the two axes) when every plot has an X column. Plots against the row number cannot be
-    /// exchanged here (Sheaf's own limit, unmeasured), so those lollipops stand upright.
+    /// exchanged here (Argos's own limit, unmeasured), so those lollipops stand upright.
     fn make_lollipop(&mut self, graph: WindowId, ys: &[ColumnId]) {
         let labels: Vec<String> =
             ys.iter().map(|y| self.column(*y).map(|c| c.display_name().to_string()).unwrap_or_default()).collect();
@@ -2485,17 +2485,17 @@ impl Project {
         use crate::Color;
         use crate::graph::{FillPattern, FillStyle, HistogramStyle, LegendPosition};
         let columns: Vec<ColumnId> = ys.iter().copied().filter(|y| self.numeric(*y).is_some()).collect();
-        let opts = sheaf_calc::freq::FreqOptions {
+        let opts = argos_calc::freq::FreqOptions {
             min: None,
             max: None,
-            size: sheaf_calc::freq::BinSize::Auto,
+            size: argos_calc::freq::BinSize::Auto,
             below: false,
             above: false,
         };
         let styles: Vec<Option<HistogramStyle>> = columns
             .iter()
             .map(|y| {
-                sheaf_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
+                argos_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
                     let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
                     HistogramStyle {
                         bin_size: Some(freq.bin_size),
@@ -2554,14 +2554,14 @@ impl Project {
         // The bins cover the values each panel's histogram uses: the rows that show (passing the sheet's filter,
         // and not masked while Hide Masked Points is on).
         let all: Vec<f64> = columns.iter().flat_map(|y| self.shown_values(*y)).filter(|v| v.is_finite()).collect();
-        let opts = sheaf_calc::freq::FreqOptions {
+        let opts = argos_calc::freq::FreqOptions {
             min: None,
             max: None,
-            size: sheaf_calc::freq::BinSize::Auto,
+            size: argos_calc::freq::BinSize::Auto,
             below: false,
             above: false,
         };
-        let freq = sheaf_calc::freq::freq_counts(&all, &opts).ok_or(ProjectError::StackedHistogramsNeedNumbers)?;
+        let freq = argos_calc::freq::freq_counts(&all, &opts).ok_or(ProjectError::StackedHistogramsNeedNumbers)?;
         let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
         let style = HistogramStyle {
             bin_size: Some(freq.bin_size),

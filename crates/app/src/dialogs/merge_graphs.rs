@@ -1,15 +1,16 @@
 //! Graph > Merge Graph Windows... (T60): copies the layers of several graphs into the cells of one
 //! new graph, over [`Project::merge_graphs`].
 
+use crate::buttons::{PushButton as _, push};
 use crate::workspace::{Mode, Workspace};
-use eframe::egui;
-use sheaf_core::column::default_short_name;
-use sheaf_core::merge::{
+use argos_core::column::default_short_name;
+use argos_core::merge::{
     MERGE_PAGE_IN, MergeError, MergeLabelPosition, MergeOptions, MergePanelLabel, MergeTextScale, auto_grid,
     source_panel_roots,
 };
-use sheaf_core::{Document, Project, WindowId};
-use sheaf_plot::{SystemFonts, TextMeasurer};
+use argos_core::{Document, Project, WindowId};
+use argos_plot::{SystemFonts, TextMeasurer};
+use eframe::egui;
 
 pub(crate) mod folders;
 mod preview;
@@ -243,7 +244,7 @@ impl MergeDraft {
             if graph.layers.is_empty() {
                 return Err(MergeError::Empty(graph.name.clone()));
             }
-            let geometry = sheaf_plot::layout_geometry(project, id).map_err(|_| MergeError::CommonScale)?;
+            let geometry = argos_plot::layout_geometry(project, id).map_err(|_| MergeError::CommonScale)?;
             for root in source_panel_roots(graph, options.group_sources) {
                 let axes = &geometry[root];
                 let width = axes.x.max - axes.x.min;
@@ -460,7 +461,7 @@ impl MergeGraphsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.source.is_folder() && !self.folder.valid(doc.project()) {
                             self.problem = Some("Source folder tree changed. Reopen Merge Graph Windows.".into());
                         } else {
@@ -471,7 +472,7 @@ impl MergeGraphsDialog {
                             }
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });
@@ -507,10 +508,10 @@ impl MergeGraphsDialog {
                 let name = project.graph(*id).map_or("?", |g| g.name.as_str()).to_string();
                 ui.horizontal(|ui| {
                     ui.checkbox(on, name);
-                    if ui.add_enabled(i > 0, egui::Button::new("Up")).clicked() {
+                    if ui.add_enabled(i > 0, push(egui::Button::new("Up"))).clicked() {
                         swap = Some((i - 1, i));
                     }
-                    if ui.add_enabled(i + 1 < count, egui::Button::new("Down")).clicked() {
+                    if ui.add_enabled(i + 1 < count, push(egui::Button::new("Down"))).clicked() {
                         swap = Some((i, i + 1));
                     }
                 });
@@ -602,7 +603,7 @@ impl MergeGraphsDialog {
             ui.checkbox(&mut self.link, "Link Source Graphs");
             ui.horizontal(|ui| {
                 ui.add_space(18.0);
-                ui.add_enabled(self.link, egui::Checkbox::new(&mut self.share_x, "Share X scale (Sheaf)"));
+                ui.add_enabled(self.link, egui::Checkbox::new(&mut self.share_x, "Share X scale (Argos)"));
             });
             ui.checkbox(&mut self.common_width, "Set Layer Width by Common Scale");
             ui.checkbox(&mut self.common_height, "Set Layer Height by Common Scale");

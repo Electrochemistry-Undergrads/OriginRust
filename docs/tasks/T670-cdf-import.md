@@ -6,7 +6,7 @@ list (CDF, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::cdf` reads version 3 CDF files (single file, uncompressed, any IEEE encoding, rVariables and zVariables of
+`argos_io::cdf` reads version 3 CDF files (single file, uncompressed, any IEEE encoding, rVariables and zVariables of
 the numeric and character types) with Origin 2016's `impCDF` layout: one sheet named after the last variable, a
 column per variable (its name as long name and comment, the `UNITS` entry as units, the first column X), the file's
 path as the book's long name.

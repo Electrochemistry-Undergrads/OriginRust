@@ -23,5 +23,5 @@ drawn objects and text labels. As Origin documents, the last-selected object is 
 ## Left
 
 - Group, Ungroup and dragging the whole selection: done in T162.
-- Origin's Distribute and Swap buttons. Sheaf's Object Edit bar does not show them.
+- Origin's Distribute and Swap buttons. Argos's Object Edit bar does not show them.
 - Measuring Origin.

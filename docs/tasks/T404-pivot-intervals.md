@@ -1,7 +1,7 @@
 # T404: Time Series Pivot intervals and fiscal years
 
 **Status:** done 2026-11-23 (Claude Windows "claude:1", statistics 32), not measured (Origin 2025 feature).
-Worksheet > Time Series Pivot and `sheaf analyze timepivot` take groups of N periods (`--every`, Every) and a fiscal
+Worksheet > Time Series Pivot and `argos analyze timepivot` take groups of N periods (`--every`, Every) and a fiscal
 year start month (`--fiscal-start`, Fiscal year starts in) for months, quarters and years; fiscal quarters and years
 are written `FY2027 Q1` and `FY2027`. `TimePivotSpec::every`, `TimePivotSpec::fiscal_start`.
 **Size:** S. **Source:** HANDOFF C, origin-2026-2027-gaps "Time Series Pivot" (the rest of T358).

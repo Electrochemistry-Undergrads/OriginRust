@@ -1,10 +1,10 @@
 //! Prints what the Origin project readers find in the files of a folder (or in one file), one line per
 //! window, sheet, column and plot, so that an `.opj` and an `.opju` file of the same project can be compared.
 //!
-//! `cargo run -p sheaf-io --example opju_dump -- <folder or file> [--cells]`
+//! `cargo run -p argos-io --example opju_dump -- <folder or file> [--cells]`
 
-use sheaf_core::ColumnData;
-use sheaf_io::{opj, opju};
+use argos_core::ColumnData;
+use argos_io::{opj, opju};
 use std::path::{Path, PathBuf};
 
 fn main() {

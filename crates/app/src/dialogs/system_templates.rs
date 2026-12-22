@@ -1,14 +1,15 @@
 //! Plot > System Templates... (T104): Origin 2016's "System Templates" window, measured 2026-11-16: a
 //! Category tree of the built-in graph templates (Line, Symbol, Line & Symbol, Columns & Bars,
 //! Multi-Curve, ...), a Preview Window, Description, Location and Date Modified, and Plot Setup..., Plot
-//! (greyed until a template is picked) and Cancel. Sheaf lists its own built-in templates in Origin's
+//! (greyed until a template is picked) and Cancel. Argos lists its own built-in templates in Origin's
 //! categories; the preview is the template drawn with sample data. Rules in `docs/spec/graphing.md` 24.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::template::Template;
+use argos_core::{ColumnData, ColumnId, Designation, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, ColumnId, Designation, Project, WindowId};
 
-/// Origin's category of a built-in template (Sheaf's assignment for templates Origin files elsewhere).
+/// Origin's category of a built-in template (Argos's assignment for templates Origin files elsewhere).
 pub fn category(t: Template) -> &'static str {
     use Template::*;
     match t {
@@ -26,7 +27,7 @@ pub fn category(t: Template) -> &'static str {
     }
 }
 
-/// The categories in Origin's order (those Sheaf has templates for).
+/// The categories in Origin's order (those Argos has templates for).
 pub const CATEGORIES: [&str; 8] =
     ["Line", "Symbol", "Line & Symbol", "Columns & Bars", "Multi-Curve", "Statistics", "Area", "Specialized"];
 
@@ -44,7 +45,7 @@ pub struct SystemTemplatesDialog {
 }
 
 /// A graph of `template` with sample data (four Y columns of 1 to 32), drawn small.
-fn preview_raster(template: Template) -> Option<sheaf_plot::Raster> {
+fn preview_raster(template: Template) -> Option<argos_plot::Raster> {
     let mut p = Project::new();
     let b = p.add_workbook("Sample");
     let x: Vec<f64> = (1..=32).map(f64::from).collect();
@@ -56,7 +57,7 @@ fn preview_raster(template: Template) -> Option<sheaf_plot::Raster> {
         })
         .collect();
     let g = p.plot_columns(template, &ys).ok()?;
-    sheaf_plot::render_raster(&p, g, 0.5).ok()
+    argos_plot::render_raster(&p, g, 0.5).ok()
 }
 
 impl SystemTemplatesDialog {
@@ -118,10 +119,10 @@ impl SystemTemplatesDialog {
                     "Description: {}",
                     self.selected.map_or(String::new(), |t| format!("{} ({})", t.label(), category(t)))
                 ));
-                ui.label("Location: built into Sheaf");
+                ui.label("Location: built into Argos");
                 ui.horizontal(|ui| {
                     let can = self.selected.is_some() && !self.columns.is_empty();
-                    let plot = ui.add_enabled(can, egui::Button::new("Plot"));
+                    let plot = ui.add_enabled(can, push(egui::Button::new("Plot")));
                     let plot = if self.columns.is_empty() {
                         plot.on_disabled_hover_text("Select columns first")
                     } else {
@@ -132,7 +133,7 @@ impl SystemTemplatesDialog {
                     {
                         outcome = SystemTemplatesOutcome::Plot(t);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = SystemTemplatesOutcome::Closed;
                     }
                 });

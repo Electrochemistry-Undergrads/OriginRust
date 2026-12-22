@@ -1,7 +1,7 @@
 //! Send Graphs to Word (T242): a Word document (`.docx`, Office Open XML) with one graph per page, the
 //! graph as a PNG picture as large as fits the text area of a Letter page with one-inch margins (keeping
 //! its proportions, centred), and the graph's name in a paragraph under it. Origin hands its graphs to a
-//! running Word; Sheaf writes the file, which Word (and LibreOffice Writer) opens. The package holds the
+//! running Word; Argos writes the file, which Word (and LibreOffice Writer) opens. The package holds the
 //! document, its relationships and the pictures, and no more.
 
 use crate::pptx::png_size;
@@ -80,9 +80,9 @@ const CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="
 
 const ROOT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>"#;
 
-const CORE_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Graphs</dc:title><dc:creator>Sheaf</dc:creator></cp:coreProperties>"#;
+const CORE_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Graphs</dc:title><dc:creator>Argos</dc:creator></cp:coreProperties>"#;
 
-const APP_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Sheaf</Application></Properties>"#;
+const APP_PROPS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Argos</Application></Properties>"#;
 
 fn document(pictures: &[DocxPicture], sizes: &[(u32, u32)]) -> String {
     let mut body = String::new();

@@ -18,7 +18,7 @@ the selection, Shift+Tab moves back, releasing Ctrl activates the selected windo
   including the floating windows and hide windows"; the selected window has a blue frame; arrow
   keys and a mouse click also select; clicking Ctrl alone closes it. Script: `doc -nav` then Tab.
   [W:origin-help/operate-childwindow-basic]
-- Not documented: order, minimized windows, Esc, sizes. Sheaf's choices (unmeasured): most
+- Not documented: order, minimized windows, Esc, sizes. Argos's choices (unmeasured): most
   recently activated first (so one Ctrl+Tab returns to the previous window, as Windows Alt+Tab),
   Esc cancels, Enter confirms, thumbnails rendered from the window's content at a small size and
   cached per frame while open.
@@ -30,7 +30,7 @@ the selection, Shift+Tab moves back, releasing Ctrl activates the selected windo
   name, type icon, blue frame), key handling before the grid/editors consume Tab (the worksheet
   grid uses Tab for cell moves: only plain Tab, not Ctrl+Tab), Window menu entry if fitting.
 - Thumbnails: graphs via the existing raster render at low resolution; workbooks a small drawn
-  preview of the first cells or a type icon (Sheaf's choice).
+  preview of the first cells or a type icon (Argos's choice).
 
 ## Done when
 

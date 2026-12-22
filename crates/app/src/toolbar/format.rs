@@ -7,7 +7,7 @@ mod rgb;
 use super::*;
 use crate::object_format::{self, Markup, Snapshot as ObjectSnapshot};
 use crate::text_format::{Change, Snapshot, Target};
-use sheaf_plot::scene::ObjectKind;
+use argos_plot::scene::ObjectKind;
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -50,7 +50,8 @@ pub(super) fn show(
                 let Some(state) = state else {
                     if matches!(button.icon, Icon::Bold | Icon::Italic | Icon::Bigger | Icon::Smaller | Icon::FontColor)
                     {
-                        let response = ui.add_enabled(false, egui::Button::new("").min_size(vec2(CELL, CELL)));
+                        let response =
+                            ui.add_enabled(false, egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(
                                 egui::WidgetType::Button,
@@ -58,12 +59,7 @@ pub(super) fn show(
                                 format!("Format toolbar: {}", button.tip),
                             )
                         });
-                        paint_icon(
-                            ui.painter(),
-                            Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)),
-                            button.icon,
-                            false,
-                        );
+                        paint(ui, &response, button.icon, false, false);
                         response.on_disabled_hover_text("Select a graph title, text label, legend or worksheet cells");
                     } else {
                         draw_button(ui, Bar::Format, button, c, actions);
@@ -85,7 +81,7 @@ pub(super) fn show(
                     }
                 };
                 let enabled = !matches!(button.icon, Icon::Bigger | Icon::Smaller) || state.scaling_enabled();
-                let response = ui.add_enabled(enabled, egui::Button::new("").selected(on).min_size(vec2(CELL, CELL)));
+                let response = ui.add_enabled(enabled, egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
                 response.widget_info(|| {
                     egui::WidgetInfo::selected(
                         egui::WidgetType::SelectableLabel,
@@ -94,12 +90,7 @@ pub(super) fn show(
                         format!("Format toolbar: {}", button.tip),
                     )
                 });
-                paint_icon(
-                    ui.painter(),
-                    Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)),
-                    button.icon,
-                    enabled,
-                );
+                paint(ui, &response, button.icon, enabled, on);
                 if response.clicked() {
                     actions.push(Action::FormatText(state.request(change)));
                 }
@@ -112,7 +103,7 @@ pub(super) fn show(
 fn families() -> &'static [String] {
     static FAMILIES: OnceLock<Vec<String>> = OnceLock::new();
     FAMILIES.get_or_init(|| {
-        let mut names: Vec<_> = sheaf_plot::SystemFonts::shared()
+        let mut names: Vec<_> = argos_plot::SystemFonts::shared()
             .database()
             .faces()
             .flat_map(|face| face.families.iter().map(|(name, _)| name.clone()))
@@ -193,23 +184,23 @@ fn size(ui: &mut Ui, state: Option<&Snapshot>, actions: &mut Vec<Action>) {
 
 // Origin Classic entries 8-17 and 19-24; the other eight remain in the basic menu.
 // RGB values measured from Origin 2016 graph/worksheet swatches (graphing 7.2/7.4, GUI 3).
-const CLASSIC_EXTRA: [(&str, sheaf_core::Color); 16] = [
-    ("Dark Yellow", sheaf_core::Color::rgb(128, 128, 0)),
-    ("Navy", sheaf_core::Color::rgb(0, 0, 128)),
-    ("Purple", sheaf_core::Color::rgb(128, 0, 128)),
-    ("Wine", sheaf_core::Color::rgb(128, 0, 0)),
-    ("Olive", sheaf_core::Color::rgb(0, 128, 0)),
-    ("Dark Cyan", sheaf_core::Color::rgb(0, 128, 128)),
-    ("Royal", sheaf_core::Color::rgb(0, 0, 160)),
-    ("Orange", sheaf_core::Color::rgb(255, 128, 0)),
-    ("Violet", sheaf_core::Color::rgb(128, 0, 255)),
-    ("Pink", sheaf_core::Color::rgb(255, 0, 128)),
-    ("LT Gray", sheaf_core::Color::rgb(192, 192, 192)),
-    ("Gray", sheaf_core::Color::rgb(128, 128, 128)),
-    ("LT Yellow", sheaf_core::Color::rgb(255, 255, 128)),
-    ("LT Cyan", sheaf_core::Color::rgb(128, 255, 255)),
-    ("LT Magenta", sheaf_core::Color::rgb(255, 128, 255)),
-    ("Dark Gray", sheaf_core::Color::rgb(64, 64, 64)),
+const CLASSIC_EXTRA: [(&str, argos_core::Color); 16] = [
+    ("Dark Yellow", argos_core::Color::rgb(128, 128, 0)),
+    ("Navy", argos_core::Color::rgb(0, 0, 128)),
+    ("Purple", argos_core::Color::rgb(128, 0, 128)),
+    ("Wine", argos_core::Color::rgb(128, 0, 0)),
+    ("Olive", argos_core::Color::rgb(0, 128, 0)),
+    ("Dark Cyan", argos_core::Color::rgb(0, 128, 128)),
+    ("Royal", argos_core::Color::rgb(0, 0, 160)),
+    ("Orange", argos_core::Color::rgb(255, 128, 0)),
+    ("Violet", argos_core::Color::rgb(128, 0, 255)),
+    ("Pink", argos_core::Color::rgb(255, 0, 128)),
+    ("LT Gray", argos_core::Color::rgb(192, 192, 192)),
+    ("Gray", argos_core::Color::rgb(128, 128, 128)),
+    ("LT Yellow", argos_core::Color::rgb(255, 255, 128)),
+    ("LT Cyan", argos_core::Color::rgb(128, 255, 255)),
+    ("LT Magenta", argos_core::Color::rgb(255, 128, 255)),
+    ("Dark Gray", argos_core::Color::rgb(64, 64, 64)),
 ];
 
 fn classic_colors(ui: &mut Ui, captured: &Snapshot, fill: bool, actions: &mut Vec<Action>) {
@@ -240,8 +231,11 @@ fn colors(ui: &mut Ui, state: &Snapshot, actions: &mut Vec<Action>) {
     let captured = ui.data_mut(|d| d.get_temp::<Snapshot>(capture_id)).unwrap_or_else(|| state.clone());
     let color = &state.font.color;
     let auto = state.legend_color_follows_plot == Some(true);
-    let label = egui::RichText::new("A").strong();
-    let label = if auto { label } else { label.color(Color32::from_rgb(color.r, color.g, color.b)) };
+    let label = if auto {
+        egui::RichText::new("A").strong()
+    } else {
+        buttons::colour_letter("A", Color32::from_rgb(color.r, color.g, color.b))
+    };
     let contents = |ui: &mut Ui| {
         if let Some(on) = captured.legend_color_follows_plot {
             if ui.selectable_label(on, "Font Color: Auto").clicked() {
@@ -300,16 +294,19 @@ fn colors(ui: &mut Ui, state: &Snapshot, actions: &mut Vec<Action>) {
             }
         }
     };
-    let response = if state.worksheet.is_some() {
-        ui.menu_button(label, contents).response
-    } else {
-        egui::containers::menu::MenuButton::new(label)
-            .config(
-                egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-            )
-            .ui(ui, contents)
-            .0
-    };
+    let response = buttons::as_tool(ui, |ui| {
+        if state.worksheet.is_some() {
+            ui.menu_button(label, contents).response
+        } else {
+            egui::containers::menu::MenuButton::new(label)
+                .config(
+                    egui::containers::menu::MenuConfig::new()
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+                )
+                .ui(ui, contents)
+                .0
+        }
+    });
     if response.clicked() {
         ui.data_mut(|d| d.insert_temp(capture_id, state.clone()));
         ui.data_mut(|d| d.remove::<rgb::Picker>(rgb_id));
@@ -329,11 +326,11 @@ fn worksheet_button(ui: &mut Ui, button: &Button, state: &Snapshot, actions: &mu
 }
 
 fn underline_button(ui: &mut Ui, button: &Button, state: &Snapshot, on: bool, actions: &mut Vec<Action>) {
-    let response = ui.add(egui::Button::new("").selected(on).min_size(vec2(CELL, CELL)));
+    let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, "Format toolbar: Underline")
     });
-    paint(ui, &response, button.icon, true);
+    paint(ui, &response, button.icon, true, on);
     if response.clicked() {
         actions.push(Action::FormatText(state.request(Change::Underline(!on))));
     }
@@ -354,8 +351,8 @@ fn worksheet_fill(ui: &mut Ui, state: &Snapshot, actions: &mut Vec<Action>) {
             Color32::BLACK
         });
     }
-    let response = ui
-        .menu_button(label, |ui| {
+    let response = buttons::as_tool(ui, |ui| {
+        ui.menu_button(label, |ui| {
             if ui.button("Fill Color: None").clicked() {
                 actions.push(Action::FormatText(captured.request(Change::Fill(None))));
                 ui.close();
@@ -376,7 +373,8 @@ fn worksheet_fill(ui: &mut Ui, state: &Snapshot, actions: &mut Vec<Action>) {
                 ui.close();
             }
         })
-        .response;
+        .response
+    });
     if response.clicked() {
         ui.data_mut(|d| d.insert_temp(capture_id, state.clone()));
     }
@@ -401,8 +399,15 @@ fn reason(icon: Icon) -> &'static str {
     }
 }
 
-fn paint(ui: &Ui, response: &egui::Response, icon: Icon, enabled: bool) {
-    paint_icon(ui.painter(), Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)), icon, enabled);
+fn paint(ui: &Ui, response: &egui::Response, icon: Icon, enabled: bool, on: bool) {
+    buttons::tool_face(ui.painter(), response.rect, buttons::Tool::of(response, enabled, on));
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(response.rect.center(), vec2(16.0, 16.0)),
+        Bar::Format,
+        icon,
+        enabled,
+    );
 }
 
 /// Underline, Superscript, Subscript, Greek, Fill Color and Line Color.
@@ -421,17 +426,17 @@ fn object_button(ui: &mut Ui, button: &Button, object: Option<&ObjectSnapshot>, 
         _ => o.markup.is_some(),
     });
     let Some(state) = live else {
-        let response = ui.add_enabled(false, egui::Button::new("").min_size(vec2(CELL, CELL)));
+        let response = ui.add_enabled(false, egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, false, label.clone()));
-        paint(ui, &response, button.icon, false);
+        paint(ui, &response, button.icon, false, false);
         response.on_disabled_hover_text(reason(button.icon));
         return;
     };
     if let Some(markup) = markup {
         let on = state.wrapped(markup);
-        let response = ui.add(egui::Button::new("").selected(on).min_size(vec2(CELL, CELL)));
+        let response = ui.add(egui::Button::new("").frame(false).min_size(vec2(CELL, CELL)));
         response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, label.clone()));
-        paint(ui, &response, button.icon, true);
+        paint(ui, &response, button.icon, true, on);
         if response.clicked() {
             actions.push(Action::FormatObject(state.request(object_format::Change::Markup(markup))));
         }
@@ -453,18 +458,32 @@ fn colour_menu(ui: &mut Ui, button: &Button, state: &ObjectSnapshot, label: &str
         text = if fill {
             text.background_color(Color32::from_rgb(c.r, c.g, c.b))
         } else {
-            text.color(Color32::from_rgb(c.r, c.g, c.b))
+            buttons::colour_letter("L", Color32::from_rgb(c.r, c.g, c.b))
         };
     }
-    let response = egui::containers::menu::MenuButton::new(text)
-        .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
-        .ui(ui, |ui| {
-            if fill && ui.button("Fill Color: None").clicked() {
-                actions.push(Action::FormatObject(captured.request(object_format::Change::Fill(None))));
-                ui.close();
-            }
-            for (name, color) in object_format::PALETTE {
-                if ui.button(format!("{}: {name}", button.tip)).clicked() {
+    let response = buttons::as_tool(ui, |ui| {
+        egui::containers::menu::MenuButton::new(text)
+            .config(
+                egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+            )
+            .ui(ui, |ui| {
+                if fill && ui.button("Fill Color: None").clicked() {
+                    actions.push(Action::FormatObject(captured.request(object_format::Change::Fill(None))));
+                    ui.close();
+                }
+                for (name, color) in object_format::PALETTE {
+                    if ui.button(format!("{}: {name}", button.tip)).clicked() {
+                        let change = if fill {
+                            object_format::Change::Fill(Some(color))
+                        } else {
+                            object_format::Change::Line(color)
+                        };
+                        actions.push(Action::FormatObject(captured.request(change)));
+                        ui.close();
+                    }
+                }
+                object_classic::show(ui, &captured, fill, actions);
+                if let Some(color) = crate::custom_colors::menu(ui, button.tip) {
                     let change = if fill {
                         object_format::Change::Fill(Some(color))
                     } else {
@@ -473,17 +492,10 @@ fn colour_menu(ui: &mut Ui, button: &Button, state: &ObjectSnapshot, label: &str
                     actions.push(Action::FormatObject(captured.request(change)));
                     ui.close();
                 }
-            }
-            object_classic::show(ui, &captured, fill, actions);
-            if let Some(color) = crate::custom_colors::menu(ui, button.tip) {
-                let change =
-                    if fill { object_format::Change::Fill(Some(color)) } else { object_format::Change::Line(color) };
-                actions.push(Action::FormatObject(captured.request(change)));
-                ui.close();
-            }
-            object_rgb::show(ui, &captured, fill, rgb_id, actions);
-        })
-        .0;
+                object_rgb::show(ui, &captured, fill, rgb_id, actions);
+            })
+            .0
+    });
     if response.clicked() {
         ui.data_mut(|d| d.insert_temp(capture_id, state.clone()));
         ui.data_mut(|d| d.remove::<object_rgb::Picker>(rgb_id));

@@ -4,7 +4,7 @@
 has Report for Each File: a Notes window whose report (T439) is re-pointed at each book the batch makes and written
 as HTML or Markdown, with its figures, into a chosen folder as `<file name>.html` (or `.md`). The links to one book
 (by default the first book the report's links name) are rewritten to the book made, so `$(mean([Book1]Sheet1!col(B)))`
-reads each file's data. Delete Intermediate Books is greyed while a report is chosen. Sheaf's own design (Origin 2016
+reads each file's data. Delete Intermediate Books is greyed while a report is chosen. Argos's own design (Origin 2016
 has no linked reports).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Linked HTML/Markdown analysis reports: batch reuse remains".
 
@@ -12,7 +12,7 @@ has no linked reports).
 
 - A figure line's graph is not re-pointed (the batch makes books, not graphs; a graph template in the analysis
   template would need its own graph per file).
-- `sheaf batch` (CLI) has no report option.
+- `argos batch` (CLI) has no report option.
 
 ## Tests
 

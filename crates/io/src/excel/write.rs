@@ -5,10 +5,10 @@ mod formats;
 use super::{EMPTY_LABEL, dates};
 use crate::error::IoError;
 use crate::save::write_atomically;
+use argos_core::cellformat::LabelKind;
+use argos_core::format::NumberFormat;
+use argos_core::{Column, ColumnData, Workbook, Worksheet};
 use rust_xlsxwriter::{Format, Workbook as XlsxBook};
-use sheaf_core::cellformat::LabelKind;
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{Column, ColumnData, Workbook, Worksheet};
 use std::path::{Path, PathBuf};
 
 /// Excel's limits.
@@ -17,7 +17,7 @@ const MAX_COLUMNS: usize = 16_384;
 const MAX_SHEET_NAME: usize = 31;
 const MAX_TEXT: usize = 32_767;
 
-/// What to write besides the data. Sheaf's choices (Origin's Excel export is not measured): a row
+/// What to write besides the data. Argos's choices (Origin's Excel export is not measured): a row
 /// of long names, units and comments above the data, each only when some column has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExcelExportOptions {
@@ -43,7 +43,7 @@ impl Default for ExcelExportOptions {
 pub struct ExportOutcome {
     /// The file written (`.xlsx` is added when the name had no extension).
     pub path: PathBuf,
-    /// The Excel sheet names, in order; they differ from the Sheaf names where Excel's rules
+    /// The Excel sheet names, in order; they differ from the Argos names where Excel's rules
     /// required it (31 characters, none of `[]:*?/\`, unique).
     pub sheet_names: Vec<String>,
     /// Things that changed on the way (renamed sheets, values Excel cannot hold).
@@ -56,7 +56,7 @@ pub fn write_workbook_xlsx(book: &Workbook, path: &Path, opts: &ExcelExportOptio
     write_xlsx(&sheets, path, opts)
 }
 
-/// Writes the given sheets to an `.xlsx` file, one Excel sheet per Sheaf sheet.
+/// Writes the given sheets to an `.xlsx` file, one Excel sheet per Argos sheet.
 ///
 /// Numbers are numbers (every digit), text is text, a missing value is an empty cell. A column
 /// shown as a date, time or date-time is written as Excel dates with a number format of the same

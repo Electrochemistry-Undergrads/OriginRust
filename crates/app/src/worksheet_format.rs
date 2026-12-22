@@ -1,9 +1,9 @@
 //! The worksheet adapter for the shared Format toolbar. No data values are edited here.
 
 use crate::text_format::{Change, Mixed, Snapshot, Target, WorksheetStyle};
-use sheaf_core::cellformat::{CellFormat, FormatIndex, FormatTarget, MAX_CELL_PT, MIN_CELL_PT, ResolvedStyle};
-use sheaf_core::graph::Font;
-use sheaf_core::{Color, Document, WindowId, Worksheet};
+use argos_core::cellformat::{CellFormat, FormatIndex, FormatTarget, MAX_CELL_PT, MIN_CELL_PT, ResolvedStyle};
+use argos_core::graph::Font;
+use argos_core::{Color, Document, WindowId, Worksheet};
 use std::cell::RefCell;
 
 /// Selection summaries are rebuilt only after a document or selection change.

@@ -59,7 +59,7 @@ if (-not $NoOrigin) {
 if (-not $NoTest) {
     Push-Location $repo
     $ErrorActionPreference = 'Continue'   # cargo writes its progress to stderr
-    try { cargo test -p sheaf-calc --test origin_cases -- --nocapture } finally { Pop-Location }
+    try { cargo test -p argos-calc --test origin_cases -- --nocapture } finally { Pop-Location }
     "Total: {0:N1} s" -f $sw.Elapsed.TotalSeconds
     exit $LASTEXITCODE
 }

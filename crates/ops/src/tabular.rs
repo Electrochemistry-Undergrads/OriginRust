@@ -1,9 +1,9 @@
 //! Worksheets as delimited text and Excel workbooks.
 
 use anyhow::{Context, Result};
+use argos_core::{Project, WindowId, Worksheet};
+use argos_io::excel::{ExcelExportOptions, ExportOutcome};
 use serde::{Deserialize, Serialize};
-use sheaf_core::{Project, WindowId, Worksheet};
-use sheaf_io::excel::{ExcelExportOptions, ExportOutcome};
 use std::path::Path;
 
 /// The delimiter of an exported sheet.
@@ -28,23 +28,23 @@ impl SheetFormat {
 /// A sheet as delimited text.
 pub fn sheet_to_bytes(ws: &Worksheet, format: SheetFormat) -> Result<Vec<u8>> {
     let opts = match format {
-        SheetFormat::Tsv => sheaf_io::export::AsciiExportOptions::default(),
-        SheetFormat::Csv => sheaf_io::export::AsciiExportOptions::csv(),
+        SheetFormat::Tsv => argos_io::export::AsciiExportOptions::default(),
+        SheetFormat::Csv => argos_io::export::AsciiExportOptions::csv(),
     };
     let mut out = Vec::new();
-    sheaf_io::export::write_delimited(ws, &mut out, &opts).context("could not write the sheet")?;
+    argos_io::export::write_delimited(ws, &mut out, &opts).context("could not write the sheet")?;
     Ok(out)
 }
 
 /// Writes a sheet as delimited text: tabs for .tsv and .txt, commas otherwise.
 pub fn write_sheet(ws: &Worksheet, path: &Path) -> Result<()> {
     let opts = match SheetFormat::from_path(path) {
-        SheetFormat::Tsv => sheaf_io::export::AsciiExportOptions::default(),
-        SheetFormat::Csv => sheaf_io::export::AsciiExportOptions::csv(),
+        SheetFormat::Tsv => argos_io::export::AsciiExportOptions::default(),
+        SheetFormat::Csv => argos_io::export::AsciiExportOptions::csv(),
     };
     let file = std::fs::File::create(path).with_context(|| format!("could not create '{}'", path.display()))?;
     let mut out = std::io::BufWriter::new(file);
-    sheaf_io::export::write_delimited(ws, &mut out, &opts)
+    argos_io::export::write_delimited(ws, &mut out, &opts)
         .with_context(|| format!("could not write '{}'", path.display()))?;
     Ok(())
 }
@@ -89,11 +89,11 @@ pub fn write_xlsx(
 ) -> Result<ExportOutcome> {
     let b = project.workbook(book).context("workbook not found")?;
     let outcome = if request.all_sheets && sheet.is_none() {
-        sheaf_io::excel::write_workbook_xlsx(b, path, &request.options())
+        argos_io::excel::write_workbook_xlsx(b, path, &request.options())
     } else {
         let picked = crate::pick::pick_sheet(project, book, sheet)?;
         let ws = b.sheets.get(picked).with_context(|| format!("workbook '{}' has no sheet", b.name))?;
-        sheaf_io::excel::write_xlsx(&[ws], path, &request.options())
+        argos_io::excel::write_xlsx(&[ws], path, &request.options())
     };
     outcome.with_context(|| format!("could not write '{}'", path.display()))
 }

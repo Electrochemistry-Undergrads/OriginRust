@@ -31,7 +31,7 @@ fn navigate_comments_follow_their_sheets_and_show_full_text_on_hover() {
     h.state_mut().doc.apply("Comment on sheets", |p| {
         let sheets = &mut p.workbook_mut(book).unwrap().sheets;
         sheets[0].comments = comments.into();
-        let mut other = sheaf_core::Worksheet::new("Second data sheet");
+        let mut other = argos_core::Worksheet::new("Second data sheet");
         other.comments = "Control run".into();
         sheets.push(other);
     });
@@ -56,7 +56,7 @@ fn navigate_comments_follow_their_sheets_and_show_full_text_on_hover() {
 #[test]
 fn navigate_applies_the_sorted_sheet_order_as_one_undo_step() {
     let path = data_file("sheet-navigate-reorder");
-    let saved = path.with_file_name("reordered.sheaf");
+    let saved = path.with_file_name("reordered.argos");
     let mut h = start(vec![path]);
     show_window(&mut h, "Book1 - sample.csv");
     let book = project(&h).workbooks().next().unwrap().id;
@@ -64,10 +64,10 @@ fn navigate_applies_the_sorted_sheet_order_as_one_undo_step() {
         let b = p.workbook_mut(book).unwrap();
         b.sheets[0].name = "Zeta".into();
         b.sheets[0].comments = "First worksheet".into();
-        let mut a = sheaf_core::Worksheet::new("Alpha");
+        let mut a = argos_core::Worksheet::new("Alpha");
         a.comments = "Second worksheet".into();
         b.sheets.push(a);
-        b.sheets.push(sheaf_core::Worksheet::new("Beta"));
+        b.sheets.push(argos_core::Worksheet::new("Beta"));
     });
     settle(&mut h);
     let original = project(&h).workbook(book).unwrap().clone();
@@ -98,8 +98,8 @@ fn navigate_applies_the_sorted_sheet_order_as_one_undo_step() {
     let reordered = project(&h).workbook(book).unwrap();
     assert_eq!(reordered.active_sheet, 2);
     assert_eq!(reordered.sheets, [original.sheets[1].clone(), original.sheets[2].clone(), original.sheets[0].clone()]);
-    sheaf_io::save::save_project(project(&h), &saved).unwrap();
-    let reopened = sheaf_io::open_project(&saved).unwrap().project;
+    argos_io::save::save_project(project(&h), &saved).unwrap();
+    let reopened = argos_io::open_project(&saved).unwrap().project;
     assert_eq!(reopened.workbook(book), Some(reordered));
 
     click(&mut h, "Close");
@@ -108,7 +108,7 @@ fn navigate_applies_the_sorted_sheet_order_as_one_undo_step() {
 }
 
 /// A workbook with sheets sample, Sheet2, Sheet3 and Sheet4 and Navigate open on it.
-fn four_sheets(tag: &str) -> (Harness<'static, SheafApp>, WindowId) {
+fn four_sheets(tag: &str) -> (Harness<'static, ArgosApp>, WindowId) {
     let mut h = start(vec![data_file(tag)]);
     show_window(&mut h, "Book1 - sample.csv");
     let book = h.state().books.keys().next().copied().unwrap();
@@ -122,17 +122,17 @@ fn four_sheets(tag: &str) -> (Harness<'static, SheafApp>, WindowId) {
     (h, book)
 }
 
-fn names(h: &Harness<'static, SheafApp>, book: WindowId) -> Vec<String> {
+fn names(h: &Harness<'static, ArgosApp>, book: WindowId) -> Vec<String> {
     project(h).workbook(book).unwrap().sheets.iter().map(|s| s.name.clone()).collect()
 }
 
-fn pick(h: &mut Harness<'static, SheafApp>, sheets: &[usize]) {
+fn pick(h: &mut Harness<'static, ArgosApp>, sheets: &[usize]) {
     let d = h.state_mut().sheet_navigate.as_mut().unwrap();
     d.picked = sheets.iter().copied().collect();
     d.selected = sheets[0];
 }
 
-fn act(h: &mut Harness<'static, SheafApp>, item: &str) {
+fn act(h: &mut Harness<'static, ArgosApp>, item: &str) {
     click(h, "Actions");
     click(h, item);
     settle(h);
@@ -144,8 +144,8 @@ fn navigate_actions_move_duplicate_clear_and_delete_the_selected_sheets() {
     let (mut h, book) = four_sheets("sheet-navigate-actions");
     let first = names(&h, book);
     assert_eq!(first, ["sample", "Sheet2", "Sheet3", "Sheet4"]);
-    let targets = |h: &Harness<'static, SheafApp>| h.state().sheet_navigate.as_ref().unwrap().targets();
-    let order = |h: &Harness<'static, SheafApp>, k: [usize; 4]| k.map(|i| first[i].clone()) == *names(h, book);
+    let targets = |h: &Harness<'static, ArgosApp>| h.state().sheet_navigate.as_ref().unwrap().targets();
+    let order = |h: &Harness<'static, ArgosApp>, k: [usize; 4]| k.map(|i| first[i].clone()) == *names(h, book);
     click(&mut h, "Actions");
     assert!(is_disabled(&h, "Move to Begin"), "the first sheet is already first");
     assert!(!is_disabled(&h, "Move to End"));
@@ -232,7 +232,7 @@ fn the_tab_duplicate_adds_the_copy_after_the_last_sheet_and_activates_it() {
 }
 
 /// A click with `modifiers` on the Navigate row named `name` (the window is drawn after the tabs).
-fn click_row(h: &mut Harness<'static, SheafApp>, name: &str, modifiers: egui::Modifiers) {
+fn click_row(h: &mut Harness<'static, ArgosApp>, name: &str, modifiers: egui::Modifiers) {
     h.run_steps(25);
     let at = h.query_all_by_label(name).last().expect("the row").rect().center();
     h.event(egui::Event::PointerMoved(at));
@@ -250,7 +250,7 @@ fn click_row(h: &mut Harness<'static, SheafApp>, name: &str, modifiers: egui::Mo
 fn navigate_ctrl_and_shift_clicks_select_several_sheets() {
     let (mut h, book) = four_sheets("sheet-navigate-multi");
     let names = names(&h, book);
-    let targets = |h: &Harness<'static, SheafApp>| h.state().sheet_navigate.as_ref().unwrap().targets();
+    let targets = |h: &Harness<'static, ArgosApp>| h.state().sheet_navigate.as_ref().unwrap().targets();
     assert_eq!(targets(&h), [0], "the active sheet");
     // Ctrl+click adds a sheet, and again removes it.
     click_row(&mut h, &names[2], egui::Modifiers::COMMAND);
@@ -282,7 +282,7 @@ fn navigate_moves_or_copies_sheets_to_a_new_book_and_excludes_them_from_plotting
     // T184: Move to New Book, Duplicate to New Book, Exclude from Plotting dialogs.
     let (mut h, book) = four_sheets("sheet-navigate-books");
     let first = names(&h, book);
-    let books = |h: &Harness<'static, SheafApp>| project(h).workbooks().count();
+    let books = |h: &Harness<'static, ArgosApp>| project(h).workbooks().count();
     let before = books(&h);
     pick(&mut h, &[0]);
     act(&mut h, "Move to New Book");
@@ -319,7 +319,7 @@ fn navigate_moves_or_copies_sheets_to_a_new_book_and_excludes_them_from_plotting
     assert!(!project(&h).workbook(book).unwrap().sheets[1].exclude_from_plotting);
 }
 
-fn act_in(h: &mut Harness<'static, SheafApp>, submenu: &str, item: &str) {
+fn act_in(h: &mut Harness<'static, ArgosApp>, submenu: &str, item: &str) {
     click(h, "Actions");
     menu_path(h, &[submenu, item]);
 }

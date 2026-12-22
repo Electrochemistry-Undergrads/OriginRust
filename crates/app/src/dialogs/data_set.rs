@@ -1,8 +1,9 @@
 //! Worksheet > Data Sets > Group Selected Columns... (T533): the name of the data set the selected columns become,
-//! their replicates in order. Rules in `sheaf_core::structured`.
+//! their replicates in order. Rules in `argos_core::structured`.
 
+use crate::buttons::{PushButton as _, push};
+use argos_core::ColumnId;
 use eframe::egui;
-use sheaf_core::ColumnId;
 
 pub enum DataSetOutcome {
     Open,
@@ -36,14 +37,14 @@ impl DataSetDialog {
                 ui.separator();
                 ui.horizontal(|ui| {
                     let ok = !self.name.trim().is_empty();
-                    if ui.add_enabled(ok, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ok, push(egui::Button::new("OK"))).clicked() {
                         outcome = DataSetOutcome::Group {
                             columns: self.columns.clone(),
                             name: self.name.trim().to_string(),
                             survival: self.survival,
                         };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = DataSetOutcome::Closed;
                     }
                 });

@@ -48,7 +48,7 @@ owners finish their claimed work without waiting for these waves.
 - [x] Repository with ignore rules; local git history
 - [x] Private GitHub repository `OriginRust` created and pushed
 - [x] Cargo workspace with the six crates (ADR 0001)
-- [x] Document model in `sheaf-core`: project, workbooks, columns, graph model, templates, undo
+- [x] Document model in `argos-core`: project, workbooks, columns, graph model, templates, undo
 - [x] Design records: rendering pipeline, GUI stack, project file and undo (ADR 0002-0004)
 - [x] Specs written by hand: CHI text format, project file format, figure rendering
 - [x] Specs from the study of the installed Origin: UI command map, fit functions and FDF format,
@@ -63,16 +63,16 @@ owners finish their claimed work without waiting for these waves.
 
 ## Milestone 2: first vertical slice (P0 end to end)
 
-- [x] Import CH Instruments text files; split cyclic voltammetry into scans (`sheaf-io`)
-- [x] Import delimited text / CSV with auto-detection and options (`sheaf-io`)
-- [x] Project file save and load (`sheaf-io`)
-- [x] Figure rendering to SVG, PNG at a chosen DPI, and PDF (`sheaf-plot`)
+- [x] Import CH Instruments text files; split cyclic voltammetry into scans (`argos-io`)
+- [x] Import delimited text / CSV with auto-detection and options (`argos-io`)
+- [x] Project file save and load (`argos-io`)
+- [x] Figure rendering to SVG, PNG at a chosen DPI, and PDF (`argos-plot`)
 - [x] Built-in cyclic voltammetry figure template (smooth lines, no grid, ticks in, closed black
       box, current axis symmetric about zero)
-- [x] Command-line program: `import`, `plot`, `export`, `info` (`sheaf-cli`)
+- [x] Command-line program: `import`, `plot`, `export`, `info` (`argos-cli`)
 - [x] Desktop app: workbook grid with column designations, long names, units, comments
       (measured 2026-11-11, release build: a 1,000,000-row, 27 MB CSV imports in 1.5 s; the app
-      opens it, draws 20 frames and saves a screenshot in 2.0 s in all; `sheaf plot` of it at
+      opens it, draws 20 frames and saves a screenshot in 2.0 s in all; `argos plot` of it at
       300 dpi takes 1.2 s)
 - [x] Desktop app: import dialog with options and preview
 - [x] Desktop app: graph window; edit axes, ticks, fonts, line styles and legend
@@ -95,10 +95,10 @@ owners finish their claimed work without waiting for these waves.
 
 ## Milestone 3: analysis, part 1
 
-- [x] Column formulas ("set column values" style expressions): `sheaf-expr`, `Project::set_column_values`,
+- [x] Column formulas ("set column values" style expressions): `argos-expr`, `Project::set_column_values`,
       dialog in the app; text substitution of all or a chosen occurrence, text-function `$` suffixes,
       character-code conversion, and built-in column-header reads that recalculate after header edits (T08)
-- [x] Sort and filter worksheets (`Project::sort_sheet`, `filter_sheet`; app and `sheaf analyze`)
+- [x] Sort and filter worksheets (`Project::sort_sheet`, `filter_sheet`; app and `argos analyze`)
 - [x] Normalize, interpolate, differentiate. Cubic B-spline: with a smoothing factor above 0 it
       matches Origin (about 1e-14); with Origin's default factor 0 it does not, because Origin's
       automatic factor was not found (documented in the spec, the dialog and the help)
@@ -111,7 +111,7 @@ owners finish their claimed work without waiting for these waves.
 - [x] Descriptive statistics
 - [x] Reference results from Origin for each tool, committed as fixtures with tolerances
       (`crates/calc/tests/origin_*.rs`, scripts in `tools/origin-ref/`)
-- [x] The tools in the desktop app (Analysis menu) and the command-line program (sheaf analyze),
+- [x] The tools in the desktop app (Analysis menu) and the command-line program (argos analyze),
       results as new columns or result sheets (ADR 0005)
 - [x] Independent review of the milestone by a fresh-context agent; findings fixed (16 confirmed
       findings, fixed in `adb1414`, `2cefe20`, `2aa5b37`; the FFT and B-spline work had its own
@@ -129,7 +129,7 @@ owners finish their claimed work without waiting for these waves.
       Lorentz, ExpDec1, ExpDec2, Boltzmann and Line were compared with Origin)
 - [x] User-defined functions; import of `.FDF` fit definitions
 - [x] Fit report (parameters, standard errors, R², reduced chi-square, residuals); fitted curve on the
-      graph; `sheaf fit` and the app's Fit window (ADR 0006)
+      graph; `argos fit` and the app's Fit window (ADR 0006)
 - [x] Independent review of the milestone by a fresh-context agent; findings fixed (11 confirmed
       findings, among them wrong starting values of `Gaussian` and base-e EC20/EC80; fixed and
       reviewed again in three branches, merged `fe407b1`, `0ac9546`, `83a09de`)
@@ -138,7 +138,7 @@ owners finish their claimed work without waiting for these waves.
       independent multi-dataset fits and global fits with shared parameters, quick exponential,
       sigmoidal and single-peak fits; Simplex alongside Levenberg-Marquardt
 - [x] Compare Models (24 Origin pairs), multiple linear regression (6 Origin cases), Rank Models
-      and Linear Fit with X Error (`e525575`). Rank Models uses Sheaf's AICc ranking; it and the
+      and Linear Fit with X Error (`e525575`). Rank Models uses Argos's AICc ranking; it and the
       York-method X-error fit have not been compared with Origin
 - [ ] Surface fits and functions of several variables (T15 item 7; depends on matrices)
 
@@ -163,10 +163,10 @@ owners finish their claimed work without waiting for these waves.
 ## Owner's requests of 2026-11-11 (they come before milestone 6)
 
 The owner asked for three things: the desktop app should look and work like Origin so their skills
-carry over; Sheaf should have all of Origin's features (checked, not assumed); and `.opj` should be
+carry over; Argos should have all of Origin's features (checked, not assumed); and `.opj` should be
 the default project format.
 
-- [x] Feature parity audit: every feature, menu item, toolbar button, dialog and shortcut of Origin compared with Sheaf's code; result in `docs/spec/feature-parity.md` with the order of
+- [x] Feature parity audit: every feature, menu item, toolbar button, dialog and shortcut of Origin compared with Argos's code; result in `docs/spec/feature-parity.md` with the order of
       work (231 rows: 34 done, 91 partial, 106 missing; of the 103 P0 rows 28 done, 61 partial,
       14 missing; judged from code, nothing was run). Current table at `d0c5dc4`: 43 done,
       124 partial, 64 missing of 231 rows; P0: 32 done, 69 partial, none missing. These are audit
@@ -196,19 +196,19 @@ the default project format.
         (T13; Individual X/Y multipliers, Skip Points, White Out and label Frame/Margin now available)
   - [ ] Owner's click-through; remaining dialog options listed in each brief
 - [x] Write `.opj`: workbooks (names, long names, units, comments, designations, text and numbers),
-      verified by opening the files in Origin and comparing every cell (`sheaf export ... -o
+      verified by opening the files in Origin and comparing every cell (`argos export ... -o
       x.opj`; seven test projects up to 100000 rows opened in Origin with no difference)
 - [x] Write `.opj`: graphs (page, layers, axes, line, scatter, line+symbol and column plots, error
       bars, text, legend; Origin opened 18 written graphs and their exported pictures match
-      Sheaf's by eye). Later additions: double-Y, linked panels, stack Y offsets, bar gaps, area
+      Argos's by eye). Later additions: double-Y, linked panels, stack Y offsets, bar gaps, area
       fill, decimal/scientific tick formats and column groups; X offsets, waterfall represented
       as offsets, month/day/year ticks and window places (T06, opj-format.md 13.12-13.14).
       Bar overlap, custom group colours, grouped-column error bars, hidden end tick labels and
       other date formats remain; newer plot types and drawn objects need the companion
 - [x] Write `.opj`: column formulas with None/Auto/Manual recalculation and nested folders,
-      read back by Sheaf and checked in Origin (formulas recalculate there; `6bf5148`)
+      read back by Argos and checked in Origin (formulas recalculate there; `6bf5148`)
 - [x] `.opj` is the default format of Save, Save As and `--save`. While the writer cannot store
-      everything a project holds (some graph details), saving also writes a `<name>.opj.sheaf`
+      everything a project holds (some graph details), saving also writes a `<name>.opj.argos`
       companion and says what only it holds; opening the `.opj` uses the companion when it is at
       least as new; saving over an Origin-made `.opj` keeps a `.opj.bak` first (ADR 0008)
 - [ ] Close the gaps from the parity audit in its order of work. Done so far (merged on
@@ -223,18 +223,18 @@ the default project format.
   - [x] Fit confidence and prediction bands (closed form of Origin's straight-line bands checked
         with numbers from Origin), maximum iterations and tolerance, 27 more starting values
   - [x] Import: thousands separators, parameter rows, data blocks as sheets, import modes (new
-        book, sheet, columns, rows), batch import of folders and patterns (`sheaf import`)
+        book, sheet, columns, rows), batch import of folders and patterns (`argos import`)
   - [x] Basic statistics: one-, two-sample (pooled, Welch) and paired t-tests, one-way ANOVA with
         Tukey, Bonferroni, Sidak, Fisher LSD and Scheffe, frequency counts with a histogram graph,
         five normality tests, checked against Origin. Automatic bin sizes now match 593 of
         600 measured cases (T16; `crates/calc/tests/fixtures/bins_origin.rs`)
-  - [x] Area plots (Plot > Area, Change Plot to > Area, `sheaf plot -t area`)
+  - [x] Area plots (Plot > Area, Change Plot to > Area, `argos plot -t area`)
   - [x] Copy Page (Ctrl+J, a 300 dpi picture on the clipboard) and the Data Reader tool (snaps to
         data points, pins one, arrow keys step through rows)
   - [x] The Integrate gadget on graphs (Gadgets > Integrate): drag a range, see the shaded area
         and its value live, write it to a sheet; same rows and rule as Analysis > Integrate
   - [x] Peak analysis chain: baseline, find peaks (four methods, filters), integrate each peak,
-        multi-peak Gauss, Lorentz or Voigt fit (Analysis > Analyze Peaks, `sheaf analyze peaks`); the
+        multi-peak Gauss, Lorentz or Voigt fit (Analysis > Analyze Peaks, `argos analyze peaks`); the
         limit rules and the multi-peak fit are not yet compared with Origin's Peak Analyzer
   - [x] Curve mathematics (T22, `734a1ff`): Average Multiple Curves (X-grid/range and interpolation
         choices, optional SD/count), Intersect and Polygon Area; app dialogs, CLI and Manual/Auto
@@ -289,7 +289,7 @@ the default project format.
 - [x] Drawn shapes support front/back within one layer and endpoint/corner resize handles, with
       selection-safe undo/redo (T24).
 - [ ] Drawn-object `.opj` read/write, page/scale attachment and ordering across object kinds/layers (copy/paste: T125; grouping: T162);
-      pictures and inset graphs (T24/T18). The `.sheaf` companion preserves current objects
+      pictures and inset graphs (T24/T18). The `.argos` companion preserves current objects
 - [x] Figure export breadth: SVG, PDF, EPS, EMF and PNG/TIFF/JPEG/BMP/GIF/TGA/PCX/PSD; size units,
       margins, colour depth and compression/quality controls; Copy Page bitmap and Windows EMF
       (T05). PSD is a flattened RGB, grayscale or indexed image with resolution metadata.
@@ -298,12 +298,12 @@ the default project format.
 - [x] Autosave recovery follows saved content checkpoints: undo/redo back to a normal save clears
       the modified flag and recovery copy; recovered projects remain modified until saved (T28).
 - [ ] Printing (T27): Windows graph print dialog, Print Preview and saved Page Setup exist;
-      `sheaf print` writes paper-sized vector PDF and submits through `lp` on macOS/Linux.
+      `argos print` writes paper-sized vector PDF and submits through `lp` on macOS/Linux.
       Native macOS graph print panel uses PDFKit; workbook printing and Windows CLI submission remain
-- [x] MCP server (T25 phase 1, branch `mcp-server`): `sheaf-mcp` speaks the Model Context Protocol over
+- [x] MCP server (T25 phase 1, branch `mcp-server`): `argos-mcp` speaks the Model Context Protocol over
       stdio so Claude and other AI tools can import, plot, analyze, fit, export and save through the
-      shared `sheaf-ops` crate; file access is limited to `--root` folders. Phase 2 (act on the open
-      desktop app) is left; `analyze` reaches every tool of `sheaf analyze`, `plot` and `fit` accept
+      shared `argos-ops` crate; file access is limited to `--root` folders. Phase 2 (act on the open
+      desktop app) is left; `analyze` reaches every tool of `argos analyze`, `plot` and `fit` accept
       CLI-derived options, analysis can write to a new sheet, and three prompts are offered
       (`docs/spec/mcp.md`)
 - [ ] Matrices, contour plots and heatmaps (matrix branch is not merged)
@@ -313,11 +313,11 @@ the default project format.
       against Origin (T14 items 1-4, `c44a1a6`)
 - [x] Holm comparisons and power analysis (`d724c40`); 2D frequency counts and binning measured against
       Origin's `twoDBinning`, discrete frequency against `discfreqs` (T14 item 6, statistics.md 13, 14)
-- [x] Cross Tabulation (Statistics menu, `sheaf analyze crosstab`), measured against Origin 2016 (statistics.md
+- [x] Cross Tabulation (Statistics menu, `argos analyze crosstab`), measured against Origin 2016 (statistics.md
       15.2), and Dunnett comparisons (one-way ANOVA, `--control`), checked against scipy, not Origin (T14,
       statistics.md 15.1)
 - [x] Distribution Fit (normal, lognormal, exponential, gamma, Weibull), Probability Plot and Q-Q Plot
-      (Statistics menu, `sheaf analyze distfit | probplot | qqplot`); the fit is measured against Origin 2016
+      (Statistics menu, `argos analyze distfit | probplot | qqplot`); the fit is measured against Origin 2016
       (T14, statistics.md 16.1), the plots are in 16.2
 - [ ] Statistics breadth left: Origin measurements of Dunnett and the
       probability plots on the Windows machine (statistics.md 15.3; Origin's library gives no Dunnett
@@ -331,7 +331,7 @@ the default project format.
 
 - Golden-image comparison against the same figure made in Origin.
 - Open only some windows as tabs when a project with very many windows is opened.
-- A baseline through anchor points picked on the graph (the numerics exist in sheaf-calc).
+- A baseline through anchor points picked on the graph (the numerics exist in argos-calc).
 - "Re-import" button that re-reads the source file of a workbook with the stored options.
 - Choose whether a newly added plot takes the next palette color or re-spreads a gradient
   (today automatic colors re-spread; colors chosen by hand stay).

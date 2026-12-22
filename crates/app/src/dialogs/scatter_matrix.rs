@@ -1,11 +1,12 @@
-//! Plot > Statistics > Scatter Matrix (T114): the options of Origin's `plot_matrix` dialog that Sheaf builds
+//! Plot > Statistics > Scatter Matrix (T114): the options of Origin's `plot_matrix` dialog that Argos builds
 //! (Matrix Display, Show in Diagonal Cells, Variables in Diagonal Cells, Gap), with the ones it does not build
 //! (confidence ellipse, linear fit, listwise missing values) shown disabled. OK makes the graph
 //! (`Project::plot_scatter_matrix`); rules in `docs/spec/graphing.md`, "Scatter matrix".
 
+use crate::buttons::PushButton as _;
+use argos_core::scatter_matrix::{MAX_GAP_PCT, MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
+use argos_core::{ColumnId, Project};
 use eframe::egui;
-use sheaf_core::scatter_matrix::{MAX_GAP_PCT, MatrixDiagonal, MatrixDisplay, ScatterMatrixOptions};
-use sheaf_core::{ColumnId, Project};
 
 pub enum ScatterMatrixOutcome {
     Open,
@@ -69,7 +70,7 @@ impl ScatterMatrixDialog {
                     ui.label("Gap (% of page)");
                     ui.add(egui::DragValue::new(&mut o.gap_pct).range(0.0..=MAX_GAP_PCT).speed(0.1));
                     ui.end_row();
-                    // Origin's further options, not in Sheaf yet.
+                    // Origin's further options, not in Argos yet.
                     for label in ["Confidence Ellipse", "Linear Fit", "Exclude Missing Values Listwise"] {
                         ui.add_enabled_ui(false, |ui| ui.label(label))
                             .response
@@ -80,10 +81,10 @@ impl ScatterMatrixDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         outcome = ScatterMatrixOutcome::Make { columns: self.columns.clone(), options: *o };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = ScatterMatrixOutcome::Closed;
                     }
                 });

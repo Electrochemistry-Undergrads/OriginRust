@@ -4,7 +4,7 @@
 reads as a report with live links into the project. `%([Book1]Sheet1,B,3)` is a cell, `$(formula)` is any formula over
 named sheets, and a line `![caption](Graph1)` is a figure. Preview shows the report resolved. Export Report... writes
 it as HTML (headings, paragraphs, figures) or Markdown, with each figure's graph as a 150 dpi PNG beside it. A link
-that fails shows `[link error: ...]`. Sheaf's own design (Origin 2016's Notes window has no links).
+that fails shows `[link error: ...]`. Argos's own design (Origin 2016's Notes window has no links).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Linked HTML/Markdown analysis reports".
 
 ## Left

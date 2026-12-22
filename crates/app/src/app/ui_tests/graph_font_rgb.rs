@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
+fn start_graph(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = graph(&h).id;
     let title = project(&h).windows.iter().find(|w| w.id() == id).unwrap().title();
@@ -12,12 +12,12 @@ fn start_graph(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     click(h, "Format toolbar: Font Color");
     click(h, "Font Color: Custom RGB...");
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("Graph font color: {name}")).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -29,7 +29,7 @@ fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn seed(h: &Harness<'static, SheafApp>, values: [&str; 3]) {
+fn seed(h: &Harness<'static, ArgosApp>, values: [&str; 3]) {
     for (name, expected) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         assert_eq!(
             h.get_by_role_and_label(egui::accesskit::Role::TextInput, &format!("Graph font color: {name}"))
@@ -41,21 +41,21 @@ fn seed(h: &Harness<'static, SheafApp>, values: [&str; 3]) {
     }
 }
 
-fn texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color)> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn texts(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<(String, Color)> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(
             |item| {
-                if let sheaf_plot::scene::Item::Text(t) = item { Some((t.text.clone(), t.color)) } else { None }
+                if let argos_plot::scene::Item::Text(t) = item { Some((t.text.clone(), t.color)) } else { None }
             },
         )
         .collect()
 }
 
-fn rgb(h: &mut Harness<'static, SheafApp>, values: [&str; 3]) {
+fn rgb(h: &mut Harness<'static, ArgosApp>, values: [&str; 3]) {
     open(h);
     for (name, value) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         channel(h, name, value);
@@ -80,7 +80,7 @@ fn custom_rgb_targets_only_the_selected_legend_font_and_has_one_undo() {
 
 #[test]
 fn rgb_boundaries_target_all_four_fonts_and_reach_actual_rendered_text() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
     let mut h = start_graph("graph-font-rgb-all");
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed label", |p| {
@@ -216,11 +216,11 @@ fn custom_rgb_keeps_styles_raw_text_svg_and_project_companion_roundtrips() {
     assert_eq!(expected.font.family, before.font.family);
     assert_eq!(expected.font.size_pt, before.font.size_pt);
     assert!(expected.font.bold && expected.font.italic);
-    let svg = sheaf_plot::render_svg(project(&h), graph(&h).id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), graph(&h).id).unwrap();
     assert!(svg.contains("#1183D5") && svg.contains("font-weight=\"bold\"") && svg.contains("font-style=\"italic\""));
     let dir = save_dir("graph-font-rgb-save");
     std::fs::write(dir.join("rgb.svg"), svg).unwrap();
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let file = dir.join(format!("rgb.{extension}"));
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
@@ -230,7 +230,7 @@ fn custom_rgb_keeps_styles_raw_text_svg_and_project_companion_roundtrips() {
 
 #[test]
 fn whole_font_rgb_preserves_explicit_inline_color_precedence() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
     let mut h = start_graph("graph-font-rgb-inline");
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed label", |p| {
@@ -316,7 +316,7 @@ fn html_font_validation_rgb_sync_cancel_enter_and_equivalent_spellings_are_safe(
 
 #[test]
 fn html_font_titles_and_labels_keep_raw_text_and_inline_color_precedence() {
-    use sheaf_core::graph::{Font, TextLabel};
+    use argos_core::graph::{Font, TextLabel};
     let mut h = start_graph("graph-font-html-targets");
     let id = graph(&h).id;
     h.state_mut().doc.apply("Seed label", |p| {

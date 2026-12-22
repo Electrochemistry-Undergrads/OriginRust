@@ -3,7 +3,7 @@
 // C and D. Returns the library's return code.
 #include <Origin.h>
 
-double sheaf_epw(double endsize, int method, double smoothwin)
+double argos_epw(double endsize, int method, double smoothwin)
 {
 	Worksheet wks = Project.ActiveLayer();
 	Dataset dx(wks, 0), dy(wks, 1);

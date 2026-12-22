@@ -1,10 +1,10 @@
 //! The curve mathematics tools of `Project::analyze`: Average Multiple Curves, Intersect and Polygon
-//! Area. The numerics are in `sheaf_calc::curves`; this module reads the chosen curves and writes the
+//! Area. The numerics are in `argos_calc::curves`; this module reads the chosen curves and writes the
 //! result sheets. The rules are in `docs/spec/analysis-curve-math.md`; the defaults, output names and
 //! Polygon Area were measured in Origin (section 4).
 
 use super::*;
-use sheaf_calc::{AverageOptions, MeetKind};
+use argos_calc::{AverageOptions, MeetKind};
 
 /// What [`Tool::AverageCurves`] does: the mean of all chosen curves on a common X. The extra
 /// columns are Origin's (Std Dev, Std Err, N, Minimum, Maximum), all off by default as in Origin.
@@ -182,10 +182,10 @@ mod tests {
     /// Row by row for scans that share an X column (Origin's Same as Source X), with the standard
     /// deviation and count columns.
     fn rows() -> AverageSpec {
-        let options = sheaf_calc::AverageOptions {
-            x: sheaf_calc::CommonX::Points,
-            range: sheaf_calc::XRange::Intersection,
-            method: sheaf_calc::AverageMethod::Linear,
+        let options = argos_calc::AverageOptions {
+            x: argos_calc::CommonX::Points,
+            range: argos_calc::XRange::Intersection,
+            method: argos_calc::AverageMethod::Linear,
         };
         AverageSpec { options, sd: true, count: true, ..AverageSpec::default() }
     }

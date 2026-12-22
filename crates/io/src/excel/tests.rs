@@ -1,14 +1,14 @@
 use super::*;
 use crate::batch::{BatchLayout, BatchOptions, import_batch, import_batch_with_excel};
 use crate::{ImportKind, ascii, chi, import_file};
-use sheaf_core::{Column, ColumnId, Designation, Project};
+use argos_core::{Column, ColumnId, Designation, Project};
 
 fn fixture(name: &str) -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/excel").join(name)
 }
 
 fn temp(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-io-excel-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-io-excel-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -100,7 +100,7 @@ fn a_same_row_formula_column_keeps_its_formula() {
     let r = read("basic.xlsx");
     let cached = &r.workbook.sheets[1].columns[1];
     assert_eq!(cached.formula.as_deref(), Some("col(A)*2"));
-    assert_eq!(cached.recalc, sheaf_core::column::RecalcMode::Auto);
+    assert_eq!(cached.recalc, argos_core::column::RecalcMode::Auto);
     assert_eq!(numbers(cached), [2.0, 4.0, 6.0, 8.0]);
     // Without stored values the formula is kept too (its cells stay missing until it runs).
     assert_eq!(r.workbook.sheets[2].columns[1].formula.as_deref(), Some("col(A)*3"));
@@ -129,7 +129,7 @@ fn formulas_that_are_not_one_same_row_formula_become_cell_formulas() {
     assert_eq!(cell(3, 0), None);
     assert!(warned(&r, "column D: some of its Excel formulas (the first is D2: =A2*$G$1)"), "{:?}", r.warnings);
     // In a project the cell formulas give Excel's values (the running sum 1, 3, 6, 10).
-    let mut p = sheaf_core::Project::new();
+    let mut p = argos_core::Project::new();
     let book = p.adopt_workbook(r.workbook.clone());
     p.refresh_cell_formulas();
     let run = p.workbook(book).unwrap().sheets[0].columns[2].id;
@@ -347,7 +347,7 @@ fn booleans_errors_dates_and_times_give_the_numbers_origin_gives() {
     close(numbers_of_mixed(&s.columns[1]), &[f64::NAN, f64::NAN, 7.0]);
     assert!(warned(&r, "2 cells hold errors"));
     // Origin dates 1900-01-01 one day early (2415019, 12/31/1899): it ignores Excel's missing
-    // 1900-02-29. Sheaf keeps the date Excel shows (2415020); later dates agree.
+    // 1900-02-29. Argos keeps the date Excel shows (2415020); later dates agree.
     close(numbers_of_mixed(&s.columns[2]), &[2_461_041.0, 2_415_020.0, 2_461_099.0]);
     close(numbers_of_mixed(&s.columns[3]), &[0.25, 0.770_833_333_333_333_4, 1.157_407_407_407_407e-5]);
     close(numbers_of_mixed(&s.columns[4]), &[2_461_100.521_006_944_6, 2_451_543.999_988_426, 2_461_100.0]);
@@ -356,7 +356,7 @@ fn booleans_errors_dates_and_times_give_the_numbers_origin_gives() {
 
 #[test]
 fn dates_among_plain_numbers_become_text_with_a_warning() {
-    // Sheaf has no per-cell display format, so a date beside a plain number cannot keep its date;
+    // Argos has no per-cell display format, so a date beside a plain number cannot keep its date;
     // Origin keeps both as numbers (section 2). Dates among text are covered by the mixed fixture.
     let mut range: Range<Data> = Range::new((0, 0), (2, 0));
     range.set_value((0, 0), Data::String("When".into()));
@@ -630,7 +630,7 @@ fn a_written_workbook_reads_back_with_the_same_values_labels_and_types() {
         ],
     );
     let b = sheet("Run 2", vec![column(1, "A", Designation::X, ColumnData::numeric(vec![1.0, 2.0]))]);
-    let book = Workbook { sheets: vec![a.clone(), b], ..Workbook::new(sheaf_core::WindowId(1), "Book1") };
+    let book = Workbook { sheets: vec![a.clone(), b], ..Workbook::new(argos_core::WindowId(1), "Book1") };
     let out = write_workbook_xlsx(&book, &dir.join("rt.xlsx"), &ExcelExportOptions::default()).unwrap();
     assert_eq!(out.sheet_names, ["Run 1", "Run 2"]);
     assert!(out.warnings.is_empty());
@@ -639,8 +639,8 @@ fn a_written_workbook_reads_back_with_the_same_values_labels_and_types() {
     // inspection lives in tests/xlsx_formats.rs.
     let mut formatted = a.clone();
     formatted.apply_cell_format(
-        sheaf_core::cellformat::FormatTarget::whole_columns(vec![formatted.columns[0].id]),
-        sheaf_core::cellformat::CellFormat { bold: Some(true), ..Default::default() },
+        argos_core::cellformat::FormatTarget::whole_columns(vec![formatted.columns[0].id]),
+        argos_core::cellformat::CellFormat { bold: Some(true), ..Default::default() },
     );
     let said = write_xlsx(&[&formatted], &dir.join("fmt.xlsx"), &ExcelExportOptions::default()).unwrap();
     assert!(!said.warnings.iter().any(|w| w.contains("cell formatting")), "{:?}", said.warnings);
@@ -875,7 +875,7 @@ fn import_file_reads_an_excel_file_by_its_extension_unless_a_kind_is_forced() {
     assert_eq!(a.workbook.long_name, "basic.xlsx");
     assert_eq!(a.workbook.source.as_ref().unwrap().importer, "excel");
     assert_eq!(a.meta, [("Sheets".to_string(), "Data, Cached, Uncached".to_string())]);
-    assert_eq!(a.suggested_template, sheaf_core::template::Template::Line);
+    assert_eq!(a.suggested_template, argos_core::template::Template::Line);
     // Forced to delimited text it is not an Excel import (and fails as binary data).
     assert!(import_file(&fixture("basic.xlsx"), ImportKind::Ascii, &chi, &ascii).is_err());
     assert!(
@@ -948,7 +948,7 @@ fn a_folder_import_lists_excel_files_but_not_excels_lock_files() {
 // ----- dates and format codes -------------------------------------------------------------
 
 #[test]
-fn excel_number_formats_map_to_sheaf_patterns() {
+fn excel_number_formats_map_to_argos_patterns() {
     use dates::patterns_from_code as p;
     let d = |c| p(c).0;
     let t = |c| p(c).1;
@@ -984,7 +984,7 @@ fn excel_number_formats_map_to_sheaf_patterns() {
 }
 
 #[test]
-fn every_sheaf_date_and_time_pattern_has_an_excel_code_that_maps_back_where_excel_can_show_it() {
+fn every_argos_date_and_time_pattern_has_an_excel_code_that_maps_back_where_excel_can_show_it() {
     for pat in DatePattern::ALL {
         let code = dates::date_code(pat);
         let (back, time) = dates::patterns_from_code(code);

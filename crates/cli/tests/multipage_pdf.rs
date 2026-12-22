@@ -1,14 +1,14 @@
-//! `sheaf export` and `sheaf print` with several graphs write one multi-page PDF (T32).
-use sheaf_core::page_setup::{Margins, Orientation, Paper};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
+//! `argos export` and `argos print` with several graphs write one multi-page PDF (T32).
+use argos_core::page_setup::{Margins, Orientation, Paper};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 struct Dir(PathBuf);
 impl Dir {
     fn new(tag: &str) -> Self {
-        let p = std::env::temp_dir().join(format!("sheaf-multipage-{tag}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("argos-multipage-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         Self(p)
@@ -41,13 +41,13 @@ fn fixture(dir: &Path, graphs: usize) -> PathBuf {
     p.page_setup.paper = Paper::Letter;
     p.page_setup.orientation = Orientation::Auto;
     p.page_setup.margins = Margins::all(72.);
-    let path = dir.join("project.sheaf");
-    sheaf_io::project_file::save(&p, &path).unwrap();
+    let path = dir.join("project.argos");
+    argos_io::project_file::save(&p, &path).unwrap();
     path
 }
 
 fn cli(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().unwrap()
 }
 fn text(p: &Path) -> &str {
     p.to_str().unwrap()
@@ -235,7 +235,7 @@ fn print_submits_one_lp_job_per_graph() {
     let script = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TEST_PRINT_ARGS\"\nfor last do :; done\ntest -f \"$last\" || exit 3\necho queued\n";
     std::fs::write(&lp, script).unwrap();
     std::fs::set_permissions(&lp, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let out = Command::new(env!("CARGO_BIN_EXE_argos"))
         .args(["print", text(&project), "--graph", "Graph2", "--graph", "Graph1"])
         .env("PATH", &dir.0)
         .env("TMPDIR", &dir.0)

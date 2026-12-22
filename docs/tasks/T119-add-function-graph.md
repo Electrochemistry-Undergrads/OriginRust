@@ -13,7 +13,7 @@ of the graph.
 
 1. Measure Origin 2016's dialog and result with tools/origin-ref if automation works; otherwise build
    from Origin's documented behaviour and mark the section unmeasured.
-2. Build it: a dialog for the expression (in Sheaf's expression language, variable x), the X range and
+2. Build it: a dialog for the expression (in Argos's expression language, variable x), the X range and
    the number of points; the curve's values in a new worksheet; a line plot in the active layer.
 3. Tests, a graphing.md section, greyed inventory recount.
 

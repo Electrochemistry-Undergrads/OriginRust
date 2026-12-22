@@ -4,13 +4,13 @@
 use eframe::egui;
 
 #[cfg(any(windows, test))]
-const MAGIC: &[u8; 8] = b"SHEAFWK1";
+const MAGIC: &[u8; 8] = b"ARGOSWK1";
 #[cfg(any(windows, test))]
 const HEADER: usize = 24;
 #[cfg(any(windows, test))]
 const MAX_PAYLOAD: usize = 128 * 1024 * 1024;
 #[cfg(all(windows, not(test)))]
-const FORMAT: &str = "OriginRust.Sheaf.Worksheet.v1";
+const FORMAT: &str = "OriginRust.Argos.Worksheet.v1";
 
 #[derive(Default)]
 pub struct WorksheetClipboard {

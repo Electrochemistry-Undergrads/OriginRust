@@ -1,16 +1,16 @@
-//! `sheaf matrix`: make matrices, change them, convert between worksheets and matrices, and plot
+//! `argos matrix`: make matrices, change them, convert between worksheets and matrices, and plot
 //! heat maps and contours without a window.
 
 use crate::commands::{is_project, load_project, pick_book, pick_sheet, read_data_file, read_settings, save_project};
 use anyhow::{Context, Result, anyhow, bail};
-use sheaf_core::graph::{FieldPalette, FieldPlot};
-use sheaf_core::matrix::{FlipDirection, Rotation};
-use sheaf_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
-use sheaf_core::matrix_project::MatrixOp;
-use sheaf_core::template::FieldTemplate;
-use sheaf_core::{Designation, Project, Window, WindowId};
-use sheaf_ops::args::*;
-use sheaf_ops::pick::named_columns;
+use argos_core::graph::{FieldPalette, FieldPlot};
+use argos_core::matrix::{FlipDirection, Rotation};
+use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
+use argos_core::matrix_project::MatrixOp;
+use argos_core::template::FieldTemplate;
+use argos_core::{Designation, Project, Window, WindowId};
+use argos_ops::args::*;
+use argos_ops::pick::named_columns;
 use std::path::Path;
 
 pub fn matrix(a: MatrixArgs) -> Result<()> {
@@ -65,7 +65,7 @@ fn pick_msheet(project: &Project, book: WindowId, name: Option<&str>) -> Result<
 }
 
 fn range_pair(text: &str, what: &str) -> Result<(f64, f64)> {
-    sheaf_ops::analyze::parse_pair::<f64>(text, what, "0:10")
+    argos_ops::analyze::parse_pair::<f64>(text, what, "0:10")
 }
 
 fn describe_sheet(project: &Project, id: WindowId) {
@@ -342,7 +342,7 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
             g.layers[0].y_axis.title = Some(t.clone());
         }
     }
-    sheaf_plot::export_file(&project, graph, &a.output, a.dpi)
+    argos_plot::export_file(&project, graph, &a.output, a.dpi)
         .with_context(|| format!("could not write '{}'", a.output.display()))?;
     println!("wrote {}", a.output.display());
     if let Some(path) = &a.save {

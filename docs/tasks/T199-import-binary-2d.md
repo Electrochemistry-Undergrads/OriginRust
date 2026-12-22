@@ -8,7 +8,7 @@ row of zeros, transpose, import into the active matrix sheet.
 
 ## Done
 
-- `sheaf_io::bin2d` reads eight number types in either byte order after a header. The options
+- `argos_io::bin2d` reads eight number types in either byte order after a header. The options
   window is `dialogs/import_bin2d.rs`, and it makes a new matrix book.
 - Tests: `bin2d::tests` (two) and
   `matrix_window::a_binary_2d_array_is_imported_with_origins_options_into_the_active_sheet_or_a_new_book`.
@@ -16,4 +16,4 @@ row of zeros, transpose, import into the active matrix sheet.
 ## Left
 
 - Import filters and several frames from one file.
-- With a workbook active, Origin writes into its worksheet (Sheaf makes a new matrix book).
+- With a workbook active, Origin writes into its worksheet (Argos makes a new matrix book).

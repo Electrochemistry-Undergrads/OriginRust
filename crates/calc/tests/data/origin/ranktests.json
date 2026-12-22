@@ -4306,10 +4306,10 @@
     }
    },
    "known": {
-    "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
+    "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test."
    },
    "origin": {
     "status": "ok",
@@ -4366,10 +4366,10 @@
     }
    },
    "known": {
-    "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
+    "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test.",
+    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Argos computes the test."
    },
    "origin": {
     "status": "ok",

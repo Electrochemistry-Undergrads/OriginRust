@@ -2,8 +2,8 @@
 //! `docs/spec/import-ascii.md` section 13).
 
 use crate::error::IoError;
-use sheaf_core::format::format_full_precision;
-use sheaf_core::{Column, ColumnData, Worksheet};
+use argos_core::format::format_full_precision;
+use argos_core::{Column, ColumnData, Worksheet};
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -213,8 +213,8 @@ fn quote(s: &str, opts: &AsciiExportOptions) -> String {
 #[allow(clippy::approx_constant)]
 mod tests {
     use super::*;
-    use sheaf_core::format::NumberFormat;
-    use sheaf_core::{ColumnId, Designation};
+    use argos_core::format::NumberFormat;
+    use argos_core::{ColumnId, Designation};
 
     fn column(id: u64, name: &str, data: ColumnData, long: &str, unit: &str, comment: &str) -> Column {
         let d = if id == 1 { Designation::X } else { Designation::Y };
@@ -372,7 +372,7 @@ mod tests {
 
     #[test]
     fn date_columns_are_written_as_shown() {
-        use sheaf_core::datetime::{DatePattern, TimePattern};
+        use argos_core::datetime::{DatePattern, TimePattern};
         let mut s = Worksheet::new("S");
         let mut t =
             column(1, "A", ColumnData::numeric(vec![2_461_355.573_032_407_6, f64::NAN, 2_461_356.0]), "", "", "");
@@ -406,7 +406,7 @@ mod tests {
         let back = &book.sheets[0].columns[0];
         assert_eq!(back.numeric().unwrap()[0], 1.5);
         assert_eq!((back.cell_text(1), back.cell_text(3)), ("<LOD".to_string(), "a,b".to_string()));
-        use sheaf_core::datetime::{DatePattern, TimePattern};
+        use argos_core::datetime::{DatePattern, TimePattern};
         let mut s = Worksheet::new("S");
         let mut t =
             column(1, "A", ColumnData::numeric(vec![2_461_355.573_032_407_6, f64::NAN, 2_461_356.0]), "", "", "");

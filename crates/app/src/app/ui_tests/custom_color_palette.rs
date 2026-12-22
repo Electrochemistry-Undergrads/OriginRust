@@ -1,11 +1,11 @@
 //! Import through real picker controls; file and document effects are checked independently.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
 const IMPORTED: Color = Color::rgb(17, 131, 213);
 const OTHER: Color = Color::rgb(9, 45, 87);
 
-fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, SheafApp>, PathBuf) {
+fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, ArgosApp>, PathBuf) {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -19,13 +19,13 @@ fn fixture(tag: &str, wells: &[Color]) -> (Harness<'static, SheafApp>, PathBuf) 
     (start_with(&data, &file), dir)
 }
 
-fn start_with(data: &Path, file: &Path) -> Harness<'static, SheafApp> {
+fn start_with(data: &Path, file: &Path) -> Harness<'static, ArgosApp> {
     let startup =
         Startup { paths: vec![data.to_path_buf()], custom_colors_path: Some(file.to_path_buf()), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     h.state_mut().panels.set_pinned(PanelId::Explorer, true);
     settle(&mut h);
     show_window(&mut h, "Graph1 - sample");
@@ -35,13 +35,13 @@ fn start_with(data: &Path, file: &Path) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open_import(h: &mut Harness<'static, SheafApp>) {
+fn open_import(h: &mut Harness<'static, ArgosApp>) {
     click(h, "Format toolbar: Font Color");
     click(h, "Font Color: Custom RGB...");
     click(h, "Graph font color: Import JASC-PAL...");
 }
 
-fn path(h: &mut Harness<'static, SheafApp>, file: &Path) {
+fn path(h: &mut Harness<'static, ArgosApp>, file: &Path) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Graph font color: Palette file").click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -66,7 +66,7 @@ fn palette_import_adds_unique_wells_without_applying_and_survives_restart() {
     let dirty = h.state().doc.dirty;
     let undo = h.state().doc.undo_label().map(str::to_owned);
     let id = graph(&h).id;
-    let svg = sheaf_plot::render_svg(&before, id).unwrap();
+    let svg = argos_plot::render_svg(&before, id).unwrap();
     open_import(&mut h);
     path(&mut h, &input);
     h.key_press(egui::Key::Enter);
@@ -79,7 +79,7 @@ fn palette_import_adds_unique_wells_without_applying_and_survives_restart() {
     assert_eq!(h.state().doc.revision(), revision);
     assert_eq!(h.state().doc.dirty, dirty);
     assert_eq!(h.state().doc.undo_label(), undo.as_deref());
-    assert_eq!(sheaf_plot::render_svg(project(&h), id).unwrap(), svg);
+    assert_eq!(argos_plot::render_svg(project(&h), id).unwrap(), svg);
     click(&mut h, "Cancel font color");
     let saved = std::fs::read(dir.join("custom-colors.json")).unwrap();
     drop(h);
@@ -92,7 +92,7 @@ fn palette_import_adds_unique_wells_without_applying_and_survives_restart() {
     let mut expected = before.clone();
     expected.graph_mut(id).unwrap().layers[0].legend.font.color = IMPORTED;
     assert_eq!(project(&fresh), &expected);
-    assert!(sheaf_plot::render_svg(project(&fresh), id).unwrap().contains("#1183D5"));
+    assert!(argos_plot::render_svg(project(&fresh), id).unwrap().contains("#1183D5"));
     menu(&mut fresh, "Edit", "Undo");
     assert_eq!(project(&fresh), &before);
     assert_eq!(std::fs::read(dir.join("custom-colors.json")).unwrap(), saved);

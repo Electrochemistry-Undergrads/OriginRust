@@ -2,8 +2,8 @@
 //! plots").
 
 use super::*;
-use sheaf_core::graph::PlotKind;
-use sheaf_core::template::Template;
+use argos_core::graph::PlotKind;
+use argos_core::template::Template;
 
 #[test]
 fn stock_plots_take_exactly_three_or_four_y_columns() {
@@ -12,7 +12,7 @@ fn stock_plots_take_exactly_three_or_four_y_columns() {
     let book = h.state().books.keys().next().copied().unwrap();
     let ctx = h.ctx.clone();
     h.state_mut().doc.apply("Add", |p| {
-        p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![3.0, 4.0, 5.0, 6.0]))
+        p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![3.0, 4.0, 5.0, 6.0]))
             .unwrap();
     });
     let cols: Vec<_> = project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();

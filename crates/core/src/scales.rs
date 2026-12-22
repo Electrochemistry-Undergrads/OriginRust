@@ -155,8 +155,8 @@ impl ScaleKind {
 /// The value of a tick label formula (an expression of `x`) at `x`; `None` when it does not parse or
 /// does not give a finite number.
 pub fn eval_tick_formula(formula: &str, x: f64) -> Option<f64> {
-    let host = sheaf_expr::SimpleHost::from_vars([("x", x)]);
-    sheaf_expr::Expr::parse(formula).ok()?.eval(&host).ok().filter(|v| v.is_finite())
+    let host = argos_expr::SimpleHost::from_vars([("x", x)]);
+    argos_expr::Expr::parse(formula).ok()?.eval(&host).ok().filter(|v| v.is_finite())
 }
 
 impl crate::graph::ScaleLink {
@@ -164,7 +164,7 @@ impl crate::graph::ScaleLink {
     /// Returns no limits for a non-formula link or a range that cannot be drawn on the child scale.
     pub fn formula_limits(&self, x: (f64, f64), y: (f64, f64), scale: ScaleKind) -> Option<(f64, f64)> {
         let Self::Custom { from, to } = self else { return None };
-        let host = sheaf_expr::SimpleHost::from_vars([
+        let host = argos_expr::SimpleHost::from_vars([
             ("X1", x.0),
             ("X2", x.1),
             ("Y1", y.0),
@@ -174,7 +174,7 @@ impl crate::graph::ScaleLink {
             ("y1", y.0),
             ("y2", y.1),
         ]);
-        let eval = |source| sheaf_expr::Expr::parse(source).ok()?.eval(&host).ok();
+        let eval = |source| argos_expr::Expr::parse(source).ok()?.eval(&host).ok();
         let (from, to) = (eval(from)?, eval(to)?);
         let span = to - from;
         (scale.accepts(from) && scale.accepts(to) && span.is_finite() && span != 0.0).then_some((from, to))
@@ -197,8 +197,8 @@ impl Default for CustomScale {
 impl CustomScale {
     /// Parse both expressions once for layout and coordinate conversion.
     pub fn compile(&self) -> Option<FormulaTransform> {
-        let direct = sheaf_expr::Expr::parse(&self.direct).ok()?;
-        let inverse = sheaf_expr::Expr::parse(&self.inverse).ok()?;
+        let direct = argos_expr::Expr::parse(&self.direct).ok()?;
+        let inverse = argos_expr::Expr::parse(&self.inverse).ok()?;
         direct
             .variables()
             .into_iter()
@@ -211,8 +211,8 @@ impl CustomScale {
 /// Parsed formulas for an axis transform, which can be shared through a layout pass.
 #[derive(Clone, Debug)]
 pub struct FormulaTransform {
-    direct: sheaf_expr::Expr,
-    inverse: sheaf_expr::Expr,
+    direct: argos_expr::Expr,
+    inverse: argos_expr::Expr,
 }
 
 impl PartialEq for FormulaTransform {
@@ -232,7 +232,7 @@ impl FormulaTransform {
         Self::value(&self.inverse, x)
     }
 
-    fn value(expr: &sheaf_expr::Expr, x: f64) -> Option<f64> {
+    fn value(expr: &argos_expr::Expr, x: f64) -> Option<f64> {
         if !x.is_finite() {
             return None;
         }
@@ -277,16 +277,16 @@ impl FormulaTransform {
 
 struct AxisVariable(f64);
 
-impl sheaf_expr::Host for AxisVariable {
+impl argos_expr::Host for AxisVariable {
     fn variable(&self, name: &str) -> Option<f64> {
         name.eq_ignore_ascii_case("x").then_some(self.0)
     }
 
-    fn cell(&self, _col: &sheaf_expr::ColumnRef, _row: usize) -> Option<f64> {
+    fn cell(&self, _col: &argos_expr::ColumnRef, _row: usize) -> Option<f64> {
         None
     }
 
-    fn has_column(&self, _col: &sheaf_expr::ColumnRef) -> bool {
+    fn has_column(&self, _col: &argos_expr::ColumnRef) -> bool {
         false
     }
 }

@@ -1,4 +1,4 @@
-# T745: Moving and resizing a layer with the mouse, Snap Layers to Grid (B2 slice)
+# T752: Moving and resizing a layer with the mouse, Snap Layers to Grid (B2 slice)
 
 **Status:** done 2026-12-22, from Origin's documentation, **not measured**. A click on the empty part of
 the active layer (or Alt+click anywhere in a layer) shows eight handles. A drag inside moves the layer, a

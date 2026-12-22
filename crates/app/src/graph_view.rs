@@ -285,7 +285,7 @@ pub struct GraphUi {
     straight_line_drag: Option<StraightLineDrag>,
     /// A color or bubble scale being moved (T80).
     scale_drag: Option<ScaleDrag>,
-    /// The layer selected to be moved or resized, and that drag (T745).
+    /// The layer selected to be moved or resized, and that drag (T752).
     pub layer_drag: crate::layer_drag::State,
 }
 
@@ -945,7 +945,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         hit => hit,
     };
 
-    // Format > Snap Objects to Grid (T743): how far a drag of these objects moves them.
+    // Format > Snap Objects to Grid (T750): how far a drag of these objects moves them.
     let page_snap = crate::page_snap::Snap::of(graph, &t.scene);
     let snapped = |objects: &[(usize, ObjectKind)], delta: (f64, f64)| {
         page_snap
@@ -1192,7 +1192,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     {
         state.cancelled_shape_gesture = true;
     }
-    // A selected layer is moved or resized (T745). Its drag keeps every object under it in place, as a
+    // A selected layer is moved or resized (T752). Its drag keeps every object under it in place, as a
     // cancelled one does.
     let layer_mouse = crate::layer_drag::show(
         ui,

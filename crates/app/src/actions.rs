@@ -1285,7 +1285,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    /// Graph > Legend > Add Legend Title (T744): the legend editor with a title line to type over.
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
     AddLegendTitle {
         graph: WindowId,
         layer: usize,
@@ -1368,7 +1368,7 @@ pub enum Action {
         value: f64,
     },
     /// Reposition a color or bubble scale after a pointer drag.
-    /// Moves or resizes a layer with the mouse (T745) to `frame`, in fractions of the page: one undo step.
+    /// Moves or resizes a layer with the mouse (T752) to `frame`, in fractions of the page: one undo step.
     PlaceLayer {
         graph: WindowId,
         layer: usize,

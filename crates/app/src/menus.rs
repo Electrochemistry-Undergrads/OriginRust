@@ -690,9 +690,9 @@ pub enum Cmd {
     ToggleMasterItemsOnScreen,
     ToggleObjectGrid,
     ToggleLayerGrid,
-    /// Format > Snap Objects to Grid (T743).
+    /// Format > Snap Objects to Grid (T750).
     ToggleSnapObjects,
-    /// Format > Snap Layers to Grid (T745).
+    /// Format > Snap Layers to Grid (T752).
     ToggleSnapLayers,
     ToggleLayerFrame,
     ToggleDataInfo,
@@ -770,7 +770,7 @@ pub enum Cmd {
     EditLegendText {
         layer: Option<usize>,
     },
-    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one.
+    /// Graph > Legend > Add Legend Title... (T751); no layer is the active one.
     AddLegendTitle {
         layer: Option<usize>,
     },

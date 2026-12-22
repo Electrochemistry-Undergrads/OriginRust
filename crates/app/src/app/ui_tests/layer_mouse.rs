@@ -1,4 +1,4 @@
-//! Moving and resizing a layer with the mouse, and Format > Snap Layers to Grid (T745).
+//! Moving and resizing a layer with the mouse, and Format > Snap Layers to Grid (T752).
 
 use super::*;
 use sheaf_core::graph::{Frame, Graph};

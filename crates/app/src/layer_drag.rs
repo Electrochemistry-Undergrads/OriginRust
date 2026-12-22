@@ -1,4 +1,4 @@
-//! Moving and resizing a graph layer with the mouse (T745, graphing 21.18).
+//! Moving and resizing a graph layer with the mouse (T752, graphing 21.18).
 //!
 //! Origin's help: a click on the empty part of a layer, or Alt+click anywhere in it, selects the
 //! layer and shows eight handles; a drag inside it moves the layer (Shift: along one axis only), a

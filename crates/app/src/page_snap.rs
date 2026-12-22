@@ -1,4 +1,4 @@
-//! Format > Snap Objects to Grid (T743, graphing "Snap Objects to Grid").
+//! Format > Snap Objects to Grid (T750, graphing "Snap Objects to Grid").
 //!
 //! Origin's documentation: while the switch is on, a graph object that is moved or resized snaps to
 //! the lines of the page's object grid, and the point that snaps is the object's top-left corner
@@ -26,7 +26,7 @@ impl Snap {
         graph.page.style.snap_objects.then(|| Snap::on(PageGrid::Object, scene)).flatten()
     }
 
-    /// Format > Snap Layers to Grid (T745): the snap of this graph's layers, to the layer grid; `None`
+    /// Format > Snap Layers to Grid (T752): the snap of this graph's layers, to the layer grid; `None`
     /// while that switch is off.
     pub fn of_layers(graph: &Graph, scene: &Scene) -> Option<Snap> {
         graph.page.style.snap_layers.then(|| Snap::on(PageGrid::Layer, scene)).flatten()

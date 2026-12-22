@@ -7184,7 +7184,7 @@ inset had 1.5–8.5 with step 1. In the same graph, `layadd type:=righty linkto:
 layer with a straight Log10 X link and an independent Linear Y. The dialog's individual scale
 edits were covered by Sheaf UI tests. The Origin live readback used `layadd`.
 
-### 21.18 Moving and resizing a layer with the mouse, Snap Layers to Grid (T745, 2026-12-22, from Origin's documentation, **not measured**)
+### 21.18 Moving and resizing a layer with the mouse, Snap Layers to Grid (T752, 2026-12-22, from Origin's documentation, **not measured**)
 
 **Documented.** A click inside a layer, not on a plot, selects it, and Alt+click inside it always does;
 eight green handles show around it. A drag inside the selected layer moves it, with Shift along one

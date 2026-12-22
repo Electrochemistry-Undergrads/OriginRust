@@ -28,6 +28,7 @@ mod custom_color_palette_riff;
 mod custom_color_wells;
 mod data_range_row_statistics;
 mod data_range_statistics;
+mod distribution_look;
 mod duplicate_entries;
 mod excel;
 mod export_themes;

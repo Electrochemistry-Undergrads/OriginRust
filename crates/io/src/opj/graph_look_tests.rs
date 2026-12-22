@@ -99,6 +99,7 @@ fn a_column_plot_has_its_own_width_border_and_hatch() {
     put_u16(r, CURVE_BAR_WIDTH_AT, 3000);
     put_u16(r, CURVE_BORDER_WIDTH_AT, 750);
     put(r, CURVE_BORDER_COLOR_AT, &BLUE);
+    put_u16(r, CURVE_PATTERN_WIDTH_AT, 500);
     r[CURVE_PATTERN_AT] = 6;
     put(r, CURVE_PATTERN_COLOR_AT, &RED);
     r[CURVE_FILL_CLEAR_AT] = 127;
@@ -107,14 +108,98 @@ fn a_column_plot_has_its_own_width_border_and_hatch() {
     assert_eq!((l.bars.gap_pct, p.line.width_pt, p.line.color), (40.0, 1.5, Color::rgb(0, 0, 255)));
     let fill = &p.decor.fill;
     assert_eq!((fill.pattern, fill.pattern_color), (FillPattern::BackwardDiagonal, Color::rgb(255, 0, 0)));
-    assert_eq!((fill.pattern_spacing_pt, fill.transparency_pct), (6.0, 50));
+    assert_eq!((fill.pattern_spacing_pt, fill.pattern_width_pt, fill.transparency_pct), (12.0, 1.0, 50));
+}
+
+#[test]
+fn bars_without_an_outline_colour_have_no_outline() {
+    let mut c = curve(2, 1, 203, AUTO);
+    put_u16(&mut c.record, CURVE_BORDER_WIDTH_AT, 500);
+    put(&mut c.record, CURVE_BORDER_COLOR_AT, &COLOR_NONE);
+    assert_eq!(layer_of(&with_curves(vec![c])).plots[0].line.width_pt, 0.0);
 }
 
 #[test]
 fn a_box_has_the_colour_of_its_lines() {
     let mut c = curve(2, 0, 206, BLUE);
     put(&mut c.record, CURVE_FILL_AT, &RED);
-    assert_eq!(layer_of(&with_curves(vec![c])).plots[0].symbol.color, Color::rgb(0, 0, 255));
+    let p = &layer_of(&with_curves(vec![c.clone()])).plots[0];
+    assert_eq!((p.symbol.color, p.decor.boxes.fill), (Color::rgb(0, 0, 255), Some(Color::rgb(255, 0, 0))));
+    // T746: without a line colour the outline gives it, not the fill
+    put(&mut c.record, CURVE_LINE_COLOR_AT, &AUTO);
+    put(&mut c.record, CURVE_BORDER_COLOR_AT, &[3, 0, 0, 0]);
+    put(&mut c.record, CURVE_FILL_AT, &COLOR_NONE);
+    put_u16(&mut c.record, CURVE_BORDER_WIDTH_AT, 750);
+    let p = &layer_of(&with_curves(vec![c])).plots[0];
+    assert_eq!((p.symbol.color, p.decor.boxes.fill, p.line.width_pt), (palette_color(3), None, 1.5));
+}
+
+/// The box and histogram settings that every layer has, as in a new graph.
+fn box_settings() -> WinAnnotation {
+    let mut a = text_annotation("__BCO2", "", 0, [0, 0, 1, 1]);
+    let mut b = vec![0u8; 546];
+    put(&mut b, 0, &[7, 7, 1, 9, 9, 3, 3, 3, 3, 3, 1, 18, 2, 2, 2]);
+    put_u16(&mut b, 0x6C, 2500);
+    put_u16(&mut b, 0xC8, 2500);
+    put(&mut b, 0x110, &AUTO);
+    a.block2 = b;
+    a
+}
+
+fn with_settings(kind: u16, change: &[(usize, u8)]) -> (Plot, Vec<String>) {
+    let mut w = with_curves(vec![curve(2, 0, kind, BLUE)]);
+    let mut a = box_settings();
+    for &(at, v) in change {
+        a.block2[at] = v;
+    }
+    w.layers[0].annotations.push(a);
+    let mut notes = Vec::new();
+    let mut l = build(&w, &ids(), &mut notes).layers.remove(0);
+    (l.plots.remove(0), notes)
+}
+
+#[test]
+fn a_box_chart_can_show_its_data_or_only_its_means() {
+    let boxes = |change: &[(usize, u8)]| with_settings(206, change).0.decor.boxes;
+    let usual = boxes(&[]);
+    assert_eq!((usual.show_box, usual.show_points, usual.mean_filled), (true, false, false));
+    assert_eq!((usual.mean_shape, usual.mean_size_pt, usual.mean_color), (SymbolShape::Square, 5.0, None));
+    let data = boxes(&[(0x0D, 6)]);
+    assert!(data.show_box && data.show_points);
+    // a filled green circle of 14 points in place of the box
+    let mean = [(0x0D, 0), (0x02, 2), (0x07, 0), (0x6C, 0x58), (0x6D, 0x1B), (0x110, 0), (0x111, 241)];
+    let look = boxes(&[&mean[..], &[(0x112, 90), (0x113, 1)]].concat());
+    assert!(!look.show_box && !look.show_points && look.mean_filled);
+    assert_eq!((look.mean_shape, look.mean_size_pt), (SymbolShape::Circle, 14.0));
+    assert_eq!(look.mean_color, Some(Color::rgb(0, 241, 90)));
+    // a style never seen
+    let (p, notes) = with_settings(206, &[(0x0D, 4)]);
+    assert!(p.decor.boxes.show_box && notes.iter().any(|n| n.contains("box chart")), "{notes:?}");
+}
+
+#[test]
+fn a_histogram_can_have_a_lognormal_curve() {
+    let curve = |change: &[(usize, u8)]| with_settings(219, change).0.decor.distribution_curve;
+    assert_eq!(curve(&[]), None);
+    let c = curve(&[(0x42, 3), (0x0E, 1)]).unwrap();
+    assert!(c.curve == DistributionCurve::Lognormal && c.automatic_bin_size && c.width_pt.is_some());
+    assert!(!curve(&[(0x42, 3)]).unwrap().automatic_bin_size);
+    let (p, notes) = with_settings(219, &[(0x42, 5)]);
+    assert!(p.decor.distribution_curve.is_none());
+    assert!(notes.iter().any(|n| n.contains("distribution curve")), "{notes:?}");
+}
+
+#[test]
+fn a_line_is_filled_to_the_next_plot_or_to_itself() {
+    let mode = |code: u8| {
+        let mut c = curve(2, 1, 200, BLUE);
+        c.record[CURVE_FILL_UNDER_AT] = CURVE_FILL_UNDER_BIT;
+        c.record[CURVE_FILL_MODE_AT] = code;
+        put(&mut c.record, CURVE_FILL_AT, &RED);
+        layer_of(&with_curves(vec![c])).plots.remove(0).decor
+    };
+    assert_eq!((mode(0).fill_under, mode(0).fill_under_mode), (Some(Color::RED), FillUnderMode::ToNextPlot));
+    assert_eq!(mode(1).fill_under_mode, FillUnderMode::InclusiveBrokenByMissingValues);
 }
 
 #[test]

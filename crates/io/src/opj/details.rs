@@ -5,6 +5,7 @@ use super::graph::{COLOR_AUTO, color_code, f64_at, u8_at, u16_at, u32_at};
 use super::window::{WinAnnotation, WinColumn};
 use crate::opju::unpack_runs;
 use argos_core::color::Color;
+use argos_core::distribution_look::{BoxLook, DistributionCurve, HistogramCurve};
 use argos_core::graph::{
     AxisBreak, BREAK_GAP_PCT, Dash, FillPattern, HistogramStyle, ScaleKind, SpecialTick, SymbolInterior, SymbolShape,
 };
@@ -321,14 +322,73 @@ pub(super) fn data_set(rec: &WinColumn, role: &[u8]) -> Option<String> {
     Some(name).filter(|n| !n.is_empty() && !n.contains(char::is_control))
 }
 
+/// The settings of the box charts and histograms of a layer, which every layer has.
+const BOX_SETTINGS: &str = "__BCO2";
+/// In their second block (T746): the shape and the interior of the mean symbol, what is drawn, the distribution curve
+/// over a histogram, the sizes of the mean symbol and of the data points, and the colour of the mean symbol.
+const BOX_MEAN_SHAPE_AT: usize = 0x02;
+const BOX_MEAN_INTERIOR_AT: usize = 0x07;
+const BOX_TYPE_AT: usize = 0x0D;
+const BINS_BY_NUMBER_AT: usize = 0x0E;
+const BOX_CURVE_AT: usize = 0x42;
+const BOX_MEAN_SIZE_AT: usize = 0x6C;
+const BOX_POINT_SIZE_AT: usize = 0xC8;
+const BOX_MEAN_COLOR_AT: usize = 0x110;
+const BOX_TYPE_NONE: u8 = 0;
+const BOX_TYPE_BOX: u8 = 2;
+const BOX_TYPE_WITH_POINTS: u8 = 6;
+const BOX_CURVE_MASK: u8 = 0x3F;
+const BOX_CURVE_LOGNORMAL: u8 = 3;
+
+fn box_settings(a: &WinAnnotation, len: usize) -> Option<&[u8]> {
+    (a.name(24) == BOX_SETTINGS && a.block2.len() >= len).then_some(&a.block2)
+}
+
+/// What the boxes of a layer draw.
+pub(super) fn box_look(a: &WinAnnotation, notes: &mut Vec<String>) -> Option<BoxLook> {
+    let b = box_settings(a, BOX_MEAN_COLOR_AT + 4)?;
+    let kind = u8_at(b, BOX_TYPE_AT);
+    if ![BOX_TYPE_NONE, BOX_TYPE_BOX, BOX_TYPE_WITH_POINTS].contains(&kind) {
+        notes.push("a box chart has a style that is not supported; its boxes are drawn in the usual one".into());
+    }
+    let size = |at: usize| {
+        let size = f64::from(u16_at(b, at)) / 500.0;
+        (0.5..60.0).contains(&size).then_some(size)
+    };
+    let usual = BoxLook::default();
+    Some(BoxLook {
+        show_box: kind != BOX_TYPE_NONE,
+        show_points: kind == BOX_TYPE_WITH_POINTS,
+        point_size_pt: size(BOX_POINT_SIZE_AT).unwrap_or(usual.point_size_pt),
+        mean_shape: SymbolShape::from_origin_code(u8_at(b, BOX_MEAN_SHAPE_AT)).unwrap_or(usual.mean_shape),
+        mean_filled: u8_at(b, BOX_MEAN_INTERIOR_AT) == 0,
+        mean_size_pt: size(BOX_MEAN_SIZE_AT).unwrap_or(usual.mean_size_pt),
+        mean_color: color_code(b, BOX_MEAN_COLOR_AT),
+        ..usual
+    })
+}
+
+/// The distribution curve over the histograms of a layer.
+pub(super) fn histogram_curve(a: &WinAnnotation, notes: &mut Vec<String>) -> Option<HistogramCurve> {
+    let b = box_settings(a, BOX_CURVE_AT + 1)?;
+    match u8_at(b, BOX_CURVE_AT) & BOX_CURVE_MASK {
+        0 => None,
+        BOX_CURVE_LOGNORMAL => Some(HistogramCurve {
+            automatic_bin_size: u8_at(b, BINS_BY_NUMBER_AT) == 1,
+            ..DistributionCurve::Lognormal.into()
+        }),
+        _ => {
+            notes.push("the distribution curve over a histogram was not imported".into());
+            None
+        }
+    }
+}
+
 /// The bins of the histograms of a layer: the first number is their size, or their number when the mode is 1.
 pub(super) fn histogram_bins(a: &WinAnnotation) -> Option<HistogramStyle> {
-    let b = &a.block2;
-    if a.name(24) != "__BCO2" || b.len() < 48 {
-        return None;
-    }
+    let b = box_settings(a, 48)?;
     let (first, end, begin) = (f64_at(b, 16), f64_at(b, 32), f64_at(b, 40));
-    let size = if u8_at(b, 14) == 1 { (end - begin) / first } else { first };
+    let size = if u8_at(b, BINS_BY_NUMBER_AT) == 1 { (end - begin) / first } else { first };
     let fits = size > 0.0 && end > begin && (end - begin) / size < 1e5 && end.abs() < 1e300 && begin.abs() < 1e300;
     fits.then_some(HistogramStyle { bin_size: Some(size), begin: Some(begin), end: Some(end), gap_pct: None })
 }

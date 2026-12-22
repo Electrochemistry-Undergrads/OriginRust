@@ -1569,18 +1569,34 @@ transparency in percent.
 | `0x13` bit `0x80` | the line reaches the symbols; clear: a gap |
 | `0x19` 101 to 163 | the size comes from a column, named as role `12` in the storage (role `18` gives colours); `0x56` f32 is points per unit |
 | `0x11` bit 1, `0x11A` | the bars have their own width in 1/50 %; the gap of the layer is 100 % less that |
-| `0x1C` bit `0x02`, `0x84` | filled under the curve; 0: to the next plot (not imported) |
+| `0x1C` bit `0x02`, `0x84` | filled under the curve; 0: to the next plot of the layer (the last has no fill, a gradient runs over the whole area between the two) |
 | `0x9C`, `0x11E`, `0x139` | transparency of line, fill, symbol (255 clear) |
-| `0xB6`, `0xC6` | outline of bars: colour, width in 1/500 pt |
 | `0xC2`, `0xC8`, `0xDA` | fill, gradient (`40` two colours, `20` one colour to a lightness, `08` from the middle), its second colour |
-| `0xCA`, `0xCE`, `0xD0` | hatch: colour, number, distance and width of its lines (500: usual) |
-| `0x132` | colour of symbols; of the lines of a box plot |
+| `0xCA`, `0xCE`, `0xC6` | hatch: colour, number, width of its lines in 1/500 pt (250: usual); the distance grows with the width |
+| `0xD0`, `0xD2` | outline of bars, of the bars of a histogram and of boxes: width in 1/500 pt, colour; no colour: no outline (T746; T744 had this pair and `0xC6` the other way round) |
+| `0x132` | colour of symbols; of the lines of a box chart, before `0xD2` |
 | `0x136` | edge of a symbol in percent of its radius |
 | `0x174` bit `0x10`, `0x76` to `0x86`, `0x80` | data labels: shown and place; font, angle, size, style, colour; shift up in percent of the size |
 
 Hatches are dense, medium and sparse lines of each direction: 1 to 3 forward, 4 to 6 backward, 7 to 9 both, 10 to 12 level, 13 to 15 upright, 16 to 18 cross
-(4, 6, 11 seen). On a log axis bars are twice as wide as on a linear one, counted in decades (bars of 50 % touch; four graphs of one file). Columns
-that are not in a group take the whole room each. A box plot has the colour of its lines.
+(2, 4, 11 seen). On a log axis bars are twice as wide as on a linear one, counted in decades (bars of 50 % touch; four graphs of one file). Columns
+that are not in a group take the whole room each.
+
+**Box charts and histograms** (T746). Block 2 of the annotation `__BCO2`, which every layer has; the values of a new graph in brackets:
+
+| Where | What |
+|---|---|
+| `0x00` to `0x04` | the symbols by their usual numbers: outliers (7, 7), mean (1), ends of the whiskers (9, 9); only the mean is used |
+| `0x05` to `0x09` | their interiors in the same order (3 each); 0 is filled |
+| `0x0D` | 0 no box, 2 box (2), 6 box with the data points over it; other values have not been seen and give a warning |
+| `0x0E` | 1: the first number of the bins is their number, 2: their size |
+| `0x42` | low six bits: the curve over a histogram; 0 none, 3 lognormal; others have not been seen and give a warning. Bit `40` is set in one file, meaning unknown |
+| `0x6C`, `0xC8` | size of the mean symbol and of the data points in 1/500 pt (2500) |
+| `0x110` | colour of the mean symbol; automatic: of the box |
+
+The line of the curve record (`0x15`, `0x16A`) is that of the distribution curve. Its density is turned into counts with the bin size that Origin would choose for
+the range when the number of bins was given: 500 in the file seen, with 11 bins of 590.9; the peak is then 140.3, as in the preview (165.8 with the real bins).
+What this rests on: three files with box charts or histograms of this kind, one with a curve.
 
 **Colour lists** (note of the curve, tag `63 11 11 11`, version, count, colours; only `.opju`). A colour with the last byte `20` takes them row by row, with the third
 byte 8 by a column (a number is the place in the list, a text the place of its first appearance), with the last byte 8 by the levels of 14.9.
@@ -1631,6 +1647,6 @@ These graphs always have the whole frame drawn.
 
 ### 14.10 Not imported
 
-Pictures on a graph; the distribution curve on a histogram and the points beside a box; a fill up to the next plot; the text block of fit results; the legend of
-bubble sizes; centred lines of a text; fonts other than those of 14.3; the levels of a plot coloured by its own Y values (Origin counts the density of the points there,
+Pictures on a graph; the line that joins the means of box charts (one graph shows it; no byte was found that a graph of the same file without it does not have too);
+box styles and distribution curves other than those of 14.5; the text block of fit results; the legend of bubble sizes; centred lines of a text; fonts other than those of 14.3; the levels of a plot coloured by its own Y values (Origin counts the density of the points there,
 Argos uses its own colours and says so).

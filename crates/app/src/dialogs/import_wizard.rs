@@ -325,7 +325,8 @@ impl ImportWizard {
                     }
                 }
                 if ui.button("...").on_hover_text("Choose the files").clicked()
-                    && let Some(files) = rfd::FileDialog::new().set_title("Import data files").pick_files()
+                    && let Some(files) =
+                        crate::file_dialog::FileDialog::new().set_title("Import data files").pick_files()
                     && !files.is_empty()
                 {
                     self.set_files(files);
@@ -455,7 +456,7 @@ impl ImportWizard {
                     self.dlg.current = keep;
                 }
                 if ui.small_button("Add files...").clicked()
-                    && let Some(more) = rfd::FileDialog::new().set_title("Add data files").pick_files()
+                    && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
                 {
                     self.dlg.files.extend(more);
                 }

@@ -893,8 +893,9 @@ impl FitDialog {
                 ui.horizontal(|ui| {
                     ui.label("File Name(.FDF)");
                     if ui.button("Choose file...").clicked()
-                        && let Some(path) =
-                            rfd::FileDialog::new().add_filter("Origin fit function", &["fdf", "FDF"]).pick_file()
+                        && let Some(path) = crate::file_dialog::FileDialog::new()
+                            .add_filter("Origin fit function", &["fdf", "FDF"])
+                            .pick_file()
                     {
                         // Origin writes these files in the Windows code page or as UTF-16; the
                         // shared reader handles both, as in `sheaf fit --fdf`.

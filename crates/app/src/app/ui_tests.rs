@@ -31,6 +31,8 @@ mod data_range_statistics;
 mod duplicate_entries;
 mod excel;
 mod export_themes;
+#[cfg(target_os = "linux")]
+mod file_dialog;
 mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;

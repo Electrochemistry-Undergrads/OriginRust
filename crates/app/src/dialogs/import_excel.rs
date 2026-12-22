@@ -553,7 +553,7 @@ impl ExcelImportDialog {
                 self.preview = None;
             }
             if ui.small_button("Add files...").clicked()
-                && let Some(more) = rfd::FileDialog::new()
+                && let Some(more) = crate::file_dialog::FileDialog::new()
                     .set_title("Add Excel workbooks")
                     .add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
                     .pick_files()

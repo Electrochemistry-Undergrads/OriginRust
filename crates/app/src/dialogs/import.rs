@@ -450,7 +450,7 @@ impl ImportDialog {
                 self.preview = None;
             }
             if ui.small_button("Add files...").clicked()
-                && let Some(more) = rfd::FileDialog::new().set_title("Add data files").pick_files()
+                && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
             {
                 self.files.extend(more);
             }

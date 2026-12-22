@@ -536,7 +536,9 @@ The column records of a graph layer are its curves (515 bytes, the same size as 
 | `0x18` | u8 | symbol interior: Origin's number, 0 solid, 1 open, 2 dot centre ... 11 half left (graphing 5.4; checked the same way with interiors 0-11) |
 | `0x19` | u16 | symbol size in 1/500 point (`set -z 12` is 6000). In a column plot (203) it is the bar width in percent of the X spacing times 50, that is (100 - gap) × 50: 4000 for Origin's default gap of 20, 3000 for 40, 2250 for 55 (`set -vg`); a copy is at `0x11A` (graphing.md 14.7) |
 | `0x23` | u16 | position of the X data set (0 for none). For an error plot it holds the position of the Y data set of the plot the errors belong to |
-| `0x4C` | u16 | plot type: 200 line, 201 scatter, 202 line and symbol, 203 column; 487 (`0x1E7`) is a Y error plot |
+| `0x4C` | u8 | plot type: 200 line, 201 scatter, 202 line and symbol, 203 column; 231 (`0xE7`) is a Y error plot and 233 (`0xE9`) an X error plot (corrected by T743: the "487" of earlier texts is 231 with X data set 1 behind it) |
+| `0x4D` | u16 | a third data set (0 for none). For an error plot: the X data set of the plot it belongs to, which tells apart two plots of the same Y data (T743) |
+| `0x17`, `0x19` | u8, u16 | for an error plot: the sides in the two low bits (1 up, 2 down, 3 both) and the cap width, 500 units to a point (T743) |
 | `0xC2` | 4 bytes | fill colour of a column: red, green, blue, then 1 when the colour was chosen freely (the owner's bars are 0, 107, 172, 1) |
 | `0x132` | 4 bytes | colour: a list position then three zero bytes, or red, green, blue, 1; `F7 FF FF FF` means "automatic" |
 | `0x1B2` | f64 | X offset of the curve in a stacked layer, in axis units; 0 in every file seen, and Origin ignored a value written there (13.12) |
@@ -614,7 +616,8 @@ ticks, tick direction, tick label size and visibility, axis line width, the box;
 bottom and left axes with their font size; free text (one label per line, starting at the turned box's corner as in 10.4); a legend (present or not, and its position); plots with
 their columns, type, colours, line width and style, symbol shape and size; the gap between the bars
 of a layer's column plots (from its first column plot); error columns, which are attached to the
-plot they belong to. A Y error plot (487) is attached; other error kinds are not.
+plot they belong to, wherever they stand in the list (T743: earlier an error plot between two curves was given to the wrong
+plot or dropped).
 
 Also read: the offsets of stacked curves, and the second layer of a double-Y graph as a linked layer
 (graphing.md 12.7 and 13.10, "Reader rule"). A layer whose curves are moved gets `stack =
@@ -954,7 +957,7 @@ stacked area, 215 Bar, 216 stacked bar, 219 Histogram and 225 Pie as those kinds
 ([LabTalk Plot Type IDs](https://docs.originlab.com/labtalk/ref/plot-type-ids/)); their records were not
 compared byte for byte with Origin's. Other types are read as line + symbol with a warning.
 
-**Curve records [orig].** Type words: 200 line, 201 scatter, 202 line and symbol, 203 column, 487 Y error
+**Curve records [orig].** Type words: 200 line, 201 scatter, 202 line and symbol, 203 column, 487 (T743: byte 231 with X data set 1 behind it) Y error
 (a 515-byte record whose `0x04` is the data set of the error column and `0x23` the Y data set of the curve).
 Data-set numbers at `0x04` (Y) and `0x23` (X, 0 for row numbers), first and after-last used row at `0x07`
 and `0x0B`. Line colour at `0x0F` and `0x16A`, dash at `0x12`, connection at `0x11` (1 straight, 5 spline,
@@ -1388,7 +1391,7 @@ does not read places: an Origin project can list hundreds of windows, and every 
   `set GSrc_C -c 4` on the second line of a two-line group left it red (the group's colour list wins), and `layer.plot2.color = 4`
   is refused, so Origin made no file with such a group from a script.
 - Error bars on grouped columns: `plotxy` over a range with a Y error column (designation 3) plots that column as another column plot
-  and no Y error plot (type 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
+  and no Y error plot (type 231, written here as 487) comes out. Measured 2026-12-15 (T06, `tools/origin-ref/opj-grouped-errors.lines.txt`, files in
   `re-workspace/scratch/t06b`): `plotxy iy:=([GSrc]1!(1,2,4),[GSrc]1!(1,3,5)) plot:=203` with D and E designated Y error makes
   grouped columns with error bars. Origin stores the two column records, then one error record (0x06 = 0x09, 0x25 = 0x30, 0x23
   the data set of its column) per column, as the writer does; a byte diff of the writer's file of the same graph differs only in
@@ -1474,3 +1477,22 @@ the X and Y labels are not written (a warning says so). Origin read the Z labels
 `r.unit$` and `r.comment$` (`Height`, `nm`, `scan 1`). Verified: Origin loaded the written `argos-matrix.opj` (`re-workspace/scratch/t471`): `exist()` gave 5 (matrix) for
 both books, `r[2,3]` read 203 and the empty cell Origin's missing value, the second sheet's `r2[2,2]` 4, `page.nlayers` 2; `m2w`
 of the first sheet gave X 0.5, 1.1667, 1.8333, 2.5 and Y 10, 15, 20, the range written.
+
+## 14. Learned from `.opju` files (T743)
+
+Origin 2018 and later write the same records into `.opju` files (`opju-format.md`), with a picture of each window as Origin
+drew it. What the shared reader learned there holds for `.opj` files too:
+
+- **Hidden objects.** Bit `0x10` of byte `0x28` of an annotation header: the object is kept but not drawn. Newer layers have the titles
+  of all four sides (`XB`, `YL`, `XT`, `YR`), and those not shown carry the bit (430 of 433 right titles of single graphs do;
+  the pictures of 8 graphs were compared, among them a bottom title with text that the picture does not have). Titles, texts and
+  legends with the bit are not imported.
+- **Error plots**: the type is one byte, the X data set of the owner follows it, sides and cap width (section 10). Two graphs with
+  separate columns for up and down agree with the column heads "yEr+" and "yEr-" of the sheets. Argos's model has one error
+  column for each direction, so of two different ones the first is read and a warning says so.
+- **Data without a workbook.** Origin keeps the data of a deleted workbook as long as a graph plots it, and a graph saved alone has only
+  such data. The reader makes a workbook of them, named as the data sets are, so that the curves are drawn.
+- **Analyses that recalculate** have entries in the recalculation table too (tag `2A 11 11 11`), with their settings behind them; the
+  formula entries are found again by their tag.
+- **Formula over the whole column**: the row range can be written `[1:0]`, "to the last row".
+- The style block of a text object is longer in newer versions (103 and 111 bytes).

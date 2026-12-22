@@ -610,12 +610,9 @@ the reloaded definition stays selected. An unchanged Save performs no write.
 Cancel, Close, the window close button and Escape discard the draft. Editing
 leaves worksheet data, the project and undo history unchanged.
 
-The bounded editor accepts only files whose complete text can be reproduced by
-Argos's existing expression writer. Built-ins, read-only files, symbolic links,
-and definitions with extra metadata, comments, bounds, fixed or derived
-parameters, unsupported forms or other text that would be lost remain available
-for browsing. This includes otherwise equivalent imported files with different
-formatting. They are never silently converted by Save. The editor rechecks that
+A file whose complete text Argos's own writer would reproduce is edited as a whole, parameter names
+included. Any other definition that can be fitted is edited in place (T742, below). Built-ins, read-only
+files, symbolic links and definitions whose code cannot be read stay available for browsing. The editor rechecks that
 the original file exists, is a writable regular file and still has the captured
 contents before replacement; an error leaves the draft open and the original
 untouched. A changed file requires Cancel and reopening the Organizer. New
@@ -625,10 +622,28 @@ The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/
 documents modifying user functions, saving changes and cancelling unsaved edits;
 the [user-defined function tutorial](https://docs.originlab.com/tutorials/userdef-fitfunc/)
 also describes later editing through Organizer or Builder. The explicit Edit
-Function draft, fixed identity, conservative round-trip eligibility and stale-file
-checks are Argos policies. This adds no fresh Native2016 measurement. General
-editing of imported definitions, the typeset Equation, Hints, References and
-Parameter Settings remain open.
+Function draft, fixed identity, in-place editing and stale-file checks are Argos
+policies. This adds no fresh Native2016 measurement. The typeset Equation, Hints,
+References and Parameter Settings remain open.
+
+**Editing imported definitions in place (T742, 2026-12-22, Argos's own).** A definition from
+elsewhere may hold bounds, fixed parameters, constraints, derived parameters, comments and
+code that sets starting values. Edit Function shows its description, its parameters with their
+initial values (a name alone where the file gives none) and its formula in Argos's expression
+language. Save writes only what changed into the file's own text:
+
+- The description and each initial value replace their own characters. Flags such as `(F)`,
+  spaces and comments on the line stay. A missing key is added after the name.
+- A changed formula replaces the whole `[Formula]` section (its comments and temporaries too) by
+  `y = expression;`, with the file's own dependent variable. The file is then a user-defined
+  expression: a `Function Source` that names a compiled routine becomes `N/A` and `Function Type`
+  becomes `User-Defined`, so that Origin does not go on computing the old formula.
+- The parameters keep their names and order, because the file's other parts use them. A new formula must
+  still use every parameter that the old one used.
+- Formulas are written as Origin reads them, here and in the Builder: function names in small letters, `ln` as
+  `log`, `log` as `log10` and `na()` as `NANUM`.
+- The new text is read back. If anything but the change would differ, or the function could no
+  longer be fitted, Save is refused with the reason and the file stays as it was.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

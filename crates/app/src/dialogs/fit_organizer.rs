@@ -5,6 +5,8 @@
 //! Expression, Function, Peak Function; Equation, Sample Curve and Hints tabs). Rules in
 //! `docs/spec/fitting.md`, "Fitting Function Organizer".
 
+mod in_place;
+
 use super::fit::{Series, draw_xy};
 use super::fit_builder::FitBuilder;
 use argos_core::fitting::FunctionInfo;
@@ -107,7 +109,7 @@ impl FitOrganizer {
                         .on_disabled_hover_text(if self.draft.is_some() {
                             "Save or cancel the current function draft first."
                         } else {
-                            "Select a writable expression saved by Argos. Other definitions are available for browsing."
+                            "Select a user-defined function with a formula in a writable file."
                         })
                         .clicked()
                         && let Some(Selection::User(index)) = self.selected
@@ -344,8 +346,9 @@ fn save_new_function(folder: &Path, draft: &FitBuilder) -> Result<PathBuf, Strin
     Ok(path)
 }
 
-/// Only round trips with no lost fields are editable. Imported definitions with additional
-/// metadata, bounds, fixed/derived parameters, comments or other forms remain browse-only.
+/// A file the Builder would write the same way is edited as a whole, parameter names included. Any other
+/// definition that can be fitted is edited in place (T742), which keeps its bounds, comments, derived parameters
+/// and code.
 fn editable_definition(path: &Path, definition: &FdfFunction, source: &str) -> Option<FitBuilder> {
     let metadata = std::fs::symlink_metadata(path).ok()?;
     if !metadata.is_file() || metadata.permissions().readonly() {
@@ -362,8 +365,9 @@ fn editable_definition(path: &Path, definition: &FdfFunction, source: &str) -> O
             .join(", "),
         formula: definition.formula.clone()?,
         problem: None,
+        in_place: None,
     };
-    (draft.build().ok()?.as_str() == source).then_some(draft)
+    if draft.build().is_ok_and(|text| text == source) { Some(draft) } else { in_place::draft(definition) }
 }
 
 /// Stage a replacement beside the selected file. Validate before writing, and refuse a stale
@@ -375,7 +379,7 @@ fn save_existing_function(target: &EditTarget, draft: &FitBuilder) -> Result<Pat
     if draft.name != target.name {
         return Err("Editing preserves the function name and filename.".into());
     }
-    let text = draft.build()?;
+    let text = if draft.in_place.is_some() { in_place::build(&target.source, draft)? } else { draft.build()? };
     let check_target = || -> Result<std::fs::Permissions, String> {
         let metadata = std::fs::symlink_metadata(&target.path)
             .map_err(|error| format!("Cannot open the saved function: {error}"))?;

@@ -6,9 +6,9 @@
 //! and style and the symbol shape and size. Anything that cannot be read gets a default and a
 //! warning. Nothing here panics on short or odd records.
 
-use super::strings::{c_bytes, decode_cp1252};
 use super::window::{WinAnnotation, WinColumn, WinLayer, Window};
 use argos_core::color::Color;
+use argos_core::column::Designation;
 use argos_core::graph::*;
 use argos_core::ids::{ColumnId, WindowId};
 use argos_core::template::Template;
@@ -111,7 +111,18 @@ const CURVE_Y_OFFSET_AT: usize = 0x1CA;
 const NO_VALUE: f64 = -1.23456789e-300;
 // Annotation: header holds the rectangle and the name, block 1 the text style, block 2 the text.
 const ANN_RECT_AT: usize = 0x03;
-const ANN_NAME_AT: usize = 0x46;
+/// Plot types of the error plots (the byte at `CURVE_TYPE_AT`).
+const Y_ERROR_TYPE: u8 = 231;
+const X_ERROR_TYPE: u8 = 233;
+/// The data set that an error plot names as the X data of the plot it belongs to (T743).
+const CURVE_ERROR_OWNER_X_AT: usize = 0x4D;
+/// Flag byte in the header of an annotation: an object that is not drawn (T743).
+const ANN_FLAGS_AT: usize = 0x28;
+const ANN_HIDDEN_BIT: u8 = 0x10;
+const ANN_NAME_WIDTH: usize = 24;
+/// Sizes of the style block of a text object: 102 bytes up to Origin 2017, 103 and 111 in newer versions,
+/// which add to its end (T743).
+const TEXT_STYLE_LEN: std::ops::RangeInclusive<usize> = 102..=112;
 pub(super) const ANN_COLOR_AT: usize = 0x6b;
 pub(super) const COLOR_AUTO: [u8; 4] = [0xf7, 0xff, 0xff, 0xff];
 /// The layer header byte that holds the 1-based number of the layer this one is linked to.
@@ -327,12 +338,12 @@ fn build_layer(
     let frame_size = (out.frame.width * page.width_pt, out.frame.height * page.height_pt);
     for a in &layer.annotations {
         let name = annotation_name(a);
-        let text = annotation_text(a);
+        let text = a.text();
         let size = u16_at(&a.block1, ANN_FONT_AT);
         let size_pt = if (4..=96).contains(&size) { f64::from(size) } else { 12.0 };
         match name.as_str() {
             "XB" | "YL" | "XT" | "YR" => {
-                if text.trim().is_empty() {
+                if text.trim().is_empty() || hidden(a) {
                     continue;
                 }
                 // The bottom and left titles, and the right title of a layer whose Y axis is drawn
@@ -363,7 +374,7 @@ fn build_layer(
             }
             // Origin draws nothing outside the page: a legend or text moved off it is hidden there
             // (the owner's XRD project keeps its legends right of the page).
-            n if n.eq_ignore_ascii_case("legend") && off_page(a, page) => {}
+            n if n.eq_ignore_ascii_case("legend") && (off_page(a, page) || hidden(a)) => {}
             n if n.eq_ignore_ascii_case("legend") => {
                 out.legend.visible = true;
                 out.legend.font.size_pt = size_pt;
@@ -381,9 +392,14 @@ fn build_layer(
                     }
                 }
             }
-            n if n.starts_with('_') || n.is_empty() || a.block1.len() != 102 => {}
+            n if n.starts_with('_') || n.is_empty() || !TEXT_STYLE_LEN.contains(&a.block1.len()) => {}
             _ => {
-                if text.trim().is_empty() || frame_size.0 <= 0.0 || frame_size.1 <= 0.0 || off_page(a, page) {
+                if text.trim().is_empty()
+                    || hidden(a)
+                    || frame_size.0 <= 0.0
+                    || frame_size.1 <= 0.0
+                    || off_page(a, page)
+                {
                     continue;
                 }
                 push_text_label(&mut out, a, &text, size_pt, frame_pt, frame_size);
@@ -392,10 +408,15 @@ fn build_layer(
     }
 
     // Curves.
-    let mut y_sets: Vec<usize> = Vec::new();
+    let mut sets: Vec<(usize, usize)> = Vec::new();
     let mut run = GroupRun::default();
-    for (i, rec) in layer.columns.iter().enumerate() {
-        read_curve(&mut out, &mut y_sets, &mut run, i, rec, column_of_set, notes);
+    for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| !is_error_plot(rec)) {
+        read_curve(&mut out, &mut sets, &mut run, i, rec, column_of_set, notes);
+    }
+    // The error plots after all the curves: one can stand in front of the plot it belongs to.
+    for (i, rec) in layer.columns.iter().enumerate().filter(|(_, rec)| is_error_plot(rec)) {
+        let before = layer.columns[..i].iter().filter(|r| !is_error_plot(r)).count();
+        attach_error(&mut out, &sets, before, rec, column_of_set, notes);
     }
     // A group of one plot is no group.
     let sizes: Vec<u32> = out.plots.iter().filter_map(|p| p.group).collect();
@@ -417,6 +438,12 @@ fn build_layer(
 /// True when bit [`AXIS_SHOWN_BIT`] is set in block `k` of an axis group.
 fn shown(blocks: &[Vec<u8>], k: usize) -> bool {
     blocks.get(k).is_some_and(|b| u8_at(b, AXIS_FLAGS_AT) & AXIS_SHOWN_BIT != 0)
+}
+
+/// True for an object that Origin keeps but does not draw. Every layer has all four axis titles; those that are
+/// not shown carry this flag (the pictures Origin stores with the windows of a `.opju` file show it).
+fn hidden(a: &WinAnnotation) -> bool {
+    u8_at(&a.header, ANN_FLAGS_AT) & ANN_HIDDEN_BIT != 0
 }
 
 /// The edge an axis is drawn on, from the visibility bits of its blocks (graphing spec 12.7): nothing
@@ -576,15 +603,7 @@ fn tick_direction(code: u8) -> TickDirection {
 }
 
 pub(crate) fn annotation_name(a: &WinAnnotation) -> String {
-    match a.header.get(ANN_NAME_AT..) {
-        Some(rest) => decode_cp1252(c_bytes(&rest[..rest.len().min(24)])),
-        None => String::new(),
-    }
-}
-
-/// The text of a text object: the bytes of block 2 up to the first NUL.
-fn annotation_text(a: &WinAnnotation) -> String {
-    decode_cp1252(c_bytes(&a.block2))
+    a.name(ANN_NAME_WIDTH)
 }
 
 /// Offset in a legend's style block of the colour of its frame: `FC FF FF FF` is "none", anything
@@ -828,9 +847,77 @@ impl GroupRun {
     }
 }
 
+/// The data sets that a curve plots (positions in the list of data sets), with the role of each.
+pub(crate) fn curve_sets(rec: &WinColumn) -> Vec<(usize, Designation)> {
+    let set = |at: usize| usize::from(u16_at(&rec.record, at)).checked_sub(1);
+    // an error plot names the plot it belongs to in the X slot
+    if is_error_plot(rec) {
+        let role =
+            if u8_at(&rec.record, CURVE_TYPE_AT) == X_ERROR_TYPE { Designation::XError } else { Designation::YError };
+        return set(CURVE_Y_AT).map(|y| (y, role)).into_iter().collect();
+    }
+    let (x, y) = (set(CURVE_X_AT), set(CURVE_Y_AT));
+    x.map(|x| (x, Designation::X)).into_iter().chain(y.map(|y| (y, Designation::Y))).collect()
+}
+
+fn is_error_plot(rec: &WinColumn) -> bool {
+    matches!(u8_at(&rec.record, CURVE_TYPE_AT), Y_ERROR_TYPE | X_ERROR_TYPE)
+}
+
+/// Gives the error column of an error plot to the plot it belongs to: the plot whose Y data set stands in the
+/// X slot of the record and whose X data set stands behind the type, the nearest one in front of it if several are
+/// alike. `sets` holds the X and Y data sets of the layer's curves, one entry for each curve record, and
+/// `before` is the number of curve records in front of the error plot.
+fn attach_error(
+    layer: &mut Layer,
+    sets: &[(usize, usize)],
+    before: usize,
+    rec: &WinColumn,
+    column_of_set: &HashMap<usize, ColumnId>,
+    notes: &mut Vec<String>,
+) {
+    let r = &rec.record;
+    let (owner_y, owner_x) = (usize::from(u16_at(r, CURVE_X_AT)), usize::from(u16_at(r, CURVE_ERROR_OWNER_X_AT)));
+    let nearest = |fits: &dyn Fn(&(usize, usize)) -> bool| {
+        let front = sets[..before.min(sets.len())].iter().rposition(fits);
+        front.or_else(|| sets.iter().position(fits))
+    };
+    let owner = nearest(&|s| *s == (owner_x, owner_y)).or_else(|| nearest(&|s| s.1 == owner_y));
+    let error = usize::from(u16_at(r, CURVE_Y_AT)).checked_sub(1).and_then(|i| column_of_set.get(&i)).copied();
+    // a curve that was skipped leaves no plot behind
+    let plot = owner.and_then(|k| {
+        let y = owner_y.checked_sub(1).and_then(|i| column_of_set.get(&i))?;
+        let place = sets[..k].iter().filter(|s| s.1.checked_sub(1).is_some_and(|i| column_of_set.contains_key(&i)));
+        let place = place.count();
+        layer.plots.get_mut(place).filter(|p| p.y == *y)
+    });
+    let (Some(plot), Some(error)) = (plot, error) else {
+        notes.push("an error bar column could not be attached to a plot".into());
+        return;
+    };
+    let direction = match u8_at(r, CURVE_SHAPE_AT) & 3 {
+        1 => ErrorDirection::Plus,
+        2 => ErrorDirection::Minus,
+        _ => ErrorDirection::Both,
+    };
+    let slot = if u8_at(r, CURVE_TYPE_AT) == X_ERROR_TYPE { &mut plot.x_error } else { &mut plot.y_error };
+    if slot.is_some_and(|c| c != error) {
+        notes.push("a plot has separate columns for the error bars up and down; only the first was imported".into());
+        return;
+    }
+    // the same column up and down in two error plots is an error bar on both sides
+    let both = *slot == Some(error);
+    *slot = Some(error);
+    plot.error.direction = if both { ErrorDirection::Both } else { direction };
+    let cap = f64::from(u16_at(r, CURVE_SIZE_AT)) / CURVE_UNITS_PER_POINT;
+    if cap > 0.0 && cap < 60.0 {
+        plot.error.cap_width_pt = cap;
+    }
+}
+
 fn read_curve(
     layer: &mut Layer,
-    y_sets: &mut Vec<usize>,
+    sets: &mut Vec<(usize, usize)>,
     run: &mut GroupRun,
     index: usize,
     rec: &WinColumn,
@@ -838,26 +925,15 @@ fn read_curve(
     notes: &mut Vec<String>,
 ) {
     let r = &rec.record;
+    let (x_set, y_set) = (usize::from(u16_at(r, CURVE_X_AT)), usize::from(u16_at(r, CURVE_Y_AT)));
+    sets.push((x_set, y_set));
     if r.len() < CURVE_PLOT_LINE_COLOR_AT + 4 {
         notes.push("a plot record is too short and was skipped".into());
         return;
     }
-    let y_set = usize::from(u16_at(r, CURVE_Y_AT));
-    let x_set = usize::from(u16_at(r, CURVE_X_AT));
-    let ptype = u16_at(r, CURVE_TYPE_AT);
+    let ptype = u8_at(r, CURVE_TYPE_AT);
     let column = |set: usize| set.checked_sub(1).and_then(|i| column_of_set.get(&i)).copied();
 
-    if ptype >= 0x1E0 {
-        // An error plot: it names the plot it belongs to in the X slot.
-        let owner = y_sets.iter().rposition(|&s| s == x_set);
-        match (owner, column(y_set)) {
-            (Some(k), Some(err)) if k < layer.plots.len() => layer.plots[k].y_error = Some(err),
-            _ => notes.push("an error bar column could not be attached to a plot".into()),
-        }
-        y_sets.push(y_set);
-        return;
-    }
-    y_sets.push(y_set);
     let Some(y) = column(y_set) else {
         notes.push("a plot uses data that is not a worksheet column and was skipped".into());
         return;
@@ -1022,6 +1098,7 @@ fn read_curve(
 
 #[cfg(test)]
 mod tests {
+    use super::super::window::ANN_NAME_AT;
     use super::*;
 
     fn put_u16(b: &mut [u8], at: usize, v: u16) {
@@ -1076,6 +1153,7 @@ mod tests {
             value_type: 0,
             note: Vec::new(),
             record: r,
+            code: Default::default(),
         }
     }
 
@@ -1087,7 +1165,7 @@ mod tests {
         header[ANN_NAME_AT..ANN_NAME_AT + name.len()].copy_from_slice(name.as_bytes());
         let mut block1 = vec![0u8; 102];
         put_u16(&mut block1, ANN_FONT_AT, size);
-        WinAnnotation { header, block1, block2: text.as_bytes().to_vec(), block3: Vec::new() }
+        WinAnnotation { header, block1, block2: text.as_bytes().to_vec(), ..Default::default() }
     }
 
     fn axis_blocks(font: u8, labels: bool, ticks: u8, opposite: bool) -> Vec<Vec<u8>> {
@@ -1242,6 +1320,7 @@ mod tests {
             value_type: 0,
             note: Vec::new(),
             record: vec![1, 2, 3],
+            code: Default::default(),
         });
         w.layers[0].header.truncate(20);
         w.header.truncate(10);
@@ -1527,5 +1606,83 @@ mod tests {
         assert!(!is_only_axis_token("%(?X) shifted"));
         assert!(!is_only_axis_token("Time %(?X)"));
         assert!(!is_only_axis_token("Potential (V)"));
+    }
+    fn error_plot(y: u16, owner_y: u16, owner_x: u16, kind: u8, sides: u8, cap: u16) -> WinColumn {
+        let mut c = curve(y, owner_y, u16::from(kind), [0xF7, 0xFF, 0xFF, 0xFF]);
+        put_u16(&mut c.record, CURVE_ERROR_OWNER_X_AT, owner_x);
+        put_u16(&mut c.record, CURVE_SIZE_AT, cap);
+        c.record[CURVE_SHAPE_AT] = sides;
+        c
+    }
+
+    #[test]
+    fn error_plots_find_their_curve_wherever_they_stand() {
+        // T743: curves and error plots in turn, one error plot in front of its curve, and the same Y data
+        // against two X columns
+        let mut w = window();
+        w.layers[0].columns = vec![
+            error_plot(3, 2, 1, Y_ERROR_TYPE, 1, 4500),
+            curve(2, 1, 201, [3, 0, 0, 0]),
+            curve(5, 4, 200, [0, 0, 0, 0]),
+            error_plot(6, 5, 4, Y_ERROR_TYPE, 3, 4000),
+            curve(2, 4, 200, [0, 0, 0, 0]),
+            error_plot(3, 2, 4, X_ERROR_TYPE, 0x13, 2500),
+        ];
+        let mut notes = Vec::new();
+        let g = build(&w, &ids(), &mut notes);
+        let found: Vec<_> = g.layers[0]
+            .plots
+            .iter()
+            .map(|p| (p.y_error.map(|c| c.0), p.x_error.map(|c| c.0), p.error.direction, p.error.cap_width_pt))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (Some(102), None, ErrorDirection::Plus, 9.0),
+                (Some(105), None, ErrorDirection::Both, 8.0),
+                (None, Some(102), ErrorDirection::Both, 5.0),
+            ]
+        );
+        assert!(notes.iter().all(|n| !n.contains("error bar")), "{notes:?}");
+    }
+
+    #[test]
+    fn separate_error_columns_up_and_down_keep_the_first_and_say_so() {
+        let mut w = window();
+        w.layers[0].columns = vec![
+            curve(2, 1, 201, [3, 0, 0, 0]),
+            error_plot(3, 2, 1, Y_ERROR_TYPE, 1, 4000),
+            error_plot(4, 2, 1, Y_ERROR_TYPE, 2, 4000),
+            error_plot(5, 6, 1, Y_ERROR_TYPE, 3, 4000),
+        ];
+        let mut notes = Vec::new();
+        let g = build(&w, &ids(), &mut notes);
+        assert_eq!(g.layers[0].plots[0].y_error, Some(ColumnId(102)));
+        assert_eq!(g.layers[0].plots[0].error.direction, ErrorDirection::Plus);
+        assert!(notes.iter().any(|n| n.contains("separate columns")), "{notes:?}");
+        assert!(notes.iter().any(|n| n.contains("could not be attached")), "{notes:?}");
+    }
+
+    #[test]
+    fn hidden_titles_texts_and_legends_are_not_drawn() {
+        // T743: every layer of a newer file has the titles of all four sides, those not shown with a flag
+        let mut w = window();
+        w.layers[0].annotations.push(text_annotation("XT", "%(?X)", 20, [1000, 10, 2000, 80]));
+        for a in &mut w.layers[0].annotations {
+            a.header[ANN_FLAGS_AT] |= ANN_HIDDEN_BIT;
+        }
+        let mut notes = Vec::new();
+        let g = build(&w, &ids(), &mut notes);
+        let l = &g.layers[0];
+        assert!(!l.x_axis.show_title && !l.y_axis.show_title && !l.legend.visible && l.labels.is_empty());
+        assert!(notes.iter().all(|n| !n.contains("title")), "{notes:?}");
+    }
+
+    #[test]
+    fn the_byte_of_the_plot_type_is_read_without_the_data_set_behind_it() {
+        let mut w = window();
+        w.layers[0].columns = vec![curve(2, 1, 0x1C9, [3, 0, 0, 0])];
+        let g = build(&w, &ids(), &mut Vec::new());
+        assert_eq!(g.layers[0].plots[0].kind, PlotKind::Scatter);
     }
 }

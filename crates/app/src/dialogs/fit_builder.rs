@@ -15,6 +15,13 @@ pub enum BuilderOutcome {
     },
 }
 
+/// The variables of a definition that is edited inside its own file (T742).
+#[derive(Clone)]
+pub struct InPlace {
+    pub dependent: String,
+    pub independent: String,
+}
+
 #[derive(Clone)]
 pub struct FitBuilder {
     pub name: String,
@@ -24,6 +31,8 @@ pub struct FitBuilder {
     pub formula: String,
     /// Why the function cannot be saved, after the last Save.
     pub problem: Option<String>,
+    /// Set while a definition Argos did not write is edited in the Fitting Function Organizer.
+    pub in_place: Option<InPlace>,
 }
 
 impl Default for FitBuilder {
@@ -34,6 +43,7 @@ impl Default for FitBuilder {
             params: "a=1, b=1".into(),
             formula: "a*x + b".into(),
             problem: None,
+            in_place: None,
         }
     }
 }
@@ -98,11 +108,16 @@ impl FitBuilder {
             ui.label("Parameters");
             ui.text_edit_singleline(&mut self.params);
             ui.end_row();
-            ui.label("y =");
+            ui.label(format!("{} =", self.in_place.as_ref().map_or("y", |f| f.dependent.as_str())));
             ui.text_edit_singleline(&mut self.formula);
             ui.end_row();
         });
-        ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
+        if let Some(f) = &self.in_place {
+            ui.weak(format!("Independent variables: {}. The parameters keep their names and order.", f.independent));
+            ui.weak("A changed formula replaces the file's formula code. All else in the file stays.");
+        } else {
+            ui.weak("Independent variable x; parameters as name=initial value, separated by commas.");
+        }
         if let Some(p) = &self.problem {
             ui.colored_label(egui::Color32::from_rgb(180, 30, 30), p);
         }

@@ -67,6 +67,8 @@ fn written(p: &Project) -> OpjWrite {
 }
 
 fn read_back(bytes: &[u8]) -> crate::opj::OpjImport {
+    // the same project as an `.opju` file gives the same import (T743)
+    crate::opju::testutil::assert_same_as_opju(bytes);
     read_opj_from(Cursor::new(bytes.to_vec()), Path::new("written.opj")).unwrap()
 }
 
@@ -235,6 +237,9 @@ fn a_range_with_nonsense_numbers_is_kept_as_text() {
     }
     let (formula, rows, script) = crate::opj::split_formula("col(A)*2;\r\n#$[2:4]");
     assert_eq!((formula, rows, script), ("col(A)*2", Some(1..4), false));
+    // "to the last row", as Origin 2018 and later write a formula over the whole column (T743)
+    let (formula, rows, script) = crate::opj::split_formula("B*(5)/100;\r\n#$[1:0]");
+    assert_eq!((formula, rows, script), ("B*(5)/100", None, false));
 }
 
 // ----- the layout of the file ---------------------------------------------------------------------
@@ -491,7 +496,7 @@ fn a_tail_that_is_damaged_gives_a_note_and_no_folders() {
     let marker = bytes[at..].windows(4).position(|w| w == [0xde, 0x36, 0x10, 0x03]).unwrap() + at;
     // the times block of the root starts 5 bytes (head) + 16 + 1 + 1 after the marker start
     bytes.truncate(marker + 300);
-    let imp = read_back(&bytes);
+    let imp = read_opj_from(Cursor::new(bytes), Path::new("damaged.opj")).unwrap();
     assert!(imp.folders.is_empty());
     assert_eq!(imp.workbooks.len(), 6, "the data is still read");
     assert!(imp.warnings.iter().any(|w| w.contains("folder tree could not be read")), "{:?}", imp.warnings);

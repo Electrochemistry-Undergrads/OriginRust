@@ -611,6 +611,112 @@ fn the_manager_changes_a_typed_range_and_undo_restores_its_cells() {
 }
 
 #[test]
+fn a_selection_on_the_worksheet_becomes_the_range_being_edited() {
+    let mut h = start_book("cf-manager-pick");
+    apply_column_wise(&mut h);
+    let before = rules(&h);
+    let column = sheet(&h).columns[2].id;
+    open_manager(&mut h);
+
+    // Without an open range editor a selection changes nothing, and it is not picked up later either.
+    select_in_state(&mut h, Sel::Cells { anchor: (0, 0), end: (0, 1) });
+    settle(&mut h);
+    let at = h.get_by_label("B; rows 1 to end").rect().center();
+    double_click_at(&mut h, at);
+    let typed = |h: &Harness<'static, ArgosApp>| h.get_by_label("Conditional format range").value().unwrap();
+    assert_eq!(typed(&h), "B");
+
+    // A block drawn from its lower end, then a whole column from its head.
+    select_in_state(&mut h, Sel::Cells { anchor: (2, 2), end: (1, 1) });
+    settle(&mut h);
+    assert_eq!(typed(&h), "B[2]:C[3]");
+    // The window stands over the sheet: drag it aside to reach the column's head.
+    let title = egui::pos2(537.0, 98.0);
+    h.drag_at(title);
+    settle(&mut h);
+    h.hover_at(title + egui::vec2(0.0, 400.0));
+    settle(&mut h);
+    h.drop_at(title + egui::vec2(0.0, 400.0));
+    settle(&mut h);
+    click_text(&mut h, "C(Y1)");
+    assert_eq!(typed(&h), "C");
+    select_in_state(&mut h, Sel::Cells { anchor: (2, 1), end: (2, 2) });
+    settle(&mut h);
+    assert_eq!(typed(&h), "C[2]:C[3]");
+    assert_eq!(rules(&h), before, "nothing is applied before Enter");
+
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let after = rules(&h);
+    assert_eq!(after[0].range, condformat::CondRange { columns: vec![column], first_row: 1, last_row: Some(2) });
+    assert_eq!((&after[0].name, &after[0].rule), (&before[0].name, &before[0].rule));
+    assert_eq!(h.state().doc.undo_label(), Some("Change conditional format range"));
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    settle(&mut h);
+    assert_eq!(rules(&h), before);
+}
+
+/// Releasing the mouse on a cell takes the keyboard focus from the range box; Enter must still apply the pick.
+#[test]
+fn a_clicked_cell_is_applied_by_enter_and_the_editor_keeps_the_keyboard() {
+    let mut h = start_book("cf-manager-pick-click");
+    apply_column_wise(&mut h);
+    let column = sheet(&h).columns[2].id;
+    open_manager(&mut h);
+    let title = egui::pos2(537.0, 98.0);
+    h.drag_at(title);
+    settle(&mut h);
+    h.hover_at(title + egui::vec2(0.0, 400.0));
+    settle(&mut h);
+    h.drop_at(title + egui::vec2(0.0, 400.0));
+    settle(&mut h);
+    let at = h.get_by_label("B; rows 1 to end").rect().center();
+    double_click_at(&mut h, at);
+    let typed = |h: &Harness<'static, ArgosApp>| h.get_by_label("Conditional format range").value().unwrap();
+
+    let press_and_release = |h: &mut Harness<'static, ArgosApp>, text: &str| {
+        let at = grid_text(h, text).rect().center();
+        h.drag_at(at);
+        settle(h);
+        h.drop_at(at);
+        settle(h);
+    };
+    press_and_release(&mut h, "20.5");
+    assert_eq!(typed(&h), "C[2]");
+    // The same cell again, which changes no selection, and then typing goes on in the box.
+    press_and_release(&mut h, "20.5");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    h.event(egui::Event::Text("C[2]:C[3]".into()));
+    settle(&mut h);
+    assert_eq!(typed(&h), "C[2]:C[3]");
+    press_and_release(&mut h, "20.5");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let range = &rules(&h)[0].range;
+    assert_eq!(*range, condformat::CondRange { columns: vec![column], first_row: 1, last_row: Some(2) });
+}
+
+#[test]
+fn a_selection_replaces_an_invalid_typed_range_and_escape_still_discards_it() {
+    let mut h = start_book("cf-manager-pick-escape");
+    apply_column_wise(&mut h);
+    let (before, revision) = (rules(&h), h.state().doc.revision());
+    open_manager(&mut h);
+    edit_range(&mut h, "Z[9]");
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    assert!(h.query_by_label("Enter a valid range on this worksheet.").is_some());
+    select_in_state(&mut h, Sel::Cells { anchor: (1, 0), end: (1, 1) });
+    settle(&mut h);
+    assert!(h.query_by_label("Enter a valid range on this worksheet.").is_none());
+    assert_eq!(h.get_by_label("Conditional format range").value().unwrap(), "B[1]:B[2]");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.query_by_label("Conditional format range").is_none());
+    assert_eq!((rules(&h), h.state().doc.revision()), (before, revision));
+}
+
+#[test]
 fn the_manager_keeps_an_invalid_range_in_the_editor_until_escape() {
     let mut h = start_book("cf-manager-bad-range");
     apply_column_wise(&mut h);

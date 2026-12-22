@@ -1,22 +1,26 @@
-//! Prints what the `.opju` reader finds in the files of a folder (or in one file).
+//! Prints what the Origin project readers find in the files of a folder (or in one file), one line per
+//! window, sheet, column and plot, so that an `.opj` and an `.opju` file of the same project can be compared.
 //!
 //! `cargo run -p argos-io --example opju_dump -- <folder or file> [--cells]`
 
-use argos_io::opju;
+use argos_core::ColumnData;
+use argos_io::{opj, opju};
 use std::path::{Path, PathBuf};
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let target = PathBuf::from(args.next().expect("a folder or an .opju file"));
+    let target = PathBuf::from(args.next().expect("a folder, an .opj or an .opju file"));
     let cells = args.any(|a| a == "--cells");
+    let is_project =
+        |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opju") || e.eq_ignore_ascii_case("opj"));
     let mut files: Vec<PathBuf> = if target.is_dir() {
         std::fs::read_dir(&target)
             .expect("folder")
             .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opju")))
+            .filter(is_project)
             .collect()
     } else {
-        vec![target.clone()]
+        vec![target]
     };
     files.sort();
     for f in files {
@@ -25,47 +29,72 @@ fn main() {
 }
 
 fn report(path: &Path, cells: bool) {
-    let bytes = std::fs::read(path).expect("read");
-    let s = opju::summarize(&bytes);
-    println!("{}", path.file_name().unwrap().to_string_lossy());
-    println!(
-        "  windows {} (workbooks {} + {} rebuilt, matrices {}, graphs/other {}); column records {}, read {}, unmatched {}, skipped {:?}",
-        s.windows,
-        s.workbook_windows,
-        s.windowless_workbooks,
-        s.matrix_windows,
-        s.graph_windows,
-        s.column_records,
-        s.columns_read,
-        s.columns_unmatched,
-        s.columns_skipped
-    );
-    println!("  cut columns {} (values dropped {})", s.columns_cut, s.values_dropped);
-    if cells {
-        for e in &s.examples {
-            println!("    {e}");
-        }
+    println!("FILE {}", path.file_name().unwrap_or_default().to_string_lossy());
+    let unicode = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("opju"));
+    let import = match if unicode { opju::read_opju(path) } else { opj::read_opj(path) } {
+        Ok(i) => i,
+        Err(e) => return println!("  ERROR {e}"),
+    };
+    println!("  version {}", import.version);
+    for w in &import.warnings {
+        println!("  WARNING {w}");
     }
-    match opju::read_opju_bytes(&bytes, path) {
-        Ok(imp) => {
-            for wb in &imp.workbooks {
-                let cols: usize = wb.sheets.iter().map(|s| s.columns.len()).sum();
-                println!("  book {} [{}] sheets {} columns {}", wb.name, wb.long_name, wb.sheets.len(), cols);
-                if cells {
-                    for sh in &wb.sheets {
-                        for c in &sh.columns {
-                            println!("    {}.{} len {}", sh.name, c.short_name, c.len());
-                            if let Some(want) = std::env::var_os("OPJU_VALUES")
-                                && c.short_name == want.to_string_lossy()
-                                && let Some(v) = c.numeric()
-                            {
-                                println!("      {:?}", &v[..v.len().min(60)]);
-                            }
-                        }
+    for wb in &import.workbooks {
+        println!("  book {} [{}]", wb.name, wb.long_name);
+        for sheet in &wb.sheets {
+            println!("    sheet {} [{}]", sheet.name, sheet.long_name);
+            for c in &sheet.columns {
+                let (kind, filled) = match &c.data {
+                    ColumnData::Numeric(v) => ("numbers", v.iter().filter(|x| !x.is_nan()).count()),
+                    ColumnData::Text(v) => ("text", v.iter().filter(|t| !t.is_empty()).count()),
+                    ColumnData::Mixed { numbers, texts } => {
+                        ("mixed", numbers.iter().filter(|x| !x.is_nan()).count() + texts.len())
                     }
+                };
+                println!(
+                    "      {} #{} {:?} {kind} rows {} filled {filled} masked {} width {:?} {:?} long {:?} units {:?} comments {:?}",
+                    c.short_name,
+                    c.id.0,
+                    c.designation,
+                    c.len(),
+                    c.mask.len(),
+                    c.width,
+                    c.format,
+                    c.long_name,
+                    c.units,
+                    c.comments
+                );
+                if let Some(f) = &c.formula {
+                    println!("        = {f:?} {:?} rows {:?}", c.recalc, c.formula_rows);
+                }
+                if cells {
+                    println!("        {:?}", c.data);
                 }
             }
         }
-        Err(e) => println!("  ERROR {e}"),
     }
+    for m in &import.matrices {
+        println!("  matrix {} [{}]", m.name, m.long_name);
+        for s in &m.sheets {
+            println!("    sheet {} {} x {} x {:?} y {:?} z {:?}", s.name, s.rows, s.cols, s.x, s.y, s.z);
+        }
+    }
+    for g in &import.graphs {
+        println!("  graph {} [{}] page {:?}", g.name, g.long_name, g.page);
+        for l in &g.layers {
+            println!("    layer {:?} x {:?}", l.frame, l.x_axis);
+            println!("      y {:?}", l.y_axis);
+            println!("      legend {:?}", l.legend);
+            for t in &l.labels {
+                println!("      label {t:?}");
+            }
+            for p in &l.plots {
+                println!("      plot {p:?}");
+            }
+        }
+    }
+    for (name, text) in import.notes.iter().chain(&import.comments) {
+        println!("  note or comments {name}: {text:?}");
+    }
+    println!("  folders {:?}", import.folders);
 }

@@ -4,6 +4,7 @@
 use super::frame::{Extent, FrameError, Frames};
 use super::strings::field_text;
 use argos_core::column::ColumnData;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
 
 /// Offsets inside a data-set header block.
@@ -19,9 +20,9 @@ const NAME_WIDTH: usize = 25;
 const MIN_HEADER: usize = OFF_NAME + NAME_WIDTH - 1;
 
 /// Bit of the type code that marks a cell that can hold text or a number.
-const TYPE_MIXED: u16 = 0x0100;
+pub(crate) const TYPE_MIXED: u16 = 0x0100;
 /// Bit of the type code that marks an integer type.
-const TYPE_INTEGER: u16 = 0x0800;
+pub(crate) const TYPE_INTEGER: u16 = 0x0800;
 /// Flag bit "unsigned" (integers only).
 const FLAG_UNSIGNED: u8 = 0x08;
 
@@ -54,8 +55,8 @@ const MASK_TAIL: usize = 4;
 /// `wcellmask` (opj-format.md 3.2): 4 bytes that vary between saves, the block's own length as a
 /// little-endian u32, 32 zero bytes, one byte per row (1 = masked) and 4 zero bytes. A block whose
 /// length field disagrees with its size, or that is too short, gives no mask.
-pub(crate) fn decode_mask(b: &[u8]) -> std::collections::BTreeSet<usize> {
-    let mut rows = std::collections::BTreeSet::new();
+pub(crate) fn decode_mask(b: &[u8]) -> BTreeSet<usize> {
+    let mut rows = BTreeSet::new();
     if b.len() < MASK_ROWS_AT + MASK_TAIL {
         return rows;
     }
@@ -125,6 +126,26 @@ pub(crate) struct Decoded {
     pub stray_bytes: usize,
 }
 
+/// Where the values of the data sets come from: the blocks of an `.opj` file, or the coded blocks of an
+/// `.opju` file.
+pub(crate) trait Values {
+    /// The values of a data set, or in plain words why they cannot be read.
+    fn values(&mut self, set: &DataSetInfo) -> Result<Result<Decoded, String>, FrameError>;
+    /// The masked rows of a data set.
+    fn masked(&mut self, set: &DataSetInfo) -> Result<BTreeSet<usize>, FrameError>;
+}
+
+impl<R: Read + Seek> Values for Frames<R> {
+    fn values(&mut self, set: &DataSetInfo) -> Result<Result<Decoded, String>, FrameError> {
+        let bytes = self.read_extent(set.data)?;
+        Ok(decode(set, &bytes))
+    }
+
+    fn masked(&mut self, set: &DataSetInfo) -> Result<BTreeSet<usize>, FrameError> {
+        Ok(if set.mask.len > 0 { decode_mask(&self.read_extent(set.mask)?) } else { BTreeSet::new() })
+    }
+}
+
 /// Turns the bytes of a data block into a column. The error says in plain words why
 /// the type is not supported.
 pub(crate) fn decode(info: &DataSetInfo, bytes: &[u8]) -> Result<Decoded, String> {
@@ -160,10 +181,7 @@ pub(crate) fn decode(info: &DataSetInfo, bytes: &[u8]) -> Result<Decoded, String
     if low < 0x10 {
         match size {
             8 => {
-                let v = each::<8>(body, |c| {
-                    let x = f64::from_le_bytes(c);
-                    if x.to_bits() == MISSING.to_bits() { f64::NAN } else { x }
-                });
+                let v = each::<8>(body, |c| number(f64::from_le_bytes(c)));
                 return Ok(numeric(v));
             }
             4 => return Ok(numeric(each::<4>(body, |c| f64::from(f32::from_le_bytes(c))))),
@@ -184,8 +202,7 @@ fn each<const N: usize>(bytes: &[u8], f: impl Fn([u8; N]) -> f64) -> Vec<f64> {
 fn decode_mixed(body: &[u8], size: usize, stray: usize) -> Decoded {
     let rows = body.len() / size;
     let mut numbers = Vec::with_capacity(rows);
-    let mut texts: std::collections::BTreeMap<usize, String> = std::collections::BTreeMap::new();
-    let mut any_number = false;
+    let mut texts: BTreeMap<usize, String> = BTreeMap::new();
     for (row, cell) in body.chunks_exact(size).enumerate() {
         if cell[0] == 1 {
             let s = field_text(cell, 2, size - 2);
@@ -194,25 +211,31 @@ fn decode_mixed(body: &[u8], size: usize, stray: usize) -> Decoded {
             }
             numbers.push(f64::NAN);
         } else {
-            let x = f64::from_le_bytes([cell[2], cell[3], cell[4], cell[5], cell[6], cell[7], cell[8], cell[9]]);
-            if x.to_bits() == MISSING.to_bits() || x.is_nan() {
-                numbers.push(f64::NAN);
-            } else {
-                numbers.push(x);
-                any_number = true;
-            }
+            numbers.push(number(f64::from_le_bytes([
+                cell[2], cell[3], cell[4], cell[5], cell[6], cell[7], cell[8], cell[9],
+            ])));
         }
     }
-    if !texts.is_empty() && !any_number {
-        // Only text: a text column.
-        let mut strings = vec![String::new(); rows];
+    Decoded { data: mixed_column(numbers, texts), stray_bytes: stray }
+}
+
+/// A stored number, with Origin's "no value" as NaN.
+pub(crate) fn number(x: f64) -> f64 {
+    if x.to_bits() == MISSING.to_bits() { f64::NAN } else { x }
+}
+
+/// The column of text-or-number cells: `numbers` has every row (NaN where there is no number), `texts`
+/// the cells that hold text. A column with text and no number at all is a text column.
+pub(crate) fn mixed_column(numbers: Vec<f64>, texts: BTreeMap<usize, String>) -> ColumnData {
+    if !texts.is_empty() && numbers.iter().all(|x| x.is_nan()) {
+        let mut strings = vec![String::new(); numbers.len()];
         for (row, s) in texts {
             strings[row] = s;
         }
-        return Decoded { data: ColumnData::text(strings), stray_bytes: stray };
+        return ColumnData::text(strings);
     }
     // Origin stores every column as text-or-number cells and calls the format Text & Numeric.
-    Decoded { data: ColumnData::mixed(numbers, texts), stray_bytes: stray }
+    ColumnData::mixed(numbers, texts)
 }
 
 #[cfg(test)]

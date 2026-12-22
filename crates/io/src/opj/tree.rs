@@ -9,17 +9,18 @@
 use super::frame::{FrameError, FrameResult, Frames};
 use super::strings::c_bytes;
 use super::strings::decode_cp1252;
+use std::collections::HashSet;
 use std::io::{Read, Seek};
 
 /// The first bytes of the marker block that precedes the folder tree.
-const TREE_MARKER: [u8; 4] = [0xDE, 0x36, 0x10, 0x03];
+pub(crate) const TREE_MARKER: [u8; 4] = [0xDE, 0x36, 0x10, 0x03];
 /// The tag at the start of the recalculation table (attribute record 2) and of each of its entries.
 const TABLE_TAG: [u8; 4] = [0x25, 0x11, 0x11, 0x11];
 const ENTRY_TAG: [u8; 8] = [0x24, 0x11, 0x11, 0x11, 0x22, 0x11, 0x11, 0x11];
 /// An entry is its size field plus this many bytes.
 const ENTRY_OVERHEAD: usize = 68;
 /// Folders nested deeper than this are not followed.
-const MAX_DEPTH: usize = 64;
+pub(crate) const MAX_DEPTH: usize = 64;
 
 /// The kind word (the first four bytes of a folder entry) of a Notes window: its position counts in the
 /// notes list instead of the window list (T470, measured in Origin 2016; 0 for the other windows).
@@ -84,7 +85,7 @@ pub(crate) fn scan<R: Read + Seek>(f: &mut Frames<R>, windows: usize) -> Tail {
     };
     let note_count = notes.len();
     tail.notes = notes;
-    match folder(f, 0, (windows, note_count), &mut Vec::new(), &mut Vec::new()) {
+    match folder(f, 0, &mut Listing::new(windows, note_count)) {
         Ok(root) => {
             tail.root = Some(root);
             // the empty block, the block that closes the tree, then the attribute records
@@ -128,15 +129,33 @@ fn skip_to_tree<R: Read + Seek>(f: &mut Frames<R>) -> Option<Vec<Option<TreeNote
     (size.len() == 4 && marker.len() == 16 && marker.starts_with(&TREE_MARKER)).then_some(notes)
 }
 
+/// The windows and notes that the folders have listed so far, with the length of both lists.
+pub(crate) struct Listing {
+    windows: usize,
+    notes: usize,
+    seen: HashSet<(bool, usize)>,
+}
+
+impl Listing {
+    pub fn new(windows: usize, notes: usize) -> Self {
+        Listing { windows, notes, seen: HashSet::new() }
+    }
+
+    /// Adds what an entry of a folder (8 bytes: kind word and position) names to the folder. A position
+    /// outside its list, or one that another folder listed first, is dropped.
+    pub fn add(&mut self, folder: &mut TreeFolder, entry: &[u8]) {
+        let position = u32_at(entry, 4).unwrap_or(u32::MAX) as usize;
+        // a Notes window counts in the notes list (T470)
+        let note = u32_at(entry, 0) == Some(NOTES_ENTRY);
+        let (len, list) = if note { (self.notes, &mut folder.notes) } else { (self.windows, &mut folder.windows) };
+        if position < len && self.seen.insert((note, position)) {
+            list.push(position);
+        }
+    }
+}
+
 /// One folder and everything inside it.
-fn folder<R: Read + Seek>(
-    f: &mut Frames<R>,
-    depth: usize,
-    lists: (usize, usize),
-    seen: &mut Vec<usize>,
-    seen_notes: &mut Vec<usize>,
-) -> FrameResult<TreeFolder> {
-    let (windows, note_count) = lists;
+fn folder<R: Read + Seek>(f: &mut Frames<R>, depth: usize, listing: &mut Listing) -> FrameResult<TreeFolder> {
     if depth > MAX_DEPTH {
         return Err(FrameError::BadDelimiter { at: f.pos() });
     }
@@ -159,27 +178,14 @@ fn folder<R: Read + Seek>(
         if !before.is_empty() || !after.is_empty() || entry.len() != 8 {
             return Err(FrameError::BadDelimiter { at: f.pos() });
         }
-        let position = u32_at(&entry, 4).unwrap_or(u32::MAX) as usize;
-        // a Notes window counts in the notes list (T470)
-        if u32_at(&entry, 0) == Some(NOTES_ENTRY) {
-            if position < note_count && !seen_notes.contains(&position) {
-                seen_notes.push(position);
-                out.notes.push(position);
-            }
-            continue;
-        }
-        // a position outside the window list, or a window another folder listed first, is dropped
-        if position < windows && !seen.contains(&position) {
-            seen.push(position);
-            out.windows.push(position);
-        }
+        listing.add(&mut out, &entry);
     }
     let children = count(f)?;
     if children as u64 * 60 > f.remaining() {
         return Err(FrameError::Truncated { at: f.pos() });
     }
     for _ in 0..children {
-        out.folders.push(folder(f, depth + 1, lists, seen, seen_notes)?);
+        out.folders.push(folder(f, depth + 1, listing)?);
     }
     Ok(out)
 }
@@ -200,9 +206,10 @@ fn recalc_table<R: Read + Seek>(f: &mut Frames<R>) -> Vec<Recalc> {
     Vec::new()
 }
 
-/// The entries of the recalculation table: a 16-byte head with the number of entries, then the
-/// entries one after the other.
-fn parse_table(body: &[u8]) -> Vec<Recalc> {
+/// The formula entries of the recalculation table: a 16-byte head with the number of entries, then the
+/// entries one after the other. Entries of analyses that recalculate (they start with another tag and
+/// carry their settings after them) are stepped over, by looking for the next formula entry (T743).
+pub(crate) fn parse_table(body: &[u8]) -> Vec<Recalc> {
     let mut out = Vec::new();
     if body.get(..4) != Some(&TABLE_TAG[..]) {
         return out;
@@ -210,9 +217,13 @@ fn parse_table(body: &[u8]) -> Vec<Recalc> {
     let n = u32_at(body, 8).unwrap_or(0) as usize;
     let mut at = 16;
     for _ in 0..n.min(body.len() / ENTRY_OVERHEAD) {
+        let Some(next) = body.get(at..).and_then(|b| b.windows(ENTRY_TAG.len()).position(|w| w == ENTRY_TAG)) else {
+            break;
+        };
+        at += next;
         let Some(size) = u32_at(body, at + 12) else { break };
         let len = size as usize + ENTRY_OVERHEAD;
-        let Some(entry) = body.get(at..at + len).filter(|e| e.starts_with(&ENTRY_TAG)) else { break };
+        let Some(entry) = body.get(at..at + len) else { break };
         if let Some(r) = parse_entry(entry) {
             out.push(r);
         }
@@ -290,6 +301,12 @@ mod tests {
         t.truncate(t.len() - 30);
         assert_eq!(parse_table(&t).len(), 1);
         assert!(parse_table(&[1, 2, 3]).is_empty());
+        // an analysis that recalculates stands between two formulas
+        let mut analysis = entry(&[1], 2, 2);
+        analysis[0] = 0x2A;
+        analysis.extend(b"\x0a\0\0\0FitLinear\0settings");
+        let mixed = table(&[analysis.clone(), entry(&[1], 3, 2), analysis, entry(&[1], 4, 1)]);
+        assert_eq!(parse_table(&mixed).iter().map(|r| r.output).collect::<Vec<_>>(), [3, 4]);
         let mut huge = table(&[entry(&[1], 2, 2)]);
         huge[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
         assert_eq!(parse_table(&huge).len(), 1);

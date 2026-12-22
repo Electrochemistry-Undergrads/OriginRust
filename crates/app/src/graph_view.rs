@@ -22,12 +22,13 @@ use crate::graph_scale::{self, ScaleState};
 use crate::graph_zoom::{self, Zoom};
 use crate::menus::{self, MenuContext, WindowKind};
 use crate::{data_tools, reader, view_modes};
+use argos_core::graph::LegendPosition;
 use argos_core::project::ViewMode;
 use argos_core::shape::{self, Shape, ShapeKind};
 use argos_core::{Document, Project, WindowId};
 use argos_plot::LayerGeometry;
 use argos_plot::hit::{Hit, hit_test};
-use argos_plot::scene::{Item, ItemList, ObjectKind, Scene};
+use argos_plot::scene::{Item, ItemList, LayerScene, ObjectKind, Scene, SceneObject};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2, vec2};
 
 mod trend_toolbar;
@@ -391,21 +392,39 @@ fn valid_resize(s: &Shape, frame_screen: (f64, f64)) -> bool {
         && if s.kind.is_linear() { dx.hypot(dy) > EPSILON } else { dx > EPSILON && dy > EPSILON }
 }
 
-/// A legend being moved with the mouse: its centre when the drag began (fractions of the layer
-/// frame) and how far the pointer has moved since (page points).
+/// A legend being moved with the mouse: its place when the drag began and how far the pointer has
+/// moved since (page points).
 #[derive(Clone, Copy)]
 struct LegendDrag {
     layer: usize,
-    from: (f64, f64),
+    from: LegendPosition,
     delta: (f64, f64),
 }
 
-/// An axis title being moved with the mouse: the layer, whether it is the Y title, and how far the
-/// pointer has moved since the drag began (page points).
+/// The manual position that draws the legend `o` where it is now, in the layer frame `f`: its centre
+/// when its box is drawn. Without a frame and a fill the visible part is smaller than the box the centre
+/// belongs to, so there it is the visible top-left corner.
+fn legend_place(l: &LayerScene, o: &SceneObject, f: &argos_plot::Rect) -> LegendPosition {
+    let items = if o.list == ItemList::Plots { &l.plots } else { &l.overlay };
+    let b = o.bounds;
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let boxed = matches!(items.get(o.items.start), Some(Item::Rect { rect: r, .. })
+        if near(r.x, b.x) && near(r.y, b.y) && near(r.w, b.w) && near(r.h, b.h));
+    if boxed {
+        LegendPosition::Manual { x: (b.x + b.w / 2.0 - f.x) / f.w, y: (b.y + b.h / 2.0 - f.y) / f.h }
+    } else {
+        LegendPosition::ManualTopLeft { x: (b.x - f.x) / f.w, y: (b.y - f.y) / f.h }
+    }
+}
+
+/// An axis title being moved with the mouse: the layer, whether it is the Y title, the top-left corner
+/// of the title that was grabbed (an axis can have one on both sides), and how far the pointer has moved
+/// since the drag began (page points).
 #[derive(Clone, Copy)]
 struct TitleDrag {
     layer: usize,
     y: bool,
+    corner: Option<(f64, f64)>,
     delta: (f64, f64),
 }
 
@@ -945,10 +964,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
 
     // Format > Snap Objects to Grid (T750): how far a drag of these objects moves them.
     let page_snap = crate::page_snap::Snap::of(graph, &t.scene);
+    let snapped_from =
+        |corner: Option<(f64, f64)>, delta| page_snap.zip(corner).map_or(delta, |(s, c)| s.shift(c, delta));
     let snapped = |objects: &[(usize, ObjectKind)], delta: (f64, f64)| {
-        page_snap
-            .and_then(|s| Some(s.shift(crate::page_snap::anchor(graph, &t.scene, &t.geometry, objects)?, delta)))
-            .unwrap_or(delta)
+        let corner = page_snap.and_then(|_| crate::page_snap::anchor(graph, &t.scene, &t.geometry, objects));
+        snapped_from(corner, delta)
     };
     // A resize puts the dragged corner on the grid.
     let resized = |d: &ResizeDrag, f: &argos_plot::Rect| {
@@ -976,9 +996,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let shift = moved
             .map(|d| d.delta)
             .or(moved_legend.map(|d| d.delta))
-            .or(moved_title.map(|d| d.delta))
             .or(moved_shape.map(|d| d.delta))
             .map(|d| snapped(&[(layer, kind)], d))
+            .or(moved_title.map(|d| snapped_from(d.corner, d.delta)))
             .or(moved_line.map(|d| d.shift))
             .or(moved_scale.map(|d| d.shift))
             .or(moved_trendline.map(|d| d.shift))
@@ -1453,18 +1473,16 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         && let Some(pos) = ui.input(|i| i.pointer.press_origin())
         && let Hit::Object { layer, kind: ObjectKind::Legend } = pick(pos)
         && let Some(f) = t.geometry.get(layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
-        && let Some(o) = t
+        && let Some((l, o)) = t
             .scene
             .layers
             .iter()
-            .flat_map(|l| l.objects.iter())
-            .find(|o| o.layer == layer && o.kind == ObjectKind::Legend)
+            .flat_map(|l| l.objects.iter().map(move |o| (l, o)))
+            .find(|(_, o)| o.layer == layer && o.kind == ObjectKind::Legend)
     {
-        let centre = (o.bounds.x + o.bounds.w / 2.0, o.bounds.y + o.bounds.h / 2.0);
         state.also.clear();
         state.selected = Some((layer, ObjectKind::Legend));
-        state.legend_drag =
-            Some(LegendDrag { layer, from: ((centre.0 - f.x) / f.w, (centre.1 - f.y) / f.h), delta: (0.0, 0.0) });
+        state.legend_drag = Some(LegendDrag { layer, from: legend_place(l, o, &f), delta: (0.0, 0.0) });
         actions.push(Action::ActivateLayer { graph: graph_id, layer });
     }
     if let Some(mut d) = state.legend_drag {
@@ -1477,12 +1495,12 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
             {
-                actions.push(Action::MoveLegend {
-                    graph: graph_id,
-                    layer: d.layer,
-                    x: d.from.0 + d.delta.0 / f.w,
-                    y: d.from.1 + d.delta.1 / f.h,
-                });
+                let mut position = d.from;
+                if let LegendPosition::Manual { x, y } | LegendPosition::ManualTopLeft { x, y } = &mut position {
+                    *x += d.delta.0 / f.w;
+                    *y += d.delta.1 / f.h;
+                }
+                actions.push(Action::MoveLegend { graph: graph_id, layer: d.layer, position });
             }
         }
     }
@@ -1504,7 +1522,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     {
         state.also.clear();
         state.selected = Some((layer, kind));
-        state.title_drag = Some(TitleDrag { layer, y: kind == ObjectKind::YTitle, delta: (0.0, 0.0) });
+        let corner = crate::page_snap::corner_at(&t.scene, (layer, kind), to_page(pos));
+        state.title_drag = Some(TitleDrag { layer, y: kind == ObjectKind::YTitle, corner, delta: (0.0, 0.0) });
         actions.push(Action::ActivateLayer { graph: graph_id, layer });
     }
     if let Some(mut d) = state.title_drag {
@@ -1513,8 +1532,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.title_drag = Some(d);
         if response.drag_stopped() {
             state.title_drag = None;
-            let kind = if d.y { ObjectKind::YTitle } else { ObjectKind::XTitle };
-            d.delta = snapped(&[(d.layer, kind)], d.delta);
+            d.delta = snapped_from(d.corner, d.delta);
             if d.delta.0 != 0.0 || d.delta.1 != 0.0 {
                 actions.push(Action::MoveAxisTitle {
                     graph: graph_id,

@@ -10,8 +10,8 @@
 //! around them all snaps.
 
 use argos_core::graph::{Graph, PageGrid};
-use argos_plot::LayerGeometry;
 use argos_plot::scene::{ObjectKind, Scene};
+use argos_plot::{LayerGeometry, Rect};
 
 use crate::view_modes::grid_intervals;
 
@@ -46,8 +46,9 @@ impl Snap {
     }
 }
 
-/// The top-left corner (page points) of the box around these objects. A drawn object counts from its
-/// own points, without its line width or arrow heads; anything else from its drawn bounds.
+/// The top-left corner (page points) of the box around these objects, as far as they are drawn. A drawn
+/// object counts from its own points, without its line width or arrow heads; anything else from its
+/// drawn bounds.
 pub fn anchor(
     graph: &Graph,
     scene: &Scene,
@@ -55,20 +56,31 @@ pub fn anchor(
     objects: &[(usize, ObjectKind)],
 ) -> Option<(f64, f64)> {
     let corner = |&(layer, kind): &(usize, ObjectKind)| {
+        let drawn = drawn(scene, (layer, kind)).map(|b| (b.x, b.y)).reduce(least)?;
         if let ObjectKind::Shape(i) = kind {
             let s = graph.layers.get(layer)?.shapes.get(i)?;
             let f = geometry.get(layer)?.frame;
             return Some((f.x + s.x1.min(s.x2) * f.w, f.y + s.y1.min(s.y2) * f.h));
         }
-        scene
-            .layers
-            .iter()
-            .flat_map(|l| &l.objects)
-            .filter(|o| o.layer == layer && o.kind == kind)
-            .map(|o| (o.bounds.x, o.bounds.y))
-            .reduce(least)
+        Some(drawn)
     };
     objects.iter().filter_map(corner).reduce(least)
+}
+
+/// The top-left corner of the one at the page point `at`, of an object that is drawn in several places:
+/// an axis can have its title on both sides.
+pub fn corner_at(scene: &Scene, object: (usize, ObjectKind), at: (f64, f64)) -> Option<(f64, f64)> {
+    let away = |b: &Rect| {
+        let out = |v: f64, from: f64, size: f64| (from - v).max(v - from - size).max(0.0);
+        out(at.0, b.x, b.w).hypot(out(at.1, b.y, b.h))
+    };
+    drawn(scene, object).min_by(|a, b| away(a).total_cmp(&away(b))).map(|b| (b.x, b.y))
+}
+
+/// The bounds of an object wherever the page shows it.
+fn drawn(scene: &Scene, (layer, kind): (usize, ObjectKind)) -> impl Iterator<Item = Rect> {
+    let all = scene.layers.iter().flat_map(|l| &l.objects);
+    all.filter(move |o| o.layer == layer && o.kind == kind).map(|o| o.bounds)
 }
 
 fn least(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {

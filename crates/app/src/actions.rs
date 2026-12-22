@@ -1415,13 +1415,11 @@ pub enum Action {
         layer: usize,
         mask: bool,
     },
-    /// Moves the legend to a new centre (fractions of the layer frame): it becomes manually
-    /// placed; one undo step.
+    /// Moves the legend to a manual position: one undo step.
     MoveLegend {
         graph: WindowId,
         layer: usize,
-        x: f64,
-        y: f64,
+        position: argos_core::graph::LegendPosition,
     },
     /// An axis title dragged on the graph: `(dx, dy)` page points added to its offset (T335).
     MoveAxisTitle {

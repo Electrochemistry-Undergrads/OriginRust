@@ -7444,9 +7444,10 @@ page dimension.
 - **Move.** Text labels, tables, drawn objects and pictures, the legend, axis titles, colour and bubble
   scales and trendline labels go to the grid point nearest to where they were dragged. The top-left
   corner of the drawn bounds lands on it, also for turned text. A drawn object counts from its own
-  points, without its line width or arrow heads.
+  points, without its line width or arrow heads. Of an axis with a title on both sides, the title that
+  was grabbed lands on it.
 - **Several objects.** A Shift+click selection or a group keeps its layout. The top-left corner of the
-  box around all of them lands on the grid.
+  box around all of them that are drawn lands on the grid.
 - **Resize.** The dragged corner or line end of a drawn object lands on the grid. The other one stays.
   A resize that would make the object flat is refused, as without the switch.
 - The selection handles show the snapped place during the drag.
@@ -7455,12 +7456,19 @@ page dimension.
 
 Argos's choices where the help says nothing, **not measured**: the grid need not be shown; objects use
 the Object Grid even while the Layer Grid is shown; a resize snaps the dragged corner and not the
-top-left one; both directions snap in every drag; a scale stays inside the page even where the nearest
+top-left one; both directions snap in every drag, even in a tiny one along one direction; a scale stays inside the page even where the nearest
 grid point would put it partly outside. Straight lines at an axis value do not snap: they follow the
 value. Align and Make Same Size, typed positions and drawing a new object do not snap.
 
 **`.opj`:** where Origin stores the switch is not known. Argos does not write it into the `.opj`. The
 save says so and the companion `.opj.argos` keeps it. An `.opj` read without its companion has it off.
+
+In Window View and Draft View the grid is that of the stretched page, so text and a legend put on it
+there can be a little off the grid again in Page View.
+
+A dragged legend without a frame and a fill is stored by its visible top-left corner (T750). Its layout
+box is larger than what is drawn, and storing the middle of the visible part made it jump at each drag,
+also with the switch off. A legend with a drawn box is stored by its middle as before.
 
 **Left:** another snapping corner (Argos's Object Properties has no Position tab), snapping at
 placement, an adjustable spacing.

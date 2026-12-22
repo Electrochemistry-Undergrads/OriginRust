@@ -176,9 +176,9 @@ fn labels_shapes_the_legend_and_axis_titles_land_on_the_grid() {
     }
 }
 
-#[test]
-fn scales_and_trendline_labels_land_on_the_grid() {
-    let mut h = start(vec![data_file("snap-scales")]);
+/// A graph with a colour scale, a bubble scale and a trendline label.
+fn with_scales(tag: &str) -> App {
+    let mut h = start(vec![data_file(tag)]);
     edit_graph(&mut h, |g| {
         let l = &mut g.layers[0];
         l.legend.visible = false;
@@ -188,6 +188,12 @@ fn scales_and_trendline_labels_land_on_the_grid() {
         l.plots[1].decor.trendlines = vec![Trendline::new(TrendKind::Linear)];
         l.scales = vec![LayerScale::new(LayerScaleKind::Color), LayerScale::new(LayerScaleKind::Bubble)];
     });
+    h
+}
+
+#[test]
+fn scales_and_trendline_labels_land_on_the_grid() {
+    let mut h = with_scales("snap-scales");
     check(&mut h, 0, ObjectKind::Scale(0), (-92.0, -13.0));
     check(&mut h, 0, ObjectKind::Scale(1), (-87.0, -16.0));
     check(&mut h, 0, ObjectKind::TrendlineLabel { plot: 1, trendline: 0 }, (27.0, -19.0));
@@ -316,16 +322,117 @@ fn a_press_or_a_drag_back_to_the_same_grid_point_makes_no_undo_step() {
     assert!(off_grid(corner(&h, 0, kind), step(&h)) < 2e-3);
     let revision = h.state().doc.revision();
     let from = on(&h, 0, kind);
-    let nudge = on_screen(&h, (step(&h).0 * 0.45, step(&h).1 * 0.45));
-    assert!(nudge.length() > 6.5, "far enough for a drag: {nudge:?}");
-    pause(&mut h);
-    drag(&mut h, from, from + nudge);
+    let around = [from, from + egui::vec2(40.0, 30.0), from + egui::vec2(3.0, 2.0)];
+    let by = 3.0 / graph_ui(&h).page_point(1.0, 0.0).unwrap().distance(graph_ui(&h).page_point(0.0, 0.0).unwrap());
+    assert!(f64::from(by) < step(&h).0 / 2.0, "nearest to the grid point it is on");
+    drag_along(&mut h, &around);
     assert_eq!(h.state().doc.revision(), revision);
     snap(&mut h);
     let revision = h.state().doc.revision();
-    pause(&mut h);
-    drag(&mut h, from, from + nudge);
+    drag_along(&mut h, &around);
     assert_ne!(h.state().doc.revision(), revision, "the same drag moves it when the switch is off");
+}
+
+fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+}
+
+/// Presses at the first point, moves over the others and lets go at the last one.
+fn drag_along(h: &mut App, points: &[egui::Pos2]) {
+    pause(h);
+    h.event(egui::Event::PointerMoved(points[0]));
+    h.step();
+    h.event(button(points[0], true));
+    h.step();
+    for p in &points[1..] {
+        h.event(egui::Event::PointerMoved(*p));
+        h.step();
+    }
+    h.event(button(points[points.len() - 1], false));
+    settle(h);
+}
+
+#[test]
+fn a_legend_without_a_box_goes_where_it_is_dragged() {
+    let mut h = start(vec![data_file("snap-bare-legend")]);
+    let kind = ObjectKind::Legend;
+    for position in [LegendPosition::TopRight, LegendPosition::Manual { x: 0.7, y: 0.2 }] {
+        edit_graph(&mut h, move |g| {
+            let legend = &mut g.layers[0].legend;
+            (legend.frame, legend.background, legend.position) = (false, None, position);
+        });
+        check(&mut h, 0, kind, (-45.0, 27.0));
+        // Free drags add up to the pointer's movement.
+        let start = corner(&h, 0, kind);
+        for _ in 0..3 {
+            let from = on(&h, 0, kind);
+            let to = from + on_screen(&h, (-30.0, 20.0));
+            drag_along(&mut h, &[from, to]);
+        }
+        let end = corner(&h, 0, kind);
+        assert!((end.0 - start.0 + 90.0).abs() < 0.01 && (end.1 - start.1 - 60.0).abs() < 0.01, "{start:?} {end:?}");
+        // On the grid, small drags leave it alone.
+        snap(&mut h);
+        let from = on(&h, 0, kind);
+        drag_along(&mut h, &[from, from + egui::vec2(25.0, 20.0)]);
+        let (revision, at) = (h.state().doc.revision(), corner(&h, 0, kind));
+        assert!(off_grid(at, step(&h)) < 2e-3, "{at:?}");
+        let from = on(&h, 0, kind);
+        drag_along(&mut h, &[from, from + egui::vec2(25.0, 20.0), from + egui::vec2(3.0, 2.0)]);
+        assert_eq!((h.state().doc.revision(), corner(&h, 0, kind)), (revision, at));
+        snap(&mut h);
+    }
+}
+
+#[test]
+fn of_two_titles_of_one_axis_the_dragged_one_lands_on_the_grid() {
+    let mut h = start(vec![data_file("snap-two-titles")]);
+    edit_graph(&mut h, |g| {
+        let l = &mut g.layers[0];
+        l.x_axis.opposite_style.show_title = Some(true);
+        l.y_axis.opposite_style.show_title = Some(true);
+        // the two titles of an axis are no whole number of grid intervals apart
+        (l.frame.width, l.frame.height) = (0.613, 0.647);
+    });
+    snap(&mut h);
+    let titles = |h: &App, kind| -> Vec<argos_plot::Rect> {
+        let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
+        scene.layers.iter().flat_map(|l| &l.objects).filter(|o| o.kind == kind).map(|o| o.bounds).collect()
+    };
+    let step = step(&h);
+    for kind in [ObjectKind::XTitle, ObjectKind::YTitle] {
+        for grabbed in [0, 1] {
+            let b = titles(&h, kind)[grabbed];
+            let from = graph_ui(&h).page_point(b.x + b.w / 2.0, b.y + b.h / 2.0).unwrap();
+            drag_along(&mut h, &[from, from + egui::vec2(19.0, 14.0)]);
+            let after = titles(&h, kind);
+            assert_eq!(after.len(), 2);
+            assert!(off_grid((after[grabbed].x, after[grabbed].y), step) < 2e-3, "{kind:?} {grabbed}: {after:?}");
+            let other = &after[1 - grabbed];
+            assert!(off_grid((other.x, other.y), step) > 0.1, "{kind:?}: else the test shows nothing: {after:?}");
+        }
+    }
+}
+
+#[test]
+fn a_selected_object_that_is_not_drawn_does_not_count_for_the_grid() {
+    let mut h = setup("hidden");
+    let id = graph(&h).id;
+    // The second layer's ellipse is left of and above everything, but hidden.
+    edit_graph(&mut h, |g| {
+        g.layers[1].shapes[0].translate(-0.9, -0.7);
+        g.layers[1].display.hidden = true;
+    });
+    snap(&mut h);
+    let state = h.state_mut().graphs.get_mut(&id).unwrap();
+    state.also = vec![(1, ObjectKind::Shape(0))];
+    state.selected = Some((0, ObjectKind::Shape(0)));
+    settle(&mut h);
+    let from = on(&h, 0, ObjectKind::Shape(0));
+    drag_along(&mut h, &[from, from + egui::vec2(21.0, 16.0)]);
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
+    assert!(off_grid(corner(&h, 0, ObjectKind::Shape(0)), step(&h)) < 1e-6);
+    assert!(off_grid(corner(&h, 1, ObjectKind::Shape(0)), step(&h)) > 0.1);
 }
 
 /// The middles of the green handles of the selected object, on screen.
@@ -343,12 +450,6 @@ fn handles(h: &App) -> Vec<egui::Pos2> {
 fn the_preview_shows_where_the_object_will_be() {
     let mut h = setup("preview");
     snap(&mut h);
-    let button = |pos, pressed| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
     // A move of each kind, then a resize by the first handle.
     let kinds = [
         (ObjectKind::Shape(0), false),
@@ -367,23 +468,60 @@ fn the_preview_shows_where_the_object_will_be() {
         let start = handles(&h);
         assert!(!start.is_empty());
         let from = if resize { start[0] } else { at };
-        let to = from + egui::vec2(31.0, 23.0);
-        for event in [egui::Event::PointerMoved(from), button(from, true), egui::Event::PointerMoved(to)] {
-            h.event(event);
-            h.step();
-        }
-        h.step();
-        let preview = handles(&h);
+        let (preview, after) = preview_and_after(&mut h, from);
         assert_ne!(preview, start);
-        h.event(button(to, false));
-        settle(&mut h);
-        for (a, b) in handles(&h).iter().zip(&preview) {
-            assert!(
-                a.distance(*b) < 0.05,
-                "{kind:?}, resize {resize}: previewed {preview:?}, put at {:?}",
-                handles(&h)
-            );
-        }
+        assert_same(&preview, &after);
+    }
+    // Several objects.
+    let id = graph(&h).id;
+    let state = h.state_mut().graphs.get_mut(&id).unwrap();
+    state.also = vec![(0, ObjectKind::Label(1)), (1, ObjectKind::Shape(0))];
+    state.selected = Some((0, ObjectKind::Shape(0)));
+    settle(&mut h);
+    let from = on(&h, 0, ObjectKind::Shape(0));
+    let (preview, after) = preview_and_after(&mut h, from);
+    assert_eq!(h.state().doc.undo_label(), Some("Move objects"));
+    assert!(preview.len() > 12, "handles on all of them: {preview:?}");
+    assert_same(&preview, &after);
+
+    let mut h = with_scales("snap-preview-scales");
+    snap(&mut h);
+    for scale in [ObjectKind::Scale(0), ObjectKind::Scale(1)] {
+        let from = on(&h, 0, scale) - egui::vec2(60.0, 0.0);
+        let to = on(&h, 0, scale);
+        drag(&mut h, to, from); // away from the page's edge
+        let from = on(&h, 0, scale);
+        let (preview, after) = preview_and_after(&mut h, from);
+        assert_same(&preview, &after);
+    }
+    // A trendline label is selected as its plot, so its own handles are gone after the drag.
+    let label = ObjectKind::TrendlineLabel { plot: 1, trendline: 0 };
+    let from = on(&h, 0, label);
+    let (preview, _) = preview_and_after(&mut h, from);
+    let at = corner(&h, 0, label);
+    let put = graph_ui(&h).page_point(at.0, at.1).unwrap() - egui::vec2(2.0, 2.0);
+    assert!(egui::Rect::from_points(&preview).min.distance(put) < 0.05, "{preview:?} {put:?}");
+}
+
+/// Drags from a point and gives the handles just before the button is let go, and after it.
+fn preview_and_after(h: &mut App, from: egui::Pos2) -> (Vec<egui::Pos2>, Vec<egui::Pos2>) {
+    pause(h);
+    let to = from + egui::vec2(31.0, 23.0);
+    for event in [egui::Event::PointerMoved(from), button(from, true), egui::Event::PointerMoved(to)] {
+        h.event(event);
+        h.step();
+    }
+    h.step();
+    let preview = handles(h);
+    h.event(button(to, false));
+    settle(h);
+    (preview, handles(h))
+}
+
+fn assert_same(preview: &[egui::Pos2], after: &[egui::Pos2]) {
+    assert!(!preview.is_empty() && preview.len() == after.len(), "{preview:?} {after:?}");
+    for (a, b) in preview.iter().zip(after) {
+        assert!(a.distance(*b) < 0.05, "previewed {preview:?}, put at {after:?}");
     }
 }
 

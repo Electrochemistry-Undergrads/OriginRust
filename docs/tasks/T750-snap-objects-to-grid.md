@@ -7,6 +7,10 @@ resized drawn object puts the dragged corner there. The switch is saved per grap
 **Spec:** `docs/spec/graphing.md` 22.16.
 **Code:** `crates/app/src/page_snap.rs`, the drags in `graph_view.rs`, `PageStyle::snap_objects`.
 **Tests:** `crates/app/src/app/ui_tests/snap_grid.rs`.
+**Argos's choices:** every real drag snaps both directions, even a tiny one along one of them. In Window
+and Draft View the grid is the stretched page's, so labels and legends may be off the grid again in Page
+View. The others are in the spec.
+**Also fixed:** a legend without a frame and a fill jumped a little at every drag, also without the switch.
 **Left:** another snapping corner (needs a Position tab in Object Properties), snapping a new object when
 it is placed, an adjustable grid spacing, the switch inside `.opj` (its place is unknown; the companion
 file keeps it).

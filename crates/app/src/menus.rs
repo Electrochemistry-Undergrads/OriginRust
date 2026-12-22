@@ -690,6 +690,8 @@ pub enum Cmd {
     ToggleMasterItemsOnScreen,
     ToggleObjectGrid,
     ToggleLayerGrid,
+    /// Format > Snap Objects to Grid (T743).
+    ToggleSnapObjects,
     ToggleLayerFrame,
     ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
@@ -764,6 +766,10 @@ pub enum Cmd {
     },
     /// Selection-format editor for the existing legend content.
     EditLegendText {
+        layer: Option<usize>,
+    },
+    /// Graph > Legend > Add Legend Title... (T744); no layer is the active one.
+    AddLegendTitle {
         layer: Option<usize>,
     },
     /// Edit > Copy Page: the graph as a picture on the clipboard.
@@ -1015,6 +1021,8 @@ pub struct MenuContext<'a> {
     pub active_layer_indicator: bool,
     pub axis_layer_icons: bool,
     pub page_grid: PageGrid,
+    /// The active graph's Format > Snap Objects to Grid.
+    pub snap_objects: bool,
     /// Whether the active graph shows its shared annotations. None disables the command.
     pub master_items_on_screen: Option<bool>,
     /// The active Cartesian layer's plot frame. None disables the command.
@@ -2359,7 +2367,7 @@ fn graph_menu() -> Vec<Entry> {
                 item("Legend Properties...", Cmd::GraphProps(PropsTab::Legend)),
                 keyed("Reconstruct Legend", ctrl(Key::L), Cmd::ReconstructLegend),
                 item("Update Legend", Cmd::UpdateLegend),
-                grey("Add Legend Title"),
+                item("Add Legend Title...", Cmd::AddLegendTitle { layer: None }),
             ],
         ),
         item("New Table", Cmd::NewTable),
@@ -2642,7 +2650,7 @@ fn format_menu(kind: WindowKind) -> Vec<Entry> {
             item("Plot P&roperties...", Cmd::GraphProps(PropsTab::Plots)),
             sep(),
             grey("Snap Layers to Grid"),
-            grey("Snap Objects to Grid"),
+            item("Snap Objects to Grid", Cmd::ToggleSnapObjects),
             item("Fit Page To Layers...", Cmd::FitPageToLayers),
             item("Fit Page To Printer", Cmd::FitPageToPrinter),
             sep(),
@@ -3297,7 +3305,7 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
             Cmd::GraphEdit(GraphOp::LegendTextColorFollowsPlot { layer, enabled: !follows_plot }),
         ));
     }
-    legend.push(grey("Add Legend Title"));
+    legend.push(item("Add Legend Title...", Cmd::AddLegendTitle { layer: Some(layer) }));
     let mut menu = vec![
         item("Edit Text...", Cmd::EditLegendText { layer: Some(layer) }),
         item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: None }),
@@ -4362,6 +4370,11 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             switch: crate::actions::PageSwitch::LayerGrid,
             on: c.page_grid != PageGrid::Layer,
         },
+        Cmd::ToggleSnapObjects => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::SnapObjects,
+            on: !c.snap_objects,
+        },
         Cmd::ToggleLayerFrame => Action::SetLayerFrame {
             graph: c.graph.ok_or(NEED_GRAPH)?,
             layer: c.layer,
@@ -4422,6 +4435,9 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         },
         Cmd::EditLegendText { layer } => {
             Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+        }
+        Cmd::AddLegendTitle { layer } => {
+            Action::AddLegendTitle { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
         }
         Cmd::CopyPage => Action::CopyPage(c.graph.ok_or(NEED_GRAPH)?),
         Cmd::CopyGraphFormat(part) => Action::CopyGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
@@ -4736,6 +4752,9 @@ fn show_entries(
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerGrid)) && c.page_grid == PageGrid::Layer {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleSnapObjects)) && c.snap_objects {
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerFrame)) && c.show_frame == Some(true) {
@@ -5189,6 +5208,7 @@ mod tests {
             active_layer_indicator: false,
             axis_layer_icons: false,
             page_grid: PageGrid::Off,
+            snap_objects: false,
             master_items_on_screen: None,
             show_frame: None,
             show_data_info: false,

@@ -16,6 +16,9 @@ mod palette;
 mod preview;
 use editor::Format;
 
+/// The title line Add Legend Title proposes (T744).
+const NEW_LEGEND_TITLE: &str = "Legend Title";
+
 pub struct TextDialog {
     graph: WindowId,
     layer: usize,
@@ -109,6 +112,22 @@ impl TextDialog {
     /// The existing legend content, including its plot-symbol and name substitutions.
     pub fn legend(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
         Self::for_object(doc, graph, layer, ObjectKind::Legend)
+    }
+
+    /// The legend content with a title line on top, selected so that typing replaces it (T744). A
+    /// legend that already has one gets no second title: its own is selected.
+    pub fn legend_title(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
+        let mut dialog = Self::legend(doc, graph, layer)?;
+        let first = dialog.text.lines().next().unwrap_or_default();
+        let titled = !first.trim().is_empty() && crate::graph_view::legend_refs(first).is_empty();
+        if !titled {
+            dialog.text = format!("{NEW_LEGEND_TITLE}\n{}", dialog.text);
+            dialog.automatic = false;
+        }
+        dialog.visible = true;
+        let title = dialog.text.lines().next().unwrap_or_default().chars().count();
+        dialog.selection = CCursorRange::two(CCursor::new(0), CCursor::new(title));
+        Some(dialog)
     }
 
     fn for_object(doc: &Document, graph: WindowId, layer: usize, object: ObjectKind) -> Option<Self> {

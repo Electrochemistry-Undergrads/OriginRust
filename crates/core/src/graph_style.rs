@@ -473,6 +473,9 @@ pub struct PageStyle {
     /// The page's object or layer alignment grid in the graph window.
     #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
     pub grid: PageGrid,
+    /// Format > Snap Objects to Grid (T743): objects moved or resized with the mouse go to the object grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_objects: bool,
     /// Include the project's Master page annotations in this page's output.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub use_master_items: bool,
@@ -522,6 +525,7 @@ impl Default for PageStyle {
             active_layer_indicator: false,
             axis_layer_icons: false,
             grid: PageGrid::Off,
+            snap_objects: false,
             use_master_items: true,
             master_items_on_screen: false,
             lock_position: LockPosition::LayerIcon,

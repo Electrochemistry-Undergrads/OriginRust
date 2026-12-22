@@ -53,6 +53,7 @@ mod mru;
 mod notes_view;
 mod obj_align;
 mod object_format;
+mod page_snap;
 mod panels;
 mod project_find;
 mod reader;

@@ -3886,6 +3886,7 @@ impl SheafApp {
                     PageSwitch::AxisLayerIcons => "Show Axis Layer Icons",
                     PageSwitch::ObjectGrid => "Show Object Grid",
                     PageSwitch::LayerGrid => "Show Layer Grid",
+                    PageSwitch::SnapObjects => "Snap Objects to Grid",
                     PageSwitch::MasterItemsOnScreen => "Show Master Items on Screen",
                 };
                 self.doc.apply(label, |p| {
@@ -3901,6 +3902,7 @@ impl SheafApp {
                             PageSwitch::LayerGrid => {
                                 g.page.style.grid = if on { PageGrid::Layer } else { PageGrid::Off }
                             }
+                            PageSwitch::SnapObjects => g.page.style.snap_objects = on,
                             PageSwitch::MasterItemsOnScreen => g.page.style.master_items_on_screen = on,
                         }
                     }
@@ -4004,6 +4006,9 @@ impl SheafApp {
             }
             Action::EditLegendText { graph, layer } => {
                 self.text_dialog = TextDialog::legend(&self.doc, graph, layer);
+            }
+            Action::AddLegendTitle { graph, layer } => {
+                self.text_dialog = TextDialog::legend_title(&self.doc, graph, layer);
             }
             Action::AddShape { graph, layer, shape } => {
                 self.doc.apply("Add drawn object", |p| {
@@ -8469,6 +8474,7 @@ impl SheafApp {
                 .is_some_and(|g| g.page.style.active_layer_indicator),
             axis_layer_icons: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.axis_layer_icons),
             page_grid: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.grid).unwrap_or_default(),
+            snap_objects: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_objects),
             master_items_on_screen: graph.and_then(|id| {
                 let g = project.graph(id)?;
                 project.master_graph_for(g).map(|_| g.page.style.master_items_on_screen)

@@ -942,6 +942,24 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         hit => hit,
     };
 
+    // Format > Snap Objects to Grid (T743): how far a drag of these objects moves them.
+    let page_snap = crate::page_snap::Snap::of(graph, &t.scene);
+    let snapped = |objects: &[(usize, ObjectKind)], delta: (f64, f64)| {
+        page_snap
+            .and_then(|s| Some(s.shift(crate::page_snap::anchor(graph, &t.scene, &t.geometry, objects)?, delta)))
+            .unwrap_or(delta)
+    };
+    // A resize puts the dragged corner on the grid.
+    let resized = |d: &ResizeDrag, f: &sheaf_plot::Rect| {
+        let mut d = d.clone();
+        if let Some(s) = page_snap {
+            let x = if d.handle.0 { d.original.x2 } else { d.original.x1 };
+            let y = if d.handle.1 { d.original.y2 } else { d.original.y1 };
+            d.delta = s.shift((f.x + x * f.w, f.y + y * f.h), d.delta);
+        }
+        resized(&d, (f.w, f.h))
+    };
+
     // The selection, drawn over the picture.
     if let Some((layer, kind)) = state.selected {
         let moved = state.label_drag.filter(|d| kind == ObjectKind::Label(d.label) && layer == d.layer);
@@ -959,10 +977,11 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
             .or(moved_legend.map(|d| d.delta))
             .or(moved_title.map(|d| d.delta))
             .or(moved_shape.map(|d| d.delta))
+            .map(|d| snapped(&[(layer, kind)], d))
             .or(moved_line.map(|d| d.shift))
             .or(moved_scale.map(|d| d.shift))
             .or(moved_trendline.map(|d| d.shift))
-            .or(state.multi_drag)
+            .or(state.multi_drag.map(|d| snapped(&state.multi_selection(), d)))
             .unwrap_or((0.0, 0.0));
         if let ObjectKind::Shape(index) = kind {
             if let Some(original) = graph.layers.get(layer).and_then(|l| l.shapes.get(index))
@@ -972,7 +991,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
                     .resize_drag
                     .as_ref()
                     .filter(|d| d.layer == layer && d.shape == index)
-                    .map(|d| resized(d, (f.w, f.h)))
+                    .map(|d| resized(d, &f))
                     .unwrap_or_else(|| original.clone());
                 let point = |(x, y): (f64, f64)| to_screen((f.x + x * f.w + shift.0, f.y + y * f.h + shift.1));
                 if state.resize_drag.is_some() {
@@ -992,7 +1011,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         }
     }
     // The other objects of a Shift+click selection (T159) or a group (T162), moved with a drag of them all.
-    let shift = state.multi_drag.unwrap_or((0.0, 0.0));
+    let shift = state.multi_drag.map_or((0.0, 0.0), |d| snapped(&state.multi_selection(), d));
     for (layer, kind) in state.multi_selection().iter().rev().skip(1) {
         draw_selection(&painter, &t.scene, *layer, *kind, &|(x, y)| to_screen((x + shift.0, y + shift.1)));
     }
@@ -1197,7 +1216,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         d.delta.1 += f64::from(page.y);
         if response.drag_stopped() {
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0) {
-                let after = resized(&d, (f.w, f.h));
+                let after = resized(&d, &f);
                 if after != d.original && valid_resize(&after, (f.w * f64::from(fit), f.h * f64::from(fit))) {
                     actions.push(Action::ResizeShape {
                         graph: graph_id,
@@ -1245,6 +1264,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.multi_drag = Some(d);
         if response.drag_stopped() {
             state.multi_drag = None;
+            let d = snapped(&state.multi_selection(), d);
             let changes: Vec<_> = state
                 .multi_selection()
                 .into_iter()
@@ -1291,6 +1311,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.label_drag = Some(d);
         if response.drag_stopped() {
             state.label_drag = None;
+            d.delta = snapped(&[(d.layer, ObjectKind::Label(d.label))], d.delta);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
             {
@@ -1402,6 +1423,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.shape_drag = Some(d);
         if response.drag_stopped() {
             state.shape_drag = None;
+            d.delta = snapped(&[(d.layer, ObjectKind::Shape(d.shape))], d.delta);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
             {
@@ -1450,6 +1472,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.legend_drag = Some(d);
         if response.drag_stopped() {
             state.legend_drag = None;
+            d.delta = snapped(&[(d.layer, ObjectKind::Legend)], d.delta);
             if let Some(f) = t.geometry.get(d.layer).map(|g| g.frame).filter(|f| f.w > 0.0 && f.h > 0.0)
                 && (d.delta.0 != 0.0 || d.delta.1 != 0.0)
             {
@@ -1489,6 +1512,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         state.title_drag = Some(d);
         if response.drag_stopped() {
             state.title_drag = None;
+            let kind = if d.y { ObjectKind::YTitle } else { ObjectKind::XTitle };
+            d.delta = snapped(&[(d.layer, kind)], d.delta);
             if d.delta.0 != 0.0 || d.delta.1 != 0.0 {
                 actions.push(Action::MoveAxisTitle {
                     graph: graph_id,
@@ -1537,7 +1562,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
     {
         if let Some(pos) = response.interact_pointer_pos() {
             let at = to_page(pos);
-            let shift = (at.0 - d.press.0, at.1 - d.press.1);
+            let label = ObjectKind::TrendlineLabel { plot: d.plot, trendline: d.trendline };
+            let shift = snapped(&[(d.layer, label)], (at.0 - d.press.0, at.1 - d.press.1));
             if shift.0.is_finite() && shift.1.is_finite() {
                 d.shift = shift;
             }
@@ -1636,8 +1662,9 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, graph_id: WindowId, state: &mut G
         let b = d.bounds;
         if let Some(pos) = response.interact_pointer_pos() {
             let at = to_page(pos);
-            let x = (b.x + (at.0 - d.press.0)).clamp(0.0, (t.scene.width - b.w).max(0.0));
-            let y = (b.y + (at.1 - d.press.1)).clamp(0.0, (t.scene.height - b.h).max(0.0));
+            let to = snapped(&[(d.layer, ObjectKind::Scale(d.scale))], (at.0 - d.press.0, at.1 - d.press.1));
+            let x = (b.x + to.0).clamp(0.0, (t.scene.width - b.w).max(0.0));
+            let y = (b.y + to.1).clamp(0.0, (t.scene.height - b.h).max(0.0));
             d.shift = (x - b.x, y - b.y);
         }
         if response.drag_stopped_by(egui::PointerButton::Primary) {
@@ -2090,6 +2117,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         active_layer_indicator: false,
         axis_layer_icons: false,
         page_grid: Default::default(),
+        snap_objects: false,
         master_items_on_screen: None,
         show_frame: None,
         show_data_info: false,
@@ -2642,7 +2670,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
 }
 
 /// The plot ids a legend line refers to, through `\l(id)` and `%(id)`.
-fn legend_refs(line: &str) -> Vec<&str> {
+pub(crate) fn legend_refs(line: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut rest = line;
     while let Some(at) = rest.find(['\\', '%']) {

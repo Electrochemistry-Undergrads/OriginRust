@@ -1285,6 +1285,11 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
+    /// Graph > Legend > Add Legend Title (T744): the legend editor with a title line to type over.
+    AddLegendTitle {
+        graph: WindowId,
+        layer: usize,
+    },
     /// Moves a label to a new anchor (fractions of the layer frame): one undo step.
     MoveLabel {
         graph: WindowId,
@@ -1680,5 +1685,6 @@ pub enum PageSwitch {
     AxisLayerIcons,
     ObjectGrid,
     LayerGrid,
+    SnapObjects,
     MasterItemsOnScreen,
 }

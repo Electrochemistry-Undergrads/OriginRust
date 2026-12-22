@@ -597,6 +597,7 @@ mod tests {
         {
             assert_eq!(legend_title(text), None, "{text:?}");
         }
+        assert_eq!(legend_title("\\l(O LineStyle:1) other\n\\l(1)"), None, "a sample line of its own is an entry");
     }
 
     #[test]

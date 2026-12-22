@@ -353,6 +353,7 @@ fn xlsx_formats_combine_number_codes_fonts_and_rgb_without_mutating_the_sheet() 
             h_align: Some(HAlign::Center),
             rich_text: None,
             float: None,
+            wrap: None,
         },
     );
     let before = serde_json::to_vec(&sheet).unwrap();
@@ -617,4 +618,19 @@ fn xlsx_formats_report_omitted_labels_alpha_and_restore_default_font_and_alignme
     assert!(!reset.contains("rgb="));
     assert_eq!(attr(second, "fillId"), Some("0"));
     assert!(!second.contains("horizontal="));
+}
+
+#[test]
+fn xlsx_formats_write_wrap_text_as_the_alignment_attribute() {
+    let mut text = column(1, vec![]);
+    text.data = ColumnData::text(vec!["several words in one cell".into(), "plain".into()]);
+    let mut sheet = Worksheet { columns: vec![text], ..Worksheet::new("S") };
+    sheet.apply_cell_format(
+        FormatTarget::cells(vec![ColumnId(1)], 0, Some(0)),
+        CellFormat { wrap: Some(true), ..Default::default() },
+    );
+    let (xml, styles, warnings) = Output::new("wrap").export(&sheet, &plain());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert!(style(&xml, &styles, "A1").contains("wrapText=\"1\""));
+    assert!(!cell(&xml, "A2").contains(" s=") || !style(&xml, &styles, "A2").contains("wrapText"));
 }

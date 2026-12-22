@@ -480,6 +480,11 @@ pub enum Action {
         book: WindowId,
         on: bool,
     },
+    /// Set Data Style > Wrap Text on or off for the selected cells of the active sheet (T753).
+    SetWrapText {
+        book: WindowId,
+        on: bool,
+    },
     /// Set Data Style > Float on or off for the selected cells of the active sheet (T214).
     SetFloat {
         book: WindowId,

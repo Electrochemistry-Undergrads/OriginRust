@@ -18,6 +18,7 @@ mod cell_format_hsl;
 mod cell_format_html;
 mod cell_format_lifetime;
 mod cell_notes;
+mod cell_wrap;
 mod color_scale;
 mod comparison_plot;
 mod cond_format;
@@ -8552,7 +8553,7 @@ fn define_name_on_a_cell_lets_formulas_read_it() {
     let mut h = start(vec![data_file("named-cell")]);
     show_window(&mut h, "Book1 - sample.csv");
     let (b, c) = (column_id(&h, "B"), column_id(&h, "C"));
-    let entries = menus::cell_menu_for(false, (b, 1), false, false, false, false, (false, false));
+    let entries = menus::cell_menu_for(false, (b, 1), false, false, false, false, (false, false, false));
     assert!(entries.iter().any(|e| matches!(e, menus::Entry::Item(i)
         if i.label == "Define Name..." && i.cmd == Some(menus::Cmd::DefineName { column: b, row: 1 }))));
     let ctx = h.ctx.clone();

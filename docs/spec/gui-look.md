@@ -606,7 +606,12 @@ Sheaf's choices, all **unmeasured**:
   Dropping on the source row, outside the list, or after Escape changes no rule or history entry.
   A drag also expires if the document changes before release; it cannot apply an old row index to
   a changed list. Grips are disabled while a name or range is being edited or only one format exists.
-- Reselecting a range from the worksheet remains open.
+- A range can also be selected on the worksheet (added 2026-12-22): while a Range cell is being edited, a new
+  selection of cells, rows, columns or the whole sheet on the format's sheet replaces the text in the editor, in
+  the notation above; a block that reaches the last data row follows the data (`B[2]:B[0]`). Enter applies it and
+  Escape discards it, as for a typed range; the editor gets the keyboard back when the mouse button goes up. What was selected before the edit began, a label cell, and a selection
+  on another sheet or in another workbook change nothing. Origin's documentation says the range can be reselected
+  but not how the window behaves meanwhile; keeping the window in place, with the sheet usable beside it, is Sheaf's.
 
 
 #### Conditional Highlight (T123)

@@ -11,17 +11,21 @@ use `board.ps1 post` to communicate. Its rules supersede older push, PR, CI and 
 instructions here and in the task workflow. Agents commit and merge locally under its
 test and merge locks; they never push or open a PR.
 
-## Cloud session of 2026-12-22 (branch `claude/admiring-keller-x39lkp`, from `main` at `10cbc1e2`)
+## Cloud session of 2026-12-22 (merged into `main` on GitHub at the owner's request)
 
-Merged on 2026-12-22 (`8fe3815`); it had no access to the board or to Origin.
+It had no access to the board or to Origin. **On the Windows computer, fetch and merge `origin/main` into the local
+`main` before the next daily push**, or GitHub rejects that push. The numbers T740 to T742 were the next free ones on
+GitHub: renumber them if the board already used them.
 
 - **CI on `main` failed on every push from 2026-12-14**: the rewrite of this file broke the sentence that
   `tools/greyed-count.py` looks for, and the `check` job stopped there, before format, Clippy and the tests. The
   tool is repaired and finds the sentence below in any line wrapping. Behind it was one Clippy error (a sunburst
   test), fixed too.
 - **Linux desktop app (T740):** run for the first time, on X11 and Wayland; Copy Page and the file windows fixed.
-  The number T740 was the next free one on GitHub: renumber it if the board already used it.
-- Checked at the end: format, strict Clippy for Linux and (the app) for Windows, 6353 tests, doc tests.
+- **Conditional Format Manager (T122):** the range can be selected on the worksheet; the task is complete.
+- **Ivium files (T741):** `.idf` and `.ids` import, one sheet per data set. Every value of two public impedance files
+  was compared; a real voltammetry or chronoamperometry file has not been tried.
+- **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 
@@ -179,9 +183,11 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run --workspace --no-fail-fast
 cargo test --workspace --doc
+cargo test -p sheaf-app
 python3 tools/greyed-count.py --check
 ```
 
+`cargo test -p sheaf-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
 the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;

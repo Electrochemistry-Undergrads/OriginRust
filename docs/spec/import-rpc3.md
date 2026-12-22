@@ -30,7 +30,8 @@ per channel are refused.
 ## 3. Not read
 
 Other data types (double, 32-bit integer), time types other than a constant step, the limits and bypass-filter
-records, writing RPC III files; the DMD and Ivium connectors of the same release.
+records, writing RPC III files; the DMD connector of the same release (Ivium is done:
+`docs/spec/import-ivium.md`, T741).
 
 ## 4. Tests
 

@@ -10952,6 +10952,8 @@ impl eframe::App for SheafApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.live.stop();
+        #[cfg(target_os = "linux")]
+        crate::linuxclip::release();
         self.end_autosave();
     }
 }

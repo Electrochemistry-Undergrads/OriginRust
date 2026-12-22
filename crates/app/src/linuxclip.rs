@@ -22,3 +22,9 @@ pub fn put_image(width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
         .set_image(arboard::ImageData { width: width as usize, height: height as usize, bytes: Cow::Borrowed(rgba) })
         .map_err(|e| e.to_string())
 }
+
+/// Lets go of the clipboard when the app ends. `arboard` hands what was copied to the desktop's clipboard manager when
+/// its last user goes, and that is `egui`'s own clipboard, dropped after this.
+pub fn release() {
+    CLIPBOARD.lock().unwrap_or_else(|e| e.into_inner()).take();
+}

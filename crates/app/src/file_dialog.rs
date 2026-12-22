@@ -84,20 +84,24 @@ mod linux {
         out
     }
 
-    /// `path` with the first of `extensions` added when it ends in none of them. Nothing is added when any file
-    /// may be chosen (`*`, or no file types at all).
-    pub(super) fn completed(path: &Path, extensions: &[String]) -> PathBuf {
+    /// The extension of `path` when it is one of `extensions`.
+    fn known_extension<'a>(path: &'a Path, extensions: &[String]) -> Option<&'a str> {
+        let ext = path.extension()?.to_str()?;
+        extensions.iter().any(|known| known.eq_ignore_ascii_case(ext)).then_some(ext)
+    }
+
+    /// `path` with an extension added when it ends in none of `extensions`: that of the `suggested` name, which
+    /// follows the format chosen in the window before, else the first one. Nothing is added when any file may be
+    /// chosen (`*`, or no file types at all).
+    pub(super) fn completed(path: &Path, suggested: &str, extensions: &[String]) -> PathBuf {
         let Some(first) = extensions.first() else { return path.to_path_buf() };
-        let known = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| extensions.iter().any(|known| known.eq_ignore_ascii_case(e)));
-        if known || extensions.iter().any(|e| e == "*") {
+        if known_extension(path, extensions).is_some() || extensions.iter().any(|e| e == "*") {
             return path.to_path_buf();
         }
+        let added = known_extension(Path::new(suggested), extensions).unwrap_or(first);
         let mut name = path.file_name().unwrap_or_default().to_os_string();
         name.push(".");
-        name.push(first);
+        name.push(added);
         path.with_file_name(name)
     }
 
@@ -117,6 +121,7 @@ mod linux {
     pub struct FileDialog {
         inner: rfd::FileDialog,
         extensions: Vec<String>,
+        suggested: String,
     }
 
     impl FileDialog {
@@ -135,7 +140,8 @@ mod linux {
         }
 
         pub fn set_file_name(mut self, name: impl Into<String>) -> Self {
-            self.inner = self.inner.set_file_name(name);
+            self.suggested = name.into();
+            self.inner = self.inner.set_file_name(&self.suggested);
             self
         }
 
@@ -147,44 +153,50 @@ mod linux {
         }
 
         pub fn pick_file(self) -> Option<PathBuf> {
-            open(|| self.inner.pick_file())
+            open(|| self.inner.pick_file()).0
         }
 
         pub fn pick_files(self) -> Option<Vec<PathBuf>> {
             // A cancelled zenity window comes back as an empty list.
-            open(|| self.inner.pick_files()).filter(|files| !files.is_empty())
+            open(|| self.inner.pick_files()).0.filter(|files| !files.is_empty())
         }
 
         pub fn pick_folder(self) -> Option<PathBuf> {
-            open(|| self.inner.pick_folder())
+            open(|| self.inner.pick_folder()).0
         }
 
         pub fn save_file(self) -> Option<PathBuf> {
-            let Self { mut inner, extensions } = self;
+            let Self { mut inner, extensions, suggested } = self;
             loop {
-                let path = open(|| inner.clone().save_file())?;
-                let full = completed(&path, &extensions);
+                let (path, by_zenity) = open(|| inner.clone().save_file());
+                let path = path?;
+                let full = completed(&path, &suggested, &extensions);
                 if full == path || !full.exists() {
                     return Some(full);
                 }
-                // The person agreed to write `name`, not to replace `name.opj`: ask with the full name.
-                inner = inner.set_file_name(full.file_name().unwrap_or_default().to_string_lossy());
-                if let Some(dir) = full.parent() {
-                    inner = inner.set_directory(dir);
-                }
+                // The person agreed to write `name`, not to replace `name.opj`: ask with the full name, in the
+                // folder they chose. `rfd` gives zenity no folder, so there the name carries it.
+                inner = if by_zenity {
+                    inner.set_file_name(full.to_string_lossy())
+                } else {
+                    let name = full.file_name().unwrap_or_default().to_string_lossy();
+                    inner.set_file_name(name).set_directory(full.parent().unwrap_or(&full))
+                };
             }
         }
     }
 
-    /// Shows a file window and notes when there was none to show.
-    fn open<T>(show: impl FnOnce() -> Option<T>) -> Option<T> {
+    /// Shows a file window, notes when there was none to show, and tells whether zenity stood in for the portal
+    /// (`rfd` logs the portal's failure before it tries zenity).
+    fn open<T>(show: impl FnOnce() -> Option<T>) -> (Option<T>, bool) {
         put(&LAST_ERROR, None);
         let chosen = show();
         let error = put(&LAST_ERROR, None);
+        let portal_failed = error.is_some();
         if chosen.is_none() {
             put(&PROBLEM, problem_of(error));
         }
-        chosen
+        (chosen, portal_failed)
     }
 
     #[cfg(test)]
@@ -215,7 +227,7 @@ mod tests {
     #[test]
     fn a_typed_name_gets_the_extension_of_the_first_file_type() {
         let project = list(&["opj", "sheaf"]);
-        let full = |name: &str| completed(Path::new(name), &project);
+        let full = |name: &str| completed(Path::new(name), "Untitled.opj", &project);
         assert_eq!(full("/d/lab"), Path::new("/d/lab.opj"));
         assert_eq!(full("/d/run 1.5"), Path::new("/d/run 1.5.opj"), "a dot in a name is no file type");
         assert_eq!(full("/d/lab.sheaf"), Path::new("/d/lab.sheaf"));
@@ -223,9 +235,18 @@ mod tests {
     }
 
     #[test]
+    fn the_format_of_the_suggested_name_wins_over_the_first_file_type() {
+        // Export Worksheet lists csv first and suggests data.txt when tab-separated text is chosen.
+        let sheet = list(&["csv", "txt", "dat", "tsv"]);
+        assert_eq!(completed(Path::new("/d/data"), "Book1.txt", &sheet), Path::new("/d/data.txt"));
+        assert_eq!(completed(Path::new("/d/data"), "Book1.csv", &sheet), Path::new("/d/data.csv"));
+        assert_eq!(completed(Path::new("/d/data"), "", &sheet), Path::new("/d/data.csv"));
+    }
+
+    #[test]
     fn a_name_stays_as_typed_when_every_file_may_be_chosen() {
-        assert_eq!(completed(Path::new("/d/lab"), &[]), Path::new("/d/lab"));
-        assert_eq!(completed(Path::new("/d/lab"), &list(&["txt", "*"])), Path::new("/d/lab"));
+        assert_eq!(completed(Path::new("/d/lab"), "", &[]), Path::new("/d/lab"));
+        assert_eq!(completed(Path::new("/d/lab"), "a.txt", &list(&["txt", "*"])), Path::new("/d/lab"));
     }
 
     #[test]

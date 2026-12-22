@@ -366,6 +366,8 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T527](T527-lifereg-interactions.md) | Interaction terms in Life Data Regression and Cox | S | done 2026-11-29 (statistics 48) |
 | [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
+| [T743](T743-opju-parity.md) | Read `.opju` projects with the same result as `.opj` ones (graphs, tables, formulas, matrices, notes, folders) | L | done 2026-12-22 (cloud session) |
+| [T744](T744-imported-graph-look.md) | Imported graphs look as in Origin: hidden plots, reversed axes, inset scale, label factors, fills and gradients, drawn objects (both formats) | L | working 2026-12-22 (cloud session) |
 | [T740](T740-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | working 2026-12-22: run on X11 and Wayland in virtual sessions, Copy Page and file windows fixed; left: a person using it on a real GNOME or KDE desktop |
 | [T741](T741-ivium-import.md) | Import Ivium potentiostat `.idf` and `.ids` files | S | done 2026-12-22 (import-ivium.md) |
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |

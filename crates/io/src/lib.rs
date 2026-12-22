@@ -102,29 +102,14 @@ fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// Opens a Sheaf project (`.sheaf`) or imports an Origin project (`.opj`).
+/// Opens a Sheaf project (`.sheaf`) or imports an Origin project (`.opj`, `.opju`).
 ///
 /// For `x.opj` with a companion `x.opj.sheaf` that Sheaf wrote beside it: the companion (the whole
 /// project) is opened when it is at least as new as the `.opj`; when the `.opj` is newer, it was
 /// changed in Origin, so the `.opj` is read and a warning says the companion was not used.
 pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("opju")) {
-        let mut import = opju::read_opju(path)?;
-        let mut warnings = std::mem::take(&mut import.warnings);
-        warnings.insert(
-            0,
-            format!(
-                "Imported from an Origin Unicode project ({}). Workbooks are read; graphs are not yet.",
-                import.version
-            ),
-        );
-        return Ok(OpenedProject {
-            project: import.into_project(),
-            foreign: true,
-            save_path: None,
-            companion_used: false,
-            warnings,
-        });
+        return Ok(foreign_project(opju::read_opju(path)?, "Unicode project", Vec::new()));
     }
     let is_opj = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("opj"));
     if is_opj {
@@ -163,23 +148,7 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
                 ));
             }
         }
-        let mut import = opj::read_opj(path)?;
-        let mut warnings = std::mem::take(&mut import.warnings);
-        warnings.insert(
-            0,
-            format!(
-                "Imported from an Origin {} project. Workbooks, matrices, Notes windows and basic graphs are read.",
-                import.version
-            ),
-        );
-        warnings.splice(1..1, extra);
-        Ok(OpenedProject {
-            project: import.into_project(),
-            foreign: true,
-            save_path: None,
-            companion_used: false,
-            warnings,
-        })
+        Ok(foreign_project(opj::read_opj(path)?, "project", extra))
     } else {
         // A companion opened by name still saves to the .opj it belongs to.
         let save_path = if project_file::is_companion(path) { save::companion_target(path) } else { None };
@@ -191,6 +160,17 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
         project.refill_mirrors();
         Ok(OpenedProject { project, foreign: false, save_path, companion_used: false, warnings })
     }
+}
+
+/// The project of an Origin file, with what the reader noted and, behind the first line, `extra`.
+fn foreign_project(mut import: opj::OpjImport, kind: &str, extra: Vec<String>) -> OpenedProject {
+    let mut warnings = vec![format!(
+        "Imported from an Origin {} {kind}. Workbooks, matrices, Notes windows and basic graphs are read.",
+        import.version
+    )];
+    warnings.extend(extra);
+    warnings.append(&mut import.warnings);
+    OpenedProject { project: import.into_project(), foreign: true, save_path: None, companion_used: false, warnings }
 }
 
 /// The importer that reads a book's source again (as Re-Import Directly does); `None` for one that cannot.

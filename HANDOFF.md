@@ -27,6 +27,22 @@ GitHub: renumber them if the board already used them.
   was compared; a real voltammetry or chronoamperometry file has not been tried.
 - **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
 
+## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
+
+Merged into `main` on the owner's word. It had no access to the board or to Origin, so the claims are recorded here only.
+
+- **T743, done:** `.opj` and `.opju` files go through one import. A `.opju` file is unpacked into the records of the
+  `.opj` reader and `opj::build` makes the project from them, so a new feature of the import works for both formats at
+  once. Every read-back test of the `.opj` writer also packs its bytes as `.opju` and compares the two projects.
+  Do not add a second builder. Layout: [opju-format.md](docs/spec/opju-format.md); brief:
+  [T743](docs/tasks/T743-opju-parity.md).
+- The numbers T743 and T744 (a graph's look after import, being worked on) were the next free ones on GitHub: renumber
+  them if the board already used them.
+- **Pictures of Origin inside the files:** Origin stores a preview picture of each window, in front of the *next*
+  window's record. They show how Origin itself draws the graph, so graph import can be compared without Origin.
+- Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
+  are reported instead of guessed.
+
 ## State on 2026-12-13
 
 - Task briefs run to **T721**. The task index records shipped slices as well as partial

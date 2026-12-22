@@ -1145,7 +1145,7 @@ impl SheafApp {
             .add_filter("Sheaf window files", &[WindowFileKind::Book.extension(), WindowFileKind::Graph.extension()])
             .add_filter("Sheaf project", &[project_file::EXTENSION])
             .add_filter("Origin project", &["opj"])
-            .add_filter("Origin Unicode project (workbooks only)", &["opju"]);
+            .add_filter("Origin Unicode project", &["opju"]);
         if let Some(dir) = self.folder() {
             chooser = chooser.set_directory(dir);
         }

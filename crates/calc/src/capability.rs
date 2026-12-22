@@ -34,7 +34,7 @@
 //! Either specification limit may be missing; the indices that need it are then NaN. Checked against scipy in
 //! `crates/calc/tests/capability_reference.rs` (made by `tools/capability-ref.py`).
 
-use crate::distfit::{Family, cdf, estimate, quantile};
+use crate::distfit::{Family, cdf, estimate, quantile, sf};
 use crate::qc;
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 
@@ -246,7 +246,8 @@ pub struct Capability {
     pub sd_overall: f64,
     /// NaN for a nonnormal model.
     pub sd_within: f64,
-    /// The fitted parameters: `[mean, sd]`, `[log mean, log sd]` or `[shape, scale]`.
+    /// The fitted parameters: `[mean, sd]`, `[log mean, log sd]` or `[shape, scale]`. Box-Cox adds lambda, the geometric
+    /// mean of the values and the mean and sd of the transformed values over it; Johnson its transformation.
     pub params: Vec<f64>,
     pub cp: f64,
     pub cpl: f64,
@@ -334,19 +335,40 @@ impl std::fmt::Display for CapabilityError {
 
 impl std::error::Error for CapabilityError {}
 
-/// The fitted distribution function at `x` (for drawing the fitted curve).
-pub fn fitted_cdf(model: CapModel, params: &[f64], x: f64) -> f64 {
+/// The fitted density at `x`, analytic for every model (T760; for drawing the fitted curve). `params` are those of
+/// [`Capability::params`]. Infinite at `x = 0` where the density has a pole there (a Weibull shape or a Box-Cox lambda
+/// between 0 and 1).
+pub fn fitted_density(model: CapModel, params: &[f64], x: f64) -> f64 {
+    // The normal density of a value `z` deviations `s` from the mean, times the derivative of the transformation. The
+    // logarithms are added: far out one factor can be 0 and the other infinite.
+    let carried = |z: f64, s: f64, ln_slope: f64| {
+        (ln_slope - 0.5 * z * z - s.ln() - 0.5 * (2.0 * std::f64::consts::PI).ln()).exp()
+    };
     match model {
-        CapModel::Normal => Normal::new(params[0], params[1]).map_or(f64::NAN, |d| d.cdf(x)),
-        CapModel::Lognormal => cdf(Family::Lognormal, params, x),
-        CapModel::Weibull => cdf(Family::Weibull, params, x),
-        CapModel::BoxCox if x > 0.0 => {
-            Normal::new(params[0], params[1]).map_or(f64::NAN, |d| d.cdf(boxcox(x, params[2])))
+        CapModel::Normal => carried((x - params[0]) / params[1], params[1], 0.0),
+        CapModel::Lognormal | CapModel::Weibull | CapModel::BoxCox if x < 0.0 => 0.0,
+        CapModel::Lognormal if x == 0.0 => 0.0,
+        CapModel::Lognormal => carried((x.ln() - params[0]) / params[1], params[1], -x.ln()),
+        CapModel::Weibull if x == 0.0 => at_zero(params[0], 1.0 / params[1]),
+        CapModel::Weibull => {
+            let l = params[0] * ln_ratio(x, params[1]);
+            (params[0].ln() - x.ln() + l - l.exp()).exp()
         }
-        CapModel::BoxCox => 0.0,
+        // On the scale of the values over their geometric mean: (x^lambda - 1) / lambda has no digits left for a large
+        // or small x.
+        CapModel::BoxCox => {
+            let (lambda, centre, mean, sd) = (params[2], params[3], params[4], params[5]);
+            let l = ln_ratio(x, centre);
+            let z = (boxcox_of_log(l, lambda) - mean) / sd;
+            if x == 0.0 {
+                return at_zero(lambda, carried(z, sd, -centre.ln()));
+            }
+            carried(z, sd, (lambda - 1.0) * l - centre.ln())
+        }
         // params: transformed mean and sd, then family (0 SB, 1 SL, 2 SU), gamma, eta, epsilon, lambda.
         CapModel::Johnson => {
-            let family = match params.get(2).copied().unwrap_or(2.0) as u8 {
+            let (eta, l) = (params[4], params[6]);
+            let family = match params[2] as u8 {
                 0 => JohnsonFamily::Bounded,
                 1 => JohnsonFamily::Lognormal,
                 _ => JohnsonFamily::Unbounded,
@@ -354,36 +376,57 @@ pub fn fitted_cdf(model: CapModel, params: &[f64], x: f64) -> f64 {
             let fit = JohnsonFit {
                 family,
                 gamma: params[3],
-                eta: params[4],
+                eta,
                 epsilon: params[5],
-                lambda: params[6],
+                lambda: l,
                 z: f64::NAN,
                 ad_p: f64::NAN,
             };
             let y = fit.transform(x);
-            if y.is_finite() {
-                Normal::new(params[0], params[1]).map_or(f64::NAN, |d| d.cdf(y))
-            } else if family == JohnsonFamily::Bounded && x >= params[5] + params[6] {
-                1.0
-            } else {
-                0.0
+            if !y.is_finite() {
+                return 0.0;
             }
+            let d = x - params[5];
+            let ln_slope = match family {
+                JohnsonFamily::Bounded => l.ln() - d.ln() - (params[5] + l - x).ln(),
+                JohnsonFamily::Lognormal => -d.ln(),
+                JohnsonFamily::Unbounded => -d.hypot(l).ln(),
+            };
+            carried((y - params[0]) / params[1], params[1], eta.ln() + ln_slope)
         }
     }
 }
 
+/// The density at 0 that goes as `x^(power - 1)` there: 0, `at_one` for a power of 1, or infinite.
+fn at_zero(power: f64, at_one: f64) -> f64 {
+    if power == 1.0 {
+        at_one
+    } else if power > 0.0 && power < 1.0 {
+        f64::INFINITY
+    } else {
+        0.0
+    }
+}
+
+/// `ln(x / centre)`, to full precision for an `x` near `centre` too.
+fn ln_ratio(x: f64, centre: f64) -> f64 {
+    if x >= 0.5 * centre && x <= 2.0 * centre { ((x - centre) / centre).ln_1p() } else { x.ln() - centre.ln() }
+}
+
 /// The Box-Cox transform of `x` (above 0): `(x^lambda - 1) / lambda`, or `ln x` for `lambda = 0`.
 pub fn boxcox(x: f64, lambda: f64) -> f64 {
-    let l = x.ln();
+    boxcox_of_log(x.ln(), lambda)
+}
+
+/// [`boxcox`] of the value whose logarithm is `l`.
+fn boxcox_of_log(l: f64, lambda: f64) -> f64 {
     if lambda == 0.0 { l } else { (lambda * l).exp_m1() / lambda }
 }
 
-/// `x` over its geometric mean, and that mean's logarithm. The transform of these values differs from that of `x` by a
-/// factor and a shift only, and keeps the digits that `(x^lambda - 1) / lambda` loses for values far from 1.
-fn over_geometric_mean(x: &[f64]) -> (Vec<f64>, f64) {
-    let logs: Vec<f64> = x.iter().map(|v| v.ln()).collect();
-    let centre = crate::util::mean(&logs);
-    (logs.iter().map(|l| (l - centre).exp()).collect(), centre)
+/// The mean logarithm of values above 0. The transform of the values over their geometric mean differs from that of the
+/// values by a factor and a shift only, and keeps the digits that `(x^lambda - 1) / lambda` loses for values far from 1.
+fn mean_log(x: &[f64]) -> f64 {
+    crate::util::mean(&x.iter().map(|v| v.ln()).collect::<Vec<_>>())
 }
 
 /// The profile log-likelihood of `lambda` for values above 0 whose geometric mean is 1 (up to a constant).
@@ -398,7 +441,8 @@ fn boxcox_llf(x: &[f64], lambda: f64) -> f64 {
 /// The maximum-likelihood Box-Cox lambda of values above 0, searched in [-5, 5]: the best of a grid of 0.05, then a
 /// golden-section search around it.
 pub fn boxcox_lambda(x: &[f64]) -> f64 {
-    let x = &over_geometric_mean(x).0[..];
+    let centre = mean_log(x);
+    let x = &x.iter().map(|v| (v.ln() - centre).exp()).collect::<Vec<_>>()[..];
     let grid = (-100..=100).map(|i| f64::from(i) * 0.05);
     let best = grid.fold((0.0, f64::NEG_INFINITY), |(bl, bv), l| {
         let v = boxcox_llf(x, l);
@@ -826,18 +870,22 @@ fn capability_two_sided(
                 Some(_) => return Err(CapabilityError::BadLambda),
                 None => boxcox_lambda(&x),
             };
-            let (near, centre) = over_geometric_mean(&x);
-            let t = |v: f64| Some(boxcox((v.ln() - centre).exp(), lambda)).filter(|y| y.is_finite());
-            let y: Vec<f64> = near.iter().map(|v| boxcox(*v, lambda)).collect();
+            let centre = mean_log(&x).exp();
+            let near = |v: f64| boxcox_of_log(ln_ratio(v, centre), lambda);
+            let t = |v: f64| Some(near(v)).filter(|y| y.is_finite());
+            let y: Vec<f64> = x.iter().map(|v| near(*v)).collect();
             let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
             let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
             let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
-            // The indices do not depend on the factor and the shift; the mean and the deviations do.
-            let factor = (lambda * centre).exp();
-            c.mean = factor * c.mean + boxcox(centre.exp(), lambda);
+            // The indices do not depend on the factor and the shift; the mean and the deviations do. The curve is drawn
+            // with the mean and deviation before them.
+            let near_params = [centre, c.mean, c.sd_overall];
+            let factor = (lambda * centre.ln()).exp();
+            c.mean = factor * c.mean + boxcox(centre, lambda);
             c.sd_overall *= factor;
             c.sd_within *= factor;
             c.params = vec![c.mean, c.sd_overall, lambda];
+            c.params.extend(near_params);
             c.lambda = lambda;
             Ok(c)
         }
@@ -864,10 +912,8 @@ fn capability_two_sided(
             let (x_lo, x_med, x_hi) = (q(alpha()), q(0.5), q(1.0 - alpha()));
             let ppl = (x_med - lo) / (x_med - x_lo);
             let ppu = (hi - x_med) / (x_hi - x_med);
-            let expected_overall = Ppm::of(
-                lsl.map_or(0.0, |l| cdf(family, &params, l)),
-                usl.map_or(0.0, |u| 1.0 - cdf(family, &params, u)),
-            );
+            let expected_overall =
+                Ppm::of(lsl.map_or(0.0, |l| cdf(family, &params, l)), usl.map_or(0.0, |u| sf(family, &params, u)));
             Ok(Capability {
                 n,
                 mean,

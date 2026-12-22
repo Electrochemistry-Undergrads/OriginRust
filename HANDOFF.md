@@ -11,6 +11,18 @@ use `board.ps1 post` to communicate. Its rules supersede older push, PR, CI and 
 instructions here and in the task workflow. Agents commit and merge locally under its
 test and merge locks; they never push or open a PR.
 
+## Cloud session of 2026-12-22 (branch `claude/admiring-keller-x39lkp`, from `main` at `10cbc1e2`)
+
+Not merged; it had no access to the board or to Origin, so check both before merging.
+
+- **CI on `main` failed on every push from 2026-12-14**: the rewrite of this file broke the sentence that
+  `tools/greyed-count.py` looks for, and the `check` job stopped there, before format, Clippy and the tests. The
+  tool is repaired and finds the sentence below in any line wrapping. Behind it was one Clippy error (a sunburst
+  test), fixed too.
+- **Linux desktop app (T740):** run for the first time, on X11 and Wayland; Copy Page and the file windows fixed.
+  The number T740 was the next free one on GitHub: renumber it if the board already used it.
+- Checked at the end: format, strict Clippy for Linux and (the app) for Windows, 6353 tests, doc tests.
+
 ## State on 2026-12-13
 
 - Task briefs run to **T721**. The task index records shipped slices as well as partial
@@ -28,11 +40,11 @@ test and merge locks; they never push or open a PR.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 52 item locations (45 menu bar, 7 context menu): 9 not planned, 15 scripting
-  (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been re-checked,
-  so it understates progress.
-- Two briefs share the number **T526** (numeric covariates as factors, done; running the desktop app
-  on Linux, open). Give the Linux brief the next free number when claiming it.
+- Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
+  15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
+  re-checked, so it understates progress.
+- The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
+  numeric-factor task).
 
 ## Sessions on this computer
 
@@ -56,7 +68,8 @@ dashboard re-reads it each time it looks for boxes. On 2026-12-13:
    numbers, matrices T192, the T14/T15/T16 leftovers) and the GUI tasks (T65, T72/T179, T74, T60, T106,
    T95/T100, T98, T92, T97, T58, T59, T80, T12, T99, T237, T19, T333, T27, T06). Claim them only after
    checking the board: the lead holds them.
-3. **Linux desktop app:** [T526](docs/tasks/T526-linux-desktop-app.md), open.
+3. **Linux desktop app:** [T740](docs/tasks/T740-linux-desktop-app.md), works on X11 and Wayland; a person still has to
+   use it on a real GNOME or KDE desktop.
 4. **Large items:** general 3D graphs, scripting (`B16`, T18) and the remaining `.opj` coverage.
 5. **Other "unmeasured" notes** in briefs and parity rows (some are old). Use `tools/origin-ref/` (the
    install lives in `D:\OriginLab\Origin2016`; `C:\Program Files\OriginLab\Origin2016` is a junction to

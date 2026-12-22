@@ -157,7 +157,7 @@ impl WorksheetImageDialog {
 
     fn save_path(&self, book: &Workbook, sheet: &Worksheet) -> Option<PathBuf> {
         let stem = if book.long_name.is_empty() { &book.name } else { &book.long_name };
-        let mut chooser = rfd::FileDialog::new()
+        let mut chooser = crate::file_dialog::FileDialog::new()
             .set_title("Export worksheet as image")
             .add_filter("PNG image", &["png"])
             .add_filter("JPEG image", &["jpg", "jpeg"])

@@ -181,3 +181,17 @@ The model comparison test fitted ExpDec1 to a noise-free exponential. On Windows
 of squares stayed a tiny positive number; on macOS (arm64) it was exactly 0, AICc became
 undefined and the test failed. Test data for fit statistics that take a logarithm of the residual
 (AICc, BIC, F-test) carries a little fixed noise, such as `0.01 * sin(3x)`.
+
+## A red first CI step hides every later one
+
+From 2026-12-14 to 2026-12-22 the `check` job failed at `greyed-count.py --check`, so format, Clippy and the tests of
+all crates but the app did not run on GitHub, and nobody noticed. Look at the CI result after the daily push, not only
+at the local test run. HANDOFF.md must keep its one "Greyed inventory: ..." sentence; the unit tests in `tools/tests`
+check it.
+
+## Driving the Linux app without a desktop
+
+Headless UI tests cannot see clipboard, file window or Wayland faults. A container can: `Xvfb` with `openbox` and
+`xdotool` for X11, and Sway with `WLR_BACKENDS=x11 WLR_RENDERER=pixman` inside that same Xvfb for Wayland (start the
+app with `DISPLAY` unset). Sway's headless backend has no pointer, so clicks sent there are lost. Check the clipboard
+with `xclip` or `wl-paste`, never by the app's own status line: Copy Page said "Copied" with an empty clipboard.

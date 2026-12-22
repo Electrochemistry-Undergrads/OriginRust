@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T526-linux: type-check and lint the desktop app for Linux from Windows (Git Bash), without a Linux system.
+# T740: type-check and lint the desktop app for Linux from Windows (Git Bash), without a Linux system.
 # Needs `rustup target add x86_64-unknown-linux-gnu`. psm (through stacker) runs a C compiler and some build scripts
 # ask pkg-config; stand-in.cmd answers them and writes empty output files. `cargo check`/`clippy` never link, so
 # nothing they write is used. This proves the Rust code compiles for Linux, not that it links or runs.

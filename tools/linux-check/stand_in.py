@@ -1,4 +1,4 @@
-"""Stand-in C compiler, archiver and pkg-config for tools/linux-check/check.sh (T526-linux): writes the output file
+"""Stand-in C compiler, archiver and pkg-config for tools/linux-check/check.sh (T740): writes the output file
 it is asked for and nothing else; cargo check never links, so the content does not matter."""
 import sys
 args = sys.argv[1:]

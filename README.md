@@ -75,8 +75,9 @@ Windows the Visual Studio C++ Build Tools) after asking.
   `installer\Install Sheaf.cmd`.
 - **macOS:** download and unzip it, then in Terminal run
   `bash ~/Downloads/OriginRust-main/installer/install.sh` (use the folder you unzipped).
-- **Linux:** the installer sets up the command-line tools; the desktop app is not supported yet. See
-  the [installer notes for Linux](installer/README.md#linux).
+- **Linux:** run `bash installer/install.sh` in the unzipped folder. The desktop app works on X11 and Wayland but is
+  newer and less tested there than on Windows and macOS. See the
+  [installer notes for Linux](installer/README.md#linux).
 
 The first install takes 10 to 40 minutes. Uninstalling, signing in to GitHub, update settings and how
 it works are in [installer/README.md](installer/README.md).

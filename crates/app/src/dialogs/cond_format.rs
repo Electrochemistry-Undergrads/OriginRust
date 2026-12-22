@@ -341,7 +341,7 @@ impl HeatEdit {
                     ui.separator();
                     if ui.button("Load JASC Palette...").clicked() {
                         ui.close();
-                        if let Some(path) = rfd::FileDialog::new()
+                        if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load JASC Palette")
                             .add_filter("JASC palette", &["pal", "PAL"])
                             .pick_file()
@@ -351,7 +351,7 @@ impl HeatEdit {
                     }
                     if ui.button("Load Adobe ACT Palette...").clicked() {
                         ui.close();
-                        if let Some(path) = rfd::FileDialog::new()
+                        if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load Adobe ACT Palette")
                             .add_filter("Adobe Color Table", &["act", "ACT"])
                             .pick_file()
@@ -361,7 +361,7 @@ impl HeatEdit {
                     }
                     if ui.button("Load Microsoft PAL Palette...").clicked() {
                         ui.close();
-                        if let Some(path) = rfd::FileDialog::new()
+                        if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load Microsoft PAL Palette")
                             .add_filter("Microsoft RIFF PAL", &["pal", "PAL"])
                             .pick_file()

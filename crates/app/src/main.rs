@@ -32,6 +32,7 @@ mod autosave;
 mod custom_colors;
 mod data_tools;
 mod dialogs;
+mod file_dialog;
 mod format_clip_ui;
 mod formula_bar;
 mod gadget;
@@ -41,6 +42,8 @@ mod graph_view;
 mod graph_zoom;
 mod grid;
 mod layout_view;
+#[cfg(target_os = "linux")]
+mod linuxclip;
 mod live;
 #[cfg(target_os = "macos")]
 mod macprint;
@@ -81,6 +84,8 @@ fn app_icon() -> eframe::egui::IconData {
 }
 
 fn main() -> eframe::Result {
+    #[cfg(target_os = "linux")]
+    file_dialog::watch_log();
     let mut startup = app::Startup {
         recovery_dir: sheaf_io::recovery::default_dir(),
         settings_path: sheaf_io::recovery::default_settings_path(),

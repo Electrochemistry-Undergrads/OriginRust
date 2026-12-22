@@ -1,3 +1,4 @@
+use crate::buttons::push;
 use crate::grid::{self, Target};
 use argos_core::Worksheet;
 use argos_core::cellformat::{ResolvedStyle, clamp_cell_pt};
@@ -99,7 +100,7 @@ impl ResizeCells {
                 } else {
                     sheet.columns.iter().any(|column| !column.hidden)
                 };
-                ui.add_enabled(valid && has_columns, egui::Button::new("Resize Cells to Fit Content")).clicked()
+                ui.add_enabled(valid && has_columns, push(egui::Button::new("Resize Cells to Fit Content"))).clicked()
             })
             .body_returned
             .unwrap_or(false)

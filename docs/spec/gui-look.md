@@ -2141,6 +2141,7 @@ the old tabbed app and is in git history). Element by element gaps are listed in
 | Status bar with data statistics, AU, angle unit, active object | Average/Sum/Count, AU : ON, reference and Radian boxes; reference lacks Origin's `1: ` prefix and `col[r1:r2]` range |
 | Plot Details dialog with layer/plot tree on the left, tabs; axis dialog with Horizontal/Vertical list | Same layout with OK/Cancel/Apply; several tabs and controls missing (audit B) |
 | Light, small, flat Windows controls (9 pt Segoe UI), grey workspace | Light theme, Segoe UI from the Windows font folder when present, grey workspace |
+| Flat tool buttons, grey push buttons | On purpose different, the owner's choice of 2026-12-22 (T745): white tool buttons with a dark border and blue, vermilion or green accents; blue push buttons |
 
 
 ## 8. Unknowns left after the second study

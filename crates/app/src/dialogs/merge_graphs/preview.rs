@@ -1,5 +1,6 @@
 //! Render a draft merge without allocating IDs or history in the real document.
 use super::MergeDraft;
+use crate::buttons::PushButton as _;
 use argos_core::{Document, Project};
 use argos_plot::Raster;
 use eframe::egui;
@@ -55,7 +56,7 @@ impl Preview {
         }
         let mut requested = false;
         ui.horizontal(|ui| {
-            requested = ui.button("Preview").clicked();
+            requested = ui.push_button("Preview").clicked();
             if ui.checkbox(&mut self.auto, "Auto Preview").changed() && self.auto {
                 requested = true;
             }

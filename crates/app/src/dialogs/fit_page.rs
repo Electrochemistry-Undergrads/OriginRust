@@ -1,6 +1,7 @@
 //! Graph > Fit Page to Layers... (T60, Origin's `pfit2l`, graphing spec 15.7d): the page is cut or
 //! grown to the layer frames and the page's objects plus a border; the layers keep their size.
 
+use crate::buttons::PushButton as _;
 use argos_core::fit_page::{FitDirection, FitMargin};
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -94,7 +95,7 @@ impl FitPageDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         let margin = match self.margin {
                             Margin::Border => FitMargin::Border(self.border),
                             Margin::Tight => FitMargin::Tight,
@@ -104,7 +105,7 @@ impl FitPageDialog {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

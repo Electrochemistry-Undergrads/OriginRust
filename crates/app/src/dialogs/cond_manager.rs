@@ -8,6 +8,7 @@ mod drag;
 mod range;
 
 use super::cond_format::{range_text, rule_text};
+use crate::buttons::{PushButton as _, push};
 use argos_core::condformat::CondRange;
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -213,26 +214,26 @@ impl CondManagerDialog {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let sel = self.selected;
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Edit Rule")).clicked()
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Edit Rule"))).clicked()
                         && let Some(i) = sel
                     {
                         outcome = ManagerOutcome::EditRule { sheet: sheet_index, index: i };
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i > 0), egui::Button::new("Move Up")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i > 0), push(egui::Button::new("Move Up"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i - 1));
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), egui::Button::new("Move Down")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), push(egui::Button::new("Move Down"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i + 1));
                     }
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Remove")).clicked() {
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Remove"))).clicked() {
                         remove = sel;
                     }
                     ui.add_space(12.0);
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = ManagerOutcome::Closed;
                     }
                 });

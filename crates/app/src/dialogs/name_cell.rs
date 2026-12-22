@@ -2,6 +2,7 @@
 //! selected cells of its column (a named range, T400). The window only asks; the app defines the name. Rules:
 //! `docs/spec/expression-language.md`, "Named cells".
 
+use crate::buttons::PushButton as _;
 use argos_core::ColumnId;
 use eframe::egui;
 
@@ -75,10 +76,10 @@ impl NameCellDialog {
                     ui.colored_label(ui.visuals().error_fg_color, p);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = NameCellOutcome::Define(self.name.trim().to_string());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = NameCellOutcome::Closed;
                     }
                 });
@@ -125,14 +126,14 @@ impl NameManager {
                         for (name, refers) in names {
                             ui.label(name);
                             ui.label(refers);
-                            if ui.button("Delete").on_hover_text(format!("Delete the name {name}")).clicked() {
+                            if ui.push_button("Delete").on_hover_text(format!("Delete the name {name}")).clicked() {
                                 outcome = NameManagerOutcome::Delete(name.clone());
                             }
                             ui.end_row();
                         }
                     });
                 }
-                if ui.button("Close").clicked() {
+                if ui.push_button("Close").clicked() {
                     outcome = NameManagerOutcome::Closed;
                 }
             });

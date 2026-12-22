@@ -5,6 +5,7 @@
 
 use super::frame::{DialogButton, button_row};
 use super::reshape::ReshapeOutcome;
+use crate::buttons::push;
 use argos_core::pivot::{InfoPosition, Method, Normalize, PivotOptions, Sort};
 use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
@@ -197,7 +198,7 @@ impl PivotDialog {
                         for p in [InfoPosition::LongName, InfoPosition::Comments, InfoPosition::AppendToLongName] {
                             ui.selectable_value(&mut self.info, p, pos(p));
                         }
-                        ui.add_enabled(false, egui::Button::new("User Defined Parameters"));
+                        ui.add_enabled(false, push(egui::Button::new("User Defined Parameters")));
                     });
                     ui.end_row();
                     ui.label("Combine Direction");

@@ -3,6 +3,7 @@
 //! windows keep a [`ThemeRow`] and implement [`Themed`]; the stores are read when a window opens
 //! and after a change, never per frame. Rules: `docs/spec/import-ascii.md`, "Dialog themes".
 
+use crate::buttons::{PushButton as _, push};
 use argos_io::IoError;
 use argos_io::themes::{self, DEFAULT_LABEL, LAST_USED_LABEL, ThemeError};
 use eframe::egui::{self, RichText};
@@ -108,7 +109,7 @@ impl ThemeRow {
                 });
             let saved = !Self::is_built_in(&self.selected);
             ui.menu_button("Manage", |ui| {
-                if ui.add_enabled(true, egui::Button::new("Save")).clicked() {
+                if ui.add_enabled(true, push(egui::Button::new("Save"))).clicked() {
                     if saved {
                         command = Some(ThemeCommand::Save);
                     } else {
@@ -116,12 +117,12 @@ impl ThemeRow {
                     }
                     ui.close();
                 }
-                if ui.button("Save As...").clicked() {
+                if ui.push_button("Save As...").clicked() {
                     let start = if saved { self.selected.clone() } else { String::new() };
                     self.open_prompt(start);
                     ui.close();
                 }
-                if ui.add_enabled(saved, egui::Button::new("Delete")).clicked() {
+                if ui.add_enabled(saved, push(egui::Button::new("Delete"))).clicked() {
                     command = Some(ThemeCommand::Delete);
                     ui.close();
                 }
@@ -176,12 +177,12 @@ impl ThemeRow {
                     _ => {}
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(checked.is_ok(), egui::Button::new("Save")).clicked()
+                    if ui.add_enabled(checked.is_ok(), push(egui::Button::new("Save"))).clicked()
                         && let Ok(name) = &checked
                     {
                         answer = Some(ThemeCommand::SaveAs(name.clone()));
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         close = true;
                     }
                 });

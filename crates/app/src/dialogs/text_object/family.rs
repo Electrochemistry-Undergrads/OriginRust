@@ -1,4 +1,5 @@
 //! Installed family names that the existing full-name markup syntax can represent.
+use crate::buttons::PushButton as _;
 use eframe::egui;
 use std::sync::OnceLock;
 
@@ -41,7 +42,7 @@ impl Picker {
         egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
             for name in families().iter().filter(|name| name.to_lowercase().contains(&filter)) {
                 found = true;
-                if ui.button(format!("Text font: {name}")).clicked() {
+                if ui.push_button(format!("Text font: {name}")).clicked() {
                     chosen = Some(name.as_str());
                 }
             }

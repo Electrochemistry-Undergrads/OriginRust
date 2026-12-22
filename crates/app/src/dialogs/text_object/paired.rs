@@ -1,5 +1,6 @@
 //! Insert one shared script column without changing the renderer or the object's base font.
 use super::editor::{self, Format};
+use crate::buttons::{PushButton as _, push};
 use eframe::egui::{
     self,
     text::{CCursor, CCursorRange},
@@ -87,10 +88,10 @@ impl Picker {
             ui.label("Complete the formatting in each script");
         }
         let enabled = self.problem.is_none() && valid && (!self.sub.is_empty() || !self.sup.is_empty());
-        if ui.add_enabled(enabled, egui::Button::new("Insert scripts")).clicked() {
+        if ui.add_enabled(enabled, push(egui::Button::new("Insert scripts"))).clicked() {
             return Some((self.sub.clone(), self.sup.clone()));
         }
-        if ui.button("Cancel scripts").clicked() {
+        if ui.push_button("Cancel scripts").clicked() {
             ui.close();
         }
         None

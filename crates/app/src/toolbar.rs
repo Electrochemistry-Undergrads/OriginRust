@@ -21,11 +21,11 @@
 mod format;
 
 use crate::actions::{Action, GraphTool, ViewOp};
+use crate::buttons;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::menus::{self, Cmd, MenuContext, NOT_YET};
 use crate::obj_align::Arrange;
 use crate::panels::PanelId;
-use crate::theme;
 use argos_core::layers::NewLayerKind;
 use argos_core::shape::ShapeKind;
 use argos_core::template::Template;
@@ -542,13 +542,15 @@ fn zoom_box(ui: &mut Ui, target: Option<(WindowId, f32)>, actions: &mut Vec<Acti
         ui.data_mut(|d| d.remove::<String>(id));
     }
     response.on_hover_text("Graph zoom percentage");
-    let presets = egui::ComboBox::from_id_salt(("graph_zoom_presets", graph)).width(22.0).show_ui(ui, |ui| {
-        for percent in [25, 50, 75, 100, 200] {
-            if ui.selectable_label(current == percent, format!("{percent}%")).clicked() {
-                actions.push(Action::GraphView { graph, op: ViewOp::SetZoom(percent) });
-                ui.close();
+    let presets = buttons::as_push(ui, |ui| {
+        egui::ComboBox::from_id_salt(("graph_zoom_presets", graph)).width(22.0).show_ui(ui, |ui| {
+            for percent in [25, 50, 75, 100, 200] {
+                if ui.selectable_label(current == percent, format!("{percent}%")).clicked() {
+                    actions.push(Action::GraphView { graph, op: ViewOp::SetZoom(percent) });
+                    ui.close();
+                }
             }
-        }
+        })
     });
     presets
         .response
@@ -643,21 +645,7 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &label));
 
     let painter = ui.painter();
-    let frame = if on || (enabled && response.is_pointer_button_down_on()) {
-        Some((Color32::from_rgb(204, 228, 247), Color32::from_rgb(0, 84, 153)))
-    } else if enabled && response.hovered() {
-        Some((Color32::from_rgb(229, 241, 251), theme::ACCENT))
-    } else {
-        None
-    };
-    if let Some((fill, line)) = frame {
-        let r = rect.shrink(1.0);
-        painter.rect_filled(r, 0.0, fill);
-        painter.add(Shape::closed_line(
-            vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()],
-            Stroke::new(1.0_f32, line),
-        ));
-    }
+    buttons::tool_face(painter, rect, buttons::Tool::of(&response, enabled, on));
     paint_icon(painter, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)), button.icon, enabled);
 
     let reason = match &resolved {
@@ -692,18 +680,22 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
 
 // ----- the icons ---------------------------------------------------------------------------
 
-const MAIN: Color32 = Color32::from_rgb(52, 58, 75);
-const ACCENT: Color32 = Color32::from_rgb(0, 120, 215);
-const MAIN_OFF: Color32 = Color32::from_rgb(168, 170, 176);
-const ACCENT_OFF: Color32 = Color32::from_rgb(196, 204, 214);
+/// The second colour of an icon: the buttons of each bar take turns, so that neighbours differ.
+fn accent(icon: Icon) -> Color32 {
+    let place = Bar::ALL.iter().find_map(|bar| {
+        let mut buttons = items(*bar).iter().filter_map(|i| if let Item::Button(b) = i { Some(b.icon) } else { None });
+        buttons.position(|b| b == icon)
+    });
+    buttons::ACCENTS[place.unwrap_or(0) % buttons::ACCENTS.len()]
+}
 
-/// Draws in a 16 by 16 box with the two colours (washed out when `enabled` is false).
+/// Draws in a 16 by 16 box with the two colours (grey when `enabled` is false).
 pub fn paint_icon(painter: &Painter, rect: Rect, icon: Icon, enabled: bool) {
     let pen = Pen {
         p: painter,
         o: rect.min,
-        main: if enabled { MAIN } else { MAIN_OFF },
-        accent: if enabled { ACCENT } else { ACCENT_OFF },
+        main: if enabled { buttons::ICON } else { buttons::ICON_OFF },
+        accent: if enabled { accent(icon) } else { buttons::ACCENT_OFF },
         mirror: false,
     };
     pen.icon(icon);

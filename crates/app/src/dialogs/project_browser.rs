@@ -2,6 +2,7 @@
 //! Units and Comments, filtered by a search and a kind; a preview of the chosen item; Go To; and setting one field
 //! on every ticked item at once. Rules in `argos_core::project_browser`.
 
+use crate::buttons::{PushButton as _, push};
 use crate::project_find::FindTarget;
 use argos_core::Project;
 use argos_core::project_browser::{ItemInfo, ItemKind, ItemRef, MetaField};
@@ -152,10 +153,10 @@ impl ProjectBrowserDialog {
                 let rows = self.shown(&items);
                 ui.horizontal(|ui| {
                     ui.label(format!("{} items, {} ticked", rows.len(), self.ticked.len()));
-                    if ui.small_button("Tick All Shown").clicked() {
+                    if ui.small_push_button("Tick All Shown").clicked() {
                         self.ticked.extend(rows.iter().map(|i| i.item));
                     }
-                    if ui.small_button("Clear Ticks").clicked() {
+                    if ui.small_push_button("Clear Ticks").clicked() {
                         self.ticked.clear();
                     }
                 });
@@ -254,7 +255,7 @@ impl ProjectBrowserDialog {
                 if let Some(item) = self.focus {
                     ui.horizontal(|ui| {
                         ui.label(preview(project, item));
-                        if ui.button("Go To").clicked()
+                        if ui.push_button("Go To").clicked()
                             && let Some(t) = target(project, item)
                         {
                             outcome = BrowserOutcome::GoTo(t);
@@ -279,11 +280,11 @@ impl ProjectBrowserDialog {
                         .map(|i| i.item)
                         .collect();
                     let label = format!("Apply to {} Ticked", fits.len());
-                    if ui.add_enabled(!fits.is_empty(), egui::Button::new(label)).clicked() {
+                    if ui.add_enabled(!fits.is_empty(), push(egui::Button::new(label))).clicked() {
                         outcome = BrowserOutcome::Set { items: fits, field: self.field, value: self.value.clone() };
                     }
                 });
-                if ui.button("Close").clicked() {
+                if ui.push_button("Close").clicked() {
                     outcome = BrowserOutcome::Closed;
                 }
             });

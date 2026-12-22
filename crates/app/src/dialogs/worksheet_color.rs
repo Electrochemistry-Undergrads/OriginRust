@@ -1,5 +1,6 @@
 //! An opaque RGB/HTML/HSL chooser for a captured worksheet Format-toolbar target.
 
+use crate::buttons::{PushButton as _, push};
 use crate::custom_colors::hsl;
 mod html;
 
@@ -168,8 +169,8 @@ impl WorksheetColorDialog {
                 }
                 crate::custom_colors::add_button(ui, chosen, "Worksheet color");
                 ui.horizontal(|ui| {
-                    accept = ui.add_enabled(chosen.is_some(), egui::Button::new("OK")).clicked();
-                    cancel |= ui.button("Cancel").clicked();
+                    accept = ui.add_enabled(chosen.is_some(), push(egui::Button::new("OK"))).clicked();
+                    cancel |= ui.push_button("Cancel").clicked();
                 });
             });
         self.focus_first = false;

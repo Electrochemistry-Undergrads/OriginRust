@@ -1,6 +1,7 @@
 //! Add Graph as Sheet... (T190): pick one of the project's graphs to show as a sheet of the workbook.
 //! The window only asks; the app adds the sheet. Rules: `docs/spec/workbook-model.md`, "Graph sheets".
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::WindowId;
 use eframe::egui;
 
@@ -67,12 +68,12 @@ impl GraphSheetPicker {
                 });
                 ui.horizontal(|ui| {
                     let chosen = self.selected.and_then(|i| self.graphs.get(i)).map(|(id, _)| *id);
-                    if ui.add_enabled(chosen.is_some(), egui::Button::new("OK")).clicked()
+                    if ui.add_enabled(chosen.is_some(), push(egui::Button::new("OK"))).clicked()
                         && let Some(id) = chosen
                     {
                         outcome = GraphSheetOutcome::Pick(id);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = GraphSheetOutcome::Closed;
                     }
                 });

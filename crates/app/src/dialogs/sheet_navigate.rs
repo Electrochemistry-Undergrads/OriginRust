@@ -6,6 +6,7 @@
 //! removes a sheet, Shift+click selects the run from the last click. Their items, greying and effects
 //! follow Origin 2016's (T93, measured 2026-12-02); a right-click does not change the selection.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::sheet_tab::SheetMove;
 use argos_core::{Project, WindowId, Workbook, Worksheet};
 use eframe::egui::{self, RichText};
@@ -143,7 +144,7 @@ impl SheetNavigateDialog {
         let targets = self.targets();
         let mut chosen = None;
         let mut act = |ui: &mut egui::Ui, label: &str, enabled: bool, action: NavAction| {
-            if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+            if ui.add_enabled(enabled, push(egui::Button::new(label))).clicked() {
                 chosen = Some(action);
                 ui.close();
             }
@@ -170,7 +171,7 @@ impl SheetNavigateDialog {
         for (label, to) in [("Move to Begin", SheetMove::Begin), ("Move to End", SheetMove::End)] {
             act(ui, label, book.move_changes_order(&targets, to), NavAction::Move(to));
         }
-        if ui.button("Set Current Order as Sheet Order").clicked() {
+        if ui.push_button("Set Current Order as Sheet Order").clicked() {
             *outcome = NavigateOutcome::Reorder { book: self.book, order: order.to_vec() };
             ui.close();
         }
@@ -242,17 +243,18 @@ impl SheetNavigateDialog {
                     .inner;
                 ui.horizontal(|ui| {
                     let has_reorder = order.iter().copied().ne(0..book.sheets.len());
-                    let mut apply = ui.add_enabled(has_reorder && can_reorder, egui::Button::new("Apply Reorder"));
+                    let mut apply =
+                        ui.add_enabled(has_reorder && can_reorder, push(egui::Button::new("Apply Reorder")));
                     if has_reorder && !can_reorder {
                         apply = apply.on_disabled_hover_text("Close the other dialog before reordering worksheets.");
                     }
                     if apply.clicked() {
                         outcome = NavigateOutcome::Reorder { book: self.book, order };
                     }
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = NavigateOutcome::Go { book: self.book, sheet: self.selected };
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = NavigateOutcome::Closed;
                     }
                 });
@@ -274,10 +276,10 @@ impl SheetNavigateDialog {
                 .show(ctx, |ui| {
                     ui.label("Do you want to delete the selected worksheets?");
                     ui.horizontal(|ui| {
-                        if ui.button("Yes").clicked() {
+                        if ui.push_button("Yes").clicked() {
                             answer = Some(true);
                         }
-                        if ui.button("No").clicked() {
+                        if ui.push_button("No").clicked() {
                             answer = Some(false);
                         }
                     });
@@ -308,7 +310,7 @@ impl SheetNavigateDialog {
                         }
                         _ => title.to_string(),
                     };
-                    if ui.button(RichText::new(text).strong()).clicked() {
+                    if ui.push_button(RichText::new(text).strong()).clicked() {
                         self.sort = Some((column, self.sort == Some((column, false))));
                     }
                 }

@@ -4,6 +4,7 @@
 //! Preview (greyed), OK, Cancel and Apply. The edits are made to the graph at once and form one undo
 //! step; Cancel takes them back.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::column::Designation;
 use argos_core::graph::*;
 use argos_core::{ColumnId, Document, Project, WindowId};
@@ -197,7 +198,7 @@ impl PlotSetupDialog {
                             let err = self.rows.iter().find(|r| r.err).map(|r| r.id);
                             let ys: Vec<ColumnId> = self.rows.iter().filter(|r| r.y).map(|r| r.id).collect();
                             let can_replace = self.chosen.is_some() && ys.len() == 1;
-                            if ui.add_enabled(can_replace, egui::Button::new("Replace")).clicked()
+                            if ui.add_enabled(can_replace, push(egui::Button::new("Replace"))).clicked()
                                 && let Some(p) = self.chosen.and_then(|k| graph.layers[li].plots.get_mut(k))
                             {
                                 p.x = x;
@@ -205,7 +206,7 @@ impl PlotSetupDialog {
                                 p.y_error = err;
                                 p.kind = self.kind;
                             }
-                            if ui.add_enabled(!ys.is_empty(), egui::Button::new("Add")).clicked() {
+                            if ui.add_enabled(!ys.is_empty(), push(egui::Button::new("Add"))).clicked() {
                                 let layer = &mut graph.layers[li];
                                 for y in ys {
                                     let mut p = new_plot(layer, x, y, err);
@@ -244,20 +245,20 @@ impl PlotSetupDialog {
                 ui.separator();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let dirty = self.baseline.as_ref().is_some_and(|b| *b != graph);
-                    if ui.add_enabled(dirty || self.rescale, egui::Button::new("Apply")).clicked() {
+                    if ui.add_enabled(dirty || self.rescale, push(egui::Button::new("Apply"))).clicked() {
                         rescale(&mut graph.layers[li], self.rescale);
                         self.baseline = None;
                         self.token = self.token.wrapping_add(1 << 40);
                         self.touched = false;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         cancel = true;
                     }
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         rescale(&mut graph.layers[li], self.rescale);
                         ok = true;
                     }
-                    ui.add_enabled(false, egui::Button::new("Preview"));
+                    ui.add_enabled(false, push(egui::Button::new("Preview")));
                 });
             });
         if reload {

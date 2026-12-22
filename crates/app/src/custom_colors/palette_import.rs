@@ -1,5 +1,6 @@
 //! JASC-PAL and Adobe ACT import for preference wells; the existing bounded parser owns file validation.
 use super::*;
+use crate::buttons::{PushButton as _, push};
 
 fn import(path: &Path) -> Result<usize, String> {
     let incoming = crate::dialogs::cond_format::load_palette_file(path)?.colors;
@@ -33,17 +34,17 @@ struct Draft {
 pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
     let id = ui.make_persistent_id(("custom_palette_import", prefix));
     let mut draft = ui.data_mut(|data| data.get_temp::<Draft>(id)).unwrap_or_default();
-    let response = ui.button("Import JASC-PAL...");
+    let response = ui.push_button("Import JASC-PAL...");
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import JASC-PAL..."))
     });
     let jasc_clicked = response.clicked();
-    let response = ui.button("Import Adobe ACT...");
+    let response = ui.push_button("Import Adobe ACT...");
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import Adobe ACT..."))
     });
     let act_clicked = response.clicked();
-    let response = ui.button("Import Microsoft PAL...");
+    let response = ui.push_button("Import Microsoft PAL...");
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Import Microsoft PAL..."))
     });
@@ -58,7 +59,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: Palette file"))
         });
-        let browse = ui.button("Browse...");
+        let browse = ui.push_button("Browse...");
         browse.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Browse palette"))
         });
@@ -71,7 +72,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
             draft.message = None;
         }
         let enabled = !draft.path.trim().is_empty();
-        let accept = ui.add_enabled(enabled, egui::Button::new("Import colors"));
+        let accept = ui.add_enabled(enabled, push(egui::Button::new("Import colors")));
         accept.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, format!("{prefix}: Import colors"))
         });
@@ -82,7 +83,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
                 Err(message) => message,
             });
         }
-        let cancel = ui.button("Cancel palette import");
+        let cancel = ui.push_button("Cancel palette import");
         cancel.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Cancel palette import"))
         });

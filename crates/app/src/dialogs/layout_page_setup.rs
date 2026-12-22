@@ -2,6 +2,7 @@
 //! inches, centimetres or points, with paper presets and Portrait/Landscape, and the page colour.
 //! OK sets them as one undo step; the items keep their places as fractions of the page.
 
+use crate::buttons::PushButton as _;
 use argos_core::{Color, Document, WindowId};
 use eframe::egui;
 
@@ -194,8 +195,8 @@ impl LayoutPageSetup {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

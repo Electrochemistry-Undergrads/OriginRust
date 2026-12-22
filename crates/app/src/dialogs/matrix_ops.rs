@@ -2,6 +2,7 @@
 //! Values..., Set Dimensions..., Expand... and Shrink.... OK applies the operation to the active sheet
 //! as one undo step. The window stays open with the problem shown when the operation is refused.
 
+use crate::buttons::PushButton as _;
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_image::{ImageOp, MathOp};
 use argos_core::matrix_project::MatrixOp;
@@ -266,8 +267,8 @@ impl MatrixOpDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    if ui.button("Cancel").clicked() {
+                    ok = ui.push_button("OK").clicked();
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

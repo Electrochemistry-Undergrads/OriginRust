@@ -5,6 +5,7 @@
 //! Each hit shows its number, range, element, attribute and folder. As in Origin 2016 (measured 2026-12-02,
 //! workbook-model 13j), a click selects a hit's row and a double-click goes to it; the window stays open.
 
+use crate::buttons::{PushButton as _, push};
 use crate::project_find::{FindHit, FindScope, FindSpec, FindTarget, find_in_project};
 use argos_core::Project;
 use eframe::egui::{self, RichText};
@@ -60,8 +61,8 @@ impl FindProjectDialog {
                     ui.label("Find What");
                     let r = ui.add(egui::TextEdit::singleline(&mut self.spec.text).desired_width(260.0));
                     go |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    go |= ui.add_enabled(!self.spec.text.is_empty(), egui::Button::new("Find")).clicked();
-                    if ui.button("Cancel").clicked() {
+                    go |= ui.add_enabled(!self.spec.text.is_empty(), push(egui::Button::new("Find"))).clicked();
+                    if ui.push_button("Cancel").clicked() {
                         outcome = FindProjectOutcome::Closed;
                     }
                 });
@@ -91,7 +92,7 @@ impl FindProjectDialog {
                         ui.checkbox(&mut self.spec.sheets, "Sheet");
                         ui.checkbox(&mut self.spec.columns, "Column");
                         ui.checkbox(&mut self.spec.notes_metadata, "Notes");
-                        if ui.button("Select...").clicked() {
+                        if ui.push_button("Select...").clicked() {
                             self.select = !self.select;
                         }
                     });

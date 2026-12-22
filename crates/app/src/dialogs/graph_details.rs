@@ -8,6 +8,7 @@
 //!   Label, Pattern (columns), Spacing (columns), Error Bar (when the plot has error bars); the
 //!   tabs, controls and defaults of Origin's are in graphing spec section 18
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::graph::*;
 use argos_core::vector::{VectorAngleConvention, VectorPosition, VectorSpec};
 use argos_core::{Color, Column, ColumnId, Project};
@@ -316,7 +317,7 @@ pub fn dialog_body(
                             }
                         });
                     } else {
-                        ui.add_enabled(false, egui::Button::new("-"));
+                        ui.add_enabled(false, push(egui::Button::new("-")));
                     }
                 });
             });
@@ -985,7 +986,7 @@ fn plot_tab_body(
                 ui.add(DragValue::new(&mut plot.error.cap_width_pt).range(0.0..=100.0).speed(0.1).suffix(" pt"));
                 ui.end_row();
             });
-            if ui.button("Remove error bars").clicked() {
+            if ui.push_button("Remove error bars").clicked() {
                 plot.y_error = None;
                 plot.x_error = None;
             }
@@ -1224,16 +1225,18 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
     let mut remove = false;
     let mut move_by: i32 = 0;
     ui.horizontal_wrapped(|ui| {
-        if count > 1 && ui.button("Use this style for all plots").on_hover_text("Keeps each plot's color").clicked() {
+        if count > 1
+            && ui.push_button("Use this style for all plots").on_hover_text("Keeps each plot's color").clicked()
+        {
             apply_to_all = Some(layer.plots[p].clone());
         }
-        if ui.add_enabled(p > 0, egui::Button::new("Move up")).clicked() {
+        if ui.add_enabled(p > 0, push(egui::Button::new("Move up"))).clicked() {
             move_by = -1;
         }
-        if ui.add_enabled(p + 1 < count, egui::Button::new("Move down")).clicked() {
+        if ui.add_enabled(p + 1 < count, push(egui::Button::new("Move down"))).clicked() {
             move_by = 1;
         }
-        if ui.button("Remove plot").clicked() {
+        if ui.push_button("Remove plot").clicked() {
             remove = true;
         }
     });
@@ -1302,10 +1305,10 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
             for c in &mut layer.palette.colors {
                 color_button(ui, c);
             }
-            if ui.small_button("+").clicked() {
+            if ui.small_push_button("+").clicked() {
                 layer.palette.colors.push(Color::BLACK);
             }
-            if layer.palette.colors.len() > 1 && ui.small_button("-").clicked() {
+            if layer.palette.colors.len() > 1 && ui.small_push_button("-").clicked() {
                 layer.palette.colors.pop();
             }
             if layer.palette.colors != before {
@@ -1332,7 +1335,7 @@ fn group_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize, p: usize, labels: &
     });
     look::subgrouping_ui(ui, &mut layer.group_style);
     if (layer.palette.mode, layer.group_style, layer.palette.list.clone()) != before
-        || ui.button("Recolor plots").clicked()
+        || ui.push_button("Recolor plots").clicked()
     {
         layer.apply_palette();
         layer.apply_group_increments();
@@ -1553,12 +1556,12 @@ fn add_plot_ui(ui: &mut egui::Ui, layer: &mut Layer, sources: &[Source], from: &
     ui.horizontal_wrapped(|ui| {
         for a in &sources[*from].columns {
             let already = layer.plots.iter().any(|p| p.y == a.y);
-            if ui.add_enabled(!already, egui::Button::new(&a.label).small()).clicked() {
+            if ui.add_enabled(!already, push(egui::Button::new(&a.label).small())).clicked() {
                 add.push(a);
             }
         }
     });
-    if ui.button("Add all columns of this sheet").clicked() {
+    if ui.push_button("Add all columns of this sheet").clicked() {
         add = sources[*from].columns.iter().filter(|a| !layer.plots.iter().any(|p| p.y == a.y)).collect();
     }
     if !add.is_empty() {
@@ -1835,7 +1838,7 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
                 legend.text = (text != automatic).then_some(text);
             }
             ui.horizontal(|ui| {
-                if ui.add_enabled(legend.text.is_some(), egui::Button::new("Reconstruct")).clicked() {
+                if ui.add_enabled(legend.text.is_some(), push(egui::Button::new("Reconstruct"))).clicked() {
                     legend.text = None;
                 }
                 ui.weak("\\l(n) draws the symbol of plot n, %(n) its name");
@@ -1934,7 +1937,7 @@ fn text_tab(ui: &mut egui::Ui, graph: &mut Graph) {
     ui.horizontal(|ui| {
         ui.label("Scale all sizes");
         for (label, factor) in [("-10 %", 0.9), ("+10 %", 1.1)] {
-            if ui.button(label).clicked() {
+            if ui.push_button(label).clicked() {
                 for layer in &mut graph.layers {
                     for f in fonts(layer) {
                         f.size_pt = (f.size_pt * factor * 4.0).round() / 4.0;

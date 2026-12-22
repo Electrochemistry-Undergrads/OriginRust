@@ -1,5 +1,6 @@
 //! Export preference wells through the existing atomic file writer, without editing the document.
 use super::*;
+use crate::buttons::{PushButton as _, push};
 
 fn export(path: &Path) -> Result<usize, String> {
     let (values, settings) = STORE.with(|store| {
@@ -36,7 +37,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
     let id = ui.make_persistent_id(("custom_palette_export", prefix));
     let mut draft = ui.data_mut(|data| data.get_temp::<Draft>(id)).unwrap_or_default();
     let enabled = !colors().is_empty();
-    let response = ui.add_enabled(enabled, egui::Button::new("Export JASC-PAL..."));
+    let response = ui.add_enabled(enabled, push(egui::Button::new("Export JASC-PAL...")));
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, format!("{prefix}: Export JASC-PAL..."))
     });
@@ -56,7 +57,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: Export file"))
         });
-        let browse = ui.button("Browse...");
+        let browse = ui.push_button("Browse...");
         browse.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Browse export file"))
         });
@@ -70,14 +71,14 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
             draft.message = None;
         }
         let enabled = !draft.path.trim().is_empty() && !colors().is_empty();
-        let accept = ui.add_enabled(enabled, egui::Button::new("Export colors"));
+        let accept = ui.add_enabled(enabled, push(egui::Button::new("Export colors")));
         accept.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, format!("{prefix}: Export colors"))
         });
         if accept.clicked() {
             draft.message = Some(export(Path::new(draft.path.trim())));
         }
-        let cancel = ui.button("Cancel palette export");
+        let cancel = ui.push_button("Cancel palette export");
         cancel.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Cancel palette export"))
         });

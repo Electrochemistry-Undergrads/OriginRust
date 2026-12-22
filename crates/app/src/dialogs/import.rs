@@ -3,6 +3,7 @@
 
 use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
+use crate::buttons::{PushButton as _, push};
 use argos_core::template::Template;
 use argos_io::ascii::{AsciiOptions, Delimiter, Thousands, parse_widths};
 use argos_io::batch::{ImportMode, PlaceOptions};
@@ -325,10 +326,11 @@ impl ImportDialog {
                     ui.add_space(6.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         // Origin's impASC window has OK and Cancel only (no Apply); the layout runs right to left.
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             outcome = ImportOutcome::Cancelled;
                         }
-                        if ui.add_enabled(self.columns.can_import(&self.files), egui::Button::new("OK")).clicked() {
+                        if ui.add_enabled(self.columns.can_import(&self.files), push(egui::Button::new("OK"))).clicked()
+                        {
                             outcome = self.confirm();
                         }
                         if self.files.len() > 1 {
@@ -439,7 +441,7 @@ impl ImportDialog {
                     self.current = i;
                 }
                 response.context_menu(|ui| {
-                    if ui.button("Remove from the list").clicked() {
+                    if ui.push_button("Remove from the list").clicked() {
                         remove = Some(i);
                         ui.close();
                     }
@@ -449,7 +451,7 @@ impl ImportDialog {
                 self.files.remove(i);
                 self.preview = None;
             }
-            if ui.small_button("Add files...").clicked()
+            if ui.small_push_button("Add files...").clicked()
                 && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
             {
                 self.files.extend(more);

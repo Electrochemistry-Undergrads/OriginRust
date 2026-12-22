@@ -3,6 +3,7 @@
 //! `patternT`. The fill itself is `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`,
 //! "Fill Column With patterns".
 
+use crate::buttons::PushButton as _;
 use argos_core::ColumnId;
 use argos_core::fill_pattern::{DateUnit, FillMode, FillPattern};
 use eframe::egui::{self, DragValue, RichText};
@@ -218,13 +219,13 @@ impl FillPatternDialog {
                     ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         match self.pattern() {
                             Ok(p) => outcome = FillOutcome::Fill(self.columns.clone(), p),
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = FillOutcome::Closed;
                     }
                 });

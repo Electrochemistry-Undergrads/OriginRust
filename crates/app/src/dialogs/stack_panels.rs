@@ -1,5 +1,6 @@
 //! Plot > Multi-Panel > Stack, over the existing panel builder (graphing spec 15.7a).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::graph::{LegendPosition, TickDirection};
 use argos_core::panels::{MAX_PANELS, PanelLayout, PanelOrder};
 use argos_core::template::Template;
@@ -240,8 +241,8 @@ impl StackPanelsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.add_enabled(false, egui::Button::new("Preview"));
-                    if ui.add_enabled(prepared.is_ok(), egui::Button::new("OK")).clicked() {
+                    ui.add_enabled(false, push(egui::Button::new("Preview")));
+                    if ui.add_enabled(prepared.is_ok(), push(egui::Button::new("OK"))).clicked() {
                         let (groups, layout) = prepared.unwrap();
                         match doc.edit("Stack panels", |p| {
                             let id = p.plot_panels(self.template, &groups, &layout)?;
@@ -273,7 +274,7 @@ impl StackPanelsDialog {
                             Err(e) => self.problem = Some(e.to_string()),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

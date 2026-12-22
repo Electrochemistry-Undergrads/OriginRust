@@ -2,6 +2,7 @@
 //! lines), line colour and width, the fill of a rectangle or ellipse and the arrowhead of a line. OK
 //! changes it as one undo step.
 
+use crate::buttons::PushButton as _;
 use argos_core::layout_page::{LayoutContent, LayoutShape};
 use argos_core::{Color, Document, WindowId};
 use eframe::egui;
@@ -108,8 +109,8 @@ impl LayoutShapeDialog {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

@@ -39,6 +39,8 @@ GitHub: renumber them if the board already used them.
 - **Ivium files (T741):** `.idf` and `.ids` import, one sheet per data set. Every value of two public impedance files
   was compared; a real voltammetry or chronoamperometry file has not been tried.
 - **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
+- **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
+  `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

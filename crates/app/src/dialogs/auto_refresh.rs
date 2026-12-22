@@ -2,6 +2,7 @@
 //! when the file changed, and whether the timer is paused; Stop Refreshing removes it. The timer itself runs in
 //! `ArgosApp::run_auto_refresh`. Rules in `argos_core::auto_refresh`.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::WindowId;
 use argos_core::auto_refresh::{AutoRefresh, MAX_SECONDS, MIN_SECONDS};
 use eframe::egui;
@@ -62,17 +63,17 @@ impl AutoRefreshDialog {
                 ui.checkbox(&mut self.skip_data, "Keep the data out of the project file")
                     .on_hover_text("The project file keeps only the link; opening the project reads the source again");
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = RefreshOutcome::Set {
                             book: self.book,
                             refresh: Some(self.refresh),
                             skip_data: self.skip_data,
                         };
                     }
-                    if ui.add_enabled(self.active, egui::Button::new("Stop Refreshing")).clicked() {
+                    if ui.add_enabled(self.active, push(egui::Button::new("Stop Refreshing"))).clicked() {
                         outcome = RefreshOutcome::Set { book: self.book, refresh: None, skip_data: self.skip_data };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = RefreshOutcome::Closed;
                     }
                 });

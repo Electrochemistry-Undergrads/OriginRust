@@ -10,6 +10,7 @@ use super::frame::read_only_box;
 use super::graph_props::group_box;
 use super::import::{ImportDialog, ImportOutcome, ImportPage, optional_line, usable_mode};
 use super::import_theme::{ThemeRow, Themed};
+use crate::buttons::{PushButton as _, push};
 use argos_core::template::Template;
 use argos_io::ImportKind;
 use argos_io::batch::ImportMode;
@@ -235,7 +236,7 @@ impl ImportWizard {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = ImportOutcome::Cancelled;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -244,17 +245,17 @@ impl ImportWizard {
                         if ui
                             .add_enabled(
                                 ready && self.dlg.columns.can_import(&self.dlg.files),
-                                egui::Button::new("Finish"),
+                                push(egui::Button::new("Finish")),
                             )
                             .clicked()
                         {
                             outcome = self.finish();
                         }
                         let can_next = ready && i + 1 < WizardPage::ALL.len();
-                        if ui.add_enabled(can_next, egui::Button::new("Next >>")).clicked() {
+                        if ui.add_enabled(can_next, push(egui::Button::new("Next >>"))).clicked() {
                             self.page = WizardPage::ALL[i + 1];
                         }
-                        if ui.add_enabled(ready && i > 0, egui::Button::new("<< Back")).clicked() {
+                        if ui.add_enabled(ready && i > 0, push(egui::Button::new("<< Back"))).clicked() {
                             self.page = WizardPage::ALL[i - 1];
                         }
                     });
@@ -324,7 +325,7 @@ impl ImportWizard {
                         self.path_error = true;
                     }
                 }
-                if ui.button("...").on_hover_text("Choose the files").clicked()
+                if ui.push_button("...").on_hover_text("Choose the files").clicked()
                     && let Some(files) =
                         crate::file_dialog::FileDialog::new().set_title("Import data files").pick_files()
                     && !files.is_empty()
@@ -442,7 +443,7 @@ impl ImportWizard {
                         self.dlg.current = i;
                     }
                     response.context_menu(|ui| {
-                        if ui.button("Remove from the list").clicked() {
+                        if ui.push_button("Remove from the list").clicked() {
                             remove = Some(i);
                             ui.close();
                         }
@@ -455,7 +456,7 @@ impl ImportWizard {
                     self.set_files(files);
                     self.dlg.current = keep;
                 }
-                if ui.small_button("Add files...").clicked()
+                if ui.small_push_button("Add files...").clicked()
                     && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
                 {
                     self.dlg.files.extend(more);

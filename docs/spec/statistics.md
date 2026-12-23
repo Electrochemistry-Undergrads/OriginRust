@@ -156,8 +156,8 @@ between 100 and 101 (11 values of n from 101 to 149 follow the second form). Thi
 probability where that is small and is larger than it in the body (0.97 against 0.86 for n = 40, exactly 1 for
 small D), which is what the earlier 70-run fixture showed and the rule could not explain: the `K-S test` row of the
 distribution fit uses the same p (n = 200, lognormal D = 0.04301: Origin 0.94731, this rule 0.94748 with D rounded
-to five digits). `df` is n. `kstest` answers for 3 numbers (it refuses 2); n above 250 was not measured: a
-case file sends the numbers as one LabTalk line and Origin ends the session on lines of about 2500 characters.
+to five digits). `df` is n. `kstest` answers for 3 numbers (it refuses 2). Above 250 (`ksbig.json`, 2026-12-23: four shapes each at
+n = 249, 250, 251, 252, 300, 400, 500, 999, 1000, 1001, 2000 and 3000) both p-values follow the same rules.
 
 **Lilliefors p.** With `pdw(d, n)` the Dallal and Wilkinson approximation (n above 100: d times `(n/100)^0.49`
 and n = 100): `p = pdw` where that is at most 0.1. Above 0.1 Origin interpolates linearly in d through three

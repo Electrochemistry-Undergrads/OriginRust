@@ -311,16 +311,21 @@ pub enum Algorithm {
     /// The Nelder-Mead simplex method: no derivatives; a bound is kept by clamping every vertex.
     /// One iteration is [`SIMPLEX_STEPS_PER_ITERATION`] simplex steps. See `docs/spec/fitting.md`.
     Simplex,
+    /// Orthogonal distance regression: errors in x and in y. Done by [`crate::odr::fit_odr`], for one curve
+    /// `y = f(x)`; [`fit`], [`fit_xyz`] and the global fit refuse it.
+    OrthogonalDistance,
 }
 
 impl Algorithm {
-    pub const ALL: [Algorithm; 2] = [Algorithm::LevenbergMarquardt, Algorithm::Simplex];
+    pub const ALL: [Algorithm; 3] =
+        [Algorithm::LevenbergMarquardt, Algorithm::Simplex, Algorithm::OrthogonalDistance];
 
     /// The name in Origin's Iteration Algorithm box.
     pub fn label(self) -> &'static str {
         match self {
             Algorithm::LevenbergMarquardt => "Levenberg Marquardt",
             Algorithm::Simplex => "Simplex",
+            Algorithm::OrthogonalDistance => "Orthogonal Distance Regression",
         }
     }
 }
@@ -404,25 +409,25 @@ pub struct StepOutcome {
 /// dialog can show the curve move. [`fit`] is a loop over it. Bounds and fixed parameters
 /// behave exactly as in [`fit`].
 pub struct Fitter<'a> {
-    func: &'a FitFunction,
-    opts: FitOptions,
+    pub(crate) func: &'a FitFunction,
+    pub(crate) opts: FitOptions,
     n_all: usize,
     /// Indices of the input points that take part.
-    used: Vec<usize>,
-    xs: Vec<f64>,
+    pub(crate) used: Vec<usize>,
+    pub(crate) xs: Vec<f64>,
     /// The second independent variable of a surface fit; empty for a one-variable fit.
     x2s: Vec<f64>,
-    ys: Vec<f64>,
-    ws: Vec<f64>,
-    sw: Vec<f64>,
+    pub(crate) ys: Vec<f64>,
+    pub(crate) ws: Vec<f64>,
+    pub(crate) sw: Vec<f64>,
     /// Indices of the free parameters.
-    free: Vec<usize>,
-    p: Vec<f64>,
-    cost: f64,
+    pub(crate) free: Vec<usize>,
+    pub(crate) p: Vec<f64>,
+    pub(crate) cost: f64,
     lambda: f64,
-    iterations: usize,
-    converged: bool,
-    warnings: Vec<String>,
+    pub(crate) iterations: usize,
+    pub(crate) converged: bool,
+    pub(crate) warnings: Vec<String>,
     simplex: Option<Simplex>,
 }
 
@@ -464,6 +469,13 @@ impl<'a> Fitter<'a> {
     ) -> Result<Self, FitError> {
         if x.len() != y.len() {
             return Err(FitError::LengthMismatch { x: x.len(), y: y.len() });
+        }
+        if opts.algorithm == Algorithm::OrthogonalDistance {
+            return Err(FitError::Failed(
+                "orthogonal distance regression fits one curve y = f(x) at a time; use Levenberg Marquardt for a \
+                 surface or a global fit"
+                    .into(),
+            ));
         }
         let n_all = x.len();
         let mut warnings = Vec::new();
@@ -856,6 +868,14 @@ impl<'a> Fitter<'a> {
     /// The report at the current parameters. A fit that was not stepped to convergence is
     /// reported as stopped at the maximum number of iterations.
     pub fn finish(self) -> FitReport {
+        let (jac, _) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
+        let inverse = (jac.transpose() * &jac).try_inverse();
+        self.report(&jac, inverse)
+    }
+
+    /// The report for the weighted Jacobian `jac` of the model at the current parameters, the inverse of `J'J`
+    /// (`None`: singular), the sum of squares `cost` and the weights `ws`.
+    pub(crate) fn report(self, jac: &DMatrix<f64>, inverse: Option<DMatrix<f64>>) -> FitReport {
         let Fitter {
             func,
             opts,
@@ -865,7 +885,6 @@ impl<'a> Fitter<'a> {
             x2s,
             ys,
             ws,
-            sw,
             free,
             p,
             cost,
@@ -884,13 +903,12 @@ impl<'a> Fitter<'a> {
         let rss = cost;
         let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
 
-        let (jac, _) = jacobian(func, &p, &free, &xs, &x2s, &ys, &sw);
-        let jtj = jac.transpose() * &jac;
+        let jtj = jac.transpose() * jac;
         let scale = opts.scale_errors.unwrap_or(true);
         let mut cov_free: Option<DMatrix<f64>> = None;
         let mut inv_free: Option<DMatrix<f64>> = None;
         if nfree > 0 {
-            match jtj.clone().try_inverse() {
+            match inverse {
                 Some(inv) if inv.iter().all(|v| v.is_finite()) => {
                     let factor = if scale { reduced } else { 1.0 };
                     cov_free = Some(&inv * factor);

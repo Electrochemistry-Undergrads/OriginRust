@@ -23,6 +23,7 @@ pub mod linear;
 pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
+pub mod odr;
 pub mod report;
 pub mod rout;
 pub mod simsurface;

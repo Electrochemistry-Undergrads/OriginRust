@@ -225,49 +225,137 @@ pub fn kolmogorov_cdf(n: usize, d: f64) -> f64 {
     s * 10f64.powi(e)
 }
 
+/// The one-sided Kolmogorov-Smirnov probability `P(D+ >= d)` for `n` numbers and a fully specified distribution
+/// (Birnbaum and Tingey): `d * sum_j C(n,j) (1 - d - j/n)^(n-j) (d + j/n)^(j-1)` for `j` up to `n (1 - d)`.
+/// Every term is positive, so the sum is done on logarithms and stays exact for large `n`.
+pub fn kolmogorov_one_sided_p(n: usize, d: f64) -> f64 {
+    if d <= 0.0 {
+        return 1.0;
+    }
+    if d >= 1.0 {
+        return 0.0;
+    }
+    let nf = n as f64;
+    let ln_fact = |k: f64| statrs::function::gamma::ln_gamma(k + 1.0);
+    let terms: Vec<f64> = (0..=((nf * (1.0 - d)).floor() as usize))
+        .filter_map(|j| {
+            let jf = j as f64;
+            let a = 1.0 - d - jf / nf;
+            (a > 0.0).then(|| {
+                ln_fact(nf) - ln_fact(jf) - ln_fact(nf - jf) + (nf - jf) * a.ln() + (jf - 1.0) * (d + jf / nf).ln()
+            })
+        })
+        .collect();
+    let top = terms.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    if !top.is_finite() {
+        return 0.0;
+    }
+    (d.ln() + top).exp() * terms.iter().map(|t| (t - top).exp()).sum::<f64>()
+}
+
+/// Origin's Kolmogorov-Smirnov p-value for `n` numbers and distance `d`: twice the one-sided probability,
+/// at most 1, up to 100 numbers; above that `2 exp(-2 (n + 2) d^2)`, at most 1 (measured on 1000 Origin runs,
+/// `docs/spec/statistics.md`). It agrees with the exact two-sided probability where that is small and is
+/// larger than it (up to 1) in the body of the distribution.
+pub fn origin_kolmogorov_smirnov_p(n: usize, d: f64) -> f64 {
+    let p = if n > 100 { 2.0 * (-2.0 * (n as f64 + 2.0) * d * d).exp() } else { 2.0 * kolmogorov_one_sided_p(n, d) };
+    p.clamp(0.0, 1.0)
+}
+
 /// Kolmogorov-Smirnov test against the normal distribution with the sample's mean and standard
-/// deviation. The p-value treats those two numbers as given, so it is too large; the Lilliefors test
-/// corrects for that.
+/// deviation, with the p-value Origin prints ([`origin_kolmogorov_smirnov_p`]). The p-value treats the
+/// mean and standard deviation as given, so it is too large; the Lilliefors test corrects for that.
 pub fn kolmogorov_smirnov(data: &[f64]) -> Option<TestResult> {
     let d = ks_distance(data)?;
     let n = data.iter().filter(|x| !x.is_nan()).count();
-    Some(TestResult { statistic: d, p: (1.0 - kolmogorov_cdf(n, d)).clamp(0.0, 1.0) })
+    Some(TestResult { statistic: d, p: origin_kolmogorov_smirnov_p(n, d) })
 }
 
 /// Lilliefors test: the Kolmogorov-Smirnov distance with the mean and standard deviation estimated from
-/// the data. The p-value uses the approximation of Dallal and Wilkinson, reported as at most 0.2.
+/// the data, with the p-value Origin prints ([`lilliefors_p`], at most 0.2).
 pub fn lilliefors(data: &[f64]) -> Option<TestResult> {
     let d = ks_distance(data)?;
     let n = data.iter().filter(|x| !x.is_nan()).count();
     Some(TestResult { statistic: d, p: lilliefors_p(d, n)? })
 }
 
-/// The Dallal-Wilkinson p-value of a Lilliefors distance `d` for `n` numbers (None below five numbers).
-pub(crate) fn lilliefors_p(d: f64, n: usize) -> Option<f64> {
-    if n < 5 {
-        return None;
-    }
+/// The Dallal-Wilkinson approximation of the Lilliefors p-value, good below about 0.1.
+fn dallal_wilkinson(d: f64, n: usize) -> f64 {
     let nf = n as f64;
     let (kd, nd) = if n > 100 { (d * (nf / 100.0).powf(0.49), 100.0) } else { (d, nf) };
-    let mut p = (-7.01256 * kd * kd * (nd + 2.78019) + 2.99587 * kd * (nd + 2.78019).sqrt() - 0.122119
+    (-7.01256 * kd * kd * (nd + 2.78019) + 2.99587 * kd * (nd + 2.78019).sqrt() - 0.122119
         + 0.974598 / nd.sqrt()
         + 1.67997 / nd)
-        .exp();
-    if p > 0.1 {
-        let kk = (nf.sqrt() - 0.01 + 0.85 / nf.sqrt()) * d;
-        p = if kk <= 0.302 {
-            1.0
-        } else if kk <= 0.5 {
-            2.76773 - 19.828315 * kk + 80.709644 * kk.powi(2) - 138.55152 * kk.powi(3) + 81.218052 * kk.powi(4)
-        } else if kk <= 0.9 {
-            -4.901232 + 40.662806 * kk - 97.490286 * kk.powi(2) + 94.029866 * kk.powi(3) - 32.355711 * kk.powi(4)
-        } else if kk <= 1.31 {
-            6.198765 - 19.558097 * kk + 23.186922 * kk.powi(2) - 12.234627 * kk.powi(3) + 2.423045 * kk.powi(4)
-        } else {
-            0.0
-        };
+        .exp()
+}
+
+/// Lilliefors' critical distances for the levels 0.20 and 0.15 (the 1967 table: every n from 4 to 20, then 25
+/// and 30; Origin interpolates linearly in n between the rows and uses `0.736 / sqrt(n)` and `0.768 / sqrt(n)`
+/// above 30).
+fn lilliefors_critical(n: usize) -> (f64, f64) {
+    const TABLE: [(usize, f64, f64); 19] = [
+        (4, 0.300, 0.319),
+        (5, 0.285, 0.299),
+        (6, 0.265, 0.277),
+        (7, 0.247, 0.258),
+        (8, 0.233, 0.244),
+        (9, 0.223, 0.233),
+        (10, 0.215, 0.224),
+        (11, 0.206, 0.217),
+        (12, 0.199, 0.212),
+        (13, 0.190, 0.202),
+        (14, 0.183, 0.194),
+        (15, 0.177, 0.187),
+        (16, 0.173, 0.182),
+        (17, 0.169, 0.177),
+        (18, 0.166, 0.173),
+        (19, 0.163, 0.169),
+        (20, 0.160, 0.166),
+        (25, 0.142, 0.147),
+        (30, 0.131, 0.136),
+    ];
+    if n > 30 {
+        let root = (n as f64).sqrt();
+        return (0.736 / root, 0.768 / root);
     }
-    Some(p.clamp(0.0, 1.0))
+    let upper = TABLE.iter().position(|row| row.0 >= n).unwrap_or(TABLE.len() - 1);
+    let (n1, a1, b1) = TABLE[upper];
+    if n1 == n || upper == 0 {
+        return (a1, b1);
+    }
+    let (n0, a0, b0) = TABLE[upper - 1];
+    let t = (n - n0) as f64 / (n1 - n0) as f64;
+    (a0 + t * (a1 - a0), b0 + t * (b1 - b0))
+}
+
+/// Origin's p-value of a Lilliefors distance `d` for `n` numbers (None below four numbers; at most 0.2). From
+/// 0.1 down it is the Dallal and Wilkinson approximation. Above 0.1 it is interpolated linearly in `d` through
+/// 0.2 at the critical distance of level 0.20, 0.15 at that of 0.15 and 0.1 at the distance where the
+/// approximation itself reaches 0.1 (measured on 1000 Origin runs, `docs/spec/statistics.md`).
+pub(crate) fn lilliefors_p(d: f64, n: usize) -> Option<f64> {
+    if n < 4 {
+        return None;
+    }
+    let p = dallal_wilkinson(d, n);
+    if p <= 0.1 {
+        return Some(p);
+    }
+    let (c20, c15) = lilliefors_critical(n);
+    if d <= c20 {
+        return Some(0.2);
+    }
+    // The distance where the approximation is 0.1, on its falling side beyond c15, by bisection.
+    let (mut lo, mut hi) = (c15, 2.0);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if dallal_wilkinson(mid, n) > 0.1 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let c10 = 0.5 * (lo + hi);
+    Some(if d <= c15 { 0.2 - 0.05 * (d - c20) / (c15 - c20) } else { 0.15 - 0.05 * (d - c15) / (c10 - c15) })
 }
 
 // ----- Anderson-Darling ----------------------------------------------------------------------------

@@ -4308,8 +4308,7 @@
    "known": {
     "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
     "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
+    "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
    },
    "origin": {
     "status": "ok",
@@ -4369,7 +4368,7 @@
     "u": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
     "z": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
     "p": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test.",
-    "p2": "A group of one: Origin's report shows the rank sums but no U, z or p; Sheaf computes the test."
+    "p2": "Sheaf's adapter outputs p2 = the asymptotic p (1.0) for this group of one; Origin's report shows no p2."
    },
    "origin": {
     "status": "ok",
@@ -6126,9 +6125,6 @@
      "rel": 1e-09,
      "abs": 1e-12
     }
-   },
-   "known": {
-    "p_kendall": "Kendall's p with missing values: Origin's tie bookkeeping differs from the textbook formula (up to 17 % in the pairs that lost a row); not copied, see docs/spec."
    },
    "origin": {
     "status": "ok",

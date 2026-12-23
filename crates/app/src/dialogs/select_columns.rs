@@ -33,8 +33,8 @@ pub struct SelectColumnsDialog {
     take: usize,
     skip: usize,
     start: usize,
-    /// How many columns the last Select or Hide found.
-    found: Option<usize>,
+    /// The sheet that the last Select or Hide looked at, and how many columns it found there.
+    found: Option<(usize, usize)>,
     first_frame: bool,
 }
 
@@ -91,7 +91,8 @@ impl SelectColumnsDialog {
         let mut outcome = SelectColumnsOutcome::Open;
         let mut open = true;
         let popup_was_open = egui::Popup::is_any_open(ctx);
-        egui::Window::new("Select")
+        // The window stays with its workbook while another one is active.
+        egui::Window::new(format!("Select - [{}]{}", book.name, sheet.name))
             .id(egui::Id::new("select_columns"))
             .open(&mut open)
             .collapsible(false)
@@ -124,7 +125,8 @@ impl SelectColumnsDialog {
                         }
                     }
                 });
-                ui.label(format!("Columns Found: {}", self.found.map(|n| n.to_string()).unwrap_or_default()));
+                let found = self.found.filter(|(sheet, _)| *sheet == book.active_sheet);
+                ui.label(format!("Columns Found: {}", found.map(|(_, n)| n.to_string()).unwrap_or_default()));
                 ui.separator();
                 ui.horizontal(|ui| {
                     let select = ui.push_button("Select").on_hover_text("Select the columns that fit");
@@ -133,7 +135,7 @@ impl SelectColumnsDialog {
                     );
                     if select.clicked() || hide.clicked() {
                         let columns = self.columns(sheet);
-                        self.found = Some(columns.len());
+                        self.found = Some((book.active_sheet, columns.len()));
                         outcome = SelectColumnsOutcome::Found { columns, hide: hide.clicked() };
                     }
                     if ui.push_button("Close").clicked() {

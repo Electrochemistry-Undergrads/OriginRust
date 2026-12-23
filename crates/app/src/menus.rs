@@ -1008,6 +1008,8 @@ pub struct MenuContext<'a> {
     pub graph_pick: Option<argos_plot::scene::ObjectKind>,
     /// A drawn object or a text label is on the graph clipboard (the Edit menu's Paste, T149).
     pub graph_paste: bool,
+    /// On a graph: Paste Link has a layer to put a link on and copied worksheet cells that still exist.
+    pub link_cells: bool,
     /// On a graph: the Y columns of the active layer's visible plots of numbers that sit in the same
     /// worksheet as `curve`, the active plot first, then the others in plot order. The tools that
     /// compare curves (Average Multiple Curves, Intersect) start from these.
@@ -1481,28 +1483,29 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
                 keyed("Copy All", ctrl_shift(Key::A), Cmd::Copy(CopyKind::Part(CopyPart::All))),
             ],
         ));
-        // This menu has one entry more than its texts have letters to share. The letters are given by hand so
-        // that Paste Link, which has a key of its own, is the one without.
-        v.push(keyed("&Paste", ctrl(Key::V), Cmd::Paste));
-        v.push(item("Paste Tra&nspose", Cmd::PasteTranspose));
+        v.push(keyed("Paste", ctrl(Key::V), Cmd::Paste));
+        v.push(item("Paste Transpose", Cmd::PasteTranspose));
         v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::PasteLink(false)));
-        v.push(item("Paste Lin&k Transpose", Cmd::PasteLink(true)));
+        v.push(item("Paste Link Transpose", Cmd::PasteLink(true)));
         // Origin has Paste Special here; what its window offers is not known (T756).
         v.extend(greys(&["Paste Special", "-"]));
-        v.push(item("&Select...", Cmd::SelectColumns));
+        v.push(item("S&elect...", Cmd::SelectColumns));
         v.push(sep());
         v.push(keyed("C&lear", plain_key(Key::Delete), Cmd::Clear));
-        v.push(item("&Insert", Cmd::InsertCells));
+        v.push(item("I&nsert", Cmd::InsertCells));
         v.push(item("&Delete", Cmd::DeleteCells));
         v.push(item("Remove Links", Cmd::RemoveLinks));
         v.push(sep());
         v.push(item("Set As Begin", Cmd::SetRangeEnd(RangeEnd::Begin)));
-        v.push(item("Set &As End", Cmd::SetRangeEnd(RangeEnd::End)));
+        // Every other letter of its text is taken.
+        v.push(item("&Set As End", Cmd::SetRangeEnd(RangeEnd::End)));
         v.push(item("Reset to Full Range", Cmd::ResetFullRange));
         v.push(sep());
         v.push(keyed("Find in Project...", plain_key(Key::F3), Cmd::FindInProject));
         v.push(keyed("Find in Sheets...", ctrl(Key::F), Cmd::FindInSheets));
-        v.push(keyed("R&eplace...", ctrl(Key::H), Cmd::ReplaceInSheets));
+        // This menu has one entry more than its texts have letters to share: Replace..., which has Ctrl+H, is the
+        // one without.
+        v.push(keyed("Replace...", ctrl(Key::H), Cmd::ReplaceInSheets));
         v.push(keyed("Go to...", ctrl(Key::G), Cmd::GoToCell));
         v.extend(greys(&["-", "Button Edit Mode"]));
     } else {
@@ -1515,7 +1518,7 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(item("Paste Link", Cmd::PasteLinkInGraph { at: None, transpose: false }));
         v.push(item("Paste Link Transpose", Cmd::PasteLinkInGraph { at: None, transpose: true }));
         v.extend(greys(&["Paste Special"]));
-        v.push(item("C&lear", Cmd::GraphClipboard(GraphClip::Clear)));
+        v.push(item("Cl&ear", Cmd::GraphClipboard(GraphClip::Clear)));
         v.extend(greys(&["-", "Insert New Object", "Links", "Button Edit Mode", "Update Client"]));
         v.push(graph_copy_format_menu(
             true,
@@ -3871,7 +3874,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::PasteLinkInGraph { at, transpose } => {
             let graph = c.graph.ok_or(NEED_GRAPH)?;
-            if !crate::cell_link_clip::has() {
+            if !c.link_cells {
                 return Err(NO_CELLS_COPIED);
             }
             Action::PasteLinkInGraph { graph, at: *at, transpose: *transpose }
@@ -5093,10 +5096,11 @@ mod tests {
                     }
                     _ => continue,
                 };
-                // Items that have a command must have a letter; a greyed one, or one with a key of its
-                // own, may lack it when all the letters of its text are taken by others in the same menu.
+                // Items that have a command must have a letter; a greyed one may lack it when all
+                // the letters of its text are taken by others in the same menu. The workbook's
+                // Edit > Replace... is the one exception (see `edit_menu`).
                 let Some(letter) = mnemonic(label) else {
-                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some() && i.keys.is_none());
+                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some() && i.cmd != Some(Cmd::ReplaceInSheets));
                     assert!(!live, "{path} > {label} has no Alt letter");
                     continue;
                 };
@@ -5104,17 +5108,34 @@ mod tests {
                 seen.push(letter);
             }
         }
-        for kind in [WindowKind::Workbook, WindowKind::Graph] {
+        // The letters that a new entry of the Edit menu must not take from the others.
+        let letters: [(WindowKind, &[(&str, char)]); 2] = [
+            (
+                WindowKind::Workbook,
+                &[
+                    ("Copy", 'c'),
+                    ("Paste", 'p'),
+                    ("Paste Transpose", 'a'),
+                    ("Paste Link", 'i'),
+                    ("Paste Link Transpose", 'k'),
+                    ("Select...", 'e'),
+                    ("Clear", 'l'),
+                    ("Insert", 'n'),
+                    ("Set As End", 's'),
+                ],
+            ),
+            (WindowKind::Graph, &[("Copy", 'c'), ("Paste Link", 'l'), ("Clear", 'e')]),
+        ];
+        for (kind, letters) in letters {
             let edit = bar(kind).iter().find(|m| m.name() == "Edit").expect("the Edit menu");
-            let letter = |name: &str| {
+            for (name, letter) in letters {
                 let label = edit.entries.iter().find_map(|e| match e {
-                    Entry::Item(i) if plain(&i.label) == name => Some(&i.label),
-                    Entry::Submenu(s) if plain(&s.label) == name => Some(&s.label),
+                    Entry::Item(i) if plain(&i.label) == *name => Some(&i.label),
+                    Entry::Submenu(s) if plain(&s.label) == *name => Some(&s.label),
                     _ => None,
                 });
-                mnemonic(label.unwrap_or_else(|| panic!("no {name}")))
-            };
-            assert_eq!(letter("Copy"), Some('c'), "Copy keeps its letter");
+                assert_eq!(label.and_then(|l| mnemonic(l)), Some(*letter), "Edit > {name} of {kind:?}");
+            }
         }
         for kind in [WindowKind::None, WindowKind::Workbook, WindowKind::Graph] {
             check_top(bar(kind));
@@ -5257,6 +5278,7 @@ mod tests {
             curve: None,
             graph_pick: None,
             graph_paste: false,
+            link_cells: false,
             layer_curves: Vec::new(),
             stack: None,
             can_cumulate: false,

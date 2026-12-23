@@ -26,6 +26,9 @@ pub struct Document {
     /// Counts the times [`Document::replace`] ran, so a holder can tell that the whole project was
     /// swapped for another one.
     generation: u64,
+    /// The highest id counter that an undo took back. New windows and columns get ids from here on, so that an id
+    /// noted before the undo (the cells last copied, an open window) never means another one.
+    next_id: u64,
     /// See [`Document::take_ended_links`].
     ended_links: usize,
 }
@@ -60,6 +63,7 @@ impl Document {
             next_state: 1,
             saved_state: Some(0),
             generation: 0,
+            next_id: 0,
             ended_links: 0,
         }
     }
@@ -127,6 +131,7 @@ impl Document {
     ) -> Result<T, E> {
         // Rows moved outside an edit are not this edit's.
         self.project.take_row_moves();
+        self.project.skip_ids_to(self.next_id);
         let before = self.project.clone();
         let mut ended_links = 0;
         // A panic in the change or in the recalculation that follows puts the project back and goes on
@@ -229,6 +234,7 @@ impl Document {
     /// Reverts the last step. Returns its label, or `None` if there was nothing to undo.
     pub fn undo(&mut self) -> Option<String> {
         let step = self.undo.pop()?;
+        self.next_id = self.next_id.max(self.project.next_id());
         let mut current = std::mem::replace(&mut self.project, step.project);
         self.keep_view_modes(&mut current);
         self.keep_audit(&mut current, format!("Undo {}", step.label));
@@ -291,6 +297,7 @@ impl Document {
         self.project = project;
         self.undo.clear();
         self.redo.clear();
+        self.next_id = 0;
         self.state = self.next_state;
         self.next_state = self.next_state.checked_add(1).expect("document state counter exhausted");
         self.saved_state = Some(self.state);
@@ -341,6 +348,29 @@ mod tests {
         assert_eq!(doc.project().view_mode(g), ViewMode::Window);
         doc.redo();
         assert_eq!(doc.project().view_mode(g), ViewMode::Window);
+    }
+
+    /// An id that was noted before an undo never comes to mean another column or window.
+    #[test]
+    fn an_undone_columns_id_is_not_given_again() {
+        let mut doc = Document::new(Project::new());
+        let book = doc.apply("New workbook", |p| p.add_workbook(""));
+        let add = |doc: &mut Document| {
+            doc.apply("Add column", |p| p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap())
+        };
+        let first = add(&mut doc);
+        let with_first = doc.project().clone();
+        doc.undo();
+        doc.redo();
+        assert!(doc.project() == &with_first);
+        assert!(doc.project().column(first).is_some(), "redo brings the same column back");
+        doc.undo();
+        let second = add(&mut doc);
+        assert!(second != first && doc.project().column(first).is_none());
+        doc.undo();
+        doc.undo();
+        let window = doc.apply("New workbook", |p| p.add_workbook(""));
+        assert!(window.0 > second.0);
     }
 
     #[test]

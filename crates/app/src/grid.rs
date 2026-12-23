@@ -544,6 +544,7 @@ fn book_ctx(book: WindowId, state: &BookUi) -> MenuContext<'_> {
         curve: None,
         graph_pick: None,
         graph_paste: false,
+        link_cells: false,
         layer_curves: Vec::new(),
         stack: None,
         can_cumulate: false,

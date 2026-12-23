@@ -16,7 +16,11 @@ impl ArgosApp {
             SelectColumnsOutcome::Found { columns, .. } if columns.is_empty() => {
                 self.warn("No column fits the condition");
             }
-            SelectColumnsOutcome::Found { columns, hide: true } => self.apply(Action::HideColumns(columns), ctx),
+            SelectColumnsOutcome::Found { columns, hide: true } => {
+                let n = columns.len();
+                self.apply(Action::HideColumns(columns), ctx);
+                self.say(format!("{n} column(s) hidden"));
+            }
             SelectColumnsOutcome::Found { columns, hide: false } => {
                 let sheet = self.doc.project().workbook(book).and_then(|b| b.sheets.get(b.active_sheet));
                 if let Some(sheet) = sheet {

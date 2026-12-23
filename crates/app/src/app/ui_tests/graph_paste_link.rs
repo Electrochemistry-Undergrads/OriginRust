@@ -133,3 +133,71 @@ fn paste_link_in_the_text_window_inserts_the_cell_at_the_caret() {
     assert!(label.text.starts_with("E = %([") && label.text.ends_with(",B,2,W) V"), "{}", label.text);
     assert_eq!(shown(&h, &label), "E = 4.5 V");
 }
+
+#[test]
+fn a_copied_or_cut_column_label_is_nothing_to_link_to() {
+    let mut h = start(vec![data_file("graph-link-label-cell")]);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let c = column_id(&h, "C");
+    let count = labels(&h).len();
+    for op in [CellOp::Copy(CopyKind::Plain), CellOp::Cut] {
+        copy(&mut h, (1, 0), (1, 0), CellOp::Copy(CopyKind::Plain));
+        click(&mut h, "Edit");
+        assert!(entry_enabled(&h, "Paste Link"), "a data cell is copied");
+        close_menus(&mut h);
+        h.state_mut().books.get_mut(&book).unwrap().sel = Sel::Label { column: c, row: LabelRow::LongName };
+        h.state_mut().apply(Action::Cells { book, op: op.clone() }, &ctx);
+        settle(&mut h);
+        assert_eq!(h.state().copied, "down", "the label was copied: {op:?}");
+        click(&mut h, "Edit");
+        assert!(!entry_enabled(&h, "Paste Link") && !entry_enabled(&h, "Paste Link Transpose"), "{op:?}");
+        close_menus(&mut h);
+        assert!(crate::cell_link_clip::single(project(&h)).is_none(), "the Text window's Paste Link: {op:?}");
+    }
+    assert_eq!(labels(&h).len(), count);
+}
+
+#[test]
+fn paste_link_is_grey_while_a_copied_column_is_gone_and_an_empty_cell_is_refused() {
+    let mut h = start(vec![data_file("graph-link-gone")]);
+    let ctx = h.ctx.clone();
+    let book = project(&h).workbooks().next().unwrap().id;
+    let live = |h: &mut Harness<'static, ArgosApp>| {
+        click(h, "Edit");
+        let live = entry_enabled(h, "Paste Link");
+        close_menus(h);
+        live
+    };
+    let add = |h: &mut Harness<'static, ArgosApp>| {
+        let add = |p: &mut Project| p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![8.0, f64::NAN]));
+        h.state_mut().doc.edit("Add column", add).unwrap();
+        settle(h);
+    };
+    add(&mut h);
+    copy(&mut h, (3, 0), (3, 0), CellOp::Copy(CopyKind::Plain));
+    assert!(live(&mut h));
+    // Undo takes the column away; another new column is not the one that was copied.
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(!live(&mut h), "the copied column is gone");
+    h.state_mut().apply(Action::Redo, &ctx);
+    settle(&mut h);
+    assert!(live(&mut h), "it is back");
+    h.state_mut().apply(Action::Undo, &ctx);
+    add(&mut h);
+    assert!(!live(&mut h), "a new column is another one");
+
+    // A row past the end of the data shows nothing.
+    let (count, revision) = (labels(&h).len(), h.state().doc.revision());
+    copy(&mut h, (3, 3), (3, 3), CellOp::Copy(CopyKind::Plain));
+    menu(&mut h, "Edit", "Paste Link");
+    assert_eq!((labels(&h).len(), h.state().doc.revision()), (count, revision));
+    assert!(h.state().status.contains("cell is empty"), "{}", h.state().status);
+
+    // A graph without a layer has no place for a text.
+    let id = graph(&h);
+    h.state_mut().doc.apply("No layer", |p| p.graph_mut(id).unwrap().layers.clear());
+    settle(&mut h);
+    assert!(!live(&mut h), "no layer");
+}

@@ -1,4 +1,4 @@
-//! Edit > Paste Link and Paste Link Transpose in a graph window (T756, graphing 17.13).
+//! Edit > Paste Link and Paste Link Transpose in a graph window (T756, graphing 17.11b).
 
 use super::ArgosApp;
 use argos_core::WindowId;
@@ -17,7 +17,9 @@ impl ArgosApp {
     /// `at` is the layer and page point of the page's right-click menu; `None` for the Edit menu.
     pub(super) fn paste_link_in_graph(&mut self, graph: WindowId, at: Option<(usize, (f64, f64))>, transpose: bool) {
         let layer = at.map_or_else(|| self.graphs.get(&graph).map_or(0, |s| s.active_layer), |(layer, _)| layer);
-        let Some(page) = at.map(|(_, page)| page).or_else(|| self.graph_paste_point(graph, layer)) else { return };
+        let Some(page) = at.map(|(_, page)| page).or_else(|| self.graph_paste_point(graph, layer)) else {
+            return self.warn("The graph has no layer to put the text on");
+        };
         let project = self.doc.project();
         let Some(g) = project.graph(graph) else { return };
         let label = match crate::cell_link_clip::label(project, g, layer, page, transpose) {

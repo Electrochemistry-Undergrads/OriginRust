@@ -963,7 +963,8 @@ Select selects the columns that fit, Hide hides them, and "Columns Found" shows 
 **In Argos** the window has the first two modes. Label lists Long Name, Units, Comments, F(x)=, Sampling Interval and
 the user parameter rows, whether the sheet shows them or not. Select makes the found columns the selection, as clicks
 on their heads would, and scrolls the first one into view; it is no edit. Hide is the undo step "Hide columns" of the
-column menu. The window works on its workbook's active sheet and stays open until Close or Esc.
+column menu. The window works on the active sheet of its workbook, which its title names (`Select - [Book1]Sheet1`),
+and stays open until Close or Esc. Columns Found is empty after a change to another sheet.
 
 **Argos's choices, not documented:** letter case does not count. Two numbers compare as numbers (`9` is less than
 `10`), anything else as text. An empty label is never less or greater than anything; `=` with an empty String finds

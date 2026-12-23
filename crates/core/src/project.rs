@@ -594,6 +594,15 @@ impl Project {
         id
     }
 
+    pub(crate) fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    /// Leaves out the ids below `id` (see [`crate::Document`]).
+    pub(crate) fn skip_ids_to(&mut self, id: u64) {
+        self.next_id = self.next_id.max(id);
+    }
+
     /// A fresh window identifier.
     pub fn new_window_id(&mut self) -> WindowId {
         WindowId(self.fresh_id())

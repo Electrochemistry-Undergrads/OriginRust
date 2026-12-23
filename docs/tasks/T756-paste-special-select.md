@@ -26,8 +26,11 @@ edit the document looks up which cell each link meant before it and writes the l
 (`Project::follow_label_links`, `row_moves.rs`). Reports in Notes windows got a text cell's text and the link's
 format too (T439). The worksheet links of T211 had the same fault and are fixed in the same way.
 
-**Alt letters:** Edit > Copy keeps C. A workbook's Edit menu has one live entry more than its texts have letters to
-share, so Paste Link, which has Ctrl+Alt+V, has none.
+**Alt letters:** Select... has E. A workbook's Edit menu has one live entry more than its texts have letters to share,
+so Replace..., which has Ctrl+H, has none; every other entry keeps the letter it had before.
+
+**Ids after an undo:** a new column took the id of one that an undo had removed, so that the cells last copied, and
+with them Paste Link, could mean the new column. Ids that were given out are now not given again after an undo.
 
 ## Left
 

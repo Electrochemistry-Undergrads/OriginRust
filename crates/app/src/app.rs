@@ -4908,6 +4908,8 @@ impl ArgosApp {
                 CellOp::Copy(_) | CellOp::Cut => {
                     self.worksheet_clipboard.write_plain(ctx, original.clone());
                     self.copied = original;
+                    // A label is no cell to link to, and the cells copied before are no longer the copy.
+                    crate::cell_link_clip::set(None);
                     if op == CellOp::Cut { Some(String::new()) } else { None }
                 }
                 CellOp::Clear => Some(String::new()),
@@ -4984,6 +4986,10 @@ impl ArgosApp {
                     self.warn("Copy cells first: Paste Link links to the cells last copied".to_string());
                     return;
                 };
+                if !crate::cell_link_clip::available(self.doc.project()) {
+                    self.warn(crate::cell_link_clip::GONE);
+                    return;
+                }
                 let (anchor_col, anchor_row) = (t.columns.first().copied().unwrap_or(0), t.rows.start);
                 let mut links = Vec::new();
                 let mut left_out = 0;
@@ -8521,6 +8527,8 @@ impl ArgosApp {
             curve: graph.and_then(|g| self.graph_curve(g)),
             graph_pick: graph.and_then(|g| self.graphs.get(&g)).and_then(|s| s.selected).map(|(_, k)| k),
             graph_paste: crate::shape_clip::has(),
+            link_cells: graph.and_then(|g| project.graph(g)).is_some_and(|g| !g.layers.is_empty())
+                && crate::cell_link_clip::available(project),
             layer_curves: graph.map(|g| self.graph_layer_curves(g)).unwrap_or_default(),
             stack: graph.and_then(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);

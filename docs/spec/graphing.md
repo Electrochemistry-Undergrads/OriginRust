@@ -5318,6 +5318,7 @@ page break before each graph but the first. The page menu keeps Origin's one ite
 Word" (later versions) was not compared. `argos export project -o graphs.docx` does the same (`--graph` repeated
 or `--all-graphs`). Checked by opening the file in Word (Microsoft 365, through COM: 2 pages, 2 inline pictures
 468 pt wide, the captions Graph1 and Graph2).
+
 ### 17.11b Paste Link in a graph: text and tables linked to worksheet cells (T756, 2026-12-22, from Origin's documentation, not measured)
 
 **What Origin documents** ([Linking Text Labels to Data and Variables](https://docs.originlab.com/origin-help/linkvar-textlabel/),
@@ -5335,8 +5336,10 @@ engine's extracts, the pages themselves could not be opened):
 **In Argos:**
 
 - **Paste Link** and **Paste Link Transpose** are in a graph's Edit menu and the page's right-click menu, grey until
-  worksheet cells were copied (Copy; a Cut leaves nothing to link to). One copied cell gives a text label, a block
-  a table (T136) with a link in every cell. Edit puts it where Paste does (the last clicked point, else the middle
+  worksheet cells were copied (Copy; a Cut leaves nothing to link to, nor does copying or cutting a column label)
+  and while a copied column is deleted. They link to the worksheet cells last copied in Argos, also when a graph
+  object, or something in another program, was copied since. One copied cell gives a text label, a block a table
+  (T136) with a link in every cell; one empty cell is refused, as its text could not be seen or clicked. Edit puts it where Paste does (the last clicked point, else the middle
   of the active layer), the right-click menu at the clicked point. One undo step. More than 1000 cells are refused.
 - **Text window:** Paste Link puts the one copied cell's link at the caret or over the selected text. It is grey
   unless exactly one cell was copied, and is offered for text labels only. The preview shows the value.

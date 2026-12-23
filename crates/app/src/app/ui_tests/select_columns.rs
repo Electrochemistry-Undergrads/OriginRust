@@ -38,7 +38,7 @@ fn pick(h: &mut Harness<'static, ArgosApp>, shown: &str, choice: &str) {
     settle(h);
 }
 
-/// Presses a button of the window (its title is "Select" too).
+/// Presses a button of the window.
 fn press(h: &mut Harness<'static, ArgosApp>, button: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::Button, button).click();
     settle(h);
@@ -79,6 +79,7 @@ fn a_label_condition_selects_or_hides_the_columns_that_fit() {
     let hidden: Vec<bool> = sheet(&h).columns.iter().map(|c| c.hidden).collect();
     assert_eq!(hidden, [false, false, false, true, true]);
     assert_eq!(h.state().doc.undo_label(), Some("Hide columns"));
+    assert_eq!(h.state().status, "2 column(s) hidden", "not the selection of before");
     press(&mut h, "Select");
     assert!(h.query_by_value("Columns Found: 0").is_some(), "a hidden column cannot be selected");
     press(&mut h, "Close");
@@ -101,4 +102,28 @@ fn n_columns_are_selected_and_m_skipped_from_the_start_column() {
     press(&mut h, "Close");
     let context = h.state().menu_context();
     assert_eq!(context.selected.len(), 2);
+}
+
+#[test]
+fn the_window_names_its_sheet_and_its_count_belongs_to_that_sheet() {
+    let mut h = five_columns("select-title");
+    let book = project(&h).workbooks().next().unwrap().id;
+    let (name, first) = (project(&h).workbook(book).unwrap().name.clone(), sheet(&h).name.clone());
+    assert!(h.query_by_label(&format!("Select - [{name}]{first}")).is_some());
+    type_in(&mut h, "String", "up*");
+    press(&mut h, "Select");
+    assert!(h.query_by_value("Columns Found: 2").is_some());
+    let show = |h: &mut Harness<'static, ArgosApp>, at: usize| {
+        h.state_mut().doc.adjust_view(|p| p.workbook_mut(book).unwrap().active_sheet = at);
+        settle(h);
+    };
+    h.state_mut().doc.apply("Add sheet", |p| {
+        p.workbook_mut(book).unwrap().sheets.push(argos_core::Worksheet::new("Second"));
+        p.add_column(book, 1, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+    });
+    show(&mut h, 1);
+    assert!(h.query_by_label(&format!("Select - [{name}]Second")).is_some());
+    assert!(h.query_by_value("Columns Found: 2").is_none(), "the count of the other sheet");
+    show(&mut h, 0);
+    assert!(h.query_by_value("Columns Found: 2").is_some());
 }

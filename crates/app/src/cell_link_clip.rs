@@ -1,5 +1,5 @@
 //! The worksheet cells last copied, which Paste Link refers to: in a worksheet (T211) and in a
-//! graph's text (T756, graphing 17.13). They are named by column and row, so a link shows what the
+//! graph's text (T756, graphing 17.11b). They are named by column and row, so a link shows what the
 //! cells hold now, not what was copied. Only Copy sets them; a Cut leaves nothing to link to.
 
 use argos_core::graph::{Graph, TextLabel};
@@ -9,6 +9,9 @@ use std::ops::Range;
 
 /// A linked table is drawn with the graph: a whole long column would only fill the page with lines.
 pub const MAX_CELLS: usize = 1000;
+
+/// Said when a copied column no longer exists.
+pub const GONE: &str = "The copied cells are gone; copy cells again";
 
 /// Copied columns in order, and their rows.
 pub type Cells = (Vec<ColumnId>, Range<usize>);
@@ -25,9 +28,10 @@ pub fn get() -> Option<Cells> {
     CELLS.with(|c| c.borrow().clone())
 }
 
-/// True when cells were copied, so that Paste Link has something to link to.
-pub fn has() -> bool {
-    CELLS.with(|c| c.borrow().is_some())
+/// True when cells were copied and their columns are still there, so that Paste Link has something to link to.
+/// Undoing the deletion of a column makes its cells available again.
+pub fn available(project: &Project) -> bool {
+    CELLS.with(|c| c.borrow().as_ref().is_some_and(|(columns, _)| columns.iter().all(|c| project.column(*c).is_some())))
 }
 
 /// The notation of the copied cell for a text that is being edited; `None` unless exactly one cell was
@@ -57,13 +61,17 @@ pub fn label(
     let mut cells: Vec<Vec<String>> = Vec::with_capacity(rows.len());
     for row in rows {
         let line: Option<Vec<String>> = columns.iter().map(|c| project.label_link(*c, row)).collect();
-        cells.push(line.ok_or("The copied cells are gone; copy cells again")?);
+        cells.push(line.ok_or(GONE)?);
     }
     if transpose {
         cells = argos_core::clipboard::transpose_table(cells);
     }
     let font = graph.layers.get(layer).ok_or("The layer is gone")?.new_label_font();
     let label = match cells.as_slice() {
+        // A text without a letter on it could be neither seen nor clicked.
+        [row] if row.len() == 1 && project.resolve_label_links(&row[0], false).trim().is_empty() => {
+            return Err("The copied cell is empty: a text linked to it could not be seen on the graph".into());
+        }
         [row] if row.len() == 1 => TextLabel::new(row[0].clone(), 0.0, 0.0, font),
         _ => TextLabel::table(&cells, 0.0, 0.0, font),
     };

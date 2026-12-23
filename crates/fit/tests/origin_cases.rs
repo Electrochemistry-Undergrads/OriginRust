@@ -10,7 +10,7 @@ mod origin_common;
 
 use std::collections::BTreeMap;
 
-use argos_fit::compare::{ModelSummary, Verdict, compare};
+use argos_fit::compare::{ModelSummary, Verdict, compare, rank};
 use argos_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
 use argos_fit::library;
 use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
@@ -115,6 +115,32 @@ fn fitcmp(args: &Value) -> Result<Outputs, String> {
         concl.push(verdict_text(r.ftest.verdict, &names));
     }
     out.insert("concl".into(), concl);
+    Ok(out)
+}
+
+/// `funcRank`: the names, sums of squares and parameter counts of the models are inputs (as Origin printed them);
+/// the order (by BIC) and the two criteria are computed here.
+fn fitrank(args: &Value) -> Result<Outputs, String> {
+    let list = |key: &str| args[key].as_array().cloned().ok_or_else(|| format!("argument {key} is not a list"));
+    let n = arg_f64(args, "n")? as usize;
+    let models = list("names")?
+        .iter()
+        .zip(list("rss")?)
+        .zip(list("k")?)
+        .map(|((name, rss), k)| {
+            Ok(ModelSummary {
+                name: name.as_str().ok_or("a name")?.to_string(),
+                rss: rss.as_f64().ok_or("a sum of squares")?,
+                n,
+                params: k.as_u64().ok_or("a parameter count")? as usize,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let rows = rank(&models);
+    let mut out = BTreeMap::new();
+    out.insert("order".into(), rows.iter().map(|r| text_code(&r.summary.name)).collect());
+    out.insert("aic".into(), rows.iter().map(|r| r.aic).collect());
+    out.insert("bic".into(), rows.iter().map(|r| r.bic).collect());
     Ok(out)
 }
 
@@ -350,6 +376,7 @@ fn fitlin_nl(book: &Book, args: &Value) -> Result<Outputs, String> {
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "fitmr" => fitmr(book, args),
+        "fitrank" => fitrank(args),
         "fitcmp" => fitcmp(args),
         "nlsf" => nlsf(book, args),
         "nlsf_global" => nlsf_global(book, args),

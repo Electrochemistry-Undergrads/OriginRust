@@ -251,7 +251,7 @@ pub struct FitArgs {
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AICc (comma-separated names).
+    /// Rank these built-in functions on the first Y column by BIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;

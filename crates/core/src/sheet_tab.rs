@@ -189,10 +189,10 @@ impl Project {
         let dest = self.workbook_mut(to).expect("checked above");
         let first = dest.sheets.len();
         for mut sheet in moved {
-            if dest.sheets.iter().any(|s| s.name == sheet.name) {
+            if dest.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(&sheet.name)) {
                 sheet.name = (1..)
                     .map(|n| format!("{}{n}", sheet.name))
-                    .find(|name| !dest.sheets.iter().any(|s| &s.name == name))
+                    .find(|name| !dest.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(name)))
                     .expect("the sequence is unbounded");
             }
             dest.sheets.push(sheet);

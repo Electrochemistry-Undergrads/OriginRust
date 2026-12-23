@@ -152,6 +152,7 @@ impl Document {
                     self.project.recalculate_since(&before);
                 }
                 self.project.apply_mask_switch();
+                self.project.follow_label_links(&before, &moves);
             }
             result
         }));

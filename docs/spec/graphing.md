@@ -5344,18 +5344,36 @@ engine's extracts, the pages themselves could not be opened):
   does; delete `,W` for every digit, or write another format (`.2`, `*4`; expression-language.md, "Worksheet cell
   substitution"). It can also be typed by hand, in a label or in a cell of a table. The value is read each time the
   graph is drawn, on screen and in exports.
+- **`W` is what the worksheet shows**, also for General (1234567, not 1.23457E6), dates and masked cells.
 - **What is left as typed:** a link that cannot be read (no such book, sheet or column), and everything inside
-  `\v(...)`, `\h(...)` and `\ww(...)`. Escapes in the cell's own text are drawn as escapes, as in names.
-- **Changes of the sheet:** a link follows a new name of its book, sheet or column and rows inserted or deleted
-  above its cell. A deleted cell gives `#REF!`. (Cell formulas do the same, T629, T637.) A quoted long name and a
-  row given by an expression are not changed.
+  `\v(...)`, `\h(...)` and `\ww(...)`. Escapes in the cell's own text are drawn as escapes, as in names. A cell
+  text such as `Zn 50 %(1)` or `\l(1)` would become a plot's name or symbol; it is drawn as the cell has it
+  (unless its parentheses do not match).
+- **Changes of the project (2026-12-23):** a link means one cell, not a name. After every edit each link that no
+  longer finds the cell it meant before is written again: the row it moved to, a new name of its book, sheet or
+  column, or the sheet's or column's number when a name cannot be spelled in the notation (`Zn.1`, `5" disk`) or
+  belongs to another one too (`B` and `b`). It follows inserted, deleted, sorted, reversed and in-place filtered
+  rows, moved columns, and sheets moved within a book or to another one, in whatever form it was typed (short,
+  long or quoted name, number, a row such as `1+1`). A link into a calculated column or a mirror follows the
+  columns that one reads, when they all moved in the same way.
+  - The cell, its column, sheet or book is deleted: `#REF!`, also when a new one gets the same name.
+  - An analysis that runs again, or a file read again, puts new columns in the place of old ones: the link then
+    reads the new column of that name.
+  - Left alone: a label whose text the edit itself changed, a link that could not be read before the edit, and a
+    row given by a formula that reads cells.
+  - Worksheet links (T211, workbook-model.md 13j0) follow rows by the same rules; they end where a label's link
+    becomes `#REF!`.
 - **Files:** saved in `.argos` as the label's text. File > Save Window As on the graph takes the named workbooks
-  along; File > Append gives the links the new names of its books. Window Properties lists the graph among the
+  along (also one named by its long name); File > Append gives the links the new names of its books, and a link
+  that could not be read in the appended project becomes `#REF!`, so that it cannot find a cell of this one. A
+  graph template, and a label or graph pasted into another project, keep the notation as text: there the link reads
+  the book of that name, if there is one. Window Properties lists the graph among the
   workbook's dependents. In `.opj` the notation is written as text, without the label's substitution setting, which
   has to be turned on in Origin.
 
 **Argos's choices, not documented:** the format `W`, one text instead of a table for one cell, the place, the limit
-of 1000 cells, resolving without a switch per label, following names and rows, `#REF!`.
+of 1000 cells, resolving without a switch per label, following names and rows, `#REF!`, the cell's text taken as
+text.
 
 **Not done:** Paste Link of a copied graph page (a linked graph object on a graph); links in axis titles and legends;
 a plain Paste of cells as fixed text or as a table; a link per batch copy (Duplicate with New Sheets keeps the

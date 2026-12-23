@@ -661,7 +661,6 @@ impl Project {
             // T637: cell formulas that name the book follow too.
             if matches!(self.window(id), Some(Window::Workbook(_))) {
                 self.rename_book_in_cell_formulas(&old, &new);
-                self.rename_book_in_labels(&old, &new);
             }
         }
         Ok(new)
@@ -969,6 +968,8 @@ impl Project {
         let w = |id: WindowId| WindowId(id.0 + shift);
         let c = |id: ColumnId| ColumnId(id.0 + shift);
         let dropped_links = other.analysis_links.len();
+        // What the labels link to there, before books of this project can have the same names.
+        let linked = other.label_link_columns().into_iter().map(|(text, id)| (text, c(id))).collect();
         let mut new_ids = Vec::new();
         for window in &mut other.windows {
             match window {
@@ -1047,7 +1048,6 @@ impl Project {
             self.windows.push(window);
         }
         if !renames.is_empty() {
-            crate::label_links::rename_books(&mut self.windows[first_new..], &renames);
             for window in &mut self.windows[first_new..] {
                 let Window::Workbook(book) = window else { continue };
                 for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {
@@ -1057,6 +1057,7 @@ impl Project {
                 }
             }
         }
+        self.adopt_label_links(first_new, &linked);
         if let Some(folder) = folder {
             let mut sub = other.root;
             sub.name = folder.to_string();

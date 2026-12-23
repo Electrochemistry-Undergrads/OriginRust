@@ -689,6 +689,19 @@ impl Project {
         Ok(values.into_iter().next().map(Value::into_text).unwrap_or_default())
     }
 
+    /// The column that one worksheet cell substitution, `%([Book1]Sheet1,B,3)`, reads.
+    pub(crate) fn cell_reference(&self, link: &str) -> Option<&Column> {
+        static NO_SHEET: std::sync::LazyLock<Worksheet> = std::sync::LazyLock::new(|| Worksheet::new(""));
+        let expr = Expr::parse(link).ok()?;
+        let host = SheetHost { sheet: &NO_SHEET, book: None, project: Some(self), j: None, query: false };
+        host.find(expr.data_columns().first()?)
+    }
+
+    /// The value of a formula that reads no cells; `None` for one that does, or that cannot be read.
+    pub(crate) fn constant(&self, src: &str) -> Option<f64> {
+        Expr::parse(src).ok()?.columns().is_empty().then(|| self.evaluate_link(src).ok()?.parse().ok())?
+    }
+
     /// Fills a column from a formula and remembers the formula on the column. The formula runs
     /// once ([`RecalcMode::None`]); see [`Project::set_column_values_with`] for a column that
     /// follows its inputs.

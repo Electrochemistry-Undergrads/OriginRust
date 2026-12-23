@@ -207,6 +207,9 @@ mod tests {
         }
         assert_eq!(m.row(c[0], 0), None, "its row was deleted");
         assert!(p.take_row_moves().is_empty(), "taken once");
+        p.reverse_columns(&[c[1]]);
+        let json = serde_json::to_string(&p.workbook(b).unwrap().sheets[0]).unwrap();
+        assert!(!json.contains("row_moves"), "never saved");
     }
 
     #[test]

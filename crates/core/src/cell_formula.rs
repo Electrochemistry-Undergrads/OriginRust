@@ -954,7 +954,6 @@ impl Project {
         };
         if !matches!(edit, RowEdit::Delete(r) if r.is_empty()) {
             self.rewrite_other_books(book, &|f| move_book_references(f, edit, &book_name, &sheet_name, &names));
-            self.rows_edited_in_labels(&book_name, (&sheet_name, sheet), &names, edit);
         }
         locked
     }
@@ -1027,7 +1026,6 @@ impl Project {
             rename_references(f, &|s, l| s.is_some_and(|s| s.eq_ignore_ascii_case(sheet)) && l == old, Some(new), None)
         };
         self.rewrite_book_formulas(column, &own, &other);
-        self.rename_column_in_labels(column, new);
         // T637: other books' references to it.
         if let Some((b, s, _)) = self.locate(column) {
             let (id, book, sheet) = (b.id, b.name.clone(), s.name.clone());
@@ -1054,7 +1052,6 @@ impl Project {
                 );
             }
         }
-        self.rename_sheet_in_labels(&book_name, old, new);
         // T637: other books' references to the sheet.
         self.rewrite_other_books(book, &|f| {
             rename_book_references(f, &book_name, Some(old), None, (None, Some(new), None))

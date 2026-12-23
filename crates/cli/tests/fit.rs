@@ -467,3 +467,46 @@ fn best_subsets_ranks_every_subset_of_the_regressors() {
     let (ok, _, stderr) = argos(&["fit", data.to_str().unwrap(), "--y", "y", "--best-subsets"]);
     assert!(!ok && stderr.contains("regress"), "{stderr}");
 }
+
+/// Find X from Y and Find Y from X (T779): printed, and written to sheets that keep working.
+#[test]
+fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {
+    let dir = scratch("find-xy");
+    let data = dir.join("standard.csv");
+    let y = [0.02, 0.115, 0.198, 0.312, 0.401, 0.489, 0.618, 0.795, 1.012, 1.19];
+    let x = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0];
+    let mut text = String::from("conc,signal\n");
+    for (x, y) in x.iter().zip(&y) {
+        text.push_str(&format!("{x},{y}\n"));
+    }
+    std::fs::write(&data, text).unwrap();
+    let d = data.to_str().unwrap();
+    let project = dir.join("standard.argos");
+    let save = project.to_str().unwrap();
+    let (ok, out, err) = argos(&["fit", d, "--find-x", "0.5,1.5", "--find-y", "-3,2.5", "--find-ci", "--save", save]);
+    assert!(ok, "{err}");
+    // The numbers are those of crates/core/tests/find_xy.rs (statsmodels).
+    let after = out.split("Sheet FitLinearFindXfromY1:").nth(1).unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(&row(after, "0.5")[1..], ["4.94791", "4.67711", "5.2187"], "{out}");
+    assert_eq!(&row(after, "1.5")[1..], ["15.0873", "14.9468", "15.2279"], "{out}");
+    let after = out.split("Sheet FitLinearFindYfromX1:").nth(1).unwrap();
+    assert_eq!(&row(after, "2.5")[1..], ["0.258575", "0.248758", "0.268393"], "{out}");
+    let p = argos_io::project_file::load(&project).unwrap();
+    assert_eq!(p.analysis_links.len(), 2);
+    // Up to two solutions of a parabola; a Y beyond the data has none.
+    let (ok, out, err) = argos(&["fit", d, "--model", "poly:2", "--find-x", "0.5,9", "--find-x-columns", "2"]);
+    assert!(ok, "{err}");
+    let after = out.split("Sheet FitPolynomialFindXfromY1:").nth(1).unwrap();
+    assert!(after.contains("X Value 2"), "{out}");
+    assert_eq!(row(after, "9")[1..], ["--", "--"], "{out}");
+    for (args, why) in [
+        (vec!["--find-ci"], "--find-x"),
+        (vec!["--find-x", "1", "--rank", "ExpDec1,Line"], "--rank"),
+        (vec!["--find-x", "1", "--find-x-columns", "0"], "between 1 and 20"),
+    ] {
+        let mut all = vec!["fit", d];
+        all.extend(args);
+        let (ok, _, err) = argos(&all);
+        assert!(!ok && err.contains(why), "{all:?}: {err}");
+    }
+}

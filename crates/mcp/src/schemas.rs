@@ -670,6 +670,21 @@ pub fn defs() -> Vec<Def> {
                         "correlation_matrix",
                         b("Add the parameters' correlation matrix to the parameter sheet (default false)."),
                     ),
+                    (
+                        "find_x",
+                        json!({"type": "array", "items": {"type": "number"},
+                            "description": "Find X from Y on the fitted (standard) curve: Y values. [] makes the sheet without values. The reply has the results under found."}),
+                    ),
+                    (
+                        "find_y",
+                        json!({"type": "array", "items": {"type": "number"},
+                            "description": "Find Y from X on the fitted curve: X values."}),
+                    ),
+                    (
+                        "find_x_columns",
+                        t("integer", "X values given per Y value when the curve meets it more than once (default 1)."),
+                    ),
+                    ("find_limits", b("Add 95 % confidence limits to find_x and find_y (default false).")),
                     ("compare_with", s("Compare model with this model (F-test, AIC, BIC).")),
                     ("rank", strs("Rank these built-in functions on the data.")),
                     ("global", obj(vec![("share", strs("Parameters shared by all columns."))], &[])),

@@ -297,6 +297,21 @@ pub struct FitArgs {
     /// (nonlinear, unweighted fits).
     #[arg(long, value_name = "Q")]
     pub rout: Option<f64>,
+    /// Find X from Y on the fitted curve (a standard curve): the X values at which it has these Y values, for
+    /// example --find-x 0.25,0.5. Written to a FindXfromY sheet, where more Y values can be typed later. For a
+    /// curve that is not a straight line the Y values must lie within the Y range of the data.
+    #[arg(long, value_delimiter = ',', value_name = "Y-VALUES", allow_hyphen_values = true)]
+    pub find_x: Vec<f64>,
+    /// Find Y from X on the fitted curve: its values at these X values, written to a FindYfromX sheet.
+    #[arg(long, value_delimiter = ',', value_name = "X-VALUES", allow_hyphen_values = true)]
+    pub find_y: Vec<f64>,
+    /// With --find-x: how many X values are given for a Y value that the curve meets more than once, from
+    /// the smallest X on.
+    #[arg(long, default_value_t = 1, value_name = "N")]
+    pub find_x_columns: usize,
+    /// With --find-x or --find-y: add the 95 % confidence limits.
+    #[arg(long)]
+    pub find_ci: bool,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]

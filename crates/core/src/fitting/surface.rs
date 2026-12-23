@@ -378,6 +378,8 @@ impl Project {
             param_sheet,
             stats_sheet,
             curve_sheet,
+            find_x_sheet: None,
+            find_y_sheet: None,
             fitted_column: fitted_id,
             residual_column: residual_id,
             curve_x,

@@ -15,8 +15,9 @@ use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::Algorithm;
 use argos_core::fitting::{
-    BandChoice, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo, MultiFitOutcome,
-    ParamSetting, SurfaceColumns, builtin_functions, model_parameters, surface_columns, surface_functions,
+    BandChoice, FindOptions, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo,
+    MultiFitOutcome, ParamSetting, SurfaceColumns, builtin_functions, model_parameters, surface_columns,
+    surface_functions,
 };
 use argos_core::{ColumnId, Designation, Document, Project, WindowId};
 use eframe::egui::{self, DragValue, RichText};
@@ -168,7 +169,50 @@ enum MultiMode {
     Global,
 }
 
+/// One of the two groups of the Find X/Y page.
+#[derive(Debug, Clone)]
+struct FindGroup {
+    x_from_y: bool,
+    on: bool,
+    x_columns: usize,
+    limits: bool,
+    /// The known values as typed.
+    values: String,
+}
+
+impl FindGroup {
+    fn new(x_from_y: bool) -> Self {
+        FindGroup { x_from_y, on: false, x_columns: 1, limits: false, values: String::new() }
+    }
+
+    fn options(&self, kind: FitKind) -> Result<Option<FindOptions>, String> {
+        if !self.on {
+            return Ok(None);
+        }
+        let known = if self.x_from_y { "Y" } else { "X" };
+        let values = self
+            .values
+            .split(|c: char| c.is_whitespace() || c == ';' || c == ',')
+            .filter(|t| !t.is_empty())
+            .map(|t| {
+                t.parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite())
+                    .ok_or_else(|| format!("Find X/Y: \"{t}\" in the {known} values is not a number."))
+            })
+            .collect::<Result<Vec<f64>, String>>()?;
+        Ok(Some(FindOptions {
+            values,
+            x_columns: if self.x_from_y { self.x_columns } else { 1 },
+            limits: self.limits && kind != FitKind::LinearXError,
+        }))
+    }
+}
+
 pub struct FitDialog {
+    /// The Find X/Y page: Find X from Y and Find Y from X.
+    find_x: FindGroup,
+    find_y: FindGroup,
     book: WindowId,
     /// The numeric Y columns of the sheet: id and "B: Current" style label.
     choices: Vec<(ColumnId, String)>,
@@ -333,6 +377,8 @@ impl FitDialog {
             .map(|c| (c.id, format!("{}: {}", c.short_name, c.axis_title())))
             .collect();
         let mut d = FitDialog {
+            find_x: FindGroup::new(true),
+            find_y: FindGroup::new(false),
             book,
             choices,
             y,
@@ -706,6 +752,18 @@ impl FitDialog {
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
         };
         Some(r)
+    }
+
+    /// Puts what the Find X/Y page asks for into the requests that are written.
+    fn add_find(&self, requests: &mut [FitRequest]) -> Result<(), String> {
+        if self.surface() {
+            return Ok(());
+        }
+        let (find_x, find_y) = (self.find_x.options(self.kind)?, self.find_y.options(self.kind)?);
+        for r in requests {
+            (r.find_x, r.find_y) = (find_x.clone(), find_y.clone());
+        }
+        Ok(())
     }
 
     /// Whether the window fits several columns at once.
@@ -1143,8 +1201,68 @@ impl FitDialog {
         );
     }
 
+    /// Find X/Y: the two tables of a standard curve (T779).
     fn find_xy_ui(&mut self, ui: &mut egui::Ui) {
-        ui.weak("Find X from Y and Find Y from X are not offered yet.");
+        if self.surface() {
+            ui.weak("Find Z from XY is not offered yet.");
+            return;
+        }
+        // A straight line meets a Y once.
+        let line = matches!(self.kind, FitKind::Linear | FitKind::LinearXError);
+        let has_limits = self.kind != FitKind::LinearXError;
+        for f in [&mut self.find_x, &mut self.find_y] {
+            let (what, known) = if f.x_from_y { ("Find X from Y", "Y") } else { ("Find Y from X", "X") };
+            ui.checkbox(&mut f.on, RichText::new(what).strong());
+            ui.add_enabled_ui(f.on, |ui| {
+                ui.indent(what, |ui| {
+                    if f.x_from_y {
+                        ui.add_enabled_ui(!line, |ui| {
+                            ui.horizontal(|ui| {
+                                let l = ui.label("Number of X Columns");
+                                let max = argos_core::fitting::find_xy::MAX_X_COLUMNS;
+                                ui.add(DragValue::new(&mut f.x_columns).range(1..=max).speed(0.05))
+                                    .labelled_by(l.id)
+                                    .on_hover_text(
+                                        "For a curve that meets a Y value more than once, such as a peak: how many X \
+                                         values are given, from the smallest on.",
+                                    );
+                            });
+                        });
+                    }
+                    let hover = if !f.x_from_y {
+                        "From the confidence band of the fitted curve."
+                    } else if line {
+                        "Not calculated (missing values) for a weighted fit or one with a fixed parameter. For a Y \
+                         beyond the data Origin's published formula is the one of the X intercept (standard \
+                         addition); its limits hold for Y = 0 only."
+                    } else {
+                        "The X values between which the confidence band of the fitted curve holds the Y value."
+                    };
+                    let mut limits = f.limits && has_limits;
+                    if ui
+                        .add_enabled(has_limits, egui::Checkbox::new(&mut limits, "Calculate 95% Confidence Interval"))
+                        .on_hover_text(hover)
+                        .on_disabled_hover_text("Not available for a linear fit with X error.")
+                        .changed()
+                    {
+                        f.limits = limits;
+                    }
+                    ui.horizontal(|ui| {
+                        let l = ui.label(format!("{known} Values"));
+                        ui.add(egui::TextEdit::singleline(&mut f.values).desired_width(260.0).hint_text("optional"))
+                            .labelled_by(l.id)
+                            .on_hover_text("Numbers separated by commas or spaces, for example 0.25, 0.5");
+                    });
+                });
+            });
+            ui.add_space(4.0);
+        }
+        ui.weak(
+            "Each table is a new sheet. Type further values into its first column at any time: the other columns follow.",
+        );
+        if !line {
+            ui.weak("X from Y is found within the X and Y range of the fitted data.");
+        }
     }
 
     fn output_ui(&mut self, ui: &mut egui::Ui) {
@@ -1550,9 +1668,15 @@ impl FitDialog {
                 request.max_iterations = 0;
             }
             let y = self.y;
-            if self.multi()
-                && let Some((mut requests, shared)) = self.requests()
+            let (mut requests, shared) = self.requests().unwrap_or_default();
+            if let Err(e) =
+                self.add_find(std::slice::from_mut(&mut request)).and_then(|()| self.add_find(&mut requests))
             {
+                self.problem = Some(e);
+                (self.tab, self.page) = (FitTab::Settings, FitPage::FindXY);
+                return if open && !cancel { FitDialogOutcome::Open } else { FitDialogOutcome::Closed };
+            }
+            if self.multi() && !requests.is_empty() {
                 for r in &mut requests {
                     r.max_iterations = request.max_iterations;
                 }

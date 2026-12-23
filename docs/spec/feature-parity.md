@@ -45,11 +45,11 @@ Statuses: ✓ done, ◐ partial, ✗ missing. Priorities: P0 is the owner's dail
 
 | | Done ✓ | Partial ◐ | Missing ✗ | Total |
 |---|---|---|---|---|
-| All rows | 71 | 186 | 5 | 262 |
+| All rows | 72 | 186 | 5 | 263 |
 | P0 | 40 | 63 | 0 | 103 |
-| P1 and P2 together | 31 | 123 | 5 | 159 |
+| P1 and P2 together | 32 | 123 | 5 | 160 |
 
-By priority alone: 103 rows are P0, 87 are P1 and 72 are P2.
+By priority alone: 103 rows are P0, 88 are P1 and 72 are P2.
 
 Reading the counts: they count rows of this table, not Origin features, and a partial row can lack one option or
 many. The separate greyed inventory counts places in the menus, so the totals are not comparable. Until 2026-12-23 the
@@ -259,6 +259,7 @@ Cross-cutting findings:
 | Core function set | Gauss, Lorentz, Voigt, exponentials, Boltzmann, Hill | `functions.json`, categorised list | ✓ | | P0 |
 | Automatic initial guess | nlfn | own guesses for 53 functions: peaks, exponentials, sigmoids, power laws, hyperbolas, polynomials to order 5 | ◐ | the rest of the 206 start from fixed values; Auto Parameter Initialization can be turned off (T331, window tick and `fit --no-auto-init`; Origin's starting values with it off not measured) | P0 |
 | Fitted curve and residual output | NLFit Output | curve sheet, plot to graph | ✓ | number of points, X range and legend update are on the Fitted Curves page; Origin's output sheet choices and plot types are not | P1 |
+| Find X from Y, Find Y from X (standard curves) | Find X/Y page of the fit dialogs | `fit/find_xy.rs`, `core/fitting/find_xy.rs`; sheets that answer values typed later; several X solutions; 95% limits by OriginLab's published rules; Fit window, CLI `--find-x`/`--find-y`/`--find-ci`, MCP (T779) | ✓ | follows the published help, not measured in Origin; Find Z from XY of a surface fit, the Quick Fit gadget's menu, Apparent Fit and the choice of destination sheet are not offered | P1 |
 | .FDF import | Fitting Function Builder | `fit/fdf.rs`; editing keeps the rest of the file as it is (T742) | ✓ | 188 of 237 installed files build | P1 |
 | Full function library | 237 functions, 30 categories | 206 in JSON, 188 more via .FDF | ◐ | 3 multi-variable and some others missing (the 22 surface functions fit XYZ columns, see Surface fit); some categories not offered | P1 |
 | Fit control options | iterations, tolerance, Simplex, One Iteration, Revert | Levenberg-Marquardt or, in the fit window, Simplex (T15, checked on 21 Origin cases); maximum iterations and tolerance in the fit window and `argos fit`; 1 Iteration, Fit (to convergence), Fit, Done, Cancel and Revert (ours, press by press); the Parameters page shows the values after each; the lower panel has Fit Curve, Residual, Formula, Messages (fitting.md section 9) | ◐ | no 100 Iterations button, no orthogonal distance regression choice for explicit functions | P1 |

@@ -85,6 +85,13 @@ the board already used them.
 - The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
   their work is there in a later form. Nothing was deleted.
 
+## Cloud session of 2026-12-23 (branch `claude/sharp-wright-zdojq1`): T770 to T814
+
+Claimed here because the board is not in the cloud: features that waited for a comparison with Origin, built from OriginLab's
+published formulas and worked examples and checked with independent maths. The list is in the
+[task index](docs/tasks/README.md). T762 to T765 belong to `claude/admiring-keller-x39lkp`, T749 and T754 to T757 to
+`claude/admiring-cray-k6hgak`.
+
 ## State on 2026-12-13
 
 - Task briefs run to **T721**. The task index records shipped slices as well as partial

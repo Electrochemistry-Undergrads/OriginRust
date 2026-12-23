@@ -43,6 +43,14 @@ measured on Origin 2016 (`docs/spec/matrices.md`, fixtures in `crates/core/tests
 - Worksheet > Convert to Matrix > Direct and XYZ Gridding (matrices spec 7c). Test:
   `matrix_window::worksheet_convert_to_matrix_direct_and_xyz_gridding_make_matrix_books`.
 
+## Numbers against Origin (2026-12-22)
+
+- `matrix_shrink`, `matrix_w2m`, `matrix_m2w`, `matrix_reversed`, `matrix_expand` (core) and `matrix_contour`
+  (plot) match Origin. `matrix_grid` matches for the thin plate spline; 30 Sparse, Shepard and Renka-Cline
+  cases (T789) and one TPS residual are listed as known.
+- Changed: `mexpand` is a three-point parabola, not bilinear (spec 4a); `w2m` tolerance, equal and missing
+  coordinates follow Origin (spec 5); the TPS smoothing weight follows the points (spec 5).
+
 ## Left (next slices)
 
 - Matrix Statistics in the app, X/Y coordinate headers, selection and copy, the conversion options windows, Extract, Gray Scale Map, and polar and ternary contours.

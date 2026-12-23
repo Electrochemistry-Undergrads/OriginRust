@@ -69,9 +69,25 @@ For a matrix with `rows` x `cols`:
 | Rotate 90 clockwise | `new[r][c] = old[rows-1-c][r]`, size `cols` x `rows`; new X range = old Y range reversed (`y_to` to `y_from`), new Y range = old X range |
 | Rotate 90 counter-clockwise | `new[r][c] = old[c][cols-1-r]`; new X range = old Y range, new Y range = old X range reversed |
 | Rotate 180 | both axes mirrored; both ranges reversed (the coordinates travel with the values) |
-| Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by bilinear interpolation at fractional position `k * (n - 1) / (N - 1)` |
+| Expand by `fc` x `fr` (Origin's default 2 x 2) | `cols * fc` columns and `rows * fr` rows; the first and last column and row stay where they are (the ranges do not change); new values by the three-point parabola of section 4a, not bilinear interpolation |
 | Shrink by `fc` x `fr` (default 2 x 2) | `ceil(cols / fc)` columns and `ceil(rows / fr)` rows; every block of `fc` x `fr` cells becomes its mean, blocks cut short at the edge average the cells they have; ranges unchanged. A missing cell counts as 0 and the block is still divided by all its cells; a block of only missing cells is missing (measured T703: `--, 12, 21, --` gives 8.25, an edge block `--, 25` 12.5, a 3 x 3 block with one gap 176/9) |
 | Statistics (`mstats`) | `n` (cells holding a number), `missing`, `mean`, `sd` (sample, n - 1), `min`, `max`, `sum`; measured with two missing cells |
+
+### 4a. Expand (`mexpand`), measured 2026-12-22
+
+Until this date Argos interpolated bilinearly, which Origin does not do (an impulse comes out with negative
+lobes). Along one direction with `n` old and `N` new values, new value `k` lies at `t = at * (n - 1)`,
+`at` being `k / (N - 1)`. With `n >= 3` the result is the parabola through old values `c - 1`, `c`, `c + 1`
+at `t`, where `c` is `t` rounded (halfway up) and kept within `1 .. n - 2`; with `n = 2` it is linear, with
+`n = 1` constant. Two directions are the product of the two weights. A missing value anywhere among the nine
+(four, two, three) makes the result missing, also where its weight is 0.
+
+Where a new position lies exactly halfway between two old ones, rounding errors decide: Origin computes `at`
+for a column as `k * (1 / (N - 1))` and for a row by adding `1 / (N - 1)` up `k` times. These two expressions
+reproduce the side taken at all 48 halfway columns and all 48 halfway rows of 15 pairs of size and factor
+(candidates of the other kind reproduce 29 or fewer of the rows). The whole rule reproduces the 50 cases of
+`cases/matrix_expand.json` (16 of them made after it was found) and the 10 expand cases of
+`cases/matrix_reversed.json`, to 1e-12.
 
 ## 5. Worksheet and matrix conversions (`matrix_convert.rs`)
 
@@ -110,6 +126,20 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
   floating point, which the rounding absorbs); 0 to 8 and 10: 79 / 80 (80). Without the rounding, 0, 1, 2, 3.1,
   the set with the short step, 0 to 5.5 and 0, 0.8, ..., 4 would be refused at tolerances Origin accepts. The same sets with `lr` = 1 have the same
   thresholds: the linear fit does not change the check. Y values in the first column follow the same rule.
+- The rest of the check (measured 2026-12-22, `cases/matrix_w2m.json`, 652 cases, the `ho-*` and `ho-m*` sets
+  drawn after the rules were found):
+  - `tol` must be 0 to 100: `-0.001`, `100.0001` and `100.5` are refused whatever the coordinates.
+  - When the steps add up to exactly zero (all equal, or ending where they began) every tolerance accepts:
+    `5, 5, 5`, `0, 10, 0` and `1, 2, 1, 2, 1` make matrices; `0.7, 0.1, 0.2, 0.9, 0.7`, whose floating-point
+    steps add up to -1.1E-16, is refused at 100.
+  - A missing coordinate takes part in the check as Origin's missing number, `-1.23456789E-300`, and a step
+    that comes out as that very number (a missing value after a 0) counts as 0. So `0, --, 20` is refused
+    below 100 (as `0, 0, 20`), `0, 0, --` is accepted at 0 and `--, 0, 0` only at 100.
+  - The range of the matrix runs from the first to the last coordinate. A missing first one gives 1, a missing
+    last one 10 (the range of a new matrix): `--, 10, 20` gives 1 to 20, `0, 10, --` gives 0 to 10.
+  - With `lr` = 1 the line is fitted with missing coordinates next to 0 (all missing: 1 to 10, no fit), and a
+    single coordinate is refused.
+  - Not measured: missing coordinates together with `trim` leaving rows or columns out; text in a label row.
 - Linear fit (`lr`, measured T726): the first and last coordinate are placed on the least-squares line through
   all coordinates against their position: X values 0, 1, 2, 3.1 accepted with tolerance 10 give the X range
   -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Argos computes.
@@ -126,11 +156,22 @@ give 52.5). Argos refuses points that do not fall on the grid with an error that
 (Origin, given scattered points, makes a grid of its own with a guessed size that has no meaning; this was
 measured for one set and is not copied).
 
-Other gridding methods of Origin (random: Renka-Cline, Shepard, thin plate spline; sparse) are not implemented.
+Of Origin's other gridding methods Argos has the thin plate spline (below); Renka-Cline, Shepard and Sparse are
+not implemented (T789), and their cases in `cases/matrix_grid.json` are listed as known.
 For scattered points Argos has its own method, `scatter_to_matrix`: Delaunay triangulation (Bowyer-Watson, up to
 20 000 points) read off a regular grid by linear interpolation, `4 * sqrt(n)` nodes on each side (at least 50, at
 most 250) over the bounding box; nodes outside the convex hull are missing. It is used by contour plots of XYZ
 columns and is not meant to reproduce any Origin method.
+
+### Thin plate spline (Origin's `xyz_tps`), measured 2026-12-22
+
+X and Y are scaled to 0..1 by their own ranges, the spline is `a + b x + c y + sum w_i r_i^2 ln r_i`, and the
+weights solve `(K + lambda I) w + P (a, b, c) = z`, `P^T w = 0`. The smoothing weight is **half the square of
+the mean distance between the scaled points**, the mean taken over all ordered pairs with each point itself
+included. It reproduces the 17 cases of `cases/matrix_grid.json` (5 to 120 points, 6 of them made after the
+rule was found) to 1.5E-7 absolute, except the set with X near 1000 (1.9E-5, listed as known). Fitting the
+weight freely to each case leaves the same residuals. Default size 35 x 35 (20 x 20 for Shepard, Renka-Cline
+and Sparse).
 
 ### Matrix to worksheet (Origin's `m2w`)
 
@@ -194,6 +235,8 @@ of a heat map's X axis are written rotated by 90 degrees. Ticks: the step neares
   `lo + k * (hi - lo) / n`, and of major level `j` it is `lo + j * (hi - lo) / major`. Float noise is part of
   what Origin shows (a scale from -3.3 to 3.3 has the middle label `-4.441E-16`); the same formulas reproduce it
   (tested).
+- Missing cells do not count: the range is that of the numbers present (36 cases, four data ranges with nine
+  patterns of missing cells, `crates/plot/tests/data/origin/matrix_contour.json`).
 - A value belongs to band `floor((v - lo) / (hi - lo) * n)`, the highest value to the last band. Values outside
   the scale (only possible with levels set by hand) are painted white above and black below for the rainbow
   palette (white both ways for blue-white-red).
@@ -564,9 +607,10 @@ to 0 is filled.
 
 ## 8. What was not verified, and what is left
 
-- Not run in Origin: XYZ gridding of scattered data
-  by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
-  colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
+- Not run in Origin: Origin's triangular contour picture; Origin's minor-tick, line-label and
+  colour-scale-title details; the picture of a contour plot with missing values (only its level range was
+  measured, section 6); reversed-axis matrices in plots (their numbers were measured, not their graphs).
+- Gridding: only the thin plate spline is matched (section 5); Renka-Cline, Shepard and Sparse are T789.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix
   windows (Matrix, Plot > Contour, Image), dialogs (Set Values, Dimensions, Convert, Plot Details levels tab),
   New > Matrix, explorer type "Matrix", copy and paste of cells.

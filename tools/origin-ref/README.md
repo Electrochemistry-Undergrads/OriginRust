@@ -7,14 +7,38 @@ results with numbers produced this way, on inputs that we generated ourselves.
 - It needs a computer with Origin installed. Tests never call it; they use the numbers that were
   copied into the test fixtures, with the tolerance written next to them.
 - The scripts in this folder are our own. They only call Origin's public scripting commands.
-- One Origin instance at a time: the scripts take a system-wide lock, so a second copy started
-  in parallel waits until the first has closed Origin.
+- Scripts without a window go through the **Origin pool** (below) when it is up; several run at once. Without the pool,
+  and for the tools that work on the screen (`origin-dialog.ps1`, `origin-screenshot.ps1`), one script runs at a time:
+  they take a system-wide lock, so a second one waits until the first has closed its Origin.
+- Every script starts Origin with `Start-OwnOrigin` (`origin-start.ps1`), which says which process it started, and
+  closes only that one.
 
 Example (PowerShell):
 
 ```
 .\run-labtalk.ps1 -Script integ-parabola.labtalk.txt -Vars area
 ```
+
+## Origin pool
+
+```
+.\origin-pool.ps1 start            # five hidden Origins, shared by all worktrees; does nothing when they are up
+.\origin-pool.ps1 status
+.\origin-pool.ps1 stop             # after the running jobs
+```
+
+Origin answers a command in less than a millisecond, but takes 4 to 7 seconds to start, and one at a time meant that
+callers waited for each other. The pool keeps started Origins and gives each the next script from a queue
+(`%LOCALAPPDATA%\Temp\argos-origin-pool`). `run-labtalk-safe.ps1`, `run-labtalk-lines.ps1` and `origin-cases.ps1` use it
+by themselves when it is up (`-NoPool` does not); nothing else changes for the caller.
+
+- Between two scripts the worker empties the project and deletes the session variables (`del -ra *`). A script that
+  depends on a session nobody used (loaded Origin C, X-Function settings of the last use) is run with `-Fresh`.
+- `origin-cases.ps1` splits the suites into scripts of 60 cases (`-ShardSize`). A suite whose cases depend on the cases
+  before them says `"one_session": true`.
+- A command that does not return in `-TimeoutSec` closes that worker's Origin only. In a case file it costs that case;
+  the worker starts Origin again, makes the books again and goes on with the next case.
+- A worker replaces its Origin after 40 scripts and ends after 45 minutes without work.
 
 ## Data-driven comparisons (start here for a new numerical comparison)
 

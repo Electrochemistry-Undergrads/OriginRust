@@ -416,6 +416,7 @@ dependencies = [
  "png 0.18.1",
  "resvg",
  "roxmltree",
+ "serde_json",
  "svg2pdf",
  "thiserror 2.0.21",
  "tiff",

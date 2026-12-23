@@ -74,12 +74,12 @@ public static class AfterInput {
 }
 "@
 try {
-  $before = @(Get-Process | ForEach-Object { $_.Id })
-  $origin = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $origin, $originPid = Start-OwnOrigin
   $origin.Visible = 1
   for ($i = 0; $i -lt 40 -and $null -eq $proc; $i++) {
     Start-Sleep -Milliseconds 500
-    $proc = Get-Process | Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
+    $proc = Get-Process | Where-Object { $_.Id -eq $originPid -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
   }
   if ($null -eq $proc) { throw 'The Origin window was not found.' }
   if ($Setup -ne '') { "setup=" + $origin.Execute((Get-Content -Raw -LiteralPath $Setup).Replace('%WORK%', $work)) }
@@ -237,8 +237,8 @@ finally {
     try { [void]$origin.Exit() } catch { "warning: Origin did not exit cleanly: $_" }
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($origin)
     Start-Sleep -Seconds 2
-    # Only the instance this script started (a process that was not there before) is stopped.
-    Get-Process | Where-Object { $before -notcontains $_.Id -and $_.ProcessName -like 'ORIGIN*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+    # Only the instance this script started is stopped: other scripts and the Origin pool have their own.
+    Get-Process -Id $originPid -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   }
   $lock.ReleaseMutex(); $lock.Dispose()
 }

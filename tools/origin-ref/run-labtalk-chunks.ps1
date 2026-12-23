@@ -25,7 +25,8 @@ try { $held = $lock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threadi
 if (-not $held) { throw 'lock timeout' }
 $origin = $null
 try {
-  $origin = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $origin, $originPid = Start-OwnOrigin
   $ok = $true
   $nl = [Environment]::NewLine
   foreach ($chunk in ($text -split '(?m)^###[^\r\n]*\r?\n')) { if ($chunk.Trim()) { $r1 = $origin.Execute($chunk); "chunk=$r1" } }

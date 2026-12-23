@@ -1,6 +1,6 @@
 """Data-driven Origin comparisons: case files -> LabTalk lines script -> raw output -> JSON fixtures.
 
-    python -I origin_cases.py gen   [--exclude DONE.json] OUT.lines.txt OUT.map.json CASES.json...
+    python -I origin_cases.py gen   [--exclude DONE.json] [--shard N] OUT.lines.txt OUT.map.json CASES.json...
     python -I origin_cases.py parse OUT.map.json RAW.out... --out-dir DIR [--keep-previous]
 
 `gen` writes one lines script for `run-labtalk-safe.ps1` covering every case file given (one Origin session for
@@ -10,6 +10,10 @@ per suite, `<suite>.json`, into DIR (crates/<crate>/tests/data/origin/; a `{crat
 file's `crate`, default calc). With --keep-previous a case that is not in
 the raw output keeps the Origin record of the fixture already in DIR (used to re-parse after editing case files). Every case gets an Origin status: ok, error
 (a command returned False or threw; the messages are kept), timeout or not_run. Nothing is dropped.
+
+With --shard N, `gen` writes OUT.<k>.lines.txt scripts of at most N cases of one suite each instead of one script, so
+that several Origins (origin-pool.ps1) can work at once; each script makes the books its cases need. The map is the
+same, and `parse` takes the raw outputs of all of them. A suite with `"one_session": true` is not split.
 
 The case format is documented in README.md, section "Data-driven comparisons".
 """
@@ -141,8 +145,13 @@ def gen(argv):
     if argv and argv[0] == '--exclude':
         exclude = set(json.load(open(argv[1])))
         argv = argv[2:]
+    shard = 0
+    if argv and argv[0] == '--shard':
+        shard = int(argv[1])
+        argv = argv[2:]
     out_script, out_map, case_files = argv[0], argv[1], argv[2:]
     lines = ['newbook;']  # Origin's COM session starts with no window; one empty book keeps Project.ActiveLayer valid
+    scripts = [lines]
     mp = {'suites': []}
     bk = 0
     cn = 0
@@ -157,86 +166,95 @@ def gen(argv):
         if not todo:
             mp['suites'].append(entry | {'cases': [dict(c, skipped=True) for c in cases]})
             continue
-        if s.get('setup'):
-            lines.append(f'octag$ = "SETUP {suite}";')
-            lines.extend(s['setup'])
-        book_names = {}
-        for name, cols in books.items():
-            if not any(c['book'] == name for c in todo):
-                continue
-            bk += 1
-            short = f'OC{bk}'
-            book_names[name] = short
-            lines.append(f'octag$ = "BOOK {suite} {name}";')
-            lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
-            for letter, vals in cols.items():
-                # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
-                as_list = f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};'
-                if len(as_list) <= LINE_MAX:
-                    lines.append(as_list)
+        size = shard if shard and not s.get('one_session') else len(todo)
+        recs = {}
+        for at in range(0, len(todo), size):
+            group = todo[at:at + size]
+            if shard:
+                lines = ['newbook;']
+                scripts.append(lines)
+                bk = 0
+            if s.get('setup'):
+                lines.append(f'octag$ = "SETUP {suite}";')
+                lines.extend(s['setup'])
+            book_names = {}
+            for name, cols in books.items():
+                if not any(c['book'] == name for c in group):
                     continue
-                # A longer column is written in pieces through a range variable, each command shorter than LINE_MAX:
-                # Origin closes (RPC failure) when one command line is longer than about 3000 characters (measured).
-                start = 0
-                while start < len(vals):
-                    end, body = start, ''
-                    while end < len(vals):
-                        item = 'NANUM' if vals[end] is None else repr(vals[end])
-                        longer = f'{body}, {item}' if body else item
-                        if body and len(longer) + 60 > LINE_MAX:
-                            break
-                        body, end = longer, end + 1
-                    if start == 0:
-                        lines.append(f'col({letter}) = {{{body}}};')
-                    else:
-                        lines.append(f'range oc = col({letter})[{start + 1}:{end}]; oc = {{{body}}};')
-                    start = end
-            lines.append(f'#[{short}]Sheet1')
-        for c in cases:
-            key = f'{suite}/{c["id"]}'
-            rec = dict(c)
-            if c.get('recorded'):
-                entry['cases'].append(rec)
-                continue
-            if key in exclude:
-                rec['skipped'] = True
-                entry['cases'].append(rec)
-                continue
-            cn += 1
-            prefix = f'c{cn}_'
-            outs = []
-            call = c['origin']
-            call = (call if isinstance(call, list) else [call]) + list(c.get('tail', []))
-            rbook = f'OCR{cn}' if c.get('result_book') else None
-            body = [render(l, c.get('args', {}), prefix, outs, rbook, book_names[c['book']]) for l in call]
-            short = book_names[c['book']]
-            lines.append(f'octag$ = "CASE {key}";')
-            lines.append(f'win -a {short};')
-            for l in c.get('pre', []):
-                lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}', short))
-            if outs:
-                lines.append(' '.join(f'double {prefix}{o} = NANUM;' for o in dict.fromkeys(outs)))
-            lines.extend(body)
-            for o in dict.fromkeys(outs):
-                lines.append(f'?{prefix}{o}')
-            sheet = {k: dict(v) for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
-            # Each output may name its own sheet (`"in"`, filled in like the origin lines); the sheets are dumped in
-            # the order of first use, the case's `sheet_name` (default Sheet1) for outputs without one.
-            order = []
-            for k, v in sheet.items():
-                v['in'] = render(v.get('in', c.get('sheet_name', 'Sheet1')), c.get('args', {}), '', [])
-                if v['in'] not in order:
-                    order.append(v['in'])
-            for name in order:
-                lines.append(f'#[{rbook or short}]{name}')
-            rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short,
-                       sheet_order=order)
-            entry['cases'].append(rec)
+                bk += 1
+                short = f'OC{bk}'
+                book_names[name] = short
+                lines.append(f'octag$ = "BOOK {suite} {name}";')
+                lines.append(f'newbook; win -r %H {short}; wks.ncols = {len(cols)};')
+                for letter, vals in cols.items():
+                    # NANUM inside the list gives a missing cell; `col(A)[2] = NANUM` afterwards does not always (measured).
+                    as_list = f'col({letter}) = {{{", ".join("NANUM" if v is None else repr(v) for v in vals)}}};'
+                    if len(as_list) <= LINE_MAX:
+                        lines.append(as_list)
+                        continue
+                    # A longer column is written in pieces through a range variable, each command shorter than LINE_MAX:
+                    # Origin closes (RPC failure) when one command line is longer than about 3000 characters (measured).
+                    start = 0
+                    while start < len(vals):
+                        end, body = start, ''
+                        while end < len(vals):
+                            item = 'NANUM' if vals[end] is None else repr(vals[end])
+                            longer = f'{body}, {item}' if body else item
+                            if body and len(longer) + 60 > LINE_MAX:
+                                break
+                            body, end = longer, end + 1
+                        if start == 0:
+                            lines.append(f'col({letter}) = {{{body}}};')
+                        else:
+                            lines.append(f'range oc = col({letter})[{start + 1}:{end}]; oc = {{{body}}};')
+                        start = end
+                lines.append(f'#[{short}]Sheet1')
+            for c in group:
+                key = f'{suite}/{c["id"]}'
+                rec = dict(c)
+                cn += 1
+                prefix = f'c{cn}_'
+                outs = []
+                call = c['origin']
+                call = (call if isinstance(call, list) else [call]) + list(c.get('tail', []))
+                rbook = f'OCR{cn}' if c.get('result_book') else None
+                body = [render(l, c.get('args', {}), prefix, outs, rbook, book_names[c['book']]) for l in call]
+                short = book_names[c['book']]
+                lines.append(f'octag$ = "CASE {key}";')
+                lines.append(f'win -a {short};')
+                for l in c.get('pre', []):
+                    lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}', short))
+                if outs:
+                    lines.append(' '.join(f'double {prefix}{o} = NANUM;' for o in dict.fromkeys(outs)))
+                lines.extend(body)
+                for o in dict.fromkeys(outs):
+                    lines.append(f'?{prefix}{o}')
+                sheet = {k: dict(v) for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
+                # Each output may name its own sheet (`"in"`, filled in like the origin lines); the sheets are dumped in
+                # the order of first use, the case's `sheet_name` (default Sheet1) for outputs without one.
+                order = []
+                for k, v in sheet.items():
+                    v['in'] = render(v.get('in', c.get('sheet_name', 'Sheet1')), c.get('args', {}), '', [])
+                    if v['in'] not in order:
+                        order.append(v['in'])
+                for name in order:
+                    lines.append(f'#[{rbook or short}]{name}')
+                rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short,
+                           sheet_order=order)
+                recs[c['id']] = rec
+        entry['cases'] = [recs[c['id']] if c['id'] in recs else dict(c) if c.get('recorded') else dict(c, skipped=True) for c in cases]
         mp['suites'].append(entry)
-    lines.append('octag$ = "END";')
-    write_atomic(out_script, '\n'.join(lines) + '\n')
+    if shard:
+        scripts = scripts[1:]   # the first one holds nothing but the empty book
+        base = re.sub(r'\.lines\.txt$', '', out_script)
+        names = [f'{base}.{k}.lines.txt' for k in range(1, len(scripts) + 1)]
+    else:
+        names = [out_script]
+    for name, script in zip(names, scripts):
+        script.append('octag$ = "END";')
+        write_atomic(name, '\n'.join(script) + '\n')
     write_atomic(out_map, json.dumps(mp, indent=1))
-    print(f'{cn} cases, {len(lines)} lines -> {out_script}')
+    print(f'{cn} cases, {sum(map(len, scripts))} lines -> {len(names)} script(s) {names[0] if names else ""}')
 
 
 # ---------------------------------------------------------------------------------------------- parse
@@ -249,7 +267,10 @@ def num(text):
         return None   # "--" is a report cell with nothing to show
     if text.endswith('%'):
         text = text[:-1]   # a percentage cell reads as the number before the sign (56.31% -> 56.31)
-    v = float(text)
+    try:
+        v = float(text)
+    except ValueError:
+        return None   # a sentence in place of the number ("Bowker's test unavailable when ..."): no number shown
     if v == MISSING or math.isnan(v):
         return None
     if math.isinf(v):  # JSON has no infinity: kept as a string, read back as infinity by origin_value
@@ -263,21 +284,18 @@ def problems(lines):
 
 
 def split_sections(raw_lines):
-    """Raw output -> list of (kind, key, lines) per tagged section, plus whether the run was cut short."""
+    """Raw output -> list of (kind, key, lines) per tagged section."""
     secs = []
     cur = ('PRE', '', [])
-    cut = None
     for l in raw_lines:
         m = TAG.match(l)
         if m:
             secs.append(cur)
             cur = (m.group(2), m.group(3), [])
             continue
-        if l.startswith('#TIMEOUT') or l.startswith('#EXC'):
-            cut = l
         cur[2].append(l)
     secs.append(cur)
-    return secs, cut
+    return secs
 
 
 
@@ -340,8 +358,7 @@ def parse(argv):
     setup_msgs = {}
     for raw in raws:
         lines = open(raw, encoding='utf-8', errors='replace').read().split('\n')
-        secs, cut = split_sections(lines)
-        last_case = None
+        secs = split_sections(lines)
         for kind, key, body in secs:
             if kind == 'BOOK':
                 book_checks[key] = (sheets_in(body), problems(body))
@@ -349,10 +366,8 @@ def parse(argv):
                 setup_msgs[key] = problems(body)
             if kind != 'CASE':
                 continue
-            last_case = key
-            results[key] = body
-        if cut and last_case:
-            results[last_case] = results[last_case] + ['#CUT ' + cut]
+            # The line is in the section of the case that hung; a pool worker goes on with the next case after it.
+            results[key] = body + ['#CUT ' + l for l in body if l.startswith(('#TIMEOUT', '#EXC'))]
     summary = {'ok': 0, 'error': 0, 'timeout': 0, 'not_run': 0}
     out_pattern = out_dir
     for s in mp['suites']:

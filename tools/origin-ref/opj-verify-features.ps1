@@ -44,9 +44,9 @@ try {
   New-Item -ItemType Directory -Path $tmp | Out-Null
   $copy = Join-Path $tmp ([IO.Path]::GetFileName($source))
   Copy-Item -LiteralPath $source -Destination $copy
-  $before = @(Get-Process | Where-Object { $_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*' } | ForEach-Object { $_.Id })
-  $o = New-Object -ComObject Origin.Application
-  $started = @(Get-Process | Where-Object { ($_.Name -like 'Origin*' -or $_.Name -like 'ORIGIN~*') -and $before -notcontains $_.Id } | ForEach-Object { $_.Id })
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $o, $originPid = Start-OwnOrigin
+  $started = @($originPid)
   Add-Type -TypeDefinition 'using System; using System.Diagnostics; using System.Threading; public static class OpjWatchdog4 { static Timer t; public static void Start(int[] pids, int ms) { t = new Timer(delegate { foreach (int p in pids) { try { Process.GetProcessById(p).Kill(); } catch { } } }, null, ms, Timeout.Infinite); } public static void Stop() { if (t != null) t.Dispose(); } }' -ErrorAction SilentlyContinue
   [OpjWatchdog4]::Start([int[]]$started, $TimeoutSec * 1000)
   $ok = $o.Load($copy, $true)

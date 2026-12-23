@@ -141,15 +141,15 @@ if (-not $held) { throw 'Another Origin reference run held the lock for more tha
 $origin = $null
 $proc = $null
 try {
-  $before = @(Get-Process | ForEach-Object { $_.Id })
-  $origin = New-Object -ComObject Origin.Application
+  . (Join-Path $PSScriptRoot 'origin-start.ps1')
+  $origin, $originPid = Start-OwnOrigin
   $origin.Visible = 1
   Start-Sleep -Milliseconds 3000
   if ($Setup -ne '') {
     $text = Get-Content -Raw -LiteralPath $Setup
     "execute=" + $origin.Execute($text)
   }
-  $proc = Get-Process | Where-Object { $before -notcontains $_.Id -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
+  $proc = Get-Process | Where-Object { $_.Id -eq $originPid -and $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like 'Origin*' } | Select-Object -First 1
   if ($null -eq $proc) { throw 'The Origin window was not found.' }
   $hwnd = $proc.MainWindowHandle
   [void][ArgosWin]::ShowWindow($hwnd, 1)

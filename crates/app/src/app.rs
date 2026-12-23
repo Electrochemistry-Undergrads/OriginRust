@@ -10683,7 +10683,7 @@ fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
 
 /// The lines of [`fit_lines`] that come from the report alone.
 fn fit_report_lines(r: &argos_core::fitting::Report) -> Vec<String> {
-    let n = |v: f64| argos_core::format::format_general(v, 6);
+    let n = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
     let mut lines = vec![format!("{}: {}", r.model, r.equation)];
     for p in &r.params {
         lines.push(if p.fixed {

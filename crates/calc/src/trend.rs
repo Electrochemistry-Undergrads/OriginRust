@@ -12,8 +12,8 @@
 //!   offset (years 2000 to 2030) neither under- nor overflows.
 //! * R-squared is `1 - SSres / SStot` in the space that was fitted: on `y` for linear, polynomial
 //!   and logarithmic, on `ln y` for power and exponential (Excel-style). It is `None` when the
-//!   total sum of squares is zero or only rounding (`crate::util::flat`): a constant `y` has no R-squared, and its fit is snapped to the exact constant
-//!   (`y = c`, a flat curve) instead of showing noise slopes.
+//!   total sum of squares is zero or only rounding (`crate::util::flat`): a constant `y` has no R-squared,
+//!   and its fit is snapped to the exact constant (`y = c`, a flat curve) instead of showing noise slopes.
 //! * A polynomial of order `m` needs `m + 1` distinct x among the points that enter the fit.
 //! * Moving average: the trailing mean of `window` consecutive points taken in increasing X order
 //!   (stable for equal X), reported at the X of the last point of each window.

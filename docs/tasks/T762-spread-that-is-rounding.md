@@ -46,7 +46,18 @@ ANOVAs of T761.
 
 ## How checked
 
- - to fill
+- Five random sweeps through the commands, the last round without an unexplained difference:
+  - 1724 runs on data without error (35 cases: western blot, k-means, t-test, outliers, normality, correlation, variance test, ACF,
+    stationarity, change points, capability, PCA, stability, qPCR, effects, split plot, all linear fits, comparison, ROUT; units
+    1E-12 to 1E12, constants that differ in the last place, missing bands, lanes near the background): no p other than 0, 1 or empty.
+  - 880 runs with a real spread of about 5 on a level of 1E6, 1E9 or 1E12 against the same data without the level, and scipy's
+    ANOVA, Tukey, t, correlation and regression. The differences left are those named under Left.
+  - 1920 and 420 runs on ordinary data against the build before the change: the same to 1E-9 except the multiple regression and best
+    subsets of variables in very different units, where a solution in exact fractions shows the new coefficients within
+    9E-7 and the old ones up to 6E-2 off, and one warning that is worded anew.
+  - 300 circles and ellipses through exact and noisy points.
+- Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`), the notes in the core
+  tests of `western.rs` and `multivariate.rs`, the gadgets in `stats_fit_gadgets.rs`. All tests against Origin pass unchanged.
 
 ## Left
 

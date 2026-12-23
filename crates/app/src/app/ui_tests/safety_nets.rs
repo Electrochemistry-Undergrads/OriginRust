@@ -65,6 +65,23 @@ fn act(h: &mut Harness<'static, ArgosApp>, action: Action) {
     settle(h);
 }
 
+/// Makes a file `days` old.
+fn age(path: &Path, days: u64) {
+    let when = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
+    std::fs::OpenOptions::new().write(true).open(path).unwrap().set_modified(when).unwrap();
+}
+
+/// File > New and the answer "Don't save".
+fn new_without_saving(h: &mut Harness<'static, ArgosApp>) {
+    act(h, Action::NewProject);
+    click(h, "Don't save");
+}
+
+fn open(h: &mut Harness<'static, ArgosApp>, path: &Path) {
+    h.state_mut().open_picked(path.to_path_buf());
+    settle(h);
+}
+
 /// Makes the project modified.
 fn change(h: &mut Harness<'static, ArgosApp>) {
     act(h, Action::NewGraph);
@@ -287,10 +304,6 @@ fn start_up_drops_copies_older_than_seven_days_and_no_backups() {
     let copy = place.unsaved("UNTITLED.argos");
     std::fs::create_dir_all(&place.folders.backup).unwrap();
     std::fs::copy(&copy, place.backup("old.argos")).unwrap();
-    let age = |path: &Path, days: u64| {
-        let when = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60);
-        std::fs::OpenOptions::new().write(true).open(path).unwrap().set_modified(when).unwrap();
-    };
     age(&copy, 6);
     place.start(Vec::new());
     assert!(copy.exists());
@@ -301,4 +314,190 @@ fn start_up_drops_copies_older_than_seven_days_and_no_backups() {
     assert!(place.backup("old.argos").exists());
     assert!(h.state().logs.messages.iter().any(|m| m.text.contains("older than 7 days")));
     assert!(!has_label(&h, "Recover"));
+}
+
+#[test]
+fn dont_save_never_writes_over_the_users_own_file_in_the_unsaved_folder() {
+    let place = Place::new("own-file");
+    let mut h = place.start(vec![data_file("nets-own-file")]);
+    new_without_saving(&mut h);
+    // The user opens the copy and saves it under a name of its own, in the same folder.
+    open(&mut h, &place.unsaved("UNTITLED.argos"));
+    let mine = place.unsaved("thesis.argos");
+    assert!(h.state_mut().save_to(mine.clone()));
+    let bytes = std::fs::read(&mine).unwrap();
+    change(&mut h);
+    new_without_saving(&mut h);
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes, "the user declined to save");
+    assert_eq!(names(&place.folders.unsaved), ["thesis (2).argos", "thesis.argos"]);
+    // Opened again, changed and not saved: the same, and one copy is enough.
+    open(&mut h, &mine);
+    change(&mut h);
+    let changed = content(h.state().doc.project());
+    new_without_saving(&mut h);
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+    assert_eq!(names(&place.folders.unsaved), ["thesis (2).argos", "thesis.argos"]);
+    assert_eq!(content(&project_file::load(&place.unsaved("thesis (2).argos")).unwrap()), changed);
+    // A week later the copy goes and the user's file stays.
+    drop(h);
+    age(&mine, 8);
+    age(&place.unsaved("thesis (2).argos"), 8);
+    place.start(Vec::new());
+    assert_eq!(names(&place.folders.unsaved), ["thesis.argos"]);
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+}
+
+#[test]
+fn a_file_of_the_user_named_untitled_is_spared_too() {
+    let place = Place::new("bystander");
+    let mut h = place.start(vec![data_file("nets-bystander")]);
+    let mine = place.unsaved("UNTITLED.argos");
+    std::fs::create_dir_all(&place.folders.unsaved).unwrap();
+    project_file::save(&Project::new(), &mine).unwrap();
+    let bytes = std::fs::read(&mine).unwrap();
+    let before = content(h.state().doc.project());
+    new_without_saving(&mut h);
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+    assert_eq!(content(&project_file::load(&place.unsaved("UNTITLED (2).argos")).unwrap()), before);
+}
+
+#[test]
+fn an_old_copy_that_argos_is_started_with_is_opened_and_not_dropped() {
+    let place = Place::new("start-with-old");
+    let mut h = place.start(vec![data_file("nets-start-with-old")]);
+    let before = content(h.state().doc.project());
+    new_without_saving(&mut h);
+    drop(h);
+    let copy = place.unsaved("UNTITLED.argos");
+    let other = place.unsaved("other.argos");
+    std::fs::copy(&copy, &other).unwrap();
+    age(&copy, 8);
+    age(&other, 8);
+    let h = place.start(vec![copy.clone()]);
+    assert_eq!(content(h.state().doc.project()), before);
+    assert_eq!(names(&place.folders.unsaved), ["UNTITLED.argos"], "the other one is dropped as always");
+    drop(h);
+    // The same for a recovery file of more than 30 days.
+    let orphan = plant_orphan(&place, &before, None);
+    age(&orphan, 31);
+    let h = place.start(vec![orphan.clone()]);
+    assert_eq!(content(h.state().doc.project()), before);
+    assert!(orphan.exists());
+}
+
+/// What a crashed run leaves in the recovery folder: the project file.
+fn plant_orphan(place: &Place, project: &Project, original: Option<&Path>) -> PathBuf {
+    argos_io::recovery::Session::start(&place.dir.join("Recovery")).unwrap().save(project, original).unwrap()
+}
+
+#[test]
+fn a_recovery_file_opened_from_its_folder_is_nobodys_file() {
+    let place = Place::new("recovery-file");
+    let mut h = place.start(vec![data_file("nets-recovery-file")]);
+    let before = content(h.state().doc.project());
+    let file = place.dir.join("lab.argos");
+    assert!(h.state_mut().save_to(file.clone()));
+    let orphan = plant_orphan(&place, &before, Some(&file));
+    open(&mut h, &orphan);
+    assert_eq!(content(h.state().doc.project()), before);
+    assert!(h.state().path.is_none(), "Save must not write into the recovery folder");
+    assert_eq!(h.state().recovered_from.as_deref(), Some(file.as_path()));
+    assert_eq!(h.state().folder().as_deref(), Some(place.dir.as_path()));
+    assert!(h.state().doc.dirty, "its file may be removed, so it counts as not saved");
+    assert!(h.state().recent.projects().iter().all(|p| *p != orphan));
+    // Saved: the recovery is not offered again.
+    assert!(h.state_mut().save_to(file.clone()));
+    assert!(!orphan.exists());
+    assert_eq!(content(&project_file::load(&file).unwrap()), before);
+
+    // One without a known file: no name to suggest, and the choosers start elsewhere.
+    let orphan = plant_orphan(&place, &before, None);
+    open(&mut h, &orphan);
+    assert!(h.state().path.is_none() && h.state().recovered_from.is_none());
+    assert_ne!(h.state().folder(), Some(place.dir.join("Recovery")));
+    // Not saved: the copy goes to the unsaved folder and the recovery file stays.
+    new_without_saving(&mut h);
+    assert_eq!(names(&place.folders.unsaved), ["UNTITLED.argos"]);
+    assert!(orphan.exists());
+
+    // A project of the user that lies in the recovery folder is an ordinary file.
+    let mine = place.dir.join("Recovery").join("thesis.argos");
+    project_file::save(&before, &mine).unwrap();
+    open(&mut h, &mine);
+    assert_eq!(h.state().path.as_deref(), Some(mine.as_path()));
+    assert!(!h.state().doc.dirty);
+}
+
+#[test]
+fn the_recovery_file_argos_is_started_with_is_not_offered_as_well() {
+    let place = Place::new("recovery-start");
+    let project = Project::new();
+    let (first, second) = (plant_orphan(&place, &project, None), plant_orphan(&place, &project, None));
+    let h = place.start(vec![second.clone()]);
+    let offered: Vec<PathBuf> =
+        h.state().recovery_offer.as_ref().unwrap().orphans.iter().map(|r| r.project.clone()).collect();
+    assert_eq!(offered, std::slice::from_ref(&first));
+    drop(h);
+    std::fs::remove_file(&first).unwrap();
+    let h = place.start(vec![second.clone()]);
+    assert!(h.state().recovery_offer.is_none() && second.exists());
+}
+
+#[test]
+fn opening_this_runs_own_recovery_file_does_not_lose_it() {
+    let place = Place::new("own-recovery");
+    let mut h = place.start(vec![data_file("nets-own-recovery")]);
+    let before = content(h.state().doc.project());
+    let snapshot = h.state().autosave_snapshot();
+    let revision = h.state().doc.revision();
+    h.state_mut().autosave.write_now(&snapshot, None, revision).unwrap();
+    let own = h.state().autosave.project_path().unwrap();
+    open(&mut h, &own);
+    click(&mut h, "Don't save");
+    settle(&mut h);
+    assert_eq!(content(h.state().doc.project()), before);
+    assert!(h.state().path.is_none() && h.state().doc.dirty);
+    assert!(own.exists(), "the recovery stays while the project is not saved");
+}
+
+#[test]
+fn choosers_do_not_start_in_the_backup_folder_after_an_opj_from_there() {
+    let place = Place::new("backup-opj");
+    let mut h = place.start(vec![data_file("nets-backup-opj")]);
+    let file = place.dir.join("lab.opj");
+    assert!(h.state_mut().save_to(file.clone()));
+    assert!(h.state_mut().save(false));
+    // As the backup of a file that Origin wrote: no companion, so it is read from the .opj.
+    std::fs::remove_file(place.backup("lab.opj.argos")).unwrap();
+    open(&mut h, &place.backup("lab.opj"));
+    assert!(h.state().path.is_none());
+    assert_ne!(h.state().folder(), Some(place.folders.backup.clone()));
+}
+
+#[test]
+fn restoring_a_damaged_project_keeps_the_good_backup() {
+    let place = Place::new("restore");
+    let file = place.dir.join("lab.argos");
+    let mut h = place.start(vec![data_file("nets-restore")]);
+    assert!(h.state_mut().save_to(file.clone()));
+    assert!(h.state_mut().save(false));
+    let good = std::fs::read(place.backup("lab.argos")).unwrap();
+    std::fs::write(&file, "corrupted").unwrap();
+    open(&mut h, &place.backup("lab.argos"));
+    // The save fails: a folder is where its temporary file goes.
+    let blocked = place.dir.join(format!(".lab.argos.{}.tmp", std::process::id()));
+    std::fs::create_dir(&blocked).unwrap();
+    assert!(!h.state_mut().save_to(file.clone()));
+    assert_eq!(std::fs::read(place.backup("lab.argos")).unwrap(), good);
+    assert_eq!(std::fs::read(place.backup("lab (2).argos")).unwrap(), b"corrupted", "nothing is thrown away");
+    assert!(!h.state_mut().save_to(file.clone()));
+    assert_eq!(names(&place.folders.backup), ["lab (2).argos", "lab.argos"], "a second try keeps no second copy");
+    // The next try works, and from then on the project has its one backup again.
+    std::fs::remove_dir(&blocked).unwrap();
+    h.state_mut().message = None;
+    assert!(h.state_mut().save_to(file.clone()));
+    assert_eq!(std::fs::read(place.backup("lab.argos")).unwrap(), good);
+    let restored = std::fs::read(&file).unwrap();
+    assert!(h.state_mut().save(false));
+    assert_eq!(std::fs::read(place.backup("lab.argos")).unwrap(), restored);
 }

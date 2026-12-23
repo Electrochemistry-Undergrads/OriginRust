@@ -63,11 +63,34 @@ pub fn is_in(path: &Path, dir: &Path) -> bool {
     }
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
+/// True when both names are one file, also through links and relative names.
+pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
         _ => a == b,
     }
+}
+
+/// `<name> (2).<ext>`, `<name> (3).<ext>`... beside `path`.
+fn numbered(path: &Path) -> impl Iterator<Item = PathBuf> + use<> {
+    let path = path.to_path_buf();
+    let stem = path.file_stem().unwrap_or_default().to_os_string();
+    let extension = path.extension().map(|e| e.to_os_string());
+    (2u32..).map(move |n| {
+        let mut name = stem.clone();
+        name.push(format!(" ({n})"));
+        if let Some(e) = &extension {
+            name.push(".");
+            name.push(e);
+        }
+        path.with_file_name(name)
+    })
+}
+
+/// True when nothing, not even a dangling link, can be seen under this name. (In a folder that cannot be read every name
+/// is free; the write then fails and says why.)
+fn is_free(path: &Path) -> bool {
+    path.symlink_metadata().is_err()
 }
 
 // ----- Project Backup ------------------------------------------------------------------------
@@ -105,11 +128,18 @@ fn stage(source: &Path, dir: &Path) -> Result<PathBuf, IoError> {
     Ok(tmp)
 }
 
+/// True when both are regular files with the same bytes.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    let len = |p: &Path| p.symlink_metadata().ok().filter(|m| m.is_file()).map(|m| m.len());
+    len(a).is_some() && len(a) == len(b) && matches!((std::fs::read(a), std::fs::read(b)), (Ok(x), Ok(y)) if x == y)
+}
+
 /// Before a save writes over `path`: copies the version on disk to `dir`, under the same file name, in place of an
-/// older backup of that name. For an `.opj` its companion `.opj.argos` goes along (and a companion of an older backup
+/// older backup of that name. The backup the project was opened from (`opened`) is not replaced: until the save has
+/// worked it may be the only good version, so the version on disk gets a numbered name beside it. For an `.opj` its companion `.opj.argos` goes along (and a companion of an older backup
 /// goes away when there is none now). Returns the backup, or `None` when there is nothing to copy: no file yet, or
 /// `path` is itself in the backup folder. A link in the backup folder is replaced, never written through.
-pub fn backup_previous(path: &Path, dir: &Path) -> Result<Option<PathBuf>, IoError> {
+pub fn backup_previous(path: &Path, dir: &Path, opened: Option<&Path>) -> Result<Option<PathBuf>, IoError> {
     let companion = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("opj"))
@@ -122,11 +152,22 @@ pub fn backup_previous(path: &Path, dir: &Path) -> Result<Option<PathBuf>, IoErr
     }
     std::fs::create_dir_all(dir).map_err(|e| IoError::io(dir, e))?;
     // All copies are made before the first replaces an older backup, so a full disk leaves the older backup whole.
+    let plain = dir.join(path.file_name().unwrap_or_default());
+    let holds = |main: &Path| {
+        opened.is_some_and(|o| !is_free(o) && (same_file(o, main) || same_file(o, &save::companion_path(main))))
+    };
+    let main = if holds(&plain) {
+        let usable = |p: &PathBuf| (is_free(p) || same_bytes(path, p)) && is_free(&save::companion_path(p));
+        numbered(&plain).find(usable).unwrap_or(plain)
+    } else {
+        plain
+    };
     let mut staged = Vec::new();
     let mut result = Ok(());
     for source in &sources {
+        let target = if Some(source) == companion.as_ref() { save::companion_path(&main) } else { main.clone() };
         match stage(source, dir) {
-            Ok(tmp) => staged.push((tmp, dir.join(source.file_name().unwrap_or_default()))),
+            Ok(tmp) => staged.push((tmp, target)),
             Err(e) => {
                 result = Err(e);
                 break;
@@ -143,7 +184,7 @@ pub fn backup_previous(path: &Path, dir: &Path) -> Result<Option<PathBuf>, IoErr
     }
     result?;
     if companion.is_none() {
-        let stale = save::companion_path(&staged[0].1);
+        let stale = save::companion_path(&main);
         if project_file::is_companion(&stale) {
             recovery::remove_regular(&stale)?;
         }
@@ -171,31 +212,37 @@ pub fn unsaved_path(dir: &Path, original: Option<&Path>) -> PathBuf {
     dir.join(name)
 }
 
-/// `path`, or when that is the file `taken`, the first free `<name> (2).argos`, `<name> (3).argos`...
-pub fn beside_taken(path: PathBuf, taken: Option<&Path>) -> PathBuf {
-    if !taken.is_some_and(|t| same_file(t, &path)) {
+/// The name the manifest of a copy gives the project's file; empty for none.
+fn original_text(original: Option<&Path>) -> String {
+    // A relative name (a file named on the command line) would mean another file in a later run.
+    original
+        .map(|p| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Where a copy that should go to `path` can be written without harm: there, when nothing or an unsaved copy has that
+/// name. A file of the user in that place, or the file `taken` (it is about to be opened), is never written over: then
+/// the copy is `<name> (2).argos`, `<name> (3).argos`..., the first that is free or an earlier copy of the same named
+/// project.
+pub fn unsaved_target(path: PathBuf, original: Option<&Path>, taken: Option<&Path>) -> PathBuf {
+    let is_taken = |p: &Path| taken.is_some_and(|t| same_file(t, p));
+    if !is_taken(&path) && (is_free(&path) || unsaved_original(&path).is_some()) {
         return path;
     }
-    let stem = path.file_stem().unwrap_or_default().to_os_string();
-    let numbered = |n: u32| {
-        let mut name = stem.clone();
-        name.push(format!(" ({n}).{}", project_file::EXTENSION));
-        path.with_file_name(name)
-    };
-    (2..).map(numbered).find(|p| p.symlink_metadata().is_err()).unwrap_or(path)
+    let own = original.map(|_| PathBuf::from(original_text(original)));
+    let usable =
+        |p: &PathBuf| is_free(p) || (own.is_some() && !is_taken(p) && unsaved_original(p) == Some(own.clone()));
+    numbered(&path).find(usable).unwrap_or(path)
 }
 
 /// Writes `project`, which belongs to the file `original`, to `target` in the unsaved folder when the file is smaller
-/// than `limit` bytes. The file is marked as an unsaved copy and names `original`.
+/// than `limit` bytes. The file is marked as an unsaved copy and names `original`. Whatever has that name is replaced;
+/// [`unsaved_target`] finds a name that is safe.
 pub fn keep_unsaved(project: &Project, original: Option<&Path>, target: &Path, limit: u64) -> Result<Kept, IoError> {
     if let Some(dir) = target.parent() {
         std::fs::create_dir_all(dir).map_err(|e| IoError::io(dir, e))?;
     }
-    // A relative name (a file named on the command line) would mean another file in a later run.
-    let original = original
-        .map(|p| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let written = project_file::save_unsaved(project, target, &original, limit)?;
+    let written = project_file::save_unsaved(project, target, &original_text(original), limit)?;
     Ok(if written { Kept::Written(target.to_path_buf()) } else { Kept::TooLarge })
 }
 
@@ -215,14 +262,20 @@ pub fn discard_unsaved(copy: &Path) -> Result<bool, IoError> {
     recovery::remove_regular(copy).map(|()| true)
 }
 
-/// After the project was saved as `saved`: removes the unsaved copy of that same project. The copy of a project of
-/// the same name in another folder stays. True when a copy was removed.
+/// After the project was saved as `saved`: removes the unsaved copy of that same project, also a numbered one. The
+/// copy of a project of the same name in another folder stays. True when a copy was removed.
 pub fn saved(dir: &Path, saved: &Path) -> Result<bool, IoError> {
-    let copy = unsaved_path(dir, Some(saved));
-    match unsaved_original(&copy) {
-        Some(Some(original)) if same_file(&original, saved) && !same_file(&copy, saved) => discard_unsaved(&copy),
-        _ => Ok(false),
+    let plain = unsaved_path(dir, Some(saved));
+    let mut removed = false;
+    for copy in std::iter::once(plain.clone()).chain(numbered(&plain).take_while(|p| !is_free(p))) {
+        if let Some(Some(original)) = unsaved_original(&copy)
+            && same_file(&original, saved)
+            && !same_file(&copy, saved)
+        {
+            removed |= discard_unsaved(&copy)?;
+        }
     }
+    Ok(removed)
 }
 
 /// True for the temporary file of a copy: `.<name>.<ext>.<pid>.tmp` or `.<name>.<ext>.<pid>.<n>.tmp`.
@@ -233,10 +286,14 @@ fn is_temporary(name: &str) -> bool {
 }
 
 /// Removes the unsaved copies in `dir` that are older than `max_age` at `now`, and returns how many. Only files with
-/// the mark of an unsaved copy count, and temporary files a killed write left behind (these are not counted).
-pub fn prune_unsaved(dir: &Path, max_age: Duration, now: SystemTime) -> usize {
+/// the mark of an unsaved copy count, and temporary files a killed write left behind (these are not counted). The files
+/// `keep` stay: they are about to be opened.
+pub fn prune_unsaved(dir: &Path, max_age: Duration, now: SystemTime, keep: &[PathBuf]) -> usize {
     let mut dropped = 0;
     for (path, name) in old_files(dir, max_age, now) {
+        if keep.iter().any(|k| same_file(k, &path)) {
+            continue;
+        }
         if is_temporary(&name) {
             let _ = recovery::remove_regular(&path);
         } else if name.ends_with(".argos") && discard_unsaved(&path).unwrap_or(false) {

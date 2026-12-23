@@ -14,7 +14,7 @@
 //! The rules are in `docs/spec/autosave.md`.
 
 use crate::error::IoError;
-use crate::{project_file, save};
+use crate::{project_file, safety_copies, save};
 use argos_core::Project;
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions, TryLockError};
@@ -428,6 +428,18 @@ pub fn list_orphans(dir: &Path) -> Vec<Recovery> {
     found
 }
 
+/// True when `path` is named as a session names its project file and is a regular file. The caller checks the folder.
+/// A user's own `thesis.argos` in the recovery folder is not one.
+pub fn is_recovery_file(path: &Path) -> bool {
+    let id = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".argos"));
+    id.is_some_and(valid_id) && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
+}
+
+/// The file the project in the recovery file `project` belongs to, when its sidecar names one.
+pub fn original_of(project: &Path) -> Option<PathBuf> {
+    read_sidecar(&project.with_extension("json"))?.original_path()
+}
+
 /// Removes a recovery's project file, sidecar and lock file. Fails, and removes nothing, when an
 /// instance holds the lock.
 pub fn discard(recovery: &Recovery) -> Result<(), IoError> {
@@ -454,10 +466,13 @@ pub fn load(recovery: &Recovery) -> Result<Project, IoError> {
 
 /// Discards every recovery of a gone instance whose project file is older than `max_age` at `now`,
 /// and returns how many. Files of running instances are never touched. Leftovers without a project
-/// file (a lock, a sidecar or a temporary file) older than `max_age` are removed too.
-pub fn prune(dir: &Path, max_age: Duration, now: SystemTime) -> usize {
+/// file (a lock, a sidecar or a temporary file) older than `max_age` are removed too. The recovery files `keep` stay:
+/// they are about to be opened.
+pub fn prune(dir: &Path, max_age: Duration, now: SystemTime, keep: &[PathBuf]) -> usize {
     let too_old = |t: SystemTime| now.duration_since(t).is_ok_and(|age| age > max_age);
-    let dropped = list_orphans(dir).iter().filter(|r| too_old(r.modified) && discard(r).is_ok()).count();
+    let wanted = |r: &Recovery| keep.iter().any(|k| safety_copies::same_file(k, &r.project));
+    let old = list_orphans(dir).into_iter().filter(|r| too_old(r.modified) && !wanted(r));
+    let dropped = old.filter(|r| discard(r).is_ok()).count();
     let Ok(entries) = std::fs::read_dir(dir) else { return dropped };
     for entry in entries.flatten() {
         let path = entry.path();

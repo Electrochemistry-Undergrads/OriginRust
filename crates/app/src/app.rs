@@ -710,7 +710,7 @@ impl ArgosApp {
         let mut session = None;
         let mut orphans = Vec::new();
         if let Some(dir) = self.startup.recovery_dir.clone() {
-            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now());
+            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now(), &self.startup.paths);
             if dropped > 0 {
                 self.logs.info(format!("Dropped {dropped} recovery file(s) older than 30 days"));
             }
@@ -744,11 +744,7 @@ impl ArgosApp {
         self.doc.replace(project);
         self.doc.mark_unsaved();
         self.reset_views();
-        self.path = None;
-        // A project that came from an Origin file keeps its `.bak` copy when it is saved over it.
-        self.foreign_source =
-            original.clone().filter(|p| p.exists() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opj")));
-        self.recovered_from = original;
+        self.belongs_to(original);
         let copy = self.autosave.write_now(self.doc.project(), self.recovered_from.as_deref(), self.doc.revision());
         let name = crate::dialogs::recovery::name(&newest);
         match copy.and_then(|()| recovery::discard(&newest).map_err(|e| e.to_string())) {
@@ -1112,7 +1108,9 @@ impl ArgosApp {
                         "Imported {}; use Save Project As to keep changes as an Origin project",
                         path.display()
                     ));
-                    self.import_folder = path.parent().map(Path::to_path_buf);
+                    if !self.in_own_folder(&path) {
+                        self.import_folder = path.parent().map(Path::to_path_buf);
+                    }
                     self.path = None;
                 } else if opened.companion_used {
                     self.say(format!("Opened the companion of {} (graphs included)", path.display()));
@@ -1378,7 +1376,7 @@ impl ArgosApp {
         if let Some(p) = &self.path {
             return p.parent().map(Path::to_path_buf);
         }
-        let recovered = self.recovered_from.as_ref().filter(|p| !self.in_copy_folder(p));
+        let recovered = self.recovered_from.as_ref().filter(|p| !self.in_own_folder(p));
         if let Some(dir) = recovered.and_then(|p| p.parent()).filter(|d| d.is_dir()) {
             return Some(dir.to_path_buf());
         }

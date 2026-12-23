@@ -20,6 +20,9 @@ From the pages "Opening, Closing and Backing Up the Origin Project File", "The (
   backup per name.
 - Autosave Unsaved Project is on. After the answer No the project goes to the Unsaved folder, as `UNTITLED` or under its name,
   if it is smaller than 20 MB. One file per name, kept 7 days, deleted when the project is saved.
+- The pages disagree on backups. Age: 7 days (System Path tab) or never cleaned up (the first two pages). File name:
+  `projectName.opj(u)` (the first page) or one like `MyProject-1234567.opju` (the FAQ on damaged projects). Argos keeps them for
+  good, under the project's own name.
 - Help > Open Folder opens the Autosave, Project Backup and Unsaved Projects folders.
 
 ## What it does now
@@ -36,8 +39,11 @@ From the pages "Opening, Closing and Backing Up the Origin Project File", "The (
 ## Where Argos differs on purpose
 
 - Recovery files of a crash are kept 30 days, not 12 hours. The dialog at the next start stays.
-- A project opened from the backup or unsaved folder has no file name, so Save cannot write over the copy. A
-  copy the user moved to a folder of their own is an ordinary file and is never removed.
+- A project opened from the backup or unsaved folder, or from a recovery file in the Autosave folder, has no file name, so
+  Save cannot write over the copy. A copy the user moved to a folder of their own is an ordinary file and is never removed.
+- A copy never replaces a file of the user that lies in the unsaved folder under the same name; it gets a number.
+- Restoring a project from its backup keeps that backup: the damaged file is kept beside it as `<name> (2)`.
+- Argos does not remove an old copy or recovery file it is started with.
 - Opening the unsaved `UNTITLED` while another unnamed project is open, and not saving that one, would replace the file that is
   being opened. The second copy is called `UNTITLED (2)`.
 - Saving a project leaves the unsaved copy of a project of the same name in another folder alone.
@@ -57,6 +63,7 @@ of the new project.
 ## Not measured
 
 - What Origin offers at the start after a crash.
+- The name of a backup file.
 - The exact texts of the Open Folder entries ("Project Backup" or "Project Backup Folder"; the help has both).
 - Whether a backup of an earlier day stays beside the newest one (one page speaks of saves "on the same day").
 - Whether Origin compares 20 MB with the file or with the project in memory. Argos takes the file.

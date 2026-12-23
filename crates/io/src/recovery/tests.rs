@@ -209,7 +209,7 @@ fn two_live_sessions_in_one_folder_do_not_see_each_other() {
     b.save(&project(&[2.0]), None).unwrap();
     assert!(list_orphans(&dir).is_empty());
     // Neither can be discarded or pruned while it lives.
-    assert_eq!(prune(&dir, Duration::ZERO, SystemTime::now() + Duration::from_secs(3600)), 0);
+    assert_eq!(prune(&dir, Duration::ZERO, SystemTime::now() + Duration::from_secs(3600), &[]), 0);
     assert!(a.project_path().exists() && b.project_path().exists());
 }
 
@@ -414,12 +414,42 @@ fn prune_drops_old_orphans_and_keeps_young_and_live_ones() {
     set_mtime(&dir.join(format!("{old}.argos")), now - 31 * day);
     set_mtime(&dir.join(format!("{young}.argos")), now - 29 * day);
     set_mtime(&live.project_path(), now - 40 * day);
-    assert_eq!(prune(&dir, MAX_AGE, now), 1);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 1);
     let ids: Vec<String> = list_orphans(&dir).into_iter().map(|r| r.id).collect();
     assert_eq!(ids, vec![young]);
     assert!(live.project_path().exists());
     assert!(!dir.join(format!("{old}.json")).exists());
     assert!(!dir.join(format!("{old}.lock")).exists());
+}
+
+#[test]
+fn prune_spares_the_recovery_that_is_about_to_be_opened() {
+    let dir = scratch("prune-keep");
+    let now = SystemTime::now();
+    let original = dir.join("lab.argos");
+    let wanted = crashed(&dir, &project(&[1.0]), Some(&original));
+    let other = crashed(&dir, &project(&[2.0]), None);
+    let file = |id: &str| dir.join(format!("{id}.argos"));
+    for id in [&wanted, &other] {
+        set_mtime(&file(id), now - Duration::from_secs(31 * 24 * 3600));
+    }
+    // Named in another way, as on a command line.
+    let named = dir.join(".").join(format!("{wanted}.argos"));
+    assert_eq!(prune(&dir, MAX_AGE, now, &[named]), 1);
+    assert!(file(&wanted).exists() && !file(&other).exists());
+    assert_eq!(original_of(&file(&wanted)), Some(original));
+    assert_eq!(original_of(&file(&other)), None);
+}
+
+#[test]
+fn only_a_file_named_as_a_session_names_it_is_a_recovery_file() {
+    let dir = scratch("is-recovery");
+    let id = crashed(&dir, &project(&[1.0]), None);
+    assert!(is_recovery_file(&dir.join(format!("{id}.argos"))));
+    assert!(!is_recovery_file(&dir.join(format!("{id}.json"))));
+    std::fs::write(dir.join("thesis.argos"), "x").unwrap();
+    assert!(!is_recovery_file(&dir.join("thesis.argos")));
+    assert!(!is_recovery_file(&dir.join("1-2-3.argos")), "not there");
 }
 
 #[test]
@@ -439,7 +469,7 @@ fn prune_removes_old_leftovers_but_not_young_ones_or_a_live_lock() {
     for f in [&stale_lock, &stale_json, &stale_tmp, &unrelated, &live.lock_path()] {
         set_mtime(f, now - 60 * day);
     }
-    assert_eq!(prune(&dir, MAX_AGE, now), 0);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 0);
     assert!(!stale_lock.exists() && !stale_json.exists() && !stale_tmp.exists());
     assert!(young_lock.exists() && unrelated.exists() && live.lock_path().exists());
 }
@@ -465,7 +495,7 @@ fn files_that_are_not_ours_are_never_listed_or_pruned() {
         set_mtime(&dir.join(name), now - 60 * day);
     }
     assert!(list_orphans(&dir).is_empty());
-    assert_eq!(prune(&dir, MAX_AGE, now), 0);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 0);
     for name in names {
         assert!(dir.join(name).exists(), "{name} is the user's and must stay");
     }
@@ -473,7 +503,7 @@ fn files_that_are_not_ours_are_never_listed_or_pruned() {
 
 #[test]
 fn prune_in_a_missing_folder_does_nothing() {
-    assert_eq!(prune(&scratch("prune-none").join("missing"), MAX_AGE, SystemTime::now()), 0);
+    assert_eq!(prune(&scratch("prune-none").join("missing"), MAX_AGE, SystemTime::now(), &[]), 0);
 }
 
 #[test]

@@ -27,10 +27,15 @@ the system variables `@USM`, `@USKT`, `@ASKH`, `@PBO`):
 
 The three folders open from Help > Open Folder (Autosave, Project Backup, Unsaved Projects) and are listed on the
 System Path tab of Options. The folders for backups and unsaved projects came with Origin 2018; before that there was one
-`BACKUP` file in the User Files Folder. The help contradicts itself once: the System Path page says backups are kept
-7 days, the two other pages say they are never cleaned up. Argos never removes them.
+`BACKUP` file in the User Files Folder. The help contradicts itself on backups in two points:
 
-Not measured: what Origin offers at the start after a crash, whether a backup of an earlier day is kept beside the newest one
+- **Age.** The System Path page says they are kept 7 days; the first two pages above both say they are not cleaned up by
+  themselves. Argos never removes them.
+- **File name.** The first page above says `projectName.opj(u)`; the
+  [FAQ on damaged files](https://docs.originlab.com/quick-help/recover-damaged-opj/) says a backup is named like
+  `MyProject-1234567.opju`. Argos uses the project's own file name.
+
+Not measured: what Origin offers at the start after a crash, the name of a backup file, whether a backup of an earlier day is kept beside the newest one
 (the Open/Close page says a later save "on the same day" replaces it, the other pages speak of one file per name; Argos keeps
 one per name), and the exact texts of the menu entries (the help writes both
 "Project Backup" and "Project Backup Folder").
@@ -103,7 +108,7 @@ instance's own files are never offered to itself.
 - `prune(dir, max_age, now)` discards the recoveries of gone instances whose project file is older
   than `max_age`, and removes leftovers older than that (a lock or sidecar without a project file,
   a temporary file). The age is the project file's modification time. Files of live instances are
-  never pruned.
+  never pruned, nor is a file Argos is started with.
 
 ## 4. Start-up dialog (built by the app part)
 
@@ -203,6 +208,9 @@ default, as in Origin, and are switched in Tools > Options > Open/Close. They do
 - All copies are complete before the first one replaces an older backup. A link in the backup folder is replaced, never
   written through. The copy is not readable for anyone who may not read the project.
 - A backup that fails is a warning in the Messages Log. The save goes on.
+- A project opened from a backup and saved over the file it came from does not replace that backup: the save may fail, and
+  then the backup is the only good version. The version on disk is copied beside it as `<name> (2)` (or the next free number;
+  a second try with the same bytes makes no second copy). The save after that uses the plain name again.
 - The `.bak` copy of an Origin file that Argos only partly reads stays as it was: it is made once, beside the file.
 - Backups are never removed by Argos.
 
@@ -211,14 +219,18 @@ default, as in Origin, and are switched in Tools > Options > Open/Close. They do
 - "Don't save" writes the modified project before New, Open, Open Sample Project, Duplicate Project without Data, Recover or
   Quit replaces it: as `<name>.argos` for a project that has or had a file (an opened Origin project too), else as
   `UNTITLED.argos`. The copy is always in the native format, as the recovery files are.
-- One file per name: the last one stays. Two exceptions keep work from being lost. When the user is just opening the copy
-  that would be replaced, the new one is called `<name> (2).argos`. A project that was opened from a copy goes back to that
-  copy.
+- One file per name: the last one stays. Three exceptions keep work from being lost:
+  - Only a copy (the key `unsaved` below) is ever written over. When a file of the user has that name in the folder, for example
+    because the user saved a project there, the copy is called `<name> (2).argos`, or takes the next number. A later copy of
+    the same named project replaces the numbered one.
+  - When the user is just opening the copy that would be replaced, the new one gets a number in the same way.
+  - A project that was opened from a copy goes back to that copy.
 - The file must be smaller than 20 MB (20 x 1024 x 1024 bytes, the size of the written file). A project whose numbers and
   texts take more than ten times that in memory is not compressed to find out. The Messages Log says when nothing was kept.
 - The manifest of a copy has the key `unsaved` with the file the project belongs to (`project-file-format.md`). Only a file with
   this key is ever removed: at start-up when it is older than 7 days, or when that project is saved. The copy of a project of the
-  same name in another folder stays.
+  same name in another folder stays. A copy Argos is started with (command line, file manager) is opened first and not removed at
+  that start.
 - When the copy cannot be written the Messages Log says so and the answer "Don't save" is carried out.
 
 ### 8.3 Opening a copy
@@ -227,6 +239,11 @@ A file opened from the backup folder or the unsaved folder has no file name: Sav
 project came from, when that is known, never in Argos's own folder. This differs from Origin, which offers its backup folder
 ([FAQ](https://docs.originlab.com/quick-help/onedrive-file-corrupted-project-backup/)); a save must not destroy the backup
 it was opened from. Such a file is not listed under Recent Projects. Saving removes the unsaved copy the project was opened from.
+
+A recovery file (section 3.2) opened from the Autosave folder is treated in the same way, with the file its sidecar names. The
+project counts as modified, as after Recover, because Argos may remove the file. Saving it removes the recovery file; until then
+it stays and is offered at the next start. When Argos is started with such a file, the question of section 4 leaves it out. Any
+other project in that folder is the user's own (`--recovery-dir` can name any folder) and opens as an ordinary file.
 
 A copy the user moved or copied to another folder is an ordinary file: it keeps its name, Save writes to it, and Argos never
 removes it.
@@ -247,6 +264,8 @@ without recovery. An AI assistant attached to the app (`mcp.md`) can write into 
 ### 8.6 Tests that guard it
 
 `crates/io/src/safety_copies/tests.rs`: the bytes and the date of a backup, replacement, one name in two folders, companions, failures,
-links, file rights, equal data in an unsaved copy, the size limit, removal and pruning with a given clock.
-`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening, a copy moved elsewhere, the clash of 8.2, the switches in
-Options, a run without folders, the menu, and the start-up clean-up. Every test has its own folders.
+links, file rights, equal data in an unsaved copy, the size limit, removal and pruning with a given clock, a file of the user in
+the way of a copy, a backup that is being restored.
+`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening, a copy moved elsewhere, the exceptions of 8.2, opening a
+backup and a recovery file, restoring a damaged project, the switches in Options, a run without folders, the menu, and the
+start-up clean-up (also when Argos is started with an old copy). Every test has its own folders.

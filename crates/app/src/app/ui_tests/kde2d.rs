@@ -17,7 +17,7 @@ fn open(tag: &str) -> Harness<'static, ArgosApp> {
     show_window(&mut h, "Book1 - sample.csv");
     click_text(&mut h, "B(Y1)");
     menu_path(&mut h, &["Plot"]);
-    not_toolbar(&h, "Statistics").into_iter().next().expect("the Statistics submenu").click();
+    not_toolbar(&h, "Statistics").into_iter().last().expect("the Statistics submenu").click();
     settle(&mut h);
     menu_path(&mut h, &["2D Kernel Density..."]);
     assert!(h.state().kde2d.is_some());
@@ -69,9 +69,9 @@ fn every_setting_of_the_window_reaches_the_plot() {
     click(&mut h, "Binned Approximate Estimation");
     type_number(&mut h, "Number of Grid Points in X/Y", "50");
     type_number(&mut h, "Number of Points to Display", "7");
-    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Interpolate Density Points").click();
+    click(&mut h, "Interpolate Density Points");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     settle(&mut h);
-    click(&mut h, "Image");
     // The four Auto boxes are X Minimum, X Maximum, Y Minimum and Y Maximum.
     h.get_all_by_label("Auto").next().unwrap().click();
     settle(&mut h);

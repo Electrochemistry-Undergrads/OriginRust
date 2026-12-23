@@ -122,9 +122,9 @@ fn settings(ui: &mut egui::Ui, s: &mut Kde2dStyle, data: &Kde2dData) -> Option<&
             }
         });
         ui.end_row();
-        let label = ui.label("Interpolate Density Points");
-        ui.add_enabled(matches!(s.points, Kde2dPoints::Lowest(1..)), egui::Checkbox::new(&mut s.interpolate, ""))
-            .labelled_by(label.id)
+        ui.label("");
+        let interpolate = egui::Checkbox::new(&mut s.interpolate, "Interpolate Density Points");
+        ui.add_enabled(matches!(s.points, Kde2dPoints::Lowest(1..)), interpolate)
             .on_hover_text("Rank the points by the density read from the grid (faster for many points).");
         ui.end_row();
     });

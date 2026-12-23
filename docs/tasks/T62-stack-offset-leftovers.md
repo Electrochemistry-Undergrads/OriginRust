@@ -2,9 +2,10 @@
 
 **Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI/App checks; full-workspace integration remains pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
 
-**Measured since:** Cumulative over different X, missing values and signs (graphing 13.15; Argos now piles negative
-values apart and leaves zeros out of the range), the X increment Origin stores on a Stacked Histograms panel
-(13.16; 548 of 550), and the waterfall's eight colour levels and segment colouring (13.17). Still open: the rounded
+**Measured since:** Cumulative over different X, missing values and signs (graphing 13.15; Argos piles negative
+values apart and, with two or more plots, ranges over drawn and own values without the zeros; at the default margin
+5 of 10 cases still differ), the X increment Origin stores on a Stacked Histograms panel (13.16; 4 of 94 panels near
+six steps differ by Origin's rounding of the axis limits), and the waterfall's eight colour levels and segment colouring (13.17). Still open: the rounded
 ends of the Y colour scale (56 of 60), Z from the plot's own Z settings, menu prompts.
 
 **Initial status (historical):** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `stack-leftovers`, all three slices; all eight inventory locations enabled. Slice 1: Graph > Offset Grouped Data in Layer (history step, tick, no-op, in sync with Plot Details) and `Stack::Cumulative` (graphing 13.15; CLI `--stack cumulative`; `.opj` warns). Slice 2: Stacked Histograms with shared union bins (13.16; `-t stacked-histograms`). Slice 3: `waterfall-y`/`waterfall-z` colour mapping with colour scale (13.17; `.opj` warns). All rules are Argos's, unmeasured. Left: Integrate gadget shading under Cumulative, Incremental mode, native Cumulative/colour mapping in `.opj`, Origin measurements of the unmeasured items above. **Size:** M, three independent slices. Origin 2016 measurements of Stacked Histograms and Waterfall Y/Z Color Mapping recorded 2026-11-16 (Claude Windows, docs only, graphing 13.16-13.17); left for a code slice: stacked histograms with the first column at the bottom, per-panel bins and X scales, the red hatch on every panel, portrait page and 5 % gaps; the waterfall colour ramp reversed (red low, blue high); Origin's oblique waterfall frame.

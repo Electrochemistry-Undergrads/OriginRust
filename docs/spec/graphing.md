@@ -2900,9 +2900,22 @@ symbol plots):**
   `re-workspace/scratch/plotnum/cum_sign.png`, `cum_zero.png`).
 - A missing value adds nothing and stays a gap in its own curve. A point with a missing X is not drawn but its Y
   still counts for the curves above.
-- The automatic range leaves out the points drawn at exactly Y = 0 (seen in every case that had one; what Origin
-  does when every point is 0 gave -1..1, Argos keeps its own range there).
-- 166 range cases are the fixture of `crates/core/tests/origin_cumulative.rs`.
+- **Automatic range, one plot:** like any line plot. Zeros count (Y = 0, 2, 3, 4 gives 0..4).
+- **Automatic range, two or more plots** (measured with a rescale margin of 0): Y takes in the drawn values **and
+  each plot's own values before stacking**, and leaves out every one that is exactly 0 (A = 10, 20, 30 with
+  B = 1, 1, 1 gives 1..31). X takes the points whose drawn or own value is not 0. While the plots counted so far
+  give one value only, that value counts with the range of a constant axis (T689: `0.9 v - 1 .. 1.1 v + 1`), so
+  5, 5, 5 over -5, -5, -5 gives -5..6.5. A row with a missing X or Y gives no point; its Y still stacks.
+- When every value of two or more plots is 0, Y is -1..1 and Origin pads X although the margin is 0 (10..40 gives
+  7..43, 11..12 gives 10.75..12.25). That X padding is not found; Argos takes the data X.
+- **Default margin (8 %), known difference:** in 5 of 10 cases Argos differs. Origin's limits there are those of a
+  margin added to each plot's own range before the union, and its major step differs from the one Argos derives
+  from the padded union; the step rule is not found, so neither is applied.
+- The constant-axis step for the plots counted first, and the margin per plot, were also seen in ordinary
+  (not cumulative) layers; Argos applies the former to cumulative layers only.
+- 744 cases at margin 0 (742 reproduced, the two all-zero ones above) and 10 at the default margin are
+  `crates/plot/tests/data/origin_cumulative.json`, run through `argos-plot`'s `axis_range` by
+  `crates/plot/src/cumulative_range_tests.rs`.
 
 Argos:
 
@@ -3009,15 +3022,27 @@ in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible corre
 fixture only.
 
 **The X increment rule (measured later, replaces the two paragraphs above for the increment).** Origin stores the
-increment when it makes a panel. With `E` = last bin end minus first bin begin: the template's 0.2 is kept when
-`6 <= E / 0.2 <= 20` (compared in floating point, no tolerance: E of -1.6..-0.4 keeps 0.2, 2.8..4.0 takes 0.5);
-otherwise the table of section 4 applies to `E` itself, unpadded (`b = 10^floor(log10(E / 1.05))`, `x = E / b`:
-`0.5 b` for `x < 2.25`, `b` for `x < 4.5`, else `2 b`). The reference gives 2 / 2 / 0.2. It reproduces 548 of 550
-single-column runs of the preset (the last 198 of 200 held out; the two misses are one data set, bins -0.05..0.4,
-where E sits on the 4.5 bound and Origin takes 0.1 instead of 0.2). Argos stores this step on each panel
-(`core::autorange::stacked_histogram_step`, test `crates/core/tests/origin_vector_hist.rs`). A rescale or a
-layer or label size change in Origin leaves the stored value alone. The single histogram (`worksheet -p 219`) is
-not this rule and was not solved; Argos keeps its own step there.
+increment when it makes a panel. With `E` = the X axis To minus From it stores there: the template's 0.2 is kept
+when `6 <= E / 0.2 <= 20` (compared in floating point, no tolerance); otherwise the table of section 4 applies to
+`E` itself, unpadded (`b = 10^floor(log10(E / 1.05))`, `x = E / b`: `0.5 b` for `x < 2.25`, `b` for `x < 4.5`,
+else `2 b`). The reference gives 2 / 2 / 0.2. With Origin's own From and To it reproduces all 604 single-column
+panels of the 2026-12-23 sweeps; the earlier 550 runs were fitted with the bin ends and left two misses (one data
+set, bins -0.05..0.4, where E sits on the 4.5 bound).
+
+**Bin ends in floating point** (same sweeps, `re-workspace/scratch/plotnum/r2/h`): an automatic end that is not
+widened is the last bin's begin plus one width (0..1.2 in bins of 0.2 ends at 1.2, so `E / 0.2` is
+5.999999999999999 and the step is 0.5, where `6 x 0.2 = 1.2000000000000002` would keep 0.2); a widened edge is the
+next multiple itself. `argos_calc::auto_bin_range` forms them so, and `plot_stacked_histograms` stores that end.
+Every end of the 469 panels whose automatic bins Argos reproduces matches bit for bit; the begin does not always
+(15 of them, last bit). In the other 135 panels Argos's automatic bins differ from Origin's (bin range rule, not
+this step).
+
+Argos stores the step on each panel (`core::autorange::stacked_histogram_step`, tests
+`crates/core/tests/origin_vector_hist.rs`, the panel test through `plot_stacked_histograms`). **Known:** Origin's
+axis From and To can differ from its bin ends in the last bit (-0.2 becomes -0.20000000000000004); that rounding is
+not found, and 4 of 94 panels near six steps take the other step in Argos for that reason. A rescale or a layer or
+label size change in Origin leaves the stored value alone. The single histogram (`worksheet -p 219`) is not this
+rule and was not solved; Argos keeps its own step there.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)

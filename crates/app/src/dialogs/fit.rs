@@ -1165,9 +1165,12 @@ impl FitDialog {
             ui.add(DragValue::new(&mut self.tolerance_digits).range(3..=15))
                 .on_hover_text("Nonlinear fits only; a straight line or polynomial is solved directly.");
         });
-        ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
-            "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
-        );
+        // Origin's linear fit with X error has no such option.
+        if self.kind != FitKind::LinearXError {
+            ui.checkbox(&mut self.scale_errors, "Scale Error with sqrt(Reduced Chi-Sqr)").on_hover_text(
+                "Multiplies the parameter variances by the reduced chi-square. Without weights Origin always scales, so this only matters with weights.",
+            );
+        }
         ui.add_space(4.0);
         ui.strong("Quantities");
         ui.horizontal(|ui| {

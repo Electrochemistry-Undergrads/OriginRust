@@ -1391,7 +1391,9 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             };
             let opts = argos_fit::xerr::XErrOptions {
                 confidence_level: d.confidence_level,
-                scale_errors: scale_errors(d) || d.weighting == FitWeighting::None,
+                // Origin's linear fit with X error has no "scale error" option: it scales the errors
+                // only when the reduced chi-square is above 1.
+                scale_errors: None,
             };
             let report = argos_fit::xerr::fit_linear_xerr(&d.x, &d.y, sx, &sy, &opts)?;
             let (a, b) = (report.params[0].value, report.params[1].value);

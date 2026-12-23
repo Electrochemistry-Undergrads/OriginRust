@@ -17,6 +17,7 @@ use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::nlsf::{FitFunction, FitOptions, fit, fit_xyz};
 use argos_fit::report::{FitReport, FitStatus, Weighting};
+use argos_fit::xerr::{XErrOptions, fit_linear_xerr};
 use origin_common::*;
 use serde_json::Value;
 
@@ -373,8 +374,40 @@ fn fitlin_nl(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// Linear fit with X error. `flags` says which error columns are used (1: C for x, 2: D for y); an error
+/// that is not given counts as 1, as in Origin's library.
+fn linxerr(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let flags = arg_f64(args, "flags")? as u32;
+    let errors = |bit: u32, letter: &str| match flags & bit {
+        0 => Ok(vec![1.0; x.len()]),
+        _ => book.0.get(letter).cloned().ok_or_else(|| format!("the book has no column {letter}")),
+    };
+    let opts = XErrOptions { confidence_level: arg_f64(args, "level")?, ..Default::default() };
+    let r = fit_linear_xerr(&x, &y, &errors(1, "C")?, &errors(2, "D")?, &opts).map_err(|e| e.to_string())?;
+    let mut out = BTreeMap::new();
+    for (p, k) in r.params.iter().zip(["a", "b"]) {
+        put(&mut out, k, p.value);
+        put(&mut out, &format!("{k}e"), p.std_error);
+        put(&mut out, &format!("{k}t"), p.t_value);
+        put(&mut out, &format!("{k}p"), p.prob_t);
+        put(&mut out, &format!("hw{k}"), (p.ucl - p.lcl) / 2.0);
+    }
+    put(&mut out, "n", r.stats.n_points as f64);
+    put(&mut out, "dof", r.stats.dof as f64);
+    put(&mut out, "rchi", r.stats.reduced_chi_sqr);
+    put(&mut out, "ssr", r.stats.rss);
+    put(&mut out, "rmse", r.stats.reduced_chi_sqr.sqrt());
+    put(&mut out, "r", r.stats.pearson_r.ok_or("no r")?);
+    put(&mut out, "c00", r.covariance[0]);
+    put(&mut out, "c01", r.covariance[1]);
+    put(&mut out, "c11", r.covariance[3]);
+    Ok(out)
+}
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
+        "linxerr" => linxerr(book, args),
         "fitmr" => fitmr(book, args),
         "fitrank" => fitrank(args),
         "fitcmp" => fitcmp(args),

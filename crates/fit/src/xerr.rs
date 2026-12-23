@@ -4,11 +4,12 @@
 //! orthogonal-distance (errors-in-variables) fit with weights `1/sx^2` and `1/sy^2`. The solution is
 //! found with York's iteration (York 1966, in the form of York et al. 2004 without correlated
 //! errors); the standard errors are York's `sb = 1/sqrt(sum W u^2)`, `sa = sqrt(1/sum W + xbar^2
-//! sb^2)`, multiplied by `sqrt(S / (n - 2))` unless the scaling is switched off.
+//! sb^2)`, multiplied by `sqrt(S / (n - 2))` when that is above 1.
 //!
-//! Origin's own routine could not be driven by script (`docs/spec/fitting.md`, section 12), so
-//! this has been checked against the published York data and against the weighted straight-line
-//! fit for zero x errors, not against Origin.
+//! As measured in Origin's York routine (`docs/spec/fitting.md`, section 12; case suite `linxerr`):
+//! the variances behind the standard errors are multiplied by the reduced chi-square only when it
+//! is above 1, the covariance matrix always is, and the correlation coefficient reported is the
+//! plain (unweighted) one of x and y.
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
@@ -16,13 +17,15 @@ use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics
 #[derive(Debug, Clone, PartialEq)]
 pub struct XErrOptions {
     pub confidence_level: f64,
-    /// Multiply the variances by the reduced chi-square (default, as the other fits).
-    pub scale_errors: bool,
+    /// Multiply the variances of the standard errors and limits by the reduced chi-square:
+    /// `Some(true)` always, `Some(false)` never. `None` (default) does what Origin does: only
+    /// when the reduced chi-square is above 1.
+    pub scale_errors: Option<bool>,
 }
 
 impl Default for XErrOptions {
     fn default() -> Self {
-        XErrOptions { confidence_level: 0.95, scale_errors: true }
+        XErrOptions { confidence_level: 0.95, scale_errors: None }
     }
 }
 
@@ -119,7 +122,12 @@ pub fn fit_linear_xerr(
     let s: f64 = (0..n).map(|i| w[i] * (py[i] - a - b * px[i]).powi(2)).sum();
     let dof = n - 2;
     let reduced = if dof > 0 { s / dof as f64 } else { f64::NAN };
-    let scale = if opts.scale_errors && dof > 0 { reduced } else { 1.0 };
+    let scale = match opts.scale_errors {
+        _ if dof == 0 => 1.0,
+        Some(true) => reduced,
+        Some(false) => 1.0,
+        None => reduced.max(1.0),
+    };
     let (se_a, se_b) = ((var_a * scale).sqrt(), (var_b * scale).sqrt());
     let tss: f64 = (0..n).map(|i| w[i] * (py[i] - ybar).powi(2)).sum();
     let r2 = if tss > 0.0 { 1.0 - s / tss } else { f64::NAN };
@@ -183,17 +191,34 @@ pub fn fit_linear_xerr(
             reduced_chi_sqr: reduced,
             r_squared: r2,
             adj_r_squared: adj,
-            pearson_r: if r2 >= 0.0 { Some(b.signum() * r2.sqrt()) } else { None },
+            pearson_r: pearson(&px, &py),
             iterations: None,
         },
         anova,
-        covariance: vec![var_a * scale, cov_ab * scale, cov_ab * scale, var_b * scale],
+        // Origin always scales the covariance matrix, also when it does not scale the errors.
+        covariance: {
+            let s2 = if dof > 0 { reduced } else { 1.0 };
+            vec![var_a * s2, cov_ab * s2, cov_ab * s2, var_b * s2]
+        },
         confidence_level: opts.confidence_level,
         fitted,
         residuals,
         status: FitStatus::Exact,
         warnings,
     })
+}
+
+fn pearson(x: &[f64], y: &[f64]) -> Option<f64> {
+    let n = x.len() as f64;
+    let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+    let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+    for (&a, &b) in x.iter().zip(y) {
+        xx += (a - mx) * (a - mx);
+        xy += (a - mx) * (b - my);
+        yy += (b - my) * (b - my);
+    }
+    let r = xy / (xx * yy).sqrt();
+    r.is_finite().then_some(r)
 }
 
 #[cfg(test)]
@@ -225,7 +250,8 @@ mod tests {
         let y: Vec<f64> = x.iter().map(|v| 2.0 + 0.5 * v + 0.3 * (3.0 * v).sin()).collect();
         let sy: Vec<f64> = x.iter().map(|v| 0.1 + 0.05 * v).collect();
         let sx = vec![0.0; x.len()];
-        let r = fit_linear_xerr(&x, &y, &sx, &sy, &XErrOptions::default()).unwrap();
+        let scaled = XErrOptions { scale_errors: Some(true), ..Default::default() };
+        let r = fit_linear_xerr(&x, &y, &sx, &sy, &scaled).unwrap();
         let lin =
             fit_linear(&x, &y, &LinearOptions { weighting: Weighting::Instrumental(sy.clone()), ..Default::default() })
                 .unwrap();

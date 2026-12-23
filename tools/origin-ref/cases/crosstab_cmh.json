@@ -1,0 +1,887 @@
+{
+ "suite": "crosstab_cmh",
+ "about": "Cross tabulation with a layer variable and many levels. The cmh_* cases are the Cochran-Mantel-Haenszel block of the report (2 x 2 tables in K layers, statistics.md 15.2): CMH statistic with continuity correction, Breslow-Day, Tarone's corrected Breslow-Day, the common odds ratio with its limits, its logarithm and the standard error of that. The levels_* cases are tables of 600, 1000 and 1001 levels against two (Origin has no limit up to 1001; a table of 1500 levels made the session fail).",
+ "books": {
+  "t2": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ]
+  },
+  "t4": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ],
+   "D": [
+    0.0
+   ]
+  }
+ },
+ "profiles": {
+  "ct_cmh": {
+   "origin": "crosstab row:=col(1) col:=col(2) freq:=col(3) lay:=col(4) cmh:=1 {origin_opts} mosaic:=0 report:=<new name:=R{id}>;",
+   "sheet": {
+    "cmh": {
+     "col": "15 + 3*k",
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "bd": {
+     "col": "18 + 3*k",
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "tarone": {
+     "col": "18 + 3*k",
+     "row": 1,
+     "n": 1,
+     "ncols": 3
+    },
+    "or": {
+     "col": "21 + 3*k",
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    },
+    "lnor": {
+     "col": "24 + 3*k",
+     "row": 0,
+     "n": 1,
+     "ncols": 2
+    }
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   }
+  },
+  "ct_levels": {
+   "origin": "crosstab row:=col(1) col:=col(2) mosaic:=0 report:=<new name:=R{id}>;",
+   "sheet": {
+    "pearson": {
+     "col": 6,
+     "row": 0,
+     "n": 1,
+     "ncols": 3
+    }
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "cmh_k2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";"
+   ],
+   "sheet_name": "Rcmh_k2",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_k2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_k3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";"
+   ],
+   "sheet_name": "Rcmh_k3",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_k3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_k4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=6;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=6;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=3;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=7;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_k4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      6,
+      6,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_k4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_zero_cell",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=0;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";"
+   ],
+   "sheet_name": "Rcmh_zero_cell",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      0,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_zero_cell",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_rabbits",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=0;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=6;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=0;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=5;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=3;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=3;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=0;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=6;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=0;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=4;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=5;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=1;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=6;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=0;col(4)[16]$=\"L3\";",
+    "col(1)[17]$=\"r0\";col(2)[17]$=\"c0\";col(3)[17]=2;col(4)[17]$=\"L4\";",
+    "col(1)[18]$=\"r0\";col(2)[18]$=\"c1\";col(3)[18]=0;col(4)[18]$=\"L4\";",
+    "col(1)[19]$=\"r1\";col(2)[19]$=\"c0\";col(3)[19]=5;col(4)[19]$=\"L4\";",
+    "col(1)[20]$=\"r1\";col(2)[20]$=\"c1\";col(3)[20]=0;col(4)[20]$=\"L4\";"
+   ],
+   "sheet_name": "Rcmh_rabbits",
+   "args": {
+    "strata": [
+     [
+      0,
+      6,
+      0,
+      5
+     ],
+     [
+      3,
+      3,
+      0,
+      6
+     ],
+     [
+      6,
+      0,
+      2,
+      4
+     ],
+     [
+      5,
+      1,
+      6,
+      0
+     ],
+     [
+      2,
+      0,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "cmh_rabbits",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_empty_col",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=0;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=5;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=0;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=4;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_empty_col",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      5,
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_col",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_empty_row2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=5;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=0;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=0;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=0;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_empty_row2",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_empty_row1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=0;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=0;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=3;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=4;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_empty_row1",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      0,
+      3,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_full_extreme",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=2;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=0;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=0;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=6;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_full_extreme",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      2,
+      0,
+      0,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_full_extreme",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_alpha10",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";"
+   ],
+   "sheet_name": "Rcmh_alpha10",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.1,
+    "k": 2,
+    "id": "cmh_alpha10",
+    "origin_opts": "sig:=0.1"
+   }
+  },
+  {
+   "id": "cmh_alpha01",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";"
+   ],
+   "sheet_name": "Rcmh_alpha01",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.01,
+    "k": 3,
+    "id": "cmh_alpha01",
+    "origin_opts": "sig:=0.01"
+   }
+  },
+  {
+   "id": "cmh_one_case_layer",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=12;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=7;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=9;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=4;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=11;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=9;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=6;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=8;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=3;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=2;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=10;col(4)[12]$=\"L2\";",
+    "col(1)[13]$=\"r0\";col(2)[13]$=\"c0\";col(3)[13]=1;col(4)[13]$=\"L3\";",
+    "col(1)[14]$=\"r0\";col(2)[14]$=\"c1\";col(3)[14]=0;col(4)[14]$=\"L3\";",
+    "col(1)[15]$=\"r1\";col(2)[15]$=\"c0\";col(3)[15]=0;col(4)[15]$=\"L3\";",
+    "col(1)[16]$=\"r1\";col(2)[16]$=\"c1\";col(3)[16]=0;col(4)[16]$=\"L3\";"
+   ],
+   "sheet_name": "Rcmh_one_case_layer",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_one_case_layer",
+    "origin_opts": ""
+   },
+   "known": {
+    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "levels_600",
+   "tool": "ct_levels",
+   "book": "t2",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 3;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "for(int i=1;i<=600;i++){ col(1)[i]$=\"L$(i)\"; if(mod(i,2)==0) col(2)[i]$=\"x\"; else col(2)[i]$=\"y\"; }"
+   ],
+   "sheet_name": "Rlevels_600",
+   "args": {
+    "levels": 600,
+    "id": "levels_600"
+   }
+  },
+  {
+   "id": "levels_1000",
+   "tool": "ct_levels",
+   "book": "t2",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 3;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "for(int i=1;i<=1000;i++){ col(1)[i]$=\"L$(i)\"; if(mod(i,2)==0) col(2)[i]$=\"x\"; else col(2)[i]$=\"y\"; }"
+   ],
+   "sheet_name": "Rlevels_1000",
+   "args": {
+    "levels": 1000,
+    "id": "levels_1000"
+   }
+  },
+  {
+   "id": "levels_1001",
+   "tool": "ct_levels",
+   "book": "t2",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 3;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "for(int i=1;i<=1001;i++){ col(1)[i]$=\"L$(i)\"; if(mod(i,2)==0) col(2)[i]$=\"x\"; else col(2)[i]$=\"y\"; }"
+   ],
+   "sheet_name": "Rlevels_1001",
+   "args": {
+    "levels": 1001,
+    "id": "levels_1001"
+   }
+  }
+ ]
+}

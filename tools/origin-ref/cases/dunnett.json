@@ -1,6 +1,6 @@
 {
  "suite": "dunnett",
- "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Sheaf's (which agrees with scipy).",
+ "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Sheaf's (which agrees with scipy). The dl_* cases compare Origin's library Dunnett (differences and standard errors only, pairs that contain the control) with Sheaf's Dunnett for four or five levels, unbalanced groups, missing cells, every control level and alpha 0.01, 0.05 and 0.10. The statistic, p-value and limits of Origin's Dunnett exist only in the dialog of the repeated-measures ANOVA (its script call returns False), so they cannot be measured here.",
  "setup": [
   "int rc = run.LoadOC(%WORK%stats-ref.c, 16);",
   "?rc",
@@ -38,6 +38,126 @@
     11.2,
     10.5,
     12.0
+   ]
+  },
+  "u4": {
+   "A": [
+    10.2,
+    11.5,
+    9.8,
+    12.1,
+    10.7,
+    11.0,
+    9.5,
+    10.9
+   ],
+   "B": [
+    12.8,
+    13.9,
+    12.1,
+    14.6,
+    13.3,
+    12.7
+   ],
+   "C": [
+    10.9,
+    11.8,
+    10.1,
+    12.4,
+    11.6,
+    11.2,
+    10.5,
+    12.0,
+    9.9
+   ],
+   "D": [
+    8.1,
+    9.0,
+    7.7,
+    9.9
+   ]
+  },
+  "u5": {
+   "A": [
+    10.2,
+    11.5,
+    9.8,
+    12.1,
+    10.7,
+    11.0,
+    9.5,
+    10.9
+   ],
+   "B": [
+    12.8,
+    13.9,
+    12.1,
+    14.6,
+    13.3,
+    12.7
+   ],
+   "C": [
+    10.9,
+    11.8,
+    10.1,
+    12.4,
+    11.6,
+    11.2,
+    10.5,
+    12.0,
+    9.9
+   ],
+   "D": [
+    8.1,
+    9.0,
+    7.7,
+    9.9
+   ],
+   "E": [
+    10.0,
+    10.4,
+    11.3,
+    9.1,
+    10.8,
+    12.2,
+    9.7
+   ]
+  },
+  "m4": {
+   "A": [
+    10.2,
+    11.5,
+    null,
+    12.1,
+    10.7,
+    null,
+    9.5,
+    10.9
+   ],
+   "B": [
+    null,
+    13.9,
+    12.1,
+    14.6,
+    13.3,
+    12.7
+   ],
+   "C": [
+    10.9,
+    11.8,
+    10.1,
+    12.4,
+    null,
+    11.2,
+    10.5,
+    12.0,
+    9.9
+   ],
+   "D": [
+    8.1,
+    9.0,
+    7.7,
+    9.9
    ]
   }
  },
@@ -312,6 +432,45 @@
      "abs": 0
     }
    }
+  },
+  "dunnett_lib": {
+   "origin": "{@rc} = sheaf_mc({k}, 6, {alpha});",
+   "pre": [
+    "wks.ncols = {k};"
+   ],
+   "sheet": {
+    "pair": {
+     "col": "k+1",
+     "row": 0,
+     "rows": "ctrl_rows"
+    },
+    "diff": {
+     "col": "k+2",
+     "row": 0,
+     "rows": "ctrl_rows"
+    },
+    "se": {
+     "col": "k+3",
+     "row": 0,
+     "rows": "ctrl_rows"
+    }
+   },
+   "origin_only": [
+    "rc"
+   ],
+   "tol": {
+    "pair": {
+     "abs": 0
+    },
+    "diff": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    },
+    "se": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   }
   }
  },
  "cases": [
@@ -403,6 +562,236 @@
     }
    },
    "note": "Rows sorted by ascending p, signed t, level alpha / (m - rank + 1)."
+  },
+  {
+   "id": "dl_u4_c0",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 0,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "dl_u4_c1",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 1,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "dl_u4_c2",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 2,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     1,
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "dl_u4_c3",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 3,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "dl_u5_c0",
+   "tool": "dunnett_lib",
+   "book": "u5",
+   "args": {
+    "k": 5,
+    "control": 0,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     1,
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "dl_u5_c1",
+   "tool": "dunnett_lib",
+   "book": "u5",
+   "args": {
+    "k": 5,
+    "control": 1,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     2,
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "dl_u5_c2",
+   "tool": "dunnett_lib",
+   "book": "u5",
+   "args": {
+    "k": 5,
+    "control": 2,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     1,
+     2,
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "dl_u5_c3",
+   "tool": "dunnett_lib",
+   "book": "u5",
+   "args": {
+    "k": 5,
+    "control": 3,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     3,
+     4,
+     5,
+     9
+    ]
+   }
+  },
+  {
+   "id": "dl_u5_c4",
+   "tool": "dunnett_lib",
+   "book": "u5",
+   "args": {
+    "k": 5,
+    "control": 4,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "dl_m4_c0",
+   "tool": "dunnett_lib",
+   "book": "m4",
+   "args": {
+    "k": 4,
+    "control": 0,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "dl_m4_c1",
+   "tool": "dunnett_lib",
+   "book": "m4",
+   "args": {
+    "k": 4,
+    "control": 1,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     0,
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "dl_m4_c2",
+   "tool": "dunnett_lib",
+   "book": "m4",
+   "args": {
+    "k": 4,
+    "control": 2,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     1,
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "dl_m4_c3",
+   "tool": "dunnett_lib",
+   "book": "m4",
+   "args": {
+    "k": 4,
+    "control": 3,
+    "alpha": 0.05,
+    "ctrl_rows": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "dl_u4_c0_a10",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 0,
+    "alpha": 0.1,
+    "ctrl_rows": [
+     0,
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "dl_u4_c0_a01",
+   "tool": "dunnett_lib",
+   "book": "u4",
+   "args": {
+    "k": 4,
+    "control": 0,
+    "alpha": 0.01,
+    "ctrl_rows": [
+     0,
+     1,
+     3
+    ]
+   }
   }
  ]
 }

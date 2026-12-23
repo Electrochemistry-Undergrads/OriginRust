@@ -513,9 +513,9 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
                 let var = x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (nf - 1.0);
                 let mom = [m * m / var, var / m];
                 let d = ks_distance_to(family, &mom, &x);
-                d.is_finite().then(|| (d, (1.0 - kolmogorov_cdf(n, d)).clamp(0.0, 1.0)))
+                d.is_finite().then(|| (d, origin_ks_p(n, d)))
             }
-            _ => Some((ks_d, ks_p)),
+            _ => Some((ks_d, origin_ks_p(n, ks_d))),
         }
     };
     // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
@@ -551,6 +551,41 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
         ad,
         ad_p,
     })
+}
+
+/// Origin's p-value of the plain `K-S test` row (measured, statistics.md 16.1): twice the exact one-sided Smirnov
+/// probability `P(D+ >= d)`, capped at 1, up to [`ORIGIN_KS_EXACT_MAX_N`] numbers, and `2 exp(-2 (n + 2) d^2)`,
+/// capped at 1, beyond. It equals the exact two-sided p in the tail (where `D+` and `D-` cannot both exceed `d`)
+/// and exceeds it in the body, where Origin shows 1 for every exact p above about 0.97.
+pub(crate) fn origin_ks_p(n: usize, d: f64) -> f64 {
+    let nf = n as f64;
+    let p = if n <= ORIGIN_KS_EXACT_MAX_N { 2.0 * smirnov_one_sided(n, d) } else { 2.0 * (-2.0 * (nf + 2.0) * d * d).exp() };
+    p.clamp(0.0, 1.0)
+}
+
+/// Largest `n` for which Origin's K-S p uses the exact one-sided probability.
+const ORIGIN_KS_EXACT_MAX_N: usize = 100;
+
+/// Smirnov's exact `P(D+_n >= d) = d sum_{j <= n (1 - d)} C(n, j) (1 - d - j/n)^(n-j) (d + j/n)^(j-1)`, summed in logs.
+fn smirnov_one_sided(n: usize, d: f64) -> f64 {
+    if d <= 0.0 {
+        return 1.0;
+    }
+    if d >= 1.0 {
+        return 0.0;
+    }
+    let nf = n as f64;
+    let ln_fact_n = ln_gamma(nf + 1.0);
+    let mut sum = 0.0;
+    for j in 0..=((nf * (1.0 - d)).floor() as usize) {
+        let jf = j as f64;
+        let (a, b) = (1.0 - d - jf / nf, d + jf / nf);
+        if a <= 0.0 {
+            continue;
+        }
+        sum += (ln_fact_n - ln_gamma(jf + 1.0) - ln_gamma(nf - jf + 1.0) + (nf - jf) * a.ln() + (jf - 1.0) * b.ln()).exp();
+    }
+    (d * sum).clamp(0.0, 1.0)
 }
 
 /// The Kolmogorov-Smirnov distance of the sorted numbers `x` to the distribution with `params`.

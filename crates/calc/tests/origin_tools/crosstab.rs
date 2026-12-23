@@ -32,11 +32,43 @@ fn ratios(t: &Crosstab, alpha: f64) -> Result<(Vec<f64>, Vec<f64>), String> {
     Ok((vec![o.value, o.lcl, o.ucl], rr.iter().flat_map(|r| [r.value, r.lcl, r.ucl]).collect()))
 }
 
+/// The Cochran-Mantel-Haenszel block of the report: `args.strata` lists `[a, b, c, d]` of each layer.
+fn cmh_outputs(args: &Value) -> Result<Outputs, String> {
+    let strata: Vec<[[f64; 2]; 2]> = args["strata"]
+        .as_array()
+        .ok_or("args.strata")?
+        .iter()
+        .map(|l| {
+            let v: Vec<f64> = l.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+            [[v[0], v[1]], [v[2], v[3]]]
+        })
+        .collect();
+    let m = cmh(&strata, arg_f64(args, "alpha")?).ok_or("Sheaf returned no Cochran-Mantel-Haenszel result")?;
+    let chi = |t: &ChiSquareTest| vec![t.statistic, t.df, t.p];
+    Ok(Outputs::from([
+        ("cmh".to_string(), chi(&m.corrected)),
+        ("bd".to_string(), chi(&m.breslow_day)),
+        ("tarone".to_string(), chi(&m.tarone)),
+        ("or".to_string(), vec![m.odds_ratio, m.odds_ratio_limits.0, m.odds_ratio_limits.1]),
+        ("lnor".to_string(), vec![m.odds_ratio.ln(), m.log_odds_ratio_se]),
+    ]))
+}
+
 pub fn run(tool: &str, _book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
     if !tool.starts_with("ct_") {
         return None;
     }
     Some((|| {
+        if tool == "ct_cmh" {
+            return cmh_outputs(args);
+        }
+        if tool == "ct_levels" {
+            // `levels` text levels against two, alternating (one number each), as the Origin side builds them.
+            let n = args["levels"].as_u64().ok_or("args.levels")? as usize;
+            let t = Crosstab::new((0..n).map(|i| if i % 2 == 0 { vec![0, 1] } else { vec![1, 0] }).collect())
+                .map_err(|e| format!("{e:?}"))?;
+            return Ok(Outputs::from([("pearson".to_string(), test3(&t.pearson()))]));
+        }
         let t = table(args)?;
         let mut out = Outputs::new();
         let mut put = |k: &str, v: Vec<f64>| out.insert(k.to_string(), v);

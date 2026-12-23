@@ -501,12 +501,14 @@ type AreaTool = fn(&str, &Book, &Value) -> Option<Result<Outputs, String>>;
 /// The areas tried in turn when `run_tool` has no entry for a tool.
 #[path = "origin_tools/crosstab.rs"]
 mod crosstab;
+#[path = "origin_tools/dunnett.rs"]
+mod dunnett;
 #[path = "origin_tools/distfit.rs"]
 mod distfit;
 #[path = "origin_tools/variance.rs"]
 mod variance;
 
-const AREAS: &[AreaTool] = &[variance::run, crosstab::run, distfit::run];
+const AREAS: &[AreaTool] = &[variance::run, crosstab::run, distfit::run, dunnett::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

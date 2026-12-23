@@ -1,0 +1,971 @@
+{
+ "suite": "distfit_edge",
+ "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog).",
+ "books": {
+  "c6": {
+   "A": [
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+   ]
+  },
+  "c3": {
+   "A": [
+    2.5,
+    2.5,
+    2.5
+   ]
+  },
+  "c6z": {
+   "A": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "one": {
+   "A": [
+    4.0
+   ]
+  }
+ },
+ "profiles": {
+  "distfit": {
+   "origin": "distfit irng:=(1) {opts} plot.box:=0 plot.hist:=0 plot.cdf:=0 plot.pp:=0 rt:=<new name:=DF{id}>;",
+   "sheet": {
+    "pname": {
+     "col": 20,
+     "row": 0,
+     "n": "nP",
+     "text": true
+    },
+    "est": {
+     "col": 21,
+     "row": 0,
+     "n": "nP"
+    },
+    "lo": {
+     "col": 22,
+     "row": 0,
+     "n": "nP"
+    },
+    "hi": {
+     "col": 23,
+     "row": 0,
+     "n": "nP"
+    },
+    "ks_stat": {
+     "col": 26,
+     "rows": "r_ks"
+    },
+    "ks_p": {
+     "col": 27,
+     "rows": "r_ks"
+    },
+    "ks_dec": {
+     "col": 28,
+     "rows": "r_ks",
+     "text": true
+    },
+    "km_stat": {
+     "col": 26,
+     "rows": "r_km"
+    },
+    "km_p": {
+     "col": 27,
+     "rows": "r_kmp",
+     "text": true
+    },
+    "km_dec": {
+     "col": 28,
+     "rows": "r_kmd",
+     "text": true
+    },
+    "ad_stat": {
+     "col": 26,
+     "rows": "r_ad"
+    },
+    "ad_p": {
+     "col": 27,
+     "rows": "r_adp"
+    },
+    "km_pe": {
+     "col": 27,
+     "rows": "r_kmpe",
+     "text": true
+    },
+    "km_de": {
+     "col": 28,
+     "rows": "r_kmde",
+     "text": true
+    }
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "c6_norm",
+   "tool": "distfit",
+   "book": "c6",
+   "pre": [],
+   "sheet_name": "DFc6_norm",
+   "args": {
+    "id": "c6_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6_logn",
+   "tool": "distfit",
+   "book": "c6",
+   "pre": [],
+   "sheet_name": "DFc6_logn",
+   "args": {
+    "id": "c6_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6_expo",
+   "tool": "distfit",
+   "book": "c6",
+   "pre": [],
+   "sheet_name": "DFc6_expo",
+   "args": {
+    "id": "c6_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6_gamm",
+   "tool": "distfit",
+   "book": "c6",
+   "pre": [],
+   "sheet_name": "DFc6_gamm",
+   "args": {
+    "id": "c6_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6_weib",
+   "tool": "distfit",
+   "book": "c6",
+   "pre": [],
+   "sheet_name": "DFc6_weib",
+   "args": {
+    "id": "c6_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c3_norm",
+   "tool": "distfit",
+   "book": "c3",
+   "pre": [],
+   "sheet_name": "DFc3_norm",
+   "args": {
+    "id": "c3_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c3_logn",
+   "tool": "distfit",
+   "book": "c3",
+   "pre": [],
+   "sheet_name": "DFc3_logn",
+   "args": {
+    "id": "c3_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c3_expo",
+   "tool": "distfit",
+   "book": "c3",
+   "pre": [],
+   "sheet_name": "DFc3_expo",
+   "args": {
+    "id": "c3_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c3_gamm",
+   "tool": "distfit",
+   "book": "c3",
+   "pre": [],
+   "sheet_name": "DFc3_gamm",
+   "args": {
+    "id": "c3_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c3_weib",
+   "tool": "distfit",
+   "book": "c3",
+   "pre": [],
+   "sheet_name": "DFc3_weib",
+   "args": {
+    "id": "c3_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6z_norm",
+   "tool": "distfit",
+   "book": "c6z",
+   "pre": [],
+   "sheet_name": "DFc6z_norm",
+   "args": {
+    "id": "c6z_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6z_logn",
+   "tool": "distfit",
+   "book": "c6z",
+   "pre": [],
+   "sheet_name": "DFc6z_logn",
+   "args": {
+    "id": "c6z_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6z_expo",
+   "tool": "distfit",
+   "book": "c6z",
+   "pre": [],
+   "sheet_name": "DFc6z_expo",
+   "args": {
+    "id": "c6z_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6z_gamm",
+   "tool": "distfit",
+   "book": "c6z",
+   "pre": [],
+   "sheet_name": "DFc6z_gamm",
+   "args": {
+    "id": "c6z_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "c6z_weib",
+   "tool": "distfit",
+   "book": "c6z",
+   "pre": [],
+   "sheet_name": "DFc6z_weib",
+   "args": {
+    "id": "c6z_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "one_norm",
+   "tool": "distfit",
+   "book": "one",
+   "pre": [],
+   "sheet_name": "DFone_norm",
+   "args": {
+    "id": "one_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "one_logn",
+   "tool": "distfit",
+   "book": "one",
+   "pre": [],
+   "sheet_name": "DFone_logn",
+   "args": {
+    "id": "one_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "one_expo",
+   "tool": "distfit",
+   "book": "one",
+   "pre": [],
+   "sheet_name": "DFone_expo",
+   "args": {
+    "id": "one_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "one_gamm",
+   "tool": "distfit",
+   "book": "one",
+   "pre": [],
+   "sheet_name": "DFone_gamm",
+   "args": {
+    "id": "one_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  },
+  {
+   "id": "one_weib",
+   "tool": "distfit",
+   "book": "one",
+   "pre": [],
+   "sheet_name": "DFone_weib",
+   "args": {
+    "id": "one_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   }
+  }
+ ]
+}

@@ -1874,10 +1874,10 @@ Formula Bar. Origin 2016 has neither.
   a deleted row's formula goes with it.
 - **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
-  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the
+  `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`; T785: MOD
+  `rmod2`, a remainder of real numbers with the divisor's sign, as in the Excel import; and the
   comparisons `=` and `<>` written `==` and `!=`; IF, SUM, MIN, MAX, MEDIAN, VAR, SQRT ... are the same, any case;
-  INT and MOD keep the meaning of Origin's functions: truncation, and whole numbers with the dividend's sign, T785;
-  a spreadsheet's MOD is `rmod2`); one that cannot be read is pasted as its text,
+  INT keeps the meaning of Origin's function, truncation); one that cannot be read is pasted as its text,
   as if typed. Commas inside the parentheses of a field that starts with `=` do not split the pasted text (T499), so
   `=IF(A1>1, 2, 3)` pastes as one cell.
   The column's type is decided by the other pasted cells. Every pasted cell loses the formula it had, as a cell typed

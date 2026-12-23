@@ -38,9 +38,9 @@ missing cells, and so on.
 - They work wherever a formula does: Set Column Values, cell formulas, row filters, conditional formats, function graphs,
   matrices, user fitting functions, the command line and MCP. The Function menu and Search Functions of Set Values list
   them, with a new group Conversion. A long group of that menu scrolls (looked at in the running window).
-- Excel's MOD is read as `rmod2`.
-- A project file from before this task opens with `rmod` for its `mod` and `rmod2` for its `rmod`, so it keeps its results
-  (`crates/core/src/formula_upgrade.rs`, the key `functions` in `manifest.json`).
+- A spreadsheet's MOD is read as `rmod2`, from an Excel file and in a pasted formula.
+- A project file from before this task, also the companion of an `.opj`, opens with `rmod` for its `mod` and `rmod2` for its
+  `rmod`, so it keeps its results (`crates/core/src/formula_upgrade.rs`, the key `functions` in `manifest.json`).
 
 The rules and every choice of Argos's own are in `docs/spec/expression-language.md`, section 3.1.
 
@@ -65,5 +65,6 @@ The rules and every choice of Argos's own are in `docs/spec/expression-language.
 ## What is left
 
 - Origin's setting for degrees or gradians in trigonometric functions, and `@RNA` other than 1.
-- A formula pasted from a spreadsheet with MOD keeps the name `mod`, as before: whole numbers, sign of the dividend.
+- An `.opj` that an older Argos saved without a companion does not say who wrote it. Its `mod` and `rmod` take Origin's
+  meaning when they are next calculated.
 - User fitting functions with `mod` or `rmod` are not renamed.

@@ -371,6 +371,26 @@ fn units_give_the_printed_numbers() {
     ] {
         assert_eq!(ev(src), want, "{src}");
     }
+    // Every prefix of a square, although the square of a yotta leaves 128 bits.
+    for (prefix, tens) in "YZEPTGMkhedcmunpfazy"
+        .chars()
+        .zip([24, 21, 18, 15, 12, 9, 6, 3, 2, 1, -1, -2, -3, -6, -9, -12, -15, -18, -21, -24])
+    {
+        for (from, to, tens) in
+            [(prefix.to_string(), String::new(), 2 * tens), (String::new(), prefix.into(), -2 * tens)]
+        {
+            let got = ev(&format!("convert(1, \"{from}m2\", \"{to}m^2\")"));
+            let want: f64 = format!("1e{tens}").parse().unwrap();
+            assert!((got / want - 1.0).abs() < 4e-16, "{from}m2 in {to}m2: {got}");
+        }
+        assert_eq!(ev(&format!("convert(1, \"{prefix}m2\", \"km\")")), -1.0, "{prefix}m2 is no length");
+    }
+    assert_eq!(ev("convert(3, \"Ym2\", \"Zm2\")"), 3e6);
+    let widest = ev("convert(1, \"Yly2\", \"yang2\")");
+    assert!((widest / 8.950_542_107_481_893e147 - 1.0).abs() < 1e-14, "{widest}");
+    // No step on the way overflows: 1e300 ly2 in Ym2.
+    let far = ev("convert(1e300, \"ly2\", \"Ym2\")");
+    assert!((far / 8.950_542_107_481_893e283 - 1.0).abs() < 1e-14, "{far}");
     printed("convert(10, \"kJ\", \"EeV\")", "62415.097523028");
     missing(&["convert(na(), \"m\", \"km\")"]);
     // Past the exact fractions the result is still right.

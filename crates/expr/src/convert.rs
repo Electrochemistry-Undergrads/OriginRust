@@ -180,8 +180,6 @@ struct Ratio {
     d: i128,
 }
 
-const ONE: Ratio = Ratio { n: 1, d: 1 };
-
 impl Ratio {
     fn reduced(n: i128, d: i128) -> Ratio {
         let (mut a, mut b) = (n.unsigned_abs(), d.unsigned_abs());
@@ -206,8 +204,9 @@ impl Ratio {
         Some(Ratio::reduced(n, self.d.checked_mul(o.d)?))
     }
 
-    fn power(self, k: u32) -> Option<Ratio> {
-        Some(Ratio { n: self.n.checked_pow(k)?, d: self.d.checked_pow(k)? })
+    fn ten_to(k: i32) -> Option<Ratio> {
+        let p = 10i128.checked_pow(k.unsigned_abs())?;
+        Some(if k < 0 { Ratio { n: 1, d: p } } else { Ratio { n: p, d: 1 } })
     }
 
     /// The shortest decimal of `x`, exactly.
@@ -245,7 +244,7 @@ enum Kind {
 enum Prefix {
     No,
     /// The metric ones; the prefix of a square is squared (`km2`).
-    Metric(u32),
+    Metric(i32),
     /// The metric and the binary ones.
     Binary,
 }
@@ -394,34 +393,35 @@ const METRIC: [(&str, i32); 20] = [
 const BINARY: [(&str, u32); 8] =
     [("Yi", 80), ("Zi", 70), ("Ei", 60), ("Pi", 50), ("Ti", 40), ("Gi", 30), ("Mi", 20), ("ki", 10)];
 
-/// A unit as a conversion uses it: `base = scale * prefix * x + zero`.
+/// A unit as a conversion uses it: `base = scale * 10^tens * x + zero`. The metric prefix stays a power of ten, as
+/// the square of a yotta leaves 128 bits.
 struct Found {
     kind: Kind,
     scale: Ratio,
-    prefix: Ratio,
+    tens: i32,
     zero: Ratio,
 }
 
 /// A name as it stands in the table wins over a prefix and a shorter name (`ft`, `cal`, `mn`, `hh`).
 fn unit(name: &str) -> Option<Found> {
     let named = |name: &str| UNITS.iter().find(|u| u.0.contains(&name));
-    let found = |u: &Unit, prefix: Ratio| {
+    let found = |u: &Unit, times: i128, tens: i32| {
         let zero = match u.0[0] {
             "C" | "Reau" => Ratio { n: 27_315, d: 100 },
             // 459.67 of its own degrees
             "F" => Ratio { n: 45_967, d: 180 },
             _ => Ratio { n: 0, d: 1 },
         };
-        Found { kind: u.1, scale: Ratio::reduced(u.2, u.3), prefix, zero }
+        Found { kind: u.1, scale: Ratio::reduced(u.2 * times, u.3), tens, zero }
     };
     if let Some(u) = named(name) {
-        return Some(found(u, ONE));
+        return Some(found(u, 1, 0));
     }
     for (p, twos) in BINARY {
         if let Some(u) = name.strip_prefix(p).and_then(named)
             && u.4 == Binary
         {
-            return Some(found(u, Ratio { n: 1 << twos, d: 1 }));
+            return Some(found(u, 1 << twos, 0));
         }
     }
     for (p, tens) in METRIC {
@@ -431,10 +431,7 @@ fn unit(name: &str) -> Option<Found> {
             Metric(power) => power,
             Binary => 1,
         };
-        let ten = Ratio { n: 10i128.pow(tens.unsigned_abs()), d: 1 };
-        // At most 10^48, but the square of a yotta leaves 128 bits: no unit then.
-        let size = ten.power(power)?;
-        return Some(found(u, if tens < 0 { Ratio { n: 1, d: size.n } } else { size }));
+        return Some(found(u, 1, tens * power));
     }
     None
 }
@@ -449,12 +446,14 @@ fn convert(x: f64, from: &str, to: &str) -> f64 {
         return NA;
     }
     let exact = || {
-        let scale = a.scale.over(b.scale)?.times(a.prefix.over(b.prefix)?)?;
-        let shift = a.zero.plus(Ratio { n: -b.zero.n, d: b.zero.d })?.over(b.scale)?.over(b.prefix)?;
+        let scale = a.scale.over(b.scale)?.times(Ratio::ten_to(a.tens - b.tens)?)?;
+        let shift = a.zero.plus(Ratio { n: -b.zero.n, d: b.zero.d })?.over(b.scale)?.times(Ratio::ten_to(-b.tens)?)?;
         Some(Ratio::of(x)?.times(scale)?.plus(shift)?.value())
     };
     exact().unwrap_or_else(|| {
-        let base = x * (a.scale.value() * a.prefix.value()) + a.zero.value();
-        (base - b.zero.value()) / b.scale.value() / b.prefix.value()
+        // The nearest double; powi is off in the last digits for a large power.
+        let ten = |k: i32| format!("1e{k}").parse().unwrap_or(NA);
+        let shift = (a.zero.value() - b.zero.value()) / b.scale.value() * ten(-b.tens);
+        x * (a.scale.value() / b.scale.value() * ten(a.tens - b.tens)) + shift
     })
 }

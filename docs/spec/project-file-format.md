@@ -62,9 +62,13 @@ for a graph, the workbooks it reads). Such a file is never opened as a project (
 `manifest.json` carries `"functions": 1` since T785, when `mod` and `rmod` took Origin's meaning
 (`expression-language.md` 3.1). In a file without the key (or with 0) `mod(` is read as `rmod(` and `rmod(` as
 `rmod2(` in the formulas of columns, Before Formula Scripts, cells, row filters, conditional formats, tick labels
-and formula axes, so that they give the results they had. This also holds for window and template files. A file with
-`"companion": true` is left as it is: its formulas come from the `.opj`. An older Argos ignores the key, so the
-format version stays 1.
+and formula axes, so that they give the results they had. This also holds for window and template files and for the
+companion of an `.opj`: it is the whole project as the older Argos calculated it, whoever typed the formulas. An older
+Argos ignores the key, so the format version stays 1.
+
+An `.opj` has no such mark. Read without a companion, its `mod` and `rmod` mean what they mean in Origin. For an `.opj`
+that an Argos from before T785 saved without needing a companion, this changes the results of these two functions when
+the formulas are next calculated; the stored values stay until then.
 
 ## Window places (optional key of `project.json`)
 

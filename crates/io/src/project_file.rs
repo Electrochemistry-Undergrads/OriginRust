@@ -432,8 +432,8 @@ fn load_from<R: Read + std::io::Seek>(
         source,
     })?;
 
-    // The formulas of a companion are those of its `.opj`, where the names mean what they mean in Origin.
-    if manifest.functions < 1 && !manifest.companion {
+    // Also in a companion: an older Argos calculated its formulas, whoever typed them.
+    if manifest.functions < 1 {
         project.keep_old_remainders();
     }
 
@@ -1232,15 +1232,22 @@ mod tests {
             load(&path).unwrap()
         };
         let formula = |p: &Project| p.column(y).unwrap().formula.clone().unwrap();
-        let mut old = write("old.argos", br#"{"format":"argos-project","version":1}"#);
-        assert_eq!(formula(&old), "rmod2(col(A), 2)");
-        old.set_column_values_with(y, &formula(&old), None, argos_core::RecalcMode::Auto).unwrap();
-        assert_eq!(old.numeric(y).unwrap(), [1.5, 1.5], "worked out again, the results are the same");
-        let companion = write("a.opj.argos", br#"{"format":"argos-project","version":1,"companion":true}"#);
-        assert_eq!(formula(&companion), "rmod(col(A), 2)");
+        // A companion of an `.opj` is a whole project of the older Argos too.
+        for (name, manifest) in [
+            ("old.argos", br#"{"format":"argos-project","version":1}"#.as_slice()),
+            ("a.opj.argos", br#"{"format":"argos-project","version":1,"companion":true}"#),
+        ] {
+            let mut old = write(name, manifest);
+            assert_eq!(formula(&old), "rmod2(col(A), 2)", "{name}");
+            old.set_column_values_with(y, &formula(&old), None, argos_core::RecalcMode::Auto).unwrap();
+            assert_eq!(old.numeric(y).unwrap(), [1.5, 1.5], "{name}: worked out again, the results are the same");
+        }
         // A file written now keeps what was typed.
         let path = dir.file("new.argos");
         save(&p, &path).unwrap();
+        assert_eq!(formula(&load(&path).unwrap()), "rmod(col(A), 2)");
+        let path = dir.file("new.opj.argos");
+        save_companion(&p, &path).unwrap();
         assert_eq!(formula(&load(&path).unwrap()), "rmod(col(A), 2)");
     }
 

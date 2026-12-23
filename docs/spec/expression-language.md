@@ -166,10 +166,13 @@ The new functions:
 
 A project from before T785 is opened with `rmod` for its `mod` and `rmod2` for its `rmod` (project-file-format.md), which
 are the same functions as before. The other changes apply to old formulas when they are next calculated: `round` in values
-that end in a decimal 5. Fitting functions of the user that call `mod` or `rmod` are not renamed.
+that end in a decimal 5. Fitting functions of the user that call `mod` or `rmod` are not renamed. An `.opj` read without a
+companion is not renamed either: its `mod` and `rmod` have Origin's meaning, also when an older Argos saved it (the file
+does not say so).
 
-Excel's MOD is read as `rmod2` (import-excel.md). A formula pasted with MOD keeps `mod`, which OriginLab's comparison page
-lists as the same name.
+A spreadsheet's MOD becomes `rmod2`, both from an Excel file (import-excel.md) and in a formula pasted into a cell
+(workbook-model.md): MOD takes fractions and has the sign of the divisor. OriginLab's comparison page lists `mod` for it, which
+is the same only for whole numbers of one sign. A formula typed in Argos keeps `mod` as typed.
 
 Checked: `crates/expr/tests/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
 `tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and conversion functions the same

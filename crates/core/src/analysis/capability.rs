@@ -10,7 +10,7 @@ use super::statistics::num;
 use super::*;
 use crate::graph::{PlotKind, ScaleKind};
 pub use calc::capability::{CapModel, WithinSigma};
-use calc::capability::{CapOptions, capability_grouped, capability_with, fitted_cdf};
+use calc::capability::{CapOptions, capability_grouped, capability_with, fitted_density};
 
 /// What [`Tool::Capability`] does.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -309,19 +309,15 @@ pub(super) fn run(
                 label: input.label.clone(),
                 line_of: None,
             }];
-            // The fitted density scaled to counts, n w f(x), with f from a central difference of the CDF.
+            // The fitted density scaled to counts, n w f(x). A point where it is infinite (at 0) stays empty.
             let a = spec.lsl.map_or(lo, |l| l.min(lo)) - w;
             let b = spec.usl.map_or(hi, |u| u.max(hi)) + w;
             let a = if matches!(spec.model, CapModel::Normal | CapModel::Johnson) { a } else { a.max(0.0) };
-            let h = w * 1e-3;
             let xs: Vec<f64> = (0..=200).map(|i| a + (b - a) * f64::from(i) / 200.0).collect();
             let ys: Vec<f64> = xs
                 .iter()
-                .map(|t| {
-                    let f = (fitted_cdf(spec.model, &c.params, t + h) - fitted_cdf(spec.model, &c.params, t - h))
-                        / (2.0 * h);
-                    x.len() as f64 * w * f
-                })
+                .map(|t| x.len() as f64 * w * fitted_density(spec.model, &c.params, *t))
+                .map(|v| if v.is_finite() { v } else { f64::NAN })
                 .collect();
             let x2 = on_sheet.len();
             on_sheet.push(column_of("Curve X", &label, Designation::X, xs));
@@ -485,6 +481,64 @@ mod tests {
         assert!(out.notes[0].contains("Johnson S"), "{:?}", out.notes);
         let cols = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         assert_eq!(cols[1].1, "Fitted Johnson");
+    }
+
+    /// The fitted curve of a capability graph: X and count.
+    fn curve(values: Vec<f64>, spec: CapabilitySpec) -> (Vec<f64>, Vec<f64>) {
+        let mut p = Project::new();
+        let book = p.add_workbook("curve");
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(values)).unwrap();
+        let out = p.analyze(&request(vec![y], spec)).unwrap();
+        let line = &p.graph(out.new_graph.unwrap()).unwrap().layers[0].plots[1];
+        let of = |id| p.column(id).unwrap().numeric().unwrap().to_vec();
+        (of(line.x.unwrap()), of(line.y))
+    }
+
+    #[test]
+    fn the_curve_of_a_box_cox_model_does_not_depend_on_the_unit() {
+        // T760: counts have no unit, so the curve of parts near 50000 is that of parts near 1.
+        let base = [0.93, 1.02, 0.98, 1.05, 0.96, 1.01, 1.08, 0.99, 1.03, 0.95, 1.0, 1.04, 0.97, 1.06];
+        for lambda in [-20.0, -5.0, -3.0, 0.5, 5.0, 20.0] {
+            let at = |unit: f64| {
+                let spec = CapabilitySpec {
+                    lsl: Some(0.85 * unit),
+                    usl: Some(1.2 * unit),
+                    model: CapModel::BoxCox,
+                    lambda: Some(lambda),
+                    ..Default::default()
+                };
+                curve(base.iter().map(|v| v * unit).collect(), spec)
+            };
+            let (x, want) = at(1.0);
+            // The area over the bin width is the number of values times the share of the model between the ends (13 %
+            // lie above for lambda -20).
+            let area = want.iter().sum::<f64>() * (x[1] - x[0]) / (0.15 / 5.0);
+            let options = CapOptions { lambda: Some(lambda), ..Default::default() };
+            let c = capability_with(&base, Some(x[0]), Some(x[200]), 1, CapModel::BoxCox, options).unwrap();
+            let inside = 14.0 * (1.0 - c.expected_overall.total / 1e6);
+            assert!((area - inside).abs() < 0.05, "lambda {lambda}: area {area} instead of {inside}");
+            let top = want.iter().copied().fold(0.0, f64::max);
+            for unit in [5e4, 1e-6, 1e12, 1e-12] {
+                for (got, want) in at(unit).1.iter().zip(&want) {
+                    assert!((got - want).abs() <= 1e-9 * top, "lambda {lambda}, unit {unit}: {got}, {want}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_curve_is_empty_where_the_density_is_infinite() {
+        // T760: lambda 0.5 has a density without a bound at 0, where this curve starts.
+        let spec = CapabilitySpec {
+            lsl: Some(0.0),
+            usl: Some(12.0),
+            model: CapModel::BoxCox,
+            lambda: Some(0.5),
+            ..Default::default()
+        };
+        let (x, y) = curve(vec![4.0, 5.0, 3.0, 6.0, 8.0, 2.0, 5.5], spec);
+        assert_eq!(x[0], 0.0);
+        assert!(y[0].is_nan() && y[1..].iter().all(|v| v.is_finite() && *v >= 0.0), "{y:?}");
     }
 
     #[test]

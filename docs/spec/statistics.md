@@ -2383,7 +2383,16 @@ With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
 within, Cp, CPL, CPU, Cpk, Pp, PPL, PPU, Ppk, observed and expected PPM, the two fitted parameters) and the graph data;
 a new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts and
-the limits as vertical lines (the Box-Cox curve is the normal density of the transformed values carried back).
+the limits as vertical lines.
+The curve (T760, own rule, not measured) is `n w f(x)` at 201 points, with `w` the bin width and `f` the analytic density
+of the model: for Box-Cox and Johnson the normal density of the transformed value (overall deviation) times the
+derivative of the transformation. Box-Cox is evaluated on `x` over the geometric mean `g` of the values, `f(x) =
+phi((y - m) / s) / s (x / g)^(lambda - 1) / g` with `m` and `s` those of the values over `g`, because `(x^lambda - 1) /
+lambda` has no digits left for `lambda` of -3 and values near 50000. The curve is empty at X = 0 where the density is
+infinite there (a Weibull shape or a Box-Cox lambda between 0 and 1). Checked against mpmath
+(`tools/capability-density-ref.py`, `crates/calc/tests/capability_density_reference.rs`: lambda -20 to 20, values near
+1e-12 to 1e12) to 1e-9. The expected parts per million above the limit of the lognormal and Weibull models are the upper
+tail itself, not 1 minus the distribution function, so a very small one is not 0.
 The sheet ends with Cpm and Box-Cox lambda. Checked against numpy/scipy (`tools/capability-ref.py`,
 `crates/calc/tests/capability_reference.rs`; d2 integrated numerically there, so the within values agree to the six
 decimals of the d2 table) to 1e-9 (1e-6 for the within values, 1e-7 for the Weibull fit); Box-Cox and Cpm against
@@ -3115,7 +3124,7 @@ else. To keep that for a calendar year, a date (45000) or 1e-9 A:
 - Change points sum the values minus the mean of the series. ARIMA scales `J'J` by its diagonal, and the exact likelihood
   moves the mean by 1/1000 of the series' standard deviation for the second derivative.
 - Box-Cox works on the values over their geometric mean; lambda and the indices are the same, and the mean and
-  deviations are those of `(x^lambda - 1) / lambda`.
+  deviations are those of `(x^lambda - 1) / lambda`. The fitted curve is computed there too (T760).
 - The mean of equal values is exactly that value, so a column of 0.1 has a variance of 0: its correlations are empty, its
   PCA variance is 0, and tools that need spread refuse it. Cox names a covariate that is the same in every case.
 

@@ -497,7 +497,7 @@ fn diff_operand(n: &Node) -> Option<&Node> {
     loop {
         match &at.kind {
             // In parentheses at the far left it gives nothing (measured: `diff((col(A)*2))`).
-            Kind::Binary(..) if at.grouped => return None,
+            Kind::Binary(..) if at.parens > 0 => return None,
             Kind::Binary(op, x, _) => {
                 // A looser operator under a tighter one stood in parentheses.
                 let inner = rank(*op).filter(|r| *r >= outer)?;
@@ -970,6 +970,10 @@ fn is_dynamic(host: &dyn Host, n: &Node) -> bool {
 enum V<'h> {
     Once(Box<V<'h>>),
     Num(C<'h>),
+    /// A number as the text it is written as; a text as it is.
+    AsText(Box<V<'h>>),
+    /// The number that a text reads as, or a missing value.
+    AsNumber(Box<V<'h>>),
     /// The values of `sum` or `diff` joined after a text: nothing past the last value.
     Appended(C<'h>),
     /// A piece that a join inside a function argument or a comparison leaves out of the first row.
@@ -1061,6 +1065,33 @@ fn build_v_inner<'h>(
         {
             V::B(funcs::query_compare(*op).expect("an ordered comparison"), b(x, false)?, b(y, false)?)
         }
+        Kind::Binary(op, x, y)
+            if !host.query_comparisons() && (is_str(x) || is_str(y)) && text_comparison(*op, x, y).is_some() =>
+        {
+            match text_comparison(*op, x, y).expect("a comparison of texts") {
+                Comparison::Nothing => V::Num(C::Num(NA)),
+                Comparison::Numbers => {
+                    // Only a text as written is read as a number; a calculated one is missing.
+                    let number = |n: &Node| -> Result<Box<V<'h>>, ExprError> {
+                        if !is_str(n) {
+                            return b(n, false);
+                        }
+                        let text = arg(n, true)?;
+                        Ok(Box::new(if written_as_text(n) { V::AsNumber(text) } else { V::Num(C::Num(NA)) }))
+                    };
+                    V::Bin(*op, number(x)?, number(y)?)
+                }
+                // A number written out or calculated over columns is compared as the text it is written as (measured:
+                // `col(A)$==col(A)` is 1); a single cell such as `col(A)[1]` equals no text.
+                Comparison::Texts => {
+                    let text = |n: &Node| {
+                        let written = !is_str(n) && (reads_whole_column(n) || matches!(n.kind, Kind::Num(_)));
+                        arg(n, true).map(|v| if written { Box::new(V::AsText(v)) } else { v })
+                    };
+                    V::Bin(*op, text(x)?, text(y)?)
+                }
+            }
+        }
         Kind::Binary(op, x, y) => {
             let joined = matches!(op, BinOp::Add | BinOp::Eq | BinOp::Ne) && (is_str(x) || is_str(y));
             // Two bare columns are compared as numbers, where a text cell is missing (measured:
@@ -1077,7 +1108,7 @@ fn build_v_inner<'h>(
                 && is_str(x)
                 && is_str(y1)
                 && has_value(y1)
-                && reads_whole_column(x)
+                && whole_text(x)
             {
                 let head = Node::new(Kind::Binary(BinOp::Add, x.clone(), y1.clone()), n.pos())?;
                 let all = Node::new(Kind::Binary(BinOp::Add, Box::new(head), y2.clone()), n.pos())?;
@@ -1087,13 +1118,26 @@ fn build_v_inner<'h>(
             if *op == BinOp::Add && is_str(x) && (!is_str(y) || is_choice(y)) {
                 // A number is added to a text only when the text has a value of its own in every row, as
                 // `col(B)$` has and `"v="` or `col(B)[1]$` have not: `"v="+col(A)` is empty (measured).
-                if !reads_whole_column(x) {
+                if !whole_text(x) {
                     return Ok(V::Num(C::Num(NA)));
                 }
                 return Ok(match appended(host, seeds, y, nested)? {
                     Some(piece) => V::Bin(*op, operand(x)?, Box::new(piece)),
                     None => *operand(x)?,
                 });
+            }
+            if *op == BinOp::Add && is_str(x) && is_str(y) {
+                if vanishes(n) {
+                    return Ok(V::Num(C::Num(NA)));
+                }
+                // A later text with a value in every row brings back what `vanishes` would have dropped:
+                // `"v"+("u"+"w")+col(B)$` is `vuw` and the cell.
+                if !whole_text(x) && !has_value(x) {
+                    return Ok(V::Num(C::Num(NA)));
+                }
+                if vanishes(x) {
+                    return Ok(V::Bin(*op, Box::new(joined_as_written(host, seeds, x, nested)?), b(y, true)?));
+                }
             }
             // A number before a text is nothing, and so is a column read bare there, whatever its cells
             // hold (measured: `col(B)+col(B)$` of a text column is empty).
@@ -1150,9 +1194,121 @@ fn build_v_inner<'h>(
 /// Whether a text has a value of its own: `"x"` and `"x"+"y"` have, `"x"+col(A)` and `col(A)+"x"` have not.
 fn has_value(n: &Node) -> bool {
     grow_stack(|| match &n.kind {
-        Kind::Binary(BinOp::Add, a, b) => is_str(a) && has_value(a) && (is_str(b) || reads_whole_column(a)),
+        Kind::Binary(BinOp::Add, a, b) => {
+            is_str(a) && has_value(a) && (reads_whole_column(a) || is_str(b) && has_value(b))
+        }
         _ => true,
     })
+}
+
+/// Whether a text has a value of its own in every row, read from a column as a whole: `col(B)$`,
+/// `upper(col(B))`, `"x"+col(B)$`, `col(B)$+col(A)`, but not `"v="+col(A)` or `col(B)[1]$`.
+fn whole_text(n: &Node) -> bool {
+    grow_stack(|| match &n.kind {
+        Kind::Binary(BinOp::Add, a, b) => is_str(a) && (whole_text(a) || has_value(a) && whole_text(b)),
+        _ => is_str(n) && reads_whole_column(n),
+    })
+}
+
+/// Whether a join of texts is empty: none of them has a value in every row, and one after the first stands in
+/// parentheses or comes from a function (measured: `"v"+("u"+"w")`, `col(B)[1]$+("x")` and
+/// `col(B)[1]$+upper("a")` are empty, `"v"+"u"` is not).
+fn vanishes(n: &Node) -> bool {
+    grow_stack(|| match &n.kind {
+        Kind::Binary(BinOp::Add, x, y) => {
+            !whole_text(n) && is_str(x) && is_str(y) && (!appends_to_constant(x, y) || vanishes(x))
+        }
+        _ => false,
+    })
+}
+
+/// A join that [`vanishes`], made all the same.
+fn joined_as_written<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, nested: bool) -> Result<V<'h>, ExprError> {
+    match &n.kind {
+        Kind::Binary(BinOp::Add, x, y) if vanishes(n) => Ok(V::Bin(
+            BinOp::Add,
+            Box::new(grow_stack(|| joined_as_written(host, seeds, x, nested))?),
+            Box::new(build_v(host, seeds, y, true, nested)?),
+        )),
+        _ => build_v(host, seeds, n, true, nested),
+    }
+}
+
+/// Whether the text `y` is added to the text `x`, which has no value of its own in every row.
+fn appends_to_constant(x: &Node, y: &Node) -> bool {
+    // Origin leaves a text function of constants alone empty, which Argos fills; a join of them is filled too.
+    fn of_constants(n: &Node) -> bool {
+        grow_stack(|| match &n.kind {
+            Kind::Str(_) | Kind::Num(_) => true,
+            Kind::Unary(_, a) => of_constants(a),
+            Kind::Binary(BinOp::Add, a, b) => of_constants(a) && of_constants(b),
+            Kind::Call { args, .. } => args.iter().all(of_constants),
+            _ => false,
+        })
+    }
+    // A quoted text holding a `%()` is lowered to a join in parentheses; it is still one text.
+    fn interpolated(n: &Node) -> bool {
+        grow_stack(|| match &n.kind {
+            Kind::Once(_) => true,
+            Kind::Binary(BinOp::Add, a, b) => interpolated(a) || interpolated(b),
+            _ => false,
+        })
+    }
+    let function = matches!(y.kind, Kind::Call { func: Func::Str(_), .. });
+    whole_text(y) || (y.parens == u8::from(interpolated(y)) && (!function || of_constants(x) && of_constants(y)))
+}
+
+/// How a comparison with a text on either side is made.
+enum Comparison {
+    Texts,
+    /// As numbers, where a text is missing.
+    Numbers,
+    /// An empty column.
+    Nothing,
+}
+
+/// The rules of Origin's column formulas, or `None` when `op` is no comparison (all measured).
+///
+/// An ordered comparison is made of numbers. It gives nothing when the left operand is a text with a value in
+/// every row, or a constant (a text or a number) beside a text.
+///
+/// `==` and `!=` compare texts when one side is a text as written: without its parentheses it starts with a
+/// quote or ends with `$`. Otherwise they compare numbers, and give nothing when the left operand is a text
+/// calculated over columns, such as `col(B)$+col(A)` or `upper(col(B))`, or a constant beside one.
+fn text_comparison(op: BinOp, x: &Node, y: &Node) -> Option<Comparison> {
+    let constant = |n: &Node| !reads_whole_column(n);
+    let text = |n: &Node| whole_text(n) || (constant(n) && is_str(n));
+    let nothing = match op {
+        BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => whole_text(x) || (constant(x) && text(y)),
+        BinOp::Eq | BinOp::Ne => {
+            if written_as_text(x) || written_as_text(y) {
+                return Some(Comparison::Texts);
+            }
+            whole_text(x) || (constant(x) && whole_text(y))
+        }
+        _ => return None,
+    };
+    Some(if nothing { Comparison::Nothing } else { Comparison::Numbers })
+}
+
+/// See [`text_comparison`]. A `?:` with a text, which Origin leaves empty and Argos fills, counts too.
+fn written_as_text(n: &Node) -> bool {
+    fn starts_with_quote(n: &Node) -> bool {
+        grow_stack(|| match &n.kind {
+            Kind::Str(_) | Kind::Once(_) => true,
+            Kind::Binary(BinOp::Add, a, _) => a.parens == 0 && starts_with_quote(a),
+            _ => false,
+        })
+    }
+    fn ends_with_dollar(n: &Node) -> bool {
+        grow_stack(|| match &n.kind {
+            Kind::Text(_) | Kind::Label { text: true, .. } | Kind::Parameter { text: true, .. } | Kind::Once(_) => true,
+            Kind::Binary(BinOp::Add, _, b) => b.parens == 0 && ends_with_dollar(b),
+            _ => false,
+        })
+    }
+    let choice = matches!(n.kind, Kind::Cond(..) | Kind::Call { func: Func::IfElse, .. }) && is_str(n);
+    choice || (n.parens <= 1 && (starts_with_quote(n) || ends_with_dollar(n)))
 }
 
 /// `?:`, which after a text is chosen by the rule of [`condition_of_appended`].
@@ -1235,6 +1391,14 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
         V::Num(c) => Value::Num(ev(host, c, row)),
         V::Str(s) => Value::Text(s.clone()),
         V::Once(a) => ev_v(host, a, 0),
+        V::AsText(a) => match ev_v(host, a, row) {
+            Value::Num(x) => Value::Text(text::format_general(x)),
+            text => text,
+        },
+        V::AsNumber(a) => match ev_v(host, a, row) {
+            Value::Text(s) => Value::Num(s.trim().parse().unwrap_or(f64::NAN)),
+            number => number,
+        },
         V::Appended(c) => {
             // A missing value within the values is `--`, as a missing cell is.
             let x = match c {

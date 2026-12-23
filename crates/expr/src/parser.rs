@@ -310,7 +310,7 @@ impl Parser {
             Tok::LParen => {
                 let mut inner = self.ternary()?;
                 self.expect(Tok::RParen, &format!("to close the '(' opened at offset {}", t.pos))?;
-                inner.grouped = matches!(inner.kind, Kind::Binary(..));
+                inner.parens = inner.parens.saturating_add(1);
                 Ok(inner)
             }
             Tok::Str(s) => Node::new(Kind::Str(s), t.pos),

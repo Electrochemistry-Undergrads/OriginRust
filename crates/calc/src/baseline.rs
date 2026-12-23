@@ -21,8 +21,8 @@ pub enum BaselineMethod {
 }
 
 /// The settings of Origin's Peak Analyzer baseline mode Asymmetric Least Squares Smoothing (the
-/// names of its ALS page). Origin 2016 offers the mode in Origin Pro only, so the defaults are
-/// Argos's choice from the typical values the page names, not measured.
+/// names of its ALS page). Origin 2016 offers the mode in Origin Pro only, so nothing was measured;
+/// the defaults are the values in the page's own picture (T781).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AlsOptions {
     /// Asymmetric Factor, between 0 and 1: the weight of the points on the peak side of the
@@ -40,7 +40,7 @@ pub struct AlsOptions {
 
 impl Default for AlsOptions {
     fn default() -> Self {
-        AlsOptions { asymmetric: 0.001, threshold: 0.05, smoothing: 5.0, iterations: 10 }
+        AlsOptions { asymmetric: 0.001, threshold: 0.05, smoothing: 4.0, iterations: 10 }
     }
 }
 

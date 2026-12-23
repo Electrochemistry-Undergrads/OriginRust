@@ -143,7 +143,10 @@ impl DescriptiveState {
                 ui.label("Weighting Range");
                 let chosen: Vec<String> = self.weights.iter().map(|&i| short(&sheet[i].1)).collect();
                 let text = if chosen.is_empty() { "(none)".to_string() } else { chosen.join(", ") };
-                egui::ComboBox::from_id_salt("stats_weights").selected_text(text).width(220.0).show_ui(ui, |ui| {
+                // Stays open, so that several columns can be ticked.
+                let list = egui::ComboBox::from_id_salt("stats_weights")
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+                list.selected_text(text).width(220.0).show_ui(ui, |ui| {
                     for (j, (id, name)) in sheet.iter().enumerate().filter(|(_, c)| !inputs.contains(&c.0)) {
                         let mut on = self.weights.contains(&j);
                         if ui.checkbox(&mut on, name).changed() {

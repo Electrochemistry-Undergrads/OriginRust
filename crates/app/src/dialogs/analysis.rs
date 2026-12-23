@@ -4210,7 +4210,7 @@ impl AnalysisDialog {
             AnalysisKind::Peaks => "Peak positions and heights in a new sheet",
             AnalysisKind::PeakChain => "Peaks, areas and fit results in a new sheet; the baseline beside the data",
             AnalysisKind::Statistics => {
-                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...)                  in a new sheet"
+                "The chosen quantities (count, mean, SD, SEM, quartiles, variance, skewness, confidence limits, ...) in a new sheet"
             }
             AnalysisKind::TTest => "The statistic, p-value and confidence interval in a new sheet",
             AnalysisKind::VarTestOne | AnalysisKind::VarTestTwo => {

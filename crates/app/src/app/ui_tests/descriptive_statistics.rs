@@ -2,6 +2,9 @@
 use super::*;
 
 fn pick(h: &mut Harness<'static, ArgosApp>, from: &str, to: &str) {
+    // The options scroll.
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value(from)).scroll_to_me();
+    h.run_steps(30);
     h.get(By::new().role(egui::accesskit::Role::ComboBox).value(from)).click();
     settle(h);
     click(h, to);

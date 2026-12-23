@@ -4,6 +4,7 @@
 
 use super::statistics::num;
 use super::*;
+use crate::format::format_origin_digits;
 use crate::graph::{PlotKind, ScaleKind};
 use calc::Family;
 
@@ -176,10 +177,15 @@ fn param_text(family: Family, params: &[f64]) -> String {
 }
 
 /// A p-value as Origin's goodness-of-fit table shows it: a number, or the bound of a table of critical values
-/// (`>0.15`, `<=0.01`, `>=0.25`, `<0.01`).
+/// (`>0.15`, `<=0.01`, `>=0.25`, `<0.01`). Numbers have five decimals, below 0.001 six digits and an exponent
+/// (`0.21528`, `8.23731E-4`), without trailing zeros.
 fn p_text(p: calc::GofP) -> String {
     let (sign, p) = p.parts();
-    format!("{sign}{}", num(p))
+    if p < 1e-3 {
+        return format!("{sign}{}", format_origin_digits(p, 6));
+    }
+    let text = format!("{p:.5}");
+    format!("{sign}{}", text.trim_end_matches('0').trim_end_matches('.'))
 }
 
 /// The decision column of Origin's goodness-of-fit table: the 5 % level on the p-value shown.
@@ -741,8 +747,8 @@ mod tests {
 
     #[test]
     fn the_p_values_are_shown_as_origin_prints_them() {
-        // Two data sets of the Origin measurements (`crates/calc/tests/fixtures/origin_distfit.rs`, D and A with a 0);
-        // the numbers have four digits here.
+        // Two data sets of the Origin measurements (`crates/calc/tests/fixtures/origin_distfit.rs`, D and A with a 0)
+        // with the texts Origin printed.
         let d = [2.56, 5.419, 5.41, 7.127, 2.076, 2.376, 1.801, 2.341, 5.845, 1.674, 4.286, 2.266];
         let zero = [9.1, 10.4, 11.2, 9.8, 10.1, 12.3, 8.7, 10.9, 11.6, 9.4, 10.0, 10.6, 0.0];
         let mut p = Project::new();
@@ -754,8 +760,8 @@ mod tests {
         assert_eq!(
             texts(&p, &r, "P-value"),
             [
-                "0.2153", "<=0.01", "0.01908", "0.4028", "0.04682", "0.05629", "0.05347", "0.07112", "0.01767",
-                "0.3841", "0.0358", "0.04105", ">0.1", "0.03486"
+                "0.21528", "<=0.01", "0.01908", "0.4028", "0.04682", "0.05629", "0.05347", "0.07112", "0.01767",
+                "0.38407", "0.0358", "0.04105", ">0.1", "0.03486"
             ]
         );
         assert_eq!(texts(&p, &r, "Decision")[12..], ["Can't reject Weibull", "Reject Weibull"]);
@@ -763,13 +769,18 @@ mod tests {
         assert!(r.notes.iter().any(|n| n.contains("go by the A-D test")), "{:?}", r.notes);
         let exponential = || Tool::DistFit(DistFitSpec { families: vec![Family::Exponential] });
         let r = run(&mut p, &[zero], exponential());
-        assert_eq!(texts(&p, &r, "P-value"), ["8.237e-4", "<=0.01", "3.879e-4"]);
+        assert_eq!(texts(&p, &r, "P-value"), ["8.23731E-4", "<=0.01", "3.87854E-4"]);
         assert!(r.notes.iter().any(|n| n.contains("leaves out the number equal to 0")), "{:?}", r.notes);
         // Mostly zeros: nothing is left of the A-D statistic, and the row says so.
         let r = run(&mut p, &[few], exponential());
         assert!(cell(&p, &r, "Statistic")[2].is_nan());
         assert_eq!((texts(&p, &r, "P-value")[2].as_str(), texts(&p, &r, "Decision")[2].as_str()), ("--", "--"));
         assert!(r.notes.iter().any(|n| n.contains("the 3 numbers equal to 0")), "{:?}", r.notes);
+        let shown = |p: f64| p_text(calc::GofP::Value(p));
+        assert_eq!(
+            [shown(1.0), shown(0.0), shown(0.001), shown(9.999999e-4), shown(1.02869e-13), shown(0.6086)],
+            ["1", "0", "0.001", "0.001", "1.02869E-13", "0.6086"]
+        );
     }
 
     #[test]

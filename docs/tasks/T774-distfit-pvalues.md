@@ -22,13 +22,15 @@ its plain K-S p was up to 0.11 away from Origin's. The formulas were unknown. Th
 ## What it does now
 
 - Every row has a p-value and a decision. A p outside a table is a bound, written as Origin does (`>0.15`, `<=0.01`,
-  `>=0.25`, `<0.01`).
+  `>=0.25`, `<0.01`), and a number has Origin's digits (`0.21528`, `8.23731E-4`).
 - The parameter table has the column `SD of Estimate`, after `Upper 95%`.
 - An exponential fit to data with a 0 has a finite A2 and a note that says what was left out. If nothing above 0 is left,
   the row shows `--`.
 - A note for the Weibull when the K-S modified test does not reject and the A-D test does (see below).
 - The same in the app, `argos analyze distfit` and MCP: they share the tool. No new options.
 - The Normality Test is unchanged.
+- A result sheet of an older file stays as it was until it is calculated again. It then has one column more, so the old
+  sheet is replaced by a new one.
 
 The rules are in `crates/calc/src/distfit_gof.rs` and in `docs/spec/statistics.md`, 16.1.
 

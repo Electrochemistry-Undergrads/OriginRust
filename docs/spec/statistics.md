@@ -872,6 +872,9 @@ column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reje
 | `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | linear interpolation in a table of critical values of D* (below); a bound outside the table. |
 | `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential: their formula for an estimated mean on `z = A2 (1 + 0.6/n)` (below). Gamma and Weibull: tables (below). |
 
+The `P-value` cells are text in the form of the printed rows: five decimals, below 0.001 six digits with an exponent, no
+trailing zeros (`0.21528`, `8.23731E-4`, `1`), and the sign before a bound (`>0.15`).
+
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).
 

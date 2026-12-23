@@ -138,7 +138,9 @@ use argos_io::window_file::{self, WindowFileKind};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+mod graph_paste_link;
 mod no_data;
+mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
 
@@ -327,6 +329,7 @@ pub struct ArgosApp {
     print_preview: Option<PrintPreview>,
     rename: Option<RenameDialog>,
     go_to: Option<GoToDialog>,
+    select_columns: Option<crate::dialogs::select_columns::SelectColumnsDialog>,
     /// File > Save Template As: the name prompt.
     template_prompt: Option<crate::dialogs::user_templates::SaveTemplatePrompt>,
     /// Plot > User Templates > Manage.
@@ -427,8 +430,6 @@ pub struct ArgosApp {
     param_row: Option<(WindowId, usize, String, Option<String>)>,
     /// The text of the last Copy or Cut (the system clipboard has it too).
     copied: String,
-    /// The block last copied in Argos (columns and rows), for Paste Link (T211).
-    copied_cells: Option<(Vec<ColumnId>, std::ops::Range<usize>)>,
     /// Edit > Paste Transpose asked for the clipboard: the next pasted text is transposed.
     paste_transposed: bool,
     worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard,
@@ -575,6 +576,7 @@ impl ArgosApp {
             print_preview: None,
             rename: None,
             go_to: None,
+            select_columns: None,
             template_prompt: None,
             template_manager: None,
             batch: None,
@@ -642,7 +644,6 @@ impl ArgosApp {
             add_columns: None,
             param_row: None,
             copied: String::new(),
-            copied_cells: None,
             paste_transposed: false,
             worksheet_clipboard: crate::wks_clipboard::WorksheetClipboard::default(),
             copied_page: None,
@@ -1202,6 +1203,9 @@ impl ArgosApp {
         self.print_preview = None;
         self.rename = None;
         self.go_to = None;
+        self.select_columns = None;
+        // Its columns are those of the project that was open.
+        crate::cell_link_clip::set(None);
         self.find = None;
         self.row_filter = None;
         self.mask_condition = None;
@@ -2381,6 +2385,10 @@ impl ArgosApp {
             }
             Action::ImportPick(pick) => self.start_import(None, pick),
             Action::GoToCell(book) => self.open_go_to(book),
+            Action::SelectColumns(book) => {
+                self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
+            }
+            Action::PasteLinkInGraph { graph, at, transpose } => self.paste_link_in_graph(graph, at, transpose),
             Action::Power(kind) => self.power = Some(PowerDialog::new(kind)),
             Action::AcceptanceSampling => self.acceptance = Some(Default::default()),
             Action::FindInSheets(book) => self.open_find(book, false),
@@ -4449,16 +4457,7 @@ impl ArgosApp {
                     }
                     GraphClip::Paste => {
                         let layer = state.active_layer;
-                        let clicked = state.last_click;
-                        let page = clicked.or_else(|| {
-                            let g = self.doc.project().graph(graph)?;
-                            let f = g.absolute_frame(layer)?;
-                            Some((
-                                (f.left + f.width / 2.0) * g.page.width_pt,
-                                (f.top + f.height / 2.0) * g.page.height_pt,
-                            ))
-                        });
-                        if let Some(page) = page {
+                        if let Some(page) = self.graph_paste_point(graph, layer) {
                             self.apply(Action::PasteShape { graph, layer, page }, ctx);
                         }
                     }
@@ -4952,9 +4951,9 @@ impl ArgosApp {
                 self.worksheet_clipboard.write(ctx, &external, &text);
                 self.copied = text;
                 // Paste Link (T211) links to the copied cells; a Cut leaves nothing to link to.
-                self.copied_cells = (!matches!(op, CellOp::Cut)).then(|| {
+                crate::cell_link_clip::set((!matches!(op, CellOp::Cut)).then(|| {
                     (t.columns.iter().filter_map(|&i| sheet.columns.get(i).map(|c| c.id)).collect(), t.rows.clone())
-                });
+                }));
                 let what = format!("{} row(s) of {} column(s)", t.rows.len(), t.columns.len());
                 if matches!(op, CellOp::Cut) {
                     self.clear_cells(book, sheet_index, &t, "Cut cells");
@@ -4965,7 +4964,7 @@ impl ArgosApp {
             }
             CellOp::Clear => self.clear_cells(book, sheet_index, &t, "Clear cells"),
             CellOp::PasteLink(transpose) => {
-                let Some((sources, rows)) = self.copied_cells.clone() else {
+                let Some((sources, rows)) = crate::cell_link_clip::get() else {
                     self.warn("Copy cells first: Paste Link links to the cells last copied".to_string());
                     return;
                 };
@@ -8848,6 +8847,7 @@ impl ArgosApp {
             || self.print_preview.is_some()
             || self.rename.is_some()
             || self.go_to.is_some()
+            || self.select_columns.is_some()
             || self.template_prompt.is_some()
             || self.template_manager.is_some()
             || self.fill_pattern.is_some()
@@ -9751,6 +9751,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.show_select_columns(ctx);
         self.show_template_windows(ctx);
         self.show_batch(ctx);
         self.show_graph_sheet_picker(ctx);
@@ -10502,6 +10503,13 @@ impl ArgosApp {
                     if let Some(book) = book {
                         self.open_go_to(book);
                         self.focus(book);
+                    }
+                }
+                "select-columns" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let Some(book) = book {
+                        self.focus(book);
+                        self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
                     }
                 }
                 "stack-panels" => {

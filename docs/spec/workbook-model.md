@@ -946,6 +946,32 @@ Name) and `colshowx` (Clear Sampling Interval, default off). Measured from LabTa
   Argos's rule, not measured in Origin (a menu-only command that a script cannot reach with the
   clipboard).
 
+## 13e-1. Edit > Select...: select or hide columns by a condition (T756, 2026-12-22, from Origin's documentation, not measured)
+
+**What Origin documents** ([Select or Hide Columns](https://docs.originlab.com/origin-help/select-or-hide-cols/),
+[FAQ-783](https://docs.originlab.com/quick-help/select_column_by_label_or_index/); read through a search engine's
+extracts, the pages themselves could not be opened): Edit > Select... opens the window Select, which picks whole
+columns, not a range of cells. Its Mode is one of
+
+- **By Column Label:** a label row (Long Name, Units, Comments, ...), an operator (`=`, `<`, `<=`, `>`, `>=`, `!=`) and
+  a String, in which `*` stands for any text and `?` for one character;
+- **By Select N columns and Skip M columns:** N, M and Start, the first column (1, 4 and 5 give every fifth column);
+- **By LabTalk Script.**
+
+Select selects the columns that fit, Hide hides them, and "Columns Found" shows how many there were.
+
+**In Argos** the window has the first two modes. Label lists Long Name, Units, Comments, F(x)=, Sampling Interval and
+the user parameter rows, whether the sheet shows them or not. Select makes the found columns the selection, as clicks
+on their heads would, and scrolls the first one into view; it is no edit. Hide is the undo step "Hide columns" of the
+column menu. The window works on its workbook's active sheet and stays open until Close or Esc.
+
+**Argos's choices, not documented:** letter case does not count. Two numbers compare as numbers (`9` is less than
+`10`), anything else as text. An empty label is never less or greater than anything; `=` with an empty String finds
+the columns without that label. A hidden column counts in N and M but is not found. When nothing fits, the selection
+stays as it was.
+
+**Not done:** By LabTalk Script (Argos has no LabTalk).
+
 ## 13f. Column data range: Set As Begin, Set As End, Reset to Full Range (T87, measured 2026-11-16)
 
 Edit > Set As Begin, Set As End and Reset to Full Range (workbook), and the data cell's Set as Begin and
@@ -1337,7 +1363,8 @@ how many). Remove Links (Edit menu, data cell, column header) drops the links of
 keeps their values; typing into a linked cell replaces its value and ends its link. A linked cell shows a
 small blue corner at its bottom left. Links follow their columns through re-ids and go with a deleted
 column; a sheet copied on its own (Duplicate) loses them. They are saved in `.argos` (the sheet's
-`cell_links`); `.opj` and other exports write the values. The graph window's Paste Link stays grey.
+`cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
+linked to the cells (T756, graphing.md 17.11b).
 
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
 

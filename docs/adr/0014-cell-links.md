@@ -45,3 +45,5 @@ Facts from the code:
 - A chain of links settles in one or two passes per edit; a long chain may need more edits to settle,
   and a cycle simply copies values around without looping (each pass is bounded).
 - Paste Link of the graph window (Origin's link of a picture) is not part of this and stays grey.
+  (2026-12-22, T756: a graph's Paste Link now links text and tables to worksheet cells. It needs no record of
+  this kind: the label's own text names the cell, graphing.md 17.11b. The linked picture is still not done.)

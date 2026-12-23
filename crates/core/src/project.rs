@@ -661,6 +661,7 @@ impl Project {
             // T637: cell formulas that name the book follow too.
             if matches!(self.window(id), Some(Window::Workbook(_))) {
                 self.rename_book_in_cell_formulas(&old, &new);
+                self.rename_book_in_labels(&old, &new);
             }
         }
         Ok(new)
@@ -1046,6 +1047,7 @@ impl Project {
             self.windows.push(window);
         }
         if !renames.is_empty() {
+            crate::label_links::rename_books(&mut self.windows[first_new..], &renames);
             for window in &mut self.windows[first_new..] {
                 let Window::Workbook(book) = window else { continue };
                 for col in book.sheets.iter_mut().flat_map(|s| &mut s.columns) {

@@ -311,6 +311,17 @@ impl BookUi {
         }
     }
 
+    /// Edit > Select... (T756): these whole columns are the selection; the first one scrolls into view.
+    pub fn select_columns(&mut self, sheet: &Worksheet, columns: Vec<ColumnId>) {
+        let row = self.target(sheet).map_or(0, |t| t.top_left.1);
+        self.clear_selection();
+        self.navigation_target = columns.first().and_then(|c| sheet.column_index(*c)).map(|c| (c, row));
+        self.selected = columns;
+        self.sel = Sel::Columns;
+        self.reveal_rect = None;
+        self.reveal = 4;
+    }
+
     /// Edit > Go to: selects one cell and scrolls it into view.
     pub fn go_to(&mut self, sheet: &Worksheet, column: usize, row: usize) {
         let to = visible_cell(sheet, (column, row), (column, row), row.max(shown_rows(sheet) - 1));
@@ -913,7 +924,7 @@ pub fn label_kind(row: &LabelRow) -> argos_core::cellformat::LabelKind {
     }
 }
 
-fn row_title(row: &LabelRow) -> String {
+pub fn row_title(row: &LabelRow) -> String {
     match row {
         LabelRow::LongName => "Long Name".to_string(),
         LabelRow::Units => "Units".to_string(),

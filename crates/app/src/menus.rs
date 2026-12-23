@@ -142,6 +142,8 @@ pub enum GraphClip {
 pub const NEED_GRAPH_OBJECT: &str = "select a drawn object, a text label or an axis title first";
 /// Why Format > Object Properties... cannot run.
 pub const NEED_SELECTED_OBJECT: &str = "select an object of the graph first";
+/// Why a graph's Paste Link cannot run.
+pub const NO_CELLS_COPIED: &str = "copy worksheet cells first";
 /// Why the graph Edit menu's Paste cannot run.
 pub const NOTHING_COPIED: &str = "copy a drawn object, a text label or an axis title first";
 
@@ -212,6 +214,12 @@ pub enum Cmd {
     },
     /// Edit > Paste Link (false) / Paste Link Transpose (true) (T211).
     PasteLink(bool),
+    /// A graph's Paste Link and Paste Link Transpose; `at` is the clicked layer and page point in the
+    /// page's right-click menu (T756).
+    PasteLinkInGraph {
+        at: Option<(usize, (f64, f64))>,
+        transpose: bool,
+    },
     /// Edit > Remove Links (T211).
     RemoveLinks,
     /// A data cell's Set Data Style > Rich Text: turn it on or off for the selected cells (T208).
@@ -354,6 +362,8 @@ pub enum Cmd {
     ImportExcel,
     /// Edit > Go to... (Ctrl+G, in a workbook; in a graph the same keys export).
     GoToCell,
+    /// Edit > Select... in a workbook (T756).
+    SelectColumns,
     /// Statistics > Power and Sample Size > one of the tests.
     Power(argos_core::analysis::PowerKind),
     /// Statistics > Acceptance Sampling... (T369).
@@ -1454,8 +1464,9 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
     ];
     if kind == WindowKind::Workbook {
         v.push(keyed("Cu&t", ctrl(Key::X), Cmd::Cut));
+        // Y, because the entries of this menu need every letter that they share, C for Select...
         v.push(sub(
-            "&Copy",
+            "Cop&y",
             vec![
                 keyed("Copy", ctrl(Key::C), Cmd::Copy(CopyKind::Plain)),
                 keyed("Copy full precision", ctrl_alt(Key::C), Cmd::Copy(CopyKind::FullPrecision)),
@@ -1475,14 +1486,17 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(item("Paste Transpose", Cmd::PasteTranspose));
         v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::PasteLink(false)));
         v.push(item("Paste Link Transpose", Cmd::PasteLink(true)));
-        v.extend(greys(&["Paste Special", "-", "Select..."]));
+        // Origin's Paste Special is not documented for a worksheet (T756).
+        v.extend(greys(&["Paste Special", "-"]));
+        v.push(item("Sele&ct...", Cmd::SelectColumns));
+        v.push(sep());
         v.push(keyed("C&lear", plain_key(Key::Delete), Cmd::Clear));
         v.push(item("I&nsert", Cmd::InsertCells));
         v.push(item("&Delete", Cmd::DeleteCells));
         v.push(item("Remove Links", Cmd::RemoveLinks));
         v.push(sep());
         v.push(item("Set As Begin", Cmd::SetRangeEnd(RangeEnd::Begin)));
-        // Every letter of its text is taken; it takes S from the greyed Paste Link.
+        // Every other letter of its text is taken.
         v.push(item("&Set As End", Cmd::SetRangeEnd(RangeEnd::End)));
         v.push(item("Reset to Full Range", Cmd::ResetFullRange));
         v.push(sep());
@@ -1498,8 +1512,10 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
         v.push(item("Copy", Cmd::GraphClipboard(GraphClip::Copy)));
         v.push(keyed("Copy Page", ctrl(Key::J), Cmd::CopyPage));
         v.push(item("Paste", Cmd::GraphClipboard(GraphClip::Paste)));
-        v.extend(greys(&["Paste Link", "Paste Special"]));
-        v.push(item("Clear", Cmd::GraphClipboard(GraphClip::Clear)));
+        v.push(item("Paste Link", Cmd::PasteLinkInGraph { at: None, transpose: false }));
+        v.push(item("Paste Link Transpose", Cmd::PasteLinkInGraph { at: None, transpose: true }));
+        v.extend(greys(&["Paste Special"]));
+        v.push(item("C&lear", Cmd::GraphClipboard(GraphClip::Clear)));
         v.extend(greys(&["-", "Insert New Object", "Links", "Button Edit Mode", "Update Client"]));
         v.push(graph_copy_format_menu(
             true,
@@ -3384,6 +3400,8 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
     let paste = crate::shape_clip::has().then(|| item("Paste", Cmd::PasteShape { layer, page }));
     let mut v: Vec<Entry> = paste.into_iter().collect();
     v.extend([
+        item("Paste Link", Cmd::PasteLinkInGraph { at: Some((layer, page)), transpose: false }),
+        item("Paste Link Transpose", Cmd::PasteLinkInGraph { at: Some((layer, page)), transpose: true }),
         item("Add Text...", Cmd::AddText),
         item("Insert Images From Files...", Cmd::InsertGraphImage { layer, page }),
         item("Layer Management...", Cmd::LayerManagement(None)),
@@ -3851,6 +3869,13 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::PasteShape { layer, page } => {
             Action::PasteShape { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, page: *page }
         }
+        Cmd::PasteLinkInGraph { at, transpose } => {
+            let graph = c.graph.ok_or(NEED_GRAPH)?;
+            if !crate::cell_link_clip::has() {
+                return Err(NO_CELLS_COPIED);
+            }
+            Action::PasteLinkInGraph { graph, at: *at, transpose: *transpose }
+        }
         Cmd::SetSamplingInterval => Action::SetSamplingInterval { columns: some()? },
         Cmd::ShowXColumn => Action::ShowXColumn { columns: some()? },
         Cmd::SaveTemplateAs => {
@@ -3913,6 +3938,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::ImportPdf => Action::ImportPick(ImportPick::Pdf),
         Cmd::ImportExcel => Action::ImportPick(ImportPick::Excel),
         Cmd::GoToCell => Action::GoToCell(book?),
+        Cmd::SelectColumns => Action::SelectColumns(book?),
         Cmd::Power(kind) => Action::Power(*kind),
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
         Cmd::FindInSheets => Action::FindInSheets(book?),

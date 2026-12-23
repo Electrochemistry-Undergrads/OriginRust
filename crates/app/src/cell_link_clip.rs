@@ -1,0 +1,71 @@
+//! The worksheet cells last copied, which Paste Link refers to: in a worksheet (T211) and in a
+//! graph's text (T756, graphing 17.13). They are named by column and row, so a link shows what the
+//! cells hold now, not what was copied. Only Copy sets them; a Cut leaves nothing to link to.
+
+use argos_core::graph::{Graph, TextLabel};
+use argos_core::{ColumnId, Project};
+use std::cell::RefCell;
+use std::ops::Range;
+
+/// A linked table is drawn with the graph: a whole long column would only fill the page with lines.
+pub const MAX_CELLS: usize = 1000;
+
+/// Copied columns in order, and their rows.
+pub type Cells = (Vec<ColumnId>, Range<usize>);
+
+thread_local! {
+    static CELLS: RefCell<Option<Cells>> = const { RefCell::new(None) };
+}
+
+pub fn set(cells: Option<Cells>) {
+    CELLS.with(|c| *c.borrow_mut() = cells.filter(|(columns, rows)| !columns.is_empty() && !rows.is_empty()));
+}
+
+pub fn get() -> Option<Cells> {
+    CELLS.with(|c| c.borrow().clone())
+}
+
+/// True when cells were copied, so that Paste Link has something to link to.
+pub fn has() -> bool {
+    CELLS.with(|c| c.borrow().is_some())
+}
+
+/// The notation of the copied cell for a text that is being edited; `None` unless exactly one cell was
+/// copied and it is still there.
+pub fn single(project: &Project) -> Option<String> {
+    let (columns, rows) = get()?;
+    match columns.as_slice() {
+        [column] if rows.len() == 1 => project.label_link(*column, rows.start),
+        _ => None,
+    }
+}
+
+/// What Paste Link puts at page point `page` of `layer`: a text label linked to the one copied cell, or
+/// a table linked to the copied block, with rows and columns swapped for `transpose`.
+pub fn label(
+    project: &Project,
+    graph: &Graph,
+    layer: usize,
+    page: (f64, f64),
+    transpose: bool,
+) -> Result<TextLabel, String> {
+    let (columns, rows) = get().ok_or("Copy worksheet cells first")?;
+    let count = columns.len() * rows.len();
+    if count > MAX_CELLS {
+        return Err(format!("{count} cells are too many for a table on a graph; copy at most {MAX_CELLS}"));
+    }
+    let mut cells: Vec<Vec<String>> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let line: Option<Vec<String>> = columns.iter().map(|c| project.label_link(*c, row)).collect();
+        cells.push(line.ok_or("The copied cells are gone; copy cells again")?);
+    }
+    if transpose {
+        cells = argos_core::clipboard::transpose_table(cells);
+    }
+    let font = graph.layers.get(layer).ok_or("The layer is gone")?.new_label_font();
+    let label = match cells.as_slice() {
+        [row] if row.len() == 1 => TextLabel::new(row[0].clone(), 0.0, 0.0, font),
+        _ => TextLabel::table(&cells, 0.0, 0.0, font),
+    };
+    crate::shape_clip::label_at(graph, layer, page, label).ok_or_else(|| "The layer has no size".to_string())
+}

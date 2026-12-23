@@ -30,6 +30,7 @@ mod actions;
 mod app;
 mod autosave;
 mod buttons;
+mod cell_link_clip;
 mod custom_colors;
 mod data_tools;
 mod dialogs;

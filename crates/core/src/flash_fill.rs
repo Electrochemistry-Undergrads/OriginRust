@@ -208,10 +208,9 @@ fn decimals_of(s: &str) -> Option<u32> {
     Some(t.split_once('.').map_or(0, |(_, f)| f.len() as u32))
 }
 
-/// `v` rounded half away from zero to `d` decimals.
+/// `v` rounded half away from zero to `d` decimals, as `round(v, d)` of the formula the rule becomes (T785).
 fn round_to(v: f64, d: u32) -> f64 {
-    let m = 10f64.powi(d as i32);
-    (v * m).round() / m
+    argos_expr::round_decimals(v, d as i32)
 }
 
 /// A number written without the noise of binary arithmetic (`0.1 + 0.2` is `0.3`): rounded to 12 significant digits.

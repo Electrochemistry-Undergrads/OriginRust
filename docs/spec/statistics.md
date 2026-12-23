@@ -893,9 +893,13 @@ the whole run in the same cases, with a message that names the family and says t
 the data lack (at least two numbers with some spread). The earlier version skipped the family with a note. Data without spread are still refused ("no spread"), and so are fewer than two numbers;
 **Origin fits both** (constant data: normal `mu` = the value, `sigma` 0 with limits `--`, K-S D 0 p 0 "Reject Normal",
 A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Argos does not do (kept, not measured
-enough to copy: the other families' rows for constant data are only partly known). The exponential with a 0 has an
-infinite A2 in Argos; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
-unknown).
+enough to copy: the other families' rows for constant data are only partly known).
+
+**A 0 with the exponential.** F(0) = 0, so the A2 term of that number is infinite. Origin leaves out the whole summand
+i = 1 of the sum, `ln F(x_1) + ln(1 - F(x_n))`, and still divides by the full n (case `zero_exp`: 3.293054, Origin 3.29305;
+p 3.87854E-4 both). Argos leaves out the summands of every 0; for more than one 0 that is an extension, not measured.
+The shorter sum makes A2 smaller, so Argos adds a note, and shows `--` with no decision when nothing above 0 is left
+(three numbers with one 0, or many zeros; what Origin prints there is not known).
 
 **Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
 
@@ -912,17 +916,60 @@ z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits).
 `2n - 3 = 1` and the limits still exist (case `n2`); below that Argos gives no limit (NaN). All 29 parameter rows of
 the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
 
-**Goodness of fit (measured).** Per family Origin lists up to three tests; Argos lists the same rows with the decision
+**`SD of Estimate`.** The parameter table has a fourth number per row, the standard error `se` that the limits use:
+`s / sqrt(n)` for the location, `s / sqrt(2n - 3)` for the sigma, `theta / sqrt(n)` for the exponential mean, and the
+root of the inverse information matrix for gamma and Weibull. The column and its place (after `Upper 95%`) are those of
+the picture in OriginLab's published tutorial on the tool; its numbers agree with its own limits by the formulas above
+(0.01015 for a sigma of 0.35614 of 617 numbers).
+
+**Goodness of fit (statistics and printed p-values measured; formulas from OriginLab's published algorithm page of the
+Distribution Fit).** All 84 measured rows are reproduced: statistic, p-value or bound to the printed digits, and
+decision. Per family Origin lists up to three tests; Argos lists the same rows with the decision
 column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reject <Family>`):
 
 | Row | Statistic | p-value |
 |---|---|---|
-| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p of the Kolmogorov distribution, not a Lilliefors p. Argos's value is the exact one (matrix method; asymptotic series for large n and tiny p, section 16.3). It agrees with Origin to 1e-3 where p < 0.25 (all tail cases) and differs by up to 0.016 (n = 30) and 0.11 (n = 200, lognormal D = 0.04301: Origin 0.94731, exact 0.8374) in the body; the decision never differs in the measured cases. Origin's formula was not identified (candidates tried: exact, asymptotic, Stephens-corrected asymptotic). |
-| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Argos has the Dallal and Wilkinson Lilliefors approximation for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
-| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Argos does not have (`--`, no decision). |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | twice the one-sided probability, at most 1 (NAG's routine, which the page names, describes this). Up to 100 numbers the one-sided probability is Smirnov's exact one; above, it is `exp(-2 (n + 2) D^2)`. The `n + 2` is on no page: the four measured rows with n = 200 give 202.0000 (1.37046E-7 fixes it to 5e-5) and the two of the tutorial with n = 617 give 619. Doubling is close below p = 0.1 and too large above (n = 200, D = 0.04301: 0.94731, the exact two-sided p is 0.8374). The exact p stays in `DistFit::ks_p` and is not shown. |
+| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | linear interpolation in a table of critical values of D* (below); a bound outside the table. |
+| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential: their formula for an estimated mean on `z = A2 (1 + 0.6/n)` (below). Gamma and Weibull: tables (below). |
+
+The `P-value` cells are text in the form of the printed rows: five decimals, below 0.001 six digits with an exponent, no
+trailing zeros (`0.21528`, `8.23731E-4`, `1`), and the sign before a bound (`>0.15`).
 
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).
+
+The tables, as critical value to p; between two values p is interpolated linearly:
+
+| Test, family | Value looked up | Table | Bounds shown |
+|---|---|---|---|
+| K-S modified, normal and lognormal | `D (sqrt n - 0.01 + 0.85/sqrt n)` | 0.775 0.15, 0.819 0.10, 0.895 0.05, 0.995 0.025, 1.035 0.01 | `>0.15`, `<=0.01` |
+| K-S modified, exponential | `(D - 0.2/n)(sqrt n + 0.26 + 0.5/sqrt n)` | 0.926 0.15, 0.995 0.10, 1.094 0.05, 1.184 0.025, 1.298 0.01 | `>0.15`, `<=0.01` |
+| K-S modified, Weibull | `D sqrt n` | 1.372 0.10, 1.477 0.05, 1.577 0.025, 1.671 0.01 | `>0.1`, `<=0.01` |
+| K-S modified, gamma | `D (sqrt n + 0.3/sqrt n)` | 0.74 0.25, 0.78 0.20, 0.80 0.15, 0.858 0.10, 0.928 0.05, 0.99 0.025, 1.069 0.01, 1.13 0.005 | `>0.25`, `<=0.005` |
+| A-D, Weibull | `A2 (1 + 0.2/sqrt n)` | 0.474 0.25, 0.637 0.10, 0.757 0.05, 0.877 0.025, 1.038 0.01 | `>=0.25`, `<0.01` |
+| A-D, gamma, shape up to 1 | `A2` | 0.486 0.25, 0.657 0.10, 0.786 0.05, 0.917 0.025, 1.092 0.01, 1.227 0.005 | `>=0.25`, `<0.005` |
+| A-D, gamma, shape above 1 up to 8 | `A2` | 0.473, 0.637, 0.759, 0.883, 1.048, 1.173 for the same p | the same |
+| A-D, gamma, shape above 8 | `A2` | 0.470, 0.631, 0.752, 0.873, 1.035, 1.159 for the same p | the same |
+
+A-D of the exponential: `1 - exp(-12.2204 + 67.459 z - 110.3 z^2)` up to z = 0.26, `1 - exp(-6.1327 + 20.218 z -
+18.663 z^2)` up to 0.51, `exp(0.9209 - 3.353 z + 0.3 z^2)` up to 0.95, `exp(0.731 - 3.009 z + 0.15 z^2)` up to 10.03, 0
+above.
+
+Where Argos and the page differ, or the page and the book do:
+
+- **Weibull A-D factor:** the page has `0.2/n`. The measured 0.03486 (case `D_wb`) needs `0.2/sqrt(n)`; `0.2/n` gives
+  0.04157.
+- **Exponential A-D, 0.51 to 0.95:** the page has `- 0.3 z^2`. Then p would jump up from 0.080 to 0.135 at z = 0.95. With
+  `+ 0.3 z^2` the pieces join and a simulation agrees (z = 0.736: 0.253 of 200000 samples, formula 0.2505, the page's
+  sign 0.181). Argos uses the plus. No measured row lies in this range; the decision is the same with both.
+- **Normal K-S, 0.995:** a simulation gives 0.96 at p = 0.025 (400000 samples of 50 numbers) and agrees with the other
+  four values. The page has 0.995, and the measured 0.04722 and 0.02183 need it, so Argos keeps it.
+- **Weibull K-S modified is far too lenient in Origin.** Its critical values are those of Kuiper's V. For D sqrt n a
+  simulation gives 0.84 at p = 0.05, not 1.477. The measured rows show the effect (case `D_wb`: `>0.1` beside an A-D p
+  of 0.03486). Argos copies Origin, and adds a note when this test does not reject and the A-D test does.
+- **The words for the lower bounds:** the page writes `<=0.01` for all; the measured A-D row of the Weibull says `<0.01`.
+  `<0.005` for the gamma A-D follows that pattern and is not measured.
 
 **Not an Origin output, kept as labelled Argos extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
 columns with the comment "Argos extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
@@ -943,7 +990,7 @@ which the parameters are listed, and `Family::param_names` the names in the orde
 
 **Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Argos
 puts three tables side by side, each in its own columns of different length like Origin's report: the parameter table
-(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`), the goodness-of-fit table
+(`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`, `SD of Estimate`), the goodness-of-fit table
 (`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Argos extras. Origin's report also
 has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
 quartiles, median, maximum), which Argos does not make (see 16.4).
@@ -1025,9 +1072,10 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
 ### 16.3 Checked against Origin and scipy, tolerances
 
 Against Origin (`origin_distfit.rs`): estimates, limits, K-S statistics, K-S modified statistics and A2: 6e-6 absolute
-plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); A-D p of the normal and lognormal 2e-5
-absolute plus 1e-4 relative of the p (the rounding of the printed A2); K-S plain p, see 16.1 (1e-3 in the tail, 0.12
-in the body, decision exact); K-S modified p of the normal and lognormal: bounds and decision.
+plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); every p-value 6e-6 absolute (1e-5 relative where
+Origin prints an exponent), bounds and decisions exactly. The eight p-values printed in OriginLab's tutorial (617 numbers)
+are reproduced from the statistics printed beside them. The one-sided Smirnov probability: 1e-11 relative against
+`scipy.stats.ksone` and mpmath for n = 3 to 100.
 
 Against scipy (`scipy_stats_dist.rs`): the maximum likelihood estimates (`DistFit::ml_params`), log-likelihood, AIC and BIC
 of every family, and D and A2 of the exponential, gamma and Weibull, 1e-9 relative. The normal and lognormal D and A2
@@ -1048,8 +1096,8 @@ Still unmeasured against Origin (the Distribution Fit):
 
 - The text of the refusal messages (a dialog opens in script mode, no screenshot was taken), and the default tick marks
   of the Distribution Fit window.
-- The exact K-S plain p-formula; the K-S modified and A-D p-value tables for the families without a formula (see 16.1);
-  the A-D p of the exponential, gamma and Weibull; the finite A2 of the exponential with a 0.
+- The p of the exponential's A-D for z between 0.51 and 0.95 (the sign, 16.1), the bound `<0.005` of the gamma A-D, and the
+  A-D row of the exponential with several zeros or with a sum that is not above 0.
 - The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
   significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
   list; the dialog screenshots (titles, option labels, menu order).

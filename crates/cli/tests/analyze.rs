@@ -238,6 +238,25 @@ fn smooth_sort_and_filter_write_what_they_say() {
     assert!(stdout.contains("kept 2 of 11 rows"), "{stdout}");
     let kept: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().skip(2).map(str::to_string).collect();
     assert_eq!(kept, ["8,2,8", "9,2,9"]);
+
+    // T785: Origin's whole-number remainder, multiples and bits in a condition.
+    let filter = |condition: &str| {
+        let (ok, _, stderr) = argos(&[
+            "analyze",
+            "filter",
+            data.to_str().unwrap(),
+            "--where",
+            condition,
+            "--export",
+            out.to_str().unwrap(),
+        ]);
+        assert!(ok, "{condition}: {stderr}");
+        let text = std::fs::read_to_string(&out).unwrap();
+        text.lines().skip(2).map(|l| l.split(',').next().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(filter("mod(col(t), 5) == 0"), ["0", "5", "10"]);
+    assert_eq!(filter("ceil(col(t), 4) == 8 && bitand(col(t), 1)"), ["5", "7"]);
+    assert_eq!(filter("convert(col(t), \"m\", \"cm\") > 850"), ["9", "10"]);
 }
 
 #[test]
@@ -1210,6 +1229,15 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
+    assert!(out.contains("SD of Estimate"), "{out}");
+    // every test has a p-value, a bound where the table of critical values ends, and a decision
+    for text in ["K-S modified test 0.1", "(p >0.15, Can't reject Normal)", "(p >0.25, Can't reject Gamma)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    for text in ["(p >0.1, Can't reject Weibull)", "(p >=0.25, Can't reject Weibull)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    assert!(!out.contains("(p --"), "{out}");
     let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "x", "--family", "gamma,weibull"]);
     assert!(ok, "{err}");
     assert!(out.contains("Gamma") && out.contains("Weibull") && !out.contains("Lognormal"), "{out}");

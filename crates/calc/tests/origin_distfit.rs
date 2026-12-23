@@ -86,72 +86,90 @@ fn the_log_likelihood_is_the_maximum_one() {
     assert!(at_ml > dist_log_likelihood(Family::Normal, &r.params, c.data));
 }
 
+/// A p-value against Origin's text: the same bound, or a number within the 5 decimals (6 digits for a small number)
+/// of the text.
+#[track_caller]
+fn p_text(what: &str, got: GofP, want: &str) {
+    let (sign, p) = got.parts();
+    let bound = want.trim_start_matches(['<', '>', '=']);
+    let origin: f64 = bound.parse().unwrap();
+    assert_eq!(sign, &want[..want.len() - bound.len()], "{what}: p {p}, Origin printed {want}");
+    let digits = if want.contains('E') { 1e-5 * origin } else { 6e-6 };
+    assert!((p - origin).abs() <= digits, "{what}: p {p}, Origin printed {want}");
+}
+
 #[test]
-fn goodness_of_fit_statistics_match_origin() {
+fn every_goodness_of_fit_row_matches_origin() {
     let mut checked = 0;
     for c in fixtures_df::CASES {
         for g in c.gof {
             let fam = family(g.family);
             let what = format!("{} {} {}", c.name, g.family, g.test);
             let r = dist_fit(fam, c.data).unwrap_or_else(|e| panic!("{what}: {e}"));
-            match g.test {
-                "K-S test" => {
-                    if g.stat.is_nan() {
-                        assert!(r.ks_plain.is_none(), "{what}: Origin prints -- below three numbers");
-                        continue;
-                    }
-                    let (d, p) = r.ks_plain.unwrap_or_else(|| panic!("{what}: no plain K-S"));
-                    text5(&format!("{what} D"), d, g.stat);
-                    // The p-value is the known-parameter p of Origin; ours is the exact one. They agree closely
-                    // where p is below 0.25 (the tail) and differ by up to 0.12 in the body (n = 200, lognormal
-                    // D = 0.04301: Origin 0.94731, exact 0.8374); the decision always agrees.
-                    let origin_p: f64 = g.p.parse().unwrap();
-                    let tol = if origin_p < 0.25 { 1e-3 * origin_p.max(0.01) + 1e-4 } else { 0.12 };
-                    assert!((p - origin_p).abs() <= tol, "{what}: p {p}, Origin {origin_p}");
-                    assert_eq!(p < 0.05, origin_p < 0.05, "{what}: decision");
-                    // The Weibull has no plain K-S row in Origin.
-                    assert_ne!(fam, Family::Weibull);
-                }
-                "K-S modified test" => {
-                    let (d, p) = r.ks_modified.expect("every family has the modified statistic");
-                    text5(&format!("{what} D"), d, g.stat);
-                    if let Some(p) = p {
-                        // Dallal-Wilkinson p against Origin's table text: the bounds agree, between them only the
-                        // decision is compared.
-                        match g.p {
-                            ">0.15" => assert!(p > 0.15, "{what}: p {p}"),
-                            "<=0.01" => assert!(p <= 0.01, "{what}: p {p}"),
-                            t => assert_eq!(p < 0.05, t.parse::<f64>().unwrap() < 0.05, "{what}: p {p}, Origin {t}"),
-                        }
-                    }
-                }
-                "A-D test" => {
-                    if g.stat.is_nan() {
-                        continue;
-                    }
-                    if g.family == "Exponential" && c.name == "zero_exp" {
-                        // F(0) = 0 under the fitted exponential: Argos's A2 is infinite, Origin printed 3.29305
-                        // (not reproduced: skipping the zero term gives 3.392).
-                        assert_eq!(r.ad, f64::INFINITY);
-                        continue;
-                    }
-                    text5(&format!("{what} A2"), r.ad, g.stat);
-                    match fam {
-                        Family::Normal | Family::Lognormal => {
-                            let origin_p: f64 = g.p.parse().unwrap();
-                            // the p of the rounded statistic: 1e-4 relative covers the 5 decimals of A2
-                            let tol = 2e-5 + 1e-4 * origin_p;
-                            assert!((r.ad_p - origin_p).abs() <= tol, "{what}: p {} Origin {origin_p}", r.ad_p);
-                        }
-                        _ => assert!(r.ad_p.is_nan(), "{what}: no p (table bounds in Origin)"),
-                    }
-                }
+            let row = match g.test {
+                "K-S test" => r.ks_plain.map(|(d, p)| (d, GofP::Value(p))),
+                "K-S modified test" => Some(r.ks_modified),
+                "A-D test" => r.ad_p.map(|p| (r.ad, p)),
                 other => panic!("{other}"),
-            }
+            };
             checked += 1;
+            if g.stat.is_nan() {
+                assert!(row.is_none() && g.p == "--", "{what}: Origin prints -- below three numbers");
+                continue;
+            }
+            let (stat, p) = row.unwrap_or_else(|| panic!("{what}: no such test"));
+            text5(&format!("{what} statistic"), stat, g.stat);
+            p_text(&what, p, g.p);
+            let decision = format!("{} {}", if p.rejects() { "Reject" } else { "Can't reject" }, fam.name());
+            assert_eq!(decision, g.decision, "{what}");
         }
     }
-    assert!(checked > 40, "{checked}");
+    assert_eq!(checked, 84);
+}
+
+#[test]
+fn the_rows_printed_in_originlabs_tutorial_are_reproduced() {
+    // The two report tables in the pictures of OriginLab's published tutorial "Distribution Fit" (617 numbers: the
+    // size that gives its SD of Estimate). The data are Origin's sample file, so only the printed statistics are
+    // used here; the tolerance of a p is what the 5 decimals of its statistic allow.
+    use argos_calc::distfit_gof::{ad_p, ks_modified_p, ks_p};
+    const N: usize = 617;
+    for (d, p) in [(0.03457, 0.45539), (0.02828, 0.74285)] {
+        assert!((ks_p(N, d) - p).abs() < 3e-4, "K-S {d}: {} against {p}", ks_p(N, d));
+    }
+    let near = |what: &str, got: GofP, want: f64, tol: f64| {
+        assert!(matches!(got, GofP::Value(p) if (p - want).abs() < tol), "{what}: {got:?}, Origin printed {want}");
+    };
+    near("lognormal K-S modified", ks_modified_p(Family::Lognormal, N, 0.03295), 0.0998, 1e-4);
+    assert_eq!(ks_modified_p(Family::Weibull, N, 0.06783), GofP::AtMost(0.01));
+    assert_eq!(ks_modified_p(Family::Gamma, N, 0.02797), GofP::Above(0.25));
+    near("lognormal A-D", ad_p(Family::Lognormal, &[3.94262, 0.35614], N, 0.68316).unwrap(), 0.07408, 1e-5);
+    assert_eq!(ad_p(Family::Weibull, &[2.95464, 61.47763], N, 4.90331), Some(GofP::Below(0.01)));
+    // the shape is above 8: the third gamma table (the second one gives 0.18606)
+    near("gamma A-D", ad_p(Family::Gamma, &[8.18942, 6.69975], N, 0.54291).unwrap(), 0.18207, 1e-5);
+}
+
+#[test]
+fn the_standard_errors_are_the_ones_of_the_limits() {
+    // Origin's limits are est -+ z se for a location and est exp(-+ z se / est) for the others; the tutorial's table
+    // has both, with se in the column SD of Estimate.
+    let z = 1.959963984540054;
+    for (est, hi, se) in [(0.35614, 0.37661, 0.01015), (61.47763, 63.24259, 0.88782), (8.18942, 9.13611, 0.45707)] {
+        assert!((est * f64::exp(z * se / est) - hi).abs() < 2e-5, "{est}");
+    }
+    for c in fixtures_df::CASES {
+        for p in c.params {
+            let fam = family(p.family);
+            let r = dist_fit(fam, c.data).unwrap();
+            let i = fam.param_names().iter().position(|n| *n == p.name).unwrap();
+            let hi = if p.name == "Location mu" {
+                r.params[i] + z * r.se[i]
+            } else {
+                r.params[i] * (z * r.se[i] / r.params[i]).exp()
+            };
+            text5(&format!("{} {} {}", c.name, p.family, p.name), hi, p.hi);
+        }
+    }
 }
 
 #[test]
@@ -161,7 +179,7 @@ fn the_plain_ks_of_the_gamma_is_against_the_method_of_moments_gamma() {
     let c = fixtures_df::CASES.iter().find(|c| c.name == "A_all").unwrap();
     let r = dist_fit(Family::Gamma, c.data).unwrap();
     text5("plain", r.ks_plain.unwrap().0, 0.07849);
-    text5("modified", r.ks_modified.unwrap().0, 0.08344);
+    text5("modified", r.ks_modified.0, 0.08344);
 }
 
 #[test]
@@ -173,5 +191,5 @@ fn weibull_has_no_plain_ks_and_is_reported_scale_then_shape() {
     assert_eq!(Family::Weibull.report_order(), [1, 0]);
     text5("scale", r.params[1], 10.80622);
     text5("shape", r.params[0], 10.84075);
-    text5("modified D", r.ks_modified.unwrap().0, 0.1184);
+    text5("modified D", r.ks_modified.0, 0.1184);
 }

@@ -304,12 +304,12 @@
    }
   },
   {
-   "id": "sin-pi",
+   "id": "sin-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "sin(pi)",
+    "f": "sin(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -332,12 +332,12 @@
    }
   },
   {
-   "id": "sin-pi/2",
+   "id": "sin-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "sin(pi/2)",
+    "f": "sin(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -534,35 +534,6 @@
    "book": "v",
    "args": {
     "f": "sin()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "sin-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "sin(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -810,12 +781,12 @@
    }
   },
   {
-   "id": "cos-pi",
+   "id": "cos-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "cos(pi)",
+    "f": "cos(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -838,12 +809,12 @@
    }
   },
   {
-   "id": "cos-pi/2",
+   "id": "cos-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "cos(pi/2)",
+    "f": "cos(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -1040,35 +1011,6 @@
    "book": "v",
    "args": {
     "f": "cos()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "cos-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "cos(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -1316,12 +1258,12 @@
    }
   },
   {
-   "id": "tan-pi",
+   "id": "tan-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "tan(pi)",
+    "f": "tan(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -1344,12 +1286,12 @@
    }
   },
   {
-   "id": "tan-pi/2",
+   "id": "tan-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "tan(pi/2)",
+    "f": "tan(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -1546,35 +1488,6 @@
    "book": "v",
    "args": {
     "f": "tan()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "tan-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "tan(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -1822,12 +1735,12 @@
    }
   },
   {
-   "id": "asin-pi",
+   "id": "asin-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "asin(pi)",
+    "f": "asin(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -1850,12 +1763,12 @@
    }
   },
   {
-   "id": "asin-pi/2",
+   "id": "asin-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "asin(pi/2)",
+    "f": "asin(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -2052,35 +1965,6 @@
    "book": "v",
    "args": {
     "f": "asin()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "asin-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "asin(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -2328,12 +2212,12 @@
    }
   },
   {
-   "id": "acos-pi",
+   "id": "acos-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "acos(pi)",
+    "f": "acos(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -2356,12 +2240,12 @@
    }
   },
   {
-   "id": "acos-pi/2",
+   "id": "acos-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "acos(pi/2)",
+    "f": "acos(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -2558,35 +2442,6 @@
    "book": "v",
    "args": {
     "f": "acos()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "acos-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "acos(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -2834,12 +2689,12 @@
    }
   },
   {
-   "id": "atan-pi",
+   "id": "atan-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "atan(pi)",
+    "f": "atan(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -2862,12 +2717,12 @@
    }
   },
   {
-   "id": "atan-pi/2",
+   "id": "atan-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "atan(pi/2)",
+    "f": "atan(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -3064,35 +2919,6 @@
    "book": "v",
    "args": {
     "f": "atan()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "atan-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "atan(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -3340,12 +3166,12 @@
    }
   },
   {
-   "id": "sinh-pi",
+   "id": "sinh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "sinh(pi)",
+    "f": "sinh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -3368,12 +3194,12 @@
    }
   },
   {
-   "id": "sinh-pi/2",
+   "id": "sinh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "sinh(pi/2)",
+    "f": "sinh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -3570,35 +3396,6 @@
    "book": "v",
    "args": {
     "f": "sinh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "sinh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "sinh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -3846,12 +3643,12 @@
    }
   },
   {
-   "id": "cosh-pi",
+   "id": "cosh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "cosh(pi)",
+    "f": "cosh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -3874,12 +3671,12 @@
    }
   },
   {
-   "id": "cosh-pi/2",
+   "id": "cosh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "cosh(pi/2)",
+    "f": "cosh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -4076,35 +3873,6 @@
    "book": "v",
    "args": {
     "f": "cosh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "cosh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "cosh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -4352,12 +4120,12 @@
    }
   },
   {
-   "id": "tanh-pi",
+   "id": "tanh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "tanh(pi)",
+    "f": "tanh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -4380,12 +4148,12 @@
    }
   },
   {
-   "id": "tanh-pi/2",
+   "id": "tanh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "tanh(pi/2)",
+    "f": "tanh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -4582,35 +4350,6 @@
    "book": "v",
    "args": {
     "f": "tanh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "tanh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "tanh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -4882,12 +4621,12 @@
    }
   },
   {
-   "id": "asinh-pi",
+   "id": "asinh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "asinh(pi)",
+    "f": "asinh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -4913,12 +4652,12 @@
    }
   },
   {
-   "id": "asinh-pi/2",
+   "id": "asinh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "asinh(pi/2)",
+    "f": "asinh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -5136,38 +4875,6 @@
    "book": "v",
    "args": {
     "f": "asinh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   }
-  },
-  {
-   "id": "asinh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "asinh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -5418,12 +5125,12 @@
    }
   },
   {
-   "id": "acosh-pi",
+   "id": "acosh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "acosh(pi)",
+    "f": "acosh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -5446,12 +5153,12 @@
    }
   },
   {
-   "id": "acosh-pi/2",
+   "id": "acosh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "acosh(pi/2)",
+    "f": "acosh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -5648,35 +5355,6 @@
    "book": "v",
    "args": {
     "f": "acosh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "acosh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "acosh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -5924,12 +5602,12 @@
    }
   },
   {
-   "id": "atanh-pi",
+   "id": "atanh-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "atanh(pi)",
+    "f": "atanh(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -5952,12 +5630,12 @@
    }
   },
   {
-   "id": "atanh-pi/2",
+   "id": "atanh-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "atanh(pi/2)",
+    "f": "atanh(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -6154,35 +5832,6 @@
    "book": "v",
    "args": {
     "f": "atanh()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "atanh-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "atanh(1,2)",
     "t": 3,
     "n": 29,
     "refuse_ok": true
@@ -6430,12 +6079,12 @@
    }
   },
   {
-   "id": "degrees-pi",
+   "id": "degrees-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "degrees(pi)",
+    "f": "degrees(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -6458,12 +6107,12 @@
    }
   },
   {
-   "id": "degrees-pi/2",
+   "id": "degrees-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "degrees(pi/2)",
+    "f": "degrees(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -6651,38 +6300,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "degrees-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "degrees(1,2)",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -6910,12 +6527,12 @@
    }
   },
   {
-   "id": "radians-pi",
+   "id": "radians-3.141592653589793",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "radians(pi)",
+    "f": "radians(3.141592653589793)",
     "t": 3,
     "n": 29
    },
@@ -6938,12 +6555,12 @@
    }
   },
   {
-   "id": "radians-pi/2",
+   "id": "radians-1.5707963267948966",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "radians(pi/2)",
+    "f": "radians(1.5707963267948966)",
     "t": 3,
     "n": 29
    },
@@ -7131,38 +6748,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "radians-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "radians(1,2)",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {

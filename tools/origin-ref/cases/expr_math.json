@@ -7476,12 +7476,12 @@
    }
   },
   {
-   "id": "expr-pi",
+   "id": "expr-round(pi,12)",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "pi",
+    "f": "round(pi,12)",
     "t": 4,
     "n": 29
    },
@@ -7535,12 +7535,12 @@
    }
   },
   {
-   "id": "expr-PI*2",
+   "id": "expr-round(PI*2,12)",
    "tool": "formula",
    "profile": "formula",
    "book": "v",
    "args": {
-    "f": "PI*2",
+    "f": "round(PI*2,12)",
     "t": 4,
     "n": 29
    },

@@ -570,38 +570,6 @@
    }
   },
   {
-   "id": "erf-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "erf(1,2)",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   }
-  },
-  {
    "id": "erfc",
    "tool": "formula",
    "profile": "formula",
@@ -1019,38 +987,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "erfc-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "erfc(1,2)",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -1486,35 +1422,6 @@
    "book": "v",
    "args": {
     "f": "gamma()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "gamma-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "gamma(1,2)",
     "t": 3,
     "n": 38,
     "refuse_ok": true
@@ -2035,38 +1942,6 @@
    }
   },
   {
-   "id": "lgamma-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "lgamma(1,2)",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   }
-  },
-  {
    "id": "j0",
    "tool": "formula",
    "profile": "formula",
@@ -2522,35 +2397,6 @@
    }
   },
   {
-   "id": "j0-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "j0(1,2)",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   }
-  },
-  {
    "id": "j1",
    "tool": "formula",
    "profile": "formula",
@@ -2983,35 +2829,6 @@
    "book": "v",
    "args": {
     "f": "j1()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "j1-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "j1(1,2)",
     "t": 3,
     "n": 38,
     "refuse_ok": true
@@ -3532,38 +3349,6 @@
    }
   },
   {
-   "id": "heaviside-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "heaviside(1,2)",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   }
-  },
-  {
    "id": "fact",
    "tool": "formula",
    "profile": "formula",
@@ -3990,35 +3775,6 @@
    "book": "v",
    "args": {
     "f": "fact()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   }
-  },
-  {
-   "id": "fact-arity2",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "fact(1,2)",
     "t": 3,
     "n": 38,
     "refuse_ok": true

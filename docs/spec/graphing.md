@@ -6100,8 +6100,8 @@ Options... offers. Do not read Argos's layout below as Origin's.
   own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
   format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
   other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped). Grid lines, a grey head and row-number column, the label rows pale yellow as on
-  screen.
+  cut (not wrapped), unless its cell has a Set Data Style switch on (`gui-look.md`, T754). Grid lines,
+  a grey head and row-number column, the label rows pale yellow as on screen.
 - Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
   in characters, 8 by default), row-number column 30, footer line 16. On screen rows are 16 px and 8
   characters 67 px; the print values are Argos's choice, not measured.

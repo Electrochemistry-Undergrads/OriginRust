@@ -11,6 +11,9 @@ use argos_core::page_setup::PageSetup;
 use argos_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
 use argos_core::worksheet::Worksheet;
 
+mod cell_text;
+#[cfg(test)]
+mod cell_text_tests;
 mod image_formats;
 pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
 
@@ -46,6 +49,8 @@ fn cut(text: &str, max_w: f64, font: &Font, size: f64, m: &dyn TextMeasurer) -> 
 fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextMeasurer) -> Scene {
     let (dx, dy) = offset;
     let mut items = Vec::with_capacity(ops.len());
+    // Text that is larger than its cell, in a layer of its own that is clipped to the cell.
+    let mut clipped = Vec::new();
     for op in ops {
         match op {
             PrintOp::Fill { x, y, w, h, color } => items.push(Item::Rect {
@@ -106,6 +111,28 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     rotate_ccw: 0.0,
                 }));
             }
+            PrintOp::CellText { x, y, w, h, pad, text, align, bold, size, fmt, rich, wrap } => {
+                let cell = cell_text::Cell {
+                    x: x + dx,
+                    y: y + dy,
+                    w: *w,
+                    h: *h,
+                    pad: *pad,
+                    text,
+                    align: *align,
+                    bold: *bold,
+                    size: *size,
+                    fmt,
+                    rich: *rich,
+                    wrap: *wrap,
+                };
+                let (drawn, outside) = cell_text::place(&cell, m, &line_height_em);
+                if outside {
+                    clipped.push(layer(Rect { x: cell.x, y: cell.y, w: cell.w, h: cell.h }, drawn));
+                } else {
+                    items.extend(drawn);
+                }
+            }
         }
     }
     let full = Rect { x: 0.0, y: 0.0, w: size.0, h: size.1 };
@@ -113,15 +140,19 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
         width: size.0,
         height: size.1,
         background: Color::WHITE,
-        layers: vec![LayerScene {
-            clip: full,
-            grid: Vec::new(),
-            plots: items,
-            overlay: Vec::new(),
-            underlay_len: 0,
-            data_on_top: false,
-            objects: Vec::new(),
-        }],
+        layers: std::iter::once(layer(full, items)).chain(clipped).collect(),
+    }
+}
+
+fn layer(clip: Rect, items: Vec<Item>) -> LayerScene {
+    LayerScene {
+        clip,
+        grid: Vec::new(),
+        plots: items,
+        overlay: Vec::new(),
+        underlay_len: 0,
+        data_on_top: false,
+        objects: Vec::new(),
     }
 }
 
@@ -137,10 +168,12 @@ fn check(setup: &PageSetup) -> Result<(f64, f64), PlotError> {
     Ok(area)
 }
 
+fn line_height_em(family: &str, bold: bool, italic: bool) -> f64 {
+    crate::worksheet_font(family, bold, italic).map_or(1.2, |f| f.line_height_em)
+}
+
 fn worksheet_line_height(style: argos_core::cellformat::ResolvedStyle<'_>, size: f64) -> f64 {
-    let em =
-        crate::worksheet_font(style.font.unwrap_or(FAMILY), style.bold, style.italic).map_or(1.2, |f| f.line_height_em);
-    size * em + 2.0
+    size * line_height_em(style.font.unwrap_or(FAMILY), style.bold, style.italic) + 2.0
 }
 
 fn sheet_table(sheet: &Worksheet) -> SheetTable<'_> {
@@ -276,6 +309,12 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
             PrintOp::Text { x, y, max_w, text, align, bold, size, fmt } => {
                 h = h.max(y - dy + size * 0.4);
                 ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, text, align, bold, size, fmt });
+            }
+            // The picture holds the whole cell, so that none of its lines is lost at the lower edge.
+            PrintOp::CellText { x, y, w, h: ch, pad, text, align, bold, size, fmt, rich, wrap } => {
+                h = h.max(y + ch - dy);
+                let (x, y) = (x - dx, y - dy);
+                ops.push(PrintOp::CellText { x, y, w, h: ch, pad, text, align, bold, size, fmt, rich, wrap });
             }
         }
     }

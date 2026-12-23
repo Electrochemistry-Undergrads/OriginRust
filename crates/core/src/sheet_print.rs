@@ -5,6 +5,7 @@
 //! operations as EMF, PDF or a preview picture, so Print Preview shows what the printer gets.
 //! See `docs/spec/graphing.md`, section "Printing", for what Origin does and what is Argos's rule.
 
+use crate::cell_text;
 use crate::cellformat::{FormatIndex, HAlign, LabelKind, ResolvedStyle};
 use crate::color::Color;
 use crate::column::{Column, DEFAULT_WIDTH, Designation};
@@ -268,12 +269,7 @@ impl<'a> SheetTable<'a> {
     /// default of its kind) and drawn in its manual font, size, colour and style.
     fn cell_text(&self, cx: f64, cw: f64, y: f64, text: String, default: Align, st: &ResolvedStyle<'_>) -> PrintOp {
         let s = &self.style;
-        let align = match st.h_align {
-            Some(HAlign::Left) => Align::Left,
-            Some(HAlign::Center) => Align::Center,
-            Some(HAlign::Right) => Align::Right,
-            Some(HAlign::Auto) | None => default,
-        };
+        let align = aligned(st, default);
         let x = match align {
             Align::Left => cx + s.pad,
             Align::Center => cx + cw / 2.0,
@@ -289,13 +285,22 @@ impl<'a> SheetTable<'a> {
             size: st
                 .size_pt
                 .map_or(s.font_pt, |p| f64::from(crate::cellformat::clamp_cell_pt(p)) * s.font_pt / GRID_BODY_PT),
-            fmt: TextFmt {
-                italic: st.italic,
-                underline: st.underline,
-                family: st.font.map(str::to_string),
-                color: st.text_color,
-            },
+            fmt: TextFmt::of(st),
         }
+    }
+
+    /// How far, in points, the text of the cell in printed column `c` and shown row `r` runs on over its
+    /// neighbours (Set Data Style > Float): the empty cells to its right up to the first that is filled, and
+    /// no further than the last of the page's columns, `end`. The next column stands on another page, where
+    /// the rest of the text alone would read as a value of its own; so the text ends in "…" there.
+    fn float_room(&self, st: &ResolvedStyle<'_>, c: usize, r: usize, end: usize, widths: &[f64]) -> f64 {
+        let row = self.rows[r];
+        if !cell_text::floats(st, &self.sheet.columns[self.cols[c]], row) {
+            return 0.0;
+        }
+        let right = (c + 1..end).map(|i| (i, &self.sheet.columns[self.cols[i]]));
+        let filled = |_: usize, column: &Column| self.cell_style(column, row).fill.is_some();
+        cell_text::float_room(self.sheet, row, right, f64::INFINITY, filled, |i, _| widths[i])
     }
 
     pub fn column_count(&self) -> usize {
@@ -554,7 +559,25 @@ impl<'a> SheetTable<'a> {
                 let default = if numeric { Align::Right } else { Align::Left };
                 let st = self.cell_style(column, self.rows[r]);
                 let size = cell_size(&st);
-                if fits(size) {
+                if !fits(size) {
+                    continue;
+                }
+                if st.rich_text || st.wrap || st.float {
+                    ops.push(PrintOp::CellText {
+                        x: cx,
+                        y: top,
+                        w: cw + self.float_room(&st, c, r, slot.cols.end, &widths),
+                        h: height,
+                        pad: s.pad,
+                        text,
+                        align: aligned(&st, default),
+                        bold: st.bold,
+                        size,
+                        fmt: TextFmt::of(&st),
+                        rich: st.rich_text,
+                        wrap: cell_text::wraps(&st, column, self.rows[r]),
+                    });
+                } else {
                     ops.push(self.cell_text(cx, cw, base(top, height, size), text, default, &st));
                 }
             }
@@ -582,7 +605,17 @@ pub fn print_area(setup: &PageSetup) -> (f64, f64) {
     (pw - setup.margins.left - setup.margins.right, ph - setup.margins.top - setup.margins.bottom)
 }
 
-/// Horizontal text placement of a [`PrintOp::Text`] about its `x`.
+/// The manual alignment of a cell, or the default of its kind.
+fn aligned(st: &ResolvedStyle<'_>, default: Align) -> Align {
+    match st.h_align {
+        Some(HAlign::Left) => Align::Left,
+        Some(HAlign::Center) => Align::Center,
+        Some(HAlign::Right) => Align::Right,
+        Some(HAlign::Auto) | None => default,
+    }
+}
+
+/// Horizontal text placement: of a [`PrintOp::Text`] about its `x`, of a [`PrintOp::CellText`] in its box.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Align {
     Left,
@@ -620,6 +653,26 @@ pub enum PrintOp {
         /// Manual cell format beyond bold and size (Format Cells); default for all other text.
         fmt: TextFmt,
     },
+    /// The text of a data cell with a Set Data Style switch on (Rich Text, Wrap Text or Float), centred in
+    /// height in the box at (`x`, `y`) and `pad` from its sides. Whoever draws it knows the fonts, and so
+    /// puts it in lines by the rules of [`crate::cell_text`]. What does not fit is marked with "…".
+    CellText {
+        x: f64,
+        y: f64,
+        /// With the empty cells beside it that a floating text may use.
+        w: f64,
+        h: f64,
+        pad: f64,
+        text: String,
+        align: Align,
+        bold: bool,
+        size: f64,
+        fmt: TextFmt,
+        /// `text` holds label markup (`\b()`, `\+()`, ...).
+        rich: bool,
+        /// The text goes on in further lines, as many as the box is high.
+        wrap: bool,
+    },
 }
 
 /// The parts of a text's look that only formatted cells use.
@@ -631,6 +684,17 @@ pub struct TextFmt {
     pub family: Option<String>,
     /// `None` is black.
     pub color: Option<Color>,
+}
+
+impl TextFmt {
+    fn of(st: &ResolvedStyle<'_>) -> Self {
+        TextFmt {
+            italic: st.italic,
+            underline: st.underline,
+            family: st.font.map(str::to_string),
+            color: st.text_color,
+        }
+    }
 }
 
 /// The font size of the grid's body text in points; a formatted size is scaled by the ratio of

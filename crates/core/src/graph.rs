@@ -227,22 +227,16 @@ impl Graph {
 
     /// Gives the page a new size. With `keep_layer_size` the layers that stand on the page keep their
     /// size and distance from the top left corner in points (their frames are fractions of the page,
-    /// so these are scaled back); without it they grow and shrink with the page. Layers that follow
-    /// another layer are fractions of it and need no change.
+    /// so these are scaled back); without it they grow and shrink with the page. Layers measured in
+    /// their parent's frame ([`Graph::frame_parent`]) need no change. A linked layer in an absolute
+    /// unit keeps its size and place whatever `keep_layer_size` says.
     pub fn resize_page(&mut self, width_pt: f64, height_pt: f64, keep_layer_size: bool) {
-        if keep_layer_size && width_pt > 0.0 && height_pt > 0.0 {
-            let (kx, ky) = (self.page.width_pt / width_pt, self.page.height_pt / height_pt);
-            for i in 0..self.layers.len() {
-                if self.layers[i].link.is_none() {
-                    scale_frame(&mut self.layers[i].frame, kx, ky);
-                }
-            }
-        }
-        // A linked layer in an absolute unit keeps that size and place whatever the page does.
         if width_pt > 0.0 && height_pt > 0.0 {
             let (kx, ky) = (self.page.width_pt / width_pt, self.page.height_pt / height_pt);
             for i in 0..self.layers.len() {
-                if self.link_parent(i).is_some() && self.layers[i].link_options.units.is_absolute() {
+                let on_page = self.frame_parent(i).is_none();
+                let absolute = self.link_parent(i).is_some() && self.layers[i].link_options.units.is_absolute();
+                if absolute || (keep_layer_size && on_page) {
                     scale_frame(&mut self.layers[i].frame, kx, ky);
                 }
             }
@@ -271,7 +265,8 @@ impl Graph {
         let layer = &mut self.layers[index];
         let (x, y) = layer.link.take().map_or((ScaleLink::None, ScaleLink::None), |k| (k.x, k.y));
         layer.link = parent.map(|parent| LayerLink { parent, x, y });
-        // Origin picks "% of Linked Layer" when the Link To layer changes, "% of Page" on unlinking.
+        // Origin's Layer Management picks "% of Linked Layer" when the Link To layer changes, "% of Page"
+        // on None (LabTalk's `layer.link = 0` keeps the unit).
         if old_parent != parent {
             layer.link_options.units = match parent {
                 Some(_) => LinkUnit::LinkedLayer,
@@ -4383,6 +4378,28 @@ mod style_tests {
         // A page with no size to give is refused quietly: nothing is scaled.
         g.resize_page(0.0, 100.0, true);
         assert_eq!(g.layers[0].frame, parent);
+    }
+
+    #[test]
+    fn a_linked_layer_in_page_units_stands_on_the_page_when_it_is_resized() {
+        let mut g = Template::Line.new_graph(WindowId(1), "G");
+        let l = g.layers[0].clone();
+        g.layers.push(l);
+        assert!(g.set_link(1, Some(0)));
+        let (w, h) = (g.page.width_pt, g.page.height_pt);
+        for (units, keep, kept) in [
+            (LinkUnit::Page, false, false),
+            (LinkUnit::Page, true, true),
+            (LinkUnit::Inch, false, true),
+            (LinkUnit::Inch, true, true),
+        ] {
+            let mut g = g.clone();
+            g.set_link_options(1, units, false);
+            let before = g.layers[1].frame.width;
+            g.resize_page(w * 2.0, h, keep);
+            let want = if kept { before / 2.0 } else { before };
+            assert!((g.layers[1].frame.width - want).abs() < 1e-9, "{units:?} {keep}");
+        }
     }
 
     #[test]

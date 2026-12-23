@@ -4824,8 +4824,11 @@ with % of Linked Layer as Units will keep its spatial relationship."
 (rounded to page dots). A pixel is a dot of the page (600 per inch: 965 pixels were 15 % of a
 6432-dot page width), a point 1/72 in. In % of Linked Layer the four numbers are relative to the
 parent's frame, and only then does the layer move and grow with its parent; in any other unit
-moving or resizing the parent leaves it where it is, while its scales still follow. Unlinking
-returns to % of Page. When the page width changed from 6432 to 9000 dots, an inch-unit layer
+moving or resizing the parent leaves it where it is, while its scales still follow. In the Layer
+Management dialog, choosing None as Link To shows % of Page. From script, `layer.link=0` keeps the
+unit: after it `layer.unit` read back 1 to 7 as set before (2026-12-23, seven cases, `unlink-unit.out`);
+the four numbers then read on the page, also with unit 7. What the dialog shows for a layer unlinked
+that way was not measured. Argos has no script unlinking; its unlinking sets % of Page. When the page width changed from 6432 to 9000 dots, an inch-unit layer
 kept its size in inches.
 
 *Reposition parent.* New layers made linked (right Y, top X, `layadd`'s default, the double-Y

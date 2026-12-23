@@ -10840,6 +10840,26 @@ fn the_size_tab_edits_the_layer_area_and_a_linked_layer_shows_fractions_of_its_p
 }
 
 #[test]
+fn the_size_tab_shows_a_layer_linked_in_page_units_on_the_page() {
+    let mut h = start(vec![data_file("pd-size-units")]);
+    let (_, g) = window_ids(&h);
+    h.state_mut().doc.apply("Double Y in inches", |p| {
+        p.add_right_y_layer(g, 0).unwrap();
+        p.graph_mut(g).unwrap().set_link_options(1, argos_core::graph::LinkUnit::Inch, false);
+    });
+    open_props(&mut h, 0, PropsTab::Plots, None);
+    click(&mut h, "Layer 2");
+    click(&mut h, "Size/Speed");
+    assert!(has_label_containing(&h, "This layer is linked to layer 1 in inch: the values are on the page"));
+    assert!(!has_label_containing(&h, "fractions of that layer's plot area"));
+    let parent = graph(&h).layers[0].frame;
+    // Left is a share of the page now, not of the parent's area.
+    type_into_number(&mut h, 0, "10");
+    assert!((graph(&h).page_frame(1).left - 0.10).abs() < 1e-9, "{:?}", graph(&h).layers[1].frame);
+    assert_eq!(graph(&h).layers[0].frame, parent);
+}
+
+#[test]
 fn the_size_tab_links_the_axis_lengths_to_the_scale_and_shrinks_the_frame() {
     let mut h = start(vec![data_file("xy-ratio")]);
     let before = graph(&h).layers[0].frame;

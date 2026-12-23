@@ -418,6 +418,8 @@ pub struct ArgosApp {
     /// The saved user workbook templates, read with them (T160).
     user_book_templates: Vec<String>,
     power: Option<PowerDialog>,
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    estimation_size: Option<crate::dialogs::estimation_size::EstimationSizeDialog>,
     /// Statistics > Acceptance Sampling... (T369).
     acceptance: Option<crate::dialogs::acceptance::AcceptanceDialog>,
     find: Option<FindDialog>,
@@ -643,6 +645,7 @@ impl ArgosApp {
                 .map(|d| argos_io::user_templates::names_of(d, argos_io::user_templates::TemplateKind::Workbook))
                 .unwrap_or_default(),
             power: None,
+            estimation_size: None,
             acceptance: None,
             find: None,
             sort: None,
@@ -2400,6 +2403,7 @@ impl ArgosApp {
             Action::ImportPick(pick) => self.start_import(None, pick),
             Action::GoToCell(book) => self.open_go_to(book),
             Action::Power(kind) => self.power = Some(PowerDialog::new(kind)),
+            Action::EstimationSize => self.estimation_size = Some(Default::default()),
             Action::AcceptanceSampling => self.acceptance = Some(Default::default()),
             Action::FindInSheets(book) => self.open_find(book, false),
             Action::ReplaceInSheets(book) => self.open_find(book, true),
@@ -8890,6 +8894,7 @@ impl ArgosApp {
             || self.filter_manager.is_some()
             || self.show_x.is_some()
             || self.power.is_some()
+            || self.estimation_size.is_some()
             || self.find.is_some()
             || self.sort.is_some()
             || self.sheet_name.is_some()
@@ -9735,6 +9740,22 @@ impl ArgosApp {
                 AcceptanceOutcome::Closed => self.acceptance = None,
                 AcceptanceOutcome::Done(report) => {
                     self.acceptance = None;
+                    if let Some(sheet) = report.new_sheet {
+                        self.show_sheet(report.book, sheet);
+                    }
+                    self.logs.result(report.message.clone(), report.notes.clone());
+                    self.panels.reveal(PanelId::Results);
+                    self.say(report.message);
+                }
+            }
+        }
+        if let Some(d) = &mut self.estimation_size {
+            use crate::dialogs::estimation_size::EstimationSizeOutcome;
+            match d.show(ctx, &mut self.doc) {
+                EstimationSizeOutcome::Open => {}
+                EstimationSizeOutcome::Closed => self.estimation_size = None,
+                EstimationSizeOutcome::Done(report) => {
+                    self.estimation_size = None;
                     if let Some(sheet) = report.new_sheet {
                         self.show_sheet(report.book, sheet);
                     }
@@ -10676,6 +10697,13 @@ impl ArgosApp {
                         w.show_page(page);
                     }
                 }
+                // power:TwoVariances and so on, by the names of the kinds.
+                "power" => {
+                    if let Ok(kind) = serde_json::from_value(arg.into()) {
+                        self.power = Some(PowerDialog::new(kind));
+                    }
+                }
+                "estimation-size" => self.estimation_size = Some(Default::default()),
                 "import-excel" => {
                     if !arg.is_empty() {
                         self.import_excel = Some(self.excel_dialog(vec![PathBuf::from(arg)]));

@@ -358,6 +358,8 @@ pub enum Cmd {
     GoToCell,
     /// Statistics > Power and Sample Size > one of the tests.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Statistics > Acceptance Sampling... (T369).
     AcceptanceSampling,
     /// Edit > Find in Sheets... (Ctrl+F) in a workbook.
@@ -2269,6 +2271,9 @@ fn statistics_menu() -> Vec<Entry> {
                 item("Two-Proportion Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoProportions)),
                 item("One-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::OneVariance)),
                 item("Two-Sample Variance Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoVariances)),
+                item("One-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::OnePoissonRate)),
+                item("Two-Sample Poisson Rate Test...", Cmd::Power(argos_core::analysis::PowerKind::TwoPoissonRates)),
+                item("Sample Size for Estimation...", Cmd::EstimationSize),
             ],
         ),
         sep(),
@@ -3928,6 +3933,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::ImportExcel => Action::ImportPick(ImportPick::Excel),
         Cmd::GoToCell => Action::GoToCell(book?),
         Cmd::Power(kind) => Action::Power(*kind),
+        Cmd::EstimationSize => Action::EstimationSize,
         Cmd::AcceptanceSampling => Action::AcceptanceSampling,
         Cmd::FindInSheets => Action::FindInSheets(book?),
         Cmd::FindInProject => Action::FindInProject,

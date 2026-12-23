@@ -12,7 +12,7 @@ use argos_core::template::Template;
 use argos_core::{ColumnId, Project, WindowId};
 use argos_ops::analyze::{Job, Outcome, Target};
 use argos_ops::args::AnalyzeTool;
-use argos_ops::cli_analyze::{job_from, power_spec};
+use argos_ops::cli_analyze::{estimation_spec, job_from, power_spec};
 use argos_ops::fit::{BandKind, FitRun, FitSpec, WeightKind};
 use argos_ops::import::{ImportLayout, ImportRequest};
 use argos_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
@@ -1630,15 +1630,15 @@ fn analyze_bridged(
     let argos_ops::args::Command::Analyze(parsed) = cli.command else {
         return Err(ToolError::new("internal error: the options did not parse as an analysis"));
     };
+    // Power and sample size need no data: the book and its graphs go into the session project.
     if matches!(parsed.tool, AnalyzeTool::Power { .. }) {
-        let (spec, _) = power_spec(parsed.tool)?;
-        let (made, mut report) = argos_ops::analyze::run_power(&spec)?;
-        let wb = made.workbook(report.book).ok_or_else(|| ToolError::new("the power table is missing"))?.clone();
-        report.book = s.project.adopt_workbook(wb);
-        // The message named the workbook of the temporary project; name the adopted one.
-        if let Some((head, _)) = report.message.rsplit_once(" in workbook ") {
-            report.message = format!("{head} in workbook {}", book_title(s.project, report.book));
-        }
+        let spec = power_spec(parsed.tool)?;
+        let report = s.project.power_analysis(&spec).map_err(|e| ToolError::new(e.to_string()))?;
+        return Ok(ToolOut::json(report_json(s.project, &report)));
+    }
+    if matches!(parsed.tool, AnalyzeTool::EstimationSize { .. }) {
+        let spec = estimation_spec(parsed.tool)?;
+        let report = s.project.sample_size_estimation(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
     // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.

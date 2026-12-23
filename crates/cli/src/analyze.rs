@@ -6,7 +6,7 @@ use anyhow::Result;
 use argos_core::Project;
 use argos_core::analysis;
 use argos_ops::analyze::{Outcome, Target};
-use argos_ops::cli_analyze::{job_from, power_spec};
+use argos_ops::cli_analyze::{estimation_spec, job_from, power_spec};
 
 /// A number with six significant digits, without trailing zeros.
 pub(crate) fn short_number(v: f64) -> String {
@@ -69,21 +69,40 @@ fn print_table(t: &analysis::ResultTable) {
     }
 }
 
-/// `analyze power`: no data file, the table goes to the terminal (and `--export`).
-fn power(a: AnalyzeTool) -> Result<()> {
-    let (spec, export) = power_spec(a)?;
-    let (project, report) = argos_ops::analyze::run_power(&spec)?;
+/// `analyze power` and `analyze estimation-size`: no data file, the table goes to the terminal (and `--export`).
+fn planning(a: AnalyzeTool) -> Result<()> {
+    let mut project = Project::new();
+    let (report, export, save) = match &a {
+        AnalyzeTool::Power { export, save, .. } => {
+            let (export, save) = (export.clone(), save.clone());
+            (project.power_analysis(&power_spec(a)?)?, export, save)
+        }
+        AnalyzeTool::EstimationSize { export, save, .. } => {
+            let (export, save) = (export.clone(), save.clone());
+            (project.sample_size_estimation(&estimation_spec(a)?)?, export, save)
+        }
+        _ => unreachable!("called for the planning tools only"),
+    };
     let ws = &project.workbook(report.book).expect("just added").sheets[0];
-    println!("{:>12}  {:>12}", "Sample Size", "Power");
-    let (size, power) = (ws.columns[0].numeric().unwrap_or(&[]), ws.columns[1].numeric().unwrap_or(&[]));
-    for (n, p) in size.iter().zip(power) {
-        println!("{:>12}  {:>12}", short_number(*n), short_number(*p));
+    let titles: Vec<&str> = ws.columns.iter().map(|c| c.long_name.as_str()).collect();
+    let line = |cells: Vec<String>| {
+        let cells: Vec<String> =
+            cells.iter().zip(&titles).map(|(c, t)| format!("{c:>w$}", w = t.len().max(12))).collect();
+        println!("{}", cells.join("  "));
+    };
+    line(titles.iter().map(|t| t.to_string()).collect());
+    let columns: Vec<&[f64]> = ws.columns.iter().map(|c| c.numeric().unwrap_or(&[])).collect();
+    for row in 0..columns[0].len() {
+        line(columns.iter().map(|c| c.get(row).map_or(String::new(), |v| short_number(*v))).collect());
     }
     for note in &report.notes {
         println!("{note}");
     }
     if let Some(path) = export {
         write_sheet(ws, &path)?;
+    }
+    if let Some(path) = save {
+        save_project(&project, &path)?;
     }
     Ok(())
 }
@@ -112,8 +131,8 @@ fn acceptance(a: AnalyzeTool) -> Result<()> {
 }
 
 pub fn analyze(a: AnalyzeArgs) -> Result<()> {
-    if matches!(a.tool, AnalyzeTool::Power { .. }) {
-        return power(a.tool);
+    if matches!(a.tool, AnalyzeTool::Power { .. } | AnalyzeTool::EstimationSize { .. }) {
+        return planning(a.tool);
     }
     if matches!(a.tool, AnalyzeTool::Acceptance { .. }) {
         return acceptance(a.tool);

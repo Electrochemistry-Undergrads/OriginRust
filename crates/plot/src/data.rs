@@ -5,8 +5,8 @@ use argos_core::datetime::DatePattern;
 use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
 use argos_core::graph::{
-    Axis, BarSpacing, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot, TickFormat,
-    TickLabelSource,
+    Axis, BarSpacing, Coords, ErrorDirection, Frame, LabelForm, Layer, Page, Plot, PlotKind, ScaleKind, StatPlot,
+    TickFormat, TickLabelSource,
 };
 use argos_core::{Column, Project};
 use std::borrow::Cow;
@@ -41,7 +41,8 @@ pub(crate) struct PlotData<'a> {
     pub x_format: Option<NumberFormat>,
     pub y: Cow<'a, [f64]>,
     /// The Y values before stacking, set for the members of a cumulative layer that has two or more: the
-    /// automatic range then takes these in beside the drawn values (see [`axis_range`]).
+    /// automatic range then takes these in beside the drawn values (see [`axis_range`]). Row for row with `y`:
+    /// `None` in layers of other coordinates and for statistic plots, which replace the column's values.
     pub stacked_raw: Option<Cow<'a, [f64]>>,
     /// Rows of the Y column that are masked (none while masking is disabled): drawn in
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
@@ -765,7 +766,9 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             _ => (Cow::Borrowed(y), active_mask),
         };
         // Cumulative stacking: each row is drawn at its Y plus the Y of the plots before it.
-        let stacked_raw = (several_piled && piled[index].is_some()).then(|| y_plot.clone());
+        // Only where the plot keeps the column's rows and values: other coordinates and statistics replace them.
+        let keeps_values = plot.stat.is_none() && matches!(layer.coords, Coords::Cartesian);
+        let stacked_raw = (keeps_values && several_piled && piled[index].is_some()).then(|| y_plot.clone());
         let y_plot = match cumulative[index].take() {
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
@@ -1508,7 +1511,7 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            match pd.stacked_raw.as_ref().map(|raw| raw[i]) {
+            match pd.stacked_raw.as_ref().and_then(|raw| raw.get(i).copied()) {
                 Some(raw) if skip_zeros => {
                     if y == 0.0 && raw == 0.0 {
                         continue;

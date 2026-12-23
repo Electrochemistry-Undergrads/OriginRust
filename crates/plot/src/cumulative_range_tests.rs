@@ -2,7 +2,7 @@
 //! crate takes: `tests/data/origin_cumulative.json`.
 
 use crate::data::{self, Dim};
-use argos_core::graph::Stack;
+use argos_core::graph::{Coords, PolarCoords, RadiusColumn, ScaleKind, Stack, StatPlot};
 use argos_core::template::Template;
 use argos_core::{ColumnData, Designation, Project, WindowId};
 use serde_json::Value;
@@ -86,4 +86,51 @@ fn default_margin_ranges_of_cumulative_layers_are_origins() {
     let known: Vec<&str> = wrong.iter().map(|w| w.split(' ').next().unwrap()).collect();
     let cases_known = ["\"d5\"", "\"d5\"", "\"d6\"", "\"d7\"", "\"d8\"", "\"d9\""];
     assert_eq!(known, cases_known, "{wrong:#?}");
+}
+
+/// A cumulative graph from `template` of two columns over X = 1..4.
+fn two_plots(template: Template) -> (Project, WindowId) {
+    let mut project = Project::new();
+    let book = project.add_workbook("cumulative");
+    let mut add = |d, v: [f64; 4]| project.add_column(book, 0, d, ColumnData::numeric(v.to_vec())).unwrap();
+    add(Designation::X, [1.0, 2.0, 3.0, 4.0]);
+    let ys = [add(Designation::Y, [1.0, 2.0, 3.0, 4.0]), add(Designation::Y, [2.0; 4])];
+    let graph = project.plot_columns(template, &ys).unwrap();
+    project.graph_mut(graph).unwrap().layers[0].stack = Stack::Cumulative;
+    (project, graph)
+}
+
+/// Other coordinates and statistics replace the values of a plot, so its column's values before stacking do not
+/// belong beside them: a radar polygon has one point more than its column, a cumulative histogram a point per bin.
+#[test]
+fn plots_with_replaced_values_keep_no_values_from_before_stacking() {
+    let mut graphs = vec![two_plots(Template::Radar)];
+    for radius in [RadiusColumn::X, RadiusColumn::Y] {
+        let (mut project, graph) = two_plots(Template::Line);
+        let coords = Coords::Polar(PolarCoords { radius, ..PolarCoords::default() });
+        project.graph_mut(graph).unwrap().layers[0].coords = coords;
+        graphs.push((project, graph));
+    }
+    for coords in [Coords::Smith(Default::default()), Coords::Ternary(Default::default())] {
+        let (mut project, graph) = two_plots(Template::Line);
+        project.graph_mut(graph).unwrap().layers[0].coords = coords;
+        graphs.push((project, graph));
+    }
+    let (mut project, graph) = two_plots(Template::Line);
+    for plot in &mut project.graph_mut(graph).unwrap().layers[0].plots {
+        plot.stat = Some(StatPlot::HistogramCumulative);
+        // More bins than the column has rows.
+        plot.hist.bin_size = Some(0.25);
+    }
+    graphs.push((project, graph));
+    for (project, graph) in graphs {
+        let layer = &project.graph(graph).unwrap().layers[0];
+        let pds = data::collect(&project, layer).plots;
+        assert_eq!(pds.len(), 2, "{:?}", layer.coords);
+        assert!(pds.iter().all(|pd| pd.stacked_raw.is_none()), "{:?}", layer.coords);
+        for dim in [Dim::X, Dim::Y] {
+            data::axis_range(pds.iter(), dim, ScaleKind::Linear);
+        }
+        crate::render_svg(&project, graph).unwrap();
+    }
 }

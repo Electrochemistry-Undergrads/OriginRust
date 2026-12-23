@@ -16,7 +16,7 @@ use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics
 #[derive(Debug, Clone, PartialEq)]
 pub struct XErrOptions {
     pub confidence_level: f64,
-    /// Multiply the variances by the reduced chi-square (default, as the other fits).
+    /// Multiply the variances by the reduced chi-square when it is above 1 (default, as Origin).
     pub scale_errors: bool,
 }
 
@@ -119,7 +119,10 @@ pub fn fit_linear_xerr(
     let s: f64 = (0..n).map(|i| w[i] * (py[i] - a - b * px[i]).powi(2)).sum();
     let dof = n - 2;
     let reduced = if dof > 0 { s / dof as f64 } else { f64::NAN };
-    let scale = if opts.scale_errors && dof > 0 { reduced } else { 1.0 };
+    // Origin scales only upwards: the variances are multiplied by the reduced chi-square when that exceeds 1 and
+    // stay York's own when the line fits better than the errors say (measured with
+    // ocmath_linear_fit_xyerror_york2003, which Origin's Fit Linear with X Error calls).
+    let scale = if opts.scale_errors && dof > 0 { reduced.max(1.0) } else { 1.0 };
     let (se_a, se_b) = ((var_a * scale).sqrt(), (var_b * scale).sqrt());
     let tss: f64 = (0..n).map(|i| w[i] * (py[i] - ybar).powi(2)).sum();
     let r2 = if tss > 0.0 { 1.0 - s / tss } else { f64::NAN };
@@ -232,7 +235,9 @@ mod tests {
         for name in ["Intercept", "Slope"] {
             let (a, b) = (r.param(name).unwrap(), lin.param(name).unwrap());
             assert!((a.value - b.value).abs() < 1e-10 * b.value.abs().max(1.0), "{name}");
-            assert!((a.std_error - b.std_error).abs() < 1e-9 * b.std_error, "{name} error");
+            // The straight line always scales its errors, this fit only upwards.
+            let scaled = a.std_error * r.stats.reduced_chi_sqr.min(1.0).sqrt();
+            assert!((scaled - b.std_error).abs() < 1e-9 * b.std_error, "{name} error");
         }
         assert!((r.stats.rss - lin.stats.rss).abs() < 1e-9 * lin.stats.rss);
     }

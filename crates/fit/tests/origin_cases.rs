@@ -17,6 +17,7 @@ use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::nlsf::{FitFunction, FitOptions, fit, fit_xyz};
 use argos_fit::report::{FitReport, FitStatus, Weighting};
+use argos_fit::xerr::{XErrOptions, fit_linear_xerr};
 use origin_common::*;
 use serde_json::Value;
 
@@ -347,8 +348,101 @@ fn fitlin_nl(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// The layout the helper `unmeasured-ref.c` writes: seven numbers per parameter, then N, DOF, reduced chi-square,
+/// SSR, R-square, adjusted R-square and R, then the ANOVA table.
+fn lib_outputs(r: &FitReport) -> BTreeMap<String, Vec<f64>> {
+    let mut out = BTreeMap::new();
+    out.insert(
+        "params".into(),
+        r.params
+            .iter()
+            .flat_map(|p| {
+                // The library leaves the error of a fixed parameter missing (Origin's report sheet shows 0, as
+                // Argos). The limits are compared as their middle and half width.
+                let se = if p.fixed { f64::NAN } else { p.std_error };
+                [p.value, se, p.t_value, p.prob_t, (p.lcl + p.ucl) / 2.0, (p.ucl - p.lcl) / 2.0]
+            })
+            .collect(),
+    );
+    let s = &r.stats;
+    let mut stats = vec![s.n_points as f64, s.dof as f64, s.reduced_chi_sqr, s.rss, s.r_squared, s.adj_r_squared];
+    // Only the straight line has an R in Argos's report (and in Origin's).
+    // The library's R has no sign (the report's, measured through fitlr, has the sign of the slope).
+    stats.extend(s.pearson_r.map(f64::abs));
+    out.insert("stats".into(), stats);
+    if let Some(a) = r.anova.as_ref() {
+        out.insert(
+            "anova".into(),
+            vec![
+                a.model_df as f64,
+                a.model_ss,
+                a.model_ms,
+                a.error_df as f64,
+                a.error_ss,
+                a.error_ms,
+                a.total_df as f64,
+                a.total_ss,
+                a.f_value,
+                a.prob_f,
+            ],
+        );
+    }
+    out
+}
+
+fn lib_weighting(book: &Book, args: &Value) -> Result<Weighting, String> {
+    let c = || book.0.get("C").cloned().ok_or("no column C");
+    Ok(match args["weight"].as_u64() {
+        Some(1) => Weighting::Direct(c()?),
+        Some(2) => Weighting::Instrumental(c()?),
+        _ => Weighting::None,
+    })
+}
+
+/// `ocmath_linear_fit` with every option: weighting, scaling, level, fixed intercept or slope ("0/0" means free).
+fn linfit_lib(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let opts = LinearOptions {
+        fix_intercept: args["fi"].as_f64(),
+        fix_slope: args["fs"].as_f64(),
+        weighting: lib_weighting(book, args)?,
+        confidence_level: arg_f64(args, "conf")?,
+        scale_errors_by_reduced_chi_sqr: args["chi"].as_u64() == Some(1),
+    };
+    Ok(lib_outputs(&fit_linear(&x, &y, &opts).map_err(|e| e.to_string())?))
+}
+
+fn polyfit_lib(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let order = args["order"].as_u64().ok_or("no order")? as usize;
+    let opts = PolyOptions {
+        fix_intercept: args["fi"].as_f64(),
+        weighting: lib_weighting(book, args)?,
+        confidence_level: arg_f64(args, "conf")?,
+        scale_errors_by_reduced_chi_sqr: args["chi"].as_u64() == Some(1),
+    };
+    Ok(lib_outputs(&fit_polynomial(&x, &y, order, &opts).map_err(|e| e.to_string())?))
+}
+
+/// `ocmath_linear_fit_xyerror_york2003` on columns A, B with errors C (x) and D (y). The library fills N, DOF,
+/// reduced chi-square and SSR of the statistics only.
+fn xerr(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let sx = book.0.get("C").ok_or("no column C")?;
+    let sy = book.0.get("D").ok_or("no column D")?;
+    let opts = XErrOptions { confidence_level: arg_f64(args, "conf")?, scale_errors: true };
+    let mut out = lib_outputs(&fit_linear_xerr(&x, &y, sx, sy, &opts).map_err(|e| e.to_string())?);
+    if let Some(s) = out.get_mut("stats") {
+        s.truncate(4);
+    }
+    Ok(out)
+}
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
+        "linfit_lib" => linfit_lib(book, args),
+        "polyfit_lib" => polyfit_lib(book, args),
+        "xerr" => xerr(book, args),
         "fitmr" => fitmr(book, args),
         "fitcmp" => fitcmp(args),
         "nlsf" => nlsf(book, args),

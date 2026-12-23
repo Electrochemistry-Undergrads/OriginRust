@@ -41,20 +41,19 @@ Let `n` be the number of usable points, `p` the number of free parameters, `w_i`
   this is the usual `1/y`); "Direct" uses the given weights. A zero or infinite weight
   (error of zero, statistical weight of a zero y) makes Origin's fit fail (status -204 and -205
   respectively) and `fit_*` returns an error too. A missing (NaN) weight drops the point.
-  "Direct" weighting is not offered by the `nlbegin` option used here, so it was not compared
-  with Origin; it is the same code path as the others.
+  "Direct" weighting is not offered by the `nlbegin` option used here; it was compared through the library
+  functions (below).
 - **Standard errors** are `sqrt(diag(C))` with `C = (X'WX)^-1 * rss / (n - p)`: the errors are
   scaled by the reduced chi-square, also when instrumental weights are given (verified on the
   weighted fit: the unscaled values would be 1.8 times larger). `scale_errors_by_reduced_chi_sqr =
-  false` drops the factor; Origin's scripting interfaces have no switch for this, so that option
-  is not compared with Origin (the dialog's "Use Reduced Chi-Sqr" check box is the likely
-  counterpart).
+  false` drops the factor; `LROptions.UseReducedChiSq = 0` of `ocmath_linear_fit` and
+  `ocmath_polynomial_fit` does the same (measured, below).
 - **t-value** `value / error`; **Prob>|t|** is the two-sided probability with `n - p` degrees of
   freedom (verified against the `nlfit` report to 1e-6).
 - **Confidence limits** `value +- t_crit * error`, with `t_crit` the two-sided critical value at
-  the chosen level (default 0.95). Not compared with Origin (the `nlfit` report sheet does not
-  list limits); the formula is the standard one, and the 95 % critical value for 8 degrees of
-  freedom is tested against the table value.
+  the chosen level (default 0.95). Measured with the library functions at 50, 90, 95, 99 and 99.9 %. Origin's
+  own `t_crit` is less accurate than Argos's (8 degrees of freedom, 95 %: 2.30600295 against the exact
+  2.30600414; 3.6e-5 off at 4 degrees of freedom), so the half width is compared to 1e-5 to 5e-5.
 - **R-square (COD)** `1 - rss / tss`, **adjusted** `1 - (rss / (n - p)) / (tss / total_df)`.
   - All parameters free: `tss` is the sum about the weighted mean of y,
     `sum w (y - ybar_w)^2`, `ybar_w = sum w y / sum w`; `total_df = n - 1`. Verified for
@@ -118,7 +117,9 @@ Let `n` be the number of usable points, `p` the number of free parameters, `w_i`
   error estimate, errors to 1e-6 relative and R-square to 1e-9 (the observed differences were
   not recorded more finely; they are below these limits).
 - Orders 1 to 9 are supported; any higher order works if there are enough points and the
-  problem is not singular, but numbers for orders above 9 were not compared with Origin.
+  problem is not singular. Orders 9 to 14 were compared with `ocmath_polynomial_fit` (30 points on [-1, 1]):
+  2e-5, and 5e-5 for orders 13 and 14. Against exact rational arithmetic Origin's own coefficients are off by up
+  to 1.2e-5 there, and Argos's by 2.1e-5 in a coefficient that is near zero by cancellation (1e-10 absolute).
 
 ## API
 
@@ -152,7 +153,21 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 - The Linear Fit and Polynomial Fit dialogs' own report sheets (only `fitlr`, `fitpoly` and
   `nlfit` could be driven). If the dialog's ANOVA or R-square for fixed parameters differs from
   `fitlr`/`fitpoly`, only the corresponding fields would change.
-- Confidence limits, the unscaled-error option, "Direct" weighting, adjusted R-square with a fixed
-  slope, and the dependency column.
+- The dependency column of a linear fit (Origin's library fills it; Argos leaves it blank).
+
+## Measured through the library functions (2026-12-23)
+
+`tools/origin-ref/cases/linfit_lib.json` (87 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
+`ocmath_polynomial_fit` with no, direct and instrumental weighting, scaled and unscaled errors, levels 50 to
+99.9 %, fixed intercept and fixed slope, missing values, three and two points, X near 1e5, orders 1 to 5 and 9
+to 14. Values, errors, t, p, the statistics (the adjusted R-square with a fixed slope included) and the ANOVA
+table agree. Rules this added:
+
+- Without degrees of freedom (two points, two parameters) there are no errors, t or p, with weights and unscaled
+  errors too; the model row keeps its sum of squares and mean square, F and Prob>F stay blank.
+- The library's R has no sign (`fitlr`'s has the sign of the slope).
+- With a fixed slope the library still returns F = model SS / error MS although the model has no degrees of
+  freedom; Argos leaves F and Prob>F blank (kept as a known difference).
+- The library leaves the error of a fixed parameter missing; Origin's report sheets and Argos show 0.
 - Fixed parameters inside `nlfit` (the tree key that fixes a parameter was not found), so the
   fixed-parameter definitions rest on `fitlr` and `fitpoly` only.

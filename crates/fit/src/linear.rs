@@ -484,7 +484,9 @@ fn build_report(
                     dependency: f64::NAN,
                 }
             } else {
-                let var = solved.cov[k * m + k];
+                // Without degrees of freedom there are no errors, also not the ones from the weights alone
+                // (measured with ocmath_linear_fit).
+                let var = if dof == 0 { f64::NAN } else { solved.cov[k * m + k] };
                 let se = if var.is_nan() { f64::NAN } else { var.max(0.0).sqrt() };
                 let t = value / se;
                 Parameter {
@@ -514,12 +516,14 @@ fn build_report(
     };
     let model_df = solved.total_df - dof;
     let model_ss = solved.tss - rss;
-    let (model_ms, f, prob_f) = if model_df > 0 && dof > 0 {
-        let ms = model_ss / model_df as f64;
-        let f = ms / reduced;
-        (ms, f, f_upper_p(f, model_df, dof))
+    // The model mean square stands without an error row (two points); F and Prob>F need both (measured with
+    // ocmath_linear_fit).
+    let model_ms = if model_df > 0 { model_ss / model_df as f64 } else { f64::NAN };
+    let (f, prob_f) = if model_df > 0 && dof > 0 {
+        let f = model_ms / reduced;
+        (f, f_upper_p(f, model_df, dof))
     } else {
-        (f64::NAN, f64::NAN, f64::NAN)
+        (f64::NAN, f64::NAN)
     };
     let anova = Anova {
         model_df,

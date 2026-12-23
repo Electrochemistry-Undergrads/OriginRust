@@ -57,6 +57,7 @@ pub mod layer_manage;
 pub mod layer_scale;
 pub mod layers;
 pub mod layout_page;
+mod legend_title;
 pub mod line_series;
 pub mod localtime;
 pub mod marginal;

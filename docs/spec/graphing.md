@@ -676,7 +676,7 @@ Documented default: the Y column's comments row supplies the text, switchable by
 Scope: whole page, active layer, specific page, specific layer. Mode: reconstruct (rebuild from scratch) or update (keep manual text edits). Legend: one per layer or one for whole page. Entry order ascending/descending; plot order within layer ascending/descending. Hide entries for hidden plots (default on); hide entries for fit curves (default off). Which listed item is the default of mode and order: U10. A renamed legend becomes static.
 
 ### 6.3a What Argos does (2026-11-12)
-`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic. The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
+`Legend::text` holds the text as above (`None` is the automatic `\l(n) %(n)` per plot). Supported: `\l(n)` / `\L(n)` and `%(n)`, `n` a plot number or `l.p`, any literal text with the markup of section 7, one entry per line, `Legend::columns`. `%(n,@...)` options are accepted and ignored. Reconstruct Legend sets the text back to automatic; a title is kept apart from it ("Legend title"). The text is written to .opj as it is and a text that is not the automatic one is read back; the number of columns has no place in the file and is named in the save notes.
 
 ### 6.4 Frame, position
 Frame tab (none, line, shadow...), position by anchor corner, size, arrange vertical or horizontal, multi-column, line spacing %, `\sep:nn` gaps. Default frame and position of the stock template: UNKNOWN U11 ([REC] frame none, top-right inside layer). Argos's templates keep frame none. Legends that Origin saved in the owner's projects all have a black frame on a white background, so the .opj reader sets `Legend::frame` from the file (opj-format.md 10.8: the frame colour slot is `none` or not) and the legend is drawn with its frame in SVG, PNG, PDF, EPS and EMF; Plot Details > Legend has "Draw a frame". The kind of frame (shadow, marble) and the background colour are not modelled.
@@ -9269,32 +9269,47 @@ unregistered, so Origin's own templates for them were not checked.
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
 
-## Legend title: Add Legend Title (T751, 2026-12-22, **not measured**, Argos's design)
+## Legend title: Add Legend Title (T751, T747, 2026-12-22, **not measured**, Argos's design)
 
 Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
 ([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.
+The [release notes of Origin 2024](https://www.originlab.com/ReleaseNotes/index.aspx?v=2024) list, as a
+corrected fault, that text before the legend entries is kept when a legend is reconstructed or updated; an
+older Origin removes such a line on Reconstruct. (Both read as search extracts, not as pages.)
 
+- **Stored apart:** `Legend::title`, in the notation of the legend text and saved only when set. It is no part
+  of `Legend::text`, so the entries of an automatic legend with a title go on following the plots.
 - **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
-  the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
-  `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
+  the same entry in the legend's right-click Legend submenu. It opens the legend editor with `Legend Title`
+  in the Title box, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
   legend. The entry is grey when no legend lists a plot of the layer, when the layer with that legend is
   hidden, and for a parallel plot's legend.
 - **Which legend:** the active layer's own when it is shown. Otherwise the shown legend with "Layers in this
-  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one.
-- **What can be a title:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
-  (`argos_plot::legend_title`). A legend with such a line gets no second: that line is selected and becomes
-  the title on OK. An empty first line becomes the title.
-- **Stored flag:** `Legend::title_row`, set only by this entry's OK or Apply and saved only when set. Text typed
-  in another way sets no flag, so older files and headings over each column draw as before. Edit Legend
-  Text, Update Legend and Copy Format > All keep the flag. Automatic text, Reconstruct Legend and an edit that
-  deletes the title line clear it.
-- **Several columns:** with the flag, a title over lines that refer to plots stands above all columns, at
-  the left, and the entries fill the columns as without it. A wider title widens the frame, not the columns.
-  Without the flag the first line takes the first place of the first column, like any entry.
-- **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
-- **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
-  first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to
-  plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers to plot 1.
+  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one. Edit
+  Legend Text, Reconstruct Legend and Update Legend of the Graph menu mean the same legend; where Add
+  Legend Title is grey they work on the active layer's own.
+- **Edit and remove:** the Title box above the text in the legend editor (Edit Legend Text...), and Title in
+  Plot Details > Legend. An empty or blank box is no title. In the editor the format buttons and keys work on the
+  box that has the caret. "Automatic text" is about the entries only.
+- **No second title:** when the legend has a title, the entry selects it. Without one, a first line of the
+  legend's own text that has text and no `\l(n)` or `%(n)` is taken as the title on OK
+  (`argos_plot::legend_split_title`); an empty first line is dropped. Entries that are then the automatic ones
+  become automatic. Nothing else turns a line into a title: text typed or read from a file keeps
+  its first line as an entry and draws as before, also a heading over each column.
+- **Drawing:** the title stands in the legend's font above all columns, at the left; the entries fill the columns
+  as without it. In a legend with one column it looks the same as a first line of the text. A wider title
+  widens the frame, not the columns. It may name plots (`%(1)`) as the entries do.
+- **Reconstruct Legend and Update Legend keep the title.** So does Update Legend on Source Graph of a fit. A
+  heading in the legend's own text is no title and goes on Reconstruct.
+- **Elsewhere:** Copy Format > All and the legend's Copy take the title along, Find in Project finds it as
+  Legend, and an `.opj` file holds it as the first line of the text. Read without its companion
+  (`.opj.argos`), it comes back as that line, not as a title.
+- **Older files:** a project of 2026-12-22 that marked the first line of the text as the title (`title_row`, never
+  in a release) opens with that line as the title.
+- **Automatic text in drawn order:** the automatic text that the editor, Plot Details and Update Legend use lists
+  the last plot first for stacked and floating columns and horizontal bars, as the legend is drawn
+  (`Legend::drawn_text`). A line refers to plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers
+  to plot 1.
 
 ## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
 

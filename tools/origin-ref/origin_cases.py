@@ -115,7 +115,7 @@ PLACE = re.compile(r'\{(@?)([A-Za-z_][A-Za-z0-9_]*)(\|index)?\}')
 def render(template, args, var_prefix, outs, result_book=None, book_name=None):
     """Fill {arg}, {arg|index} (column letter -> 1-based number), {@output} (a fresh LabTalk variable) and
     {result_book} (the name of a book that the case makes, dumped after the case instead of the case's own book) and
-    {book_name} (the short name of the case's own book, so that a case can rename a new book without renaming its own
+    {book_name}, also written {book} (the short name of the case's own book; an argument of that name wins, so that a case can rename a new book without renaming its own
     when the call that should make the new book is refused)."""
     def sub(m):
         at, name, idx = m.groups()
@@ -124,7 +124,7 @@ def render(template, args, var_prefix, outs, result_book=None, book_name=None):
             return f'{var_prefix}{name}'
         if name == 'result_book' and name not in args and result_book:
             return result_book
-        if name == 'book_name' and name not in args and book_name:
+        if name in ('book_name', 'book') and name not in args and book_name:
             return book_name
         if name not in args:
             raise KeyError(f'placeholder {{{name}}} has no argument')
@@ -213,7 +213,7 @@ def gen(argv):
             lines.append(f'octag$ = "CASE {key}";')
             lines.append(f'win -a {short};')
             for l in c.get('pre', []):
-                lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}'))
+                lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}', short))
             if outs:
                 lines.append(' '.join(f'double {prefix}{o} = NANUM;' for o in dict.fromkeys(outs)))
             lines.extend(body)

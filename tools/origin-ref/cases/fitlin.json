@@ -1,0 +1,2077 @@
+{
+ "suite": "fitlin",
+ "crate": "fit",
+ "about": "Linear and polynomial fits (fitlr, fitpoly) and the report of the iterative NLFit of a line or Poly4 on the same data: the 11 workbooks of fitlin-suite (noisy line, line through the origin, fixed intercept and slope, instrumental and statistical weights, missing values, badly scaled x, cubic data with orders 2 to 5, exact line, order 9, fixed intercept with a polynomial). Same data and tolerances as the old test: closed-form results 1e-9, numbers from the iterative NLFit report 1e-6.",
+ "books": {
+  "b1": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    2.54233600241796,
+    2.916175350540322,
+    3.623635545572527,
+    3.8390281245998694,
+    4.695086352047135,
+    4.774703825968497,
+    5.750996691560816,
+    5.728326491398013,
+    6.7869127785213506,
+    6.703590512772141
+   ]
+  },
+  "b2": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    0.8282240016119735,
+    1.4082151450673723,
+    2.5313973197437583,
+    3.2824236970483516,
+    3.8000019586898595,
+    4.884033407365329,
+    5.730057568031424,
+    6.207720501624089,
+    7.229975441932591,
+    8.167331127707211
+   ]
+  },
+  "b3": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    2.54233600241796,
+    2.916175350540322,
+    3.623635545572527,
+    3.8390281245998694,
+    4.695086352047135,
+    4.774703825968497,
+    5.750996691560816,
+    5.728326491398013,
+    6.7869127785213506,
+    6.703590512772141
+   ]
+  },
+  "b4": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    2.54233600241796,
+    2.916175350540322,
+    3.623635545572527,
+    3.8390281245998694,
+    4.695086352047135,
+    4.774703825968497,
+    5.750996691560816,
+    5.728326491398013,
+    6.7869127785213506,
+    6.703590512772141
+   ],
+   "C": [
+    0.15000000000000002,
+    0.2,
+    0.25,
+    0.30000000000000004,
+    0.35,
+    0.4,
+    0.45000000000000007,
+    0.5,
+    0.55,
+    0.6
+   ]
+  },
+  "b5": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    2.54233600241796,
+    2.916175350540322,
+    3.623635545572527,
+    3.8390281245998694,
+    4.695086352047135,
+    4.774703825968497,
+    5.750996691560816,
+    5.728326491398013,
+    6.7869127785213506,
+    6.703590512772141
+   ]
+  },
+  "b6": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    null,
+    8.0,
+    9.0,
+    10.0
+   ],
+   "B": [
+    2.54233600241796,
+    2.916175350540322,
+    3.623635545572527,
+    null,
+    4.695086352047135,
+    4.774703825968497,
+    5.750996691560816,
+    5.728326491398013,
+    6.7869127785213506,
+    6.703590512772141
+   ]
+  },
+  "b7": {
+   "A": [
+    100000.0,
+    100001.0,
+    100002.0,
+    100003.0,
+    100004.0,
+    100005.0,
+    100006.0,
+    100007.0,
+    100008.0,
+    100009.0,
+    100010.0
+   ],
+   "B": [
+    1.0004953793943945,
+    1.000100438617007,
+    1.0001482578964884,
+    1.0011074962903934,
+    1.0029982164774607,
+    1.0053820099975936,
+    1.0075777799192747,
+    1.0089969736784035,
+    1.0094332659967509,
+    1.0091641112536445,
+    1.0088141816914207
+   ]
+  },
+  "b8": {
+   "A": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0
+   ],
+   "B": [
+    1.5,
+    -0.2581689072683869,
+    -0.6195357645382262,
+    1.8201560435705895,
+    7.604041030906696,
+    16.495601405931737,
+    28.677125724943792,
+    45.34815389745425,
+    67.86653096917387,
+    96.66266099440887,
+    131.48248301424604,
+    172.61106337813098
+   ]
+  },
+  "b9": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    5.0,
+    7.0,
+    9.0,
+    11.0,
+    13.0,
+    15.0,
+    17.0,
+    19.0
+   ]
+  },
+  "b10": {
+   "A": [
+    -1.0,
+    -0.9,
+    -0.8,
+    -0.7,
+    -0.6,
+    -0.5,
+    -0.3999999999999999,
+    -0.29999999999999993,
+    -0.19999999999999996,
+    -0.09999999999999998,
+    0.0,
+    0.10000000000000009,
+    0.20000000000000018,
+    0.30000000000000004,
+    0.40000000000000013,
+    0.5,
+    0.6000000000000001,
+    0.7000000000000002,
+    0.8,
+    0.9000000000000001,
+    1.0
+   ],
+   "B": [
+    0.36792369815132286,
+    0.3976777482143455,
+    0.44121803397660503,
+    0.49811904241178817,
+    0.5583139620136118,
+    0.613617357455546,
+    0.6672467173358552,
+    0.7309434229826293,
+    0.8128457419054285,
+    0.9093733792502154,
+    1.01,
+    1.1097068792899034,
+    1.2155177469876166,
+    1.3399840098769145,
+    1.4887513689414864,
+    1.655807968443041,
+    1.8316211263100943,
+    2.0152864460908555,
+    2.2174299983518515,
+    2.450711199630696,
+    2.7183260854389255
+   ]
+  },
+  "b11": {
+   "A": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0
+   ],
+   "B": [
+    1.5,
+    -0.2581689072683869,
+    -0.6195357645382262,
+    1.8201560435705895,
+    7.604041030906696,
+    16.495601405931737,
+    28.677125724943792,
+    45.34815389745425,
+    67.86653096917387,
+    96.66266099440887,
+    131.48248301424604,
+    172.61106337813098
+   ]
+  },
+  "e1": {
+   "A": [
+    1.0,
+    2.0
+   ],
+   "B": [
+    2.1,
+    3.9
+   ]
+  },
+  "e2": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    0.0,
+    4.0,
+    5.0
+   ],
+   "C": [
+    0.1,
+    0.1,
+    0.0,
+    0.1,
+    0.1
+   ]
+  },
+  "e3": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    0.5,
+    4.0,
+    5.0
+   ],
+   "C": [
+    0.1,
+    0.1,
+    0.0,
+    0.1,
+    0.1
+   ]
+  },
+  "e4": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    1.0,
+    2.0,
+    -0.5,
+    4.0,
+    5.0
+   ]
+  },
+  "e5": {
+   "A": [
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    1.1,
+    2.3,
+    2.9
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "b1-fitlr",
+   "tool": "fitlr",
+   "book": "b1",
+   "args": {},
+   "origin": [
+    "fitlr iy:=(1,2);",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b1-fitpoly1",
+   "tool": "fitpoly",
+   "book": "b1",
+   "args": {
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b1-nlfit-line",
+   "tool": "fitlin_nl",
+   "book": "b1",
+   "args": {
+    "weight": null,
+    "order": null,
+    "np": 2,
+    "p0": 7,
+    "sc": 12,
+    "ac": 20
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@r} = nlt.r;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    },
+    "nl_stats": {
+     "col": "sc",
+     "row": 0,
+     "n": 6
+    },
+    "nl_error": {
+     "col": "ac",
+     "row": 1,
+     "ncols": 3
+    },
+    "nl_total": {
+     "col": "ac",
+     "row": 3,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "b2-fitlr-fixint0",
+   "tool": "fitlr",
+   "book": "b2",
+   "args": {
+    "fix_intercept": 0.0
+   },
+   "origin": [
+    "fitlr iy:=(1,2) fixint:=1 intercept:=0;",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b2-fitpoly1-fixint0",
+   "tool": "fitpoly",
+   "book": "b2",
+   "args": {
+    "fix_intercept": 0.0,
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev fixint:=1 intercept:=0;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b3-fitlr-fixslope",
+   "tool": "fitlr",
+   "book": "b3",
+   "args": {
+    "fix_slope": 0.5
+   },
+   "origin": [
+    "fitlr iy:=(1,2) fixslope:=1 slope:=0.5;",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b3-fitlr-fixint1p5",
+   "tool": "fitlr",
+   "book": "b3",
+   "args": {
+    "fix_intercept": 1.5
+   },
+   "origin": [
+    "fitlr iy:=(1,2) fixint:=1 intercept:=1.5;",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b3-fitpoly1-fixint1p5",
+   "tool": "fitpoly",
+   "book": "b3",
+   "args": {
+    "fix_intercept": 1.5,
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev fixint:=1 intercept:=1.5;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b4-nlfit-instrumental",
+   "tool": "fitlin_nl",
+   "book": "b4",
+   "args": {
+    "weight": "ins",
+    "order": null,
+    "np": 2,
+    "p0": 8,
+    "sc": 13,
+    "ac": 21
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B),col(C)) func:=line weight:=ins nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@r} = nlt.r;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    },
+    "nl_stats": {
+     "col": "sc",
+     "row": 0,
+     "n": 6
+    },
+    "nl_error": {
+     "col": "ac",
+     "row": 1,
+     "ncols": 3
+    },
+    "nl_total": {
+     "col": "ac",
+     "row": 3,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "b5-nlfit-statistical",
+   "tool": "fitlin_nl",
+   "book": "b5",
+   "args": {
+    "weight": "stat",
+    "order": null,
+    "np": 2,
+    "p0": 7,
+    "sc": 12,
+    "ac": 20
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line weight:=stat nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@r} = nlt.r;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    },
+    "nl_stats": {
+     "col": "sc",
+     "row": 0,
+     "n": 6
+    },
+    "nl_error": {
+     "col": "ac",
+     "row": 1,
+     "ncols": 3
+    },
+    "nl_total": {
+     "col": "ac",
+     "row": 3,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "b6-fitlr",
+   "tool": "fitlr",
+   "book": "b6",
+   "args": {},
+   "origin": [
+    "fitlr iy:=(1,2);",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b6-fitpoly1",
+   "tool": "fitpoly",
+   "book": "b6",
+   "args": {
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b6-nlfit-line",
+   "tool": "fitlin_nl",
+   "book": "b6",
+   "args": {
+    "weight": null,
+    "order": null,
+    "np": 2,
+    "p0": 7,
+    "sc": 12,
+    "ac": 20
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@r} = nlt.r;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    },
+    "nl_stats": {
+     "col": "sc",
+     "row": 0,
+     "n": 6
+    },
+    "nl_error": {
+     "col": "ac",
+     "row": 1,
+     "ncols": 3
+    },
+    "nl_total": {
+     "col": "ac",
+     "row": 3,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "b7-fitlr",
+   "tool": "fitlr",
+   "book": "b7",
+   "args": {},
+   "origin": [
+    "fitlr iy:=(1,2);",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    },
+    "r": {
+     "rel": 1e-09,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b7-fitpoly1",
+   "tool": "fitpoly",
+   "book": "b7",
+   "args": {
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    },
+    "c1": {
+     "rel": 1e-07,
+     "abs": 0
+    },
+    "c2": {
+     "rel": 1e-07,
+     "abs": 0
+    },
+    "e1": {
+     "rel": 1e-07,
+     "abs": 0
+    },
+    "e2": {
+     "rel": 1e-07,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b7-fitpoly2",
+   "tool": "fitpoly",
+   "book": "b7",
+   "args": {
+    "order": 2
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=2 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    },
+    "c1": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "e1": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "c2": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "e2": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "c3": {
+     "rel": 1e-05,
+     "abs": 0
+    },
+    "e3": {
+     "rel": 1e-05,
+     "abs": 0
+    }
+   },
+   "note": "Origin's own numbers for this ill-conditioned fit are good to about 1e-8 in R-square and about 1e-7 in the coefficients (x near 1e5, x^2 near 1e10); the coefficients are compared to 1e-5 relative here. The old test compared the fitted curve (with Origin's coefficients to 0.1, and with exact rational arithmetic, which is not an Origin comparison)"
+  },
+  {
+   "id": "b8-fitpoly2",
+   "tool": "fitpoly",
+   "book": "b8",
+   "args": {
+    "order": 2
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=2 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b8-fitpoly3",
+   "tool": "fitpoly",
+   "book": "b8",
+   "args": {
+    "order": 3
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=3 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];",
+    "{@c4} = cv[4];",
+    "{@e4} = ev[4];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b8-fitpoly4",
+   "tool": "fitpoly",
+   "book": "b8",
+   "args": {
+    "order": 4
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=4 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];",
+    "{@c4} = cv[4];",
+    "{@e4} = ev[4];",
+    "{@c5} = cv[5];",
+    "{@e5} = ev[5];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b8-fitpoly5",
+   "tool": "fitpoly",
+   "book": "b8",
+   "args": {
+    "order": 5
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=5 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];",
+    "{@c4} = cv[4];",
+    "{@e4} = ev[4];",
+    "{@c5} = cv[5];",
+    "{@e5} = ev[5];",
+    "{@c6} = cv[6];",
+    "{@e6} = ev[6];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "b8-nlfit-poly4",
+   "tool": "fitlin_nl",
+   "book": "b8",
+   "args": {
+    "weight": null,
+    "order": 4,
+    "np": 5,
+    "p0": 7,
+    "sc": 12,
+    "ac": 25
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=poly4 nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    },
+    "nl_stats": {
+     "col": "sc",
+     "row": 0,
+     "n": 6
+    },
+    "nl_error": {
+     "col": "ac",
+     "row": 1,
+     "ncols": 3
+    },
+    "nl_total": {
+     "col": "ac",
+     "row": 3,
+     "ncols": 2
+    }
+   }
+  },
+  {
+   "id": "b9-fitlr",
+   "tool": "fitlr",
+   "book": "b9",
+   "args": {},
+   "origin": [
+    "fitlr iy:=(1,2);",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    },
+    "aerr": {
+     "rel": 0,
+     "abs": 1e-12
+    },
+    "berr": {
+     "rel": 0,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "b9-nlfit-line",
+   "tool": "fitlin_nl",
+   "book": "b9",
+   "args": {
+    "weight": null,
+    "order": null,
+    "np": 2,
+    "p0": 7,
+    "sc": 12,
+    "ac": 20
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@r} = nlt.r;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_stats": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_error": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "nl_total": [
+     {
+      "rel": 0,
+      "abs": 0
+     },
+     {
+      "rel": 1e-06,
+      "abs": 0
+     }
+    ],
+    "SSR": {
+     "rel": 0,
+     "abs": 1e-20
+    },
+    "ChiSqr": {
+     "rel": 0,
+     "abs": 1e-20
+    }
+   },
+   "known": {
+    "FitStatus": "for an exact line (zero residuals) Origin's NLFit reports status 101 where Sheaf reports 100 (Exact); the old test did not compare the status"
+   }
+  },
+  {
+   "id": "b10-fitpoly9",
+   "tool": "fitpoly",
+   "book": "b10",
+   "args": {
+    "order": 9
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=9 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];",
+    "{@c4} = cv[4];",
+    "{@e4} = ev[4];",
+    "{@c5} = cv[5];",
+    "{@e5} = ev[5];",
+    "{@c6} = cv[6];",
+    "{@e6} = ev[6];",
+    "{@c7} = cv[7];",
+    "{@e7} = ev[7];",
+    "{@c8} = cv[8];",
+    "{@e8} = ev[8];",
+    "{@c9} = cv[9];",
+    "{@e9} = ev[9];",
+    "{@c10} = cv[10];",
+    "{@e10} = ev[10];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    },
+    "c1": {
+     "rel": 0,
+     "abs": 3.500021787511816e-09
+    },
+    "e1": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c2": {
+     "rel": 0,
+     "abs": 2.2212338789921757e-08
+    },
+    "e2": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c3": {
+     "rel": 0,
+     "abs": 6.68183362219428e-08
+    },
+    "e3": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c4": {
+     "rel": 0,
+     "abs": 2.4798268814805626e-07
+    },
+    "e4": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c5": {
+     "rel": 0,
+     "abs": 3.117782165718276e-07
+    },
+    "e5": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c6": {
+     "rel": 0,
+     "abs": 8.690522640032433e-07
+    },
+    "e6": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c7": {
+     "rel": 0,
+     "abs": 4.960599860611152e-07
+    },
+    "e7": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c8": {
+     "rel": 0,
+     "abs": 1.1672585031560897e-06
+    },
+    "e8": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c9": {
+     "rel": 0,
+     "abs": 2.5002167636621147e-07
+    },
+    "e9": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "c10": {
+     "rel": 0,
+     "abs": 5.262779323419347e-07
+    },
+    "e10": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "AdjRSq": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "RSqCOD": {
+     "rel": 1e-09,
+     "abs": 0
+    }
+   },
+   "note": "ninth order on x from -1 to 1: ill conditioned (about 1e-6 of the size of each coefficient), as in the old test"
+  },
+  {
+   "id": "b11-fitpoly2-fixint1",
+   "tool": "fitpoly",
+   "book": "b11",
+   "args": {
+    "fix_intercept": 1.0,
+    "order": 2
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=2 coef:=cv err:=ev fixint:=1 intercept:=1;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "e1-fitlr",
+   "tool": "fitlr",
+   "book": "e1",
+   "args": {},
+   "origin": [
+    "fitlr iy:=(1,2);",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "note": "two points, two parameters: no degrees of freedom (edge cases of fitlin-edge-cases.labtalk.txt, first workbook)"
+  },
+  {
+   "id": "e1-fitpoly1",
+   "tool": "fitpoly",
+   "book": "e1",
+   "args": {
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "e1-nlfit-line",
+   "tool": "fitlin_nl",
+   "book": "e1",
+   "args": {
+    "weight": null,
+    "order": null
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "known": {
+    "ChiSqr": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "SSR": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "COD": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "FitStatus": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)"
+   },
+   "note": "Origin's NLFit of a line through two points ends with status 102 (not 100) and its statistics are not those of an exact fit"
+  },
+  {
+   "id": "e2-nlfit-stat-zero-y",
+   "tool": "fitlin_nl",
+   "book": "e2",
+   "args": {
+    "weight": "stat",
+    "order": null
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt weight:=stat;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "expect": "error",
+   "note": "statistical weights 1/y with a y of 0: Origin's fit fails (status -205); Sheaf refuses"
+  },
+  {
+   "id": "e3-nlfit-ins-zero-error",
+   "tool": "fitlin_nl",
+   "book": "e3",
+   "args": {
+    "weight": "ins",
+    "order": null
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B),col(C)) func:=line nltree:=nlt weight:=ins;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "expect": "error",
+   "note": "instrumental errors with a zero error: Origin's fit fails (status -204); Sheaf refuses"
+  },
+  {
+   "id": "e4-nlfit-stat-negative-y",
+   "tool": "fitlin_nl",
+   "book": "e4",
+   "args": {
+    "weight": "stat",
+    "order": null,
+    "np": 2,
+    "p0": 7
+   },
+   "origin": [
+    "nlbegin iy:=(col(A),col(B)) func:=line nltree:=nlt weight:=stat;",
+    "nlfit;",
+    "nlend output:=1;",
+    "{@ChiSqr} = nlt.ChiSqr;",
+    "{@SSR} = nlt.SSR;",
+    "{@COD} = nlt.COD;",
+    "{@Dof} = nlt.Dof;",
+    "{@FitStatus} = nlt.FitStatus;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-06,
+     "abs": 0
+    },
+    "Dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "FitStatus": {
+     "rel": 0,
+     "abs": 0
+    },
+    "nl_params": [
+     {
+      "rel": 1e-06,
+      "abs": 1e-07
+     },
+     {
+      "rel": 1e-06,
+      "abs": 1e-07
+     },
+     {
+      "rel": 1e-06,
+      "abs": 1e-05
+     },
+     {
+      "rel": 1e-06,
+      "abs": 1e-05
+     }
+    ]
+   },
+   "sheet_name": "FitNL1",
+   "sheet": {
+    "nl_params": {
+     "col": "p0",
+     "row": 0,
+     "n": "np",
+     "ncols": 4
+    }
+   },
+   "note": "statistical weights use the absolute value of y (a y of -0.5 gives weight 2): intercept -2.4e-9, slope 0.3 in Origin's iteration that stops at 1e-9, so the intercept is compared with an absolute tolerance"
+  },
+  {
+   "id": "e5-fitpoly2-three-points",
+   "tool": "fitpoly",
+   "book": "e5",
+   "args": {
+    "order": 2
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=2 coef:=cv err:=ev ;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@e1} = ev[1];",
+    "{@c3} = cv[3];",
+    "{@e3} = ev[3];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "note": "three points, three parameters"
+  }
+ ]
+}

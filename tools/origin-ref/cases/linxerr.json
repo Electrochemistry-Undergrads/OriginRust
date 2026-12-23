@@ -1,7 +1,7 @@
 {
  "suite": "linxerr",
  "crate": "fit",
- "about": "Linear fit with X error (York method, Origin's default): the values, standard errors (scaled by the reduced chi-square only when it is above 1), covariances (always scaled) and statistics of the library call Origin's FitLinear makes, through xerr-ref.c. Confidence half-widths to 5e-5 because Origin's t quantile is off by up to 4e-5 relative.",
+ "about": "Linear fit with X error (York method, Origin's default): the values, standard errors (scaled by the reduced chi-square only when it is above 1), covariances (always scaled) and statistics of the library call Origin's FitLinear makes, through xerr-ref.c. Confidence half-widths to 5e-5 because Origin's t quantile is off by up to 4e-5 relative. The *-refused and roots_* cases test the iteration itself: the data the routine refuses (-112) and data whose sum of squares has several minima, where the starting slope decides.",
  "setup": [
   "run.LoadOC(%WORK%xerr-ref.c, 16);"
  ],
@@ -557,6 +557,236 @@
     0.6727,
     0.3708
    ]
+  },
+  "cycle": {
+   "A": [
+    53.661383,
+    50.4005,
+    49.648502,
+    50.559009,
+    54.321668
+   ],
+   "B": [
+    35.252954,
+    34.583819,
+    30.541403,
+    31.657196,
+    31.884578
+   ],
+   "C": [
+    0.7774,
+    0.4435,
+    0.5324,
+    0.2328,
+    0.7213
+   ],
+   "D": [
+    0.3333,
+    1.5843,
+    1.5742,
+    1.492,
+    0.0531
+   ]
+  },
+  "noise": {
+   "A": [
+    1000.8604,
+    1000.5807,
+    1002.8163
+   ],
+   "B": [
+    31.6791,
+    29.8478,
+    30.1375
+   ],
+   "C": [
+    0.4126,
+    0.6686,
+    0.6813
+   ],
+   "D": [
+    2.5064,
+    0.5455,
+    2.0785
+   ]
+  },
+  "cycle2": {
+   "A": [
+    2.2806,
+    0.4022,
+    3.6059,
+    4.0928,
+    0.2168,
+    4.6897,
+    4.5493,
+    1.5983
+   ],
+   "B": [
+    29.1212,
+    31.3903,
+    35.3683,
+    32.7204,
+    31.5245,
+    30.978,
+    33.4799,
+    32.8288
+   ],
+   "C": [
+    1.0746,
+    0.0324,
+    0.7986,
+    0.3136,
+    0.1566,
+    0.6656,
+    0.9128,
+    0.4838
+   ],
+   "D": [
+    0.4801,
+    0.736,
+    0.6553,
+    0.1566,
+    2.1064,
+    1.9282,
+    2.5655,
+    0.0737
+   ]
+  },
+  "roots_a": {
+   "A": [
+    0.5933,
+    4.8798,
+    2.4471,
+    0.7522
+   ],
+   "B": [
+    30.1591,
+    24.8918,
+    30.4431,
+    28.0797
+   ],
+   "C": [
+    0.379,
+    1.4445,
+    0.8615,
+    0.6059
+   ],
+   "D": [
+    3.8,
+    1.8164,
+    0.3068,
+    0.2562
+   ]
+  },
+  "roots_b": {
+   "A": [
+    53.7156,
+    52.189,
+    53.2286,
+    54.9017,
+    54.6893,
+    53.9083,
+    50.5311
+   ],
+   "B": [
+    26.876,
+    30.7934,
+    28.4511,
+    27.7185,
+    31.2147,
+    29.3877,
+    30.0002
+   ],
+   "C": [
+    0.1278,
+    0.6456,
+    2.683,
+    0.3342,
+    0.2855,
+    0.6666,
+    0.4929
+   ],
+   "D": [
+    1.4918,
+    1.1054,
+    1.1242,
+    0.1813,
+    2.0994,
+    2.957,
+    0.1817
+   ]
+  },
+  "roots_c": {
+   "A": [
+    1002.6215,
+    1002.0674,
+    1000.4599,
+    1002.0181,
+    1002.882
+   ],
+   "B": [
+    23.8198,
+    22.1496,
+    28.1385,
+    23.0321,
+    31.5087
+   ],
+   "C": [
+    0.2232,
+    0.4304,
+    2.951,
+    0.2321,
+    0.2675
+   ],
+   "D": [
+    0.1024,
+    1.5511,
+    1.6543,
+    3.0148,
+    2.0534
+   ]
+  },
+  "roots_d": {
+   "A": [
+    0.1749,
+    3.9346,
+    0.5826,
+    3.1439,
+    1.3846,
+    3.107,
+    4.8334,
+    0.7724
+   ],
+   "B": [
+    31.8325,
+    29.0675,
+    31.4644,
+    28.4076,
+    26.7271,
+    29.5161,
+    30.0116,
+    26.5121
+   ],
+   "C": [
+    0.5723,
+    0.5673,
+    0.1744,
+    0.7434,
+    0.2562,
+    0.4758,
+    0.2267,
+    0.4532
+   ],
+   "D": [
+    0.1646,
+    0.3767,
+    0.3517,
+    0.6215,
+    0.3283,
+    3.9551,
+    0.2558,
+    0.4626
+   ]
   }
  },
  "profiles": {
@@ -582,6 +812,12 @@
     "{@hwa} = (argos_york({flags}, 0, {level}, 6) - argos_york({flags}, 0, {level}, 5)) / 2;",
     "{@hwb} = (argos_york({flags}, 0, {level}, 12) - argos_york({flags}, 0, {level}, 11)) / 2;",
     "{@r} = argos_york({flags}, 0, {level}, 17);"
+   ]
+  },
+  "linxerr_rc": {
+   "origin": [
+    "win -a {book};",
+    "{@rc} = argos_york(3, 0, 0.95, 0);"
    ]
   }
  },
@@ -1813,6 +2049,246 @@
     "bp": {
      "rel": 1e-06,
      "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "cycle-refused",
+   "tool": "linxerr_rc",
+   "book": "cycle",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "noise-refused",
+   "tool": "linxerr_rc",
+   "book": "noise",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cycle2-refused",
+   "tool": "linxerr_rc",
+   "book": "cycle2",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "roots_a-xy-95",
+   "tool": "linxerr",
+   "book": "roots_a",
+   "args": {
+    "flags": 3,
+    "level": 0.95
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "n": {
+     "rel": 0,
+     "abs": 0
+    },
+    "dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "hwa": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "hwb": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "ap": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "bp": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "roots_a-rc",
+   "tool": "linxerr_rc",
+   "book": "roots_a",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "roots_b-xy-95",
+   "tool": "linxerr",
+   "book": "roots_b",
+   "args": {
+    "flags": 3,
+    "level": 0.95
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "n": {
+     "rel": 0,
+     "abs": 0
+    },
+    "dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "hwa": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "hwb": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "ap": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "bp": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "roots_b-rc",
+   "tool": "linxerr_rc",
+   "book": "roots_b",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "roots_c-xy-95",
+   "tool": "linxerr",
+   "book": "roots_c",
+   "args": {
+    "flags": 3,
+    "level": 0.95
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "n": {
+     "rel": 0,
+     "abs": 0
+    },
+    "dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "hwa": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "hwb": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "ap": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "bp": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "roots_c-rc",
+   "tool": "linxerr_rc",
+   "book": "roots_c",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "roots_d-xy-95",
+   "tool": "linxerr",
+   "book": "roots_d",
+   "args": {
+    "flags": 3,
+    "level": 0.95
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "n": {
+     "rel": 0,
+     "abs": 0
+    },
+    "dof": {
+     "rel": 0,
+     "abs": 0
+    },
+    "hwa": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "hwb": {
+     "rel": 5e-05,
+     "abs": 0
+    },
+    "ap": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    },
+    "bp": {
+     "rel": 1e-06,
+     "abs": 1e-12
+    }
+   }
+  },
+  {
+   "id": "roots_d-rc",
+   "tool": "linxerr_rc",
+   "book": "roots_d",
+   "args": {},
+   "tol": {
+    "*": {
+     "rel": 0,
+     "abs": 0
     }
    }
   }

@@ -405,9 +405,24 @@ fn linxerr(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
+/// What Origin's routine returns for the same data: 0 for a line, -112 when the iteration does not stop.
+fn linxerr_rc(book: &Book) -> Result<Outputs, String> {
+    let (x, y) = xy(book)?;
+    let col = |l: &str| book.0.get(l).cloned().ok_or_else(|| format!("the book has no column {l}"));
+    let rc = match fit_linear_xerr(&x, &y, &col("C")?, &col("D")?, &XErrOptions::default()) {
+        Ok(_) => 0.0,
+        Err(e) if e.to_string().contains("did not converge") => -112.0,
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut out = BTreeMap::new();
+    put(&mut out, "rc", rc);
+    Ok(out)
+}
+
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "linxerr" => linxerr(book, args),
+        "linxerr_rc" => linxerr_rc(book),
         "fitmr" => fitmr(book, args),
         "fitrank" => fitrank(args),
         "fitcmp" => fitcmp(args),

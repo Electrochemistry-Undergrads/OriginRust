@@ -35,6 +35,8 @@ Iteration, as reconstructed from Origin's iterates (section 6). With `J` the wei
 
 The fit has converged after an accepted step when `old - new <= tolerance * (old + new)` for the sums of squares (the first iteration that meets this ends the fit and its step is kept), or when no step lowers the sum of squares any more (`lambda` above 1e14). If the iteration limit is reached the status is `MaxIterations` (Origin: `Failed(-200)`) and a warning is added. The iteration count equals Origin's in all compared fits (counting the iteration that detects convergence), when started from the same values.
 
+Nearly dependent parameters (T749, Argos's own). When a pivot of `A`, its diagonal scaled to 1, falls below 1e-11, or a column of `J` is so large or small that its square leaves the range of the numbers, the same step (and the covariance) is computed from a QR decomposition of `J` instead of `J'J`. Mathematically nothing changes; every other fit keeps the arithmetic that reproduces Origin's iterates. The step of the numeric derivative (`derivative.rs`) is also checked against a parameter of 1e-25 and against values with a large constant part.
+
 Stepping. `Fitter::new` prepares the fit, `step` makes one iteration of the above and returns a `StepOutcome` (iteration number, sum of squares, reduced chi-square, `lambda`, converged, parameters), `finish` builds the report. `fit` is a loop of at most `max_iterations` steps, so n steps equal a fit limited to n iterations, bit for bit. The NLFit-style dialog runs a fit limited to one iteration from the values in its Parameters table, so `lambda` restarts at 1e-3 at every press of 1 Iteration or Fit (not compared with Origin).
 
 ## 4. The report
@@ -45,7 +47,7 @@ Stepping. `Fitter::new` prepares the fit, `step` makes one iteration of the abov
 - Reduced chi-square `rss/dof`; R-square `1 - rss/tss`; adjusted R-square `1 - (rss/dof)/(tss/(n-1))`, with `tss = sum w (y - ybar_w)^2` and the weighted mean.
 - ANOVA: model df = free parameters, model SS = uncorrected total minus error SS, error row = residual, corrected total df `n-1`, uncorrected total `sum w y^2`; `F` = model MS / error MS; `Prob>F`.
 - Fixed parameters: the error is 0 (and the dependency 0 in nonlinear fits), as in Origin's report sheet, which stores 0 for both; t, Prob>|t| and the limits are blank (NaN).
-- Warnings: a parameter at a bound, iteration limit reached, singular covariance matrix, dependency above 0.9999, points dropped.
+- Warnings: a parameter at a bound, iteration limit reached, singular covariance matrix, dependency above 0.9999, points dropped, R-Square below 0. Argos's own (T749): "this is not a minimum" when the fit has stopped although the linearised model would lower the sum of squares by more than 1 % and a part of that step really lowers it (not with a parameter on its bound, where stopping short follows Origin); "the curve is a horizontal line here and no parameter changes its shape"; "parameter ... has no effect on the curve here" when the derivative is 0 at every point and larger changes do nothing either; "a number does not hold enough digits for parameter ..." when the last digit of a parameter moves the curve visibly against the residuals. What Origin says in these cases was not measured.
 - Covariance and correlation matrices (T320): Origin's Fit Parameters options "Covariance Matrix" and "Correlation
   Matrix". Origin 2016's report made by `nlbegin ... nlfit; nlend output:=1` has neither table (measured 2026-11-21 on a
   Gauss fit, `re-workspace/scratch/t320/`), so both are off by default (`FitRequest::covariance_matrix`,
@@ -76,11 +78,44 @@ Origin's files compute starting values with helper routines that are not in the 
 - Exponentials: the asymptote is put just beyond the flat end of the data (2 % of the span), then `ln|y - y0|` is fitted by a line. ExpDec1 `t1 = -1/slope`; ExpDec2 splits the amplitude in two and uses `0.9 t` and `1.1 t` (as Origin's file does); ExpDec3 uses `0.8 t, t, 1.2 t`; ExpAssoc starts both phases equal.
 - Sigmoids: the end levels are the data extremes ordered by the trend, the centre is where the data cross the middle level, Boltzmann `dx = range/20`, Logistic `p = 3`, Hill `Vmax = max(y)`, `n = 1`, DoseResp `p = 1`.
 - Line, Parabola, Cubic, Poly: least squares. Allometric1 and Power: fit in logarithms.
-- Sine: offset is the mean, amplitude half the range, half-period from the strongest Fourier component, centre from the position of the maximum.
+- Sine: offset is the mean, amplitude half the range, half-period from the strongest Fourier component, centre from the position of the maximum. The centre is the first one after X = 0; for data that begin farther from zero than their own length it stays near the data (T749), because there a small error of the period would shift the phase by whole periods.
+- DoseResp `p = 1` unless the steepness of the data differs from it more than 30 times (T749: X in another unit).
 
 Gaussian has parameters (y0, xc, A, w) with `A` the area and `w` the FWHM: its guess is `A = area`, `w = FWHM`. Every guess was checked against its function's parameter order and conventions (FWHM or sigma, area or height).
 
-A test fits every such function (every name with a guess, 57 cases; a test also fails if a function with a guess has no case) from its guess on noisy generated data and requires the true parameters back within a few percent. The whole table runs at y scales 1, 1e-3 and 1e-6: offsets, amplitudes and areas and the noise are multiplied by the scale. Power (`y = x^A`) has no prefactor, so there its x range is scaled by `scale^(1/A)`, which scales y by `scale`. Poly is fitted with its six highest coefficients held at zero and ExpGrow1 with `x0` held at 0 (it trades off against `A1`). The phases of ExpDec2, ExpDec3 and ExpAssoc are compared ordered by time constant, because the fit may swap them.
+A test fits every function with a hand-written guess (57 cases; a test also fails if a function with a guess has no case here or in `start_values.rs`) from its guess on noisy generated data and requires the true parameters back within a few percent. The whole table runs at y scales 1, 1e-3 and 1e-6: offsets, amplitudes and areas and the noise are multiplied by the scale. Power (`y = x^A`) has no prefactor, so there its x range is scaled by `scale^(1/A)`, which scales y by `scale`. Poly is fitted with its six highest coefficients held at zero and ExpGrow1 with `x0` held at 0 (it trades off against `A1`). The phases of ExpDec2, ExpDec3 and ExpAssoc are compared ordered by time constant, because the fit may swap them.
+
+### Any unit and offset (T749)
+
+Moving X or Y or changing a unit must give the same curve. None of this section comes from Origin; what Origin does with such data was **not measured**. The functions with a hand-written guess (the list above) keep it unchanged for data that begin within one length of their X range from X = 0. Sine and DoseResp have the exceptions named above; ExpAssoc, whose equal phases are Argos's choice, is moved for every shift.
+
+**Trials** (`crates/fit/src/start.rs`). The other functions started every parameter at 1 before, which suits data of about that size only. Now shapes of the size of the data are tried: places and lengths are parts of the X range or of the peak in the data, rates one over a length, exponents plain numbers. All parameters in which the function is linear are solved by least squares for each trial, within their bounds, so no unit of Y enters. Functions that become linear when turned round (`1/y`, `ln y`, `x/y`) use that, weighted so that the errors are those of y. The trial with the smallest sum of squares starts the fit. Trials move with the data, so the same one wins in every unit. At most 200 points are compared, more of them around the peak.
+
+**Moved data.** In some functions a shift or a unit of X goes into another parameter: `A exp(-x/t)` moved by `x0` has the amplitude `A exp(x0/t)`, and `A x^P` in another unit the amplitude `A u^-P`. There the amplitude and `t` or `P` can only change together and the iteration crawls. For data farther from zero than their own length (exponentials, broken lines, ratios of polynomials, the logistic functions without a centre), or in a unit that makes the range smaller than 1e-3 or larger than 1000 (Power0, Power1, BlNeld), the function is first fitted to the data moved to zero or divided by their range. The result is turned back by the function's own rule and starts the real fit. This applies to ExpDec1 and the other exponentials with a hand-written guess too; their minimum is the same.
+
+**What cannot work.** The numbers themselves set the limit, and the fit then warns (section 4) or refuses:
+
+- An exponential without an offset of X (ExpDec, ExpGro, Exponential, Asymptotic, Stirling, SineDamp, ...) far from zero: the amplitude `exp(x0/t)` is beyond the largest number (1e308) from `x0/t` near 700. ExpDecay1 to 3 and ExpGrow1 and 2 have the offset `x0`, which is then started at the first X instead of 0.
+- `1 - exp(-x/t)` (ExpAssoc, Asymptotic7) for positive X far from zero: it nears 1, so that the offset and the amplitude become one. With two phases the digits are used up from `x0/t` near 24; from 37 on the value is 1 to every digit.
+- `b^x` (Asymptotic1 and 4, Exp2P, YldFert, Shah, BoxLucas1Mod, ...) in a very small unit of X: `b` is 0 to every digit; in a very large one it is 1 to almost every digit. The same functions written with `exp(-k x)` work.
+- Polynomials and ratios with squares of X far from zero: at X near 1000 a polynomial of fifth degree, at 1e6 a cubic, at 1.7e9 (a time in seconds) a parabola, is the difference of numbers so large that no digits of Y are left.
+- Powers and binding curves without an offset of X (Allometric1, Hill, MichaelisMenten, Logistic, ...) can take any unit but not a shift: the shifted data follow another curve. The fit gives the best curve of the function's family, which is a poor one. The functions with `|x - xc|` or `x + c` follow a shift.
+- Functions with a fixed length or height of 1 (Exp1P1, Langevin, Laplace, Pareto, Poisson, OneSiteComp, ...) follow only the changes that their formula allows.
+
+Subtract a constant from X, or take another unit, for these.
+
+**What stays hard.** ExpDec2, ExpDec3, ExpDecay2 and ExpDecay3 start as Origin's file does, with an equal split of the amplitude. For data that begin away from zero, but by less than their own length, this start can end short of the minimum, as before T749; the fit warns (iteration limit, dependent parameters or a singular matrix). Three phases (ExpGro3) lie in a flat valley: the times are searched one by one before the fit, which can still end within some percent of the smallest sum of squares. HVL divides by its centre and crawls to the iteration limit when that is below zero. The place `x0` of VFT and `xc` of SLogistic4 has the lower bound 0, so these cannot follow a shift beyond it.
+
+**Test.** `crates/fit/tests/start_values.rs` has a data set for every library function with one X (190; Poly, whose ten coefficients need some held fixed, is in `library_fits.rs`). The smallest sum of squares of each comes from scipy (`tools/start-values-ref.py`, a check only). The fit from the automatic start must reach it within 0.1 %, as it is, shifted, and in other units. ExpGro3 may be 10 % above it, for the reason above. The shift is smaller for the functions that lose their digits (listed in the test). The ignored test `survey` tries each change alone, 2932 fits with shifts from half a range to 1.7e9 and units from 1e-12 to 1e12:
+
+| | before T749 | after |
+| --- | --- | --- |
+| reach the smallest sum of squares | 1508 | 2829 |
+| refused ("not defined at the starting parameters") | 183 | 10 |
+| wrong without any warning | 45 | 0 |
+| functions that reach it with every change (of 190) | 34 | 148 |
+
+The functions that miss are named with the reason in the test (`HARD`).
 
 ### Auto Parameter Initialization (T331)
 

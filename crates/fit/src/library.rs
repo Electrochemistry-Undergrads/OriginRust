@@ -15,6 +15,7 @@ use serde::Deserialize;
 
 use crate::nlsf::{FitFunction, InitFn, Model, ModelFn, ParamSpec};
 use crate::report::Parameter;
+use crate::start;
 
 #[derive(Debug, Clone, Deserialize)]
 struct RawParam {
@@ -97,16 +98,18 @@ pub fn get(name: &str) -> Option<FitFunction> {
         (None, Some((f, eq))) => (Model::Closure(f), eq.to_string()),
         (None, None) => return None,
     };
-    Some(FitFunction {
+    let mut f = FitFunction {
         name: e.name.clone(),
         equation,
         x_name: "x".to_string(),
         params,
         model,
-        init: init_for(&e.name),
+        init: None,
         x2_name: None,
         init2: None,
-    })
+    };
+    f.init = start::init_for(&f, init_for(&e.name));
+    Some(f)
 }
 
 /// Values of a function's derived quantities (FWHM, half-life, ...) for fitted parameters.
@@ -234,13 +237,13 @@ fn weideman_coefficients() -> &'static (f64, Vec<f64>) {
 // ---------------------------------------------------------------------------------------------
 
 /// Sorts the points by x.
-fn sorted(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn sorted(x: &[f64], y: &[f64]) -> (Vec<f64>, Vec<f64>) {
     let mut idx: Vec<usize> = (0..x.len()).collect();
     idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
     (idx.iter().map(|&i| x[i]).collect(), idx.iter().map(|&i| y[i]).collect())
 }
 
-fn min_max(v: &[f64]) -> (f64, f64) {
+pub(crate) fn min_max(v: &[f64]) -> (f64, f64) {
     v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &a| (lo.min(a), hi.max(a)))
 }
 
@@ -252,8 +255,13 @@ fn line_fit(x: &[f64], y: &[f64]) -> (f64, f64) {
     let sxx: f64 = x.iter().map(|a| a * a).sum();
     let sxy: f64 = x.iter().zip(y).map(|(a, b)| a * b).sum();
     let d = n * sxx - sx * sx;
-    if d.abs() < 1e-300 {
-        return (sy / n.max(1.0), 0.0);
+    if d.abs() < 1e-5 * n * sxx {
+        // X lies so far from zero for its spread that the difference has lost its digits: take X from its mean.
+        let (mx, my) = (sx / n, sy / n);
+        let dxx: f64 = x.iter().map(|a| (a - mx) * (a - mx)).sum();
+        let dxy: f64 = x.iter().zip(y).map(|(a, b)| (a - mx) * (b - my)).sum();
+        let slope = if dxx > 0.0 { dxy / dxx } else { 0.0 };
+        return (my - slope * mx, slope);
     }
     let slope = (n * sxy - sx * sy) / d;
     ((sy - slope * sx) / n, slope)
@@ -289,18 +297,18 @@ fn poly_fit(x: &[f64], y: &[f64], degree: usize) -> Vec<f64> {
 }
 
 /// What the data say about a single peak on a flat baseline.
-struct PeakGuess {
-    xc: f64,
+pub(crate) struct PeakGuess {
+    pub(crate) xc: f64,
     /// Full width at half height.
-    fwhm: f64,
+    pub(crate) fwhm: f64,
     baseline: f64,
     /// Signed height above the baseline (negative for a downward peak).
-    height: f64,
+    pub(crate) height: f64,
     /// Signed area between the curve and the baseline.
     area: f64,
 }
 
-fn peak_guess(x: &[f64], y: &[f64]) -> PeakGuess {
+pub(crate) fn peak_guess(x: &[f64], y: &[f64]) -> PeakGuess {
     let (x, y) = sorted(x, y);
     let n = x.len();
     let (ymin, ymax) = min_max(&y);
@@ -561,7 +569,9 @@ fn init_for(name: &str) -> Option<InitFn> {
         }),
         "DoseResp" => Arc::new(|x, y| {
             let (lo, hi) = sigmoid_levels(x, y);
-            vec![lo, hi, x_at_half(x, y), 1.0]
+            // 1 suits an axis of decades; where the curve is far steeper or flatter than that, its own steepness.
+            let p = logistic_k(x, y).abs() / std::f64::consts::LN_10;
+            vec![lo, hi, x_at_half(x, y), if (1.0 / 30.0..=30.0).contains(&p) { 1.0 } else { p }]
         }),
         "Sine" => Arc::new(sine_guess),
         "Poly4" => Arc::new(|x, y| poly_guess(x, y, 4)),
@@ -703,7 +713,7 @@ fn init_for(name: &str) -> Option<InitFn> {
 /// Starting values for `y0 + A sin(pi (x - xc) / w)`: the offset is the mean, the amplitude half
 /// the range and the half-period comes from the strongest frequency of a discrete Fourier
 /// transform of the (assumed evenly spaced) points.
-fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
+pub(crate) fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     let (x, y) = sorted(x, y);
     let n = x.len();
     let mean = y.iter().sum::<f64>() / n as f64;
@@ -730,7 +740,9 @@ fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     let w = 1.0 / (2.0 * freq);
     let ipk = (0..n).max_by(|&a, &b| y[a].total_cmp(&y[b])).unwrap_or(0);
     let xc = x[ipk] - 0.5 * w;
-    let xc = xc - 2.0 * w * (xc / (2.0 * w)).floor();
+    // The first one after zero, but near the data when those are far away: there a small error of the width would shift
+    // the phase by whole periods.
+    let xc = if start::origin(x[0], x[n - 1] - x[0]) == 0.0 { xc - 2.0 * w * (xc / (2.0 * w)).floor() } else { xc };
     vec![mean, xc, w, amp]
 }
 

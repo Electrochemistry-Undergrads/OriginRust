@@ -594,9 +594,15 @@ impl<'a> Fitter<'a> {
                     "the sum of squared residuals is too large to be computed (it overflows); scale the data".into(),
                 ));
             }
-            return Err(FitError::Failed(
-                "the model is not defined (gives a missing value) at the starting parameters".into(),
-            ));
+            let (lo, hi) = crate::library::min_max(&xs);
+            let far = if x2.is_none() && lo.abs() > hi - lo {
+                "; X lies far from zero: if the function has no offset of X, subtract a constant from X"
+            } else {
+                ""
+            };
+            return Err(FitError::Failed(format!(
+                "the model is not defined (gives a missing value) at the starting parameters{far}"
+            )));
         }
 
         Ok(Fitter {
@@ -664,13 +670,19 @@ impl<'a> Fitter<'a> {
         let (jac, res) = jacobian(func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
         let g = jac.transpose() * &res;
         let a = jac.transpose() * &jac;
+        let dependent = nearly_dependent(&a, &jac);
         let mut accepted = false;
         while self.lambda < 1e14 {
-            let mut am = a.clone();
-            for k in 0..nfree {
-                am[(k, k)] += self.lambda * a[(k, k)].max(1e-300);
-            }
-            let step = match am.lu().solve(&g) {
+            let solved = if dependent {
+                damped_step(&jac, &res, self.lambda)
+            } else {
+                let mut am = a.clone();
+                for k in 0..nfree {
+                    am[(k, k)] += self.lambda * a[(k, k)].max(1e-300);
+                }
+                am.lu().solve(&g)
+            };
+            let step = match solved {
                 Some(s) if s.iter().all(|v| v.is_finite()) => s,
                 _ => {
                     self.lambda *= 10.0;
@@ -884,13 +896,15 @@ impl<'a> Fitter<'a> {
         let rss = cost;
         let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
 
-        let (jac, _) = jacobian(func, &p, &free, &xs, &x2s, &ys, &sw);
+        let (jac, res) = jacobian(func, &p, &free, &xs, &x2s, &ys, &sw);
         let jtj = jac.transpose() * &jac;
         let scale = opts.scale_errors.unwrap_or(true);
         let mut cov_free: Option<DMatrix<f64>> = None;
         let mut inv_free: Option<DMatrix<f64>> = None;
         if nfree > 0 {
-            match jtj.clone().try_inverse() {
+            let inverse =
+                if nearly_dependent(&jtj, &jac) { inverse_of_square(&jac) } else { jtj.clone().try_inverse() };
+            match inverse {
                 Some(inv) if inv.iter().all(|v| v.is_finite()) => {
                     let factor = if scale { reduced } else { 1.0 };
                     cov_free = Some(&inv * factor);
@@ -969,6 +983,60 @@ impl<'a> Fitter<'a> {
                 "the curve fits worse than a horizontal line at the mean of Y (R-Square below 0): try other starting values"
                     .into(),
             );
+        }
+        let at_bound = func
+            .params
+            .iter()
+            .zip(&p)
+            .any(|(s, &v)| !s.fixed && (s.lower.is_some_and(|lo| v <= lo) || s.upper.is_some_and(|hi| v >= hi)));
+        if tss > 0.0 && nfree > 1 && is_level(func, &p, &xs, &x2s, &ys, &jac, &sw) {
+            warnings.push(
+                "the curve is a horizontal line here and no parameter changes its shape, so the fit cannot go on: if X \
+                 lies far from zero subtract a constant from X, else try other starting values"
+                    .into(),
+            );
+        } else if let Some(k) = (0..nfree).find(|&k| {
+            tss > 0.0 && jac.column(k).iter().all(|v| *v == 0.0) && has_no_effect(func, &p, free[k], &xs, &x2s)
+        }) {
+            warnings.push(format!(
+                "parameter {} has no effect on the curve here, so the fit cannot find it: if X lies far from zero \
+                 subtract a constant from X, else try other starting values",
+                func.params[free[k]].name
+            ));
+        } else if converged
+            && !at_bound
+            && nfree > 0
+            && rss > 1e-20 * utss
+            && still_falls(func, &p, &free, &xs, &x2s, &ys, (&jac, &res, &sw))
+        {
+            // With a parameter on its bound the fit stops short on purpose, as in Origin (docs/spec/fitting.md, 6).
+            warnings.push(
+                "the fit stopped where the sum of squares still falls: this is not a minimum, try other starting values"
+                    .into(),
+            );
+        }
+        // The last digit of a parameter should not move the curve by a visible part of the residuals.
+        for (k, &j) in free.iter().enumerate() {
+            let moved = if p[j] == 0.0 {
+                // Rounded to 0: a base `b` of `b^x` that is really exp(-1e9). Does a tiny number instead change the curve?
+                let mut q = p.clone();
+                q[j] = 1e-300;
+                (0..n)
+                    .map(|i| {
+                        let y = x2s.get(i).copied().unwrap_or(f64::NAN);
+                        sw[i] * (func.eval2(&q, xs[i], y) - func.eval2(&p, xs[i], y)).abs()
+                    })
+                    .fold(0.0, f64::max)
+            } else {
+                jac.column(k).iter().fold(0.0f64, |m, v| m.max(v.abs())) * f64::EPSILON * p[j].abs()
+            };
+            if moved * moved * n as f64 > 0.004 * rss && moved * moved > 1e-12 * tss {
+                warnings.push(format!(
+                    "a number does not hold enough digits for parameter {} (its last digit changes the curve visibly): \
+                     subtract a constant from X or give X in another unit",
+                    func.params[j].name
+                ));
+            }
         }
         let adj =
             if dof > 0 && n > 1 && tss > 0.0 { 1.0 - (rss / dof as f64) / (tss / (n - 1) as f64) } else { f64::NAN };
@@ -1061,6 +1129,166 @@ impl Simplex {
 
 /// Starting value of the damping factor of every Levenberg-Marquardt iteration.
 const INITIAL_DAMPING: f64 = 1e-3;
+
+/// A pivot of the normal matrix, with its diagonal scaled to 1, below which a step from it has lost too many digits.
+const SMALL_PIVOT: f64 = 1e-11;
+
+/// Whether the normal matrix `a = J'J` is no longer good for a step or for errors: columns of `J` that almost depend on
+/// each other, or so large or small that their squares leave the range of the numbers. The step then comes from `J`
+/// itself. Mathematically the two are the same; every fit that is not near this limit keeps the arithmetic with which
+/// Origin's iterations were matched.
+fn nearly_dependent(a: &DMatrix<f64>, jac: &DMatrix<f64>) -> bool {
+    let k = a.nrows();
+    let size: Vec<f64> = (0..k).map(|j| a[(j, j)].sqrt()).collect();
+    if (0..k).any(|j| !(1e-140..1e140).contains(&size[j]) && jac.column(j).iter().any(|v| *v != 0.0)) {
+        return true;
+    }
+    // Cholesky factor of the scaled matrix.
+    let mut l = DMatrix::<f64>::zeros(k, k);
+    for j in (0..k).filter(|&j| size[j] > 0.0) {
+        let pivot = 1.0 - (0..j).map(|i| l[(j, i)] * l[(j, i)]).sum::<f64>();
+        if pivot.is_nan() || pivot < SMALL_PIVOT {
+            return true;
+        }
+        l[(j, j)] = pivot.sqrt();
+        for m in (j + 1..k).filter(|&m| size[m] > 0.0) {
+            let s: f64 = (0..j).map(|i| l[(m, i)] * l[(j, i)]).sum();
+            l[(m, j)] = (a[(m, j)] / size[m] / size[j] - s) / l[(j, j)];
+        }
+    }
+    false
+}
+
+/// `J` with its columns brought to length 1, and their lengths (1 for a column of zeros).
+fn unit_columns(jac: &DMatrix<f64>) -> (DMatrix<f64>, Vec<f64>) {
+    let mut u = jac.clone();
+    let size = (0..jac.ncols())
+        .map(|j| {
+            let big = jac.column(j).iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            if !(big > 0.0 && big.is_finite()) {
+                return 1.0;
+            }
+            u.column_mut(j).iter_mut().for_each(|v| *v /= big);
+            let norm = u.column(j).norm();
+            u.column_mut(j).iter_mut().for_each(|v| *v /= norm);
+            big * norm
+        })
+        .collect();
+    (u, size)
+}
+
+/// The step `(J'J + lambda diag(J'J)) d = J'r` from a QR decomposition of `J` with `sqrt(lambda)` rows below it.
+fn damped_step(jac: &DMatrix<f64>, res: &DVector<f64>, lambda: f64) -> Option<DVector<f64>> {
+    let (n, k) = jac.shape();
+    let (u, size) = unit_columns(jac);
+    let m = DMatrix::from_fn(n + k, k, |i, j| {
+        if i < n {
+            u[(i, j)]
+        } else if i - n == j {
+            lambda.sqrt()
+        } else {
+            0.0
+        }
+    });
+    let mut b = DVector::from_fn(n + k, |i, _| if i < n { res[i] } else { 0.0 });
+    let qr = m.qr();
+    qr.q_tr_mul(&mut b);
+    let mut d = qr.r().solve_upper_triangular(&b.rows(0, k).into_owned())?;
+    d.iter_mut().zip(&size).for_each(|(d, s)| *d /= s);
+    Some(d)
+}
+
+/// `(J'J)^-1` from a QR decomposition of `J`; `None` when the columns depend on each other to rounding.
+fn inverse_of_square(jac: &DMatrix<f64>) -> Option<DMatrix<f64>> {
+    let k = jac.ncols();
+    if jac.nrows() < k {
+        return None;
+    }
+    let (u, size) = unit_columns(jac);
+    let r = u.qr().r();
+    if (0..k).any(|j| r[(j, j)].abs() < 1e-13) {
+        return None;
+    }
+    let inv = r.solve_upper_triangular(&DMatrix::identity(k, k))?;
+    let c = &inv * inv.transpose();
+    Some(DMatrix::from_fn(k, k, |i, j| c[(i, j)] / size[i] / size[j]))
+}
+
+/// Whether the sum of squares still falls visibly from `p` along the way to the minimum of the linearised model.
+/// Directions in which the parameters almost replace each other are left out: there the derivatives are mostly rounding.
+fn still_falls(
+    func: &FitFunction,
+    p: &[f64],
+    free: &[usize],
+    xs: &[f64],
+    x2s: &[f64],
+    ys: &[f64],
+    (jac, res, sw): (&DMatrix<f64>, &DVector<f64>, &[f64]),
+) -> bool {
+    let columns: Vec<Vec<f64>> = jac.column_iter().map(|c| c.iter().copied().collect()).collect();
+    let r: Vec<f64> = res.iter().copied().collect();
+    let step = crate::start::solve(&columns, &r, 1e-6);
+    let cost: f64 = r.iter().map(|v| v * v).sum();
+    let gain: f64 = (0..r.len()).map(|i| columns.iter().zip(&step).map(|(c, s)| c[i] * s).sum::<f64>().powi(2)).sum();
+    // The derivatives may be wrong; what counts is that a part of the step really helps.
+    gain > 0.01 * cost
+        && (0..12).any(|k| {
+            let part = 0.1f64.powi(k);
+            let mut q = p.to_vec();
+            for (&j, s) in free.iter().zip(&step) {
+                q[j] += part * s;
+            }
+            let outside =
+                |(s, &v): (&ParamSpec, &f64)| s.lower.is_some_and(|lo| v < lo) || s.upper.is_some_and(|hi| v > hi);
+            if func.params.iter().zip(&q).any(outside) {
+                return false;
+            }
+            let there = (0..xs.len())
+                .map(|i| sw[i] * (ys[i] - func.eval2(&q, xs[i], x2s.get(i).copied().unwrap_or(f64::NAN))))
+                .map(|v| v * v)
+                .sum::<f64>();
+            there < cost * (1.0 - 1e-5)
+        })
+}
+
+/// Whether larger changes of parameter `j` leave the curve as it is too. A step function does not change when its place
+/// moves between two points, but does when it moves farther. A change that leaves the range of the numbers says nothing.
+fn has_no_effect(func: &FitFunction, p: &[f64], j: usize, xs: &[f64], x2s: &[f64]) -> bool {
+    let (lo, hi) = crate::library::min_max(xs);
+    let (v, span) = (p[j], hi - lo);
+    [0.5 * v, 0.9 * v, 1.1 * v, 2.0 * v, v - span, v + span].iter().all(|&other| {
+        let mut q = p.to_vec();
+        q[j] = other;
+        (0..xs.len()).all(|i| {
+            let y = x2s.get(i).copied().unwrap_or(f64::NAN);
+            let change = func.eval2(&q, xs[i], y) - func.eval2(p, xs[i], y);
+            change == 0.0 || !change.is_finite()
+        })
+    })
+}
+
+/// The curve has the same value at every point although the data differ, and to first order it keeps doing so whatever
+/// parameter changes.
+fn is_level(
+    func: &FitFunction,
+    p: &[f64],
+    xs: &[f64],
+    x2s: &[f64],
+    ys: &[f64],
+    jac: &DMatrix<f64>,
+    sw: &[f64],
+) -> bool {
+    let range = |v: &mut dyn Iterator<Item = f64>| {
+        let (lo, hi) = v.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        (hi - lo, lo.abs().max(hi.abs()))
+    };
+    let curve = range(&mut (0..xs.len()).map(|i| func.eval2(p, xs[i], x2s.get(i).copied().unwrap_or(f64::NAN))));
+    curve.0 <= 1e-6 * range(&mut ys.iter().copied()).0
+        && jac.column_iter().all(|c| {
+            let (spread, size) = range(&mut c.iter().zip(sw).map(|(d, w)| d / w));
+            spread <= 1e-6 * size
+        })
+}
 
 fn check_len(have: usize, want: usize) -> Result<(), FitError> {
     if have != want { Err(FitError::LengthMismatch { x: want, y: have }) } else { Ok(()) }

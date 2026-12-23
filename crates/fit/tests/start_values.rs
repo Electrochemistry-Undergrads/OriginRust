@@ -1,0 +1,306 @@
+//! Fits from the automatic starting values reach the same curve wherever the data lie and in whatever unit they are.
+//!
+//! `cases.rs` has one data set per library function: a true curve plus 0.5 % of its range times `sin(37 i)`.
+//! `fixtures/start_values.rs` has the smallest sum of squares that scipy finds for each (`tools/start-values-ref.py`).
+//! The data are moved and rescaled in the ways the function can follow, and the sum of squares must follow by the
+//! square of the Y unit. See `docs/spec/fitting.md`, section 5.
+
+#[path = "start_values/cases.rs"]
+mod cases;
+#[path = "fixtures/start_values.rs"]
+mod fx;
+
+use argos_fit::library;
+use argos_fit::nlsf::{FitOptions, fit};
+use argos_fit::report::FitReport;
+use cases::{CASES, Case};
+
+/// `x -> x0 + xu x`, `y -> y0 + yu y`.
+#[derive(Clone, Copy, Debug)]
+struct Change {
+    x0: f64,
+    xu: f64,
+    y0: f64,
+    yu: f64,
+}
+
+const NONE: Change = Change { x0: 0.0, xu: 1.0, y0: 0.0, yu: 1.0 };
+
+fn data(c: &Case, h: Change) -> (Vec<f64>, Vec<f64>) {
+    let f = library::get(c.name).unwrap();
+    let n = if c.name == "Poisson" { 13 } else { 60 };
+    let x: Vec<f64> = (0..n).map(|i| c.x0 + (c.x1 - c.x0) * i as f64 / (n - 1) as f64).collect();
+    let v: Vec<f64> = x.iter().map(|&x| f.eval(c.truth, x)).collect();
+    let (lo, hi) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+    let size = 0.005 * if hi > lo { hi - lo } else { hi.abs() };
+    let y = v.iter().enumerate().map(|(i, v)| h.y0 + h.yu * (v + size * (37.0 * (i + 1) as f64).sin())).collect();
+    (x.iter().map(|x| h.x0 + h.xu * x).collect(), y)
+}
+
+/// The sum of squares of the automatic fit over the smallest one, and the report.
+fn run(c: &Case, h: Change) -> Result<(f64, FitReport), String> {
+    let (x, y) = data(c, h);
+    let r = fit(&library::get(c.name).unwrap(), &x, &y, &FitOptions::default()).map_err(|e| e.to_string())?;
+    let smallest = fx::SMALLEST.iter().find(|s| s.0 == c.name).expect("run tools/start-values-ref.py").1;
+    Ok((r.stats.rss / h.yu / h.yu / smallest, r))
+}
+
+/// The warnings of a fit that did not get anywhere.
+const LOST: [&str; 5] =
+    ["not a minimum", "no effect on the curve", "horizontal line here", "enough digits", "R-Square below 0"];
+
+fn lost(r: &FitReport) -> bool {
+    LOST.iter().any(|l| r.warnings.iter().any(|w| w.contains(l)))
+}
+
+/// Runs every case with every change on four threads and lists what did not reach the smallest sum of squares.
+fn all_reach(what: &[(&'static Case, Change)]) {
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let part = |k: usize| what.iter().skip(k).step_by(4);
+        let threads: Vec<_> = (0..4)
+            .map(|k| {
+                s.spawn(move || {
+                    let one = |&(c, h): &(&Case, Change)| match run(c, h) {
+                        Ok((q, r)) if q < limit(c) && !lost(&r) => None,
+                        Ok((q, r)) => Some(format!("{} {h:?}: {q} times the smallest, {:?}", c.name, r.warnings)),
+                        Err(e) => Some(format!("{} {h:?}: {e}", c.name)),
+                    };
+                    part(k).filter_map(one).collect::<Vec<String>>()
+                })
+            })
+            .collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{} of {}:\n{}", bad.len(), what.len(), bad.join("\n"));
+}
+
+/// 0.1 %: the last digits of the moved data. Three exponentials with nearby times end in a long flat valley, where both
+/// programs stop somewhere.
+fn limit(c: &Case) -> f64 {
+    if c.name == "ExpGro3" { 1.1 } else { 1.001 }
+}
+
+#[test]
+fn every_function_reaches_the_smallest_sum_of_squares() {
+    for i in library::list().iter().filter(|i| i.name != "Poly") {
+        assert!(CASES.iter().any(|c| c.name == i.name), "{} has no case", i.name);
+    }
+    all_reach(&CASES.iter().map(|c| (c, NONE)).collect::<Vec<_>>());
+}
+
+/// The functions named in the task, each change by itself.
+#[test]
+fn functions_that_failed_follow_every_change() {
+    let mut what = Vec::new();
+    for name in
+        ["GaussMod", "Weibull3", "Chapman", "Belehradek", "ExpLinear", "Log3P1", "Sine", "DoseResp", "Power1", "Gauss"]
+    {
+        let c = CASES.iter().find(|c| c.name == name).unwrap();
+        let has = |k| c.follows.contains(k);
+        if has('S') {
+            what.extend([1e3, 1e6, 1.7e9].map(|x0| (c, Change { x0, ..NONE })));
+        }
+        if has('s') {
+            what.extend([-30.0, 100.0, 1e3].map(|x0| (c, Change { x0, ..NONE })));
+        }
+        what.extend([1e-12, 1e-9, 1e-3, 1e3, 1e9, 1e12].map(|xu| (c, Change { xu, ..NONE })));
+        what.extend([1e-12, 1e-6, 1e6, 1e13].map(|yu| (c, Change { yu, ..NONE })));
+        if has('O') {
+            what.extend([-1e3, 1e6].map(|y0| (c, Change { y0, ..NONE })));
+        }
+    }
+    // Shifts within the length of the data, where most functions keep their usual start.
+    let c = CASES.iter().find(|c| c.name == "ExpAssoc").unwrap();
+    what.extend([-10.0, 6.0, 18.0].map(|x0| (c, Change { x0, ..NONE })));
+    all_reach(&what);
+}
+
+/// Every library function, with a shift and a unit at once.
+#[test]
+fn every_function_follows_a_shift_and_a_unit() {
+    let mut what = Vec::new();
+    for c in CASES {
+        let has = |k| c.follows.contains(k);
+        let shift = match c.name {
+            // `1 - exp(-k x)` nears 1: from k x = 24 on (here k = 1) the two phases of ExpAssoc cannot be told from the
+            // offset any more, and from 37 on it is 1 to every digit.
+            "ExpAssoc" => 22.0,
+            "Asymptotic7" => 44.0,
+            // x^5 near 1000 leaves too few digits for the residuals.
+            "Poly5" => 100.0,
+            _ if has('S') => 1000.0,
+            _ if has('s') => 100.0,
+            _ => 0.0,
+        };
+        let yu = |u| if has('Y') { u } else { 1.0 };
+        let y0 = if has('O') { 100.0 } else { 0.0 };
+        if shift != 0.0 {
+            what.push((c, Change { x0: shift, y0: y0 * yu(1e-12), yu: yu(1e-12), ..NONE }));
+        }
+        if has('X') {
+            what.push((c, Change { x0: 0.0, xu: 1e-9, y0: y0 * yu(1e9), yu: yu(1e9) }));
+        } else if has('Y') {
+            what.push((c, Change { yu: 1e9, y0: y0 * 1e9, ..NONE }));
+        }
+    }
+    all_reach(&what);
+}
+
+/// The starting values themselves move with the data: the first curve is as far from the data as before. (Not for the
+/// functions that are first fitted to moved data, such as PWL3: those start at the minimum.)
+#[test]
+fn the_first_curve_moves_with_the_data() {
+    let first = |c: &Case, h: Change| {
+        let (x, y) = data(c, h);
+        let o = FitOptions { max_iterations: 0, ..FitOptions::default() };
+        fit(&library::get(c.name).unwrap(), &x, &y, &o).unwrap().stats.rss / h.yu / h.yu
+    };
+    for name in ["GaussMod", "Weibull3", "Belehradek", "Log3P1", "Extreme", "Step", "SRichards2", "ECS", "VFT"] {
+        let c = CASES.iter().find(|c| c.name == name).unwrap();
+        let near = first(c, NONE);
+        for h in [Change { x0: 1e4, ..NONE }, Change { xu: 1e-9, ..NONE }, Change { yu: 1e9, ..NONE }] {
+            let moved = first(c, h);
+            assert!((moved / near - 1.0).abs() < 1e-3, "{name} {h:?}: {moved} for {near}");
+        }
+    }
+}
+
+/// Where the function cannot follow the data, or a typed starting value is far off, the fit says so.
+#[test]
+fn a_fit_that_cannot_reach_the_minimum_says_so() {
+    let case = |name: &str| CASES.iter().find(|c| c.name == name).unwrap();
+    // The amplitude would be exp(5e5); the base of the power is 1 or 0 to the last digit; a cube of 1e6 leaves no digits.
+    let cannot = [
+        ("ExpDec1", Change { x0: 1e6, ..NONE }),
+        ("Asymptotic1", Change { x0: 1e6, ..NONE }),
+        ("Exp2P", Change { xu: 1e12, ..NONE }),
+        ("Asymptotic1", Change { xu: 1e-9, ..NONE }),
+        ("BoxLucas1Mod", Change { xu: 1e-9, ..NONE }),
+        ("ExpAssoc", Change { x0: 25.0, ..NONE }),
+        ("ExpAssoc", Change { x0: 1e3, ..NONE }),
+        ("ExpLinear", Change { x0: 1e6, ..NONE }),
+        ("Shah", Change { x0: 1e6, ..NONE }),
+        ("Cubic", Change { x0: 1e6, ..NONE }),
+        ("Parabola", Change { x0: 1.7e9, ..NONE }),
+    ];
+    for (name, h) in cannot {
+        let (q, r) = run(case(name), h).unwrap();
+        assert!(q > 1.001 && lost(&r), "{name} {h:?}: {q} {:?}", r.warnings);
+    }
+    let e = run(case("Exponential"), Change { x0: 1e6, ..NONE }).unwrap_err();
+    assert!(e.contains("subtract a constant from X"), "{e}");
+    // Starting values of another unit: Log3P1 at Y near 1e13 once came back with its starting values after one step.
+    let typed = [
+        ("Log3P1", vec![1.0, 1.0, 1.0], Change { yu: 1e13, ..NONE }),
+        ("Power1", vec![0.0, 1.0, 1.0], Change { x0: 1.7e9, ..NONE }),
+    ];
+    for (name, start, h) in typed {
+        let (x, y) = data(case(name), h);
+        let mut f = library::get(name).unwrap();
+        f.params.iter_mut().zip(&start).for_each(|(p, v)| p.initial = *v);
+        let r = fit(&f, &x, &y, &FitOptions::default()).unwrap();
+        assert!(lost(&r), "{name}: R2 {} {:?}", r.stats.r_squared, r.warnings);
+    }
+}
+
+/// The functions that miss the smallest sum of squares for some change in `survey`, and why.
+const HARD: &[(&str, &[&str])] = &[
+    (
+        "an exponential without an offset of X: far from zero its amplitude leaves the range or the digits of a number",
+        &[
+            "Asymptotic2",
+            "Asymptotic5",
+            "Asymptotic7",
+            "Exp2PMod1",
+            "Exp3P2",
+            "ExpAssoc",
+            "ExpDec1",
+            "ExpGro1",
+            "ExpGro2",
+            "ExpGro3",
+            "ExpLinear",
+            "Exponential",
+            "Lanczos3",
+            "MnMolecular1",
+            "Reich",
+            "SineDamp",
+            "SLogistic2",
+            "SLogistic3",
+            "Stirling",
+            "YldFert1",
+        ],
+    ),
+    (
+        "a base to the power X: 0 or 1 to every digit in a very small or large unit, and the line above",
+        &["Asymptotic1", "Asymptotic4", "BoxLucas1Mod", "Exp1p2Md", "Exp1P4Md", "Exp2P", "Shah", "YldFert"],
+    ),
+    (
+        "powers of X far from zero: their difference leaves no digits",
+        &["Cubic", "Parabola", "Poly4", "Poly5", "Holliday", "Holliday1", "Rational5"],
+    ),
+    (
+        "Origin's equal split of the amplitude, kept near zero; beyond that the first line",
+        &["ExpDec2", "ExpDec3", "ExpDecay2", "ExpDecay3"],
+    ),
+    ("the centre also divides the amplitude: with a centre below zero the fit crawls", &["HVL"]),
+    ("the bound 0 of a place on the axis, which Origin's file sets as well", &["SLogistic4", "VFT"]),
+];
+
+/// Every function with every change it can follow, one at a time; only those in `HARD` may miss, with a warning. Prints what does not reach the smallest sum of squares
+/// and the totals of `docs/tasks/T749-start-values-any-unit.md`.
+#[test]
+#[ignore = "a survey that prints; takes a minute or two"]
+fn survey() {
+    let mut what = Vec::new();
+    for c in CASES {
+        what.push((c, NONE));
+        let has = |k: &[char]| c.follows.contains(k);
+        if has(&['S', 's']) {
+            what.extend([1e2, 1e3, 1e6, 1.7e9].map(|x0| (c, Change { x0, ..NONE })));
+            what.extend([-0.5, 0.3, 0.9].map(|t| (c, Change { x0: t * (c.x1 - c.x0), ..NONE })));
+        }
+        if has(&['X', 'x']) {
+            what.extend([1e-12, 1e-9, 1e-3, 1e3, 1e9, 1e12].map(|xu| (c, Change { xu, ..NONE })));
+        }
+        if has(&['Y']) {
+            what.extend([1e-12, 1e-6, 1e6, 1e12].map(|yu| (c, Change { yu, ..NONE })));
+        }
+        if has(&['O']) {
+            what.extend([-1e3, 1e6].map(|y0| (c, Change { y0, ..NONE })));
+        }
+    }
+    let (mut reached, mut refused, mut silent) = (0, 0, 0);
+    let mut unexpected = Vec::new();
+    let mut whole: Vec<&str> = CASES.iter().map(|c| c.name).collect();
+    for &(c, h) in &what {
+        let line = match run(c, h) {
+            Ok((q, r)) if q < limit(c) => {
+                reached += 1;
+                if lost(&r) {
+                    println!("WARNS THOUGH REACHED {} {h:?}: {q} {:?}", c.name, r.warnings);
+                }
+                continue;
+            }
+            Ok((q, r)) => {
+                silent += usize::from(r.warnings.is_empty());
+                format!("{q:.4} R2 {:.4} {:?}", r.stats.r_squared, r.warnings)
+            }
+            Err(e) => {
+                refused += 1;
+                e
+            }
+        };
+        if !HARD.iter().any(|h| h.1.contains(&c.name)) {
+            unexpected.push(format!("{} {h:?}: {line}", c.name));
+        }
+        whole.retain(|n| *n != c.name);
+        println!("{} {h:?}: {line}", c.name);
+    }
+    println!(
+        "TOTAL {} fits, {reached} reached, {refused} refused, {silent} wrong without a warning; {} of {} functions whole",
+        what.len(),
+        whole.len(),
+        CASES.len()
+    );
+    assert!(unexpected.is_empty() && silent == 0, "{}", unexpected.join("\n"));
+}

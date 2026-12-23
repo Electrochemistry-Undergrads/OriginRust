@@ -9,6 +9,9 @@ const BENT: f64 = 1e-4;
 /// Bending aimed at with a new step.
 const AIM: f64 = 5e-6;
 
+/// Change of the model over the step, as a part of its values, below which rounding shows in the derivative.
+const SMALL: f64 = 1e-8;
+
 /// A second, much shorter step is the first over this number (no simple ratio, so that a periodic model does not repeat
 /// over both).
 const PROBE: f64 = 7.389;
@@ -95,7 +98,15 @@ pub(crate) fn central(p: f64, step: f64, f0: &[f64], mut values: impl FnMut(f64)
                 break;
             }
         }
-    } else if best.change < 1e-10 {
+        // A parameter far smaller than the usual step (1e-25 for the square of a width of a picometre): a step of its
+        // own size.
+        if best.bend > BENT && p != 0.0 && 1e-5 * p.abs() < h {
+            let next = trial(p, 1e-5 * p.abs(), f0, &mut values);
+            if next.error() < 0.5 * best.error() {
+                best = next;
+            }
+        }
+    } else if best.change < SMALL {
         // Too short: the change is lost in the rounding of the values.
         let mut h = step;
         for _ in 0..8 {
@@ -104,10 +115,10 @@ pub(crate) fn central(p: f64, step: f64, f0: &[f64], mut values: impl FnMut(f64)
             if next.bend > BENT {
                 break;
             }
-            if next.change > best.change {
+            if next.change > best.change && next.error() <= best.error() {
                 best = next;
             }
-            if best.change >= 1e-8 {
+            if best.change >= 100.0 * SMALL {
                 break;
             }
         }

@@ -7,6 +7,10 @@
 //! multiplied by `s`, the others stay. `Power` (`y = x^A`) has no prefactor, so y cannot be scaled
 //! through a parameter; instead its x range is scaled by `s^(1/A)`, which scales y by `s`.
 
+#[path = "start_values/cases.rs"]
+#[allow(dead_code)]
+mod more;
+
 use argos_fit::library;
 use argos_fit::nlsf::{FitOptions, fit};
 use argos_fit::report::FitStatus;
@@ -273,6 +277,8 @@ fn every_function_with_a_guess_has_a_case() {
         .map(|i| i.name)
         .collect();
     for name in &with_guess {
-        assert!(CASES.iter().any(|c| c.name == name), "{name} has a guess routine but no case");
+        // The functions that start from trials (`fit/src/start.rs`) have theirs in `start_values.rs`.
+        let has_case = CASES.iter().any(|c| c.name == name) || more::CASES.iter().any(|c| c.name == name);
+        assert!(has_case, "{name} has a guess routine but no case");
     }
 }

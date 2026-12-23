@@ -93,7 +93,10 @@ mod tests {
 
     #[test]
     fn every_formula_of_a_project_is_reached() {
-        use crate::condformat::{CondFormat, CondRange, highlight::Join};
+        use crate::condformat::{
+            CondFormat, CondRange, Rule,
+            highlight::{Cond, Join},
+        };
         let mut p = crate::Project::new();
         let data = crate::ColumnData::numeric(vec![1.0, 2.0]);
         let b = p.add_workbook("");

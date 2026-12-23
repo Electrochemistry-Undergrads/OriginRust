@@ -94,7 +94,7 @@
     "r1": 197
    },
    "known": {
-    "dx": "The half height is not reached on the valley side inside the rows: integ1 extends the width beyond the rows, the Peak Analyzer's own FWHM (Argos's, measured in peakrules_int) stops at the limit."
+    "dx": "The half height is not reached on the valley side inside the rows: integ1 extends the width beyond the rows, the Peak Analyzer's own FWHM (Argos's, measured in peakrules_int) stops at the limit: dx Argos 1.3085, Origin 2.4734."
    }
   },
   {

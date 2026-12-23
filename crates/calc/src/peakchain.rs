@@ -639,17 +639,21 @@ pub fn base_markers(x: &[f64], c: &[f64], peaks: &[usize], height: f64) -> Vec<(
 }
 
 /// The FWHM Origin reports for a peak between its base markers, rows `a..=b` of the corrected curve
-/// (`ocmath_integrate`, searching from the peak; analysis-tools 11.8), in rising X order.
+/// (`ocmath_integrate`; analysis-tools 11.8), in rising X order.
 ///
-/// The width is that of the point of largest size between the markers, which need not be the point the
-/// peak finder chose. From it the half-height crossing is walked for towards each marker. A side of
-/// smaller X without one ends at its marker. The side of larger X stops one row short of its marker
-/// and ends there when nothing crossed; and when the largest point is that marker's own row there is
-/// no crossing to look for, Origin takes 0 for it, and the "width" is the size of the other X.
+/// The width is that of one point between the markers, which need not be the point the peak finder
+/// chose: the one of largest size, and of a positive and a negative one of equal size the one that is
+/// not on a marker row (else the positive one). The half-height crossings are walked for from that
+/// point itself, the curve counting as past the half height once it is at or below it as seen from the
+/// sign of the area between the markers. A side of smaller X without a crossing ends at its marker;
+/// the side of larger X stops one row short of its marker. When the point is the larger-X marker's own
+/// row there is no crossing to look for and the "width" Origin reports is the smaller-X crossing's X,
+/// sign and all.
 fn marker_width(x: &[f64], c: &[f64], a: usize, b: usize, falling: bool) -> f64 {
     let at = |k: usize| if falling { b - k } else { a + k };
     let last = b - a;
     let (mut hi, mut lo) = (0, 0);
+    let mut area = 0.0;
     for k in 1..=last {
         if c[at(k)] > c[at(hi)] {
             hi = k;
@@ -657,24 +661,48 @@ fn marker_width(x: &[f64], c: &[f64], a: usize, b: usize, falling: bool) -> f64 
         if c[at(k)] < c[at(lo)] {
             lo = k;
         }
+        let step = (x[at(k)] - x[at(k - 1)]) * (c[at(k)] + c[at(k - 1)]) / 2.0;
+        if step.is_finite() {
+            area += step;
+        }
     }
-    let p = if c[at(hi)].abs() >= c[at(lo)].abs() { hi } else { lo };
-    let sign = if c[at(p)] >= 0.0 { 1.0 } else { -1.0 };
-    let half = c[at(p)] / 2.0;
-    // Where the curve passes the half height between the positions `i` and `i + 1`.
-    let cross = |i: usize| {
-        let (ya, yb) = (c[at(i)], c[at(i + 1)]);
-        let (xa, xb) = (x[at(i)], x[at(i + 1)]);
-        if yb == ya { xb } else { xa + (half - ya) * (xb - xa) / (yb - ya) }
-    };
-    let left = (0..p).rev().find(|&i| sign * (c[at(i)] - half) <= 0.0).map_or(x[at(0)], cross);
-    let right = if p == last {
-        0.0
+    let (top, bottom) = (c[at(hi)].abs(), c[at(lo)].abs());
+    let inner = |k: usize| k > 0 && k < last;
+    let p = if inner(hi) && top >= bottom {
+        hi
+    } else if (inner(lo) && bottom >= top) || top < bottom {
+        lo
     } else {
-        let short = last - 1;
-        (p..short).find(|&i| sign * (c[at(i + 1)] - half) <= 0.0).map_or(x[at(short)], cross)
+        hi
     };
-    (right - left).abs()
+    let sign = if area > 0.0 { 1.0 } else { -1.0 };
+    let peak = c[at(p)];
+    let past = |k: usize| sign * (2.0 * c[at(k)] - peak) <= 0.0;
+    // Where the half height lies on the line through the positions `i` and `j`.
+    let cross = |i: usize, j: usize| {
+        let (ya, yb) = (c[at(i)], c[at(j)]);
+        let (xa, xb) = (x[at(i)], x[at(j)]);
+        if yb == ya { (xa + xb) / 2.0 } else { xa + (peak / 2.0 - ya) * (xb - xa) / (yb - ya) }
+    };
+    // Each walk keeps the last position before the crossing; before the first step of it that is the
+    // first marker's row (towards smaller X) or the point itself (towards larger X).
+    let (mut kept, mut k) = (0, p);
+    while !past(k) && k > 0 {
+        kept = k;
+        k -= 1;
+    }
+    // Without a crossing the side ends at the marker itself.
+    let left = if past(k) { cross(kept, k) } else { x[at(0)] };
+    if p == last {
+        return left;
+    }
+    let (mut kept, mut k) = (p, p);
+    while !past(k) && k + 1 < last {
+        kept = k;
+        k += 1;
+    }
+    let right = if past(k) { cross(kept, k) } else { x[at(k)] };
+    right - left
 }
 
 /// The width at half height walking out from the peak row `p` within the rows `li..=ri`; a side on
@@ -721,7 +749,14 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
     };
     let peaks: Vec<usize> = peaks.iter().copied().filter(|&p| p < n).collect();
     let markers = match mode {
-        LimitMode::Baseline => base_markers(x, &c[..n], &peaks, 0.8 * noise_level(&c[..n])),
+        LimitMode::Baseline => {
+            // The noise level depends on the row order, and Origin takes it with X rising.
+            let mut rising = c[..n].to_vec();
+            if n > 0 && x[n - 1] < x[0] {
+                rising.reverse();
+            }
+            base_markers(x, &c[..n], &peaks, 0.8 * noise_level(&rising))
+        }
         LimitMode::HalfHeight => Vec::new(),
     };
     let falling = n > 0 && x[n - 1] < x[0];
@@ -1002,12 +1037,29 @@ mod tests {
     }
 
     #[test]
-    fn origins_width_of_a_peak_topping_on_its_larger_limit_is_no_width() {
+    fn origins_width_of_a_peak_topping_on_its_larger_limit_is_the_other_x() {
         let x = [10.0, 11.0, 12.0, 13.0];
         let c = [0.0, 1.0, 2.0, 3.0];
         // No crossing of larger X is looked for, so the number is the other crossing's X.
         assert_eq!(marker_width(&x, &c, 0, 3, false), 11.5);
         assert_eq!(walk_width(&x, &c, (3, 0, 3), (10.0, 13.0)), 1.5);
+    }
+
+    #[test]
+    fn origins_width_of_such_a_peak_keeps_the_sign_of_x() {
+        // Origin's own number for limits below zero is the crossing's X, not its size.
+        let x = [-13.0, -12.0, -11.0, -10.0];
+        assert_eq!(marker_width(&x, &[0.0, 1.0, 2.0, 3.0], 0, 3, false), -11.5);
+    }
+
+    #[test]
+    fn origins_width_takes_the_side_of_the_half_height_from_the_area() {
+        // `ocmath_integrate` of Origin on these rows: a negative area around a positive largest point
+        // stops the walks at once, on the line from the first row, and at the point itself.
+        let x = [10.0, 20.0, 30.0, 40.0, 50.0];
+        assert_eq!(marker_width(&x, &[1.0, -6.0, 0.0, 6.0, -5.0], 0, 4, false), 18.0);
+        // Of a positive and a negative point of one size, the one not on a marker row.
+        assert_eq!(marker_width(&x, &[0.0, -6.0, 0.0, 6.0, 0.0], 0, 4, false), 15.0);
     }
 
     #[test]

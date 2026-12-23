@@ -128,7 +128,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "cells": [
       11.0,
       21.0,
@@ -161,7 +161,7 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "cells": [
       null,
       10.5,
@@ -200,7 +200,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "cells": [
       10.5,
       20.25,
@@ -236,7 +236,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 4.0,
      "cells": [
       null,
       1.0,
@@ -276,11 +276,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -316,11 +316,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -356,11 +356,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -396,11 +396,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -436,11 +436,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -476,11 +476,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -516,10 +516,10 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
-     "lab1": null,
-     "lab2": null,
-     "lab3": null,
+     "nrows": 2.0,
+     "lab1": 10.5,
+     "lab2": 20.25,
+     "lab3": 30.0,
      "cells": [
       11.0,
       21.0,
@@ -553,10 +553,10 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
+     "lab2": 1.0,
+     "lab3": 2.0,
      "cells": [
       10.5,
       11.0,
@@ -593,9 +593,9 @@
     "messages": [],
     "outputs": {
      "ncols": 2.0,
-     "nrows": 14.0,
-     "lab1": null,
-     "lab2": null,
+     "nrows": 3.0,
+     "lab1": 1.0,
+     "lab2": 2.0,
      "cells": [
       11.0,
       12.0,
@@ -629,11 +629,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 10.5,
+     "lab3": 20.25,
+     "lab4": 30.0,
      "cells": [
       1.0,
       11.0,
@@ -669,10 +669,10 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
-     "lab1": null,
-     "lab2": null,
-     "lab3": null,
+     "nrows": 2.0,
+     "lab1": 10.5,
+     "lab2": 20.25,
+     "lab3": 30.0,
      "cells": [
       11.0,
       21.0,
@@ -706,10 +706,10 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
+     "lab2": 1.0,
+     "lab3": 2.0,
      "cells": [
       10.5,
       11.0,
@@ -746,11 +746,11 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 2.0,
      "lab1": null,
-     "lab2": null,
-     "lab3": null,
-     "lab4": null,
+     "lab2": 1.5,
+     "lab3": 2.5,
+     "lab4": 3.5,
      "cells": [
       0.25,
       11.125,
@@ -785,7 +785,7 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "cells": [
       null,
       1.5,
@@ -810,7 +810,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=xconst trim:=0",
-    "nrows": 16,
+    "nrows": 12,
     "ncols": 3
    },
    "tol": {
@@ -824,7 +824,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 32.0,
+     "nrows": 12.0,
      "cells": [
       10.0,
       1.0,
@@ -861,18 +861,6 @@
       42.0,
       40.0,
       3.0,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
       null
      ]
     }
@@ -885,7 +873,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=yconst trim:=0",
-    "nrows": 16,
+    "nrows": 12,
     "ncols": 3
    },
    "tol": {
@@ -899,7 +887,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 32.0,
+     "nrows": 12.0,
      "cells": [
       10.0,
       1.0,
@@ -936,18 +924,6 @@
       33.0,
       40.0,
       3.0,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
       null
      ]
     }
@@ -960,7 +936,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=xconst trim:=1",
-    "nrows": 13,
+    "nrows": 9,
     "ncols": 3
    },
    "tol": {
@@ -1002,19 +978,7 @@
       41.0,
       40.0,
       2.0,
-      42.0,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null
+      42.0
      ]
     }
    }
@@ -1026,7 +990,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=yconst trim:=1",
-    "nrows": 13,
+    "nrows": 9,
     "ncols": 3
    },
    "tol": {
@@ -1068,19 +1032,7 @@
       23.0,
       30.0,
       3.0,
-      33.0,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null
+      33.0
      ]
     }
    }
@@ -1092,7 +1044,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=direct",
-    "nrows": 4,
+    "nrows": 3,
     "ncols": 4
    },
    "tol": {
@@ -1106,7 +1058,7 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "cells": [
       11.0,
       21.0,
@@ -1119,10 +1071,6 @@
       13.0,
       23.0,
       33.0,
-      null,
-      null,
-      null,
-      null,
       null
      ]
     }
@@ -1135,7 +1083,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
-    "nrows": 5,
+    "nrows": 4,
     "ncols": 5
    },
    "tol": {
@@ -1149,7 +1097,7 @@
     "messages": [],
     "outputs": {
      "ncols": 5.0,
-     "nrows": 14.0,
+     "nrows": 4.0,
      "cells": [
       null,
       10.0,
@@ -1170,11 +1118,6 @@
       13.0,
       23.0,
       33.0,
-      null,
-      null,
-      null,
-      null,
-      null,
       null
      ]
     }
@@ -1201,7 +1144,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 32.0,
+     "nrows": 9.0,
      "cells": [
       10.0,
       1.0,
@@ -1255,7 +1198,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 32.0,
+     "nrows": 9.0,
      "cells": [
       10.0,
       1.0,
@@ -1309,7 +1252,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 8.0,
      "cells": [
       10.0,
       1.0,
@@ -1360,7 +1303,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 8.0,
      "cells": [
       10.0,
       1.0,
@@ -1411,7 +1354,7 @@
     "messages": [],
     "outputs": {
      "ncols": 3.0,
-     "nrows": 14.0,
+     "nrows": 3.0,
      "cells": [
       11.0,
       21.0,
@@ -1447,7 +1390,7 @@
     "messages": [],
     "outputs": {
      "ncols": 4.0,
-     "nrows": 14.0,
+     "nrows": 4.0,
      "cells": [
       null,
       10.0,

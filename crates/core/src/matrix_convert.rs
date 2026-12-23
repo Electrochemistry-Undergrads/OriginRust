@@ -105,40 +105,70 @@ fn numbers(c: &Column) -> Vec<f64> {
     }
 }
 
+/// What the X or Y range of a new matrix runs from and to when Origin finds no coordinate for that end.
+const DEFAULT_RANGE: (f64, f64) = (1.0, 10.0);
+
+/// Origin's missing number. Its evenness check does its arithmetic with it.
+const ORIGIN_MISSING: f64 = -1.234_567_89e-300;
+
+/// The range between the coordinates of the first and last of a run, each end falling back to
+/// [`DEFAULT_RANGE`] when it is missing.
+fn range_of(first: f64, last: f64) -> (f64, f64) {
+    let or = |v: f64, d: f64| if v.is_finite() { v } else { d };
+    (or(first, DEFAULT_RANGE.0), or(last, DEFAULT_RANGE.1))
+}
+
 /// The first and last of `n` coordinates that must be evenly spaced, or the reason they are not.
-fn even_range(coords: &[f64], tolerance: f64, linear_fit: bool, what: &str) -> Result<(f64, f64), MatrixError> {
-    if coords.iter().any(|v| !v.is_finite()) {
-        return Err(MatrixError::Invalid(format!("the {what} coordinates contain a missing value or text")));
+/// Origin's rules (measured, matrices spec section 5): the tolerance is 0 to 100 percent; a missing
+/// coordinate takes part in the check and the linear fit as [`ORIGIN_MISSING`] (next to 0), and a
+/// step that comes out as that number is 0; the end of the range a missing coordinate would give is 1
+/// (first) or 10 (last); coordinates whose steps add up to zero are accepted whatever they are.
+/// `from_sheet` says the coordinates were read from the worksheet: a linear fit refuses a single one of
+/// those, but not the single number Origin counts for a matrix with no coordinates.
+fn even_range(
+    coords: &[f64],
+    tolerance: f64,
+    linear_fit: bool,
+    from_sheet: bool,
+    what: &str,
+) -> Result<(f64, f64), MatrixError> {
+    if !(0.0..=100.0).contains(&tolerance) {
+        return Err(MatrixError::Invalid(format!("the tolerance of {tolerance} % is not between 0 and 100")));
     }
     let n = coords.len();
+    let ends = range_of(coords[0], coords[n - 1]);
+    if linear_fit && from_sheet && n == 1 {
+        return Err(MatrixError::Invalid(format!("a linear fit needs more than one {what} coordinate")));
+    }
     if n == 1 {
-        return Ok((coords[0], coords[0]));
+        return Ok(ends);
     }
-    let steps: Vec<f64> = coords.windows(2).map(|w| w[1] - w[0]).collect();
+    let filled: Vec<f64> = coords.iter().map(|&v| if v.is_finite() { v } else { ORIGIN_MISSING }).collect();
+    let steps: Vec<f64> =
+        filled.windows(2).map(|w| w[1] - w[0]).map(|s| if s == ORIGIN_MISSING { 0.0 } else { s }).collect();
     let mean = steps.iter().sum::<f64>() / steps.len() as f64;
-    if mean == 0.0 {
-        return Err(MatrixError::Invalid(format!("the {what} coordinates are all equal")));
+    // Origin's measure (T726): only steps above the mean count, signed, so a short step, or the long
+    // first step of a descending run, is not a deviation. The percentage is rounded to two decimals
+    // before it is compared (Origin accepts 6.4516 % at a tolerance of 6.45 and refuses 3.2258 % at
+    // 3.225).
+    if mean != 0.0 {
+        let deviation = steps.iter().map(|s| s - mean).fold(0.0, f64::max) / mean.abs() * 100.0;
+        let deviation = (deviation * 100.0).round() / 100.0;
+        if deviation > tolerance {
+            return Err(MatrixError::Invalid(format!(
+                "the {what} coordinates are not evenly spaced (the largest step exceeds the mean step by \
+                 {deviation:.2} %, more than the tolerance of {tolerance} %)"
+            )));
+        }
     }
-    // Origin 2016's measure (T726): only steps above the mean count, signed, so a short step, or the
-    // long first step of a descending run, is not a deviation. The percentage is rounded to two
-    // decimals before it is compared (Origin accepts 6.4516 % at a tolerance of 6.45 and refuses
-    // 3.2258 % at 3.225).
-    let deviation = steps.iter().map(|s| s - mean).fold(0.0, f64::max) / mean.abs() * 100.0;
-    let deviation = (deviation * 100.0).round() / 100.0;
-    if deviation > tolerance {
-        return Err(MatrixError::Invalid(format!(
-            "the {what} coordinates are not evenly spaced (the largest step exceeds the mean step by {deviation:.2} %, \
-             more than the tolerance of {tolerance} %)"
-        )));
-    }
-    if !linear_fit {
-        return Ok((coords[0], coords[n - 1]));
+    if !linear_fit || coords.iter().all(|v| !v.is_finite()) {
+        return Ok(ends);
     }
     // Least-squares line through (k, coordinate k).
     let kmean = (n - 1) as f64 / 2.0;
-    let cmean = coords.iter().sum::<f64>() / n as f64;
+    let cmean = filled.iter().sum::<f64>() / n as f64;
     let (mut sxy, mut sxx) = (0.0, 0.0);
-    for (k, c) in coords.iter().enumerate() {
+    for (k, c) in filled.iter().enumerate() {
         sxy += (k as f64 - kmean) * (c - cmean);
         sxx += (k as f64 - kmean) * (k as f64 - kmean);
     }
@@ -155,7 +185,9 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
     }
     let mut cols: Vec<Vec<f64>> = columns.iter().map(|c| numbers(c)).collect();
     let mut headers: Vec<&Column> = columns.to_vec();
-    let nrows_sheet = cols.iter().map(Vec::len).max().unwrap_or(0);
+    // Rows at the end that hold nothing in any column (the coordinate columns included) are not part of
+    // the worksheet's data: Origin makes no matrix rows for them, with or without `trim`.
+    let nrows_sheet = cols.iter().filter_map(|c| c.iter().rposition(|v| !v.is_nan()).map(|i| i + 1)).max().unwrap_or(0);
     for c in &mut cols {
         c.resize(nrows_sheet, f64::NAN);
     }
@@ -210,9 +242,23 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
     // Lay the data out as a matrix of `mrows` x `mcols`, with a coordinate for each.
     let sheet_cols = cols.len();
     let one_to = |n: usize| (1..=n).map(|k| k as f64).collect::<Vec<f64>>();
+    // Across the columns with neither labels nor a first column, Origin has no coordinates at all and the
+    // range is that of a new matrix (all missing); with a first column it counts them 1, 2, 3, ...
+    let across_missing = |n: usize| {
+        if layout != XyLayout::None && opts.labels == LabelSource::None && first_col.is_none() {
+            vec![f64::NAN; n]
+        } else {
+            one_to(n)
+        }
+    };
+    let (x_read, y_read) = match layout {
+        XyLayout::None => (false, false),
+        XyLayout::XAcrossColumns => (across.is_some(), first_col.is_some()),
+        XyLayout::YAcrossColumns => (first_col.is_some(), across.is_some()),
+    };
     let (mrows, mcols, xs, ys, values) = match layout {
         XyLayout::None | XyLayout::XAcrossColumns => {
-            let xs = across.clone().unwrap_or_else(|| one_to(sheet_cols));
+            let xs = across.clone().unwrap_or_else(|| across_missing(sheet_cols));
             let ys = match (&first_col, layout) {
                 (Some(f), XyLayout::XAcrossColumns) => f.clone(),
                 _ => one_to(nrows),
@@ -226,7 +272,7 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
             (nrows, sheet_cols, xs, ys, v)
         }
         XyLayout::YAcrossColumns => {
-            let ys = across.clone().unwrap_or_else(|| one_to(sheet_cols));
+            let ys = across.clone().unwrap_or_else(|| across_missing(sheet_cols));
             let xs = first_col.clone().unwrap_or_else(|| one_to(nrows));
             // Matrix row k is sheet column k; matrix column r is sheet row r.
             let mut v = Vec::with_capacity(nrows * sheet_cols);
@@ -246,25 +292,14 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
     if opts.trim {
         rows_keep.retain(|&r| (0..mcols).any(|c| !values[r * mcols + c].is_nan()));
         cols_keep.retain(|&c| (0..mrows).any(|r| !values[r * mcols + c].is_nan()));
+        // With no number anywhere Origin leaves the matrix as it is.
         if rows_keep.is_empty() || cols_keep.is_empty() {
-            return Err(MatrixError::Invalid("the columns hold no numbers".into()));
+            (rows_keep, cols_keep) = ((0..mrows).collect(), (0..mcols).collect());
         }
     }
-    let (x1, x2) = even_range(&xs, opts.tolerance_percent, opts.linear_fit, "X")?;
-    let (y1, y2) = even_range(&ys, opts.tolerance_percent, opts.linear_fit, "Y")?;
-    // When rows or columns were left out, the range runs from the first to the last that is kept.
-    let (x1, x2) = if opts.trim && cols_keep.len() != mcols {
-        let (a, b) = (xs[cols_keep[0]], xs[*cols_keep.last().expect("not empty")]);
-        if opts.linear_fit { (x1, x2) } else { (a, b) }
-    } else {
-        (x1, x2)
-    };
-    let (y1, y2) = if opts.trim && rows_keep.len() != mrows {
-        let (a, b) = (ys[rows_keep[0]], ys[*rows_keep.last().expect("not empty")]);
-        if opts.linear_fit { (y1, y2) } else { (a, b) }
-    } else {
-        (y1, y2)
-    };
+    // The ranges come from all the coordinates, also of the rows and columns that `trim` leaves out.
+    let (x1, x2) = even_range(&xs, opts.tolerance_percent, opts.linear_fit, x_read, "X")?;
+    let (y1, y2) = even_range(&ys, opts.tolerance_percent, opts.linear_fit, y_read, "Y")?;
     let mut out = Vec::with_capacity(rows_keep.len() * cols_keep.len());
     for &r in &rows_keep {
         for &c in &cols_keep {

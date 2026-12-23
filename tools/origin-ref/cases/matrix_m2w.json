@@ -117,7 +117,7 @@
    "sheet_name": "1",
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;"
+    "{@nrows} = wks.maxrows;"
    ],
    "sheet": {
     "cells": {
@@ -193,15 +193,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p1]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -217,15 +217,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[P1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[P1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[P1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[P1]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -241,15 +241,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p2]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p2]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p2]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p2]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -265,15 +265,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p2]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p2]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p2]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p2]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -289,15 +289,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p3]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p3]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p3]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p3]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -313,15 +313,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p1]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -337,13 +337,13 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }"
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }"
    ]
   },
   {
@@ -359,13 +359,13 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }"
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }"
    ]
   },
   {
@@ -381,11 +381,11 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }"
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }"
    ]
   },
   {
@@ -401,15 +401,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[xpar]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[xpar]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[xpar]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[xpar]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -425,13 +425,13 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[xpar]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[xpar]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[xpar]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }"
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }"
    ]
   },
   {
@@ -447,13 +447,13 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[yv]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[yv]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[yv]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }"
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }"
    ]
   },
   {
@@ -469,15 +469,15 @@
    },
    "tail": [
     "{@ncols} = wks.ncols;",
-    "{@nrows} = wks.nrows;",
+    "{@nrows} = wks.maxrows;",
     "string s1$ = col(1)[p1]$;",
-    "if (s1$.GetLength() > 0) { {@lab1} = %(s1$); }",
+    "if (s1.GetLength() > 0) { {@lab1} = %(s1$); }",
     "string s2$ = col(2)[p1]$;",
-    "if (s2$.GetLength() > 0) { {@lab2} = %(s2$); }",
+    "if (s2.GetLength() > 0) { {@lab2} = %(s2$); }",
     "string s3$ = col(3)[p1]$;",
-    "if (s3$.GetLength() > 0) { {@lab3} = %(s3$); }",
+    "if (s3.GetLength() > 0) { {@lab3} = %(s3$); }",
     "string s4$ = col(4)[p1]$;",
-    "if (s4$.GetLength() > 0) { {@lab4} = %(s4$); }"
+    "if (s4.GetLength() > 0) { {@lab4} = %(s4$); }"
    ]
   },
   {
@@ -498,7 +498,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=xconst trim:=0",
-    "nrows": 16,
+    "nrows": 12,
     "ncols": 3
    }
   },
@@ -509,7 +509,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=yconst trim:=0",
-    "nrows": 16,
+    "nrows": 12,
     "ncols": 3
    }
   },
@@ -520,7 +520,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=xconst trim:=1",
-    "nrows": 13,
+    "nrows": 9,
     "ncols": 3
    }
   },
@@ -531,7 +531,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=xyz option:=yconst trim:=1",
-    "nrows": 13,
+    "nrows": 9,
     "ncols": 3
    }
   },
@@ -542,7 +542,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=direct",
-    "nrows": 4,
+    "nrows": 3,
     "ncols": 4
    }
   },
@@ -553,7 +553,7 @@
    "args": {
     "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
     "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
-    "nrows": 5,
+    "nrows": 4,
     "ncols": 5
    }
   },

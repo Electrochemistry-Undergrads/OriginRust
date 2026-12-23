@@ -11,6 +11,8 @@
 
 #[path = "origin_common/mod.rs"]
 mod origin_common;
+#[path = "origin_tools/peaks.rs"]
+mod peaks;
 
 use std::collections::BTreeMap;
 
@@ -519,7 +521,7 @@ mod variance;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
 const AREAS: &[AreaTool] =
-    &[signal::run, multivar::run, variance::run, crosstab::run, distfit::run, dunnett::run, stats_area::run, smooth_tools::run, misc::run];
+    &[signal::run, multivar::run, variance::run, crosstab::run, distfit::run, dunnett::run, stats_area::run, smooth_tools::run, misc::run, peaks::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

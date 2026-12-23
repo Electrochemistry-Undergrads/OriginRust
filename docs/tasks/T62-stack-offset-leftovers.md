@@ -3,7 +3,7 @@
 **Current status (2026-12-08):** cumulative Integrate shading is merged (351beda4; full 5,801-test gate). The measured histogram preset correction below passes Core/Plot/CLI/App checks; full-workspace integration remains pending. Exact histogram tick/legend metrics, Incremental mode, native cumulative/colour mapping storage and remaining waterfall rendering gaps stay open.
 
 **Measured since:** Cumulative over different X, missing values and signs (graphing 13.15; Argos piles negative
-values apart and, with two or more plots, ranges over drawn and own values without the zeros; at the default margin
+values apart and, with two or more plots, ranges over drawn and own values without the zeros, and error bars reach about the own values, zeros included; at the default margin
 5 of 10 cases still differ), the X increment Origin stores on a Stacked Histograms panel (13.16; 4 of 94 panels near
 six steps differ by Origin's rounding of the axis limits), and the waterfall's eight colour levels and segment colouring (13.17). Still open: the rounded
 ends of the Y colour scale (56 of 60), Z from the plot's own Z settings, menu prompts.

@@ -2906,6 +2906,12 @@ symbol plots):**
   B = 1, 1, 1 gives 1..31). X takes the points whose drawn or own value is not 0. While the plots counted so far
   give one value only, that value counts with the range of a constant axis (T689: `0.9 v - 1 .. 1.1 v + 1`), so
   5, 5, 5 over -5, -5, -5 gives -5..6.5. A row with a missing X or Y gives no point; its Y still stacks.
+- **Error bars, two or more plots:** a plot with an X or Y error column reaches `own Y +/- Y error` and
+  `X +/- X error` at **every** point, zeros included (a missing error, or no column in that dimension, counts
+  as 0). The ends are taken about the plot's **own** values, not the drawn ones: 100, 100, 100 under 1, 2, 3
+  with error 50 gives -49..111, not up to 153. A = 0, 20, 30 with error 50, 1, 1 over B = 1, 1, 1 gives
+  -50..50; with error 0, 1, 1 it gives 0..31. The ends do not count when asking whether the values are only
+  one: A = 5, 5, 5 with error 1 over -5, -5, -5 still gives -5..6.5.
 - When every value of two or more plots is 0, Y is -1..1 and Origin pads X although the margin is 0 (10..40 gives
   7..43, 11..12 gives 10.75..12.25). That X padding is not found; Argos takes the data X.
 - **Default margin (8 %), known difference:** in 5 of 10 cases Argos differs. Origin's limits there are those of a
@@ -2915,7 +2921,12 @@ symbol plots):**
   (not cumulative) layers; Argos applies the former to cumulative layers only.
 - 744 cases at margin 0 (742 reproduced, the two all-zero ones above) and 10 at the default margin are
   `crates/plot/tests/data/origin_cumulative.json`, run through `argos-plot`'s `axis_range` by
-  `crates/plot/src/cumulative_range_tests.rs`.
+  `crates/plot/src/cumulative_range_tests.rs`. So are 654 error-bar cases at margin 0 (all reproduced); 241
+  further random cases of two or more plots, not used to find the rule, reproduce too
+  (`re-workspace/scratch/plotnum/err/`).
+- In a layer of **one** plot with error bars whose values are only one (X = 2 with X error 1), Origin also
+  takes the constant-axis range (X 0.8..3.2); Argos gives the error ends alone (1..3). Not changed: it is not a
+  cumulative rule.
 
 Argos:
 

@@ -1368,8 +1368,9 @@ pub(crate) enum Dim {
 ///
 /// A cumulative layer of two or more plots follows Origin (graphing spec 13.15): its range takes in
 /// each plot's own Y values as well as the drawn ones, leaves out those that are exactly 0, and while
-/// the plots so far have only one value, that value counts with the range of a constant axis. A layer
-/// of one plot is ranged like any other.
+/// the plots so far have only one value, that value counts with the range of a constant axis. A plot
+/// with error values reaches the ends of its error bars about its own values, not the drawn ones, and
+/// keeps its zeros there. A layer of one plot is ranged like any other.
 pub(crate) fn axis_range<'p, 'a: 'p>(
     pds: impl IntoIterator<Item = &'p PlotData<'a>>,
     dim: Dim,
@@ -1383,14 +1384,19 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
 /// [`axis_range`], with or without the zeros that a cumulative layer leaves out.
 fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool) -> Option<(f64, f64)> {
     let r: Cell<Option<(f64, f64)>> = Cell::new(None);
-    let add = |v: f64| {
+    // What the error bars of cumulative plots reach. It is kept apart from `r`: it does not count when asking
+    // whether the plots so far have only one value.
+    let ends: Cell<Option<(f64, f64)>> = Cell::new(None);
+    let widen = |cell: &Cell<Option<(f64, f64)>>, v: f64| {
         if scale.accepts(v) {
-            r.set(Some(match r.get() {
+            cell.set(Some(match cell.get() {
                 None => (v, v),
                 Some((lo, hi)) => (lo.min(v), hi.max(v)),
             }));
         }
     };
+    let add = |v: f64| widen(&r, v);
+    let add_end = |v: f64| widen(&ends, v);
     for pd in pds {
         let before = r.get();
         if let Some(k) = &pd.kde2d {
@@ -1511,15 +1517,13 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
             if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            match pd.stacked_raw.as_ref().and_then(|raw| raw.get(i).copied()) {
+            let raw = pd.stacked_raw.as_ref().and_then(|raw| raw.get(i).copied());
+            match raw {
                 Some(raw) if skip_zeros => {
-                    if y == 0.0 && raw == 0.0 {
-                        continue;
-                    }
-                    if dim == Dim::X {
-                        add(x);
-                    } else {
+                    if dim == Dim::Y {
                         [y, raw].into_iter().filter(|&v| v != 0.0).for_each(add);
+                    } else if y != 0.0 || raw != 0.0 {
+                        add(x);
                     }
                 }
                 _ => add(if dim == Dim::X { x } else { y }),
@@ -1530,6 +1534,20 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 for (x, y) in ends {
                     add(if dim == Dim::X { x } else { y });
                 }
+            }
+            // A plot of a cumulative layer with error values: the point counts even where it is 0, and its bars
+            // reach from its own value.
+            if let Some(raw) = raw
+                && (pd.err.is_some() || pd.err_minus.is_some() || pd.xerr.is_some())
+            {
+                let (v, reach) = match dim {
+                    Dim::X => (x, pd.reach(pd.xerr_at(i), dir)),
+                    Dim::Y => (raw, pd.err_reach(i)),
+                };
+                let (below, above) = reach.unwrap_or((0.0, 0.0));
+                add_end(v - below);
+                add_end(v + above);
+                continue;
             }
             if dim == value_dim {
                 let v = if transposed { x } else { y };
@@ -1552,7 +1570,7 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         // While a cumulative layer has one value only, it counts with the range of a constant axis.
         if let Some((a, b)) = before
             && a == b
-            && r.get() != before
+            && (r.get() != before || ends.get().is_some_and(|e| e != (a, a)))
             && scale == ScaleKind::Linear
             && pd.stacked_raw.is_some()
             && let Some((from, to, _)) = argos_core::autorange::constant_range(a)
@@ -1560,6 +1578,19 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
             add(from);
             add(to);
         }
+    }
+    if let Some((lo, hi)) = ends.get() {
+        // Error bars do not hide that the plots have only one value.
+        if let Some((a, b)) = r.get()
+            && a == b
+            && scale == ScaleKind::Linear
+            && let Some((from, to, _)) = argos_core::autorange::constant_range(a)
+        {
+            add(from);
+            add(to);
+        }
+        add(lo);
+        add(hi);
     }
     r.get()
 }

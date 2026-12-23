@@ -18,6 +18,12 @@ fn layer_of(plots: &Value) -> (Project, WindowId) {
     for plot in plots.as_array().unwrap() {
         project.add_column(book, 0, Designation::X, ColumnData::numeric(numbers(&plot[0]))).unwrap();
         ys.push(project.add_column(book, 0, Designation::Y, ColumnData::numeric(numbers(&plot[1]))).unwrap());
+        // A case with error bars names an X error and a Y error column, "-" where the plot has none.
+        for (at, designation) in [(2, Designation::XError), (3, Designation::YError)] {
+            if plot[at].is_array() {
+                project.add_column(book, 0, designation, ColumnData::numeric(numbers(&plot[at]))).unwrap();
+            }
+        }
     }
     let graph = project.plot_columns(Template::Line, &ys).unwrap();
     project.graph_mut(graph).unwrap().layers[0].stack = Stack::Cumulative;
@@ -34,11 +40,11 @@ fn same(ours: f64, origin: &Value) -> bool {
     origin.as_f64().is_none_or(|o| (ours - o).abs() <= 1e-12 * o.abs().max(1.0))
 }
 
-#[test]
-fn every_measured_cumulative_range_is_reproduced() {
-    let all = cases("cases");
+/// The tags of the cases of `all` whose ranges differ from Origin's, and what differs.
+fn differing(all: &[Value]) -> (Vec<String>, Vec<String>) {
+    let mut tags = Vec::new();
     let mut wrong = Vec::new();
-    for case in &all {
+    for case in all {
         let (project, graph) = layer_of(&case[1]);
         let layer = &project.graph(graph).unwrap().layers[0];
         let pds = data::collect(&project, layer).plots;
@@ -51,17 +57,34 @@ fn every_measured_cumulative_range_is_reproduced() {
             }
         };
         let (y, x) = (range(Dim::Y), range(Dim::X));
+        let before = wrong.len();
         if !(same(y.0, &case[2]) && same(y.1, &case[3])) {
             wrong.push(format!("{} Y {y:?} Origin {} {}", case[0], case[2], case[3]));
         }
         if !(same(x.0, &case[4]) && same(x.1, &case[5])) {
             wrong.push(format!("{} X {x:?} Origin {} {}", case[0], case[4], case[5]));
         }
+        if wrong.len() > before {
+            tags.push(case[0].as_str().unwrap().to_owned());
+        }
     }
+    (tags, wrong)
+}
+
+#[test]
+fn every_measured_cumulative_range_is_reproduced() {
+    let all = cases("cases");
+    let (tags, wrong) = differing(&all);
     // Known: in two or more plots that hold nothing but zeros, Origin pads X (10..40 gives 7..43, 11..12 gives
     // 10.75..12.25) although the margin is 0. Its Y, -1..1, is that of a constant axis.
-    let known: Vec<&str> = wrong.iter().map(|w| w.split(' ').next().unwrap()).collect();
-    assert_eq!(known, ["\"two7\"", "\"r5\""], "of {} cases: {wrong:#?}", all.len());
+    assert_eq!(tags, ["two7", "r5"], "of {} cases: {wrong:#?}", all.len());
+}
+
+#[test]
+fn measured_cumulative_ranges_with_error_bars_are_reproduced() {
+    let all = cases("error_bars");
+    let (tags, wrong) = differing(&all);
+    assert_eq!(tags, [""; 0], "of {} cases: {wrong:#?}", all.len());
 }
 
 #[test]

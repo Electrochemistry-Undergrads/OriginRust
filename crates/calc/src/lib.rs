@@ -33,6 +33,7 @@ pub mod dierckx;
 pub mod differentiate;
 pub mod discfreq;
 pub mod distfit;
+pub mod distfit_gof;
 pub mod doe;
 pub mod dunnett;
 pub mod envelope;
@@ -129,6 +130,7 @@ pub use distfit::{
     fit as dist_fit, log_likelihood as dist_log_likelihood, plotting_positions, probplot, probplot_with,
     standard_quantile,
 };
+pub use distfit_gof::GofP;
 pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
 pub use fft::{

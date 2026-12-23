@@ -1777,6 +1777,10 @@ struct FitArgs {
     scale_errors: Option<bool>,
     covariance_matrix: Option<bool>,
     correlation_matrix: Option<bool>,
+    find_x: Option<Vec<f64>>,
+    find_y: Option<Vec<f64>>,
+    find_x_columns: Option<usize>,
+    find_limits: Option<bool>,
     compare_with: Option<String>,
     rank: Vec<String>,
     global: Option<GlobalArgs>,
@@ -1826,6 +1830,10 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     spec.no_scale_errors = a.scale_errors == Some(false);
     spec.covariance_matrix = a.covariance_matrix == Some(true);
     spec.correlation_matrix = a.correlation_matrix == Some(true);
+    spec.find_x = a.find_x.clone();
+    spec.find_y = a.find_y.clone();
+    spec.find_x_columns = a.find_x_columns.unwrap_or(1);
+    spec.find_limits = a.find_limits == Some(true);
     if let Some(g) = &a.global {
         spec.global = true;
         spec.share = g.share.clone();
@@ -1888,6 +1896,10 @@ fn fit_json(project: &Project, o: &argos_core::fitting::FitOutcome) -> Value {
             "iterations": r.stats.iterations,
         },
         "anova": r.anova,
+        "found": argos_ops::fit::find_tables(project, o)
+            .iter()
+            .map(|t| json!({"sheet": t.sheet, "columns": t.columns, "rows": t.rows}))
+            .collect::<Vec<_>>(),
         "derived": o.derived.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),
         "warnings": r.warnings,
         "message": o.message,
@@ -2368,6 +2380,12 @@ mod tests {
         assert_eq!(ok["rows"], 4);
         let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
         assert_eq!(r["rows"], json!([[0.0], [20.0], [40.0], [60.0]]));
+        // T785: Origin's rmod has the sign of the dividend, rmod2 that of the divisor.
+        for (formula, want) in [("rmod(-i, 3)", [-1.0, -2.0, 0.0]), ("rmod2(-i, 3)", [2.0, 1.0, 0.0])] {
+            set_column_values(&mut s.ctx(), &json!({"column": "C", "formula": formula})).unwrap();
+            let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
+            assert_eq!(r["rows"].as_array().unwrap()[..3], want.map(|v| json!([v])), "{formula}");
+        }
         // A bad formula for a new column leaves no column behind.
         let before = contents(&s.project, None);
         assert!(

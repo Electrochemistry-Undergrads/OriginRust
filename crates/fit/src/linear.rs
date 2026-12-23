@@ -14,8 +14,10 @@
 
 use crate::bands::Bands;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
+use crate::find_xy::{Line, SimpleLine};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
 use nalgebra::{DMatrix, DVector};
+use serde::{Deserialize, Serialize};
 
 /// Options of [`fit_linear`]. The defaults are those of Origin's Linear Fit dialog.
 ///
@@ -204,11 +206,12 @@ pub fn fit_polynomial_with_curve(
 /// The fitted polynomial as a function of x, evaluated in the basis the fit was solved in
 /// (centred and scaled x), not from the coefficients in powers of x, which lose digits when x is
 /// far from zero relative to its spread.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FittedCurve {
     basis: Basis,
     dof: usize,
     /// Reduced chi-square: the weighted residual sum of squares over the degrees of freedom.
+    #[serde(with = "crate::bands::missing::one")]
     reduced_chi_sqr: f64,
 }
 
@@ -231,10 +234,38 @@ impl FittedCurve {
         let var: Vec<f64> = xs.iter().map(|&x| self.basis.gradient_variance(x) * self.reduced_chi_sqr).collect();
         Ok(Bands::from_variances(xs, &mean, &var, self.reduced_chi_sqr, self.dof, level))
     }
+
+    /// The straight line of [`fit_linear`], for Find X from Y ([`crate::find_xy`]); `None` for a polynomial of
+    /// order 2 or more. `weighted` says whether the fit had weights: such a line, and one with a fixed parameter, has
+    /// no limits of X.
+    pub fn line(&self, weighted: bool, level: f64) -> Option<Line> {
+        match &self.basis {
+            Basis::Centred { centre, spread, c, .. } if c.len() == 2 => {
+                let n = self.dof + 2;
+                let simple = (!weighted).then(|| SimpleLine {
+                    n,
+                    s: self.reduced_chi_sqr.sqrt(),
+                    sxx: spread * spread * n as f64,
+                    t: t_critical(level, self.dof),
+                });
+                Some(Line { x_ref: *centre, y_ref: c[0], slope: c[1] / spread, simple })
+            }
+            Basis::Scaled { scale, free, c, fixed, .. }
+                if free.iter().all(|k| *k < 2) && fixed.iter().all(|f| f.0 < 2) =>
+            {
+                let of = |k: usize| {
+                    let free = free.iter().zip(c).find(|(p, _)| **p == k).map(|(_, c)| c / scale.powi(k as i32));
+                    free.or(fixed.iter().find(|f| f.0 == k).map(|f| f.1)).unwrap_or(0.0)
+                };
+                Some(Line { x_ref: 0.0, y_ref: of(0), slope: of(1), simple: None })
+            }
+            _ => None,
+        }
+    }
 }
 
 /// How the solved coefficients are turned back into curve values.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum Basis {
     /// `y = sum c_j u^j` with `u = (x - centre) / spread`; every coefficient was free.
     Centred { centre: f64, spread: f64, c: Vec<f64>, cov: Vec<f64> },

@@ -32,17 +32,20 @@ pub use argos_fit::FitStatus;
 pub use argos_fit::compare::{Comparison, Ranked, Verdict};
 
 mod datasets;
+pub mod find_xy;
 mod more;
 mod surface;
+use argos_fit::bands::FittedParameters;
 pub use argos_fit::nlsf::Algorithm;
 use argos_fit::{Bands, FitError, FitReport};
 pub use datasets::{CompareDatasetsOptions, CompareDatasetsOutcome, ImplicitOutcome, ImplicitRequest};
+pub use find_xy::FindOptions;
 pub use more::{BestSubsetOutcome, BestSubsetRequest, CompareOutcome, MultiRegOutcome, MultiRegRequest, RankOutcome};
 pub use surface::{SURFACE_CATEGORY, surface_columns, surface_functions};
 
 /// Which kind of model is fitted. It decides the name of the report sheet
 /// and which engine of `argos-fit` runs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FitModel {
     /// A straight line, parameters `Intercept` and `Slope` (Origin's "Linear Fit").
     Linear,
@@ -183,6 +186,11 @@ pub struct FitRequest {
     /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
     /// unweighted fits only, see [`argos_fit::rout`]). `None`: an ordinary fit.
     pub rout: Option<f64>,
+    /// Origin's "Find X from Y": a sheet that gives the X values for Y values on the fitted curve
+    /// ([`find_xy`]). `None` makes none. Not for surface fits.
+    pub find_x: Option<FindOptions>,
+    /// Origin's "Find Y from X", the same the other way round.
+    pub find_y: Option<FindOptions>,
 }
 
 impl FitRequest {
@@ -214,6 +222,8 @@ impl FitRequest {
             auto_init: true,
             surface: None,
             rout: None,
+            find_x: None,
+            find_y: None,
         }
     }
 }
@@ -264,6 +274,9 @@ pub struct FittedModel {
     /// Quantities computed from the fitted parameters, such as `FWHM` of a peak or the
     /// half-life of a decay, as (name, value).
     pub derived: Vec<(String, f64)>,
+    /// The curve in the form that Find X from Y and Find Y from X keep; `None` for an engine without one (a request
+    /// for them is then an error).
+    pub saved: Option<find_xy::SavedCurve>,
 }
 
 /// One band column of the curve sheet.
@@ -287,6 +300,9 @@ pub struct FitOutcome {
     pub param_sheet: usize,
     pub stats_sheet: usize,
     pub curve_sheet: usize,
+    /// Indices of the sheets of Find X from Y and Find Y from X, when they were asked for.
+    pub find_x_sheet: Option<usize>,
+    pub find_y_sheet: Option<usize>,
     pub fitted_column: ColumnId,
     pub residual_column: ColumnId,
     pub curve_x: ColumnId,
@@ -532,6 +548,8 @@ impl Project {
             )));
         }
 
+        find_xy::check(request)?;
+
         // ----- gather the input (no changes yet) ----------------------------------------
         let id = request.y;
         let (book, sheet, column) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
@@ -599,19 +617,14 @@ impl Project {
                 data.y.len()
             )));
         }
-        // The curve spans the X range of the points that took part in the fit.
-        let used = data
-            .x
-            .iter()
-            .zip(&data.y)
-            .zip(&report.fitted)
-            .filter(|((x, y), f)| x.is_finite() && y.is_finite() && f.is_finite())
-            .map(|((x, _), _)| *x);
-        let (lo, hi) = used.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
-        if !(lo.is_finite() && hi.is_finite()) {
-            return Err(FitError::TooFewPoints { have: 0, need: report.params.len().max(1) }.into());
+        if (request.find_x.is_some() || request.find_y.is_some()) && fitted.saved.is_none() {
+            return Err(FitRequestError::BadOption("this fit engine offers no Find X from Y and Find Y from X".into()));
         }
-        let (lo, hi) = request.curve_range.unwrap_or((lo, hi));
+        // The curve spans the X range of the points that took part in the fit.
+        let used = data.x.iter().zip(&data.y).zip(&report.fitted).filter(|(_, f)| f.is_finite());
+        let range = argos_fit::find_xy::DataRange::of(used.map(|((x, y), _)| (*x, *y)))
+            .ok_or(FitError::TooFewPoints { have: 0, need: report.params.len().max(1) })?;
+        let (lo, hi) = request.curve_range.unwrap_or(range.x);
         let curve_x = linspace(lo, hi, request.curve_points);
         let curve_y: Vec<f64> = curve_x.iter().map(|x| (fitted.curve)(*x)).collect();
         let bands = if request.bands == BandChoice::None {
@@ -781,6 +794,12 @@ impl Project {
         b.sheets.push(stats_ws);
         b.sheets.push(curve_ws);
         let (stats_sheet, curve_sheet) = (param_sheet + 1, param_sheet + 2);
+        let labels = find_xy::FindLabels {
+            x_units: &x_units,
+            y_units: &y_units,
+            comment: &format!("{} fit of {source_label}", report.model),
+        };
+        let (find_x_sheet, find_y_sheet) = self.add_find_sheets(book_id, request, fitted.saved, range, &labels)?;
 
         let mut graphs = Vec::new();
         if request.add_to_graphs {
@@ -868,6 +887,8 @@ impl Project {
             param_sheet,
             stats_sheet,
             curve_sheet,
+            find_x_sheet,
+            find_y_sheet,
             fitted_column: fitted_id,
             residual_column: residual_id,
             curve_x: curve_x_id,
@@ -1030,6 +1051,7 @@ impl Project {
                 .unwrap_or_default();
             let (for_curve, for_bands, view) = (func.clone(), func.clone(), report.clone());
             let model = FittedModel {
+                saved: Some(saved_function(&first.model, &report, scaled)),
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
                 bands: Some(Box::new(move |xs, level| {
@@ -1294,6 +1316,12 @@ fn nl_function(
     Ok((func, library_name))
 }
 
+/// A fitted nonlinear function in the form that Find X from Y and Find Y from X keep. `scaled`: the covariance of the
+/// report is the one scaled by the reduced chi-square.
+fn saved_function(model: &FitModel, report: &FitReport, scaled: bool) -> find_xy::SavedCurve {
+    find_xy::SavedCurve::Function { model: model.clone(), fitted: FittedParameters::of(report, scaled) }
+}
+
 /// Applies the start values, fixed values and bounds of `settings` to the parameters of `func`.
 fn apply_settings(func: &mut argos_fit::nlsf::FitFunction, settings: &[ParamSetting]) -> Result<(), FitError> {
     for s in settings {
@@ -1365,9 +1393,11 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 scale_errors_by_reduced_chi_sqr: scale_errors(d),
             };
             let (report, curve) = linear::fit_linear_with_curve(&d.x, &d.y, &opts)?;
+            let saved = find_xy::SavedCurve::Line { curve: curve.clone(), weighted: d.weighting != FitWeighting::None };
             let curve = std::rc::Rc::new(curve);
             let for_bands = curve.clone();
             Ok(FittedModel {
+                saved: Some(saved),
                 report,
                 curve: Box::new(move |x| curve.eval(x)),
                 bands: Some(Box::new(move |xs, level| for_bands.bands(xs, level))),
@@ -1398,6 +1428,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let cov = report.covariance.clone();
             let (dof, s2) = (report.stats.dof, report.stats.reduced_chi_sqr);
             Ok(FittedModel {
+                saved: Some(find_xy::SavedCurve::XErrorLine { intercept: a, slope: b }),
                 report,
                 curve: Box::new(move |x| a + b * x),
                 bands: Some(Box::new(move |xs, level| {
@@ -1417,9 +1448,11 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 scale_errors_by_reduced_chi_sqr: scale_errors(d),
             };
             let (report, curve) = linear::fit_polynomial_with_curve(&d.x, &d.y, *order, &opts)?;
+            let saved = find_xy::SavedCurve::Polynomial(curve.clone());
             let curve = std::rc::Rc::new(curve);
             let for_bands = curve.clone();
             Ok(FittedModel {
+                saved: Some(saved),
                 report,
                 curve: Box::new(move |x| curve.eval(x)),
                 bands: Some(Box::new(move |xs, level| for_bands.bands(xs, level))),
@@ -1451,6 +1484,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let for_bands_report = report.clone();
             let scaled = scale_errors(d);
             Ok(FittedModel {
+                saved: Some(saved_function(model, &report, scaled)),
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
                 bands: Some(Box::new(move |xs, level| {
@@ -1537,6 +1571,7 @@ mod tests {
         Ok(FittedModel {
             report,
             curve: Box::new(f),
+            saved: None,
             bands: None,
             derived: vec![("Twice the slope".into(), 2.0 * slope)],
         })

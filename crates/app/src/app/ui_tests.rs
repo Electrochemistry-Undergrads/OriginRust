@@ -38,6 +38,7 @@ mod file_dialog;
 mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
+mod fit_find_xy;
 mod format_bar_rest;
 mod format_clip;
 mod format_clip_persistence;
@@ -5650,6 +5651,16 @@ fn the_descriptive_menu_fits_distributions() {
     assert!(sheet.starts_with("DistFit"), "{sheet}");
     assert_eq!(aic.len(), 10, "five families for each of the two columns (t is not chosen)");
     assert!(aic.iter().all(|v| v.is_finite()), "{aic:?}");
+    let (_, se) = result_column(&h, "SD of Estimate");
+    assert!(se.len() == 18 && se.iter().all(|v| *v > 0.0), "nine parameters for each column: {se:?}");
+    // Every test has a p-value (a number or a bound) and a decision: 3 of each family, 2 of the Weibull.
+    let b = project(&h).workbooks().next().unwrap();
+    let ws = b.sheets.iter().find(|s| s.name == sheet).unwrap();
+    for name in ["P-value", "Decision"] {
+        let c = ws.columns.iter().find(|c| c.long_name == name).unwrap();
+        let cells = c.text().unwrap();
+        assert!(cells.len() == 28 && cells.iter().all(|t| !t.is_empty() && t != "--"), "{name}: {cells:?}");
+    }
     assert_eq!(h.state().doc.undo_label(), Some("Distribution fit"));
 }
 

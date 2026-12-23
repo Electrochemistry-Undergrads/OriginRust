@@ -706,7 +706,11 @@ impl Template {
             Template::Piper => piper(id, name),
             Template::Kde2d => {
                 let mut g = general(id, name, PlotKind::Kde2d);
-                g.layers[0].legend.visible = false;
+                let layer = &mut g.layers[0];
+                layer.legend.visible = false;
+                // The closed frame without ticks at the top and right of Origin's published picture (T782).
+                layer.x_axis.show_opposite = true;
+                layer.y_axis.show_opposite = true;
                 g
             }
             Template::CyclicVoltammetry => cyclic_voltammetry(id, name),

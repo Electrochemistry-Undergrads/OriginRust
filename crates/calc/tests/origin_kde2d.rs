@@ -1,13 +1,13 @@
-//! Argos's 2D kernel density (`argos_calc::kde::density_2d_with`) against the matrices Origin 2016's
-//! Plot > Statistics > 2D Kernel Density made for 20 points (T289).
+//! Argos's 2D kernel density (`argos_calc::kde2d::density_2d`) against the matrices Origin 2016's
+//! Plot > Statistics > 2D Kernel Density made for 20 points (T289; the bandwidths of Bivariate: T782).
 
 #[path = "fixtures/kde2d_origin.rs"]
 mod fixtures;
 
-use argos_calc::kde::{Density2d, GRID_2D, Kde2dMethod, density_2d_with};
+use argos_calc::kde2d::{Density2d, GRID_2D, Kde2dMethod, Kde2dOptions, density_2d};
 
 fn argos(method: Kde2dMethod) -> Density2d {
-    density_2d_with(&fixtures::X, &fixtures::Y, method).unwrap()
+    density_2d(&fixtures::X, &fixtures::Y, &Kde2dOptions { method, ..Kde2dOptions::default() }).unwrap()
 }
 
 /// The largest difference relative to the matrix's peak.
@@ -41,12 +41,12 @@ fn rule_of_thumb_matches_origin() {
 }
 
 #[test]
-fn bivariate_comes_close_to_origin() {
+fn bivariate_matches_origin() {
     let d = argos(Kde2dMethod::Bivariate);
-    // Origin's bandwidths, fitted to its matrix: 0.732066 and 0.662596; the published diffusion
-    // estimator gives 0.7493 and 0.6653 (Origin's exact rule is not known), 1.3 % of the peak at worst.
-    assert!((d.wx / 0.732066 - 1.0).abs() < 0.03, "wx {}", d.wx);
-    assert!((d.wy / 0.662596 - 1.0).abs() < 0.03, "wy {}", d.wy);
+    assert_eq!(d.method, Kde2dMethod::Bivariate);
+    // Origin's bandwidths, fitted to its matrix (the fit leaves 4e-16 of the peak).
+    assert!((d.wx / 0.732_065_697_001_639 - 1.0).abs() < 1e-12, "wx {}", d.wx);
+    assert!((d.wy / 0.662_595_787_414_124 - 1.0).abs() < 1e-12, "wy {}", d.wy);
     let e = worst(&d, &fixtures::BIVARIATE);
-    assert!(e < 0.03, "worst difference {e} of the peak");
+    assert!(e < 1e-12, "worst difference {e} of the peak");
 }

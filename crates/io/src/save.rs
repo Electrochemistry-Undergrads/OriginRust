@@ -236,7 +236,7 @@ const RENAME_WAIT: std::time::Duration =
 
 /// Renames `from` over `to`. Windows refuses (access denied) while another rename over `to` is
 /// under way, so that is tried again for a short while.
-fn rename_over(from: &Path, to: &Path) -> Result<(), IoError> {
+pub(crate) fn rename_over(from: &Path, to: &Path) -> Result<(), IoError> {
     let start = std::time::Instant::now();
     loop {
         match std::fs::rename(from, to) {

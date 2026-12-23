@@ -48,6 +48,13 @@ fn special_filter_opens_from_the_menu_and_writes_a_new_book_or_the_input() {
 
     // Over the input, with the settings it opens with: the corner is (11 + 12 + 21 + 22) / 9.
     menu_path(&mut h, &["Analysis", "Mathematics", "Special Filter..."]);
+    h.get_by_label("[MBook1]MSheet1");
+    // Escape closes the open list only.
+    combo(&h, "Average").click();
+    settle(&mut h);
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    assert!(h.state().matrix_dialog.is_some(), "the window stays");
     click(&mut h, "Input matrix");
     click(&mut h, "OK");
     assert_eq!(project(&h).matrix_books().count(), 1, "no new book");

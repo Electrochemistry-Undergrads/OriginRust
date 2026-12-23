@@ -232,6 +232,9 @@ fn filter(a: MatrixFilterArgs) -> Result<()> {
     };
     let written = if a.in_place {
         project.apply_matrix_op(book, sheet, &MatrixOp::SpecialFilter { filter, padding })?;
+        if let (Some(b), Ok(s)) = (project.matrix_book(book), project.matrix_sheet(book, sheet)) {
+            println!("{} written over sheet {} of {}", filter.label(), s.name, b.name);
+        }
         book
     } else {
         project.matrix_special_filter(book, sheet, filter, padding)?

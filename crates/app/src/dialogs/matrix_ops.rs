@@ -219,10 +219,15 @@ impl MatrixOpDialog {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, doc: &mut Document) -> Outcome {
-        if doc.project().matrix_sheet(self.book, self.sheet).is_err() || ctx.input(|i| i.key_pressed(egui::Key::Escape))
-        {
+        // Escape closes an open list first, then the window.
+        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);
+        if doc.project().matrix_sheet(self.book, self.sheet).is_err() || escape {
             return Outcome::Closed;
         }
+        let input = doc.project().matrix_book(self.book).and_then(|b| {
+            let s = b.sheets.get(self.sheet)?;
+            Some(format!("[{}]{}", b.name, s.name))
+        });
         let mut open = true;
         let mut result = Outcome::Open;
         let mut ok = false;
@@ -271,6 +276,10 @@ impl MatrixOpDialog {
                         ui.end_row();
                     }
                     Form::SpecialFilter { filter, padding, in_place } => {
+                        // The window keeps the sheet it was opened for, whatever is activated afterwards.
+                        ui.label("Input");
+                        ui.label(input.unwrap_or_default());
+                        ui.end_row();
                         ui.label("Special filter");
                         egui::ComboBox::from_id_salt("special_filter").selected_text(filter.label()).show_ui(
                             ui,

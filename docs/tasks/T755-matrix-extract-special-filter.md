@@ -38,6 +38,8 @@ worksheet to a matrix, the matrix chapter of the older manual, and the worksheet
 - Look at Origin's Worksheet > Convert to Matrix submenu. If Extract is Expand, build `wexpand2m`, which is
   documented: `expand`, the number of worksheet rows or columns that hold one matrix row or column (default 1),
   and `order`, rows (default) or columns.
-- Measure Special Filter in Origin: the average's divisor, the default padding, missing cells, and the ranges and
-  names of the output.
+- Measure Special Filter in Origin: the average's divisor, the default padding, missing cells, the ranges and
+  names of the output, Map Padding at the border, and the sign of the Prewitt and Sobel results (both inferred).
+- The matrix window lays out every column in each frame, so a 2000 x 2000 matrix draws slowly (older than this task;
+  a task of its own).
 - Custom Filter (`filter2`), documented beside Special Filter, is not in Argos's menu.

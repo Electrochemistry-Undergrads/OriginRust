@@ -55,9 +55,10 @@ impl SpecialFilter {
 pub enum FilterPadding {
     #[default]
     Zero,
-    /// Reflection. Origin's documentation says that the immediate neighbours are repeated and cells further
-    /// in are reflected only for more than one line of padding. A 3 x 3 filter needs one line, so this gives
-    /// the same numbers as [`FilterPadding::Repeat`].
+    /// Reflection. Origin's documentation of its matrix padding method says that the immediate neighbours are
+    /// repeated and cells further in are reflected only for more than one line of padding; that Special Filter
+    /// does the same is inferred. A 3 x 3 filter needs one line, so this gives the same numbers as
+    /// [`FilterPadding::Repeat`].
     Map,
     /// The border cell repeats outward.
     Repeat,
@@ -79,7 +80,8 @@ impl FilterPadding {
 ///
 /// Argos's choices: the average is divided by the filter's weight, 9 (the documented default of Origin's
 /// general matrix filter), also where padding stands in for cells; the four edge filters, whose weight is 0,
-/// are not divided; a missing cell anywhere under the filter gives a missing cell.
+/// are not divided; a missing cell anywhere under the filter gives a missing cell, and so does a result that is
+/// not a finite number, as in Set Values.
 pub fn special_filter(s: &MatrixSheet, filter: SpecialFilter, padding: FilterPadding) -> MatrixSheet {
     let (rows, cols) = (s.rows, s.cols);
     let kernel = filter.kernel();
@@ -99,7 +101,8 @@ pub fn special_filter(s: &MatrixSheet, filter: SpecialFilter, padding: FilterPad
                     sum += k * at(r + dr, c + dc);
                 }
             }
-            out.push(sum / divisor);
+            let v = sum / divisor;
+            out.push(if v.is_finite() { v } else { f64::NAN });
         }
     }
     s.like(rows, cols, out)
@@ -190,6 +193,15 @@ mod tests {
                 for c in 0..5 {
                     assert_eq!(got.value(r, c).is_nan(), r < 2 && c < 2, "{filter:?} {r},{c}");
                 }
+            }
+        }
+        // An infinite cell counts as a missing one.
+        let mut v = vec![1.0; 20];
+        v[19] = f64::INFINITY;
+        for filter in SpecialFilter::ALL {
+            let got = special_filter(&sheet(4, 5, v.clone()), filter, FilterPadding::Zero);
+            for (k, g) in got.values().iter().enumerate() {
+                assert_eq!(g.is_nan(), k / 5 > 1 && k % 5 > 2, "{filter:?} cell {k}: {g}");
             }
         }
         // One cell: only the padding is around it.

@@ -238,7 +238,8 @@ fn filter_writes_a_new_matrix_or_replaces_the_values() {
     // Inside: 11 + 2*12 + 13 - (31 + 2*32 + 33) = -80. In the corner zeros pad: 0 - (2*21 + 22) = -64.
     assert_eq!((f.value(1, 1), f.value(0, 0)), (-80.0, -64.0));
     let copy = dir.join("copy.argos");
-    ok(&["matrix", "filter", s(&path), "average", "--padding", "repeat", "--in-place", "-o", s(&copy)]);
+    let out = ok(&["matrix", "filter", s(&path), "average", "--padding", "repeat", "--in-place", "-o", s(&copy)]);
+    assert!(out.contains("Average written over sheet MSheet1 of MBook1"), "{out}");
     let p = load(&copy);
     assert_eq!(p.matrix_books().count(), 2, "no new window");
     let f = sheet0(&copy);

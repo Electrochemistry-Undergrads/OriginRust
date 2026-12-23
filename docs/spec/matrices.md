@@ -582,11 +582,15 @@ the Origin C matrix methods `ApplyFilter` and `Padding`.
 | Horizontal Sobel | 1 2 1 | 0 0 0 | -1 -2 -1 |
 | Vertical Sobel | 1 0 -1 | 2 0 -2 | 1 0 -1 |
 
+- Padding, for the cells outside the matrix: Zero, Map (reflection) or Repeat (the border cells).
+
+**Inferred** from the pages on Custom Filter, `ApplyFilter` and `Padding`; the text found on Special Filter itself
+does not say it:
+
 - The filter is centred on each cell, its elements are multiplied by the cells under them (it is not turned
-  round first), and the sum replaces the cell.
-- Padding, for the cells outside the matrix: Zero, Map (reflection) or Repeat (the border cells). Map repeats the
-  immediate neighbours and reflects cells further in only for more than one line of padding. A 3 x 3 filter needs
-  one line, so Map and Repeat give the same numbers here.
+  round first), and the sum replaces the cell. The sign of the Prewitt and Sobel results depends on this.
+- Map repeats the immediate neighbours and reflects cells further in only for more than one line of padding. A
+  3 x 3 filter needs one line, so Map and Repeat give the same numbers here.
 
 **Argos's choices**
 
@@ -595,10 +599,13 @@ the Origin C matrix methods `ApplyFilter` and `Padding`.
   have weight 0 and are not divided. (Origin 2016's `imgEdge`, section 7i, does scale them, by 3 and 4.)
 - **Defaults:** Average and Zero Padding. Zero is the documented default of `filter2` and `medianflt2`; that of
   `specialflt2` was not found.
-- **Missing cells:** a missing cell anywhere under the filter gives a missing cell, under an element of 0 too.
+- **Missing cells:** a missing cell anywhere under the filter gives a missing cell, under an element of 0 too. A
+  result that is
+  not a finite number is stored as missing, as in Set Values.
 - **Output:** a new matrix book "Special Filter of MBookN" whose sheet is named after the filter, or the input
   matrix itself. The size, ranges and labels are the input's. One undo step ("Special Filter").
-- The input is the active sheet. The item is in the matrix window's Analysis > Mathematics, and in the workbook
+- The input is the sheet that was active when the window opened; the window names it. The item is in the matrix
+  window's Analysis > Mathematics, and in the workbook
   and graph menus, where it is disabled because no matrix window is active.
 
 ## 8. What was not verified, and what is left

@@ -219,8 +219,7 @@ pub fn kde2d_matrix(
     let d = kde2d_density(project, l, plot)
         .ok_or_else(|| ProjectError::Kde2d("the plot shows no 2D kernel density".to_string()))?;
     let (nx, ny) = (d.x.len(), d.y.len());
-    let mut sheet =
-        MatrixSheet::from_values("MSheet1", 0, ny, nx, d.z, (d.x[0], d.x[nx - 1]), (d.y[0], d.y[ny - 1]))?;
+    let mut sheet = MatrixSheet::from_values("MSheet1", 0, ny, nx, d.z, (d.x[0], d.x[nx - 1]), (d.y[0], d.y[ny - 1]))?;
     sheet.z.long_name = "Density".to_string();
     Ok(project.adopt_matrix_book("2D Kernel Density", vec![sheet]))
 }

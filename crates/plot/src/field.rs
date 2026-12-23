@@ -502,13 +502,7 @@ pub(crate) fn draw_fill(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid
 }
 
 /// Draws the colour scale of the field.
-pub(crate) fn draw_scale_of(
-    out: &mut Vec<Item>,
-    field: &FieldPlot,
-    grid: &FieldGrid,
-    geom: &LayerGeometry,
-    env: &Env,
-) {
+pub(crate) fn draw_scale_of(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry, env: &Env) {
     if let Some(lv) = levels(field, grid) {
         draw_scale(out, field, grid, geom, &lv, env);
     }

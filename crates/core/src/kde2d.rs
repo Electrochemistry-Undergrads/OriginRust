@@ -117,12 +117,20 @@ impl Project {
         Ok((x.id, y))
     }
 
+    /// Whether the columns `x` and `y` have a density with the settings of `style`; the error says why not.
+    pub fn check_kde2d(&self, x: ColumnId, y: ColumnId, style: &Kde2dStyle) -> Result<(), ProjectError> {
+        let numbers = |id: ColumnId| self.numeric(id).ok_or(ProjectError::Kde2dColumns);
+        // The binned estimate has the same refusals and is quick for many points.
+        let options = Kde2dOptions { density: Kde2dDensity::Binned, ..style.options() };
+        argos_calc::kde2d::density_2d(numbers(x)?, numbers(y)?, &options)
+            .map(|_| ())
+            .map_err(|e| ProjectError::Kde2d(e.to_string()))
+    }
+
     /// The 2D kernel density of `ys[0]` against its X column. Refuses columns that have no density, saying why.
     pub fn plot_kde2d_with(&mut self, ys: &[ColumnId], style: Kde2dStyle) -> Result<WindowId, ProjectError> {
         let (x, y) = self.kde2d_columns(ys)?;
-        let numbers = |id: ColumnId| self.numeric(id).ok_or(ProjectError::Kde2dColumns);
-        argos_calc::kde2d::density_2d(numbers(x)?, numbers(y)?, &style.options())
-            .map_err(|e| ProjectError::Kde2d(e.to_string()))?;
+        self.check_kde2d(x, y, &style)?;
         let (book, _, _) = self.locate(y).ok_or(ProjectError::NoSuchColumn(y))?;
         let name = book.title_for_graph();
         let id = self.add_graph(Template::Kde2d);

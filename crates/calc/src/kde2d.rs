@@ -366,8 +366,12 @@ impl Diffusion {
     /// The functional of order `(s0, s1)` at time `t` (`s0` along Y, `s1` along X).
     fn psi(&self, s0: i32, s1: i32, t: f64) -> f64 {
         let m = self.sq.len();
-        let w: Vec<f64> =
-            self.sq.iter().enumerate().map(|(k, sq)| (-sq * PI * PI * t).exp() * if k == 0 { 1.0 } else { 0.5 }).collect();
+        let w: Vec<f64> = self
+            .sq
+            .iter()
+            .enumerate()
+            .map(|(k, sq)| (-sq * PI * PI * t).exp() * if k == 0 { 1.0 } else { 0.5 })
+            .collect();
         let v: Vec<f64> = (0..m).map(|j| w[j] * self.sq[j].powi(s0)).collect();
         let total: f64 = (0..m)
             .map(|i| {

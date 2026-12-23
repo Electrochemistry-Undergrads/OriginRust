@@ -28,7 +28,7 @@ fn worksheet_cell_formulas_keep_their_remote_links_after_native_and_companion_re
         let mut doc = Document::new(opened.project);
         assert_eq!(doc.project().column(b).unwrap().formula.as_deref(), Some(formula));
         assert_eq!(doc.project().column(b).unwrap().data.text_cell(0), Some("run:µ"));
-        assert_eq!(doc.project().column(b).unwrap().data.text_cell(1), Some("run:2+3"));
+        assert_eq!(doc.project().column(b).unwrap().data.text_cell(1), Some("run:µ"), "substituted once, with i = 1");
         doc.apply("Change remote input", |p| p.column_mut(a).unwrap().data = ColumnData::text(vec!["new".into()]));
         assert_eq!(doc.project().column(b).unwrap().data.text_cell(0), Some("run:new"));
         assert_eq!(doc.project().column(b).unwrap().len(), 1);

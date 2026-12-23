@@ -27,7 +27,7 @@ Summary. One small expression language serves two jobs: worksheet column formula
 | Level | Operators | Notes |
 |---|---|---|
 | 1 | `( )`, calls, `col(..)[..]` | |
-| 2 | `^` | right associative: `2^3^2` is 512. The exponent may carry a sign: `2^-1` is 0.5 |
+| 2 | `^` | left associative, as measured in Origin: `2^3^2` is 64. The exponent may carry a sign: `2^-1` is 0.5 |
 | 3 | unary `-` `+` `!` | binds looser than `^`: `-2^2` is -4 |
 | 4 | `*` `/` `%` | left associative. `%` keeps the sign of the dividend, like `mod(a,b)` |
 | 5 | `+` `-` | left associative |
@@ -55,14 +55,14 @@ Arguments are numbers. Names are case-insensitive.
 | Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
 | Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last` (`sum` and `count` as Origin, see below) |
 
-Statistics take one argument that must be a column or a row range: `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one column argument are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
+Statistics take one argument that is a column, a row range, or a calculation that reads a column (`total(col(A)*2)`): `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one column argument are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
 
 | Group | Functions |
 |---|---|
 | Whole column in, column out | `cumsum(col(A))` running sum; `diff(col(A))` forward difference (row i holds A[i+1]-A[i], the last row is missing); `shift(col(A), n)` row i holds A[i-n], rows that fall off the ends are missing; `rank(col(A))` ascending rank, ties share the average rank, missing stays missing |
 | Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below) |
 | Random | `rnd()` uniform in [0,1), `grnd()` standard normal; a new draw in every row; `Expr::eval_rows_seeded` / `compile_seeded` fix the seed for tests |
-| Lookup | `lookup(x, xcol, ycol)` first exact match of `x` in `xcol`, the value of `ycol` in the same row, else missing; `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
+| Lookup | `lookup(x, xcol[, ycol])` compares texts (see "Measured sweep" below); `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
 | Other | `distance(x1,y1,x2,y2)` Euclidean; `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
 
 `cell(r, c)` is tracked as a dependency by the worksheet (`Expr::cell_reads`): a column given as a number is a source of the formula column, and a computed column number makes every other column of the sheet a source, so Auto recalculation and the circular-chain check see it. `cumsum`, `diff`, `shift`, `rank` take a column or a row range such as `cumsum(col(A)[2:4])` (the result starts at row 1). Each result is computed once per evaluation, not once per row. `now()` and `today()` read `Host::now()`, whose default is the system clock in UTC; the worksheet host (`SheetHost` in `crates/core/src/formula.rs`) overrides it with local time, as Origin does (`crates/core/src/localtime.rs` reads the offset from the system, daylight saving included).
@@ -78,7 +78,7 @@ time parts of a negative time are -1 from -703784 on (today 2461366 minus 703784
 day before the first date), the date window is 1757583 to 5373483, and before 1899-12-30 the time
 of day is read backwards (2415017.25 is 18:00).
 
-Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `lookup` needs an exact match; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Argos's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Argos versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Argos requires a column or a column range inside `sum`.
+Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Argos's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Argos versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Argos requires a column or a column range inside `sum`.
 
 **Masked cells (T264, measured in Origin 2016 on 2026-11-20).** A formula reads a masked cell as a
 missing value: with A = 1, 4, ..., 36 (row 3 masked) and B = 10, ..., 60 (row 5 masked later),
@@ -107,6 +107,38 @@ Argos copies all of this, using the system date (UTC) for "today". Test:
 `gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing). Checked against mpmath and scipy in T748, also next to the poles of `gamma`, for `beta` with one large argument (1e-11) and for `j0`, `j1` up to 1e15. `beta` with an argument of 0 or below is missing (Argos's choice; the formula with gamma functions has values there).
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
+
+### Measured sweep of the functions (T08, 2026-12-22)
+
+1704 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+`crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare every function
+above with Origin on ordinary, edge and missing arguments. Cases that still differ are marked `known`
+in the case files with the reason. The rules the sweep found, each copied:
+
+- `==` and `!=` call two numbers equal within 2e-14 of the larger one (at 1, 90 ulp apart is equal and
+  92 is not); 0 is exact, and so are `<` and `>`.
+- `int` and `nint` stop at the 32-bit limits (2147483647 and -2147483648).
+- Sums add in row order with no compensation (`total` of 1e16, 1, 1, 1, -1e16 is 0). `sd` and `var`
+  use Welford's recurrence (`mean += d/k`, `ss += d/k*(k-1)*d`), bit for bit on held-out columns.
+- A statistic or vector function takes a calculation over columns (`diff(col(A)*2)`);
+  `count(col(A)+col(B))` is the longer column's length. `min` or `max` of one such argument is a statistic.
+- `lookup(x, keys[, result])` compares texts without case: the key text of a number is Origin's general
+  format, `x` is a cell's text or 15 significant digits, and the result is that of the largest key not
+  above `x` (the first of equal keys). So `lookup(2.5, col(A))` is 2 for keys 1, 2, 3. A literal
+  constant `x` is compared by its source text in Origin (`1e10`, `pi`), which Argos does not copy.
+- `sign` of a missing value is -1; `fact` of a missing value is 1 and of a negative whole part missing.
+- `date` and `time` round their arguments and take a missing one as 0; a year below 50 is 20xx and
+  from 50 to 99 is 19xx.
+- `+` of a text and a bare column appends the cell (`col(B)$+col(A)` is `ab1`); text `+` number is the
+  text, number `+` text is missing; `==` and `!=` of texts ignore case; `==` of two bare columns
+  compares numbers.
+- `char` drops the fraction; a negative count of `mid` takes the rest; `upper` maps one character to
+  one (the micro sign and sharp s stay); `find` and `search` round the start and give -1 below 1;
+  `replace` rounds position and count and gives empty text for a count below 1 or a position outside
+  the text (0 changes nothing).
+- `text` formats: `*n` shows n significant digits (digits after `*`; a trailing `*` drops zeros),
+  `.n` rounds n decimals on 15 digits half up (1.015 is 1.02), `E*n` and `S` forms as the cases record;
+  the decimals of `*n` follow the single-precision logarithm of the value.
 
 ### Text values and string functions
 
@@ -161,8 +193,11 @@ These are based on Origin's [string substitution reference](https://docs.originl
 and the installed Origin 2016 probe `scratch/formula-string-substitution/strings.lines.txt`.
 Measured scalar results: `value:12.5`, `name=Voltage, unit=mV`, `VOLTAGE`, and numeric 13.5
 from a substituted `12.5` plus 1. Control characters and the literal escape are also measured.
-The row-by-row worksheet behavior is Argos's extension: the scripted Origin column assignment
-did not populate its target, so no direct formula/recalculation parity is claimed.
+**Once per column (measured 2026-12-23, through `csetvalue` and through the F(x) label row).**
+Origin substitutes every `%()` once, before it computes the column, with `i` = 1, so
+`"%([Src]Sheet1,A,i)"` puts row 1's value in every row, and `%(col(A)[i]$)*col(B)` is row 1 of A
+times every row of B. Argos does the same (until then it substituted row by row). To copy a cell
+per row, use `col([Src]Sheet1!A)$`.
 
 Substitution uses the existing parsed expression tree. Cell and header dependencies, user
 parameters, cross-sheet references, Auto/Manual/None, cycles, explicit recalculation and undo
@@ -174,7 +209,7 @@ the existing expression depth limits.
 Cell/metadata text is copied as data and never reparsed. In Origin the substituted string
 `2+3` can become executable expression text and produce 5; Argos's standalone conversion
 returns missing for that text. Dynamic reference-name construction, session string variables,
-range-variable names, graph/legend `@` forms, script macros
+range-variable names, `@` forms, column-number substitution, script macros
 and general LabTalk statement substitution remain unsupported. Regressions in the expression,
 core and I/O `string_substitution` tests cover the supported subset and this data boundary.
 
@@ -219,8 +254,8 @@ Unknown columns/books/sheets retain Argos's normal diagnostic instead of Origin'
 unresolved literal. Names containing commas use Argos's ordinary quoted-name parser; Origin's
 corresponding script controls either failed execution or returned `###`, so that is an
 expression-language extension. No double-leading-quote syntax is added. Book-only active-sheet
-notation, dataset/range substitution, `@WL`, generated selectors/expressions, session variables
-and dynamic format expressions remain unsupported. Cell text is never executed: Origin can
+notation, dataset/range substitution, `@` options, generated selectors/expressions, session variables
+and dynamic format expressions remain unsupported (their measured results are below). Cell text is never executed: Origin can
 turn `2+3` into 5, whereas standalone Argos substitution returns missing. Formula evaluation,
 row-by-row filling, dependency/cycle rules, Auto/Manual/None, Undo/Redo and native/companion
 save behavior use Argos's existing machinery; scalar probes do not establish Origin parity
@@ -398,6 +433,19 @@ stands for (`Sheet1!B2`, `Sheet1!B2:B4`, `Sheet1!A1:C3`: short names and 1-based
 deleted), and Delete removes one, one undo step ("Delete Name Rate"); formulas that used it then fail as with any
 unknown name.
 Not done: project-wide names, renaming in the manager, the `.opj` and Excel round trip.
+
+Measured in Origin on 2026-12-23 and **not** supported by Argos (source book `Src`, sheet 1 column A
+starting 1.5, sheet 2 active with A starting 7; raw outputs in `re-workspace/scratch/expr/pc/`, local
+only):
+
+- Book only means the active sheet: `%(Src,A,1)`, `%([Src],A,1)` and `%([Src]!col(A)[1]$)` give 7.
+  `%(,A,1)` reads the formula's own sheet. `%(Sheet1,A,1)` and `%(A,1)` stay as text.
+- `%(x)` where `x` evaluates to a number n (`%(1)`, `%(col(A))`, `%(1+2)`, a dataset name such as
+  `%(Src_A)`) gives the legend text of column n of the formula's sheet, not the number. The `@` forms
+  (`%(1,@L)`, `%(col(A),@U)`) address the column the same way. Argos writes the number as text
+  instead, and reads headers with `col(A)[L]$`.
+- `%([Src]Sheet1!col(A))` and `%([Src]Sheet1!A)` stay as text; `%(Src_A,2)` gives `@@@`;
+  `%([Src]Sheet1,A,@L)` ignores the `@L` and reads row 1.
 
 ## 4. Calling it from the program
 

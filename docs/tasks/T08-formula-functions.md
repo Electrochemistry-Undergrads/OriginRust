@@ -74,3 +74,12 @@ last?), `rank` ties.
 
 Each function matches Origin on its fixture to 1e-12 (or exactly for integers/strings); listed in
 expression-language.md; checks pass.
+
+**2026-12-23:** every function of `argos-expr` was swept against Origin (1704 column formulas,
+`tools/origin-ref/cases/expr_*.json`, test `crates/expr/tests/origin_cases.rs`) and the differences
+fixed; the rules are in expression-language.md section 3 ("Measured sweep"). `%()` is now substituted
+once per column, as Origin does. Left, with the reason: the cases marked `known` (mostly corrections
+that belong to T785, T786, T808 and T809); the `%()` forms that address columns by number, `@` options,
+book-only and dataset notation; session variables and running substituted text as code, which need a
+scripting runtime.
+

@@ -320,6 +320,8 @@ impl Col<'_> {
 }
 
 enum C<'h> {
+    /// The value of the first row, in every row.
+    Once(Box<C<'h>>),
     Num(f64),
     Row,
     Col(Col<'h>),
@@ -593,6 +595,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 "text values are not available here (only as the result of a column formula)",
             ));
         }
+        Kind::Once(a) => C::Once(b(a)?),
         Kind::Var { name, pos } => match host.variable(name) {
             Some(v) => C::Num(v),
             // `I` is the row as `i` is: Origin 2016's column formulas ignore the case (T736: `I*10` gave 10, 20, 30).
@@ -717,6 +720,7 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
         C::Num(v) => *v,
         C::Row => (row + 1) as f64,
         C::Col(col) => col.get(host, row),
+        C::Once(a) => ev(host, a, 0),
         _ => grow_stack(|| ev_inner(host, c, row)),
     }
 }
@@ -726,6 +730,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
         C::Num(v) => *v,
         C::Row => (row + 1) as f64,
         C::Col(col) => col.get(host, row),
+        C::Once(a) => ev(host, a, 0),
         C::Index(col, idx) => {
             let v = ev(host, idx, row);
             if v.is_nan() {
@@ -880,6 +885,7 @@ fn explicit_text(n: &Node) -> bool {
 fn is_str(n: &Node) -> bool {
     match &n.kind {
         Kind::Str(_) | Kind::Text(_) | Kind::Label { text: true, .. } | Kind::Parameter { text: true, .. } => true,
+        Kind::Once(a) => is_str(a),
         Kind::Call { func: Func::Str(f), .. } => f.returns_text(),
         Kind::Binary(BinOp::Add, a, b) => is_str(a) || is_str(b),
         Kind::Cond(_, a, b) => is_str(a) || is_str(b),
@@ -894,6 +900,7 @@ fn bare_text_read(host: &dyn Host, n: &Node) -> bool {
     match &n.kind {
         Kind::Col { r, .. } => host.column_has_text(r),
         Kind::Index { base, .. } => bare_text_read(host, base),
+        Kind::Once(a) => bare_text_read(host, a),
         Kind::Cond(_, a, b) => bare_text_read(host, a) || bare_text_read(host, b),
         Kind::Call { func: Func::IfElse, args } => bare_text_read(host, &args[1]) || bare_text_read(host, &args[2]),
         _ => false,
@@ -913,6 +920,7 @@ fn is_dynamic(host: &dyn Host, n: &Node) -> bool {
 }
 
 enum V<'h> {
+    Once(Box<V<'h>>),
     Num(C<'h>),
     Str(String),
     /// A cell read bare: its text if it is a text cell, else its number.
@@ -972,6 +980,7 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
     let list = |args: &[Node]| args.iter().map(|a| build_v(host, seeds, a, false)).collect::<Result<Vec<_>, _>>();
     Ok(match &n.kind {
         Kind::Str(s) => V::Str(s.clone()),
+        Kind::Once(a) => V::Once(b(a, free)?),
         Kind::Label { r, label, text: true } => V::Str(read_label(host, r, *label, n.pos())?),
         Kind::Parameter { r, name, text: true } => V::Str(read_parameter(host, r, name, n.pos())?),
         Kind::Text(inner) => {
@@ -1066,6 +1075,7 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
     match v {
         V::Num(c) => Value::Num(ev(host, c, row)),
         V::Str(s) => Value::Text(s.clone()),
+        V::Once(a) => ev_v(host, a, 0),
         V::Cell(r, idx) => {
             let Some(k) = subscript(host, idx, row) else {
                 return Value::Num(NA);

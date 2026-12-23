@@ -333,6 +333,7 @@ impl Parser {
             matches!(self.peek_tok(), Tok::LBracket) && self.toks.get(self.at + 4).is_some_and(|t| t.tok == Tok::Comma);
         let value = if worksheet { self.worksheet_substitution(pos)? } else { self.ternary()? };
         self.expect(Tok::RParen, "after the substituted expression")?;
+        let value = Node::new(Kind::Once(Box::new(value)), pos)?;
         if quoted { Ok(value) } else { Node::new(Kind::Call { func: Func::Str(StrFn::Value), args: vec![value] }, pos) }
     }
 

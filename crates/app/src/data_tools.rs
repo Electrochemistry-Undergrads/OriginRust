@@ -134,7 +134,14 @@ fn moved(
         .and_then(|l| argos_core::stack::cumulative_piles(project, l).get_mut(p.plot)?.take())
         .and_then(|piles| piles.get(p.row).copied());
     let height = place.source_y(dy);
-    let yv = piles.map_or(height, |piles| argos_core::stack::cumulative_source(height, piles));
+    let yv = match piles {
+        Some(piles) => argos_core::stack::cumulative_source(height, piles),
+        // A follower (a fitted curve) has no piles of its own: it is moved by its leader's share.
+        None => {
+            let lift = reader::cumulative_add(project, graph, p.layer, p.plot);
+            height - lift.and_then(|a| a.get(p.row).copied()).unwrap_or(0.0)
+        }
+    };
     let xv = place.source_x(dx);
     if !yv.is_finite() || (x.is_some() && !xv.is_finite()) {
         return None;
@@ -356,5 +363,38 @@ mod tests {
         assert!(!in_path(&tri, Pos2::new(8.0, 8.0)));
         assert!(!in_path(&tri, Pos2::new(-1.0, 2.0)));
         assert!(!in_path(&[], Pos2::new(0.0, 0.0)));
+    }
+
+    #[test]
+    fn a_point_of_a_cumulative_layer_dropped_where_it_is_drawn_keeps_its_value() {
+        use argos_core::{ColumnData, Designation, graph::Stack, template::Template};
+        let mut p = Project::new();
+        let book = p.add_workbook("Data");
+        let mut add = |d, v: Vec<f64>| p.add_column(book, 0, d, ColumnData::numeric(v)).unwrap();
+        let x = add(Designation::X, vec![1.0, 2.0, 3.0]);
+        let below = add(Designation::Y, vec![10.0, 10.0, 10.0]);
+        let above = add(Designation::Y, vec![4.0, -5.0, 6.0]);
+        let fit = add(Designation::Y, vec![4.5, 5.0, 5.5]);
+        let g = p.add_graph(Template::Line);
+        for y in [below, above, fit] {
+            p.add_plot_xy(g, 0, Some(x), y, None).unwrap();
+        }
+        let layer = &mut p.graph_mut(g).unwrap().layers[0];
+        layer.stack = Stack::Cumulative;
+        layer.plot_offset_mut(fit).follows = Some(above);
+        (layer.y_axis.min, layer.y_axis.max) = (Some(-20.0), Some(40.0));
+        let geometry = argos_plot::layout_geometry(&p, g).unwrap();
+        let to_page = |at: Pos2| (f64::from(at.x), f64::from(at.y));
+        // Row 1: the curve itself stands on the negative pile (empty) at -5; its fit keeps the lift of the
+        // leader's row, which is 0 there. Row 0: both are lifted by 10.
+        for (plot, row, drawn, value) in [(1, 0, 14.0, 4.0), (1, 1, -5.0, -5.0), (2, 0, 14.5, 4.5), (2, 2, 15.5, 5.5)] {
+            let point = Point { layer: 0, plot, row };
+            let (px, py) = geometry[0].data_to_page((row + 1) as f64, drawn);
+            let to = Pos2::new(px as f32, py as f32);
+            let Some(DataEdit::Move { y: (_, yv), .. }) = moved(&p, g, &geometry, &to_page, point, to) else {
+                panic!("no move for plot {plot} row {row}");
+            };
+            assert!((yv - value).abs() < 1e-3, "plot {plot} row {row}: {yv}, not {value}");
+        }
     }
 }

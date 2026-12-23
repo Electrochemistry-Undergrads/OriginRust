@@ -224,6 +224,8 @@ impl Graph {
         }
         if kind == NewLayerKind::Normal {
             layer.link = None;
+            // Measured: on here too, and still on when the layer is linked later.
+            layer.link_options.reposition_parent = true;
             let base = self.absolute_frame(parent_index).unwrap_or(parent.frame);
             layer.frame = Frame {
                 left: (base.left + NORMAL_LAYER_SHIFT.0).max(0.0),
@@ -611,6 +613,8 @@ mod tests {
         g.add_layer(NewLayerKind::Normal, 0).unwrap();
         let (a, b) = (g.layers[0].frame, g.layers[1].frame);
         assert!(g.layers[1].link.is_none());
+        // Unlinked, yet "also reposition parent layer" is on for when it is linked (measured).
+        assert!(g.layers[1].link_options.reposition_parent);
         assert_eq!((a.width, a.height), (b.width, b.height));
         assert!(b.left < a.left && b.top < a.top && b.left >= 0.0 && b.top >= 0.0);
     }

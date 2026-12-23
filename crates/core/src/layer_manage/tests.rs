@@ -626,6 +626,29 @@ fn align_links_give_origins_limits() {
         let got = link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)).unwrap();
         assert!(near(got.0, want.0) && near(got.1, want.1), "{parent:?} {child:?} {at}: {got:?} not {want:?}");
     }
+    // A computed Weibull end stops at 99.996, and a tiny one is kept (parent type and limits, the
+    // child's limits before, the value and the child's limits in Origin).
+    let weibull: &[Case] = &[
+        (Linear, Weibull, (2.0, 62.0), (1.0, 50.0), "5", (1.0, 99.996)),
+        (Log10, Weibull, (300.0, 2400.0), (0.02, 2.02), "300", (99.996, 2.02)),
+        (Probit, Weibull, (45.0, 99.4), (0.5, 93.0), "99.4", (0.5, 99.996)),
+        (Linear, Weibull, (2.5, -37.5), (0.5, 60.0), "38.5", (0.5, 3.6848012805868965e-22)),
+        // Between exp(W) = 1e-14 and 1 the rounding of 1 - exp(-exp(W)) shows, as in Origin.
+        (Linear, Weibull, (0.0, -30.0), (1.0, 50.0), "-30", (1.0000000000000009, 9.35918009759007e-12)),
+    ];
+    for &(parent, child, p, c, at, want) in weibull {
+        let link = ScaleLink::Align { at: at.into() };
+        let got = link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)).unwrap();
+        assert!(near(got.0, want.0) && near(got.1, want.1), "{parent:?} {child:?} {at}: {got:?} not {want:?}");
+    }
+    // Ends Argos cannot draw keep the child's limits: Origin writes (-0.65665, 0.05) and (30, -292.305).
+    for &(parent, child, p, c, at) in &[
+        (Log10, Reciprocal, (0.03, 3.0), (0.085, 0.05), "0.03"),
+        (Logit, OffsetReciprocal, (45.0, 47.0), (30.0, 25.0), "47"),
+    ] {
+        let link = ScaleLink::Align { at: at.into() };
+        assert_eq!(link.align_limits(p, (0.0, 1.0), (parent, p), (child, c)), None);
+    }
     // Empty or unreadable text leaves the axis alone.
     for at in ["", "abc"] {
         let link = ScaleLink::Align { at: at.into() };

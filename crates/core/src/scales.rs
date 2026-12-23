@@ -131,7 +131,7 @@ impl ScaleKind {
             ScaleKind::Probability => norm_inv(v / 100.0),
             ScaleKind::Probit => norm_inv(v / 100.0) + 5.0,
             ScaleKind::Logit => (v / (100.0 - v)).ln(),
-            ScaleKind::Weibull => (-(1.0 - v / 100.0).ln()).ln(),
+            ScaleKind::Weibull => (-(-v / 100.0).ln_1p()).ln(),
         }
     }
 
@@ -147,7 +147,7 @@ impl ScaleKind {
             ScaleKind::Probability => 100.0 * norm_cdf(t),
             ScaleKind::Probit => 100.0 * norm_cdf(t - 5.0),
             ScaleKind::Logit => 100.0 / (1.0 + (-t).exp()),
-            ScaleKind::Weibull => 100.0 * (1.0 - (-t.exp()).exp()),
+            ScaleKind::Weibull => -100.0 * (-t.exp()).exp_m1(),
         }
     }
 }
@@ -191,6 +191,14 @@ fn align_value(scale: ScaleKind, t: f64) -> f64 {
         ScaleKind::Reciprocal | ScaleKind::OffsetReciprocal => scale.inverse(-t),
         ScaleKind::Probit => scale.inverse(t + 5.0),
         ScaleKind::Logit => scale.inverse(t * std::f64::consts::LN_10),
+        // Measured: Origin ends a computed Weibull limit at 99.996 from position 2.32 on, and takes
+        // `100 exp(t)` below `exp(t)` = 1e-14. Between, it subtracts from 1, whose rounding shows in
+        // the small values and is repeated here so that they read the same.
+        ScaleKind::Weibull if t >= 2.32 => 99.996,
+        ScaleKind::Weibull => {
+            let y = t.exp();
+            if y < 1e-14 { 100.0 * y } else { 100.0 * (1.0 - (-y).exp()) }
+        }
         _ => scale.inverse(t),
     }
 }

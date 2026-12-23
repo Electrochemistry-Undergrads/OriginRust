@@ -164,6 +164,11 @@ two check boxes that grey Keep Layer Aspect Ratio. Still open: the applied resul
 Management's own Add Extra Layer(s) and Common Scale in Origin's window, and Origin's history
 dependence of Align after several parent changes.
 
+Align follow-up (2026-12-23): computed Weibull ends stop at 99.996 and tiny ones are kept, and
+`layadd type:=normal` has the reposition switch on. About one random case in six still differs,
+because Origin writes ends a reciprocal or percent axis cannot show and Argos keeps the child's
+limits (graphing 15.7d, "The Link tab", has the table).
+
 **Link formula editor follow-up (2026-12-01, `codex/t60-link-formula`).** The Link tab
 can create and edit Custom Formula endpoint pairs on selected layers, using the existing
 link model and renderer. Invalid expressions or child-scale domains refuse the whole Apply

@@ -4829,7 +4829,8 @@ returns to % of Page. When the page width changed from 6432 to 9000 dots, an inc
 kept its size in inches.
 
 *Reposition parent.* New layers made linked (right Y, top X, `layadd`'s default, the double-Y
-template's second layer) have it on; an inset and a first layer have it off. Setting
+template's second layer) have it on, and so has `layadd type:=normal`, which is unlinked and
+still has it on once `layer.link` is set; an inset and a first layer have it off. Setting
 `layer.left` by script never moves the parent. Dragging the child with the mouse with the switch
 on moves the parent by the same amount (the child's four relative numbers stay); resizing the
 child by a handle resizes the parent so that those numbers stay: parent width = new child width /
@@ -4845,12 +4846,38 @@ One child end stays and the other follows; Origin keeps the end that gives the l
 in scaled units, |(W - C(cf)) / t| (keep From) against |(C(ct) - W) / (1 - t)| (keep To), From on
 a tie. P and C are: linear v; log10; ln; log2; reciprocal 1/v; offset reciprocal 1/(v + 273.14);
 probability and probit the normal quantile of v/100 (no + 5); logit log10(v/(100 - v)); weibull
-ln(-ln(1 - v/100)). Argos reproduces 314 of 320 measured cases (relative 1e-8, the printed
-precision of the read-back). The six others sit at the edge of a scale's domain: the result
-overflows and Origin shows a missing value (2), the two ends would coincide and Origin shows
-another decade (2), or the far end rounds to 100 on a probit or logit axis, which Argos cannot
-draw (2). In all six Argos keeps the child's own limits. A custom or discrete scale on either
-side was not measured beyond Origin's default custom formula and keeps the child's limits.
+ln(-ln(1 - v/100)).
+
+*Computed Weibull ends* (2026-12-23). From the Weibull position u = ln(-ln(1 - v/100)) = 2.32
+on, a computed end is 99.996 (u = 2.319999 gives 99.99619, u = 2.32 gives 99.996). Where
+y = exp(u) is below 1e-14 the value is 100 y, so tiny ends such as 3.7e-22 are kept; above that
+it is 100 (1 - exp(-y)) as written, whose rounding shows (u = -30 gives 9.35918e-12, not
+9.35762e-12). Probability, probit and logit ends have no such limit.
+
+*Agreement* (relative 1e-8, the printed precision of the read-back). A first sweep of 320 cases:
+314 agree (the other six: overflow 2,
+coincident ends where Origin shows another decade 2, an end rounding to 100 2). Random sweeps over all ten scales for parent and child, with the value inside, at an
+end of and outside the parent's range: 1419 of 1606 cases made after the Weibull rule was fixed,
+and 1329 of 1600 made before. The 187 differences of the former:
+
+| Origin writes | Argos | cases |
+|---|---|---|
+| a percent end of 100 (probability, probit, logit) | keeps the child's limits | 60 |
+| a reciprocal end of 0 or below | keeps | 57 |
+| an offset reciprocal end of -273.14 or below | keeps | 36 |
+| a percent end of 0 | keeps | 22 |
+| a log end of 0 | keeps | 5 |
+| a missing value (overflow) | keeps | 3 |
+| the kept end moved by round-off | keeps it exactly | 4 |
+
+So these differences are common, not rare: the child is made to show the parent's scaled numbers,
+and many of those are numbers a reciprocal or percent child cannot hold (445 of 2606 cases of the
+two sweeps, 287 of them with the value strictly inside the parent's range). Argos cannot draw such
+an axis. The round-off cases are all next to an edge (a Weibull end below about 1e-5, an offset
+reciprocal end next to -273.14). One such case (reciprocal parent, Weibull child) is reproduced
+exactly by computing the link a second time from the limits just written; Argos does not. Below exp(u) about 1e-290 Origin writes 0 for a
+Weibull or logit end and Argos a number of that size. A custom or discrete scale on either side
+was not measured beyond Origin's default custom formula and keeps the child's limits.
 
 Origin also applies Align when the user types a child From or To (the typed end is then kept).
 Argos computes it from the layer's stored (or automatic) limits each time it draws, so a history

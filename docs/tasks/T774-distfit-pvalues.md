@@ -29,8 +29,8 @@ its plain K-S p was up to 0.11 away from Origin's. The formulas were unknown. Th
 - A note for the Weibull when the K-S modified test does not reject and the A-D test does (see below).
 - The same in the app, `argos analyze distfit` and MCP: they share the tool. No new options.
 - The Normality Test is unchanged.
-- A result sheet of an older file stays as it was until it is calculated again. It then has one column more, so the old
-  sheet is replaced by a new one.
+- A result sheet of an older file stays as it was (Distribution Fit has no recalculation). A new run writes a new sheet,
+  with the extra column, beside it.
 
 The rules are in `crates/calc/src/distfit_gof.rs` and in `docs/spec/statistics.md`, 16.1.
 

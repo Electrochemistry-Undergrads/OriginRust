@@ -784,6 +784,25 @@ mod tests {
     }
 
     #[test]
+    fn a_second_distribution_fit_writes_a_new_sheet_and_leaves_the_old_one() {
+        // The results are not linked to the data, so the sheet of an older file is never calculated again.
+        let (mut p, ids) = project();
+        let tool = || Tool::DistFit(DistFitSpec::default());
+        assert!(crate::analysis_link::LinkTool::from_tool(&tool()).is_none());
+        let first = run(&mut p, &ids[..1], tool());
+        let sheet = first.new_sheet.unwrap();
+        // The older layout: no column `SD of Estimate`.
+        let old = &mut p.workbook_mut(first.book).unwrap().sheets[sheet];
+        old.columns.retain(|c| c.long_name != "SD of Estimate");
+        let before = old.columns.len();
+        let second = run(&mut p, &ids[..1], tool());
+        let sheets = &p.workbook(first.book).unwrap().sheets;
+        let new = &sheets[second.new_sheet.unwrap()];
+        assert_eq!((sheets[sheet].name.as_str(), sheets[sheet].columns.len()), ("DistFit1", before));
+        assert_eq!((new.name.as_str(), new.columns.len()), ("DistFit2", before + 1));
+    }
+
+    #[test]
     fn the_run_is_refused_when_a_chosen_family_cannot_take_the_data() {
         // Origin opens a dialog in script mode and never returns: the whole run is refused, no family is skipped.
         let (mut p, ids) = project();

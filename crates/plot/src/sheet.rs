@@ -12,7 +12,10 @@ use argos_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, S
 use argos_core::worksheet::Worksheet;
 
 mod image_formats;
-pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
+pub use image_formats::{
+    SheetImageSettings, SheetImageSize, sheet_image_bytes, sheet_image_bytes_with, sheet_picture_size,
+    sheet_selection_image_bytes,
+};
 
 const FAMILY: &str = "Arial";
 
@@ -229,6 +232,15 @@ pub fn sheet_image_raster(sheet: &Worksheet, pixels_per_point: f64) -> Result<Ra
     raster::rasterise(&sheet_image_svg(sheet)?, pixels_per_point, SystemFonts::shared())
 }
 
+/// The size in points of the picture of `selection` (the whole sheet with `None`).
+pub fn sheet_selection_image_size(
+    sheet: &Worksheet,
+    selection: Option<&SheetImageSelection>,
+) -> Result<(f64, f64), PlotError> {
+    let s = sheet_image_scene(sheet, selection)?;
+    Ok((s.width, s.height))
+}
+
 /// The worksheet image's size in points.
 pub fn sheet_image_size(sheet: &Worksheet) -> Result<(f64, f64), PlotError> {
     let s = sheet_image_scene(sheet, None)?;
@@ -242,7 +254,8 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
         Some(area) => SheetTable::with_selected_image_metrics(sheet, style, &worksheet_line_height, area),
         None => SheetTable::with_image_metrics(sheet, style, &worksheet_line_height),
     };
-    if selection.is_some() && (table.column_count() == 0 || table.row_count() == 0) {
+    let needs_cells = selection.is_some_and(|area| !area.label_rows);
+    if needs_cells && (table.column_count() == 0 || table.row_count() == 0) {
         return Err(PlotError::Size("the selection has no visible data cells".into()));
     }
     let slot = if selection.is_some() {

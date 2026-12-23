@@ -58,6 +58,41 @@ impl FolderScope {
         out
     }
 
+    /// The workbooks of the captured folder, with `recursive` then those of its subfolders, depth first,
+    /// subfolders by name; within a folder in the order the books were made (Export Worksheet as Image's Sheets in
+    /// Folder and in Project, workbook-model 13k.5).
+    pub(crate) fn books(&self, project: &Project, recursive: bool) -> Vec<WindowId> {
+        if !self.valid(project) {
+            return Vec::new();
+        }
+        let mut by_folder: BTreeMap<Vec<usize>, Vec<WindowId>> = BTreeMap::new();
+        for book in project.workbooks() {
+            by_folder.entry(explorer::home(&project.root, book.id)).or_default().push(book.id);
+        }
+        fn visit(
+            project: &Project,
+            path: &mut Vec<usize>,
+            recursive: bool,
+            by_folder: &BTreeMap<Vec<usize>, Vec<WindowId>>,
+            out: &mut Vec<WindowId>,
+        ) {
+            out.extend(by_folder.get(path).into_iter().flatten());
+            if recursive {
+                let folder = explorer::folder_at(&project.root, path).expect("validated folder path");
+                let mut children: Vec<_> = folder.folders.iter().enumerate().collect();
+                children.sort_by_cached_key(|(_, f)| f.name.to_lowercase());
+                for (index, _) in children {
+                    path.push(index);
+                    visit(project, path, true, by_folder, out);
+                    path.pop();
+                }
+            }
+        }
+        let mut out = Vec::new();
+        visit(project, &mut self.path.clone(), recursive, &by_folder, &mut out);
+        out
+    }
+
     pub(super) fn graphs_with_embedded(&self, project: &Project) -> Vec<WindowId> {
         if !self.valid(project) {
             return Vec::new();

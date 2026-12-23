@@ -1,11 +1,11 @@
 # T97: Export > Worksheet as Image...
 
-**Status:** implemented for the active worksheet. The original PNG, PDF and SVG
-exports are joined by JPEG, TIFF, BMP, GIF, TGA, PCX and PSD (13k.1), and by EPS
-and EMF (13k.2). Export Area gained Whole and Selection on 2026-11-29 (13k.3).
-Select Sheet(s) Sheets in Book with Overwrite Existing (Auto Rename, Replace, Skip) was measured and
-added on 2026-12-08 (13k.4). Remaining work covers Visible area, AI, CGM, DXF and WMF, sheets in folder
-or project, size controls, and the effect of Begin/End on Origin exports.
+**Status:** implemented (13k.1 to 13k.5). PNG, JPEG, TIFF, BMP, GIF, TGA, PCX, PSD, PDF, EPS, EMF and SVG; since
+2026-12-22 the window is laid out as Origin's `expWks`: Select Sheet(s) with all six choices, File Name(s), Path,
+Overwrite Existing with Ask, Export Area Visible / Whole / Selection, Image Size and Image Settings, and cells outside
+a column's Begin/End range are left blank. Open: AI, CGM, DXF and WMF; Clip Border Width; JPG's 0 to 255 compression;
+TIF CMYK/YCbCr; the EPS and PDF options; Rescaling Height in Origin is not measured; the picture's own layout still
+differs from Origin's (no border, no spare rows, label text not centred).
 **Size:** S. **Source:** greyed inventory package B12 (File > Export > Worksheet as Image... with a workbook
 active).
 **Spec:** `docs/spec/workbook-model.md` (a new section).

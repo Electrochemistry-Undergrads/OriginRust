@@ -2936,8 +2936,10 @@ impl ArgosApp {
             }
             Action::ExportWorksheetImage(book) => {
                 if let Some(workbook) = self.doc.project().workbook(book) {
-                    self.export_sheet_image =
-                        Some(WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder()));
+                    self.export_sheet_image = Some(
+                        WorksheetImageDialog::new(workbook, self.books.get(&book), self.folder())
+                            .with_explorer_folder(self.doc.project(), &self.panels.explorer.folder),
+                    );
                 }
             }
             Action::Reimport { book, choose } => self.reimport(book, choose),

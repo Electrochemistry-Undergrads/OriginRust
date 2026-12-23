@@ -478,12 +478,13 @@ equal groups):
   - *Levene's*: `rho = sqrt(s1 / s2)`, `theta = sqrt((rho^2 + n1/n2) / (rho^2 n1/n2 + 1))`, `shift = (rho - 1) / (sqrt(pi/2 -
     1) sqrt(rho^2/n1 + 1/n2))`, `t` the Student point with `n1 + n2 - 2` df: power `Phi(shift - t/theta) [+ Phi(-shift -
     t/theta)]`. `rho` is the ratio of the standard deviations; only this gives the printed numbers for variances 0.75 and
-    1. The formula is an approximation and dips a little below alpha next to equal variances for unequal `s1`, `s2`.
+    1. The formula takes the Student point but normal probabilities, so its power for equal variances is a little below
+    alpha in small samples (0.043 for 0.05 with 20 per group).
 - **One Poisson rate** `l` against `l0`, exposure `T` of one observation: the z test with `se0 = sqrt(l0 / (n T))`, `se1 =
   sqrt(l / (n T))`.
 - **Two Poisson rates** `l1`, `l2`, exposures `T1`, `T2` (`--exposure T1,T2`; one value counts for both): `lc = (T1 l1 + T2
   l2) / (T1 + T2)`, `se0 = sqrt(lc / n (1/T1 + 1/T2))`, `se1 = sqrt(l1 / (n T1) + l2 / (n T2))`.
-- Equal values give power alpha. A one-sided test is for a named side (`--side greater|less`, the window's Alternative
+- Equal values give power alpha (except Levene's, above). A one-sided test is for a named side (`--side greater|less`, the window's Alternative
   Hypothesis: Greater Than is the alternative above the null value, or the first group above the second); with `--one-sided` alone
   it looks in the direction of the effect, as for the t tests. No sample size exists for the wrong side; that is refused.
 - Sizes must be whole numbers, a size below 2 (1 for a rate) has no power, proportions lie in (0, 1), variances and rates

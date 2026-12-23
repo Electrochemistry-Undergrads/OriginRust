@@ -10,12 +10,24 @@ follows the cells; the Text window's Paste Link puts one cell into a label.
 
 ## Paste Special stays grey
 
-OriginLab's documentation describes Paste Special only as a command of other programs (Word, PowerPoint), where it
-offers an Origin graph as an OLE object or as a picture. Nothing was found on what the item in Origin's own
-workbook or graph Edit menu does (several searches of originlab.com on 2026-12-22; the pages themselves could not be
-opened, only the search engine's extracts). That it is the Windows window for an OLE or other clipboard format is a guess. The
-variants a worksheet could want are separate items in Origin and mostly in Argos too: Paste Transpose,
-Paste Link, Paste Link Transpose and Copy's variants. To be filled in once the item has been opened in Origin itself.
+Origin has Paste Special in the worksheet's Edit menu: the owner saw the item there on 2026-12-23. What its window
+offers was not seen and is not known, so Argos's item stays grey. OriginLab's documentation describes Paste Special
+only as a command of other programs (Word, PowerPoint), where it offers an Origin graph as an OLE object or as a
+picture (searches of originlab.com on 2026-12-22, read through the search engine's extracts). The variants a
+worksheet could want are separate items in Origin and mostly in Argos too: Paste Transpose, Paste Link, Paste Link
+Transpose and Copy's variants. To be filled in once the window has been opened in Origin itself.
+
+## Links that showed another cell (2026-12-23)
+
+A review found cases where a link showed a wrong value without a sign: deleted and re-created columns, sheets and
+books, sorted or filtered rows, calculated columns and mirrors, names the notation cannot spell, moved sheets, names
+that differ only in letter case, appended projects. The links are no longer changed by each command: after every
+edit the document looks up which cell each link meant before it and writes the link again when needed
+(`Project::follow_label_links`, `row_moves.rs`). Reports in Notes windows got a text cell's text and the link's
+format too (T439). The worksheet links of T211 had the same fault and are fixed in the same way.
+
+**Alt letters:** Edit > Copy keeps C. A workbook's Edit menu has one live entry more than its texts have letters to
+share, so Paste Link, which has Ctrl+Alt+V, has none.
 
 ## Left
 
@@ -28,7 +40,5 @@ Paste Link, Paste Link Transpose and Copy's variants. To be filled in once the i
 
 ## Found on the way, not part of this task
 
-- Cells linked in a worksheet (T211) do not follow inserted or deleted rows: neither the linked cell's own row nor
-  its source row moves (`Worksheet::cell_links` is not touched by `insert_rows` and `delete_rows`; read in the code,
-  not tried in the window). This was so before T756. Links in a graph's text do follow. A fix has to settle what a
-  link to a deleted cell becomes, and what sorting and Insert Cells do to links.
+- Graphs, sparklines, pictures and arrows in cells do not move with inserted, deleted or sorted rows (read in the
+  code, not tried in the window).

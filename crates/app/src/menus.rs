@@ -1464,9 +1464,8 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
     ];
     if kind == WindowKind::Workbook {
         v.push(keyed("Cu&t", ctrl(Key::X), Cmd::Cut));
-        // Y, because the entries of this menu need every letter that they share, C for Select...
         v.push(sub(
-            "Cop&y",
+            "&Copy",
             vec![
                 keyed("Copy", ctrl(Key::C), Cmd::Copy(CopyKind::Plain)),
                 keyed("Copy full precision", ctrl_alt(Key::C), Cmd::Copy(CopyKind::FullPrecision)),
@@ -1482,22 +1481,23 @@ fn edit_menu(kind: WindowKind) -> Vec<Entry> {
                 keyed("Copy All", ctrl_shift(Key::A), Cmd::Copy(CopyKind::Part(CopyPart::All))),
             ],
         ));
-        v.push(keyed("Paste", ctrl(Key::V), Cmd::Paste));
-        v.push(item("Paste Transpose", Cmd::PasteTranspose));
+        // This menu has one entry more than its texts have letters to share. The letters are given by hand so
+        // that Paste Link, which has a key of its own, is the one without.
+        v.push(keyed("&Paste", ctrl(Key::V), Cmd::Paste));
+        v.push(item("Paste Tra&nspose", Cmd::PasteTranspose));
         v.push(keyed("Paste Link", ctrl_alt(Key::V), Cmd::PasteLink(false)));
-        v.push(item("Paste Link Transpose", Cmd::PasteLink(true)));
-        // Origin's Paste Special is not documented for a worksheet (T756).
+        v.push(item("Paste Lin&k Transpose", Cmd::PasteLink(true)));
+        // Origin has Paste Special here; what its window offers is not known (T756).
         v.extend(greys(&["Paste Special", "-"]));
-        v.push(item("Sele&ct...", Cmd::SelectColumns));
+        v.push(item("&Select...", Cmd::SelectColumns));
         v.push(sep());
         v.push(keyed("C&lear", plain_key(Key::Delete), Cmd::Clear));
-        v.push(item("I&nsert", Cmd::InsertCells));
+        v.push(item("&Insert", Cmd::InsertCells));
         v.push(item("&Delete", Cmd::DeleteCells));
         v.push(item("Remove Links", Cmd::RemoveLinks));
         v.push(sep());
         v.push(item("Set As Begin", Cmd::SetRangeEnd(RangeEnd::Begin)));
-        // Every other letter of its text is taken.
-        v.push(item("&Set As End", Cmd::SetRangeEnd(RangeEnd::End)));
+        v.push(item("Set &As End", Cmd::SetRangeEnd(RangeEnd::End)));
         v.push(item("Reset to Full Range", Cmd::ResetFullRange));
         v.push(sep());
         v.push(keyed("Find in Project...", plain_key(Key::F3), Cmd::FindInProject));
@@ -5093,16 +5093,28 @@ mod tests {
                     }
                     _ => continue,
                 };
-                // Items that have a command must have a letter; a greyed one may lack it when all
-                // the letters of its text are taken by others in the same menu.
+                // Items that have a command must have a letter; a greyed one, or one with a key of its
+                // own, may lack it when all the letters of its text are taken by others in the same menu.
                 let Some(letter) = mnemonic(label) else {
-                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some());
+                    let live = matches!(e, Entry::Item(i) if i.cmd.is_some() && i.keys.is_none());
                     assert!(!live, "{path} > {label} has no Alt letter");
                     continue;
                 };
                 assert!(!seen.contains(&letter), "{path}: the Alt letter {letter} is used twice");
                 seen.push(letter);
             }
+        }
+        for kind in [WindowKind::Workbook, WindowKind::Graph] {
+            let edit = bar(kind).iter().find(|m| m.name() == "Edit").expect("the Edit menu");
+            let letter = |name: &str| {
+                let label = edit.entries.iter().find_map(|e| match e {
+                    Entry::Item(i) if plain(&i.label) == name => Some(&i.label),
+                    Entry::Submenu(s) if plain(&s.label) == name => Some(&s.label),
+                    _ => None,
+                });
+                mnemonic(label.unwrap_or_else(|| panic!("no {name}")))
+            };
+            assert_eq!(letter("Copy"), Some('c'), "Copy keeps its letter");
         }
         for kind in [WindowKind::None, WindowKind::Workbook, WindowKind::Graph] {
             check_top(bar(kind));

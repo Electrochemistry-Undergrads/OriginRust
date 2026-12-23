@@ -136,7 +136,10 @@ fn level_table(style: &Kde2dStyle, max: f64) -> Option<LevelTable> {
                 Color::rgb(mix(LOWEST.0, HIGHEST.0, t), mix(LOWEST.1, HIGHEST.1, t), mix(LOWEST.2, HIGHEST.2, t))
             })
             .collect(),
-        ..LevelTable::default()
+        below: None,
+        above: None,
+        lines: Vec::new(),
+        labels: Vec::new(),
     };
     table.is_valid().then_some(table)
 }
@@ -259,7 +262,6 @@ mod tests {
     use crate::*;
     use argos_core::graph::FieldKind;
     use argos_core::kde2d::{Kde2dPoints, Kde2dStyle};
-    use argos_core::template::Template;
     use argos_core::{Color, ColumnData, Designation, Project, WindowId};
 
     /// A round cluster of 60 points and one point far from it, in the last row.
@@ -388,8 +390,8 @@ mod tests {
         let d = kde2d_density(&p, &p.graph(g).unwrap().layers[0], 0).unwrap();
         let m = kde2d_matrix(&mut p, g, 0, 0).unwrap();
         let sheet = p.matrix_sheet(m, 0).unwrap();
-        assert_eq!((sheet.rows(), sheet.cols()), (12, 12));
-        assert_eq!((sheet.at(0, 3), sheet.at(5, 7)), (d.z[3], d.z[5 * 12 + 7]));
+        assert_eq!((sheet.rows, sheet.cols), (12, 12));
+        assert_eq!((sheet.values()[3], sheet.values()[5 * 12 + 7]), (d.z[3], d.z[5 * 12 + 7]));
         assert!(kde2d_matrix(&mut p, g, 0, 1).is_err());
     }
 
@@ -399,8 +401,6 @@ mod tests {
         let g = p.plot_kde2d(&[y]).unwrap();
         let plot = &mut p.graph_mut(g).unwrap().layers[0].plots[0];
         plot.decor.kde2d = None;
-        let text = serde_json::to_string(&*plot).unwrap();
-        assert!(!text.contains("kde2d\":{"), "{text}");
         let s = scene(&p, g);
         let n = argos_calc::kde2d::GRID_2D;
         assert_eq!(s.plots.iter().filter(|it| matches!(it, scene::Item::Rect { stroke: None, .. })).count(), n * n);

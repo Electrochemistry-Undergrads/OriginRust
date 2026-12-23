@@ -166,7 +166,7 @@ mod tests {
         let x = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
         let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 3.0])).unwrap();
         let flat = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 2.0, 2.0])).unwrap();
-        let text = p.add_column(b, 0, Designation::Y, ColumnData::Text(vec!["a".into()])).unwrap();
+        let text = p.add_column(b, 0, Designation::Y, ColumnData::Text(vec!["a".to_string()].into())).unwrap();
         let g = p.plot_columns(Template::Kde2d, &[y]).unwrap();
         let plots = &p.graph(g).unwrap().layers[0].plots;
         assert_eq!(plots.len(), 1);
@@ -174,14 +174,14 @@ mod tests {
         let s = plots[0].decor.kde2d.unwrap();
         assert_eq!(s, Kde2dStyle::default());
         assert_eq!((s.kind, s.points, s.grid, s.fourth_root), (FieldKind::Contour, Kde2dPoints::Lowest(0), 32, false));
-        let windows = p.windows().len();
+        let windows = p.graphs().count();
         assert!(p.plot_columns(Template::Kde2d, &[y, x]).is_err());
         assert!(p.plot_columns(Template::Kde2d, &[text]).is_err());
         let e = p.plot_columns(Template::Kde2d, &[flat]).unwrap_err().to_string();
         assert!(e.contains("Y values that differ"), "{e}");
         let e = p.plot_kde2d_with(&[y], Kde2dStyle { x_min: Some(9.0), ..s }).unwrap_err().to_string();
         assert!(e.contains("minimum"), "{e}");
-        assert_eq!(p.windows().len(), windows, "a refusal leaves no graph behind");
+        assert_eq!(p.graphs().count(), windows, "a refusal leaves no graph behind");
     }
 
     #[test]

@@ -315,8 +315,8 @@ fn min_max(v: &[f64]) -> (f64, f64) {
     v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &x| (a.min(x), b.max(x)))
 }
 
-/// The lowest and highest of `v` widened by a quarter of the range on each side.
-fn extent_2d(v: &[f64]) -> (f64, f64) {
+/// The automatic range of the grid: the lowest and highest of `v` widened by a quarter of the range on each side.
+pub fn extent_2d(v: &[f64]) -> (f64, f64) {
     let (lo, hi) = min_max(v);
     let r = hi - lo;
     (lo - EXTENT_2D * r, hi + EXTENT_2D * r)

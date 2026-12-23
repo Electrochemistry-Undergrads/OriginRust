@@ -117,12 +117,13 @@ impl Project {
         Ok((x.id, y))
     }
 
-    /// Whether the columns `x` and `y` have a density with the settings of `style`; the error says why not.
+    /// Whether the columns `x` and `y` (without their masked cells) have a density with the settings of `style`; the error says why not.
     pub fn check_kde2d(&self, x: ColumnId, y: ColumnId, style: &Kde2dStyle) -> Result<(), ProjectError> {
-        let numbers = |id: ColumnId| self.numeric(id).ok_or(ProjectError::Kde2dColumns);
+        let numbers =
+            |id: ColumnId| self.column(id).and_then(|c| c.numeric_unmasked()).ok_or(ProjectError::Kde2dColumns);
         // The binned estimate has the same refusals and is quick for many points.
         let options = Kde2dOptions { density: Kde2dDensity::Binned, ..style.options() };
-        argos_calc::kde2d::density_2d(numbers(x)?, numbers(y)?, &options)
+        argos_calc::kde2d::density_2d(&numbers(x)?, &numbers(y)?, &options)
             .map(|_| ())
             .map_err(|e| ProjectError::Kde2d(e.to_string()))
     }

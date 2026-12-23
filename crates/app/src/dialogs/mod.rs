@@ -59,6 +59,7 @@ mod import_columns;
 pub mod import_excel;
 pub mod import_theme;
 pub mod import_wizard;
+pub mod kde2d;
 pub mod label_panels;
 pub mod layer_contents;
 pub mod layer_management;

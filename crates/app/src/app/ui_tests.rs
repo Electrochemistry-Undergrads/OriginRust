@@ -52,6 +52,7 @@ mod grouped_indexed;
 mod hexbin;
 mod import_columns;
 mod import_themes;
+mod kde2d;
 mod label_frames;
 mod label_whiteout;
 mod layer_mouse;

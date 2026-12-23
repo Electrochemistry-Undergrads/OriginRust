@@ -303,6 +303,74 @@ pub(crate) fn draw_color_bar_with_ramp(
     shift: (f64, f64),
     ramp: fn(f64) -> sheaf_core::Color,
 ) {
+    let paint = |out: &mut Vec<Item>, bar: Rect| {
+        // The gradient: strips from the top (the largest value) down to the bottom.
+        let strip = bar.h / BAR_STRIPS as f64;
+        for i in 0..BAR_STRIPS {
+            let t = 1.0 - (i as f64 + 0.5) / BAR_STRIPS as f64;
+            // Slightly taller strips so that no seam shows.
+            let rect = Rect { x: bar.x, y: bar.y + i as f64 * strip, w: bar.w, h: strip + 0.3 };
+            out.push(Item::Rect { rect, fill: Some(ramp(t)), stroke: None });
+        }
+    };
+    draw_bar(out, layer, geom, m, (title, ticks), shift, &paint);
+}
+
+/// Origin 2016's colour scale of colour-mapped symbols (measured T80, graphing 27a): ten equal blocks, black at the
+/// bottom, the eight levels of [`crate::plots::SYMBOL_LEVELS`] from red up to blue, light grey at the top, and a
+/// label at each of the nine boundaries between them (the level bounds, 4 significant digits).
+pub(crate) fn draw_level_bar(
+    out: &mut Vec<Item>,
+    layer: &Layer,
+    geom: &LayerGeometry,
+    m: &dyn TextMeasurer,
+    title: &str,
+    (lo, hi): (f64, f64),
+    shift: (f64, f64),
+) {
+    // All values equal: Origin 2016 widens the levels to 10 % of the value on each side (Z 4: 3.6 to 4.4, T737); a
+    // zero gets -1 to 1 (Sheaf's choice, not measured).
+    let (lo, hi) = if hi > lo {
+        (lo, hi)
+    } else if lo != 0.0 {
+        (lo - 0.1 * lo.abs(), lo + 0.1 * lo.abs())
+    } else {
+        (-1.0, 1.0)
+    };
+    let levels = crate::plots::SYMBOL_LEVELS.len();
+    let blocks = levels + 2;
+    let ticks: Vec<(f64, String)> = (0..=levels)
+        .map(|k| {
+            let v = lo + (hi - lo) * k as f64 / levels as f64;
+            ((k + 1) as f64 / blocks as f64, sheaf_core::format::format_significant(v, 4))
+        })
+        .collect();
+    let paint = |out: &mut Vec<Item>, bar: Rect| {
+        let h = bar.h / blocks as f64;
+        for b in 0..blocks {
+            // Block 0 is the bottom one.
+            let fill = match b {
+                0 => crate::plots::BELOW_LEVELS,
+                b if b == blocks - 1 => crate::plots::ABOVE_LEVELS,
+                b => crate::plots::SYMBOL_LEVELS[b - 1],
+            };
+            let rect = Rect { x: bar.x, y: bar.y + bar.h - (b + 1) as f64 * h, w: bar.w, h: h + 0.3 };
+            out.push(Item::Rect { rect, fill: Some(fill), stroke: None });
+        }
+    };
+    draw_bar(out, layer, geom, m, (title, &ticks), shift, &paint);
+}
+
+/// The frame of a colour bar right of the layer frame: title, `paint` for the fill, outline, ticks and labels.
+fn draw_bar(
+    out: &mut Vec<Item>,
+    layer: &Layer,
+    geom: &LayerGeometry,
+    m: &dyn TextMeasurer,
+    (title, ticks): (&str, &[(f64, String)]),
+    shift: (f64, f64),
+    paint: &dyn Fn(&mut Vec<Item>, Rect),
+) {
     let f = Rect { x: geom.frame.x + shift.0, y: geom.frame.y + shift.1, ..geom.frame };
     let ya = &layer.y_axis;
     let size = ya.tick_font.size_pt;
@@ -311,14 +379,7 @@ pub(crate) fn draw_color_bar_with_ramp(
     let top = f.y + (ASCENT + DESCENT) * title_size + 0.4 * title_size;
     let bar = Rect { x: x0, y: top, w: BAR_W_PT, h: (f.y + f.h - top).max(1.0) };
     text::place(out, m, title, &ya.title_font, title_size, (x0, f.y + ASCENT * title_size), Anchor::Start, 0.0);
-    // The gradient: strips from the top (the largest value) down to the bottom.
-    let strip = bar.h / BAR_STRIPS as f64;
-    for i in 0..BAR_STRIPS {
-        let t = 1.0 - (i as f64 + 0.5) / BAR_STRIPS as f64;
-        // Slightly taller strips so that no seam shows.
-        let rect = Rect { x: bar.x, y: bar.y + i as f64 * strip, w: bar.w, h: strip + 0.3 };
-        out.push(Item::Rect { rect, fill: Some(ramp(t)), stroke: None });
-    }
+    paint(out, bar);
     let line = ya.tick_font.color;
     out.push(Item::Rect { rect: bar, fill: None, stroke: Some(Stroke::solid(line, 0.5)) });
     let mut d = String::new();

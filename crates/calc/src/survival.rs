@@ -13,10 +13,12 @@
 //! - The p-th quartile (p = 25, 50, 75) is the smallest event time with `S(t) <= 1 - p/100`. Its limits are the
 //!   smallest event times at which the **linear** limits `S -/+ z se` (z of the normal distribution for the
 //!   chosen confidence level) are at or below `1 - p/100`: the lower limit of the quartile uses the lower
-//!   limit of `S`, the upper limit of the quartile the upper limit of `S`. When the upper limit is never
-//!   reached Origin reports the largest event time (measured once, for a quartile whose estimate is reached). A
-//!   quartile whose estimate is never reached has no limits at all, even where the lower limit of `S` reaches the
-//!   level (measured T717: events at 1 and 2 of 10 cases leave the 25 % row empty).
+//!   limit of `S`, the upper limit of the quartile the upper limit of `S`. The step where the curve drops to 0
+//!   (every case left fails, so its standard error is undefined) takes no part (T728). When the upper limit is
+//!   never reached Origin reports the largest event time, but only for a quartile whose lower limit was found
+//!   (T728). A quartile whose estimate is never reached has no limits at all, even where the lower limit of `S`
+//!   reaches the level (measured T717: events at 1 and 2 of 10 cases leave the 25 % row empty).
+//! - Cases with a negative time are left out; a sample of one case has no estimate, quartiles or mean (T728).
 //! - The confidence limits of the curve itself are the linear limits `S -/+ z se`, **not cut off** at 0 and 1 (Origin's
 //!   survival-function sheet holds `1.1163...` as an upper limit; measured with 90 and 95 percent, one and two
 //!   groups, `tools/origin-ref/kaplan-plots2.lines.txt`). They stand on the event rows; the start is `(0, 1, 1)`
@@ -24,11 +26,12 @@
 //! - The mean is the area under the curve up to the **largest time, censored or not**; its standard error is
 //!   `sqrt(D / (D - 1) sum A_i^2 d_i / (n_i (n_i - d_i)))` with `A_i` the area after the i-th event time and `D` the
 //!   number of events; the factor `D / (D - 1)` is applied only when the curve reaches 0 (the largest time is an
-//!   event), not when the largest time is censored (measured in six runs; one event: not measured), and its limits
-//!   are `mean -/+ z se`.
+//!   event), not when the largest time is censored (measured in six runs), and its limits are `mean -/+ z se`. With
+//!   a single event that ends the curve the factor is 1/0 and Origin leaves the standard error and limits empty;
+//!   without any event Origin prints 0 (or an uninitialised number) as the mean, so Sheaf gives none (T728).
 //! - Rank tests of groups use weights 1 (log-rank), `n_i` (Breslow, generalized Wilcoxon) and `sqrt(n_i)`
-//!   (Tarone-Ware); the statistic is chi-square with `groups - 1` degrees of freedom. Two groups measured; for
-//!   more groups the textbook quadratic form is used (not measured).
+//!   (Tarone-Ware); the statistic is chi-square with `groups - 1` degrees of freedom (the quadratic form; measured
+//!   with two, three and four groups, T728).
 //!
 //! Confidence limits of `S(t)` itself could not be read from Origin (the option only works together with its
 //! plot, which the scripting interface refuses); the linear limits above are Sheaf's choice, inferred from
@@ -42,7 +45,7 @@ use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 pub enum SurvivalError {
     /// No case with a time.
     NoCases,
-    /// A time is infinite or negative.
+    /// A time is infinite (a negative time leaves its case out, as in Origin).
     BadTime,
     /// The confidence level is not between 0 and 100 percent.
     BadLevel,
@@ -54,7 +57,7 @@ impl std::fmt::Display for SurvivalError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SurvivalError::NoCases => write!(f, "no case has a time"),
-            SurvivalError::BadTime => write!(f, "a time is negative or not finite"),
+            SurvivalError::BadTime => write!(f, "a time is not finite"),
             SurvivalError::BadLevel => write!(f, "the confidence level must lie between 0 and 100 percent"),
             SurvivalError::TooFewGroups => write!(f, "a comparison of groups needs at least two groups"),
         }
@@ -158,12 +161,13 @@ fn z_of(confidence: f64) -> Result<f64, SurvivalError> {
 /// Cases with a NaN time are left out.
 pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<KaplanMeier, SurvivalError> {
     let z = z_of(confidence)?;
+    // Origin 2016 leaves cases with a negative time out (T728: -1 and -2 of five cases gave N = 3); 0 is a time.
     let mut cases: Vec<(f64, bool)> =
-        time.iter().zip(censored).filter(|(t, _)| !t.is_nan()).map(|(&t, &c)| (t, c)).collect();
+        time.iter().zip(censored).filter(|(t, _)| !t.is_nan() && **t >= 0.0).map(|(&t, &c)| (t, c)).collect();
     if cases.is_empty() {
         return Err(SurvivalError::NoCases);
     }
-    if cases.iter().any(|(t, _)| !t.is_finite() || *t < 0.0) {
+    if cases.iter().any(|(t, _)| !t.is_finite()) {
         return Err(SurvivalError::BadTime);
     }
     // Events first among ties.
@@ -207,13 +211,25 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         i = j;
     }
 
+    // A sample of one case has no estimate in Origin 2016 (T728: the table shows `--`, no quartiles, no mean).
+    if n == 1 {
+        steps.clear();
+        rows.iter_mut().for_each(|r| r.survival = None);
+    }
     let quartiles = [25.0, 50.0, 75.0].map(|percent| {
         let level = 1.0 - percent / 100.0;
-        let first = |f: &dyn Fn(&SurvivalStep) -> f64| steps.iter().find(|st| f(st) <= level).map(|st| st.time);
-        let estimate = first(&|st| st.survival);
-        // A quartile that is not reached has no limits (T717); the largest-event-time fallback is for one that is.
-        let upper = estimate.and(first(&|st| st.upper).or_else(|| steps.last().map(|st| st.time)));
-        Quartile { percent, estimate, lower: estimate.and(first(&|st| st.lower)), upper }
+        let estimate = steps.iter().find(|st| st.survival <= level).map(|st| st.time);
+        // The limits leave out the step where the curve drops to 0 (every case left fails there, so its standard
+        // error is undefined; T728). A quartile that is not reached has no limits (T717); when the upper limit of
+        // the curve never reaches the level, the upper limit is the largest event time, but only for a quartile
+        // whose lower limit was found (T728: one event out of ten at 1 and the last at 10 give 25 %: 10, 1, 10 and
+        // 50 %: 10 with no limits).
+        let limit = |f: &dyn Fn(&SurvivalStep) -> f64| {
+            steps.iter().filter(|st| st.at_risk > st.events).find(|st| f(st) <= level).map(|st| st.time)
+        };
+        let lower = estimate.and(limit(&|st| st.lower));
+        let upper = lower.and(limit(&|st| st.upper).or_else(|| steps.last().map(|st| st.time)));
+        Quartile { percent, estimate, lower, upper }
     });
 
     // Mean: area under the curve up to the largest time; areas[k] is the area after step k.
@@ -225,20 +241,31 @@ pub fn kaplan_meier(time: &[f64], censored: &[bool], confidence: f64) -> Result<
         area += steps[k].survival * (end - steps[k].time);
         areas[k] = area;
     }
-    let first_time = steps.first().map_or(last_time, |st| st.time);
-    let mean = first_time + areas.first().copied().unwrap_or(0.0);
+    // Without an event (or with one case) Origin 2016 prints 0, or once -2.5E-212, as the mean: no value was
+    // computed, so Sheaf gives none (T728).
+    let mean = match steps.first() {
+        Some(first) => first.time + areas[0],
+        None => f64::NAN,
+    };
     let var: f64 = steps
         .iter()
         .zip(&areas)
         .filter(|(st, _)| st.at_risk > st.events)
         .map(|(st, a)| a * a * st.events as f64 / (st.at_risk as f64 * (st.at_risk - st.events) as f64))
-        .sum();
+        .sum::<f64>()
+        + 0.0; // an empty sum is -0.0
     // Origin multiplies the variance by D / (D - 1), D the number of events, when the curve reaches 0 (the largest
     // time is an event); with a censored largest time (restricted mean) it leaves the factor out. Measured: 10/9,
     // 5/4 and 10/9 with the curve at 0, 1 in the two runs ending on a censored case.
+    // With a single event that ends the curve the factor is 1/0: Origin leaves the standard error and the limits of
+    // the mean empty (T728).
     let reaches_zero = steps.last().is_some_and(|st| st.survival <= 0.0);
-    let correction = if reaches_zero && events > 1 { events as f64 / (events - 1) as f64 } else { 1.0 };
-    let mean_se = (var * correction).sqrt();
+    let correction = match (reaches_zero, events) {
+        (false, _) => 1.0,
+        (true, 1) => f64::NAN,
+        (true, d) => d as f64 / (d - 1) as f64,
+    };
+    let mean_se = if mean.is_nan() { f64::NAN } else { (var * correction).sqrt() };
     Ok(KaplanMeier {
         n,
         events,
@@ -397,7 +424,9 @@ mod tests {
     fn errors() {
         assert_eq!(kaplan_meier(&[], &[], 95.0), Err(SurvivalError::NoCases));
         assert_eq!(kaplan_meier(&[1.0], &[false], 100.0), Err(SurvivalError::BadLevel));
-        assert_eq!(kaplan_meier(&[-1.0], &[false], 95.0), Err(SurvivalError::BadTime));
+        // A negative time leaves its case out, as in Origin 2016 (T728); an infinite one is refused.
+        assert_eq!(kaplan_meier(&[-1.0], &[false], 95.0), Err(SurvivalError::NoCases));
+        assert_eq!(kaplan_meier(&[f64::INFINITY], &[false], 95.0), Err(SurvivalError::BadTime));
         assert_eq!(
             rank_test(&[(vec![1.0], vec![false]), (vec![], vec![])], RankTest::LogRank),
             Err(SurvivalError::TooFewGroups)

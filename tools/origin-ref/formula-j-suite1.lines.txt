@@ -1,0 +1,24 @@
+newbook;
+wks.ncols = 10;
+col(A) = {1, 2, 3};
+col(J) = {100, 200, 300};
+col(C) = {7, 8, 9};
+csetvalue col:=col(B) formula:="col(j)" recalc:=0;
+csetvalue col:=col(D) formula:="wcol(j)+0" recalc:=0;
+csetvalue col:=col(E) formula:="col(J)+1" recalc:=0;
+csetvalue col:=col(F) formula:="j" recalc:=0;
+#[Book1]Sheet1
+newbook;
+wks.ncols = 4;
+col(A) = {1, 2, 3};
+col(C) = {7, 8, 9};
+csetvalue col:=col(B) formula:="col(j)" recalc:=0;
+csetvalue col:=col(D) formula:="col(j+0)" recalc:=0;
+#[Book2]Sheet1
+newbook;
+wks.ncols = 4;
+col(A) = {1, 2, 3};
+col(C) = {7, 8, 9};
+col(D)[L]$ = "j";
+csetvalue col:=col(B) formula:="col(j)" recalc:=0;
+#[Book3]Sheet1

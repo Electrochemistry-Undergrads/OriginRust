@@ -1,0 +1,40 @@
+newbook;
+string bk$=page.name$;
+page.longname$="My data";
+col(1) = {1, 2, 3, 4};
+col(2) = {2, 4, 6, 8};
+plotxy iy:=(1,2) plot:=202 ogl:=<new>;
+page.longname$="My graph";
+save -i %WORK%g2.ogg;
+win -a %(bk$);
+save -i %WORK%b2.ogw;
+string W$=""; doc -e W { W$ = W$ + "%H(" + page.longname$ + ") "; };
+$W$
+doc -a %WORK%b2.ogw;
+doc -a %WORK%b2.ogw;
+string W$=""; doc -e W { W$ = W$ + "%H(" + page.longname$ + ") "; };
+$W$
+win -cd Graph1;
+win -cd Book1;
+win -cd Book2;
+win -cd Book3;
+string W$=""; doc -e W { W$ = W$ + "%H(" + page.longname$ + ") "; };
+$W$
+doc -a %WORK%g2.ogg;
+string pn$=page.name$;
+$pn$
+string W$=""; doc -e W { W$ = W$ + "%H(" + page.longname$ + ") "; };
+$W$
+string P$=""; doc -e P { P$ = P$ + "%H(" + page.longname$ + ") "; };
+$P$
+layer -c;
+?count
+string ds$="%C";
+$ds$
+doc -a %WORK%g2.ogg;
+string pn$=page.name$;
+$pn$
+string ds$="%C";
+$ds$
+string W$=""; doc -e W { W$ = W$ + "%H(" + page.longname$ + ") "; };
+$W$

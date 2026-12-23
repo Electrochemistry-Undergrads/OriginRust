@@ -8,7 +8,7 @@
 //! All functions take parallel `x` and `y` slices. A point with a missing (non-finite) X or Y is
 //! dropped before anything else.
 
-use crate::interp::{Extrapolation, InterpMethod, InterpOptions, interp1};
+use crate::interp::{Extrapolation, InterpMethod, InterpOptions, SplineBoundary, interp1};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -19,10 +19,12 @@ use std::fmt;
 /// Where [`average_curves`] evaluates the curves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CommonX {
-    /// Every X value of every curve inside the range, sorted and without repeats. When all curves
-    /// have exactly the same X values (the usual case of scans of one voltammogram that share an X
-    /// column) the X values are used as they are, row by row, in their original order and without
-    /// interpolation; that case also accepts X values that are not monotonic (a cyclic sweep).
+    /// Origin's Same as Source X. When all curves have exactly the same X values (the usual case of
+    /// scans of one voltammogram that share an X column) the X values are used as they are, row by
+    /// row, in their original order and without interpolation; that case also accepts X values that
+    /// are not monotonic (a cyclic sweep). Otherwise every X value of every curve, sorted, over the
+    /// whole range and without interpolation: at each X only the curves with a point there count, and
+    /// X values closer than 1e-8 are one (measured T729). The range is not used.
     Points,
     /// This many evenly spaced X values from the start to the end of the range.
     Evenly(usize),
@@ -227,6 +229,9 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
 
     let ordered: Vec<Vec<(f64, f64)>> =
         raw.iter().enumerate().map(|(i, c)| monotonic_increasing(c, i)).collect::<Result<_, _>>()?;
+    if options.x == CommonX::Points {
+        return Ok(pooled_points_average(&ordered));
+    }
     let starts = ordered.iter().map(|c| c[0].0);
     let ends = ordered.iter().map(|c| c[c.len() - 1].0);
     let (lo, hi) = match options.range {
@@ -238,12 +243,7 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
     }
 
     let grid: Vec<f64> = match options.x {
-        CommonX::Points => {
-            let mut all: Vec<f64> = ordered.iter().flatten().map(|p| p.0).filter(|&x| x >= lo && x <= hi).collect();
-            all.sort_by(f64::total_cmp);
-            all.dedup();
-            all
-        }
+        CommonX::Points => unreachable!("Same as Source X is averaged above"),
         CommonX::Evenly(_) | CommonX::Auto => {
             let n = match options.x {
                 CommonX::Evenly(n) => n,
@@ -297,7 +297,14 @@ pub fn average_curves(curves: &[(&[f64], &[f64])], options: &AverageOptions) -> 
                 let xs: Vec<f64> = curve.iter().map(|p| p.0).collect();
                 let ys: Vec<f64> = curve.iter().map(|p| p.1).collect();
                 let extrapolation = if full { Extrapolation::Extrapolate } else { Extrapolation::Missing };
-                let opts = InterpOptions { method, extrapolation, ..InterpOptions::default() };
+                // Origin 2016's Spline is a natural cubic spline, continued past the ends by its end cubic (T729: y = x^2
+                // on 0..5 averaged with a line gave 0.342105 at 0.5 and 29.657895 at 5.5).
+                let opts = InterpOptions {
+                    method,
+                    extrapolation,
+                    boundary: SplineBoundary::Natural,
+                    ..InterpOptions::default()
+                };
                 for (&k, v) in inside.iter().zip(interp1(&xs, &ys, &at, &opts)) {
                     out[k] = v;
                 }
@@ -337,6 +344,33 @@ fn linear_extended(pts: &[(f64, f64)], x: f64) -> f64 {
     } else {
         linear_at(pts, x)
     }
+}
+
+/// Origin's Same as Source X for curves whose X values differ (measured in Origin 2016, T729): every X value of
+/// every curve, over the whole range (not only where all curves have data), with no interpolation. At each X only the
+/// curves that have a point there count; X values closer than 1e-8 (Origin's Tolerance for Common X Values) are one
+/// X, the mean of those values (`3` and `3.0000000001` gave `3.00000000005`).
+fn pooled_points_average(curves: &[Vec<(f64, f64)>]) -> AverageResult {
+    const TOLERANCE: f64 = 1e-8;
+    let mut all: Vec<(f64, f64)> = curves.iter().flatten().copied().collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (mut xs, mut mean, mut sd, mut n, mut min, mut max) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut i = 0;
+    while i < all.len() {
+        let j = all[i..].iter().position(|p| (p.0 - all[i].0).abs() >= TOLERANCE).map_or(all.len(), |k| i + k);
+        let group = &all[i..j];
+        let (m, s, count) = mean_sd(group.iter().map(|p| p.1));
+        let (lo, hi) = min_max(group.iter().map(|p| p.1));
+        xs.push(group.iter().map(|p| p.0).sum::<f64>() / group.len() as f64);
+        mean.push(m);
+        sd.push(s);
+        n.push(count);
+        min.push(lo);
+        max.push(hi);
+        i = j;
+    }
+    AverageResult { x: xs, mean, sd, n, min, max }
 }
 
 /// Row-by-row mean of curves that share their X values, decided from the raw X slices so a missing
@@ -499,9 +533,11 @@ fn passes_through(a: (Option<(f64, f64)>, Option<(f64, f64)>), b: (Option<(f64, 
 
 /// The points where curve A meets curve B, both taken as polylines through their points in order
 /// (the curves need not be functions of X, so cyclic voltammograms work). They are sorted by
-/// position along A.
+/// position along A, or by X when A's X runs one way (as Origin 2016's `intersect` lists them, T722: a
+/// curve whose X falls gives its crossings from the smallest X up).
 ///
-/// With `include_touching` false only [`MeetKind::Crossing`] points are returned. Stretches where
+/// With `include_touching` false only [`MeetKind::Crossing`] points are returned, and an end of either
+/// curve that lies on the other (Origin lists that one too, T722; a touch inside the curves it does not). Stretches where
 /// the curves coincide are reported by their two ends as [`MeetKind::Touching`], whatever happens
 /// after them. A point on both curves that is a vertex of either one is found once.
 ///
@@ -618,7 +654,10 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
     };
     merged.retain(|h| !(h.overlap && inside_stretch(h)));
 
-    merged
+    let (last_a, last_b) = ((a.len() - 1) as f64, (b.len() - 1) as f64);
+    let at_an_end =
+        |h: &Hit| !h.overlap && (h.pa < 1e-9 || h.pa > last_a - 1e-9 || h.pb < 1e-9 || h.pb > last_b - 1e-9);
+    let mut found: Vec<Intersection> = merged
         .into_iter()
         .filter_map(|h| {
             let kind = if h.overlap {
@@ -628,7 +667,7 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
                 let rb = neighbours(&b, h.pb, (h.x, h.y));
                 if passes_through(ra, rb) { MeetKind::Crossing } else { MeetKind::Touching }
             };
-            (include_touching || kind == MeetKind::Crossing).then_some(Intersection {
+            (include_touching || kind == MeetKind::Crossing || at_an_end(&h)).then_some(Intersection {
                 x: h.x,
                 y: h.y,
                 kind,
@@ -636,7 +675,13 @@ pub fn intersections(ax: &[f64], ay: &[f64], bx: &[f64], by: &[f64], include_tou
                 position_b: h.pb,
             })
         })
-        .collect()
+        .collect();
+    let rising = a.windows(2).all(|w| w[1].0 >= w[0].0);
+    let falling = a.windows(2).all(|w| w[1].0 <= w[0].0);
+    if falling && !rising {
+        found.sort_by(|p, q| p.x.total_cmp(&q.x));
+    }
+    found
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -664,7 +709,8 @@ pub struct PolygonArea {
 }
 
 /// The area enclosed by a curve, closed by a straight line from its last point back to its first
-/// (Gauss's shoelace formula). Returns `None` when fewer than three different points remain.
+/// (Gauss's shoelace formula). One or two points, or points on a line, give an area of 0 as in Origin 2016's
+/// `polyarea` (T729); `None` only when no point has numbers.
 ///
 /// `signed_area = 1/2 * sum(x_i*y_{i+1} - x_{i+1}*y_i)` over the closed point list, and the
 /// centroid is `sum((x_i + x_{i+1}) * c_i) / (6 * signed_area)` (and the same for y) with
@@ -675,7 +721,7 @@ pub fn polygon_area(x: &[f64], y: &[f64]) -> Option<PolygonArea> {
     if pts.len() > 1 && pts.first() == pts.last() {
         pts.pop();
     }
-    if pts.len() < 3 {
+    if pts.is_empty() {
         return None;
     }
     let origin = pts[0];
@@ -700,7 +746,7 @@ pub fn polygon_area(x: &[f64], y: &[f64]) -> Option<PolygonArea> {
         area: signed_area.abs(),
         centroid,
         perimeter,
-        self_intersecting: is_self_intersecting(&q),
+        self_intersecting: n >= 3 && is_self_intersecting(&q),
     })
 }
 
@@ -883,8 +929,13 @@ mod tests {
 
     #[test]
     fn degenerate_inputs() {
-        assert!(polygon_area(&[0.0, 1.0], &[0.0, 1.0]).is_none());
-        assert!(polygon_area(&[0.0, 0.0, 0.0], &[1.0, 1.0, 1.0]).is_none());
+        // Origin 2016's polyarea gives 0 for one point, two points and three on a line (T729).
+        for (x, y) in [(&[1.0][..], &[1.0][..]), (&[0.0, 2.0], &[0.0, 2.0]), (&[0.0, 0.0, 0.0], &[1.0, 1.0, 1.0])] {
+            let p = polygon_area(x, y).unwrap();
+            assert_eq!((p.area, p.signed_area, p.centroid), (0.0, 0.0, None));
+            assert!(!p.self_intersecting);
+        }
+        assert!(polygon_area(&[f64::NAN], &[1.0]).is_none());
         // Three points on a line: area zero, no centroid, folds back.
         let p = polygon_area(&[0.0, 1.0, 2.0], &[0.0, 1.0, 2.0]).unwrap();
         assert!(close(p.area, 0.0) && p.centroid.is_none());
@@ -966,7 +1017,31 @@ mod tests {
         let r = intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], true);
         assert_eq!(r.len(), 1);
         assert_eq!(r[0].kind, MeetKind::Touching);
-        assert!(intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], false).is_empty());
+        // Origin lists an end that lies on the other curve also without the touching points (T722).
+        assert_eq!(intersections(&[0.0, 1.0], &[0.0, 1.0], &[-1.0, 3.0], &[1.0, 1.0], false).len(), 1);
+    }
+
+    #[test]
+    fn intersections_as_origins_intersect() {
+        // T722, measured in Origin 2016 (re-workspace/scratch/intersect-touch, intersect with its defaults).
+        let line = |y: f64, to: f64| ([0.0, to], [y, y]);
+        let xs = |r: &[Intersection]| r.iter().map(|p| p.x).collect::<Vec<f64>>();
+        let x = [0.0, 1.0, 2.0, 3.0, 4.0];
+        let (lx, ly) = line(0.5, 4.0);
+        let zigzag = [0.0, 1.0, 0.0, 1.0, 0.0];
+        assert_eq!(xs(&intersections(&x, &zigzag, &lx, &ly, false)), [0.5, 1.5, 2.5, 3.5]);
+        // A curve whose X falls: the same points, from the smallest X up.
+        let back = [4.0, 3.0, 2.0, 1.0, 0.0];
+        assert_eq!(xs(&intersections(&back, &zigzag, &lx, &ly, false)), [0.5, 1.5, 2.5, 3.5]);
+        // A peak that touches the line is not listed.
+        let (lx, ly) = line(2.0, 4.0);
+        assert!(intersections(&x, &[0.0, 1.0, 2.0, 1.0, 0.0], &lx, &ly, false).is_empty());
+        // A crossing at a vertex of both curves, once.
+        assert_eq!(xs(&intersections(&x, &[0.0, 1.0, 2.0, 3.0, 4.0], &x, &[4.0, 3.0, 2.0, 1.0, 0.0], false)), [2.0]);
+        // Touch at x 1 (left out), crossing at the vertex x 3, and the curve ends on the line at x 5.
+        let (lx, ly) = line(1.0, 5.0);
+        let x6 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        assert_eq!(xs(&intersections(&x6, &[0.0, 1.0, 0.0, 1.0, 2.0, 1.0], &lx, &ly, false)), [3.0, 5.0]);
     }
 
     #[test]
@@ -1019,25 +1094,86 @@ mod tests {
     }
 
     #[test]
-    fn different_x_on_the_union_of_points() {
-        // y = 2x on x = 0, 2, 4 and y = 2x + 2 on x = 1, 3, 5. Intersection range is 1..=4.
-        let (xa, ya) = ([0.0, 2.0, 4.0], [0.0, 4.0, 8.0]);
-        let (xb, yb) = ([1.0, 3.0, 5.0], [4.0, 8.0, 12.0]);
-        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
-        assert_eq!(r.x, [1.0, 2.0, 3.0, 4.0]);
-        // Means of 2x and 2x + 2 are 2x + 1.
-        for (x, m) in r.x.iter().zip(&r.mean) {
-            assert!(close(*m, 2.0 * x + 1.0), "{x} {m}");
+    fn full_range_spline_is_natural_and_continues_its_end_cubic_as_origin() {
+        // Origin 2016 (T729, re-workspace/scratch/t729/cm2.out.txt): avecurves avex:=full interp:=1 (Spline) npts:=13
+        // of y = x^2 on 0..5 and y = 10 - x on 1..6.
+        let x1 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        let y1 = x1.map(|x: f64| x * x);
+        let x2 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let y2 = x2.map(|x: f64| 10.0 - x);
+        let o = AverageOptions { x: CommonX::Evenly(13), range: XRange::Full, method: AverageMethod::CubicSpline };
+        let r = average_curves(&[(&x1, &y1), (&x2, &y2)], &o).unwrap();
+        let origin = [
+            5.0,
+            4.921052631578948,
+            5.0,
+            5.3618421052631575,
+            6.0,
+            6.881578947368421,
+            8.0,
+            9.361842105263158,
+            11.0,
+            12.921052631578947,
+            15.0,
+            17.078947368421055,
+            19.0,
+        ];
+        for (k, (m, o)) in r.mean.iter().zip(origin).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "{k}: {m} vs Origin {o}");
         }
-        assert!(r.sd.iter().all(|s| close(*s, 2.0_f64.sqrt()))); // values differ by 2: SD = 2/sqrt(2)
-        assert_eq!(r.n, [2; 4]);
+        assert_eq!(r.n, [2; 13]);
+        // The common range 1..5 in 9 points gives the same values (cm3.out.txt).
+        let common = AverageOptions { x: CommonX::Evenly(9), range: XRange::Intersection, ..o };
+        let r = average_curves(&[(&x1, &y1), (&x2, &y2)], &common).unwrap();
+        for (k, (m, o)) in r.mean.iter().zip(&origin[2..11]).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "common {k}: {m} vs Origin {o}");
+        }
+        // y = x^3 on 0..5 with the same line (cm3.out.txt).
+        let y3 = x1.map(|x: f64| x * x * x);
+        let r = average_curves(&[(&x1, &y3), (&x2, &y2)], &o).unwrap();
+        let origin = [
+            5.0,
+            4.8169856459330145,
+            5.0,
+            5.924043062200957,
+            8.0,
+            11.611842105263158,
+            17.0,
+            24.50358851674641,
+            35.0,
+            48.998803827751196,
+            65.0,
+            81.0011961722488,
+            95.0,
+        ];
+        for (k, (m, o)) in r.mean.iter().zip(origin).enumerate() {
+            assert!((m - o).abs() < 1e-12 * o.abs().max(1.0), "cubic {k}: {m} vs Origin {o}");
+        }
+    }
+
+    #[test]
+    fn same_as_source_x_pools_the_points_as_origin() {
+        // Measured in Origin 2016 (T729, re-workspace/scratch/t729/cm1.out.txt): avecurves avex:=same with X 0..4
+        // and 0.5..4.5 lists every X with the one curve that has it; X 3 and 3.0000000001 are one X.
+        let (xa, ya) = ([0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 2.0, 5.0, 4.0]);
+        let (xb, yb) = ([0.5, 1.5, 2.5, 3.5, 4.5], [2.0, 2.0, 6.0, 6.0, 2.0]);
+        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
+        assert_eq!(r.x, [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]);
+        assert_eq!(r.mean, [1.0, 2.0, 3.0, 2.0, 2.0, 6.0, 5.0, 6.0, 4.0, 2.0]);
+        assert_eq!(r.n, [1; 10]);
+        let (xc, yc) = ([0.0, 1.0, 2.0, 3.0000000001, 4.0], [5.0; 5]);
+        let r = average_curves(&[(&xa, &ya), (&xc, &yc)], &sheaf_points()).unwrap();
+        assert_eq!(r.x.len(), 5);
+        assert!(close(r.x[3], 3.00000000005));
+        assert_eq!(r.mean, [3.0, 4.0, 3.5, 5.0, 4.5]);
+        assert_eq!(r.n, [2; 5]);
     }
 
     #[test]
     fn union_range_uses_fewer_curves_at_the_ends() {
         let (xa, ya) = ([0.0, 2.0, 4.0], [0.0, 4.0, 8.0]);
         let (xb, yb) = ([1.0, 3.0, 5.0], [4.0, 8.0, 12.0]);
-        let o = AverageOptions { range: XRange::Union, ..sheaf_points() };
+        let o = AverageOptions { x: CommonX::Evenly(6), range: XRange::Union, ..sheaf_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         assert_eq!(r.x, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
         assert_eq!(r.n, [1, 2, 2, 2, 2, 1]);
@@ -1068,7 +1204,8 @@ mod tests {
         let (xb, yb) = ([0.0, 0.25, 0.5, 1.0], [2.0, 2.0, 2.0, 2.0]);
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &sheaf_points()).unwrap();
         assert_eq!(r.x, [0.0, 0.25, 0.5, 1.0]);
-        assert_eq!(r.mean, [1.0, 2.25, 3.5, 6.0]);
+        // At 0.25 only the second curve has a point (no interpolation in Same as Source X).
+        assert_eq!(r.mean, [1.0, 2.0, 3.5, 6.0]);
     }
 
     #[test]
@@ -1102,16 +1239,22 @@ mod tests {
     }
 
     #[test]
-    fn spline_method_reproduces_a_cubic_exactly_enough() {
-        // A cubic spline (not-a-knot) is exact for a cubic: y = x^3 on two different grids.
+    fn spline_method_reproduces_a_line_and_is_smooth_between_points() {
+        // The natural cubic spline of Origin's Spline (T729) is exact for a straight line and close for a smooth curve.
         let xa: Vec<f64> = (0..=8).map(|k| f64::from(k) * 0.5).collect();
         let xb: Vec<f64> = (0..=6).map(|k| f64::from(k) * 0.7).collect();
-        let ya: Vec<f64> = xa.iter().map(|x| x * x * x).collect();
-        let yb: Vec<f64> = xb.iter().map(|x| x * x * x).collect();
+        let line = |x: &f64| 3.0 * x - 1.0;
+        let (ya, yb): (Vec<f64>, Vec<f64>) = (xa.iter().map(line).collect(), xb.iter().map(line).collect());
         let o = AverageOptions { x: CommonX::Evenly(5), method: AverageMethod::CubicSpline, ..sheaf_points() };
         let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
         for (x, m) in r.x.iter().zip(&r.mean) {
-            assert!((m - x * x * x).abs() < 1e-9, "{x} {m}");
+            assert!((m - line(x)).abs() < 1e-12, "{x} {m}");
+        }
+        let (ya, yb): (Vec<f64>, Vec<f64>) =
+            (xa.iter().map(|x| x.sin()).collect(), xb.iter().map(|x| x.sin()).collect());
+        let r = average_curves(&[(&xa, &ya), (&xb, &yb)], &o).unwrap();
+        for (x, m) in r.x.iter().zip(&r.mean) {
+            assert!((m - x.sin()).abs() < 2e-2, "{x} {m}");
         }
     }
 

@@ -185,7 +185,7 @@ impl FindFilesDialog {
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut self.folder).desired_width(320.0));
                         if ui.button("Browse...").clicked()
-                            && let Some(dir) = rfd::FileDialog::new().pick_folder()
+                            && let Some(dir) = crate::file_dialog::FileDialog::new().pick_folder()
                         {
                             self.folder = dir.display().to_string();
                         }

@@ -1,0 +1,140 @@
+int rc = run.LoadOC(%WORK%epw-ref.c, 16);
+?rc
+newbook name:=T03;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT03 = sheaf_epw(0.12, 0, 0.03);
+?rT03
+#[T03]Sheet1
+newbook name:=T04;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT04 = sheaf_epw(0.12, 0, 0.04);
+?rT04
+#[T04]Sheet1
+newbook name:=T05;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT05 = sheaf_epw(0.12, 0, 0.05);
+?rT05
+#[T05]Sheet1
+newbook name:=T07;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT07 = sheaf_epw(0.12, 0, 0.07);
+?rT07
+#[T07]Sheet1
+newbook name:=T08;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT08 = sheaf_epw(0.12, 0, 0.08);
+?rT08
+#[T08]Sheet1
+newbook name:=T09;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT09 = sheaf_epw(0.12, 0, 0.09);
+?rT09
+#[T09]Sheet1
+newbook name:=T10;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT10 = sheaf_epw(0.12, 0, 0.1);
+?rT10
+#[T10]Sheet1
+newbook name:=T15;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT15 = sheaf_epw(0.12, 0, 0.15);
+?rT15
+#[T15]Sheet1
+newbook name:=T20;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+double rT20 = sheaf_epw(0.12, 0, 0.2);
+?rT20
+#[T20]Sheet1
+newbook name:=K02;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.05;
+double rK02 = sheaf_epw(0.12, 0, 0.02);
+?rK02
+#[K02]Sheet1
+newbook name:=L02;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[31]=col(B)[31]+0.05;
+double rL02 = sheaf_epw(0.12, 0, 0.02);
+?rL02
+#[L02]Sheet1
+newbook name:=K06;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.05;
+double rK06 = sheaf_epw(0.12, 0, 0.06);
+?rK06
+#[K06]Sheet1
+newbook name:=L06;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[31]=col(B)[31]+0.05;
+double rL06 = sheaf_epw(0.12, 0, 0.06);
+?rL06
+#[L06]Sheet1
+newbook name:=K12;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.05;
+double rK12 = sheaf_epw(0.12, 0, 0.12);
+?rK12
+#[K12]Sheet1
+newbook name:=L12;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[31]=col(B)[31]+0.05;
+double rL12 = sheaf_epw(0.12, 0, 0.12);
+?rL12
+#[L12]Sheet1
+newbook name:=M9;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+1e-09;
+double rM9 = sheaf_epw(0.12, 0, 0.06);
+?rM9
+#[M9]Sheet1
+newbook name:=M6;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+1e-06;
+double rM6 = sheaf_epw(0.12, 0, 0.06);
+?rM6
+#[M6]Sheet1
+newbook name:=M4;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.0001;
+double rM4 = sheaf_epw(0.12, 0, 0.06);
+?rM4
+#[M4]Sheet1
+newbook name:=M3;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21]=col(B)[21]+0.001;
+double rM3 = sheaf_epw(0.12, 0, 0.06);
+?rM3
+#[M3]Sheet1
+newbook name:=R20;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[381]=col(B)[381]+0.05;
+double rR20 = sheaf_epw(0.12, 0, 0.06);
+?rR20
+#[R20]Sheet1
+newbook name:=STEP;
+col(A)=data(0,20,0.05);
+col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
+col(B)[21:401]=col(B)[21:401]+0.05;
+double rSTEP = sheaf_epw(0.12, 0, 0.06);
+?rSTEP
+#[STEP]Sheet1

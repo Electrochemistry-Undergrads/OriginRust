@@ -1,0 +1,26 @@
+newbook;
+col(1) = {1, 2, 3};
+newbook;
+col(1) = {10, 20, 30};
+win -a Book1;
+csetvalue col:=col(B) formula:="[Book2]Sheet1!col(A)*2" recalc:=1;
+wks.addcol();
+csetvalue col:=col(C) formula:="col(A)*2" recalc:=1;
+#[Book1]Sheet1
+double v1 = col(B)[1]; double v2 = col(C)[2];
+?v1
+?v2
+save -i %WORK%b5.ogw;
+win -cd Book1;
+win -cd Book2;
+doc -a %WORK%b5.ogw;
+#[Book1]Sheet1
+$wks.col2.formula$
+$wks.col3.formula$
+col(A)[2] = 50;
+#[Book1]Sheet1
+newbook;
+col(1) = {7, 8, 9};
+win -a Book1;
+col(A)[3] = 60;
+#[Book1]Sheet1

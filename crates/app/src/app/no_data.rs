@@ -27,7 +27,7 @@ impl SheafApp {
             .and_then(|p| p.file_stem())
             .map(|n| format!("{} (no data).opj", n.to_string_lossy()))
             .unwrap_or_else(|| "Untitled.opj".to_string());
-        let mut chooser = rfd::FileDialog::new()
+        let mut chooser = crate::file_dialog::FileDialog::new()
             .set_title("Save project without data")
             .add_filter("Origin project (*.opj)", &["opj"])
             .add_filter("Sheaf project (*.sheaf)", &[project_file::EXTENSION])

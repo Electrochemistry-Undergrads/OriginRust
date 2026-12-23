@@ -558,7 +558,7 @@ pub struct SimulateSurfaceArgs {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Format {
-    /// Decide from the file content; .xls, .xlsx and .xlsm files are Excel workbooks.
+    /// Detect instrument and workbook files, including VAMAS XPS (.vms, .vamas); otherwise delimited text.
     Auto,
     /// CH Instruments text export.
     Chi,
@@ -1910,6 +1910,9 @@ pub enum PeakBaselineKind {
     /// Origin's Asymmetric Least Squares Smoothing (--als-asymmetric, --als-threshold,
     /// --als-smoothing, --als-iterations).
     Als,
+    /// Origin's End Points Weighted: lines through the data points of both end stretches that lie
+    /// on their smoothed curve (--end-points, 12 % by default).
+    EndPointsWeighted,
 }
 
 /// Origin's Peak Analyzer goals that only make the baseline (analysis-tools 11.5).
@@ -2758,6 +2761,9 @@ pub enum AnalyzeTool {
         /// ALS baseline: Number of Iterations.
         #[arg(long, default_value_t = 10)]
         als_iterations: usize,
+        /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
+        #[arg(long, default_value_t = 12.0)]
+        end_points: f64,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
         /// or the valley to the next peak) or half-height.
         #[arg(long, value_enum)]

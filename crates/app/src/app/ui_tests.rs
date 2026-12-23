@@ -31,6 +31,8 @@ mod data_range_statistics;
 mod duplicate_entries;
 mod excel;
 mod export_themes;
+#[cfg(target_os = "linux")]
+mod file_dialog;
 mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
@@ -46,6 +48,7 @@ mod graph_scale;
 mod graph_zoom;
 mod grouped_indexed;
 mod hexbin;
+mod import_columns;
 mod import_themes;
 mod label_frames;
 mod label_whiteout;
@@ -862,7 +865,7 @@ fn a_dropped_data_file_goes_through_the_import_window() {
     assert!(h.state().import.is_some(), "the import window is open");
     assert_eq!(project(&h).windows.len(), 0, "nothing is imported before the user confirms");
     // The preview shows the detected columns.
-    assert!(h.query_by_label("B(Y)").is_some());
+    assert!(h.query_by_label("Import B(Y)").is_some());
     click(&mut h, "Import Mode");
     click(&mut h, "Make a graph of each file");
     click(&mut h, "OK");
@@ -2358,10 +2361,11 @@ fn analyze_peaks_runs_from_the_analysis_menu_and_undoes_in_one_step() {
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");
     let b = project(&h).workbooks().next().unwrap();
-    assert_eq!(b.sheets.len(), 2);
-    assert!(b.sheets[1].name.starts_with("PeakAnalysis"), "{}", b.sheets[1].name);
-    assert_eq!(b.sheets[0].columns.len(), 3, "a baseline column beside the data");
-    let center = b.sheets[1].column_by_name("Center").unwrap().numeric().unwrap().to_vec();
+    // Origin's three sheets of the Integrate goal (T333), nothing beside the data.
+    let names: Vec<&str> = b.sheets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names[1..], ["Integration_Result1", "Integrated_Curve_Data1", "Plot_Data1"][..], "{names:?}");
+    assert_eq!(b.sheets[0].columns.len(), 2, "nothing beside the data");
+    let center = b.sheets[1].columns[7].numeric().unwrap().to_vec();
     assert_eq!(center.len(), 2);
     assert!((center[0] - 6.0).abs() < 1e-9 && (center[1] - 13.0).abs() < 1e-9, "{center:?}");
     assert_eq!(h.state().doc.undo_label(), Some("Analyze peaks"));
@@ -2410,9 +2414,10 @@ fn peak_analyzer_anchors_are_picked_on_the_graph() {
     assert!(!h.state().graphs[&gid].reader, "the reader goes off when the picking stops");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());
-    // The baseline beside the data is the line through the picked anchors.
+    // The baseline in Plot_Data1 (Origin's Integrate goal, T333) is the line through the picked anchors.
     let b = project(&h).workbooks().next().unwrap();
-    let base = b.sheets[0].columns[2].numeric().unwrap().to_vec();
+    assert_eq!(b.sheets[3].name, "Plot_Data1");
+    let base = b.sheets[3].columns[1].numeric().unwrap().to_vec();
     let line = |x: f64| 0.5 + 0.05 * x;
     assert!((base[0] - line(0.0)).abs() < 1e-3 && (base[199] - line(19.9)).abs() < 1e-3, "{} {}", base[0], base[199]);
 }

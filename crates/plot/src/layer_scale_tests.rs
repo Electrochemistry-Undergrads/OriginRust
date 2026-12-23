@@ -50,10 +50,13 @@ fn a_colour_mapped_plot_draws_no_scale_until_one_is_added() {
     let f2 = frame(&p, g);
     let _ = (f, &before);
     let scene = layout::build_scene(&p, g, &FixedMetrics).unwrap();
-    assert_eq!(strips(&scene, f2), 64, "the same 64 strip ramp as the hexbin scale");
+    // Origin 2016 (T80): black, eight level colours, grey; labels at the level bounds, no title.
+    assert_eq!(strips(&scene, f2), 10, "ten blocks");
     let t = texts(&doc(&svg_of(&p, g)));
-    assert!(t.iter().any(|s| s == "Depth"), "titled with the Z column: {t:?}");
-    assert!(t.iter().any(|s| s == "8"), "ticks over 1..9: {t:?}");
+    assert!(!t.iter().any(|s| s == "Depth"), "no title by default: {t:?}");
+    for label in ["1.000", "2.000", "5.000", "9.000"] {
+        assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
+    }
     let obj = &scene.layers[0].objects;
     assert!(obj.iter().any(|o| o.kind == scene::ObjectKind::Scale(0)));
     let o = obj.iter().find(|o| o.kind == scene::ObjectKind::Scale(0)).unwrap();
@@ -156,5 +159,19 @@ fn a_click_on_the_scale_picks_it() {
     match hit::hit_test(&scene, c, 2.0) {
         hit::Hit::Object { kind, .. } => assert_eq!(kind, scene::ObjectKind::Scale(0)),
         other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn equal_values_widen_the_colour_scale() {
+    // Origin 2016 (T737, re-workspace/scratch/t80/cs5.out.txt): Z all 4 gave the labels 3.600 to 4.400 and green symbols.
+    let (mut p, g) = graph(true, false);
+    let z = p.graph(g).unwrap().layers[0].plots[0].color_from.unwrap();
+    let n = p.column(z).unwrap().len();
+    p.column_mut(z).unwrap().data = sheaf_core::ColumnData::numeric(vec![4.0; n]);
+    add(&mut p, g, LayerScaleKind::Color);
+    let t = texts(&doc(&svg_of(&p, g)));
+    for label in ["3.600", "4.000", "4.400"] {
+        assert!(t.iter().any(|s| s == label), "{label} in {t:?}");
     }
 }

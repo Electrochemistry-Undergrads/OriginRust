@@ -152,7 +152,7 @@ impl SheetExportDialog {
                     if ui.button("Save as...").clicked() {
                         let ext = self.file_type.extension();
                         let stem = if book.long_name.is_empty() { &book.name } else { &book.long_name };
-                        let mut chooser = rfd::FileDialog::new()
+                        let mut chooser = crate::file_dialog::FileDialog::new()
                             .set_title("Export worksheet")
                             .add_filter("Comma-separated", &["csv"])
                             .add_filter("Text", &["txt", "dat", "tsv"])

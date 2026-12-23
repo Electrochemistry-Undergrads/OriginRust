@@ -3339,7 +3339,7 @@ Measured through COM: `plotxy iy:=[Book]Sheet1!(1,2) plot:=201 ogl:=[<new templa
 
 - Bubbles are open circles in the first colour (black rings). Their width is linear in Z from the smallest to the largest value: measured on the 800 px export 2.5, 5, 7, 9, 12, 14, 19 and 22 px (about 2.4 to 21 pt) for Z = 1, 2, 3, 4, 5, 6, 8, 9. Sheaf uses 2 pt to 20 pt (the outline adds the rest).
 - Origin adds a size legend beside the frame (title = the Z column, four circles labelled 1.00, 3.66, 6.32, 8.98: the smallest value and three equal steps to the largest). Drawn only by Add Bubble Scale (section 27).
-- Colour mapped symbols: Origin's default colour map was not measured (no plot number reached the Color Mapped command); Sheaf maps the smallest to the largest Z over blue, cyan, green, yellow and red. Graph > New Color Scale and the legend's Add Color Scale draw one (section 27).
+- Colour mapped symbols (measured T80, section 27a): Origin 2016's plot 247 (`worksheet -p 247 scatter`, the colour linked to the column to the right) colours each symbol by one of eight equal levels from the smallest to the largest Z: red, orange, yellow, yellow-green, green, cyan, azure, blue (`plots::SYMBOL_LEVELS`); Sheaf does the same. Graph > New Color Scale and the legend's Add Color Scale draw the scale (section 27).
 - Model: `Plot::size_from` and `Plot::color_from` name the Z column (found from the Z designation after the Y column by `Project::z_column_for`); `Template::Bubble`, `ColorMapped`, `BubbleColorMapped`; CLI `-t bubble` needs a project file with a Z column. `.opj`: written as plain scatter, the save warns.
 
 ### 14.17 Pie; what was seen of polar (T12)
@@ -3389,7 +3389,8 @@ pictures `rad1.png`, `rad2_*.png`, `rad4.png`):
 - **First spoke and direction.** The first row is the spoke straight up and the others follow clockwise, evenly spaced.
 - **Spoke names.** The X column's cells (text or numbers, e.g. 10, 20, 30) name the spokes, outside the outer polygon; with no X column the row numbers 1, 2, 3, ... do.
 - **Scale.** One radial scale with its tick labels on the first spoke, upwards from the centre. The centre is the axis' lower limit, not 0: values 2.1 to 5.2 gave 1.5 to 5.5 with the label 1.5 at the centre and 5.5 at the top vertex, values 0 to 4 gave -1 to 5, values -4 to -1 gave -4.5 to -0.5. The limits are the values plus the 8 % margin rounded outwards to whole steps, and the step is half of the one the usual table gives for that span (0.5 for spans of 3 and 3.1 where a Y axis has 1; 1 for a span of 4 where a Y axis has 2).
-- **Grid.** One grey polygon at every radius tick up to the outer polygon, and a spoke to every vertex; the outline is a polygon without ticks.
+- **Grid.** One grey polygon at every radius tick up to the outer polygon, and a spoke to every vertex; the outline is a polygon without ticks. Colours (measured T739, `re-workspace/scratch/t739/radar.png`, made with `run.section(plot, Radar)`): the rings, the outer polygon included, are thin Gray lines (#848484 in the anti-aliased picture, Gray 128), the spokes thin black lines; there is no heavier outline. Sheaf draws the same since T739 (before, a thick black outline and light grey spokes).
+- **Symbols.** The plots step through the symbol shapes (black square, red circle, ...), as the legend measurement below shows; Sheaf's radar template increments the shape since T739 (before, every plot had squares).
 - **Page and legend.** The page is 8.0 by 6.125 in; the layer is 61.2 % wide and 75.4 % high with its left edge at 11.7 % and top at 10.9 % of the page. The legend (line + symbol swatches, black square then red circle) stands at the layer's top right corner: its box spans 69 % to 79 % of the page width and 4 % to 14 % of its height.
 - Each Y column is one plot, a closed polygon (line + symbol by default) joining its values on the spokes.
 
@@ -5010,7 +5011,7 @@ and its range moves so that the value under the right-click becomes the middle (
 
 ### 15.8 Origin project files
 
-The `.opj` reader reads the layers of a panel graph as independent layers with the limits stored in the file, so the owner's panel graphs already draw at Origin's ranges without links (only the second layer of a double-Y graph is linked, by the rule of section 12.7). Where Origin stores `layer.link`, `x.link` and `y.link` was not found in the layer header (section 12.7 lists bytes that differ for the linked layer of a double-Y graph); reading panel links, and writing panel graphs, needs that first.
+The `.opj` reader reads a panel graph's links (opj-format.md 13.13): a layer header's byte `0xAB` names its parent layer, the frame becomes a fraction of the parent's, and the `X1`/`Y1` objects of the linked layer give its straight X and Y scale links (`graph.rs` `link_panels`); the writer stores them the same way, and Origin 2016 reported `layer.link`, `layer.x.link` and `layer.y.link` as written. The second layer of a double-Y graph is linked by the rule of section 12.7.
 
 ### 15.9 Deliberate differences from Origin
 
@@ -7524,6 +7525,13 @@ Sheaf: `Project::add_graph(Template::default())` (the Line template, which carri
 axes with nothing to plot run 0 to 1. The graph is one undo step ("New graph") and is shown in front.
 UNMEASURED Sheaf choices: the axis ranges and the look of an empty layer.
 
+User-requested toolbar behavior (2026-12-13): when a worksheet is active with columns selected,
+the Standard graph icon is labelled **Plot Selected Columns** and creates a Line graph using the
+selected numeric Y/Z columns and their associated X columns. This uses the same selection rules and
+one Undo step as Plot > Line. File > New > Graph always creates an empty graph; the toolbar icon also
+creates an empty graph when there is no worksheet selection. This selection-sensitive shortcut is
+Sheaf behavior, not a claim of Origin parity.
+
 ## 26. Copy Format and Paste Format (T72, measured 2026-11-15/16, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 20-X, Line + Symbol graphs). One styled source graph ("Src": axis colours, tick-label sizes and colours, layer background yellow, x scale 2 to 8, layer width 40 % and top 5 %, page width 5200, a text label of size 40 in red, plot colours, symbol size and shape) and untouched targets of the same data; clicks, right-clicks and menu choices sent by `tools/origin-ref/origin-dialog.ps1 -NoDialog` (`@CLICK`, `@RCLICK`, `@MOVE`, `@KEY`, `@SHOT`), the layer, axis, page and text-object properties read back with `?layer.x.color`, `?layer.x.label.pt`, `?layer.color`, `?layer.x.from`, `?layer.width`, `?txName.fsize` and so on (raw outputs and pictures are local: `re-workspace/scratch/t72/`). Anything not listed is **unmeasured**.
@@ -7854,9 +7862,10 @@ Sheaf (this slice):
 - Automatic placement: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
   colour scale takes (`hexbin::scale_reserve`; the bubble scale 6 pt less than that plus its widest circle), the
   room added to the layer's label edges (`layer_scale::reserve`). Not drawn on polar and ternary layers.
-- Colour scale: the bar of `hexbin::draw_color_bar` (64 strips of `plots::map_color`, title in the Y title font,
-  nice ticks from `sunburst::scale_ticks` over `plots::z_range`, the smallest to the largest finite Z of the
-  plot's rows). Title: the Z column's name.
+- Colour scale: Origin's level bar (`hexbin::draw_level_bar`, measured T80, 27a): ten equal blocks, black at the
+  bottom, the eight symbol levels from red up to blue, light grey at the top, and nine labels at the block
+  boundaries, the level bounds `lo + k (hi - lo) / 8` over `plots::z_range` with 4 significant digits. No title
+  unless one is given (Origin shows none); before T80 a 64-strip blue-to-red ramp titled with the Z column.
 - Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
   `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
   titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
@@ -7897,6 +7906,26 @@ Sheaf (this slice):
 - Open: a properties dialog (orientation, levels, labels, background, nested layout), a
   Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
   own), the real default colour map.
+
+### 27a. Measured in Origin 2016 (T80, 2026-12-15)
+
+Scripts `tools/origin-ref/color-scale-suite1.lines.txt` and `-suite2` (raw output and pictures in
+`re-workspace/scratch/t80/`): Graph > New Color Scale is the LabTalk command `Spectrum -s` (Standard.ogs section
+`[spectrum]`), Add Bubble Scale `Bubble -s`. A colour mapped scatter (plot 247) has no colour scale until one is
+added. With Z 1..9 the symbols were red (1), orange (2), yellow (3), #84FF00 (4), green (5), cyan (6), #0084FF (7) and
+blue (8 and 9); the scale `SPECTRUM1` had, from the bottom, black, those eight colours and #C6C6C6, with the labels
+1.000 to 9.000 at the boundaries and no title. Z 0..100 gave the labels 0.000, 12.50, 25.00, ..., 100.0, Z 1..2
+1.000, 1.125, ..., 2.000, and three points with Z 3, 7, 4 the labels 3.000 to 7.000 in steps of 0.5 with the symbols
+red, blue and yellow: always eight equal levels between the smallest and largest Z. From a script on Origin's hidden
+window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10), which is not
+the menu's placement; where the menu puts it stays unmeasured, and Sheaf keeps its slot right of the frame. A bubble
+plot (plot 193) gets its bubble scale `BUBBLELEGEND1` when it is made (right of the frame near the top, title the Z
+column, labels 1.00, 3.66, 6.32, 8.98, as 14.16), and `Bubble -s` then adds no second one.
+
+T737 (`tools/origin-ref/color-scale-suite3.lines.txt`): with every Z equal to 4 the symbols were green (the middle
+level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %); Sheaf widens the same way (a
+zero to -1..1, its own choice). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
+below the levels), not left out; Sheaf does the same.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 

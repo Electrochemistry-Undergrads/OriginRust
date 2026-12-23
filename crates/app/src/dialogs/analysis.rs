@@ -568,6 +568,8 @@ enum ChainBaselineKind {
     Picked,
     /// Asymmetric Least Squares Smoothing (T318).
     Als,
+    /// End Points Weighted (T328): straight lines through the data points the two end stretches keep.
+    EndPointsWeighted,
 }
 
 /// The Goal page of Origin's Peak Analyzer.
@@ -982,6 +984,8 @@ pub struct AnalysisDialog {
     chain_custom_y: f64,
     /// Asymmetric Least Squares Smoothing's settings (T318).
     chain_als: AlsOptions,
+    /// End Points Weighted's End Points(%) (Origin's default 12, T328).
+    chain_end_points: f64,
     /// Use Existing Dataset: the index of the column in `reference_choices`, and that column's
     /// points against its X, read in `show` when the choice changes.
     chain_dataset: usize,
@@ -1703,6 +1707,7 @@ impl AnalysisDialog {
             chain_const: Some(BaselineStat::Minimum),
             chain_custom_y: 0.0,
             chain_als: AlsOptions::default(),
+            chain_end_points: 12.0,
             chain_dataset: 0,
             chain_dataset_points: None,
             find_method: 0,
@@ -1917,7 +1922,7 @@ impl AnalysisDialog {
                 const BASELINE_GOAL_MODES: [(&str, Option<ChainBaselineKind>); 4] = [
                     ("User Defined", Some(ChainBaselineKind::SecondDerivative)),
                     ("XPS", None),
-                    ("End Points Weighted", None),
+                    ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
                 ];
                 const MODES: [(&str, Option<ChainBaselineKind>); 8] = [
@@ -1926,7 +1931,7 @@ impl AnalysisDialog {
                     ("Use Existing Dataset", Some(ChainBaselineKind::Dataset)),
                     ("XPS", None),
                     ("None (Y=0)", Some(ChainBaselineKind::None)),
-                    ("End Points Weighted", None),
+                    ("End Points Weighted", Some(ChainBaselineKind::EndPointsWeighted)),
                     ("Straight Line", Some(ChainBaselineKind::EndPoints)),
                     ("Asymmetric Least Squares Smoothing", Some(ChainBaselineKind::Als)),
                 ];
@@ -1976,6 +1981,14 @@ impl AnalysisDialog {
                     }
                     ChainBaselineKind::Dataset if !baseline_goal => {
                         dataset_combo(ui, &self.reference_choices, &mut self.chain_dataset);
+                    }
+                    ChainBaselineKind::EndPointsWeighted => {
+                        // Origin's End Points Weighted page (pa_epbase), measured: End Points(%) 12.
+                        ui.horizontal(|ui| {
+                            ui.label("End Points(%)");
+                            ui.add(DragValue::new(&mut self.chain_end_points).speed(0.5).range(1.0..=50.0));
+                        });
+                        ui.weak("Lines through the data points of both ends that lie on their smoothed curve.");
                     }
                     ChainBaselineKind::Als => {
                         // Origin's ALS page (Origin Pro in 2016, so not measured).
@@ -2175,6 +2188,9 @@ impl AnalysisDialog {
             ChainBaselineKind::EndPoints => ChainBaseline::EndPoints,
             ChainBaselineKind::Minima => ChainBaseline::AutoMinima(self.chain_minima),
             ChainBaselineKind::Als => ChainBaseline::Als(self.chain_als),
+            ChainBaselineKind::EndPointsWeighted => {
+                ChainBaseline::EndPointsWeighted { end_percent: self.chain_end_points }
+            }
             ChainBaselineKind::Dataset => {
                 let method = match self.chain_goal {
                     ChainGoal::CreateBaseline | ChainGoal::SubtractBaseline => self.chain_interp,
@@ -5216,6 +5232,10 @@ mod baseline_mode_tests {
         assert_eq!(spec.baseline, ChainBaseline::Als(AlsOptions { iterations: 4, ..AlsOptions::default() }));
         d.chain_als.asymmetric = 1.5;
         assert!(d.tool().is_err());
+        // End Points Weighted (T328) with Origin's End Points(%) 12.
+        d.chain_baseline = ChainBaselineKind::EndPointsWeighted;
+        let Ok(Tool::PeakBaseline(spec)) = d.tool() else { panic!("a baseline tool") };
+        assert_eq!(spec.baseline, ChainBaseline::EndPointsWeighted { end_percent: 12.0 });
     }
 }
 

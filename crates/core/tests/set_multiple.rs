@@ -243,6 +243,38 @@ fn col_j_reads_the_column_called_j_and_is_the_position_only_when_there_is_none()
 }
 
 #[test]
+fn wcol_j_is_the_position_even_where_a_column_is_called_j() {
+    // Origin 2016 (T734, re-workspace/scratch/t734/j1.out.txt): on a sheet with columns A to J, J = 100, 200, 300,
+    // `col(j)` on B read J, but `wcol(j)+0` on D read D itself (a self read, so nothing) and `j` on F was 6.
+    let (mut d, _, c) = book(9); // A to J
+    let tenth = c[9];
+    d.edit("tenth", |p| p.set_column_values_with(tenth, "col(A)*100", None, RecalcMode::None)).unwrap();
+    d.edit("b", |p| p.set_column_values_with(c[1], "col(j)", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[1]), [100.0, 200.0, 300.0], "col(j) is the column called J");
+    d.edit("d", |p| p.set_column_values_with(c[3], "wcol(j)+0", None, RecalcMode::None)).unwrap();
+    assert!(values(&d, c[3]).iter().all(|v| v.is_nan()), "wcol(j) is D itself: {:?}", values(&d, c[3]));
+    d.edit("f", |p| p.set_column_values_with(c[5], "j", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[5]), [6.0, 6.0, 6.0]);
+    // A filled column reads itself once: wcol(j)*2 on the tenth column doubles J.
+    d.edit("j", |p| p.set_column_values_with(tenth, "wcol(j)*2", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, tenth), [200.0, 400.0, 600.0]);
+}
+
+#[test]
+fn col_j_reads_a_column_whose_long_name_is_j() {
+    // Origin 2016 (T735, re-workspace/scratch/t734/j2.out.txt): with D = 40, 50, 60 and the long name "j", col(j) on B
+    // gave 40, 50, 60 and col(j)*2 gave 80, 100, 120.
+    let (mut d, _, c) = book(3);
+    d.apply("long name", |p| {
+        let col = p.column_mut(c[3]).unwrap();
+        col.long_name = "j".into();
+    });
+    d.edit("fill", |p| p.set_column_values_with(c[3], "col(A)*10+30", None, RecalcMode::None)).unwrap();
+    d.edit("read", |p| p.set_column_values_with(c[1], "col(j)*2", None, RecalcMode::None)).unwrap();
+    assert_eq!(values(&d, c[1]), [80.0, 100.0, 120.0]);
+}
+
+#[test]
 fn a_column_named_j_keeps_the_name_for_col_j() {
     let (mut d, _, c) = book(2);
     d.apply("name", |p| {
@@ -325,4 +357,25 @@ fn a_column_read_past_the_last_column_is_refused_and_nothing_changes() {
     let r = d.set_columns_values(&c[1..], "wcol(j+1)+1", None, RecalcMode::None);
     assert!(r.is_err(), "column 4 does not exist: {r:?}");
     assert_eq!(d.project(), &before);
+}
+
+#[test]
+fn letter_case_does_not_matter_in_column_formulas_as_in_origin() {
+    // Origin 2016 (T736, re-workspace/scratch/t736/c1.out.txt): with A = 1, 2, 3, `I*10` gave 10, 20, 30, `J` on C 3,
+    // `SIN(col(A))` the sines, `COL(A)*2` 2, 4, 6, `PI` and `pi` pi, `Col(a)+1` 2, 3, 4 and `i*100` 100, 200, 300.
+    let (mut d, _, c) = book(8);
+    let cases: [(usize, &str, [f64; 3]); 8] = [
+        (1, "I*10", [10.0, 20.0, 30.0]),
+        (2, "J", [3.0, 3.0, 3.0]),
+        (3, "SIN(col(A))", [1f64.sin(), 2f64.sin(), 3f64.sin()]),
+        (4, "COL(A)*2", [2.0, 4.0, 6.0]),
+        (5, "PI", [std::f64::consts::PI; 3]),
+        (6, "pi", [std::f64::consts::PI; 3]),
+        (7, "Col(a)+1", [2.0, 3.0, 4.0]),
+        (8, "i*100", [100.0, 200.0, 300.0]),
+    ];
+    for (k, formula, want) in cases {
+        d.edit(formula, |p| p.set_column_values_with(c[k], formula, None, RecalcMode::None)).unwrap();
+        assert_eq!(values(&d, c[k]), want, "{formula}");
+    }
 }

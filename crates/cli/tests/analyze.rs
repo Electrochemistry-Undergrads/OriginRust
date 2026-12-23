@@ -3537,3 +3537,33 @@ fn a_text_covariate_takes_a_chosen_reference_level() {
         sheaf(&["analyze", "lifereg", path.to_str().unwrap(), "--y", "g,x,t,c", "--interaction", "g*x"]);
     assert!(ok && out.contains("g: low * ") && out.contains("g: mid * "), "{err} {out}");
 }
+
+/// Origin's End Points Weighted baseline (T328): `--baseline end-points-weighted` with `--end-points`.
+#[test]
+fn end_points_weighted_baseline_runs_from_the_command_line() {
+    let dir = scratch("epw");
+    let mut text = String::from("x,y\n");
+    for k in 0..401 {
+        let x = k as f64 * 0.05;
+        text.push_str(&format!("{x},{}\n", 0.2 + 0.01 * x + 0.002 * x * x + (-(x - 10.0) * (x - 10.0)).exp()));
+    }
+    let data = dir.join("epw.csv");
+    std::fs::write(&data, text).unwrap();
+    let path = data.to_str().unwrap();
+    let (ok, stdout, stderr) =
+        sheaf(&["analyze", "peaks", path, "--baseline-goal", "create", "--baseline", "end-points-weighted"]);
+    assert!(ok, "stderr: {stderr}");
+    assert!(stdout.contains("79 anchor points of the end stretches"), "{stdout}");
+    let (ok, _, stderr) = sheaf(&[
+        "analyze",
+        "peaks",
+        path,
+        "--baseline-goal",
+        "create",
+        "--baseline",
+        "end-points-weighted",
+        "--end-points",
+        "0",
+    ]);
+    assert!(!ok && stderr.contains("--end-points"), "{stderr}");
+}

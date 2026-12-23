@@ -383,6 +383,16 @@ pub fn format_general(v: f64, sig: usize) -> String {
 /// notation from 1E-3 up to 1E15 (inclusive), scientific notation such as `1.5E-4` or `1.5E16`
 /// (capital E, no plus sign, no leading zeros in the exponent) outside that range.
 pub fn format_full_precision(v: f64) -> String {
+    format_origin_digits(v, 15)
+}
+
+/// Origin's text of a number with `sig` significant digits (1 to 17), trailing zeros dropped: plain
+/// from 1E-3 up to below 1E`sig`, and also for exactly 1E`sig`; otherwise scientific notation such
+/// as `1.5E-4` (capital E, no plus sign, no leading zeros in the exponent). With 15 digits this is
+/// [`format_full_precision`]; with 14 it is the text m2w writes into a label row (measured T726:
+/// `1E-4`, `0.001`, `100000000000000`, `1.2345678901235E14`, `1E15`).
+pub fn format_origin_digits(v: f64, sig: usize) -> String {
+    let sig = sig.clamp(1, 17);
     if v == 0.0 {
         return "0".to_string();
     }
@@ -395,16 +405,23 @@ pub fn format_full_precision(v: f64) -> String {
             "-inf".into()
         };
     }
-    let sci = format!("{v:.14e}");
-    let (mantissa, exp) = sci.split_once('e').expect("exponent form");
-    let exp: i32 = exp.parse().expect("integer exponent");
-    let mantissa = trim_zeros(mantissa);
-    let digits_is_one = mantissa.trim_start_matches('-') == "1";
-    if !(-3..=15).contains(&exp) || (exp == 15 && !digits_is_one) {
-        format!("{mantissa}E{exp}")
+    // Ties away from zero, as Origin (T726: 123456789012345 with 14 digits is 1.2345678901235E14).
+    let sign = if v < 0.0 { "-" } else { "" };
+    let (digits, exp) = round_significant(v.abs(), sig);
+    let digits = digits.trim_end_matches('0');
+    let sig = sig as i32;
+    if !(-3..=sig).contains(&exp) || (exp == sig && digits != "1") {
+        let rest = if digits.len() > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+        format!("{sign}{}{rest}E{exp}", &digits[..1])
+    } else if exp < 0 {
+        format!("{sign}0.{}{digits}", "0".repeat((-exp - 1) as usize))
     } else {
-        let decimals = (14 - exp).max(0) as usize;
-        trim_zeros(&format!("{v:.decimals$}")).to_string()
+        let int_len = exp as usize + 1;
+        if digits.len() <= int_len {
+            format!("{sign}{digits}{}", "0".repeat(int_len - digits.len()))
+        } else {
+            format!("{sign}{}.{}", &digits[..int_len], &digits[int_len..])
+        }
     }
 }
 
@@ -667,6 +684,35 @@ mod tests {
         for (v, want) in cases {
             assert_eq!(format_full_precision(v), want, "{v:e}");
         }
+    }
+
+    #[test]
+    fn fourteen_digits_match_origins_m2w_label_text() {
+        // Matrix coordinates and the text Origin 2016's m2w wrote into the Parameters row (T726).
+        let cases: [(f64, &str); 18] = [
+            (0.0001, "1E-4"),
+            (0.00001, "1E-5"),
+            (0.001, "0.001"),
+            (-0.5, "-0.5"),
+            (123456789012345.0, "1.2345678901235E14"),
+            (1e14, "100000000000000"),
+            (1e13, "10000000000000"),
+            (12345678901234.5, "12345678901235"),
+            (2.5e-5, "2.5E-5"),
+            (1e15, "1E15"),
+            (33333.333333333336, "33333.333333333"),
+            (0.1, "0.1"),
+            (1.5e-4, "1.5E-4"),
+            (99999.99999999999, "100000"),
+            (0.30000000000000004, "0.3"),
+            (1e16, "1E16"),
+            (2e-9, "2E-9"),
+            (1.0 / 3.0, "0.33333333333333"),
+        ];
+        for (v, want) in cases {
+            assert_eq!(format_origin_digits(v, 14), want, "{v:e}");
+        }
+        assert_eq!(format_origin_digits(1e-7 / 3.0, 14), "3.3333333333333E-8");
     }
 
     #[test]

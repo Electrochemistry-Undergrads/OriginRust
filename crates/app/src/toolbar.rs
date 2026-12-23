@@ -617,7 +617,13 @@ fn disabled_text_box(ui: &mut Ui, text: &str, width: f32, name: &str, reason: &s
 }
 
 fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions: &mut Vec<Action>) {
-    let resolved = button.cmd.as_ref().map(|cmd| menus::resolve(cmd, c));
+    // The standard graph icon follows an explicit worksheet selection. File > New > Graph
+    // remains the blank-graph command, as does this icon when no columns are selected.
+    let plot_selection =
+        bar == Bar::Standard && button.cmd == Some(Cmd::NewGraph) && c.book.is_some() && !c.selected.is_empty();
+    let command = if plot_selection { Some(Cmd::Plot(Template::Line)) } else { button.cmd.clone() };
+    let resolved = command.as_ref().map(|cmd| menus::resolve(cmd, c));
+    let tip = if plot_selection { "Plot Selected Columns" } else { button.tip };
     let on = match button.cmd {
         Some(Cmd::Pointer) => c.tool == GraphTool::Pointer,
         Some(Cmd::DataReader) => c.tool == GraphTool::Reader,
@@ -633,7 +639,7 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
     let enabled = on || matches!(resolved, Some(Ok(_)));
     let sense = if enabled && !on { Sense::click() } else { Sense::hover() };
     let (rect, response) = ui.allocate_exact_size(vec2(CELL, CELL), sense);
-    let label = format!("{} toolbar: {}", bar.name(), button.tip);
+    let label = format!("{} toolbar: {}", bar.name(), tip);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &label));
 
     let painter = ui.painter();
@@ -663,7 +669,7 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
         let what = if button.cmd == Some(Cmd::Undo) { c.undo } else { c.redo };
         format!("{} {}", button.tip, what.unwrap_or_default())
     } else {
-        button.tip.to_string()
+        tip.to_string()
     };
     let clicked = enabled && response.clicked();
     if response.hovered() {
@@ -673,6 +679,10 @@ fn draw_button(ui: &mut Ui, bar: Bar, button: &Button, c: &MenuContext, actions:
         ui.label(name);
         if let Some(why) = reason {
             ui.weak(why);
+        } else if plot_selection {
+            ui.weak("Create a line graph from the selected numeric Y columns and their X columns.");
+        } else if bar == Bar::Standard && button.cmd == Some(Cmd::NewGraph) {
+            ui.weak("Create an empty graph. Select worksheet columns first to plot them with this button.");
         }
     });
     if clicked && let Some(Ok(action)) = resolved {

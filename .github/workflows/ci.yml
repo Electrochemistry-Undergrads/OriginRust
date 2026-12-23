@@ -38,7 +38,7 @@ jobs:
       - run: cargo test --workspace --exclude sheaf-app
 
   app-linux:
-    # T526-linux: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T526-linux-desktop-app.md).
+    # T740: keep the desktop app compiling and lint-clean on Linux (docs/tasks/T740-linux-desktop-app.md).
     # X11, Wayland, EGL/GLX and xkbcommon are loaded when the app starts, so building needs no display packages.
     # The UI tests (egui_kittest) draw without a window; all 1636 passed here on 2026-12-02 (run 46805012668), so
     # the step is required.

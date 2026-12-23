@@ -464,11 +464,44 @@ pub struct ImportSource {
     /// Serialized reader settings. The importer owns their interpretation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<String>,
+    /// Unchecked columns in each parsed output sheet, after the reader's row/column range settings.
+    /// Both sheet and column indices are zero-based. An empty map imports every column.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty", with = "import_column_indices")]
+    pub excluded_columns: std::collections::BTreeMap<usize, Vec<usize>>,
+}
+
+// JSON object keys are strings. Decode them explicitly because a Workbook inside the
+// internally tagged Window enum is buffered by serde before its fields are deserialized.
+mod import_column_indices {
+    use serde::{Deserialize, Serialize};
+    use std::collections::BTreeMap;
+
+    pub fn serialize<S: serde::Serializer>(
+        columns: &BTreeMap<usize, Vec<usize>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        columns
+            .iter()
+            .map(|(sheet, columns)| (sheet.to_string(), columns))
+            .collect::<BTreeMap<_, _>>()
+            .serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<BTreeMap<usize, Vec<usize>>, D::Error> {
+        BTreeMap::<String, Vec<usize>>::deserialize(deserializer)?
+            .into_iter()
+            .map(|(sheet, columns)| {
+                sheet.parse::<usize>().map(|sheet| (sheet, columns)).map_err(serde::de::Error::custom)
+            })
+            .collect()
+    }
 }
 
 impl ImportSource {
     pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
-        Self { path: path.into(), importer: importer.into(), options: None }
+        Self { path: path.into(), importer: importer.into(), options: None, excluded_columns: Default::default() }
     }
 }
 

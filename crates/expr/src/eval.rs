@@ -537,7 +537,8 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
         }
         Kind::Var { name, pos } => match host.variable(name) {
             Some(v) => C::Num(v),
-            None if name == "i" => C::Row,
+            // `I` is the row as `i` is: Origin 2016's column formulas ignore the case (T736: `I*10` gave 10, 20, 30).
+            None if name.eq_ignore_ascii_case("i") => C::Row,
             None if host.named_range(name).is_some() || host.named_block(name).is_some() => {
                 return Err(ExprError::at(
                     *pos,

@@ -146,7 +146,7 @@ pub struct Target {
 /// What a job did.
 pub enum Outcome {
     /// A tool ran; the report says where the results went.
-    Report(analysis::Report),
+    Report(Box<analysis::Report>),
     Sorted {
         by: String,
     },
@@ -355,7 +355,7 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
     let rows = row_range(target.rows.as_deref(), target.x_range.as_deref())?;
     let report = project.analyze_to(&analysis::Request { columns, rows, tool }, output)?;
     run.result_sheet = report.new_sheet.unwrap_or(sheet);
-    run.outcome = Outcome::Report(report);
+    run.outcome = Outcome::Report(Box::new(report));
     Ok(run)
 }
 

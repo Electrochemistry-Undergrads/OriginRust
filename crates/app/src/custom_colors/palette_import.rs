@@ -63,8 +63,9 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Browse palette"))
         });
         if browse.clicked()
-            && let Some(path) =
-                rfd::FileDialog::new().add_filter("JASC-PAL, Microsoft PAL or Adobe ACT", &["pal", "act"]).pick_file()
+            && let Some(path) = crate::file_dialog::FileDialog::new()
+                .add_filter("JASC-PAL, Microsoft PAL or Adobe ACT", &["pal", "act"])
+                .pick_file()
         {
             draft.path = path.to_string_lossy().into_owned();
             draft.message = None;

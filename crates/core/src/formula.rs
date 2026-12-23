@@ -134,7 +134,8 @@ impl<'a> SheetHost<'a> {
     /// Whether the formula reads the position of its column: the variable `j` or a bare
     /// `col(j)` that no column is called.
     fn reads_position(&self, expr: &Expr) -> bool {
-        expr.variables().iter().any(|v| v == "j") || expr.columns().iter().any(|r| self.means_position(r))
+        expr.variables().iter().any(|v| v.eq_ignore_ascii_case("j"))
+            || expr.columns().iter().any(|r| self.means_position(r))
     }
 
     /// The column a reference names or counts to, without the bare `col(j)` position fallback.
@@ -202,7 +203,8 @@ impl Host for SheetHost<'_> {
     }
 
     fn variable(&self, name: &str) -> Option<f64> {
-        if name == "j" {
+        // `J` is the column position as `j` is (Origin 2016, T736: `J` on column C gave 3).
+        if name.eq_ignore_ascii_case("j") {
             return Some(self.j? as f64);
         }
         // A named cell of the workbook (T396).

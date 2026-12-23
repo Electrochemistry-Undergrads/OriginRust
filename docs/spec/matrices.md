@@ -95,10 +95,24 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
 - Even spacing: the coordinates of a matrix are always evenly spaced, so uneven coordinates are refused when they
   deviate by more than the tolerance. Measured: X values 10, 20, 50 are refused with the default 5 and accepted
   with 50 (range 10 to 50); 10, 20, 30.5 are accepted with 5 (range 10 to 30.5); the linear-fit option does not
-  turn uneven values into acceptable ones. Our measure of the deviation is the largest difference between a step
-  and the mean step, divided by the mean step, in percent; it agrees with all four observations, but Origin's
-  exact definition was not found. With the linear-fit option the first and last coordinate are placed on the
-  least-squares line through all coordinates (Origin's meaning of `lr` was not checked on accepted data).
+  turn uneven values into acceptable ones.
+- The tolerance measure (measured T726, raw output in `re-workspace/scratch/t726/`): Origin's deviation is by
+  how much the largest step exceeds the mean step, divided by the size of the mean step, in percent and rounded
+  to two decimals: `round2(max(step - mean) / |mean| * 100)`, signed, accepted when it is at most the tolerance.
+  A step shorter than the mean does not count, and in a descending run the numerically largest step is the
+  shortest step down. The threshold was swept (steps of 1 percent, then 0.1 to 0.005 around it) for 13 sets of X
+  values in the first data row and one set of Y values in the first column. Origin refused at / accepted at
+  (formula before rounding): 0, 1, 2, 3.1: 6.445 / 6.45 (6.4516); 0, 1000, 2000, 3100: 6 / 7 (the measure is
+  relative); 0, 1, 2, 2.5, 3.5, 4.5: 11.1 / 11.11 (11.111; the short step, 44 % below the mean, does not count);
+  3.1, 2, 1, 0: 3.225 / 3.23 (3.2258, where the absolute deviation would give 6.45); 4.5, 3.5, 2.5, 2, 1, 0:
+  44 / 45 (44.4); 0, -1, -2, -3.1: 3 / 4; 10, 9, 8, 6.8: 6.24 / 6.25 (6.25); 0, 1, 2, 3, 4, 5.5: 36.35 / 36.36
+  (36.364); 0, 1.2, 2.4, 3.2, 4 and 0, 0.8, 1.6, 2.8, 4: 19 / 20 (20; the second is 20.00000000000002 in
+  floating point, which the rounding absorbs); 0 to 8 and 10: 79 / 80 (80). Without the rounding, 0, 1, 2, 3.1,
+  the set with the short step, 0 to 5.5 and 0, 0.8, ..., 4 would be refused at tolerances Origin accepts. The same sets with `lr` = 1 have the same
+  thresholds: the linear fit does not change the check. Y values in the first column follow the same rule.
+- Linear fit (`lr`, measured T726): the first and last coordinate are placed on the least-squares line through
+  all coordinates against their position: X values 0, 1, 2, 3.1 accepted with tolerance 10 give the X range
+  -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Sheaf computes.
 - The Z label of the matrix is taken from the first data column (long name, units).
 
 ### XYZ columns on a regular grid (Origin's `xyz_regular`)
@@ -128,8 +142,20 @@ columns and is not meant to reproduce any Origin method.
 - XYZ columns: three columns X, Y, Z, one row per cell. Default order "X const first" (X stays while Y runs
   through the rows of that column), or "Y const first". Cells without a number are written as missing rows
   unless "trim" is set (measured).
-- Origin can also store the coordinates in the system or user-defined parameter rows of the columns; Sheaf can
-  write them into the long name, units, comments or a parameter row, which was not checked in Origin.
+- Coordinates in a label row (measured T726): with "X Values in" (or "Y Values in") System Parameters, Origin
+  writes each coordinate as text into the chosen system Parameters row (P1 to P10) of the data columns; with User
+  Defined Parameters into a user parameter row named by the "User Defined Parameter" name (`UserDefined` when
+  none is given), which is then shown. The first column, when it holds the other coordinate, gets nothing in that
+  row (`[] [10] [20] [30] [40]`). The text has 14 significant digits, ties rounded away from zero, trailing zeros
+  dropped, plain from 1E-3 to below 1E14 and for 1E14 itself, otherwise `E` notation: `10`, `0.33333333333333`,
+  `3.3333333333333E-8`, `1E-7`, `1E-4`, `1.5E-4`, `0.001`, `33333.333333333`, `100000` (for 99999.99999999999),
+  `12345678901235`, `100000000000000`, `1.2345678901235E14` (for 123456789012345), `1E15`. Sheaf has no system
+  Parameters row, so it offers the user parameter rows (by name) and also the long name, units and comments; it
+  writes the same text (`format::format_origin_digits` with 14 digits; before T726 it wrote Rust's shortest
+  text, such as `0.3333333333333333`).
+- Designations (measured T726): every column of the result is Y, except that with Y across columns the first
+  column, holding the X values, is X. With X across columns the first column holds the Y values and is a Y column
+  as well (Sheaf made it X before T726).
 
 ## 6. Graphs: heat maps and contour plots
 
@@ -538,8 +564,7 @@ to 0 is filled.
 
 ## 8. What was not verified, and what is left
 
-- Not run in Origin: `mdim` on a matrix that holds data; shrink with missing values; `w2m` options `lr` on accepted
-  data and the exact tolerance formula; `m2w` with system or user parameter rows; XYZ gridding of scattered data
+- Not run in Origin: XYZ gridding of scattered data
   by any of Origin's methods; Origin's triangular contour picture; Origin's minor-tick, line-label and
   colour-scale-title details; contour plots of data with missing values; reversed-axis matrices in plots.
 - Stage 2 (app): the matrix window (cells, column and row headers with coordinates, sheet tabs), menus for matrix

@@ -1040,3 +1040,25 @@ fn axis_arrows_are_named_in_the_notes() {
     let (_, out) = round_trip(&p);
     assert!(out.warnings.iter().any(|w| w.contains("arrows at the ends of the X axis")), "{:?}", out.warnings);
 }
+
+#[test]
+fn error_bars_on_grouped_columns_with_an_x_column_are_written_without_a_note() {
+    // T06: Origin 2016 opened this file with each column's error bars on its own bar (compared with Origin's own
+    // file of grouped columns with error bars, re-workspace/scratch/t06b).
+    let mut p = source();
+    let c = ids(&p);
+    let id = p.add_graph(Template::Column);
+    for y in [1, 2] {
+        p.add_plot_xy(id, 0, Some(c[0]), c[y], None).unwrap();
+    }
+    let layer = &mut p.graph_mut(id).unwrap().layers[0];
+    layer.legend.position = LegendPosition::TopRight;
+    layer.legend.background = None;
+    layer.plots[0].y_error = Some(c[4]);
+    layer.plots[1].y_error = Some(c[4]);
+    let (imp, out) = round_trip(&p);
+    assert!(!out.warnings.iter().any(|w| w.contains("error bars")), "{:?}", out.warnings);
+    let l = &imp.graphs[0].layers[0];
+    assert_eq!(l.plots.len(), 2);
+    assert!(l.plots.iter().all(|p| p.y_error.is_some()));
+}

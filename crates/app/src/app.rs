@@ -1028,8 +1028,10 @@ impl SheafApp {
             WindowFileKind::Graph => ("Save graph as", "Sheaf graph (*.sheafgraph)"),
         };
         let suggested = format!("{}.{}", window.name(), kind.extension());
-        let mut chooser =
-            rfd::FileDialog::new().set_title(title).add_filter(filter, &[kind.extension()]).set_file_name(suggested);
+        let mut chooser = crate::file_dialog::FileDialog::new()
+            .set_title(title)
+            .add_filter(filter, &[kind.extension()])
+            .set_file_name(suggested);
         if let Some(dir) = self.folder() {
             chooser = chooser.set_directory(dir);
         }
@@ -1124,7 +1126,7 @@ impl SheafApp {
 
     /// File > Open's chooser: projects and window files.
     fn choose_project_file(&self) -> Option<PathBuf> {
-        let mut chooser = rfd::FileDialog::new()
+        let mut chooser = crate::file_dialog::FileDialog::new()
             .set_title("Open project")
             .add_filter(
                 "Projects and window files",
@@ -1237,7 +1239,7 @@ impl SheafApp {
                 let origin = ("Origin project (*.opj)", "opj");
                 let sheaf = ("Sheaf project (*.sheaf)", project_file::EXTENSION);
                 let (first, second) = if keeps_sheaf { (sheaf, origin) } else { (origin, sheaf) };
-                let mut chooser = rfd::FileDialog::new()
+                let mut chooser = crate::file_dialog::FileDialog::new()
                     .set_title("Save project")
                     .add_filter(first.0, &[first.1])
                     .add_filter(second.0, &[second.1])
@@ -1471,7 +1473,14 @@ impl SheafApp {
                     Err(e) => Err(e.to_string()),
                 };
                 let with_emf = both.is_ok();
-                if !with_emf {
+                #[cfg(target_os = "linux")]
+                if !cfg!(test)
+                    && let Err(e) = crate::linuxclip::put_image(r.width, r.height, &r.rgba)
+                {
+                    self.warn(format!("Could not copy the page: {e}"));
+                    return;
+                }
+                if !with_emf && (cfg!(test) || !cfg!(target_os = "linux")) {
                     ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(px, &r.rgba));
                 }
                 self.copied_page = Some(px);
@@ -2392,7 +2401,7 @@ impl SheafApp {
                 }
             }
             Action::ImportImage => {
-                let picked = rfd::FileDialog::new()
+                let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Import Image")
                     .add_filter("Pictures", &sheaf_io::image_import::EXTENSIONS)
                     .pick_file();
@@ -2404,7 +2413,7 @@ impl SheafApp {
                 }
             }
             Action::ImportBinary2d => {
-                let picked = rfd::FileDialog::new().set_title("Import Binary 2D Array").pick_file();
+                let picked = crate::file_dialog::FileDialog::new().set_title("Import Binary 2D Array").pick_file();
                 if let Some(path) = picked {
                     // Into the active matrix sheet, as Origin's Output; else a new matrix book.
                     let target = self.active.and_then(|a| {
@@ -2448,7 +2457,7 @@ impl SheafApp {
             }
             Action::LayoutExport { layout } => {
                 let name = self.doc.project().layout(layout).map(|l| l.name.clone()).unwrap_or_default();
-                let picked = rfd::FileDialog::new()
+                let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Export layout page")
                     .add_filter("PNG image", &["png"])
                     .add_filter("JPEG image", &["jpg", "jpeg"])
@@ -2708,7 +2717,7 @@ impl SheafApp {
                 ));
             }
             Action::PickCellImage { column, row } => {
-                let picked = rfd::FileDialog::new()
+                let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Insert Images from Files")
                     .add_filter("PNG image", &["png"])
                     .pick_file();
@@ -3146,7 +3155,7 @@ impl SheafApp {
             }
             Action::ExportReport(notes) => {
                 let name = self.doc.project().notes_window(notes).map_or_else(|| "report".into(), |n| n.name.clone());
-                let mut chooser = rfd::FileDialog::new()
+                let mut chooser = crate::file_dialog::FileDialog::new()
                     .set_title("Export Report")
                     .add_filter("Web page (*.html)", &["html", "htm"])
                     .add_filter("Markdown (*.md)", &["md", "markdown"])
@@ -4286,7 +4295,7 @@ impl SheafApp {
             Action::HideWindow(id) => self.workspace.hide(id),
             Action::AppendProject(path) => {
                 let path = path.or_else(|| {
-                    let mut chooser = rfd::FileDialog::new().set_title("Append project").add_filter(
+                    let mut chooser = crate::file_dialog::FileDialog::new().set_title("Append project").add_filter(
                         "Projects and window files",
                         &[
                             project_file::EXTENSION,
@@ -4453,7 +4462,7 @@ impl SheafApp {
                 }
             }
             Action::PickGraphImage { graph, layer, page } => {
-                let picked = rfd::FileDialog::new()
+                let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Insert Images From Files")
                     .add_filter("PNG image", &["png"])
                     .pick_file();
@@ -5642,7 +5651,7 @@ impl SheafApp {
             }
             None => {
                 use sheaf_io::user_templates::{BOOK_EXTENSION, EXTENSION, TemplateKind};
-                let mut chooser = rfd::FileDialog::new()
+                let mut chooser = crate::file_dialog::FileDialog::new()
                     .set_title("New from template")
                     .add_filter("Sheaf template", &[EXTENSION, BOOK_EXTENSION])
                     .add_filter("Sheaf graph template", &[EXTENSION])
@@ -6024,6 +6033,7 @@ impl SheafApp {
                     Ok((_, _, excel)) => {
                         let mut d = self.excel_dialog(vec![PathBuf::from(&s.path)]);
                         d.start_from_saved(excel, book);
+                        d.restore_columns(s.excluded_columns.clone());
                         self.import_excel = Some(d);
                     }
                     Err(e) => self.message = Some(("Could not re-import".to_string(), e.to_string())),
@@ -6894,7 +6904,7 @@ impl SheafApp {
             SendPptOutcome::Send { graphs, word } => {
                 self.send_ppt = None;
                 let (filter, ext) = if word { ("Word document", "docx") } else { ("PowerPoint presentation", "pptx") };
-                let picked = rfd::FileDialog::new()
+                let picked = crate::file_dialog::FileDialog::new()
                     .set_title("Send Graphs to PowerPoint")
                     .add_filter(filter, &[ext])
                     .set_file_name(format!("Graphs.{ext}"))
@@ -6914,7 +6924,9 @@ impl SheafApp {
             BatchOutcome::Open => {}
             BatchOutcome::Closed => self.batch = None,
             BatchOutcome::AddFiles => {
-                if let Some(files) = rfd::FileDialog::new().set_title("Batch Processing: data files").pick_files() {
+                if let Some(files) =
+                    crate::file_dialog::FileDialog::new().set_title("Batch Processing: data files").pick_files()
+                {
                     d.add_files(files);
                 }
             }
@@ -8296,7 +8308,7 @@ impl SheafApp {
         };
         let mut path = PathBuf::from(&source.path);
         if choose {
-            let mut chooser = rfd::FileDialog::new().set_title("Re-Import");
+            let mut chooser = crate::file_dialog::FileDialog::new().set_title("Re-Import");
             if let Some(dir) = path.parent().filter(|d| d.is_dir()) {
                 chooser = chooser.set_directory(dir);
             }
@@ -8331,6 +8343,7 @@ impl SheafApp {
         let mut d = ImportDialog::new(vec![path]);
         let kind = if source.importer == "chi" { sheaf_io::ImportKind::Chi } else { sheaf_io::ImportKind::Ascii };
         d.start_from(kind, ascii, chi);
+        d.restore_columns(source.excluded_columns.clone());
         d.reimport_into = Some(book);
         self.import = Some(d);
     }
@@ -8902,7 +8915,7 @@ impl SheafApp {
     /// Opens the import dialog on `files`, or on what the user picks when there are none.
     fn start_import(&mut self, files: Option<Vec<PathBuf>>, pick: ImportPick) {
         let files = files.or_else(|| {
-            let mut chooser = rfd::FileDialog::new().set_title("Import data files");
+            let mut chooser = crate::file_dialog::FileDialog::new().set_title("Import data files");
             chooser = if pick == ImportPick::Excel {
                 chooser.set_title("Import Excel workbooks").add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
             } else if pick == ImportPick::Pdf {
@@ -8914,6 +8927,7 @@ impl SheafApp {
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
                         "1", "raw", "qda", "qpc", "cdf", "mdf", "abf", "h5", "hdf5", "he5", "jnb", "sas7bdat", "sie",
+                        "vms", "vamas",
                     ],
                 )
             };
@@ -10910,6 +10924,10 @@ impl eframe::App for SheafApp {
         self.live_step();
         self.sync_windows();
         self.autosave_step(ctx);
+        if let Some(text) = crate::file_dialog::take_problem() {
+            self.message = Some(("Could not open a file window".to_string(), text));
+            ctx.request_repaint();
+        }
         match &self.message {
             Some(m) if self.logged_message.as_ref() != Some(m) => {
                 self.logs.warn(format!("{}: {}", m.0, m.1.replace('\n', " ")));
@@ -10938,6 +10956,8 @@ impl eframe::App for SheafApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.live.stop();
+        #[cfg(target_os = "linux")]
+        crate::linuxclip::release();
         self.end_autosave();
     }
 }
@@ -11046,7 +11066,7 @@ pub(crate) fn reimport_kind(book: &sheaf_core::Workbook) -> Option<sheaf_io::Imp
         "chi" => Some(sheaf_io::ImportKind::Chi),
         // A book taken from an Origin project is not one file's data.
         "opj" | "opju" | "" => None,
-        // Every other importer (Excel, PDF, JCAMP-DX, WAV ... SIE) reads one file that the automatic dispatch
+        // Every other importer (Excel, PDF, JCAMP-DX, VAMAS, WAV ... SIE) reads one file that the automatic dispatch
         // recognises again by its content or extension.
         _ => Some(sheaf_io::ImportKind::Auto),
     }

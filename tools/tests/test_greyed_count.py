@@ -28,7 +28,7 @@ def sample_files():
 | [ ] | B1 | View | M | 2 |
 ## Not planned (`N`, 0 items)
 """
-    handoff = "**5 listed item locations** at the planning\n  baseline (2 menu bar, 1 toolbar, 2 context menu)\n"
+    handoff = "- Greyed inventory: 5 item locations (2 menu bar, 1 toolbar, 2 context menu): 0 not planned, 0 scripting (`B16`), 5 others.\n"
     return {"docs/tasks/greyed-items.md": inventory, "docs/tasks/PLAN.md": plan, "HANDOFF.md": handoff}
 
 
@@ -82,6 +82,27 @@ class InventoryTests(unittest.TestCase):
             row = next(line for line in updated[paths[1]].splitlines() if line.startswith("| [ ] | [T58]"))
             duplicate[paths[1]] += row + "\n"
             COUNT.refreshed(duplicate)
+
+    def test_handoff_sentence_may_be_wrapped_and_leave_out_toolbars(self):
+        source = sample_files()
+        source["HANDOFF.md"] = ("- Greyed inventory: 1 item\n  locations (1 menu bar, 1 context menu): 1 not planned, "
+                                "1 scripting\n  (`B16`), 1 others. More text.\n")
+        updated, _, _ = COUNT.refreshed(source)
+        self.assertEqual(updated["HANDOFF.md"],
+            "- Greyed inventory: 5 item\n  locations (2 menu bar, 1 toolbar, 2 context menu): 0 not planned, "
+            "0 scripting\n  (`B16`), 5 others. More text.\n")
+        self.assertEqual(updated, COUNT.refreshed(updated)[0])
+
+    def test_missing_or_repeated_handoff_sentence_is_an_error(self):
+        source = sample_files()
+        for handoff in ("No counts here.\n", source["HANDOFF.md"] * 2):
+            with self.assertRaisesRegex(ValueError, "HANDOFF.md needs exactly one sentence"):
+                COUNT.refreshed({**source, "HANDOFF.md": handoff})
+
+    def test_the_repository_documents_have_current_counts(self):
+        paths = ("docs/tasks/greyed-items.md", "docs/tasks/PLAN.md", "HANDOFF.md")
+        files = {p: (COUNT.ROOT / p).read_text(encoding="utf-8") for p in paths}
+        self.assertEqual(files, COUNT.refreshed(files)[0])
 
 
 if __name__ == "__main__":

@@ -739,10 +739,15 @@ warning is not a cell, so labels and warnings come from (a) only.
   Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
   with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
   weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
-  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Sheaf's own choices (not
-  measured): a masked weight counts 0, weights round half away from zero, a 2 x 2 table with a negative cell gets no
-  Fisher test (a note says so), a frequency column of text is refused, and a row or table whose weights add up to 0 or
-  less is refused like an empty margin.
+  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Measured later (T721, `re-workspace/scratch/crosstab-weights`): weights that
+  are not whole numbers are rounded to the nearest whole number per cell (2.5 gives 3, 0.5 gives 1, 4.7 gives 5), but
+  Origin rounds the row and column totals and N separately from the raw sums, so they need not add up (weights 2.5,
+  3.5, 1.5, 0.5 give cells 3, 4, 2, 1 with row totals 6 and 2 and N 8; the expected counts and Pearson 1.33333 use
+  those totals); a row whose weights add up to 0 still gets its table, with the Pearson statistic missing and p 1.
+  Sheaf rounds each weight half away from zero and builds every total from the rounded cells (N 10 above), and
+  refuses a row or table whose weights add up to 0 or less like an empty margin; neither of Origin's two behaviours
+  is copied (its totals contradict its cells). Sheaf's own choices (not measured): a masked weight counts 0, a 2 x 2
+  table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
 - Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
   the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
@@ -1110,8 +1115,12 @@ The chosen columns are the variables (at least two), the chosen rows the cases. 
 listwise or pairwise, number of components (default 2, at most the number of columns), standardize scores, write
 scores, scree plot, loading plot, score plot, biplot and the two components on their axes. Result sheet `PCA1` (one
 row per variable, the rows beyond that only for the scores and plot data); its layout is given below. The table printed
-on the command line is the eigenvalue table; the loadings are in the notes. A column without spread, fewer than two columns or fewer than two usable rows is
-refused.
+on the command line is the eigenvalue table; the loadings are in the notes. Fewer than two columns or fewer than two usable rows is refused. A column without spread takes part
+as in Origin 2016 (measured T719, `re-workspace/scratch/pca-edges`): its variance is 0 and in a correlation analysis
+every correlation with it, its own diagonal included, is 0, so it has loadings 0 and an eigenvalue 0, and the shares of
+variance stay shares of the number of variables (data 1..6, 2 1 4 3 6 5, a constant and 1 3 2 5 4 6: eigenvalues
+2.479463, 0.515869, 0.004668, 0, i.e. 61.99 % and a total of 75 %). Fewer rows than columns works too (3 rows of 4
+columns: eigenvalues 2.377964, 1.622036, 0, 0).
 
 **Result sheet layout (follows Origin's tables, 17.1).** The columns appear in Origin's table order and carry
 Origin's labels; the title of each table is in the comment row of its columns: Variable, N analysis, N missing,
@@ -1149,8 +1158,7 @@ switches: the tests of the same file, `crates/cli/tests/analyze.rs` and the two 
   biplot of a covariance analysis with pairwise exclusion, the remark under the eigenvalue table when no group of
   eigenvalues is equal or for a correlation analysis (Sheaf writes the remark only in the measured form), what Origin
   does when `xcomp` or `ycomp` is beyond `npc`, other output options (the component-number selection by Kaiser or
-  percent rule, the "Quantities to Compute" ticks), the behaviour of Origin on a column without spread or with fewer
-  rows than columns, and a sign rule for a component whose sum is exactly zero. One vertical axis differed: the
+  percent rule, the "Quantities to Compute" ticks), and a sign rule for a component whose sum is exactly zero. One vertical axis differed: the
   automatic range of the scores in the covariance run (scores -6.33..7.33) is -7.5 to 10 with step 5 in Origin and
   -8 to 9 in Sheaf's automatic range (`autorange.rs`); the loading axes then follow Sheaf's limits there.
 
@@ -1228,6 +1236,15 @@ centres and ANOVA of the eleven other cases; the report's N is 11 for both varia
 for B (each variable's own blank cells), and case 3 has an empty row in the membership sheet. Sheaf matches (it
 reported N as each variable's own count, 12 for A). Four clusters on six cases with three distinct values: Origin
 refuses (no report), as Sheaf does (an empty cluster).
+
+### 18.3b Repeated cases among the first k (T730, measured 2026-12-14)
+
+`tools/origin-ref/kmeans-suite3.lines.txt` (raw output `re-workspace/scratch/t730/km1.out.txt`): six one-variable sets
+whose first k cases repeat a value (1, 1, 5, 9, 9, 13 and 1, 1, 1, 5, 9 with k = 3; 1, 1, 2, 2, 3, 3 and 0, 10, 5, 5, 0,
+10 with k = 3; 5, 5, 5, 5, 1, 9 and 2, 2, 8, 8, 8, 3 with k = 2). Origin ran all six: the replacement rule of 18.1 swaps
+the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 10, 5; 9, 1; 2, 8), and Sheaf gives the
+same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Sheaf's refusal
+of an empty cluster is reached only when there are fewer distinct cases than clusters, which Origin refuses too (18.3a).
 
 ### 18.4 Not measured
 
@@ -1368,13 +1385,27 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   gives the largest event time (seen twice, for a quartile whose estimate is reached). A quartile whose estimate is never
   reached has no estimate and no limits, even where the lower limit of `S` reaches the level (measured T717: events at
   1 and 2 of ten cases leave the 25 % row empty although `S - z se` is 0.714 at time 1; events at 1..4 give 25 %: 3 with
-  limits 1 and 4, and empty 50 and 75 % rows).
+  limits 1 and 4, and empty 50 and 75 % rows). The step where the curve drops to 0 (every case left fails there, so
+  Greenwood's term is 1/0) takes no part in the limits, and the largest-event-time fallback of the upper limit is given
+  only when the lower limit was found (measured T728 with `tools/origin-ref/kaplan-suite3.lines.txt` and `kaplan-suite4.lines.txt`, raw output `re-workspace/scratch/t728/`: events at
+  1 and 10 of ten cases give 25 %: 10, limits 1 and 10; 50 % and 75 %: 10 with no limits; events at 1 and 10 of five
+  cases give 25 % and 50 %: 10, 1, 10 and 75 %: 10 with no limits; a single event at the largest of five times gives
+  5 with no limits in all three rows).
+- **Cases** (T728): a negative time leaves its case out (times -1, -2, 3, 4, 5 give N = 3); 0 is a time like any other
+  (an event at 0 makes the first step). A sample of one case gets no estimate: the table shows `--` for the survival and
+  its error, the quartile rows are empty and the mean row reads 0, 0, 0, 0. A censor column of text is refused:
+  `censor:=c` and `censor:="c"` both return false with nothing written.
 - **Mean** is the area under the curve up to the largest time, **censored or not**. Standard error `sqrt(f sum A^2 d /
   (n (n - d)))`, `A` the area to the right of each event time, with `f = D / (D - 1)` (`D` the number of events) **only when
   the curve reaches 0** (the largest time is an event); with a censored largest time `f = 1` (six runs). Limits mean -/+ z se.
+  With a single event that ends the curve `f` is 1/0 and the standard error and both limits are empty (the mean is
+  still the area, 5 for times 1..5 with the event at 5); with two tied events ending the curve the error is 0 (T728).
+  Without any event Origin writes 0, 0, 0, 0 (twice) or once `-2.5463556813472676E-212` as the mean and 0 as its
+  error: no value was computed.
 - **Tests of groups** (two or more groups): log-rank (weight 1), Breslow (generalised Wilcoxon, weight `n`) and
   Tarone-Ware (weight `sqrt(n)`); chi-square with `groups - 1` degrees of freedom, hypergeometric variance. Measured with
-  two and three groups; the probability agrees with the exact chi-square tail to 4e-8 (Origin's own tail routine).
+  two, three and four groups (T728: also three groups of which two are a single case, one censored and one an event,
+  and a group with no event); the probability agrees with the exact chi-square tail to 4e-8 (Origin's own tail routine).
 - **Confidence limits of the curve** (`sfci:=1`; measured with 90, 95 and 99 percent, one and two groups, runs
   `kaplan-plots2.lines.txt`, `kaplan-plots3.lines.txt`): the survival-function sheet (`rd`) has per group the columns
   "Time", "Survival(g)", "95% UCI" and "95% LCI" (the level is the `conf` option; comment "Survival Function"), on the
@@ -1419,7 +1450,11 @@ running to the largest time, the censored cases at their survival and, optionall
 limits of the curve `S -/+ z se` **not cut off**, as Origin's). The printed table keeps Sheaf's own headers. The graph
 has one step line per group, a symbol at every censored case (Origin draws none) and optionally the limits as dotted
 lines; its vertical axis runs from -0.02 to 1.02 like Origin's; one undo removes sheet and graph. Tests with fewer than
-two groups say so in the notes. A time that is negative or infinite, a confidence level outside 0 to 100, or other than two
+two groups say so in the notes. A negative time leaves its case out, as in Origin (T728). Without an event, or with a
+single case, a group has no mean (Origin prints 0 or an uninitialised number) and a single case has no survival estimate
+or quartiles; a single event that ends the curve has no standard error or limits of the mean. Sheaf also takes a
+censor column of text (compared as text), which Origin 2016's `kaplanmeier` refuses. A time that is infinite, a
+confidence level outside 0 to 100, or other than two
 or three columns is refused.
 
 ### 20.3 Fixtures and tolerances
@@ -1434,9 +1469,9 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
   `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
-  options (1 - S, hazard, ln S) beyond their first column group, the mean variance factor when there is exactly one event, more than
-  three groups, stratified and trend tests, left-truncated data, the Input Data and Notes tables (not written by
-  Sheaf), text censor values, and the default confidence level.
+  options (1 - S, hazard, ln S) beyond their first column group, stratified and trend tests, left-truncated data, the
+  Input Data and Notes tables (not written by Sheaf), and the default confidence level (T728 measured one event, four
+  groups, single-case groups, negative times and text censor values: 20.1).
 
 ## 21 Variance and proportion tests
 

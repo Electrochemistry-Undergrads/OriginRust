@@ -647,7 +647,8 @@ impl ExportDialog {
                             ui.horizontal(|ui| {
                                 ui.add(egui::TextEdit::singleline(&mut self.path).desired_width(250.0));
                                 if ui.button("...").on_hover_text("Choose the folder").clicked()
-                                    && let Some(dir) = rfd::FileDialog::new().set_title("Export folder").pick_folder()
+                                    && let Some(dir) =
+                                        crate::file_dialog::FileDialog::new().set_title("Export folder").pick_folder()
                                 {
                                     self.path = dir.display().to_string();
                                 }

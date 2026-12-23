@@ -147,9 +147,8 @@ fn polygon_area(inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     ]);
     let mut notes = Vec::new();
     for inp in inputs {
-        let p = calc::polygon_area(inp.xs(), inp.ys()).ok_or_else(|| {
-            AnalysisError::BadOption(format!("column {} has fewer than three different points with numbers", inp.short))
-        })?;
+        let p = calc::polygon_area(inp.xs(), inp.ys())
+            .ok_or_else(|| AnalysisError::BadOption(format!("column {} has no point with numbers", inp.short)))?;
         let area_unit = unit_product(&inp.units, &inp.x_units);
         let (cx, cy) = p.centroid.unwrap_or((f64::NAN, f64::NAN));
         t.push_row(
@@ -430,17 +429,19 @@ mod tests {
     }
 
     #[test]
-    fn polygon_area_refuses_the_whole_run_naming_the_short_column() {
+    fn polygon_area_of_too_few_points_is_zero_and_an_empty_column_is_refused() {
+        // Origin 2016's polyarea gives 0 for one or two points (T729); a column without numbers refuses the run.
         let mut p = Project::new();
         let book = p.add_workbook("");
         p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![0.0, 2.0, 2.0, 0.0])).unwrap();
         let good = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![0.0, 0.0, 3.0, 3.0])).unwrap();
         let short =
             p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, f64::NAN, f64::NAN])).unwrap();
-        let e = p.analyze(&req(&[good, short], Tool::PolygonArea)).unwrap_err();
-        assert!(e.to_string().contains("fewer than three"), "{e}");
-        assert!(e.to_string().contains(&p.column(short).unwrap().short_name), "{e}");
-        assert!(p.analyze(&req(&[good], Tool::PolygonArea)).is_ok(), "the good column alone works");
+        let empty = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![f64::NAN; 4])).unwrap();
+        assert!(p.analyze(&req(&[good, short], Tool::PolygonArea)).is_ok(), "two points have the area 0");
+        let e = p.analyze(&req(&[good, empty], Tool::PolygonArea)).unwrap_err();
+        assert!(e.to_string().contains("no point with numbers"), "{e}");
+        assert!(e.to_string().contains(&p.column(empty).unwrap().short_name), "{e}");
     }
 
     #[test]

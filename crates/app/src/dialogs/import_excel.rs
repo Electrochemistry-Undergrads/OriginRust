@@ -8,6 +8,7 @@ use super::import::{
     HeaderLines, ImportOutcome, ImportRequest, ModeControls, header_line_rows, mode_and_graph_controls, selection_rows,
     usable_mode,
 };
+use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
 use eframe::egui::{self, Color32, RichText};
 use egui_extras::{Column as TableColumn, TableBuilder};
@@ -17,6 +18,7 @@ use sheaf_io::chi::ChiOptions;
 use sheaf_io::excel::{ExcelOptions, SheetInfo, SheetKind, SheetPreview, SheetRef};
 use sheaf_io::themes::{self, ExcelSettings};
 use sheaf_io::{ImportKind, Imported, IoError};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Rows of the cell preview.
@@ -110,6 +112,8 @@ impl FileEntry {
 struct PreviewCache {
     key: (PathBuf, usize, ExcelOptions),
     result: Result<SheetPreview, String>,
+    /// Parsed eligible columns, independently of the raw preview's display limit.
+    columns: Result<Vec<String>, String>,
 }
 
 pub struct ExcelImportDialog {
@@ -126,6 +130,8 @@ pub struct ExcelImportDialog {
     target: Option<String>,
     page: ExcelPage,
     preview: Option<PreviewCache>,
+    columns: ImportColumns,
+    column_options: Option<(ExcelOptions, bool)>,
     /// The Dialog Theme row (T46).
     themes: ThemeRow,
     /// A failure to record `<last used>` at OK, for the application to log.
@@ -150,6 +156,8 @@ impl ExcelImportDialog {
             target: None,
             page: ExcelPage::Sheets,
             preview: None,
+            columns: ImportColumns::default(),
+            column_options: None,
             themes: ThemeRow::new("import_excel"),
             theme_warning: None,
             reimport_into: None,
@@ -178,6 +186,36 @@ impl ExcelImportDialog {
                 });
             }
         }
+    }
+
+    /// Restore saved output-sheet exclusions onto the source sheet identities chosen above.
+    /// Empty or otherwise skipped Excel sheets do not consume an output-sheet position.
+    pub fn restore_columns(&mut self, exclusions: BTreeMap<usize, Vec<usize>>) {
+        self.sync_columns();
+        if self.files.is_empty() {
+            return;
+        }
+        let Ok(opts) = self.options_for(0) else { return };
+        let path = self.files[0].path.clone();
+        let Ok(imported) = sheaf_io::excel::read_workbook(&path, &opts) else { return };
+        let restored = imported
+            .sheets
+            .iter()
+            .filter(|s| s.imported)
+            .enumerate()
+            .filter_map(|(output, sheet)| exclusions.get(&output).map(|cols| (sheet.index, cols.clone())))
+            .collect();
+        self.columns.restore(&path, restored);
+    }
+
+    /// Reader options change which parsed positions a checkbox refers to. File and sheet
+    /// navigation keep their choices; changing the reader starts every column checked again.
+    fn sync_columns(&mut self) {
+        let options = (self.opts.clone(), self.partial_except_first);
+        if self.column_options.as_ref().is_some_and(|old| old != &options) {
+            self.columns.clear();
+        }
+        self.column_options = Some(options);
     }
 
     /// Whether the sheet named `name` of the first file is ticked (for tests).
@@ -294,16 +332,46 @@ impl ExcelImportDialog {
     }
 
     fn read(&mut self, index: usize) -> Result<Imported, String> {
+        self.sync_columns();
         let opts = self.options_for(index)?;
         let path = self.files[index].path.clone();
-        sheaf_io::import_file_with_excel(
+        let mut imported = sheaf_io::import_file_with_excel(
             &path,
             ImportKind::Auto,
             &ChiOptions::default(),
             &sheaf_io::ascii::AsciiOptions::default(),
             &opts,
         )
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+        let source_sheets: Vec<_> = match self.files[index].load() {
+            Ok(list) => list.iter().map(|c| (c.info.name.clone(), c.info.index)).collect(),
+            Err(e) => return Err(e.clone()),
+        };
+        let source_selection = self.columns.selection_for_sheets(&path, source_sheets.iter().map(|(_, index)| *index));
+        let selection = imported
+            .workbook
+            .sheets
+            .iter()
+            .enumerate()
+            .filter_map(|(output, sheet)| {
+                let source = source_sheets.iter().find(|(name, _)| name == &sheet.name)?.1;
+                source_selection.get(&source).map(|cols| (output, cols.clone()))
+            })
+            .collect();
+        sheaf_io::apply_import_column_selection(&mut imported, &selection).map_err(|e| e.to_string())?;
+        Ok(imported)
+    }
+
+    /// Only the worksheets currently chosen for import can block confirmation. Known
+    /// counts for a sheet that was unticked, or a file removed from the dialog, are ignored.
+    fn can_import_columns(&self) -> bool {
+        self.files.iter().all(|file| match &file.sheets {
+            Some(Ok(sheets)) => sheets
+                .iter()
+                .filter(|c| c.selected && c.is_worksheet())
+                .all(|c| self.columns.can_import_sheet(&file.path, c.info.index)),
+            _ => true,
+        })
     }
 
     pub fn show(&mut self, ctx: &egui::Context, target: Option<&str>) -> ImportOutcome {
@@ -322,6 +390,8 @@ impl ExcelImportDialog {
             .collapsible(false)
             .resizable(true)
             .default_size([780.0, 640.0])
+            .max_size((ctx.content_rect().size() - egui::vec2(24.0, 48.0)).max(egui::vec2(320.0, 260.0)))
+            .constrain_to(ctx.content_rect().shrink(8.0))
             .show(ctx, |ui| {
                 egui::TopBottomPanel::bottom("import_excel_buttons").show_inside(ui, |ui| {
                     ui.add_space(6.0);
@@ -329,7 +399,7 @@ impl ExcelImportDialog {
                         if ui.button("Cancel").clicked() {
                             outcome = ImportOutcome::Cancelled;
                         }
-                        if ui.button("OK").clicked() {
+                        if ui.add_enabled(self.can_import_columns(), egui::Button::new("OK")).clicked() {
                             outcome = self.confirm();
                         }
                         if self.files.len() > 1 {
@@ -343,18 +413,24 @@ impl ExcelImportDialog {
                     }
                     self.files_ui(ui);
                     ui.separator();
+                    let options_height = (ui.available_height() - 250.0).clamp(85.0, 215.0);
                     ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), 215.0),
+                        egui::vec2(ui.available_width(), options_height),
                         egui::Layout::left_to_right(egui::Align::Min),
                         |ui| {
                             ui.vertical(|ui| {
                                 ui.set_width(150.0);
-                                self.tree_ui(ui);
+                                egui::ScrollArea::vertical()
+                                    .id_salt("import_excel_tree")
+                                    .max_height(options_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| self.tree_ui(ui));
                             });
                             ui.separator();
                             ui.vertical(|ui| {
-                                egui::ScrollArea::vertical()
+                                egui::ScrollArea::both()
                                     .id_salt("import_excel_page")
+                                    .max_height(options_height)
                                     .auto_shrink([false, false])
                                     .show(ui, |ui| self.page_ui(ui));
                             });
@@ -396,6 +472,7 @@ impl ExcelImportDialog {
 
     /// Reads the cells of the shown sheet again when the file, the sheet or the options changed.
     fn refresh_preview(&mut self) {
+        self.sync_columns();
         let opts = self.scoped(self.current);
         let file = &mut self.files[self.current];
         if file.load().is_err() {
@@ -408,7 +485,12 @@ impl ExcelImportDialog {
             return;
         };
         let key = (file.path.clone(), choice.info.index, opts);
-        if matches!(&self.preview, Some(p) if p.key == key) {
+        if let Some(cached) = &self.preview
+            && cached.key == key
+        {
+            if let Ok(columns) = &cached.columns {
+                self.columns.remember(&key.0, key.1, columns.len());
+            }
             return;
         }
         #[cfg(test)]
@@ -417,7 +499,36 @@ impl ExcelImportDialog {
         }
         let result = sheaf_io::excel::preview_sheet(&key.0, &SheetRef::Index(key.1), &key.2, PREVIEW_ROWS)
             .map_err(|e| e.to_string());
-        self.preview = Some(PreviewCache { key, result });
+        let columns = result.as_ref().map_err(Clone::clone).and_then(|preview| {
+            if preview.layout.is_none() {
+                return Ok(Vec::new());
+            }
+            let opts = ExcelOptions { sheets: vec![SheetRef::Index(key.1)], ..key.2.clone() };
+            let imported = sheaf_io::excel::read_workbook(&key.0, &opts).map_err(|e| e.to_string())?;
+            let first = preview.layout.as_ref().map_or(1, |layout| layout.first_column);
+            let read = key.2.columns.read.max(1);
+            let period = read.saturating_add(key.2.columns.skip);
+            Ok(imported
+                .workbook
+                .sheets
+                .first()
+                .into_iter()
+                .flat_map(|sheet| &sheet.columns)
+                .enumerate()
+                .map(|(index, column)| {
+                    // Excel's existing partial range uses contiguous read/skip groups. The
+                    // parsed output columns retain this order, even when their short names change.
+                    let source =
+                        first.saturating_add((index / read).saturating_mul(period)).saturating_add(index % read);
+                    let letters = column_letters(source);
+                    if column.long_name.is_empty() { letters } else { format!("{letters}: {}", column.long_name) }
+                })
+                .collect::<Vec<_>>())
+        });
+        if let Ok(columns) = &columns {
+            self.columns.remember(&key.0, key.1, columns.len());
+        }
+        self.preview = Some(PreviewCache { key, result, columns });
     }
 
     fn files_ui(&mut self, ui: &mut egui::Ui) {
@@ -442,7 +553,7 @@ impl ExcelImportDialog {
                 self.preview = None;
             }
             if ui.small_button("Add files...").clicked()
-                && let Some(more) = rfd::FileDialog::new()
+                && let Some(more) = crate::file_dialog::FileDialog::new()
                     .set_title("Add Excel workbooks")
                     .add_filter("Excel workbooks", &sheaf_io::excel::EXTENSIONS)
                     .pick_files()
@@ -611,6 +722,7 @@ impl ExcelImportDialog {
                 });
             });
         }
+        self.refresh_preview();
         let preview = match &self.preview {
             Some(PreviewCache { result: Ok(p), .. }) => p,
             Some(PreviewCache { result: Err(e), .. }) => {
@@ -629,6 +741,25 @@ impl ExcelImportDialog {
             layout.rows,
             column_letters(layout.first_column)
         ));
+        if let Some(cache) = &self.preview {
+            match &cache.columns {
+                Ok(columns) if !columns.is_empty() => {
+                    self.columns.batch_controls(ui, &cache.key.0, cache.key.1, self.files.len());
+                    self.columns.controls(ui, &cache.key.0, cache.key.1, columns.len());
+                    egui::ScrollArea::vertical().id_salt("excel_import_columns").max_height(110.0).show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for (index, label) in columns.iter().enumerate() {
+                                self.columns.checkbox(ui, &cache.key.0, cache.key.1, index, label);
+                            }
+                        });
+                    });
+                }
+                Err(error) => {
+                    ui.colored_label(Color32::from_rgb(170, 30, 30), error);
+                }
+                _ => {}
+            }
+        }
         let shown_columns = preview.rows.iter().map(Vec::len).max().unwrap_or(0).min(PREVIEW_COLUMNS);
         egui::ScrollArea::horizontal().id_salt("import_excel_preview_scroll").auto_shrink([false, false]).show(
             ui,
@@ -728,6 +859,8 @@ impl Themed for ExcelImportDialog {
         self.partial_except_first = s.partial_except_first;
         self.mode = s.mode;
         self.plot = s.plot;
+        self.columns.clear();
+        self.column_options = Some((self.opts.clone(), self.partial_except_first));
         Ok(())
     }
 
@@ -748,6 +881,156 @@ impl Themed for ExcelImportDialog {
 mod tests {
     use super::*;
 
+    fn selection_file(tag: &str, wide: usize) -> PathBuf {
+        use sheaf_core::{Column, ColumnData, ColumnId, Designation, Worksheet};
+        let dir = std::env::temp_dir().join(format!("sheaf-excel-columns-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("selection.xlsx");
+        let make = |name: &str, count| {
+            let mut sheet = Worksheet::new(name);
+            for i in 0..count {
+                let mut column = Column::new(
+                    ColumnId(i as u64),
+                    column_letters(i + 1),
+                    Designation::Y,
+                    ColumnData::numeric(vec![i as f64, i as f64 + 1.0]),
+                );
+                column.long_name = format!("Signal {i}");
+                sheet.columns.push(column);
+            }
+            sheet
+        };
+        let empty = Worksheet::new("Empty");
+        let first = make("Wide", wide);
+        let second = make("Second", 3);
+        sheaf_io::excel::write_xlsx(&[&empty, &first, &second], &path, &Default::default()).unwrap();
+        path
+    }
+
+    #[test]
+    fn excel_column_choices_include_columns_past_preview_limit_and_only_filter_final_read() {
+        let path = selection_file("wide", 45);
+        let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        dialog.refresh_preview();
+        let preview = dialog.preview.as_ref().unwrap();
+        assert_eq!(preview.columns.as_ref().unwrap().len(), 45);
+        let rows = preview.result.as_ref().unwrap().rows.clone();
+        let runs = dialog.preview_runs();
+        dialog.columns.restore(&path, BTreeMap::from([(2, vec![41])]));
+        dialog.refresh_preview();
+        assert_eq!(dialog.preview_runs(), runs, "checkbox changes reuse the original preview");
+        assert_eq!(dialog.preview.as_ref().unwrap().result.as_ref().unwrap().rows, rows);
+        let imported = dialog.read(0).unwrap();
+        assert_eq!(imported.workbook.sheets[0].columns.len(), 44);
+        assert_eq!(imported.workbook.sheets[0].columns[41].numeric().unwrap(), [42.0, 43.0]);
+        assert_eq!(imported.workbook.source.unwrap().excluded_columns, BTreeMap::from([(0, vec![41])]));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn sheet_navigation_preserves_choices_and_reader_changes_reset_them() {
+        let path = selection_file("options", 8);
+        let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        dialog.refresh_preview();
+        dialog.columns.restore(&path, BTreeMap::from([(2, vec![1])]));
+        dialog.files[0].shown = 2;
+        dialog.refresh_preview();
+        assert_eq!(dialog.columns.selection(&path), BTreeMap::from([(2, vec![1])]));
+        dialog.files[0].shown = 1;
+        dialog.opts.columns = sheaf_io::ascii::ImportSelection { first: 2, last: 0, read: 2, skip: 1 };
+        dialog.refresh_preview();
+        assert!(dialog.columns.selection(&path).is_empty());
+        assert_eq!(
+            dialog.preview.as_ref().unwrap().columns.as_ref().unwrap(),
+            &["B: Signal 1", "C: Signal 2", "E: Signal 4", "F: Signal 5", "H: Signal 7"]
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn saved_column_choices_restore_across_skipped_empty_excel_sheets() {
+        let path = selection_file("restore", 4);
+        let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
+        dialog.start_from_saved(ExcelOptions::default(), sheaf_core::WindowId(1));
+        dialog.restore_columns(BTreeMap::from([(0, vec![2]), (1, vec![0])]));
+        assert_eq!(dialog.columns.selection(&path), BTreeMap::from([(2, vec![2]), (3, vec![0])]));
+        let imported = dialog.read(0).unwrap();
+        assert_eq!(imported.workbook.sheets[0].columns.len(), 3);
+        assert_eq!(imported.workbook.sheets[1].columns.len(), 2);
+        assert_eq!(imported.workbook.sheets[1].columns[0].numeric().unwrap(), [1.0, 2.0]);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn excel_ok_requires_a_column_only_in_currently_selected_worksheets() {
+        let path = selection_file("confirmation", 3);
+        let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        dialog.refresh_preview();
+        assert!(dialog.can_import_columns());
+        dialog.columns.restore(&path, BTreeMap::from([(2, vec![0, 1, 2])]));
+        assert!(!dialog.can_import_columns());
+        if let Some(Ok(sheets)) = &mut dialog.files[0].sheets {
+            sheets[1].selected = false;
+        }
+        assert!(dialog.can_import_columns(), "an unchecked sheet must not block another sheet");
+        if let Some(Ok(sheets)) = &mut dialog.files[0].sheets {
+            sheets[1].selected = true;
+        }
+        dialog.files.clear();
+        assert!(dialog.can_import_columns(), "removed files must not block confirmation");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn excel_checkbox_ui_disables_ok_without_collapsing_the_preview() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let path = selection_file("checkbox-ui", 3);
+        let mut dialog = ExcelImportDialog::new(vec![path.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 850.0)).build_state(
+            |ctx, dialog: &mut ExcelImportDialog| {
+                let _ = dialog.show(ctx, None);
+            },
+            dialog,
+        );
+        h.run_steps(6);
+        assert!(!h.get_by_label("OK").accesskit_node().is_disabled());
+        let rows = h.state().preview.as_ref().unwrap().result.as_ref().unwrap().rows.clone();
+        let runs = h.state().preview_runs();
+        h.get_by_label("Deselect all").click();
+        h.run_steps(6);
+        assert!(h.get_by_label("OK").accesskit_node().is_disabled());
+        assert_eq!(h.state().preview.as_ref().unwrap().result.as_ref().unwrap().rows, rows);
+        assert_eq!(h.state().preview_runs(), runs);
+        for label in ["A: Signal 0", "B: Signal 1", "C: Signal 2"] {
+            assert!(h.query_by_label(label).is_some(), "unchecked column {label} stays in place");
+        }
+        h.get_by_label("B: Signal 1").click();
+        h.run_steps(6);
+        assert!(!h.get_by_label("OK").accesskit_node().is_disabled());
+        assert_eq!(h.state().preview_runs(), runs);
+        for size in [egui::vec2(800.0, 600.0), egui::vec2(640.0, 480.0)] {
+            h.set_size(size);
+            h.run_steps(6);
+            for label in ["OK", "Cancel"] {
+                let rect = h.get_by_label(label).rect();
+                assert!(
+                    rect.left() >= 0.0 && rect.right() <= size.x && rect.bottom() <= size.y,
+                    "{label} must remain visible after resizing: {rect:?}"
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
     #[test]
     fn column_letters_follow_excel() {
         assert_eq!(column_letters(1), "A");
@@ -756,6 +1039,40 @@ mod tests {
         assert_eq!(column_letters(702), "ZZ");
         assert_eq!(column_letters(703), "AAA");
         assert_eq!(column_letters(16384), "XFD");
+    }
+
+    #[test]
+    fn shared_excel_column_selection_reaches_unvisited_files_and_sheets() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let first = selection_file("shared-first", 4);
+        let second = selection_file("shared-second", 3);
+        let mut dialog = ExcelImportDialog::new(vec![first.clone(), second.clone()]);
+        dialog.files[0].load().as_ref().unwrap();
+        dialog.files[0].shown = 1;
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 850.0)).build_state(
+            |ctx, dialog: &mut ExcelImportDialog| {
+                let _ = dialog.show(ctx, None);
+            },
+            dialog,
+        );
+        h.run_steps(6);
+        h.get_by_label("B: Signal 1").click();
+        h.run_steps(6);
+        h.get_by_label("Apply the same column selection to all files").click();
+        h.run_steps(6);
+        for index in 0..2 {
+            let imported = h.state_mut().read(index).unwrap();
+            assert_eq!(imported.workbook.sheets[0].columns.len(), if index == 0 { 3 } else { 2 });
+            assert_eq!(imported.workbook.sheets[1].columns.len(), 2);
+            assert_eq!(imported.workbook.sheets[0].columns[1].numeric().unwrap(), [2.0, 3.0]);
+            assert_eq!(
+                imported.workbook.source.unwrap().excluded_columns,
+                BTreeMap::from([(0, vec![1]), (1, vec![1])])
+            );
+        }
+        let _ = std::fs::remove_dir_all(first.parent().unwrap());
+        let _ = std::fs::remove_dir_all(second.parent().unwrap());
     }
 
     #[test]

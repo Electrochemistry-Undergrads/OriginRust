@@ -152,6 +152,7 @@ impl Project {
             sheet: 0,
             new_columns: Vec::new(),
             new_sheet: Some(0),
+            more_sheets: Vec::new(),
             new_graph: Some(graph),
             more_graphs: Vec::new(),
             table: None,

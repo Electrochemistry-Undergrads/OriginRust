@@ -1,0 +1,21 @@
+newbook;
+col(A) = {0, 1, 2, 3, 4, 5};
+col(B) = col(A)^2;
+wks.addcol(); col(C) = {1, 2, 3, 4, 5, 6};
+wks.addcol(); col(D) = 10 - col(C);
+wks.addcol(); col(E) = {0, 1, 2, 3, 4, 5};
+wks.addcol(); col(F) = {0, 1, 8, 27, 64, 125};
+avecurves iy:=([Book1]Sheet1!(1,2),[Book1]Sheet1!(3,4)) method:=ave avex:=full interp:=2 npts:=13 n:=1 rd:=[Book1]<new name:="FullI2">!;
+avecurves iy:=([Book1]Sheet1!(1,2),[Book1]Sheet1!(3,4)) method:=ave avex:=common interp:=1 npts:=9 n:=1 rd:=[Book1]<new name:="ComI1">!;
+avecurves iy:=([Book1]Sheet1!(1,2),[Book1]Sheet1!(3,4)) method:=ave avex:=common interp:=2 npts:=9 n:=1 rd:=[Book1]<new name:="ComI2">!;
+avecurves iy:=([Book1]Sheet1!(5,6),[Book1]Sheet1!(3,4)) method:=ave avex:=full interp:=1 npts:=13 n:=1 rd:=[Book1]<new name:="CubI1">!;
+avecurves iy:=([Book1]Sheet1!(5,6),[Book1]Sheet1!(3,4)) method:=ave avex:=common interp:=1 extrap:=0 npts:=9 n:=1 rd:=[Book1]<new name:="ComE0">!;
+avecurves iy:=([Book1]Sheet1!(5,6),[Book1]Sheet1!(3,4)) method:=ave avex:=common interp:=1 extrap:=1 npts:=9 n:=1 rd:=[Book1]<new name:="ComE1">!;
+avecurves iy:=([Book1]Sheet1!(1,2),[Book1]Sheet1!(3,4)) method:=ave avex:=full interp:=spline npts:=13 n:=1 rd:=[Book1]<new name:="FullSpl">!;
+#[Book1]FullI2
+#[Book1]ComI1
+#[Book1]ComI2
+#[Book1]CubI1
+#[Book1]ComE0
+#[Book1]ComE1
+#[Book1]FullSpl

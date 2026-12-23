@@ -61,7 +61,7 @@ pub(super) fn show(ui: &mut egui::Ui, prefix: &str) {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{prefix}: Browse export file"))
         });
         if browse.clicked()
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = crate::file_dialog::FileDialog::new()
                 .add_filter("JASC-PAL palette", &["pal"])
                 .set_file_name("custom-colors.pal")
                 .save_file()

@@ -48,7 +48,7 @@ impl ExcelExportDialog {
         if self.chosen.is_some() {
             return self.chosen.clone();
         }
-        let mut chooser = rfd::FileDialog::new()
+        let mut chooser = crate::file_dialog::FileDialog::new()
             .set_title("Export as Excel")
             .add_filter("Excel workbook", &["xlsx"])
             .set_file_name(format!("{stem}.xlsx"));

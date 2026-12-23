@@ -384,12 +384,13 @@ impl Parser {
     fn scoped_column(&mut self, book: Option<String>, sheet: WorksheetRef, pos: usize) -> Result<Node, ExprError> {
         self.expect(Tok::Not, "between the worksheet and column")?;
         let token = self.advance();
-        if !matches!(&token.tok, Tok::Ident(name) if name.eq_ignore_ascii_case("col") || name.eq_ignore_ascii_case("wcol"))
-        {
-            return Err(ExprError::at(token.pos, "expected col(...) or wcol(...) after the worksheet"));
-        }
+        let wcol = match &token.tok {
+            Tok::Ident(name) if name.eq_ignore_ascii_case("col") => false,
+            Tok::Ident(name) if name.eq_ignore_ascii_case("wcol") => true,
+            _ => return Err(ExprError::at(token.pos, "expected col(...) or wcol(...) after the worksheet")),
+        };
         self.expect(Tok::LParen, "after col or wcol")?;
-        let node = self.column_ref(pos)?;
+        let node = self.column_ref(pos, wcol)?;
         let Kind::Col { r, .. } = node.kind else { unreachable!("column_ref creates a column") };
         Node::new(Kind::Col { r: ColumnRef::Scoped { book, sheet, column: Box::new(r) }, pos }, pos)
     }
@@ -397,7 +398,7 @@ impl Parser {
     /// Parses after `name (`.
     fn call(&mut self, name: String, pos: usize) -> Result<Node, ExprError> {
         if name.eq_ignore_ascii_case("col") || name.eq_ignore_ascii_case("wcol") {
-            return self.column_ref(pos);
+            return self.column_ref(pos, name.eq_ignore_ascii_case("wcol"));
         }
         let mut args = Vec::new();
         if !self.eat(&Tok::RParen) {
@@ -460,10 +461,13 @@ impl Parser {
         }
     }
 
-    /// Parses after `col (`: a short name, a quoted long name, a 1-based number or `j` with an offset.
-    fn column_ref(&mut self, pos: usize) -> Result<Node, ExprError> {
+    /// Parses after `col (` or `wcol (`: a short name, a quoted long name, a 1-based number or `j` with an offset.
+    /// In `wcol` a bare `j` is the position of the formula's column: Origin 2016 read its own column for `wcol(j)` on
+    /// a sheet that has a column J, where `col(j)` read column J (T734).
+    fn column_ref(&mut self, pos: usize, wcol: bool) -> Result<Node, ExprError> {
         let t = self.advance();
         let r = match t.tok {
+            Tok::Ident(s) if wcol && s == "j" && self.peek_tok() == &Tok::RParen => ColumnRef::Relative(0),
             Tok::Ident(s) if s == "j" && matches!(self.peek_tok(), Tok::Plus | Tok::Minus) => {
                 let sign = if self.advance().tok == Tok::Minus { -1 } else { 1 };
                 let offset = self.advance();

@@ -590,7 +590,9 @@ Steps, in order:
 Output (ADR 0005): a new sheet `PeakAnalysis1` with one row per peak and column, headers Row, Center,
 Height, then (with integration) Area, Area %, FWHM, Left limit, Right limit, then (with a fit) Fit
 center, Fit height, Fit FWHM, Fit area, Fit area %. A baseline column and, with a fit, a fitted-curve
-column are added beside each source column. No peaks found, or a baseline that cannot be made, is an
+column are added beside each source column. The Integrate goal (integration without a fit) writes
+Origin's three sheets instead, per source column, and nothing beside it (11.8, T333); the command
+line still prints the table above. No peaks found, or a baseline that cannot be made, is an
 error and changes nothing. One undo step named "Analyze peaks".
 
 Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
@@ -764,8 +766,9 @@ Analysis Using Theme... (11.1). Neither window was measured; Sheaf's are its own
 - **Batch Peak Analysis Using Theme...** (Analysis > Peaks and Baseline): a window with the saved themes
   and the curves it runs on: the selected numeric columns of the active workbook, else the columns a plot
   of the active sheet would show; on a graph the active layer's curves. OK runs Peak Analyzer with the
-  theme on all of them at once, the results in one new sheet as an ordinary Peak Analyzer run on several
-  columns, one undo step ("Batch peak analysis"). Not done: Origin's per-dataset summary options, running
+  theme on all of them at once, the results as an ordinary Peak Analyzer run on several columns (one
+  new sheet, or with the Integrate goal Origin's three sheets per curve, 11.8), one undo step ("Batch
+  peak analysis"). Not done: Origin's per-dataset summary options, running
   on several books or files (use File > Batch Processing, workbook-model 13p).
 
 ### 11.5 Create Baseline and Subtract Baseline goals, User Defined anchors (measured 2026-11-14)
@@ -808,8 +811,8 @@ points a few rows away. Those anchors lie on flat baseline, so the baseline hard
 Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
 Find 8, or Sheaf's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
 Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
-to Spectrum, anchor editing, XPS and End Points Weighted are greyed (Asymmetric Least Squares and Use
-Existing Dataset: 11.6). User Defined in
+to Spectrum, anchor editing and XPS are greyed (Asymmetric Least Squares and Use
+Existing Dataset: 11.6; End Points Weighted: 11.7). User Defined in
 the peak goals uses the same anchors with straight lines. Command line: `sheaf analyze peaks FILE --baseline-goal
 create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
@@ -821,7 +824,8 @@ command line `analyze peaks ... --regions 2:8,10:15`. Each region is the first u
 X lies inside it (as the X-range row choice), and runs the whole chain on its own: baseline (each region's
 own, so a step in the background is followed), search, integration (Area % of the region's corrected
 curve) and fit. The result table has one row per peak labelled "Peak k of B, region r", with the sheet's
-row numbers; each region writes its own baseline (and fit) column, "Baseline of B (region r)". A region
+row numbers; each region writes its own baseline (and fit) column, "Baseline of B (region r)" (with the
+Integrate goal its own three sheets, comments "... of B, rows a to b"). A region
 with no rows or fewer than 3 is refused with its number; the note says how many regions ran.
 
 ### 11.6 Use Existing Dataset and Asymmetric Least Squares Smoothing (T318)
@@ -864,7 +868,7 @@ list, and the reader goes off when the picking stops or the window closes. The a
 the other anchors are (straight lines for the peak goals, the Create Baseline page's method for the baseline
 goals: `ChainBaseline::Anchors`). At least two anchors are needed.
 
-### 11.7 End Points Weighted, measured but not built (T328)
+### 11.7 End Points Weighted, measured and built (T328)
 
 Measured in Origin 2016 (2026-11-21, `re-workspace/scratch/baseline-als/run-epw.sh NAME STEP FORMULA
 PCT`: Create Baseline goal, Baseline Mode End Points Weighted, the End Points(%) box set, Finish; the
@@ -897,8 +901,72 @@ baseline read back from `Baseline_Data X1/Y1`):
   average) was not found: the pairs are not where the data crosses the smoothed curve, and not the rows
   nearest to it.
 
-Sheaf does not offer End Points Weighted (greyed in the Peak Analyzer) until the anchor rule is known;
-Straight Line, User Defined and Asymmetric Least Squares cover the use.
+Probed further on 2026-12-15 (T328, `tools/origin-ref/epw/`): the mode is Origin's library function
+`ocmath_create_baseline_end_weighted_linear(n, x, y, n, bx, by, dEndSize, nMethod, dSmoothWin)` (declared
+in OriginC/system/ocmath.h with defaults 0.125, SMOOTH_ADJAVE, 0.06; Origin C's
+`find_baseline_by_end_points_weighted` passes End Points(%) / 100). Called from Origin C through
+`run-labtalk-safe.ps1` (`epw-ref.c`, no dialog needed) with 0.12, adjacent averaging and 0.06 it gives
+exactly the dialog's rows above, smooth and wiggled, so it can be probed directly. The compiled function
+(ocMath9_64.dll) does not load outside Origin. Findings, with m = End Points fraction x rows (48.12 at
+401 rows and 12 %), the stretches rows 0..floor(m) and the matching rows at the end, and P = smoothing
+fraction x 2m (5.77 by default; the window is a fraction of both stretches together):
+
+- On any smooth curve (quadratic up, down, mirrored, symmetric) the anchors are every row from floor(P)
+  (at least 1) to floor(m) - 1 - floor(ceil(P) / 2) on the left, and on the right from about the
+  stretch's start plus ceil(P) / 2 (355 by default, 354 on a curve symmetric about the middle, so this
+  end depends a little on the data) to the last row less floor(P) + 2. Checked for smoothing 0.03 to
+  0.2, End Points 12 and 25 %, 101, 401 and 1001 rows. Windows with ceil(P) <= 3 (smoothing 0 to 0.03)
+  keep the left stretch up to its last row. Savitzky-Golay (nMethod 1) gives the same rows as adjacent
+  averaging; the median filter (2) does not (5..48, 353..393).
+- One row raised or lowered by 0.05 (data range about 1) removes rows i - floor(ceil(P)/2) - 1 ..
+  i + floor(ceil(P)/2) - 1 (i - 4 .. i + 2 by default, i - 7 .. i + 5 at 0.12), in either stretch and
+  next to its ends; a change of 1e-9 to 1e-3 removes nothing. So a row is kept while something within
+  that window stays under a tolerance between about 1e-3 and 1e-2 of the data range.
+- Ruled out as the rule on the wiggled data: |y - s| <= tol with s any of Origin's own smoothings of the
+  two stretches (ocmath_smooth adjacent averaging with 2 or 3 points each side, ocmath_adjave_smooth with
+  2 or 3, every edge padding, weighted or not, the row or its neighbour: `sm-ref.c`, `p5.txt`); the
+  slope of a segment against the smoothed slope; the spread of the first differences in the window. The
+  two stretches are not smoothed as one joined series: data that join without a step still lose rows
+  45..48 on the left. The kept pairs sit at extremes of the wiggle (rows 7-8, 24-25, 41-42 at its tops,
+  29-30 at a bottom) but other extremes of the same phase (rows 12, 46) are dropped.
+
+Third round (2026-12-15, `tools/origin-ref/epw/p6.txt`: outlier sizes 2e-3..2e-2, the data x10 and +100,
+two outliers, a step, ripple amplitudes 0.001..0.03 and frequencies 11, 20, 50, pseudo-random noise;
+`pack.py` / `evalrule.py` score a rule against all 73 probed cases) found the rule's shape:
+
+- Residual: each row's value less the mean of W rows centred on it, W = floor(P) made odd (5 by
+  default; an even window loses the steep right end, which Origin keeps).
+- A candidate row j is kept when the residuals of rows j, j+1 and j+2 are all at most a tolerance T.
+  In every probed case with adjacent averaging, Origin's anchors among these candidate rows are exactly
+  those under one T; Origin also keeps a few rows outside them (the right stretch's first row on some
+  curves, rows 46..48 and 353 of the untrended ripple W12N).
+- The candidates are the rows of the smooth-data bullets above.
+- T on smooth data, outliers and steps lies between 0.00101 and 0.00141 x the data range (one outlier
+  of 5e-3 in a range of 1.04 removes rows i-2..i, one of 7e-3 removes i-4..i+2; the same with the data
+  x10 and the outlier x10; adding 100 changes nothing). If the small ripple WA1 uses the same T, it is
+  0.00105 .. 0.00107.
+- On rippled or noisy data (few rows pass that T) Origin uses a larger T: 1.05, 3.28, 10.9 and 32.2 e-3
+  x the range for a ripple 0.001, 0.003, 0.01 and 0.03 sin(37 x); 7.2e-3, 6.8e-3 and 1.7e-3 for 0.01
+  sin(20 x), sin(50 x) and sin(11 x); about 3e-3 for noise of +/-0.0025. Its rule was not found: T is
+  no fixed multiple of the residuals' spread, largest or mean size, of the smallest candidate value, nor
+  a multiplicative or additive ladder from the smooth-data T (the closest leaves 46 rows wrong).
+- Origin's baseline is the straight lines through the kept rows; before the first and after the last
+  kept row it follows the line through the two outermost kept rows on smooth data, but not on rippled
+  data (W12: slope 0.0096 left of row 7, where rows 7 and 8 give 0.094); that rule was not found either.
+
+Sheaf (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
+Mode "End Points Weighted" with End Points(%) 12, all goals; command line `--baseline end-points-weighted
+--end-points 12`): the rule above with T = 0.0011 x the data range, the smoothing fraction fixed at 0.06
+as Origin's (the page has no box for it). It reproduces Origin's rows on smooth curves, outliers, steps,
+rescaled and offset data (`crates/calc/tests/origin_epw.rs`); on some curves Origin's right stretch
+starts one or two rows earlier (354 instead of 355 on a curve symmetric about the middle). Sheaf's own
+choice where Origin was not matched: when fewer than five rows pass, T is raised by half its start value
+until five do (rippled and noisy data then keep pairs at the ripple's tops and bottoms as Origin does,
+but not always the same ones; on the small ripple WA1 the start T already passes two pairs more than
+Origin's), flat data keep every candidate row, and the lines continue through the two outermost kept
+rows at both ends. Scored against all 73 probed cases (`final.py`, the same rule): 54 rows differ, 42 on
+rippled or noisy data, 4 at the right stretch's first row, 2 with smoothing 0 and 6 with the median
+method (the last two are settings Sheaf does not offer).
 
 ### 11.8 Integrate Peaks output and limits, measured (T333)
 
@@ -930,8 +998,19 @@ Next to Find Peaks, Finish.
   minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
 - Sheaf's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
   centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Sheaf walks until the corrected
-  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951; one sheet PeakAnalysis1 with
-  Row, Center, Height, Area, Area %, FWHM, Left limit, Right limit and the baseline column beside the data.
+  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951.
+- Sheaf writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
+  `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
+  Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an
+  empty long name), Integrated_Curve_Data1 with an X and a Y column per peak (comments "Peak1 of B"; the
+  limit, the rows between the limits and the other limit, Y the running trapezoid area of the corrected
+  curve from 0 to the peak's area, as Origin's), and Plot_Data1 (Baseline, Peak Centers and Base Markers
+  of B, the last two with the data's Y at the centre and at each limit, Origin's 1.26 and 0.2795 at the
+  valley 7.8). Each source column gets its own three sheets (Origin's analyzer takes one at a time); no
+  baseline column goes beside the data. Sheaf's choices where Origin was not measured: units from the
+  data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
+  constant one is two points at the first and last X, as Sheaf), a limit between rows interpolated on the
+  data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
 
 ## 12. Data manipulation tools and Median Filter (Sheaf's own rules, not measured, except 12.1 to 12.3)
 

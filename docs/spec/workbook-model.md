@@ -189,8 +189,9 @@ used by the Short Name field of the window's Properties (rename) window. Graph w
 with `win -r` in Origin 2016 on 2026-12-02, `re-workspace/scratch/graph-names`, local only): letters, digits, `_` and
 `-` stay and every other character is dropped (`a.b`, `a#b`, `a(b)`, `a+b` give `ab`, `my graph` gives `mygraph`), a
 leading digit stays (`1abc`), and the result is cut to 24 characters without a message. Sheaf:
-`project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names; a graph name with nothing
-left is refused (Sheaf's rule, not measured).
+`project::clean_graph_name`, used for a graph's rename and Batch Plotting's graph names. A graph name with nothing
+left (`###`) becomes `A` in Origin's `win -r` (measured T725), and in Sheaf's rename; Batch Plotting falls back to
+`Graph` (Sheaf's rule). Renaming a window to a name another window has opens a dialog in Origin (the script stops there).
 - `.opj` writer: display formats are not stored (it counts them in `formats_dropped`); the new formats are kept only in the `.opj.sheaf` companion / project file.
 - The calendar is the proleptic Gregorian one; no time zone, no leap seconds. Display rounds to the millisecond and then truncates to the unit shown, like Origin.
 - Typing a date or time into a date column sets the number; the formula engine sees plain numbers, so `col(A) - col(A)[1]` gives days (times 1440 for minutes). Origin's `date()` and `time()` functions are not in the expression language yet.
@@ -407,7 +408,9 @@ worksheet and analysis. This change uses the public reference, not a new install
 `Project::plot_row_filters` collects active filters on a plot's X, Y and auxiliary source columns
 from worksheets whose Ignore Hidden Rows setting is on. When sources span worksheets, Sheaf
 requires a row to pass every collected filter.
-That intersection is Sheaf's explicit rule; the cross-sheet case was not measured in Origin.
+That intersection is Origin's too (measured T724, Origin 2016: X from Sheet1 filtered by `col(A) > 2` (rows 3-6), Y from
+Sheet2 filtered by `col(B) < 25` (rows 1-4); `plotxy` across the two sheets and `layer -a` gave X 12.75..14.25 and
+Y 22.75..24.25, the scale of rows 3 and 4 alone).
 `PlotData::rows` skips hidden rows without compacting or renumbering the underlying data. Lines
 and filled areas join the remaining points, while real missing values still break them. Labels,
 error bars and masks retain their original source-row references. Hidden masked cells disappear;

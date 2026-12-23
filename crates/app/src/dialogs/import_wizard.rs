@@ -143,6 +143,7 @@ impl ImportWizard {
         self.path_text = files.first().map(|f| f.display().to_string()).unwrap_or_default();
         self.path_error = false;
         self.dlg.files = files;
+        self.dlg.columns.clear();
         self.dlg.current = 0;
         self.dlg.preview = None;
         self.raw = None;
@@ -189,7 +190,12 @@ impl ImportWizard {
         if self.has_file() {
             self.dlg.current = self.dlg.current.min(self.dlg.files.len() - 1);
             if self.dlg.preview.is_none() {
-                self.dlg.preview = Some(self.dlg.read(self.dlg.current));
+                self.dlg.preview = Some(self.dlg.read_unfiltered(self.dlg.current));
+            }
+        }
+        if let Some(Ok(imported)) = &self.dlg.preview {
+            for (sheet, data) in imported.workbook.sheets.iter().enumerate() {
+                self.dlg.columns.remember(&self.dlg.files[self.dlg.current], sheet, data.columns.len());
             }
         }
         let before = (
@@ -235,7 +241,13 @@ impl ImportWizard {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let i = self.page.index();
                         let ready = self.has_file();
-                        if ui.add_enabled(ready, egui::Button::new("Finish")).clicked() {
+                        if ui
+                            .add_enabled(
+                                ready && self.dlg.columns.can_import(&self.dlg.files),
+                                egui::Button::new("Finish"),
+                            )
+                            .clicked()
+                        {
                             outcome = self.finish();
                         }
                         let can_next = ready && i + 1 < WizardPage::ALL.len();
@@ -258,6 +270,14 @@ impl ImportWizard {
                 self.dlg.partial_except_first,
             )
         {
+            if (before.1, &before.2, &before.3, before.4)
+                != (self.dlg.kind, &self.dlg.chi, &self.dlg.ascii, self.dlg.partial_except_first)
+            {
+                self.dlg.columns.clear();
+            }
+            if before.0 != self.dlg.current {
+                self.dlg.preview_sheet = 0;
+            }
             self.dlg.preview = None;
             ctx.request_repaint();
         }
@@ -305,7 +325,8 @@ impl ImportWizard {
                     }
                 }
                 if ui.button("...").on_hover_text("Choose the files").clicked()
-                    && let Some(files) = rfd::FileDialog::new().set_title("Import data files").pick_files()
+                    && let Some(files) =
+                        crate::file_dialog::FileDialog::new().set_title("Import data files").pick_files()
                     && !files.is_empty()
                 {
                     self.set_files(files);
@@ -435,7 +456,7 @@ impl ImportWizard {
                     self.dlg.current = keep;
                 }
                 if ui.small_button("Add files...").clicked()
-                    && let Some(more) = rfd::FileDialog::new().set_title("Add data files").pick_files()
+                    && let Some(more) = crate::file_dialog::FileDialog::new().set_title("Add data files").pick_files()
                 {
                     self.dlg.files.extend(more);
                 }

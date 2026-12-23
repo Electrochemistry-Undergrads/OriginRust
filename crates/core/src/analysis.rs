@@ -1701,6 +1701,9 @@ pub struct Report {
     pub new_columns: Vec<ColumnId>,
     /// Index of the sheet that was added for the results, if any.
     pub new_sheet: Option<usize>,
+    /// Indices of further result sheets after `new_sheet` (the Integrate goal of the Peak Analyzer
+    /// writes three per input, as Origin 2016).
+    pub more_sheets: Vec<usize>,
     /// The graph that was added (a histogram's column plot), if any.
     pub new_graph: Option<WindowId>,
     /// Further graphs that the tool added (principal component analysis draws up to three), in drawing order.
@@ -2293,6 +2296,18 @@ fn run_peak_baseline(
                 let n = calc::second_derivative_anchors(inp.xs(), inp.ys(), *points).len();
                 format!(" through {n} anchor points")
             }
+            ChainBaseline::EndPointsWeighted { end_percent } => {
+                // On the rows the chain uses: those with a finite X and Y.
+                let ys: Vec<f64> = inp
+                    .xs()
+                    .iter()
+                    .zip(inp.ys())
+                    .filter(|(x, y)| x.is_finite() && y.is_finite())
+                    .map(|(_, y)| *y)
+                    .collect();
+                let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
+                format!(" through {n} anchor points of the end stretches")
+            }
             _ => String::new(),
         };
         notes.push(format!("baseline of {}{anchors}", inp.short));
@@ -2345,12 +2360,108 @@ fn region_inputs<'b>(inputs: &'b [Input<'_>], regions: &[(f64, f64)]) -> Result<
     Ok(out)
 }
 
+/// The three sheets Origin 2016's Peak Analyzer writes for its Integrate goal (analysis-tools 11.8,
+/// T333), for one input: `Integration_Result` (a row per peak), `Integrated_Curve_Data` (the running
+/// area over each peak's stretch, an X and a Y column per peak) and `Plot_Data` (the baseline, the
+/// peak centres and the limits on the data).
+fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'static str, Vec<SheetColumn>)> {
+    let (xs, ys) = (inp.xs(), inp.ys());
+    let of = format!("{}{}", inp.short, inp.range_note());
+    let num = |designation: Designation, long_name: &str, units: &str, comments: &str, data: Vec<f64>| SheetColumn {
+        designation,
+        long_name: long_name.to_string(),
+        units: units.to_string(),
+        comments: comments.to_string(),
+        data: ColumnData::numeric(data),
+    };
+    let peaks = &result.peaks;
+    let xu = inp.x_units.as_str();
+    let comment = format!("Integral Result of {of}");
+    let col = |f: &dyn Fn(usize, &calc::PeakInfo) -> f64| peaks.iter().enumerate().map(|(k, p)| f(k, p)).collect();
+    let results = vec![
+        num(Designation::Y, "Index", "", &comment, col(&|k, _| (k + 1) as f64)),
+        num(Designation::Y, "Area", &unit_product(&inp.units, xu), &comment, col(&|_, p| p.area)),
+        num(Designation::Y, "AreaIntgP(%)", "", &comment, col(&|_, p| p.area_percent)),
+        num(Designation::Y, "Row Index", "", &comment, col(&|_, p| (p.index + inp.first + 1) as f64)),
+        num(Designation::Y, "Beginning X", xu, &comment, col(&|_, p| p.left_x)),
+        num(Designation::Y, "Ending X", xu, &comment, col(&|_, p| p.right_x)),
+        num(Designation::Y, "FWHM", xu, &comment, col(&|_, p| p.fwhm)),
+        // Origin leaves the long name of the centre column empty.
+        num(Designation::Y, "", xu, &comment, col(&|_, p| p.center)),
+        num(Designation::Y, "Height", &inp.units, &comment, col(&|_, p| p.height)),
+    ];
+    // The running trapezoid area of the corrected curve from the left limit to the right one,
+    // through the rows between them; it ends at the peak's area.
+    // `v` at `x`, which lies between rows `i` and `i + 1` (a limit can fall between rows).
+    let at = |v: &[f64], x: f64, i: usize| match xs.get(i + 1) {
+        Some(&x1) if xs[i] != x && x1 != xs[i] => v[i] + (x - xs[i]) * (v[i + 1] - v[i]) / (x1 - xs[i]),
+        _ => v[i],
+    };
+    // The row before a left limit that falls between rows.
+    let before = |p: &calc::PeakInfo| {
+        if p.left_index > 0 && xs[p.left_index] != p.left_x { p.left_index - 1 } else { p.left_index }
+    };
+    let mut curves = Vec::with_capacity(2 * peaks.len());
+    for (k, p) in peaks.iter().enumerate() {
+        let c = &result.corrected;
+        let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
+        for i in p.left_index..=p.right_index {
+            if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
+                pts.push((xs[i], c[i]));
+            }
+        }
+        if pts.last().is_none_or(|&(x, _)| x != p.right_x) {
+            pts.push((p.right_x, at(c, p.right_x, p.right_index)));
+        }
+        let mut area = 0.0;
+        let mut running = Vec::with_capacity(pts.len());
+        for (i, &(x, y)) in pts.iter().enumerate() {
+            if i > 0 {
+                let (px, py) = pts[i - 1];
+                area += (x - px) * (py + y) / 2.0;
+            }
+            running.push(area);
+        }
+        let name = format!("Peak{} of {of}", k + 1);
+        curves.push(num(Designation::X, "X", xu, &name, pts.iter().map(|q| q.0).collect()));
+        curves.push(num(Designation::Y, "Y", &unit_product(&inp.units, xu), &name, running));
+    }
+    // The baseline: two points at the ends of the data when it is constant (as Origin), else every row.
+    let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && result.baseline[i].is_finite()).collect();
+    let (bx, by): (Vec<f64>, Vec<f64>) = match (rows.first(), rows.last()) {
+        (Some(&f), Some(&l)) if rows.iter().all(|&i| result.baseline[i] == result.baseline[f]) => {
+            (vec![xs[f], xs[l]], vec![result.baseline[f], result.baseline[l]])
+        }
+        _ => rows.iter().map(|&i| (xs[i], result.baseline[i])).unzip(),
+    };
+    let (mx, my): (Vec<f64>, Vec<f64>) = peaks
+        .iter()
+        .flat_map(|p| [(p.left_x, at(ys, p.left_x, before(p))), (p.right_x, at(ys, p.right_x, p.right_index))])
+        .unzip();
+    let (baseline, centers, markers) =
+        (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
+    let units = inp.units.as_str();
+    let plot = vec![
+        num(Designation::X, "X", xu, &baseline, bx),
+        num(Designation::Y, "Y", units, &baseline, by),
+        num(Designation::X, "X", xu, &centers, peaks.iter().map(|p| p.center).collect()),
+        num(Designation::Y, "Y", units, &centers, peaks.iter().map(|p| ys[p.index]).collect()),
+        num(Designation::X, "X", xu, &markers, mx),
+        num(Designation::Y, "Y", units, &markers, my),
+    ];
+    vec![("Integration_Result", results), ("Integrated_Curve_Data", curves), ("Plot_Data", plot)]
+}
+
 fn run_peak_chain(
     spec: &PeakChainSpec,
     inputs: &[Input<'_>],
     beside: &mut Vec<NewColumn>,
+    sheets: &mut Vec<(&'static str, Vec<SheetColumn>)>,
     notes: &mut Vec<String>,
 ) -> Result<ResultTable, AnalysisError> {
+    // Origin's Integrate goal (integrate, no fit) writes its own three sheets per input and no
+    // baseline column beside the data (T333).
+    let integrate_goal = spec.integrate && spec.fit.is_none();
     let split;
     let inputs: &[Input<'_>] = if spec.regions.is_empty() {
         inputs
@@ -2391,7 +2502,9 @@ fn run_peak_chain(
                 inp.short
             )));
         }
-        if !matches!(spec.chain.baseline, ChainBaseline::None) {
+        if integrate_goal {
+            sheets.extend(integrate_goal_sheets(inp, &result));
+        } else if !matches!(spec.chain.baseline, ChainBaseline::None) {
             beside.push(NewColumn {
                 after: inp.id,
                 long_name: format!("Baseline of {}", inp.name),
@@ -2807,6 +2920,8 @@ impl Project {
         // T302: Interpolate too, with the even grid kept as the column's sampling interval.
         let mut at_end: Vec<(Designation, Option<crate::sampling::SamplingInterval>)> = Vec::new();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
+        // Further result sheets, each with its name prefix (the Integrate goal's three sheets, T333).
+        let mut more_sheets: Vec<(&'static str, Vec<SheetColumn>)> = Vec::new();
         let mut table: Option<ResultTable> = None;
         let mut notes: Vec<String> = Vec::new();
         // Plots of a new graph: indices into `on_sheet` of the X and the Y column.
@@ -3205,7 +3320,7 @@ impl Project {
                 manip::run(&request.tool, &inputs, &mut beside, &mut on_sheet)?;
             }
             Tool::PeakChain(spec) => {
-                table = Some(run_peak_chain(spec, &inputs, &mut beside, &mut notes)?);
+                table = Some(run_peak_chain(spec, &inputs, &mut beside, &mut more_sheets, &mut notes)?);
             }
             Tool::PeakBaseline(spec) => run_peak_baseline(spec, &inputs, sheet, &mut beside, &mut notes)?,
             Tool::Integrate(spec) => {
@@ -4334,7 +4449,7 @@ impl Project {
         }
 
         // A table becomes a sheet too: a text column that names the input, then one column per number.
-        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty()) {
+        if let Some(t) = table.as_ref().filter(|_| on_sheet.is_empty() && more_sheets.is_empty()) {
             on_sheet.push(SheetColumn {
                 designation: Designation::Label,
                 long_name: "Data".to_string(),
@@ -4502,6 +4617,33 @@ impl Project {
             b.sheets.push(ws);
             new_sheet = Some(b.sheets.len() - 1);
         }
+        let mut more_sheet_indices = Vec::new();
+        for (prefix, columns) in more_sheets {
+            let mut ws =
+                Worksheet::new(free_sheet_name(&self.workbook(book_id).expect("workbook exists").sheets, prefix));
+            for sc in columns {
+                let id = self.new_column_id();
+                let name = ws.next_short_name();
+                ws.columns.push(Column::new(id, name, sc.designation, sc.data).with_labels(
+                    &sc.long_name,
+                    &sc.units,
+                    &sc.comments,
+                ));
+                new_columns.push(id);
+            }
+            if sheet_name.is_empty() {
+                sheet_name = ws.name.clone();
+            } else {
+                sheet_name = format!("{sheet_name}, {}", ws.name);
+            }
+            let b = self.workbook_mut(book_id).expect("workbook exists");
+            b.sheets.push(ws);
+            if new_sheet.is_none() {
+                new_sheet = Some(b.sheets.len() - 1);
+            } else {
+                more_sheet_indices.push(b.sheets.len() - 1);
+            }
+        }
         if !graph_plots.is_empty() {
             new_graph = Some(self.histogram_graph(&sheet_column_ids, &graph_plots));
         }
@@ -4527,11 +4669,13 @@ impl Project {
         if added_names.len() > SHOWN {
             added.push_str(&format!(" and {} more", added_names.len() - SHOWN));
         }
+        let sheets_word = if more_sheet_indices.is_empty() { "sheet" } else { "sheets" };
         let message = match (new_sheet, added.is_empty()) {
-            (Some(_), true) => format!("{}: {columns}, results in sheet {sheet_name}", request.tool.name()),
-            (Some(_), false) => {
-                format!("{}: {columns}, results in sheet {sheet_name} and in new columns {added}", request.tool.name())
-            }
+            (Some(_), true) => format!("{}: {columns}, results in {sheets_word} {sheet_name}", request.tool.name()),
+            (Some(_), false) => format!(
+                "{}: {columns}, results in {sheets_word} {sheet_name} and in new columns {added}",
+                request.tool.name()
+            ),
             (None, _) if existing.is_some() => {
                 format!("{}: {columns}, results in existing columns {added}", request.tool.name())
             }
@@ -4551,6 +4695,7 @@ impl Project {
             sheet: sheet_index,
             new_columns,
             new_sheet,
+            more_sheets: more_sheet_indices,
             new_graph,
             more_graphs,
             table,
@@ -6271,7 +6416,7 @@ mod tests {
     }
 
     #[test]
-    fn peak_chain_gives_a_row_per_peak_with_area_and_baseline_column() {
+    fn peak_chain_gives_a_row_per_peak_with_area_in_origins_sheets() {
         let (mut p, book, y) = two_peaks();
         let r = p.analyze(&request(&[y], chain(true, None))).unwrap();
         let t = r.table.unwrap();
@@ -6283,11 +6428,86 @@ mod tests {
         assert_eq!(t.unit(0, 3), "C");
         // Area % is of the whole corrected curve (Origin's AreaIntgP): the two peaks hold nearly all of it.
         assert!((t.rows[0].1[4] + t.rows[1].1[4] - 100.0).abs() < 1.0);
+        // Origin's Integrate goal: three sheets, no baseline column beside the data (T333).
         let ws = &p.workbook(book).unwrap().sheets;
-        assert_eq!(ws.len(), 2);
-        assert!(ws[1].name.starts_with("PeakAnalysis"));
-        assert_eq!(r.new_columns.len(), 1 + t.headers.len() + 1, "baseline column, label, and numbers");
-        assert_eq!(ws[0].columns.len(), 3, "baseline column beside the source");
+        let names: Vec<&str> = ws.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Sheet1", "Integration_Result1", "Integrated_Curve_Data1", "Plot_Data1"]);
+        assert_eq!((r.new_sheet, r.more_sheets.as_slice()), (Some(1), &[2, 3][..]));
+        assert_eq!(ws[0].columns.len(), 2, "nothing beside the source");
+        assert_eq!(r.new_columns.len(), 9 + 4 + 6);
+        assert!(r.message.contains("results in sheets Integration_Result1, Integrated_Curve_Data1, Plot_Data1"));
+        let area = ws[1].columns[1].numeric().unwrap();
+        assert_eq!(area, [t.rows[0].1[3], t.rows[1].1[3]]);
+        assert_eq!(ws[1].columns[1].units, "C");
+        // The running area of each peak ends at its area.
+        for (k, a) in area.iter().enumerate() {
+            let running = ws[2].columns[2 * k + 1].numeric().unwrap();
+            assert_eq!(running[0], 0.0);
+            assert!((running[running.len() - 1] - a).abs() < 1e-12, "{running:?}");
+        }
+        // Not a constant baseline: every row of it.
+        assert_eq!(ws[3].columns[0].numeric().unwrap().len(), 400);
+    }
+
+    /// T333: the Integrate goal on the data Origin 2016 was measured on (analysis-tools 11.8,
+    /// `re-workspace/scratch/baseline-als/i4.out`): the sheets' names, columns, comments and the
+    /// numbers that do not depend on the outer limits (Sheaf's limits still walk to the baseline).
+    #[test]
+    fn the_integrate_goal_writes_origins_three_sheets() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| f64::from(i) * 0.05).collect();
+        let g = |v: f64, c: f64, w: f64| (-(v - c) * (v - c) / w).exp();
+        let y: Vec<f64> = x.iter().map(|&v| 0.2 + 0.01 * v + g(v, 6.0, 0.5) + 0.6 * g(v, 14.0, 0.8)).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        let tool = Tool::PeakChain(PeakChainSpec {
+            chain: ChainOptions {
+                baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum),
+                ..ChainOptions::default()
+            },
+            integrate: true,
+            fit: None,
+            centers: Vec::new(),
+            regions: Vec::new(),
+        });
+        p.analyze(&request(&[yc], tool)).unwrap();
+        let ws = &p.workbook(book).unwrap().sheets;
+        let labels = |s: &Worksheet| -> Vec<(String, String)> {
+            s.columns.iter().map(|c| (c.long_name.clone(), c.comments.clone())).collect()
+        };
+        let r = "Integral Result of B".to_string();
+        let want: Vec<(String, String)> =
+            ["Index", "Area", "AreaIntgP(%)", "Row Index", "Beginning X", "Ending X", "FWHM", "", "Height"]
+                .iter()
+                .map(|n| (n.to_string(), r.clone()))
+                .collect();
+        assert_eq!(labels(&ws[1]), want);
+        let col = |s: usize, c: usize| ws[s].columns[c].numeric().unwrap().to_vec();
+        assert_eq!(col(1, 0), [1.0, 2.0]);
+        assert_eq!(col(1, 3), [121.0, 281.0]);
+        assert_eq!(col(1, 7), [6.0, 14.0]);
+        assert!((col(1, 6)[0] - 1.2293837269072796).abs() < 1e-9 && (col(1, 6)[1] - 1.7530051641392124).abs() < 1e-9);
+        assert!((col(1, 8)[0] - 1.06).abs() < 1e-12 && (col(1, 8)[1] - 0.74).abs() < 1e-12);
+        assert_eq!(col(1, 5)[0], col(1, 4)[1], "the valley is the limit between the peaks");
+        assert!((col(1, 5)[0] - 7.8).abs() < 1e-12);
+        let pair = |a: &str| [("X".to_string(), a.to_string()), ("Y".to_string(), a.to_string())];
+        let mut curves = pair("Peak1 of B").to_vec();
+        curves.extend(pair("Peak2 of B"));
+        assert_eq!(labels(&ws[2]), curves);
+        assert_eq!(ws[2].columns[0].designation, Designation::X);
+        let mut plot = pair("Baseline of B").to_vec();
+        plot.extend(pair("Peak Centers of B"));
+        plot.extend(pair("Base Markers of B"));
+        assert_eq!(labels(&ws[3]), plot);
+        // Origin: the constant baseline as two points at the ends, the centres on the data, the limits on the data.
+        assert_eq!((col(3, 0), col(3, 1)), (vec![0.0, 20.0], vec![0.2, 0.2]));
+        assert_eq!(col(3, 2), [6.0, 14.0]);
+        assert!((col(3, 3)[0] - 1.26).abs() < 1e-12 && (col(3, 3)[1] - 0.94).abs() < 1e-12, "{:?}", col(3, 3));
+        let (mx, my) = (col(3, 4), col(3, 5));
+        assert_eq!(mx.len(), 4);
+        assert!((mx[1] - 7.8).abs() < 1e-12 && (my[1] - 0.279_533_810_679_324_5).abs() < 1e-12, "{mx:?} {my:?}");
+        assert_eq!((mx[2], my[2]), (mx[1], my[1]));
     }
 
     #[test]
@@ -6437,6 +6657,31 @@ mod tests {
         assert!((t.rows[1].1[h("Fit center")] - 13.0).abs() < 1e-4);
         let exact = 0.6 * 0.5 * (2.0 * std::f64::consts::PI).sqrt();
         assert!((t.rows[1].1[h("Fit area")] - exact).abs() < 1e-3, "{}", t.rows[1].1[h("Fit area")]);
+    }
+
+    /// T328: End Points Weighted through the Create Baseline goal on Origin's smooth test curve: the
+    /// baseline passes through the data on rows 5..44 and 355..393 and is straight between them.
+    #[test]
+    fn end_points_weighted_baseline_goes_through_origins_rows() {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| f64::from(i) * 0.05).collect();
+        let y: Vec<f64> =
+            x.iter().map(|&v| 0.2 + 0.01 * v + 0.002 * v * v + 0.5 * (-(v - 10.0).powi(2)).exp()).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x.clone())).unwrap();
+        let yc = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y.clone())).unwrap();
+        let tool = Tool::PeakBaseline(PeakBaselineSpec {
+            baseline: ChainBaseline::EndPointsWeighted { end_percent: 12.0 },
+            subtract: false,
+        });
+        let r = p.analyze(&request(&[yc], tool)).unwrap();
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        for i in (5..=44).chain(355..=393) {
+            assert!((base[i] - y[i]).abs() < 1e-12, "row {i}");
+        }
+        let line = |v: f64| y[44] + (y[355] - y[44]) * (v - x[44]) / (x[355] - x[44]);
+        assert!((base[200] - line(x[200])).abs() < 1e-12);
+        assert!(r.notes.iter().any(|n| n.contains("79 anchor points of the end stretches")), "{:?}", r.notes);
     }
 
     #[test]

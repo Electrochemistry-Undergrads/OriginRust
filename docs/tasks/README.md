@@ -366,7 +366,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T527](T527-lifereg-interactions.md) | Interaction terms in Life Data Regression and Cox | S | done 2026-11-29 (statistics 48) |
 | [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
-| [T526](T526-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | partly done 2026-12-02: Linux features and CI job; builds and passes its UI tests on Linux in CI, not yet run on a Linux desktop |
+| [T740](T740-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | working 2026-12-22: run on X11 and Wayland in virtual sessions, Copy Page and file windows fixed; left: a person using it on a real GNOME or KDE desktop |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |
@@ -550,6 +550,11 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T488](T488-explorer-rescale-y.md) | Time Series Explorer Rescale Y: the detail's Y axis fits each interval | S | done 2026-11-26 (graphing Time Series Explorer) |
 | [T489](T489-browser-all-plots.md) | Browser Graph steps every plot of the layer together (by sheet or book) | S | done 2026-11-26 (graphing Browser Graph) |
 | [T490](T490-monte-carlo-optimize.md) | Monte Carlo Simulation optimizes controllable inputs (highest Cpk or a target mean) | S | done 2026-11-26 (statistics 51) |
+| [T727](T727-clean-room-report.md) | Clean-room report: tasks of claude:work that read Origin's installed code; quoted help text removed | XS | done 2026-12-14 (docs) |
+| [T725](T725-empty-graph-name.md) | A graph renamed to a name with nothing left becomes A, as Origin 2016's win -r | XS | done 2026-12-14 (workbook-model 1) |
+| [T724](T724-cross-sheet-filters.md) | Plots from two filtered sheets: Origin keeps only rows passing every filter, as Sheaf (measured) | XS | done 2026-12-14 (workbook-model 13.2a) |
+| [T723](T723-opj-panel-links-docs.md) | Docs: the .opj reader already reads panel links (roadmap, feature parity, graphing 15.8 corrected) | XS | done 2026-12-14 (docs) |
+| [T720](T720-damaged-files-3.md) | Damaged PDF, .sheaf project and CHI text files: measured to give errors, never crashes; project sweep kept as a test | XS | done 2026-12-13 (corruption sweep) |
 | [T718](T718-matlab-nd-arrays.md) | MATLAB arrays of more than two dimensions: Origin 2016 leaves them out as Sheaf does (measured) | XS | done 2026-12-13 (import-matlab 3) |
 | [T715](T715-excel-parameter-rows.md) | Excel import parameter rows measured (para/udp are from-to ranges; UserParam1 names) | XS | done 2026-12-13 (import-excel 2.1) |
 | [T713](T713-spc-subfile-exponents.md) | SPC multi-file spectra: each subfile's own Y exponent, measured as Sheaf reads it | XS | done 2026-12-13 (import-spc 1) |
@@ -563,6 +568,9 @@ that are missing from Sheaf and have no existing brief or handoff entry.
 | [T693](T693-damaged-import-files-2.md) | Damaged files of the other binary importers: a TDMS count that hung the import now an error | XS | done 2026-12-12 (corruption sweep) |
 | [T690](T690-damaged-import-files.md) | Damaged HDF5, NetCDF-4, MATLAB, SAS, SIE, SigmaPlot, ABF and HEKA files give errors, never crashes | S | done 2026-12-12 (corruption sweep) |
 | [T716](T716-flat-y-fits.md) | Linear fits of a constant y: Origin 2016 leaves r and R-square missing as Sheaf (no code change) | XS | done 2026-12-13 (fitting-linear) |
+| [T722](T722-intersect-order-ends.md) | Intersect: points by X and curve ends on the other curve listed, as Origin 2016 | XS | done 2026-12-13 (analysis-curve-math 7) |
+| [T721](T721-crosstab-weights.md) | Cross tabulation with fractional weights and a zero row measured in Origin 2016 (no code change) | XS | done 2026-12-13 (statistics 15) |
+| [T719](T719-pca-edges.md) | PCA: a column without spread takes part, as Origin 2016 | XS | done 2026-12-13 (statistics 17) |
 | [T717](T717-km-quartile-limits.md) | Kaplan-Meier: a quartile that is not reached has no limits, as Origin 2016 | XS | done 2026-12-13 (statistics 20) |
 | [T712](T712-curve-math-gaps.md) | Curve math with gaps and one-point references measured in Origin 2016 (no code change) | XS | done 2026-12-13 (analysis-tools 9) |
 | [T711](T711-level-crossing-rows.md) | Level crossing: X indices count rows within the row range, as Origin 2016 | XS | done 2026-12-13 (analysis-tools 14) |

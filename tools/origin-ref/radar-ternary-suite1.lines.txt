@@ -1,0 +1,29 @@
+newbook;
+col(A) = {1, 2, 3, 4, 5};
+col(B) = {3, 5, 2, 4, 1};
+wks.addcol();
+col(C) = {2, 2, 4, 5, 3};
+worksheet -s 2 0 3 0;
+run.section(plot, Radar);
+string g$=page.name$;
+$g$
+?layer.x.from
+?layer.x.to
+?layer.y.from
+?layer.y.to
+?layer.y.inc
+expGraph type:=png path:=%WORK% filename:=radar overwrite:=replace tr1.unit:=2 tr1.width:=1200;
+newbook;
+col(A) = {0.2, 0.5, 0.3, 0.1};
+col(B) = {0.3, 0.2, 0.4, 0.6};
+wks.addcol();
+col(C) = {0.5, 0.3, 0.3, 0.3};
+wks.col3.type = 6;
+worksheet -s 1 0 3 0;
+run.section(plot, Ternary);
+string g$=page.name$;
+$g$
+?layer.x.from
+?layer.x.to
+?layer.x.inc
+expGraph type:=png path:=%WORK% filename:=ternary overwrite:=replace tr1.unit:=2 tr1.width:=1200;

@@ -1451,6 +1451,30 @@ pub(crate) fn map_color(t: f64) -> sheaf_core::Color {
     )
 }
 
+/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels from the smallest to
+/// the largest Z, red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
+/// its lower bound and the last one also the largest Z.
+pub(crate) const SYMBOL_LEVELS: [sheaf_core::Color; 8] = [
+    sheaf_core::Color::rgb(0xFF, 0x00, 0x00),
+    sheaf_core::Color::rgb(0xFF, 0x84, 0x00),
+    sheaf_core::Color::rgb(0xFF, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x84, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x00, 0xFF, 0x00),
+    sheaf_core::Color::rgb(0x00, 0xFF, 0xFF),
+    sheaf_core::Color::rgb(0x00, 0x84, 0xFF),
+    sheaf_core::Color::rgb(0x00, 0x00, 0xFF),
+];
+
+/// The colour scale's blocks below and above the levels (black, light grey).
+pub(crate) const BELOW_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0x00, 0x00, 0x00);
+pub(crate) const ABOVE_LEVELS: sheaf_core::Color = sheaf_core::Color::rgb(0xC6, 0xC6, 0xC6);
+
+/// The level colour of a colour-mapped symbol at `t` in 0..1 (see [`SYMBOL_LEVELS`]).
+pub(crate) fn symbol_level_color(t: f64) -> sheaf_core::Color {
+    let k = ((t.clamp(0.0, 1.0) * SYMBOL_LEVELS.len() as f64).floor() as usize).min(SYMBOL_LEVELS.len() - 1);
+    SYMBOL_LEVELS[k]
+}
+
 /// The position of `v` between the smallest and largest finite value of `z[from..to]`, 0..1; 0.5
 /// when all values are equal.
 pub(crate) fn z_range(z: &[f64], pd: &PlotData) -> (f64, f64) {
@@ -1497,7 +1521,13 @@ impl<'a> VariedSymbols<'a> {
             style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
         }
         if let Some((z, range)) = self.color {
-            style.color = value_at(z).map(|v| map_color(z_fraction(range, v))).or(fallback_color)?;
+            // A row without a colour value is drawn in the colour below the levels (black), as Origin 2016 draws it
+            // (T737); only a legend sample that names no row takes the plot's own colour.
+            style.color = match (row, value_at(z)) {
+                (_, Some(v)) => symbol_level_color(z_fraction(range, v)),
+                (Some(_), None) => BELOW_LEVELS,
+                (None, None) => fallback_color?,
+            };
         }
         Some(style)
     }
@@ -1902,5 +1932,28 @@ mod step_center_tests {
             line_to(&mut want, x, y);
         }
         assert_eq!(v, want);
+    }
+}
+
+#[cfg(test)]
+mod symbol_level_tests {
+    use super::*;
+
+    #[test]
+    fn a_row_without_a_colour_value_is_black_and_levels_follow_origin() {
+        // Origin 2016 (T80, T737): eight levels from red to blue; a missing Z draws its symbol black.
+        let mut p = sheaf_core::Project::new();
+        let book = p.add_workbook("");
+        let y = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0])).unwrap();
+        let g = p.add_graph(sheaf_core::template::Template::Scatter);
+        p.add_plot(g, 0, y).unwrap();
+        let base = p.graph(g).unwrap().layers[0].plots[0].symbol.clone();
+        let z = [1.0, f64::NAN, 3.0, 9.0];
+        let v = VariedSymbols { base: &base, size: None, color: Some((&z, (1.0, 9.0))) };
+        assert_eq!(v.at(0).unwrap().color, SYMBOL_LEVELS[0]);
+        assert_eq!(v.at(1).unwrap().color, BELOW_LEVELS);
+        assert_eq!(v.at(2).unwrap().color, SYMBOL_LEVELS[2]);
+        assert_eq!(v.at(3).unwrap().color, SYMBOL_LEVELS[7]);
+        assert_eq!(v.for_legend(None).unwrap().color, base.color, "a legend sample without a row");
     }
 }

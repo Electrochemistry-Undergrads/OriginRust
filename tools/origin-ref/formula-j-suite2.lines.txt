@@ -1,0 +1,22 @@
+newbook;
+wks.ncols = 4;
+col(A) = {1, 2, 3};
+col(D) = {40, 50, 60};
+col(D)[L]$ = "j";
+csetvalue col:=col(B) formula:="col(j)" recalc:=0;
+#[Book1]Sheet1
+newbook;
+wks.ncols = 4;
+col(A) = {1, 2, 3};
+col(D) = {40, 50, 60};
+col(D)[L]$ = "j";
+col(B) = {5, 6, 7};
+csetvalue col:=col(B) formula:="col(j)*2" recalc:=0;
+#[Book2]Sheet1
+newbook;
+wks.ncols = 4;
+col(A) = {1, 2, 3};
+col(B) = {5, 6, 7};
+csetvalue col:=col(B) formula:="wcol(j)*2" recalc:=0;
+csetvalue col:=col(C) formula:="col(j)" recalc:=0;
+#[Book3]Sheet1

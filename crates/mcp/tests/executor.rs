@@ -303,7 +303,8 @@ fn the_fit_tool_finds_x_from_y_and_y_from_x() {
     write_csv(&d, "a.csv");
     let mut s = Server::new(d.roots());
     ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
-    let fit = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_y": [2.5], "find_limits": true})));
+    let fit =
+        ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_y": [2.5], "find_limits": true})));
     let found = &fit["outcomes"][0]["found"][0];
     assert_eq!(found["sheet"], "FitLinearFindYfromX1");
     let y = found["rows"][0][1].as_f64().unwrap();

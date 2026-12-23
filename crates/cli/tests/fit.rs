@@ -483,8 +483,7 @@ fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {
     let d = data.to_str().unwrap();
     let project = dir.join("standard.argos");
     let save = project.to_str().unwrap();
-    let (ok, out, err) =
-        argos(&["fit", d, "--find-x", "0.5,1.5", "--find-y", "-3,2.5", "--find-ci", "--save", save]);
+    let (ok, out, err) = argos(&["fit", d, "--find-x", "0.5,1.5", "--find-y", "-3,2.5", "--find-ci", "--save", save]);
     assert!(ok, "{err}");
     // The numbers are those of crates/core/tests/find_xy.rs (statsmodels).
     let after = out.split("Sheet FitLinearFindXfromY1:").nth(1).unwrap_or_else(|| panic!("{out}"));
@@ -495,9 +494,7 @@ fn find_x_and_find_y_print_the_values_of_the_standard_curve_with_limits() {
     let p = argos_io::project_file::load(&project).unwrap();
     assert_eq!(p.analysis_links.len(), 2);
     // Up to two solutions of a parabola; a Y beyond the data has none.
-    let (ok, out, err) = argos(&[
-        "fit", d, "--model", "poly:2", "--find-x", "0.5,9", "--find-x-columns", "2",
-    ]);
+    let (ok, out, err) = argos(&["fit", d, "--model", "poly:2", "--find-x", "0.5,9", "--find-x-columns", "2"]);
     assert!(ok, "{err}");
     let after = out.split("Sheet FitPolynomialFindXfromY1:").nth(1).unwrap();
     assert!(after.contains("X Value 2"), "{out}");

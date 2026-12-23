@@ -3038,10 +3038,28 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
 - Not built: tolerances (input spreads) as controls, correlations other than through normal scores (rank
   correlations as given, Iman-Conover).
 
-## 52 Cox proportional hazards (T408, Origin 2026b; not measured)
+## 52 Cox proportional hazards (T408; compared with Origin's `phm_Cox` on 2026-12-23)
 
-Origin 2026b's reliability and survival tools add Cox regression, which Origin 2016 does not have, so this is
-Argos's own. Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
+Origin 2016 has Cox regression (Statistics > Survival Analysis > Cox Proportional Hazards, X-Function `phm_Cox`, which
+runs from a script); this section said it did not. Measured (`tools/origin-ref/cases/cox.json`, 31 cases: one to three
+covariates, tied times, no and heavy censoring, missing values, 6 to 200 cases; all agree):
+
+- Tied times by Breslow's rule. A case with a missing time, status or covariate is left out.
+- **The stopping rule**: Newton's method from 0 ends at the first iterate whose deviance `D = -2 ln L` differs from the
+  one before by less than `5e-6 (1 + D)`, and the estimates, covariance, -2 ln L and baseline are all taken there. The
+  constant lies between 4.5e-6 and 6.49e-6 by the measured cases, and four cases picked on both sides of 5e-6 before
+  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum; Argos's tool stops at the same place.
+- The report: total, events and censored cases; -2 ln L; the likelihood-ratio chi-square with its degrees of freedom;
+  per covariate the estimate, standard error, Wald chi-square, its p and the hazard ratio (4 decimals); the
+  covariance and correlation matrices. The survival sheet holds the survival and cumulative hazard at the covariate
+  means at each failure time.
+- Separated data (the covariate orders the failures completely): Origin reports the iterate the rule reaches (standard
+  error above 1000); Argos refuses the fit (a kept difference). With no failure Origin writes an empty report and Argos
+  refuses; a constant covariate is refused by both.
+- Origin 2016's report has no hazard ratio limits, score test, strata, Efron's ties, residuals or
+  proportional-hazards test; Argos's are its own.
+
+Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
 COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
 [--residuals] [--ph-test] [--no-graph]`,
 `argos_calc::cox`): the chosen columns are
@@ -3054,7 +3072,7 @@ probabilities, hazard ratios `exp(b)` with the interval `exp(b +- z SE)`. The li
 of all coefficients = 0 use chi-square with one degree of freedom per covariate. The result sheet `CoxN` has one row
 per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lower and HR upper (the level in the
 name), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
-graph plots. The notes give the cases, events, log-likelihoods and the three tests. Checked against numpy/scipy
+graph plots. The notes give the cases, events, log-likelihoods and the three tests. At the maximum, checked against numpy/scipy
 (`tools/cox-ref.py`, `crates/calc/tests/cox_reference.rs`: 70 rows with ties, three covariates and one) to 1e-8.
 **Efron's ties** (T445; `--ties efron`, the window's "Tied times"): at a time with `d` tied failures the `l`-th of them
 (`l = 0..d-1`) sees the risk-set sums minus `l/d` of the tied failures' own sums, in the likelihood, gradient and

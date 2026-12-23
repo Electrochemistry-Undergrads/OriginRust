@@ -17,6 +17,7 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
         "freqcounts" => freqcounts_outputs(book, args),
         "autobin" => autobin_outputs(args),
         "percentiles" => Ok(percentile_outputs(book)),
+        "cox" => cox_outputs(book, args),
         _ => return None,
     })
 }
@@ -30,6 +31,47 @@ fn percentile_outputs(book: &Book) -> Outputs {
     data.sort_by(f64::total_cmp);
     let pct = present("B").iter().map(|&p| percentile_origin(&data, p)).collect();
     Outputs::from([("pct".to_string(), pct)])
+}
+
+/// Cox regression of time A and status B (0 censored) on the `p` covariates from column C, as `phm_Cox` reports it:
+/// cases with a missing value left out, -2 ln L, the parameter table and the survival at covariates 0 at each event
+/// time after the row of time 0.
+fn cox_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let p = args["p"].as_u64().ok_or("no p")? as usize;
+    let col = |l: char| book.0.get(&l.to_string()).cloned().ok_or(format!("no column {l}"));
+    let (time, status) = (col('A')?, col('B')?);
+    let covariates: Vec<Vec<f64>> = (0..p).map(|j| col((b'C' + j as u8) as char)).collect::<Result<_, _>>()?;
+    let (mut x, mut t, mut failed) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..time.len() {
+        let row: Vec<f64> = covariates.iter().map(|c| c[i]).collect();
+        if time[i].is_finite() && status[i].is_finite() && row.iter().all(|v| v.is_finite()) {
+            x.push(row);
+            t.push(time[i]);
+            failed.push(status[i] != 0.0);
+        }
+    }
+    let strata = vec![0; t.len()];
+    let (ties, tol) = (argos_calc::cox::Ties::Breslow, argos_calc::cox::ORIGIN_TOLERANCE);
+    let r = argos_calc::cox::cox_to_tolerance(&x, &t, &failed, &strata, 0.95, ties, tol).map_err(|e| e.to_string())?;
+    let (times, survival) = (r.times.clone(), r.survival.clone());
+    let (n, events) = (r.n as f64, r.events as f64);
+    let mut params = Vec::new();
+    for j in 0..p {
+        let chi = r.z[j] * r.z[j];
+        params.extend([r.coefficients[j], r.se[j], chi, r.p[j], r.hazard_ratio[j]]);
+    }
+    let with_zero = |first: f64, rest: Vec<f64>| std::iter::once(first).chain(rest).collect::<Vec<f64>>();
+    Ok(Outputs::from([
+        ("counts".to_string(), vec![n, events, n - events]),
+        ("fit".to_string(), vec![-2.0 * r.log_likelihood, r.lr.0]),
+        ("lr_p".to_string(), vec![r.lr.1]),
+        ("df".to_string(), vec![p as f64]),
+        ("params".to_string(), params),
+        ("cov".to_string(), r.cov.concat()),
+        ("sf_t".to_string(), with_zero(0.0, times)),
+        ("sf_h".to_string(), with_zero(0.0, survival.iter().map(|s| -s.ln()).filter(|h| h.is_finite()).collect())),
+        ("sf_s".to_string(), with_zero(1.0, survival)),
+    ]))
 }
 
 fn stat_fields(s: &Stats) -> [(&'static str, f64); 16] {

@@ -1,5 +1,6 @@
-//! Cox proportional hazards regression (for Origin 2026b's reliability and survival analysis; not in Origin 2016, so
-//! nothing here is measured in Origin; `docs/spec/statistics.md` section 52).
+//! Cox proportional hazards regression (Origin's `phm_Cox`; `docs/spec/statistics.md` section 52). Breslow's ties,
+//! the coefficients, errors, tests and baseline survival were measured in Origin (case file `cox`); Efron's ties,
+//! strata, residuals and the proportional-hazards test are not in Origin 2016.
 //!
 //! The hazard of a case with covariates `x` is `h0(t) exp(x'b)`. With Breslow's handling of tied times, the partial
 //! log-likelihood is `sum over failures i of [x_i'b - ln sum_{j: t_j >= t_i} exp(x_j'b)]`. It is maximized by
@@ -312,6 +313,12 @@ fn evaluate_all(
     (ll, grad, info)
 }
 
+/// Origin's stopping rule (measured with `phm_Cox`, case file `cox`): Newton's method ends at the first iterate
+/// whose deviance `D = -2 ln L` differs from the last one's by less than this times `1 + D`, and every number is
+/// taken at that iterate. It can be some 1e-5 (relative) short of the maximum. The application fits with it
+/// ([`cox_to_tolerance`]); [`cox`], [`cox_with`] and [`cox_stratified`] go on to the maximum.
+pub const ORIGIN_TOLERANCE: f64 = 5e-6;
+
 /// [`cox_with`] with a stratum number for each case (T451): risk sets within strata, one baseline per stratum.
 pub fn cox_stratified(
     x: &[Vec<f64>],
@@ -320,6 +327,19 @@ pub fn cox_stratified(
     strata: &[usize],
     confidence: f64,
     ties: Ties,
+) -> Result<Cox, CoxError> {
+    cox_to_tolerance(x, t, failed, strata, confidence, ties, 0.0)
+}
+
+/// [`cox_stratified`] with its own stopping `tolerance` (see [`ORIGIN_TOLERANCE`]); 0 goes on to the maximum.
+pub fn cox_to_tolerance(
+    x: &[Vec<f64>],
+    t: &[f64],
+    failed: &[bool],
+    strata: &[usize],
+    confidence: f64,
+    ties: Ties,
+    tolerance: f64,
 ) -> Result<Cox, CoxError> {
     let n = t.len();
     if strata.len() != n {
@@ -366,11 +386,14 @@ pub fn cox_stratified(
     let (ll0, g0, i0) = evaluate_all(x, failed, &groups, &zero, ties);
     let mut b = zero.clone();
     let (mut ll, mut g, mut info) = (ll0, g0.clone(), i0.clone());
+    // The iterate the stopping tolerance names; Newton still goes on, to tell a maximum from separated data.
+    let mut settled: Option<(Vec<f64>, f64, Vec<Vec<f64>>)> = None;
     for _ in 0..100 {
         let inv = invert(&info).ok_or(CoxError::NoConvergence)?;
         let step: Vec<f64> = (0..p).map(|i| (0..p).map(|j| inv[i][j] * g[j]).sum()).collect();
         let mut scale = 1.0;
         let mut moved = false;
+        let last = ll;
         for _ in 0..40 {
             let cand: Vec<f64> = b.iter().zip(&step).map(|(a, d)| a + scale * d).collect();
             let (lc, gc, ic) = evaluate_all(x, failed, &groups, &cand, ties);
@@ -385,6 +408,9 @@ pub fn cox_stratified(
             scale *= 0.5;
         }
         let small = step.iter().map(|v| v.abs()).fold(0.0, f64::max) < 1e-12;
+        if settled.is_none() && moved && 2.0 * (ll - last).abs() < tolerance * (1.0 - 2.0 * ll) {
+            settled = Some((b.clone(), ll, info.clone()));
+        }
         if !moved || small {
             break;
         }
@@ -397,6 +423,9 @@ pub fn cox_stratified(
     });
     if separated {
         return Err(CoxError::NoConvergence);
+    }
+    if let Some(at) = settled {
+        (b, ll, info) = at;
     }
     let cov = invert(&info).ok_or(CoxError::NoConvergence)?;
     let se: Vec<f64> = (0..p).map(|i| cov[i][i].max(0.0).sqrt()).collect();

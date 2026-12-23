@@ -1580,10 +1580,18 @@ gave files of the same size, and `tr.margin` 0 to 3 gave identical files.
 **Begin/End.** A column with data range rows 3 to 5 (`set col(B) -b 3; -e 5`) shows only those three values in the
 picture, for Whole and for Visible; the other cells are blank, as in the sheet.
 
-**Visible** is every row and column that is at least partly on screen in the sheet window, with all the label rows,
-also when the sheet is scrolled: a window showing four columns and a sliver of a fifth, rows 1 to 11 (the last cut
-off), wrote columns 1 to 5 and rows 1 to 11; scrolled to column E and row 11 it wrote E to I and rows 11 to 21 (two
-cases). Selection was not measured again.
+**Visible** is every row and column that is at least partly on screen in the sheet window, with the label rows the
+sheet shows, also when the sheet is scrolled: a window showing four columns and a sliver of a fifth, rows 1 to 11 (the
+last cut off), wrote columns 1 to 5 and rows 1 to 11; scrolled to column E and row 11 it wrote E to I and rows 11 to
+21. Three further cases, not used to find the rule, agree (2026-12-23): the window dragged larger (seven columns and a
+sliver of H, rows 1 to 22 on screen: A to H, 1 to 22), only Long Name shown (A to H, 1 to 25) and the window
+maximized (all 12 columns, rows 1 to 49). Visible with a hidden column was not measured; Selection was not measured
+again.
+
+**Hidden label rows** are not drawn, in Visible and in Whole, although they hold text: with Long Name, Units and
+Comments typed and `wks.labels(L)` the picture has the Long Name row only, with `wks.labels(LUC)` all three. A shown
+label row with no text is drawn blank by Origin (Units, Comments and F(x)= of a new book). Hidden user parameter rows
+were not measured.
 
 **Sheets in Folder** takes the books of the active Project Explorer folder, hidden windows included, without its
 subfolders; **Recursive** and **Project** add them, a folder's books before its subfolders' (order of the files
@@ -1615,7 +1623,7 @@ takes it to mirror Width. JPG Compression 0 writes the same bytes as no setting;
 Cancel. Differences and choices: AI, CGM, DXF and WMF are greyed, SVG is added; Path starts at the project's folder;
 Clip Border Width, the CMYK and YCbCr colour spaces and JPG Compression are greyed (Argos writes JPEG at quality 90);
 only Clipped Page Size is shown, and it is Argos's picture's own size (its layout is not Origin's: no border, no spare
-empty rows, so sizes differ from Origin's for the same sheet); Export Area applies to Current Sheet only; the vector
+empty rows, a shown label row without text is left out, so sizes differ from Origin's for the same sheet); Export Area applies to Current Sheet only; the vector
 options of EPS and PDF are not offered; a given size scales vector pictures too. A typed extension of the chosen type
 is not doubled.
 

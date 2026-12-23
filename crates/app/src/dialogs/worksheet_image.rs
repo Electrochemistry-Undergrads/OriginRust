@@ -257,9 +257,12 @@ impl WorksheetImageDialog {
     }
 
     fn settings(&self) -> SheetImageSettings {
+        // A vector type has no pixels: a Pixel size left from a raster type is not applied to it.
+        let size =
+            if !self.is_raster() && self.size.unit == SizeUnit::Pixel { SheetImageSize::default() } else { self.size };
         SheetImageSettings {
             dpi: self.dpi,
-            size: self.size,
+            size,
             raster: RasterOptions { depth: self.depth(), tiff_compression: self.tiff, ..Default::default() },
         }
     }
@@ -744,28 +747,6 @@ fn unit_label(u: SizeUnit) -> &'static str {
         SizeUnit::Pixel => "pixel",
         SizeUnit::PageRatio => "page ratio",
     }
-}
-
-/// Writes the worksheet picture by extension at 300 dpi and returns the actual output path.
-#[cfg(test)]
-pub(crate) fn write_worksheet_image(
-    sheet: &Worksheet,
-    path: &Path,
-    selection: Option<&SheetImageSelection>,
-) -> Result<PathBuf, String> {
-    let mut path = path.to_path_buf();
-    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if ext.is_none() {
-        path.set_extension("png");
-    }
-    let ext = ext.as_deref().unwrap_or("png");
-    let bytes = match selection {
-        Some(area) => argos_plot::sheet_selection_image_bytes(sheet, area, ext, 300.0),
-        None => argos_plot::sheet_image_bytes(sheet, ext, 300.0),
-    }
-    .map_err(|e| e.to_string())?;
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
 }
 
 #[cfg(test)]

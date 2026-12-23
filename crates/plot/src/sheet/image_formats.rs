@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_picture_leaves_the_cells_outside_the_columns_begin_and_end_blank() {
-        // Origin 2016 expWks: B with data range rows 3 to 5 shows 30, 40 and 50 only.
+        // Origin expWks: B with data range rows 3 to 5 shows 30, 40 and 50 only.
         let mut sheet = sheet();
         sheet.columns[0].data = ColumnData::numeric(vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0]);
         sheet.columns[0].data_range = Some(argos_core::data_range::DataRange { begin: 2, end: Some(4) });
@@ -365,6 +365,24 @@ mod tests {
         }
         for cell in [">10<", ">20<", ">60<"] {
             assert!(!svg.contains(cell), "{cell}");
+        }
+    }
+
+    #[test]
+    fn a_picture_leaves_out_the_label_rows_the_sheet_hides() {
+        // Origin expWks, Whole and Visible: with only Long Name shown, the units and comments are not drawn.
+        let mut sheet = sheet();
+        sheet.columns[0].comments = "note".into();
+        sheet.view.units = false;
+        sheet.view.comments = false;
+        let visible =
+            SheetImageSelection { columns: [ColumnId(1)].into(), rows: 0..2, only_rows: None, label_rows: true };
+        for selection in [None, Some(&visible)] {
+            let svg = String::from_utf8(image_bytes(&sheet, selection, "svg", 96.0).unwrap()).unwrap();
+            assert!(svg.contains(">Current<"));
+            for hidden in [">mA<", ">note<"] {
+                assert!(!svg.contains(hidden), "{hidden}");
+            }
         }
     }
 

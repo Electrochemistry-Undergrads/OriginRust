@@ -1,7 +1,8 @@
 //! File > Export > Worksheet as Image... (T97, workbook-model.md 13k).
 
 use super::*;
-use crate::dialogs::worksheet_image::{Area, Sheets, WorksheetImageDialog, write_worksheet_image};
+use crate::dialogs::export::Overwrite;
+use crate::dialogs::worksheet_image::{Area, Sheets, WorksheetImageDialog};
 
 #[test]
 fn the_menu_item_is_enabled_and_the_picture_is_written_by_its_extension() {
@@ -16,16 +17,22 @@ fn the_menu_item_is_enabled_and_the_picture_is_written_by_its_extension() {
     let dir = std::env::temp_dir().join(format!("argos-wks-image-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    // The item opens the window, which writes the chosen Image Type.
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::ExportWorksheetImage(book), &ctx);
+    settle(&mut h);
     let project = h.state().doc.project().clone();
-    let sheet = project.workbook(book).unwrap().sheet();
-    let png = write_worksheet_image(sheet, &dir.join("one"), None).unwrap();
-    assert_eq!(png.extension().unwrap(), "png", "no extension: PNG");
-    assert_eq!(&std::fs::read(&png).unwrap()[1..4], b"PNG");
-    let pdf = write_worksheet_image(sheet, &dir.join("two.PDF"), None).unwrap();
-    assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF"));
-    let svg = write_worksheet_image(sheet, &dir.join("three.svg"), None).unwrap();
-    assert!(std::fs::read_to_string(svg).unwrap().contains(">2.5<"));
-    assert!(write_worksheet_image(sheet, &dir.join("four.wmf"), None).is_err());
+    let window = dialog(&mut h);
+    window.path = dir.display().to_string();
+    for (ext, name) in [("png", "one"), ("pdf", "two"), ("svg", "three")] {
+        window.ext = ext;
+        window.file_name = name.into();
+        window.write_all(&project, Overwrite::Replace).unwrap();
+    }
+    assert_eq!(files(&dir), ["one.png", "three.svg", "two.pdf"]);
+    assert_eq!(&std::fs::read(dir.join("one.png")).unwrap()[1..4], b"PNG");
+    assert!(std::fs::read(dir.join("two.pdf")).unwrap().starts_with(b"%PDF"));
+    assert!(std::fs::read_to_string(dir.join("three.svg")).unwrap().contains(">2.5<"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

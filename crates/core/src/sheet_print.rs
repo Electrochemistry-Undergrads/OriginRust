@@ -214,6 +214,18 @@ impl<'a> SheetTable<'a> {
             labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
             labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
         }
+        // A picture leaves out the label rows the sheet hides, as Origin's `expWks` does (workbook-model 13k.5).
+        // Printing was not measured and keeps them.
+        if !heading_formats {
+            let view = &sheet.view;
+            labels.retain(|l| match l {
+                LabelRow::LongName => view.long_name,
+                LabelRow::Units => view.units,
+                LabelRow::Comments => view.comments,
+                LabelRow::Formula => view.formula,
+                LabelRow::Param(_) => true,
+            });
+        }
         let formats = sheet.format_index();
         let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
         let height = |st: ResolvedStyle<'_>| {

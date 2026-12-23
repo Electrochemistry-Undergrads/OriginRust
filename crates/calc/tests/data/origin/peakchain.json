@@ -1,6 +1,6 @@
 {
  "suite": "peakchain",
- "about": "The peak chain (analyze_peaks) against integ1 over the rows Sheaf chose as the limits of each peak. Port of peaks-integ.lines.txt and origin_peakchain.rs: a sloped baseline 0.05 + 0.01 x, one separate peak and two overlapping peaks, a small deterministic ripple; Sheaf finds the peaks and limits (its own rules, docs/spec/analysis-tools.md) and Origin integrates the corrected curve over the rows 55:108, 144:197 and 197:237. Compared: the rows (Origin echoes the rows it was given), the peak position and height, the width at half height and the area. Sheaf's area also contains the sliver from the last row to the interpolated baseline crossing, which integ1 over whole rows cannot hold (below 1.1e-4 here), hence the absolute tolerance of 2e-4.",
+ "about": "The peak chain (analyze_peaks) against integ1 over the rows Argos chose as the limits of each peak. Port of peaks-integ.lines.txt and origin_peakchain.rs: a sloped baseline 0.05 + 0.01 x, one separate peak and two overlapping peaks, a small deterministic ripple; Argos finds the peaks and limits (its own rules, docs/spec/analysis-tools.md) and Origin integrates the corrected curve over the rows 55:108, 144:197 and 197:237. Compared: the rows (Origin echoes the rows it was given), the peak position and height, the width at half height and the area. Argos's area also contains the sliver from the last row to the interpolated baseline crossing, which integ1 over whole rows cannot hold (below 1.1e-4 here), hence the absolute tolerance of 2e-4.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/peakchain.json. Do not edit by hand.",
  "books": {
   "chain": {
@@ -1305,7 +1305,7 @@
     }
    },
    "known": {
-    "dx": "The half height is not reached on the valley side inside the rows: Origin's integ1 extends the width beyond the rows (2.473), Sheaf stops at its limit (1.358). The old test left this value out."
+    "dx": "The half height is not reached on the valley side inside the rows: Origin's integ1 extends the width beyond the rows (2.473), Argos stops at its limit (1.358). The old test left this value out."
    },
    "origin_only": [],
    "origin": {

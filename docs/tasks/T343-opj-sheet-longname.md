@@ -5,7 +5,7 @@ name". Measured in Origin 2016 (`re-workspace/scratch/t339`, local): `wks.longna
 worksheet-layer annotation named `__LONGNAME`, laid out exactly as the column-formula annotations the
 writer already wrote (header, text in the first block, two empty blocks). The reader now sets
 `Worksheet::long_name` from it and the writer writes it (through `tail::formula_annotation`); Origin read
-the long name back from a file Sheaf wrote. A tab that shows the long name (Sheet Name to Show) is still
+the long name back from a file Argos wrote. A tab that shows the long name (Sheet Name to Show) is still
 named in the warnings.
 **Size:** S. **Spec:** `docs/spec/opj-format.md` 4.5.
 

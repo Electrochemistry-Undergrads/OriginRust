@@ -2,9 +2,9 @@
 //! weight:=ins; nlfit`, scratch run `re-workspace/scratch/t705`). Tolerance 1e-7 relative, as the other Origin fit tests (Origin stops its iteration a few digits short; values read
 //! with 15 digits.
 
-use sheaf_fit::library;
-use sheaf_fit::nlsf::{FitOptions, fit};
-use sheaf_fit::report::Weighting;
+use argos_fit::library;
+use argos_fit::nlsf::{FitOptions, fit};
+use argos_fit::report::Weighting;
 
 const X: [f64; 8] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
 const Y: [f64; 8] = [2.1, 3.9, 6.3, 7.8, 10.4, 11.9, 14.2, 15.8];
@@ -34,7 +34,7 @@ fn a_negative_error_weighs_as_its_size_and_an_error_of_zero_stops_the_fit() {
         assert_eq!((r.stats.n_points, r.stats.dof), (8, 6));
         close("reduced chi-square", r.stats.reduced_chi_sqr, 0.9384967046454644);
     }
-    // With an error of 0 Origin's fit does not run; Sheaf refuses it with the reason.
+    // With an error of 0 Origin's fit does not run; Argos refuses it with the reason.
     let err = run(0.0).unwrap_err().to_string();
     assert!(err.contains("error of 0"), "{err}");
     // A 0 error on a row that does not take part (its y is missing, as for a masked row) is no reason to stop.
@@ -42,7 +42,7 @@ fn a_negative_error_weighs_as_its_size_and_an_error_of_zero_stops_the_fit() {
     y[3] = f64::NAN;
     let opts = FitOptions { weighting: Weighting::Instrumental(errors(0.0)), ..FitOptions::default() };
     assert_eq!(fit(&line, &X, &y, &opts).unwrap().stats.n_points, 7);
-    // A missing error leaves the point out (Sheaf's choice), the same fit as without the fourth row in Origin.
+    // A missing error leaves the point out (Argos's choice), the same fit as without the fourth row in Origin.
     let r = run(f64::NAN).unwrap();
     assert_eq!((r.stats.n_points, r.stats.dof), (7, 5));
     close("A without the row", r.params[0].value, 0.199945293756368);

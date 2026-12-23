@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 use crate::origin_common::*;
 
@@ -108,10 +108,10 @@ fn freqcounts_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let opts: BTreeMap<&str, &str> =
         args["opts"].as_str().unwrap_or("").split_whitespace().filter_map(|w| w.split_once(":=")).collect();
     if opts.contains_key("bins") {
-        return Err("Sheaf has no custom bin list".into());
+        return Err("Argos has no custom bin list".into());
     }
     if (opts.contains_key("cmin") || opts.contains_key("cmax")) && args["ignore_closed"].as_bool() != Some(true) {
-        return Err("Sheaf has no closed end rows (cmin, cmax)".into());
+        return Err("Argos has no closed end rows (cmin, cmax)".into());
     }
     let num = |k: &str| opts.get(k).map(|v| v.parse::<f64>().map_err(|e| format!("{k}: {e}"))).transpose();
     let size = match (num("inc")?, num("intervals")?) {
@@ -132,9 +132,9 @@ fn freqcounts_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     } else {
         book.col(args, "x")?
     };
-    let f = freq_counts(&data, &o).ok_or("Sheaf returned no result")?;
+    let f = freq_counts(&data, &o).ok_or("Argos returned no result")?;
     let sentinel = |mut v: Vec<f64>| {
-        // One cell past the last row: Origin shows nothing there, so a row Sheaf adds or drops is noticed.
+        // One cell past the last row: Origin shows nothing there, so a row Argos adds or drops is noticed.
         if args["exact_rows"].as_bool() != Some(true) {
             v.push(f64::NAN);
         }

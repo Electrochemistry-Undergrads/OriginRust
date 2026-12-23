@@ -8,8 +8,8 @@
 
 use std::collections::BTreeMap;
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 use crate::origin_common::*;
 
@@ -94,7 +94,7 @@ fn integ1_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
         end_point_baseline: opt_f64(&o, "baseline")?.unwrap_or(0.0) != 0.0,
         rows: row_range(args)?,
     };
-    let r = integrate(&book.col(args, "x")?, &book.col(args, "y")?, &options).ok_or("Sheaf returned no result")?;
+    let r = integrate(&book.col(args, "x")?, &book.col(args, "y")?, &options).ok_or("Argos returned no result")?;
     Ok(BTreeMap::from([
         ("area".into(), vec![r.area]),
         ("x1".into(), vec![r.x1]),
@@ -128,7 +128,7 @@ fn curve_ref_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
         curve_op(args)?,
         arg_bool(args, "common")?,
     )
-    .ok_or("Sheaf returned no result")?;
+    .ok_or("Argos returned no result")?;
     Ok(BTreeMap::from([("x".into(), r.x), ("y".into(), r.y)]))
 }
 

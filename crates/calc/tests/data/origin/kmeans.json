@@ -1544,9 +1544,9 @@
     }
    },
    "known": {
-    "dist": "Origin's membership sheet shows the cluster of each case but leaves the distance column empty when a case has a missing number (measured: every row of this run); Sheaf gives the distance to the centre. The old test did not look at the distances of this run."
+    "dist": "Origin's membership sheet shows the cluster of each case but leaves the distance column empty when a case has a missing number (measured: every row of this run); Argos gives the distance to the centre. The old test did not look at the distances of this run."
    },
-   "note": "Port of a_case_with_a_missing_number_is_left_out (T683): case 3 has no number in B. The old test compared Sheaf with a run on the eleven other cases and Origin's facts from its comment; here Origin's own report is compared.",
+   "note": "Port of a_case_with_a_missing_number_is_left_out (T683): case 3 has no number in B. The old test compared Argos with a run on the eleven other cases and Origin's facts from its comment; here Origin's own report is compared.",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1703,7 +1703,7 @@
    },
    "expect": "error",
    "origin_expect": "error",
-   "note": "Four clusters on three distinct cases: Origin refuses (no report), as Sheaf does.",
+   "note": "Four clusters on three distinct cases: Origin refuses (no report), as Argos does.",
    "origin": {
     "status": "error",
     "messages": [

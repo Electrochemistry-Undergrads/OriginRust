@@ -1,6 +1,6 @@
 {
  "suite": "nlfit_surface",
- "about": "Surface fits z = f(x, y) (nlbeginz on three columns): the 11 fits of nlfit-surface-suite (Plane, Parabola2D, Poly2D, Gauss2D, Lorentz2D, Voigt2D, Gaussian2D, Exponential2D, Rational2D, with missing x or z). Sheaf starts from Origin's starting values (args.init) and must take the same number of iterations; the -own cases start from Sheaf's own values and are compared more loosely.",
+ "about": "Surface fits z = f(x, y) (nlbeginz on three columns): the 11 fits of nlfit-surface-suite (Plane, Parabola2D, Poly2D, Gauss2D, Lorentz2D, Voigt2D, Gaussian2D, Exponential2D, Rational2D, with missing x or z). Argos starts from Origin's starting values (args.init) and must take the same number of iterations; the -own cases start from Argos's own values and are compared more loosely.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/nlfit_surface.json. Do not edit by hand.",
  "books": {
   "plane": {
@@ -6999,7 +6999,7 @@
    "origin_only": [
     "niter"
    ],
-   "note": "Rational2D is badly conditioned (dependencies near 1): Origin and Sheaf stop at slightly different points of a flat valley, so the tolerances are loose and the iteration count is not compared (as the old test)",
+   "note": "Rational2D is badly conditioned (dependencies near 1): Origin and Argos stop at slightly different points of a flat valley, so the tolerances are loose and the iteration count is not compared (as the old test)",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7195,7 +7195,7 @@
     "i_B2",
     "niter"
    ],
-   "note": "Rational2D is badly conditioned (dependencies near 1): Origin and Sheaf stop at slightly different points of a flat valley, so the tolerances are loose and the iteration count is not compared (as the old test)",
+   "note": "Rational2D is badly conditioned (dependencies near 1): Origin and Argos stop at slightly different points of a flat valley, so the tolerances are loose and the iteration count is not compared (as the old test)",
    "origin": {
     "status": "ok",
     "messages": [],

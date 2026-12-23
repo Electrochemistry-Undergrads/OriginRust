@@ -1,7 +1,7 @@
 //! Swap Columns (Origin 2016's `colswap`, probe `re-workspace/scratch/t86/w1`, local only) and Paste
 //! Transpose (T86, workbook-model.md "Swap Columns and Paste Transpose").
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{ColumnData, Designation, Project};
+use argos_core::format::NumberFormat;
+use argos_core::{ColumnData, Designation, Project};
 
 #[test]
 fn swapped_columns_take_everything_along_as_colswap() {

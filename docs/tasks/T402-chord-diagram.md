@@ -1,9 +1,9 @@
 # T402: Chord diagrams
 
 **Status:** done 2026-11-23 (Claude Windows "claude:1", graphing 14.34), not measured (Origin 2021 feature).
-Plot > Categorical > Chord Diagram and `sheaf plot -t chord [--group S,T] [-y WEIGHT]`: directed flows of a source
+Plot > Categorical > Chord Diagram and `argos plot -t chord [--group S,T] [-y WEIGHT]`: directed flows of a source
 and a target column, counted or weighted, drawn as arcs round a circle sized by each name's flows and ribbons
-between them. `PlotKind::Chord`, `sheaf_calc::chord`.
+between them. `PlotKind::Chord`, `argos_calc::chord`.
 **Size:** S. **Source:** HANDOFF C, origin-2026-2027-gaps "Chord and lollipop plots".
 
 ## Tests

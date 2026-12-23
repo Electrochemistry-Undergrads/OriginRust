@@ -1,4 +1,4 @@
-//! Turns a Sheaf graph plus the project's column data into figures.
+//! Turns an Argos graph plus the project's column data into figures.
 //!
 //! The graph is laid out once into a scene (lines, polygons and positioned
 //! text in points, see the `scene` module) and the scene is written as SVG.
@@ -220,8 +220,8 @@ pub use sheet::{
     sheet_selection_image_bytes,
 };
 
-use sheaf_core::graph::ScaleKind;
-use sheaf_core::{Project, WindowId};
+use argos_core::graph::ScaleKind;
+use argos_core::{Project, WindowId};
 use std::path::{Path, PathBuf};
 
 /// Why a figure could not be produced.
@@ -544,7 +544,7 @@ pub fn stack_places(
     project: &Project,
     graph: WindowId,
     layer: usize,
-) -> Result<Vec<sheaf_core::stack::Place>, PlotError> {
+) -> Result<Vec<argos_core::stack::Place>, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let layer = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
     Ok(stack::places(project, layer).0)
@@ -558,7 +558,7 @@ pub fn waterfall_shift(
     project: &Project,
     graph: WindowId,
     layer: usize,
-    place: &sheaf_core::stack::Place,
+    place: &argos_core::stack::Place,
     geometry: &LayerGeometry,
 ) -> (f64, f64) {
     let Some((sx, sy)) = project.graph(graph).and_then(|g| stack::waterfall(g, layer)) else { return (0.0, 0.0) };
@@ -591,7 +591,7 @@ pub fn axis_title(project: &Project, graph: WindowId, layer: usize, vertical: bo
 }
 
 /// The text of the legend of layer `layer`: its own text when it has one, otherwise the automatic
-/// text with one `\l(n) %(n)` line per plot the legend lists (see [`sheaf_core::graph::Legend::text`]).
+/// text with one `\l(n) %(n)` line per plot the legend lists (see [`argos_core::graph::Legend::text`]).
 pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
@@ -626,8 +626,8 @@ pub fn graph_screen_scene(project: &Project, graph: WindowId) -> Result<scene::S
 #[cfg(test)]
 #[test]
 fn master_annotations_stay_behind_the_graph_and_follow_the_screen_switch() {
-    use sheaf_core::graph::{Font, TextLabel};
-    use sheaf_core::template::Template;
+    use argos_core::graph::{Font, TextLabel};
+    use argos_core::template::Template;
 
     let mut project = Project::new();
     let target = project.add_graph(Template::Line);

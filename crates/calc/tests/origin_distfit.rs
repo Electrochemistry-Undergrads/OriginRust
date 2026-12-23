@@ -9,7 +9,7 @@
 #[path = "fixtures/origin_distfit.rs"]
 mod fixtures_df;
 
-use sheaf_calc::*;
+use argos_calc::*;
 
 fn family(name: &str) -> Family {
     match name {
@@ -130,7 +130,7 @@ fn goodness_of_fit_statistics_match_origin() {
                         continue;
                     }
                     if g.family == "Exponential" && c.name == "zero_exp" {
-                        // F(0) = 0 under the fitted exponential: Sheaf's A2 is infinite, Origin printed 3.29305
+                        // F(0) = 0 under the fitted exponential: Argos's A2 is infinite, Origin printed 3.29305
                         // (not reproduced: skipping the zero term gives 3.392).
                         assert_eq!(r.ad, f64::INFINITY);
                         continue;

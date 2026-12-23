@@ -11,7 +11,7 @@
 //! attenuation (default 80 dB), forward-backward filtering (off by default), and the outputs
 //! (SOS matrix, zeros, poles and gain, transfer function coefficients).
 //!
-//! Sheaf's choices, unmeasured (Origin does not say): the bilinear transform pre-warps the
+//! Argos's choices, unmeasured (Origin does not say): the bilinear transform pre-warps the
 //! frequencies (`tan(pi f / fs)`, as scipy does); the minimum order follows scipy's `buttord`,
 //! `cheb1ord`, `cheb2ord` and `ellipord`; the zeros and poles are paired into second-order
 //! sections by the closest pole to the unit circle last; one-way filtering is `sosfilt` with
@@ -109,7 +109,7 @@ impl IirMethod {
     }
 }
 
-/// The largest order Sheaf designs (the order of the low pass prototype).
+/// The largest order Argos designs (the order of the low pass prototype).
 pub const MAX_ORDER: usize = 200;
 
 /// The options of the IIR Filter dialog, with Origin's defaults (`dfilter`: Butterworth, low
@@ -129,7 +129,7 @@ pub struct IirSpec {
     pub cutoff: Option<f64>,
     /// The second cutoff of the band responses; `None` is three quarters of the Nyquist.
     pub cutoff2: Option<f64>,
-    /// Pass and stop frequencies, for the minimum order. `None` is Sheaf's default.
+    /// Pass and stop frequencies, for the minimum order. `None` is Argos's default.
     pub pass: Option<f64>,
     pub pass2: Option<f64>,
     pub stop: Option<f64>,
@@ -905,7 +905,7 @@ pub fn iir_order(
     Ok((n, wn))
 }
 
-/// The frequencies of a design in normalized units, with Sheaf's defaults.
+/// The frequencies of a design in normalized units, with Argos's defaults.
 struct Edges {
     nyq: f64,
     unit: FreqUnit,
@@ -947,7 +947,7 @@ impl Edges {
     }
 }
 
-/// Sheaf's default pass and stop frequencies (fractions of the Nyquist frequency) for the
+/// Argos's default pass and stop frequencies (fractions of the Nyquist frequency) for the
 /// minimum order, and the default cutoffs. Unmeasured.
 pub(crate) fn default_cutoffs(response: FilterResponse) -> (f64, f64) {
     let _ = response;

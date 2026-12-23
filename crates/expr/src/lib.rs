@@ -1,11 +1,11 @@
-//! The expression language of Sheaf: worksheet column formulas (`col(B)*1000`,
+//! The expression language of Argos: worksheet column formulas (`col(B)*1000`,
 //! `sin(col(A)) + i/10`) and user-defined fit functions (`y0 + A*exp(-x/t)`).
 //!
 //! Parse once with [`Expr::parse`], then evaluate against a [`Host`] that supplies variable
 //! values and column cells:
 //!
 //! ```
-//! use sheaf_expr::{Expr, SimpleHost};
+//! use argos_expr::{Expr, SimpleHost};
 //!
 //! let a = [1.0, 2.0, 3.0];
 //! let host = SimpleHost::new().short("A", &a);

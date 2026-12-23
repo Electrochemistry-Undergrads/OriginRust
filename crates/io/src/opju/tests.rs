@@ -2,7 +2,7 @@
 
 use super::numbers::{MISSING, cut_implausible_tail, decode_strings, decode_values, read_varint};
 use super::{read_opju_bytes, summarize};
-use sheaf_core::ColumnData;
+use argos_core::ColumnData;
 use std::path::Path;
 
 fn varint(mut v: u64) -> Vec<u8> {
@@ -315,7 +315,7 @@ fn damaged_input_is_an_error_or_a_warning_never_a_panic() {
 #[test]
 fn open_project_routes_an_opju_name_to_the_reader() {
     let file = project(&[numeric_record("Book1_A", &[1.0, 2.0]), window_record("Book1", "", &["Sheet1"], true)]);
-    let dir = std::env::temp_dir().join(format!("sheaf-opju-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-opju-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.opju");
     std::fs::write(&path, file).unwrap();
@@ -329,11 +329,11 @@ fn open_project_routes_an_opju_name_to_the_reader() {
 }
 
 /// Opens every file of the folder of OriginLab sample projects, if it is there. The files are never
-/// copied into the repository. Run with `cargo test -p sheaf-io --lib opju -- --ignored --nocapture`.
+/// copied into the repository. Run with `cargo test -p argos-io --lib opju -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the folder of sample .opju files next to the repository"]
 fn every_sample_file_imports_with_sensible_counts() {
-    let dir = std::env::var_os("SHEAF_OPJU_SAMPLES").map(std::path::PathBuf::from).or_else(|| {
+    let dir = std::env::var_os("ARGOS_OPJU_SAMPLES").map(std::path::PathBuf::from).or_else(|| {
         let here = std::env::current_dir().ok()?;
         here.ancestors().map(|a| a.join(".opju files for testing")).find(|p| p.is_dir())
     });

@@ -17,15 +17,15 @@
 //!   `##YFACTOR`.
 //! - `##XYPOINTS=(XY..XY)` and `##PEAK TABLE=(XY..XY)` (or `(XYW..XYW)`, `(XYM..XYM)`, whose third column is named
 //!   Width or Multiplicity): groups of plain numbers, separated by commas, semicolons or spaces; X times `##XFACTOR`,
-//!   Y times `##YFACTOR`. Origin 2016 refuses a peak table; Sheaf reads it.
+//!   Y times `##YFACTOR`. Origin 2016 refuses a peak table; Argos reads it.
 //!
 //! `##NTUPLES` blocks (multi-dimensional NMR and MS data) are not read; the import says so.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 
 /// The most points read per block.
 const MAX_POINTS: usize = 50_000_000;

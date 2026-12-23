@@ -2,9 +2,9 @@
 //! `colcopy`. The copy is `Project::copy_columns_to`; rules in `docs/spec/workbook-model.md`, "Copy
 //! Columns to".
 
+use argos_core::copy_columns::{CopyDestination, CopyParts};
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui::{self, RichText};
-use sheaf_core::copy_columns::{CopyDestination, CopyParts};
-use sheaf_core::{ColumnId, Project, WindowId};
 
 pub enum CopyColumnsOutcome {
     Open,
@@ -145,7 +145,7 @@ impl CopyColumnsDialog {
                 }
                 ui.separator();
                 ui.checkbox(&mut self.mirror, "Mirror (live): the copies follow their source columns").on_hover_text(
-                    "Each copy gets a reference to its source with Recalculate Auto (Sheaf's mirror columns).",
+                    "Each copy gets a reference to its source with Recalculate Auto (Argos's mirror columns).",
                 );
                 // Origin's order (measured 2026-12-12, `t89-copycols/dlg2`): Copy Data, Copy Format, Ignore
                 // Hidden Rows, then the Copy Labels group (collapsed) with its five boxes.
@@ -160,7 +160,7 @@ impl CopyColumnsDialog {
                     ui.checkbox(&mut self.parts.long_name, "Long Name");
                     ui.checkbox(&mut self.parts.units, "Units");
                     ui.checkbox(&mut self.parts.comments, "Comments");
-                    // Sheaf has no system Parameters row (measured Origin copies it): shown, not selectable.
+                    // Argos has no system Parameters row (measured Origin copies it): shown, not selectable.
                     ui.add_enabled(false, egui::Checkbox::new(&mut true, "Parameters"));
                     ui.checkbox(&mut self.parts.params, "User-Defined Parameters");
                 });

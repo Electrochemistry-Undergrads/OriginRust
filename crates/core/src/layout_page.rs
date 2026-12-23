@@ -1,6 +1,6 @@
 //! Layout page windows (T237): a page that shows pictures of the project's graphs, as Origin's
 //! File > New > Layout makes, for arranging graphs for print. Origin's layout page was not measured;
-//! the page size and the placement of added graphs are Sheaf's choices.
+//! the page size and the placement of added graphs are Argos's choices.
 
 use crate::color::Color;
 use crate::ids::WindowId;

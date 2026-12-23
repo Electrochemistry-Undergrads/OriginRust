@@ -1,17 +1,17 @@
-//! `sheaf import` of an MDF 3 measurement file (T662): a column per channel, the time channel as X.
+//! `argos import` of an MDF 3 measurement file (T662): a column per channel, the time channel as X.
 
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-mdf-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-mdf-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -47,7 +47,7 @@ fn an_mdf_file_imports_its_channels() {
     // Layout: ID 0, HD 64 (164), DG 228 (28), CG 256 (26), CN value 282, CN time 510, CC 738 (62), data 800.
     let mut f = padded("MDF     ", 8);
     f.extend(padded("3.00", 8));
-    f.extend(padded("Sheaf", 8));
+    f.extend(padded("Argos", 8));
     f.extend([0, 0, 0, 0, 0x2C, 0x01]);
     f.resize(64, 0);
     let mut hd = b"HD".to_vec();
@@ -92,10 +92,10 @@ fn an_mdf_file_imports_its_channels() {
     let dir = scratch("import");
     let path = dir.join("drive.mdf");
     std::fs::write(&path, f).unwrap();
-    let out_path = dir.join("drive.sheaf");
-    let (ok, _, err) = sheaf(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
+    let out_path = dir.join("drive.argos");
+    let (ok, _, err) = argos(&["import", path.to_str().unwrap(), "-o", out_path.to_str().unwrap()]);
     assert!(ok, "{err}");
-    let p = sheaf_io::project_file::load(&out_path).unwrap();
+    let p = argos_io::project_file::load(&out_path).unwrap();
     let s = &p.workbooks().next().unwrap().sheets[0];
     assert_eq!((s.columns[0].long_name.as_str(), s.columns[0].units.as_str()), ("Speed", "km/h"));
     assert_eq!(s.columns[0].numeric().unwrap(), [5.0, 15.0]);

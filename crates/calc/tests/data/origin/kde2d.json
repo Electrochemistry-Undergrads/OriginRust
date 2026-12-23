@@ -1214,7 +1214,7 @@
      "rel": 0
     }
    },
-   "note": "Origin's bandwidths were fitted to its matrix (0.732066 and 0.662596); Sheaf's published diffusion estimator comes within 3 % of them and of the peak (the old test's tolerance; Origin's exact rule is not known, 1.3 % of the peak at worst, T289).",
+   "note": "Origin's bandwidths were fitted to its matrix (0.732066 and 0.662596); Argos's published diffusion estimator comes within 3 % of them and of the peak (the old test's tolerance; Origin's exact rule is not known, 1.3 % of the peak at worst, T289).",
    "origin": {
     "status": "ok",
     "messages": [],

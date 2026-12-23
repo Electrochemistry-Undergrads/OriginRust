@@ -2,7 +2,7 @@
 //!
 //! The fixtures are made from the case files with `"crate": "fit"` in `tools/origin-ref/cases/` by
 //! `tools/origin-ref/origin_cases.py` (see `tools/origin-ref/README.md`, "Data-driven comparisons"). [`run_tool`] maps
-//! the tool name of a case to the Sheaf function and returns its outputs under the names the case file reads back
+//! the tool name of a case to the Argos function and returns its outputs under the names the case file reads back
 //! from Origin.
 
 #[path = "../../calc/tests/origin_common/mod.rs"]
@@ -10,15 +10,15 @@ mod origin_common;
 
 use std::collections::BTreeMap;
 
+use argos_fit::compare::{ModelSummary, Verdict, compare};
+use argos_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
+use argos_fit::library;
+use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
+use argos_fit::multi::{MultiOptions, fit_multiple};
+use argos_fit::nlsf::{FitFunction, FitOptions, fit, fit_xyz};
+use argos_fit::report::{FitReport, FitStatus, Weighting};
 use origin_common::*;
 use serde_json::Value;
-use sheaf_fit::compare::{ModelSummary, Verdict, compare};
-use sheaf_fit::global::{GlobalDataset, GlobalOptions, GlobalWeighting, ParamOverride, dataset_param_name, fit_global};
-use sheaf_fit::library;
-use sheaf_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
-use sheaf_fit::multi::{MultiOptions, fit_multiple};
-use sheaf_fit::nlsf::{FitFunction, FitOptions, fit, fit_xyz};
-use sheaf_fit::report::{FitReport, FitStatus, Weighting};
 
 fn put(out: &mut Outputs, name: &str, v: f64) {
     out.insert(name.to_string(), vec![v]);
@@ -119,7 +119,7 @@ fn fitcmp(args: &Value) -> Result<Outputs, String> {
 }
 
 /// `NLFit` of one dataset: `x` is column A, `y` column B and the errors column C. `args.init` holds the starting
-/// values Origin chose (without it Sheaf starts from its own); `fixed`, `lower` and `upper` are by parameter name.
+/// values Origin chose (without it Argos starts from its own); `fixed`, `lower` and `upper` are by parameter name.
 fn nlsf(book: &Book, args: &Value) -> Result<Outputs, String> {
     let name = args["func"].as_str().ok_or("no function")?;
     let mut f = if let Some(formula) = args["formula"].as_str() {
@@ -239,7 +239,7 @@ fn surface(book: &Book, args: &Value) -> Result<Outputs, String> {
 /// The numbers of a nonlinear fit report under the names the case files read back.
 fn nl_outputs(r: &FitReport, args: &Value) -> Result<Outputs, String> {
     let mut out = BTreeMap::new();
-    let by = |g: &dyn Fn(&sheaf_fit::report::Parameter) -> f64| r.params.iter().map(g).collect::<Vec<_>>();
+    let by = |g: &dyn Fn(&argos_fit::report::Parameter) -> f64| r.params.iter().map(g).collect::<Vec<_>>();
     out.insert("value".into(), by(&|p| p.value));
     out.insert("se".into(), by(&|p| p.std_error));
     out.insert("t".into(), by(&|p| p.t_value));

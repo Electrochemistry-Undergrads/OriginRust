@@ -1,7 +1,7 @@
 //! The Import Wizard (File > Import > Import Wizard, Ctrl+3): the same import options as the
 //! import window, taken one page at a time. Pages, as Origin's ASCII wizard (measured,
 //! import-ascii.md): Source, Header Lines, Variable Extraction (greyed), File Name Options, Data
-//! Columns, Data Selection and Save Filters (greyed: Sheaf has no saved import filters). The
+//! Columns, Data Selection and Save Filters (greyed: Argos has no saved import filters). The
 //! buttons are Cancel at the left and "<< Back", "Next >>", "Finish" at the right, as in Origin's
 //! first page. Finish imports the file with the chosen options, exactly as OK does in the import
 //! window.
@@ -10,10 +10,10 @@ use super::frame::read_only_box;
 use super::graph_props::group_box;
 use super::import::{ImportDialog, ImportOutcome, ImportPage, optional_line, usable_mode};
 use super::import_theme::{ThemeRow, Themed};
+use argos_core::template::Template;
+use argos_io::ImportKind;
+use argos_io::batch::ImportMode;
 use eframe::egui::{self, Color32, RichText};
-use sheaf_core::template::Template;
-use sheaf_io::ImportKind;
-use sheaf_io::batch::ImportMode;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -633,7 +633,7 @@ impl ImportWizard {
     }
 }
 
-/// Origin's Variable Extraction page (variables from file names and headers), which Sheaf does not
+/// Origin's Variable Extraction page (variables from file names and headers), which Argos does not
 /// offer: shown greyed.
 fn variable_extraction_page(ui: &mut egui::Ui) {
     group_box(ui, "Variable Extraction", |ui| {
@@ -653,7 +653,7 @@ fn read_lines(path: &Path, count: usize) -> Vec<String> {
     if std::fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_end(&mut bytes)).is_err() {
         return Vec::new();
     }
-    match sheaf_io::decode_text(&bytes, path) {
+    match argos_io::decode_text(&bytes, path) {
         Ok(text) => text.lines().take(count).map(str::to_string).collect(),
         Err(_) => Vec::new(),
     }

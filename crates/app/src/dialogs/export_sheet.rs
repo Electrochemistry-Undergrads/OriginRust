@@ -2,9 +2,9 @@
 //! labels, full precision and the text of a missing value, after Origin's Export ASCII (`expASC`).
 
 use super::export::ExportOutcome;
+use argos_core::{Document, WindowId};
+use argos_io::export::{AsciiExportOptions, Separator, write_selection};
 use eframe::egui;
-use sheaf_core::{Document, WindowId};
-use sheaf_io::export::{AsciiExportOptions, Separator, write_selection};
 use std::path::PathBuf;
 
 /// The file types of the "File type" list: Origin's csv (comma or semicolon) and its text type
@@ -78,7 +78,7 @@ impl SheetExportDialog {
     }
 
     /// Writes the active sheet, or its selection when that is asked for, to `out`.
-    pub fn write(&self, sheet: &sheaf_core::Worksheet, out: &mut dyn std::io::Write) -> Result<(), String> {
+    pub fn write(&self, sheet: &argos_core::Worksheet, out: &mut dyn std::io::Write) -> Result<(), String> {
         let opts = self.options();
         let (columns, rows) = match (&self.selection, self.selected_only) {
             (Some((c, r)), true) => (c.clone(), r.clone()),

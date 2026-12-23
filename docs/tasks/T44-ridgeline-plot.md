@@ -23,7 +23,7 @@ offset vertically by column index, with Origin's display types and the kernel ba
 - Distribution tab: Curve Type Kernel Smooth by default for ridgelines; bandwidth Scott
   `0.9·A·n^(-1/5)`, Silverman `1.059·A·n^(-1/5)` with `A = min(SD, IQR/1.349)`, k×SD, Custom.
   [W:origin-help/pd-dialog-distribution-tab]
-- Not documented (Sheaf's choices, unmeasured): default bandwidth method, number of evaluation
+- Not documented (Argos's choices, unmeasured): default bandwidth method, number of evaluation
   points, ridge height/overlap, fill colours and transparency, baseline, Y-axis labels (column
   names at each ridge's baseline), histogram bins.
 

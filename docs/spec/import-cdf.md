@@ -1,8 +1,8 @@
 # Importing NASA CDF files
 
-T670. Origin 2016 has a CDF filter (X-Function `impCDF`, `*.cdf`, "file version up to 3.0"). Sheaf reads version 3
-CDF files, recognised by their magic number (any extension), through the ordinary import (`sheaf import FILE`, File >
-Import, whose chooser lists `.cdf` among the data files, drag and drop; `sheaf_io::cdf`). The workbook is the one
+T670. Origin 2016 has a CDF filter (X-Function `impCDF`, `*.cdf`, "file version up to 3.0"). Argos reads version 3
+CDF files, recognised by their magic number (any extension), through the ordinary import (`argos import FILE`, File >
+Import, whose chooser lists `.cdf` among the data files, drag and drop; `argos_io::cdf`). The workbook is the one
 Origin 2016 gave two hand-made files (2026-12-08, `tools/origin-ref/run-labtalk-lines.ps1`, `impCDF fname:=...`;
 files written from the published CDF Internal Format Description by `crates/io/tests/fixtures/cdf_probe_make.py`, kept as
 `crates/io/tests/fixtures/cdf_probe_a.cdf` and `cdf_probe_b.cdf`).

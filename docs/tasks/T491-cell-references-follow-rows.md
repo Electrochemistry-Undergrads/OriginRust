@@ -1,7 +1,7 @@
 # T491: Cell formula references follow inserted and deleted rows
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", workbook-model 13u). Left item of T462 (claude:work's,
-paused); spreadsheet behaviour, Sheaf's own (Origin 2016 has no cell formulas to measure).
+paused); spreadsheet behaviour, Argos's own (Origin 2016 has no cell formulas to measure).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Cell formulas and Formula Bar": references that move with rows.
 
 ## What it does

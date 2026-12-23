@@ -1,13 +1,13 @@
 //! Power and sample size (Origin's Statistics > Power and Sample Size): the power of a t test, the one-way ANOVA or
 //! (T415, section 12.1) a proportion or variance test for a list of sample sizes, or the smallest sample sizes that reach a list of wanted powers. The
-//! numerics are in `sheaf_calc::power`; the numbers were checked against Origin, see `docs/spec/statistics.md`
+//! numerics are in `argos_calc::power`; the numbers were checked against Origin, see `docs/spec/statistics.md`
 //! section 12. These tools need no worksheet data, so they do not go through `Project::analyze`.
 
 use super::{AnalysisError, Report};
 use crate::column::{ColumnData, Designation};
 use crate::project::Project;
+use argos_calc as calc;
 use serde::{Deserialize, Serialize};
-use sheaf_calc as calc;
 
 /// Which test the power belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,7 +7,7 @@ and the parity gap "no HDF5".
 
 ## What it does
 
-`sheaf_io::hdf5` reads HDF5 files without the HDF5 library (superblocks 0-3, symbol-table and link-message groups,
+`argos_io::hdf5` reads HDF5 files without the HDF5 library (superblocks 0-3, symbol-table and link-message groups,
 compact, contiguous and chunked datasets with deflate, shuffle and Fletcher-32, integer, float and string types) into
 one book with a sheet per dataset in Origin's order, named and commented as Origin names its columns.
 

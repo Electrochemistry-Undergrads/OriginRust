@@ -1,4 +1,4 @@
-//! Excel formulas kept as column formulas (T417, Origin 2026's formula-preserving Excel import; Sheaf's own rules,
+//! Excel formulas kept as column formulas (T417, Origin 2026's formula-preserving Excel import; Argos's own rules,
 //! not measured; `docs/spec/import-export.md`, "Excel formulas").
 //!
 //! A column keeps its cells' formula when every data row that holds a value holds a formula and all of them are
@@ -10,7 +10,7 @@
 //! ROUND and PI(). Anything else (other rows, `$` rows, ranges, other sheets, text, comparisons, other functions)
 //! keeps only the stored values, with a warning. A unary minus is refused next to `^` (Excel's `-2^2` is 4).
 
-/// Excel functions with the same meaning in Sheaf's formulas, and their Sheaf names.
+/// Excel functions with the same meaning in Argos's formulas, and their Argos names.
 const FUNCTIONS: [(&str, &str); 14] = [
     ("SQRT", "sqrt"),
     ("EXP", "exp"),
@@ -28,11 +28,11 @@ const FUNCTIONS: [(&str, &str); 14] = [
     ("TANH", "tanh"),
 ];
 
-/// Excel aggregate functions over a range and their Sheaf cell-formula names (T464; `sum` is the total in a cell).
+/// Excel aggregate functions over a range and their Argos cell-formula names (T464; `sum` is the total in a cell).
 const AGGREGATES: [(&str, &str); 4] = [("SUM", "sum"), ("AVERAGE", "mean"), ("MIN", "min"), ("MAX", "max")];
 
-/// More Excel functions a cell formula reads (T499) and their Sheaf names: `IF`, the other range statistics (sample
-/// STDEV and VAR, population STDEVP), and `INT` (rounds down: Sheaf's `floor`), `MOD` (the divisor's sign: `rmod`),
+/// More Excel functions a cell formula reads (T499) and their Argos names: `IF`, the other range statistics (sample
+/// STDEV and VAR, population STDEVP), and `INT` (rounds down: Argos's `floor`), `MOD` (the divisor's sign: `rmod`),
 /// `TRUNC` (`int`), `POWER`, `SIGN`.
 const CELL_FUNCTIONS: [(&str, &str); 13] = [
     ("IF", "if"),
@@ -50,7 +50,7 @@ const CELL_FUNCTIONS: [(&str, &str); 13] = [
     ("MOD", "rmod"),
 ];
 
-/// The Sheaf cell formula (T448 syntax, without `=`) for the Excel formula `text` of a cell (T464): references name
+/// The Argos cell formula (T448 syntax, without `=`) for the Excel formula `text` of a cell (T464): references name
 /// the imported columns (`column` gives the short name of a 0-based sheet column; it must be capital letters) and
 /// the data rows (`data_row` gives the 0-based data row of a 0-based sheet row); `$` markers are kept; ranges in one
 /// column; numbers, `+ - * / ^`, parentheses, commas, PI(), the functions of [`FUNCTIONS`], ROUND and SUM, AVERAGE,
@@ -65,7 +65,7 @@ pub(crate) fn translate_cell(
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
     let mut i = 0;
-    // `$?LETTERS$?DIGITS` at `i`: (cell text in Sheaf, end).
+    // `$?LETTERS$?DIGITS` at `i`: (cell text in Argos, end).
     let reference = |i: usize| -> Option<(String, usize)> {
         let mut k = i;
         let col_abs = chars.get(k) == Some(&'$');
@@ -161,7 +161,7 @@ pub(crate) fn translate_cell(
             out.push(c);
             i += 1;
         } else if matches!(c, '<' | '>' | '=') {
-            // T499: Excel's comparisons in Sheaf's spelling.
+            // T499: Excel's comparisons in Argos's spelling.
             let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
             let (op, len) = match two.as_str() {
                 "<>" => ("!=", 2),
@@ -189,7 +189,7 @@ fn column_index(letters: &str) -> Option<usize> {
         .map(|n| n - 1)
 }
 
-/// The Sheaf formula for the Excel formula `text` of 0-based sheet row `row`, with `column` naming the imported
+/// The Argos formula for the Excel formula `text` of 0-based sheet row `row`, with `column` naming the imported
 /// column of a 0-based sheet column; `None` when it cannot be read (see the module documentation).
 pub(crate) fn translate(text: &str, row: usize, column: &dyn Fn(usize) -> Option<String>) -> Option<String> {
     let text = text.trim().trim_start_matches('=');
@@ -293,7 +293,7 @@ pub(crate) fn translate(text: &str, row: usize, column: &dyn Fn(usize) -> Option
     if out.trim().is_empty() || (unary && power) {
         return None;
     }
-    sheaf_expr::Expr::parse(&out).ok()?;
+    argos_expr::Expr::parse(&out).ok()?;
     Some(out)
 }
 

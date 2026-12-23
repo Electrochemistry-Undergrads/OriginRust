@@ -1,7 +1,7 @@
 use crate::fonts::{FixedMetrics, TextLineMetrics, TextMeasurer};
 use crate::scene::{Anchor, Item, LayerScene, Scene, TextItem};
-use sheaf_core::Color;
-use sheaf_core::graph::Font;
+use argos_core::Color;
+use argos_core::graph::Font;
 
 fn placed(source: &str, font: &Font, anchor: Anchor, angle: f64) -> Vec<Item> {
     let mut items = Vec::new();
@@ -340,7 +340,7 @@ fn family_svg_and_stroke_png_goldens_use_each_runs_measurement() {
     scene.layers[0].overlay.retain(|i| !matches!(i, Item::Text(_)));
     let raster = crate::render_scene_raster(&scene, 3.0).unwrap();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/text-families.png");
-    if std::env::var_os("SHEAF_UPDATE_GOLDEN").is_some() {
+    if std::env::var_os("ARGOS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, crate::raster::encode_png(&raster, 216.0).unwrap()).unwrap();
     }
     let decoder = png::Decoder::new(std::io::Cursor::new(std::fs::read(path).unwrap()));

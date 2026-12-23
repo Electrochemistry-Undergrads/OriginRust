@@ -1,10 +1,10 @@
 use crate::grid::{self, Target};
+use argos_core::Worksheet;
+use argos_core::cellformat::{ResolvedStyle, clamp_cell_pt};
+use argos_core::column::DEFAULT_WIDTH;
+use argos_core::sheet_print::head_name;
+use argos_core::worksheet_row_sizes::{RowHeight, RowSizes};
 use eframe::egui::{self, Color32, FontId, Vec2};
-use sheaf_core::Worksheet;
-use sheaf_core::cellformat::{ResolvedStyle, clamp_cell_pt};
-use sheaf_core::column::DEFAULT_WIDTH;
-use sheaf_core::sheet_print::head_name;
-use sheaf_core::worksheet_row_sizes::{RowHeight, RowSizes};
 use std::{collections::HashMap, num::NonZeroU16};
 
 struct Bound {

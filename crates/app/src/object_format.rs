@@ -1,11 +1,11 @@
 //! Whole-object Format-bar styles and Fill / Line Color.
 //! Text styles use markup; Underline also recognizes the existing whole-font underline.
 //! Kept apart from `text_format` so shared font and worksheet dispatch stay untouched.
-//! Whole-text wrapping, the target restrictions and the palettes are unmeasured Sheaf choices.
+//! Whole-text wrapping, the target restrictions and the palettes are unmeasured Argos choices.
 
-use sheaf_core::graph::Font;
-use sheaf_core::{Color, Document, Project, WindowId};
-use sheaf_plot::scene::ObjectKind;
+use argos_core::graph::Font;
+use argos_core::{Color, Document, Project, WindowId};
+use argos_plot::scene::ObjectKind;
 
 /// The named basic colours offered by the Font, Fill and Line Color palettes.
 pub const PALETTE: [(&str, Color); 8] = [
@@ -180,7 +180,7 @@ pub fn toggle(text: &str, markup: Markup) -> String {
         let escaped = escape_unmatched(text);
         let wrapped = format!("{}{escaped})", markup.prefix());
         // Greek would remap the letters, so the visible text is compared through a neutral group.
-        let same_text = sheaf_plot::markup::plain(&format!("\\u({escaped})")) == sheaf_plot::markup::plain(text);
+        let same_text = argos_plot::markup::plain(&format!("\\u({escaped})")) == argos_plot::markup::plain(text);
         // Text whose parentheses are tangled with an unclosed escape (`x\(`) cannot be wrapped
         // safely; leave it as it is rather than corrupt it.
         if is_wrapped(&wrapped, markup) && same_text { wrapped } else { text.to_string() }
@@ -279,7 +279,7 @@ pub fn apply(doc: &mut Document, request: Request) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_plot::markup::plain;
+    use argos_plot::markup::plain;
 
     #[test]
     fn unbalanced_parentheses_survive_wrapping() {
@@ -322,7 +322,7 @@ mod tests {
         let wrapped = toggle(t, Markup::Underline);
         assert_eq!(wrapped, "\\u(line one\nline \u{b0}C \u{3b1})");
         assert_eq!(plain(&wrapped), t, "the group spans the newline");
-        assert!(sheaf_plot::markup::parse(&wrapped).iter().all(|r| r.underline));
+        assert!(argos_plot::markup::parse(&wrapped).iter().all(|r| r.underline));
         assert_eq!(toggle(&wrapped, Markup::Underline), t);
         assert_eq!(toggle("\u{3b1}\u{3b2}", Markup::Greek), "\\g(\u{3b1}\u{3b2})");
     }

@@ -51,7 +51,7 @@ Clipboard follow-up (2026-11-14): Copy/Cut now quote text fields so commas in on
 paste into extra columns, and tabs, line breaks and quotes survive instead of being flattened.
 Paste detects separators outside quoted fields and handles quoted one-column/multiline text.
 Core regressions and new/imported-table UI coverage exercise the complete round trip and undo.
-See workbook-model.md 13.4 for limits; this is a Sheaf correctness fix, not measured Origin parity.
+See workbook-model.md 13.4 for limits; this is an Argos correctness fix, not measured Origin parity.
 
 Origin clipboard follow-up (2026-11-14, `codex/t07-origin-copy-defaults`): the real Origin 2016
 Copy, Full Precision, Including Labels, Labels Only and Formula Only menu commands were run on
@@ -62,10 +62,10 @@ tabs/CRLF without a terminal newline. A real `csetvalue` formula confirmed the f
 The measurements, current-version documentation and explicit limits are in workbook-model 13.4a;
 local raw evidence is `scratch/t07-origin-copy-defaults/`.
 
-Sheaf now matches numeric missing tokens and retains the empty formula-label row; tests cover
+Argos now matches numeric missing tokens and retains the empty formula-label row; tests cover
 Numeric/Mixed versus Text, label ordering, the 15-digit reference formatter, exact internal
 numeric round trips and new/imported-table Copy/Paste/Undo. User parameter order still follows
-Sheaf's displayed alphabetical order; quoting protects table boundaries. Windows transport
+Argos's displayed alphabetical order; quoting protects table boundaries. Windows transport
 is described below; other platforms retain the existing lossless text fallback.
 
 Windows formats follow-up (`codex/t07-clipboard-formats`, 2026-11-14): the existing `clipboard-win`

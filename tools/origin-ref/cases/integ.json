@@ -410,7 +410,7 @@
     }
    },
    "known": {
-    "dx": "Width at half height after the end-point baseline on uneven X (x = t^2, y = sin(x) - 0.3): Origin 7.0461841960916, Sheaf 6.92 (peak at x0 = 4.84, y0 = -1.2134969204853683 on both sides). The old test checked only the area of this case; the rule for the half-height crossing here is not found."
+    "dx": "Width at half height after the end-point baseline on uneven X (x = t^2, y = sin(x) - 0.3): Origin 7.0461841960916, Argos 6.92 (peak at x0 = 4.84, y0 = -1.2134969204853683 on both sides). The old test checked only the area of this case; the rule for the half-height crossing here is not found."
    }
   },
   {
@@ -608,7 +608,7 @@
     "rng": ""
    },
    "known": {
-    "dx": "A curve with a +1 plateau in the middle and two negative flanks (y = 1 for |x-5| < 1, else 2 - |x-5|, so -3 at both ends): Origin gives y0 = -3 at x0 = 0 (the first point) and a width of 5.0, Sheaf 10.0 (the whole range). The area, y0 and x0 agree. The old test did not cover this curve; the half-height search for a largest-magnitude point that lies on a flank of a lobe of the other sign is not found."
+    "dx": "A curve with a +1 plateau in the middle and two negative flanks (y = 1 for |x-5| < 1, else 2 - |x-5|, so -3 at both ends): Origin gives y0 = -3 at x0 = 0 (the first point) and a width of 5.0, Argos 10.0 (the whole range). The area, y0 and x0 agree. The old test did not cover this curve; the half-height search for a largest-magnitude point that lies on a flank of a lobe of the other sign is not found."
    }
   },
   {

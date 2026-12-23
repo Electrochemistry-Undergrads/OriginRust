@@ -1,8 +1,8 @@
-//! Excel dates and times: serial numbers to Sheaf's date numbers and back, and the display
+//! Excel dates and times: serial numbers to Argos's date numbers and back, and the display
 //! patterns that go with them.
 
+use argos_core::datetime::{self, DatePattern, TimePattern};
 use calamine::ExcelDateTime;
-use sheaf_core::datetime::{self, DatePattern, TimePattern};
 
 /// What kind of value an Excel date cell holds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -18,10 +18,10 @@ pub(super) enum DateKind {
     Duration,
 }
 
-/// A date cell in Sheaf's numbers.
+/// A date cell in Argos's numbers.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(super) struct Converted {
-    /// A Sheaf date number for `Date` and `DateTime`; a fraction or a count of days for the others.
+    /// An Argos date number for `Date` and `DateTime`; a fraction or a count of days for the others.
     pub value: f64,
     pub kind: DateKind,
     /// The cell was Excel's non-existent 1900-02-29 and was read as 1900-02-28.
@@ -29,7 +29,7 @@ pub(super) struct Converted {
     /// The number of days the file stores (a count of days from the epoch for a date); `NaN` for
     /// a cell that was text in the file. A column of times reads it when a cell is over one day.
     pub days: f64,
-    /// The Sheaf date number of a `Time` cell read as a moment on Excel's day 0 (1899-12-31).
+    /// The Argos date number of a `Time` cell read as a moment on Excel's day 0 (1899-12-31).
     /// A column of dates reads it when a cell is under one day. `None` where that has no meaning.
     pub on_day_zero: Option<f64>,
 }
@@ -66,9 +66,9 @@ impl Converted {
 const DAYS_1900_TO_EPOCH: f64 = 25_569.0;
 /// Before the fake day the serial numbers sit one day lower.
 const DAYS_1900_TO_EPOCH_EARLY: f64 = 25_568.0;
-/// The Sheaf number of 1900-03-01 (Excel day 61).
+/// The Argos number of 1900-03-01 (Excel day 61).
 const FIRST_REAL_DAY: f64 = 2_440_587.0 - 25_508.0;
-/// The Sheaf number of 1900-01-01 (Excel day 1).
+/// The Argos number of 1900-01-01 (Excel day 1).
 const FIRST_DAY: f64 = 2_440_587.0 - 25_567.0;
 
 /// Reads an Excel date cell (1900 or 1904 system, the reader has applied the file's setting).
@@ -101,7 +101,7 @@ pub(super) fn from_excel(dt: &ExcelDateTime) -> Option<Converted> {
     Some(Converted { value: date + fraction, kind, leap_bug, days: v, on_day_zero: None })
 }
 
-/// The Excel serial number (1900 system) of a Sheaf date number, `None` before 1900-01-01.
+/// The Excel serial number (1900 system) of an Argos date number, `None` before 1900-01-01.
 pub(super) fn serial_from_date(v: f64) -> Option<f64> {
     if !v.is_finite() || v < FIRST_DAY {
         return None;
@@ -142,7 +142,7 @@ fn letters_of(code: &str) -> String {
     out
 }
 
-/// The Sheaf patterns that best match an Excel number format code (`yyyy-mm-dd`, `h:mm:ss`,
+/// The Argos patterns that best match an Excel number format code (`yyyy-mm-dd`, `h:mm:ss`,
 /// `d/m/yy h:mm`). Either part is `None` when the code does not show it.
 pub(super) fn patterns_from_code(code: &str) -> (Option<DatePattern>, Option<TimePattern>) {
     let mut c = letters_of(code);
@@ -253,7 +253,7 @@ fn run_of_letters(code: &str, runs: [(char, usize, usize); 3]) -> bool {
     code.get(start..end).is_some_and(|span| span.chars().all(|c| c.is_ascii_alphabetic()))
 }
 
-/// An Excel number format code for a Sheaf date pattern.
+/// An Excel number format code for an Argos date pattern.
 pub(super) fn date_code(p: DatePattern) -> &'static str {
     match p {
         DatePattern::Mdy => "m/d/yyyy",
@@ -276,8 +276,8 @@ pub(super) fn date_code(p: DatePattern) -> &'static str {
     }
 }
 
-/// An Excel number format code for a Sheaf time pattern. With `elapsed` the hours are counted
-/// without wrapping at 24 (`[h]:mm:ss`), as Sheaf does below 240 days.
+/// An Excel number format code for an Argos time pattern. With `elapsed` the hours are counted
+/// without wrapping at 24 (`[h]:mm:ss`), as Argos does below 240 days.
 pub(super) fn time_code(p: TimePattern, elapsed: bool) -> &'static str {
     match (p, elapsed) {
         (TimePattern::Hm, false) => "hh:mm",

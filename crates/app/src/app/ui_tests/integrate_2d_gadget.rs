@@ -23,10 +23,10 @@ fn the_2d_integrate_gadget_opens_on_a_heat_map_and_measures_the_cells_in_its_rec
                 zs.push((c * r) as f64);
             }
         }
-        let x = p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(xs)).unwrap();
-        let y = p.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(ys)).unwrap();
-        let z = p.add_column(book, 0, sheaf_core::Designation::Z, sheaf_core::ColumnData::numeric(zs)).unwrap();
-        p.plot_xyz(sheaf_core::template::FieldTemplate::HeatMap, x, y, z).unwrap()
+        let x = p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(xs)).unwrap();
+        let y = p.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(ys)).unwrap();
+        let z = p.add_column(book, 0, argos_core::Designation::Z, argos_core::ColumnData::numeric(zs)).unwrap();
+        p.plot_xyz(argos_core::template::FieldTemplate::HeatMap, x, y, z).unwrap()
     });
     settle(&mut h);
     h.state_mut().apply(Action::StartIntegrate2d { graph: g }, &ctx);
@@ -37,7 +37,7 @@ fn the_2d_integrate_gadget_opens_on_a_heat_map_and_measures_the_cells_in_its_rec
     let (lo, hi) = (gadget.x0.min(gadget.x1), gadget.x0.max(gadget.x1));
     assert!(lo > -0.5 && hi < 3.5 && hi > lo);
     let layer = &project(&h).graph(g).unwrap().layers[0];
-    let (cells, area) = sheaf_plot::field_cells(project(&h), layer).unwrap();
+    let (cells, area) = argos_plot::field_cells(project(&h), layer).unwrap();
     assert_eq!((cells.len(), area), (16, 1.0));
     let whole = crate::gadget::volume_in(&cells, area, (-1.0, 4.0), (-1.0, 4.0), false, false).unwrap();
     assert_eq!((whole.n, whole.volume, whole.max), (16, 36.0, 9.0));

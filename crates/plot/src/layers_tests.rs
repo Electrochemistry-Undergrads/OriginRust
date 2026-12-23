@@ -2,9 +2,9 @@
 //! and the geometry of the other kinds.
 
 use super::*;
-use sheaf_core::graph::LayerElementScale;
-use sheaf_core::layers::NewLayerKind;
-use sheaf_core::template::Template;
+use argos_core::graph::LayerElementScale;
+use argos_core::layers::NewLayerKind;
+use argos_core::template::Template;
 
 /// A line graph with one curve and an inset-with-data layer in its top right corner.
 fn with_inset(kind: NewLayerKind) -> (Project, WindowId) {

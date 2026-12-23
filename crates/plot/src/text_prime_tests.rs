@@ -1,7 +1,7 @@
-//! Documented prime notation; Unicode controls test Sheaf layout, not Native glyph geometry.
+//! Documented prime notation; Unicode controls test Argos layout, not Native glyph geometry.
 use crate::fonts::FixedMetrics;
 use crate::scene::{Anchor, Item, LayerScene, Scene, TextItem};
-use sheaf_core::{Color, graph::Font};
+use argos_core::{Color, graph::Font};
 
 fn placed(source: &str, anchor: Anchor, angle: f64) -> Vec<Item> {
     let mut items = Vec::new();
@@ -108,7 +108,7 @@ fn vector_and_raster_exports_match_explicit_unicode_prime_controls() {
 #[test]
 fn actual_legend_titles_and_tick_labels_share_the_prime_parser_and_geometry() {
     let (mut project, graph) =
-        crate::tests::project(sheaf_core::template::Template::Line, vec![0.0, 1.0], vec![vec![0.0, 1.0]]);
+        crate::tests::project(argos_core::template::Template::Line, vec![0.0, 1.0], vec![vec![0.0, 1.0]]);
     let layer = &mut project.graph_mut(graph).unwrap().layers[0];
     layer.legend.text = Some(r#"Z\y(') and Z\y(")"#.into());
     layer.x_axis.tick_prefix = r"\y(')".into();

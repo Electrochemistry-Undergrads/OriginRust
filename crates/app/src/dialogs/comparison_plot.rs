@@ -2,9 +2,9 @@
 //! means comparison or of a two-sample or paired t-test, and the Significance Plot of a one-sample t-test (T519). OK
 //! makes the graph as one undo step.
 
+use argos_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
-use sheaf_core::{Document, WindowId};
 
 pub enum Outcome {
     Open,

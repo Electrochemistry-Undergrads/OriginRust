@@ -11,14 +11,14 @@
 //! `docs/adr/0006-fit-results.md` says, and if no graph shows the column yet a new graph with the
 //! data and the fitted curve is made.
 
-use eframe::egui::{self, DragValue, RichText};
-use sheaf_core::analysis::RowRange;
-use sheaf_core::fitting::Algorithm;
-use sheaf_core::fitting::{
+use argos_core::analysis::RowRange;
+use argos_core::fitting::Algorithm;
+use argos_core::fitting::{
     BandChoice, FitModel, FitOutcome, FitRequest, FitRequestError, FitWeighting, FunctionInfo, MultiFitOutcome,
     ParamSetting, SurfaceColumns, builtin_functions, model_parameters, surface_columns, surface_functions,
 };
-use sheaf_core::{ColumnId, Designation, Document, Project, WindowId};
+use argos_core::{ColumnId, Designation, Document, Project, WindowId};
+use eframe::egui::{self, DragValue, RichText};
 use std::path::PathBuf;
 
 /// The model families of the window; also the entries of the Analysis menu.
@@ -557,8 +557,8 @@ impl FitDialog {
         }
         let made = report.stats.iterations.unwrap_or(0);
         self.iterations += made;
-        let chi = sheaf_core::format::format_general(report.stats.reduced_chi_sqr, 6);
-        let converged = report.status == sheaf_core::fitting::FitStatus::Converged;
+        let chi = argos_core::format::format_general(report.stats.reduced_chi_sqr, 6);
+        let converged = report.status == argos_core::fitting::FitStatus::Converged;
         let text = match (converged, one) {
             (true, _) => format!(
                 "The fit converged: {} iteration(s) in all, reduced chi-square {chi}. The Parameters page shows the values.",
@@ -898,8 +898,8 @@ impl FitDialog {
                             .pick_file()
                     {
                         // Origin writes these files in the Windows code page or as UTF-16; the
-                        // shared reader handles both, as in `sheaf fit --fdf`.
-                        match sheaf_io::read_text_file(&path) {
+                        // shared reader handles both, as in `argos fit --fdf`.
+                        match argos_io::read_text_file(&path) {
                             Ok(text) => {
                                 self.fdf_text = Some(text);
                                 self.fdf_path = Some(path);
@@ -1643,7 +1643,7 @@ pub(super) fn draw_xy(
     };
     let text = ui.visuals().text_color();
     let font = egui::FontId::proportional(10.0);
-    let g = |v: f64| sheaf_core::format::format_general(v, 4);
+    let g = |v: f64| argos_core::format::format_general(v, 4);
     painter.text(inner.left_bottom() + egui::vec2(0.0, 2.0), egui::Align2::LEFT_TOP, g(x0), font.clone(), text);
     painter.text(inner.right_bottom() + egui::vec2(0.0, 2.0), egui::Align2::RIGHT_TOP, g(x1), font.clone(), text);
     painter.text(inner.left_bottom() + egui::vec2(-3.0, 0.0), egui::Align2::RIGHT_BOTTOM, g(y0), font.clone(), text);
@@ -1667,7 +1667,7 @@ pub(super) fn draw_xy(
     }
 }
 
-const SURFACE_CATEGORY: &str = sheaf_core::fitting::SURFACE_CATEGORY;
+const SURFACE_CATEGORY: &str = argos_core::fitting::SURFACE_CATEGORY;
 const CAT_LINEAR: &str = "Linear Fit";
 const CAT_LINEAR_X: &str = "Linear Fit with X Error";
 const CAT_POLY: &str = "Polynomial Fit";
@@ -1758,7 +1758,7 @@ const STATISTICAL_LABEL: &str = "1/|y|";
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::ColumnData;
+    use argos_core::ColumnData;
 
     fn project() -> (Project, WindowId, ColumnId) {
         let mut p = Project::new();

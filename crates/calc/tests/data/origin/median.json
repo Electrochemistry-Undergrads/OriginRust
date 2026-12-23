@@ -1,6 +1,6 @@
 {
  "suite": "median",
- "about": "The median of a curve: Origin has no separate median filter, `smooth method:=pf percent:=50` is it (analysis-tools.md 12.3). Port of origin_median.rs: the input is the 40-row y column of the old fixture (tests/fixtures/origin_median.tsv, x = 1..40), the eight (npts, boundary) cases of its reference script; each is run through Sheaf's median_filter and through smooth with the percentile method. A median picks one of the values, so the comparison is exact (tolerance 0).",
+ "about": "The median of a curve: Origin has no separate median filter, `smooth method:=pf percent:=50` is it (analysis-tools.md 12.3). Port of origin_median.rs: the input is the 40-row y column of the old fixture (tests/fixtures/origin_median.tsv, x = 1..40), the eight (npts, boundary) cases of its reference script; each is run through Argos's median_filter and through smooth with the percentile method. A median picks one of the values, so the comparison is exact (tolerance 0).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/median.json. Do not edit by hand.",
  "books": {
   "m": {

@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/lifereg_reference.rs: accelerated failure time regression with right censoring
-for `sheaf_calc::lifereg` (T391), from numpy and scipy.
+for `argos_calc::lifereg` (T391), from numpy and scipy.
 
 The log-likelihood (Weibull: smallest extreme value errors; lognormal: normal errors; exponential: extreme value with
 sigma = 1; the -ln t Jacobian included) is written with numpy and scipy.stats, maximized by scipy.optimize.minimize

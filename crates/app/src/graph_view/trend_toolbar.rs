@@ -1,9 +1,9 @@
-//! Single-plot trendline settings in T43's Mini Toolbar. Placement and lifetime are Sheaf
+//! Single-plot trendline settings in T43's Mini Toolbar. Placement and lifetime are Argos
 //! choices; the existing dialog retains all fitting, validation and history behavior.
 
 use super::{Action, Document, Hit, ObjectKind, Rect, WindowId, egui};
-use sheaf_core::graph::{PlotKind, Stack};
-use sheaf_core::{ColumnId, Plot};
+use argos_core::graph::{PlotKind, Stack};
+use argos_core::{ColumnId, Plot};
 
 #[derive(Clone)]
 pub(super) struct Target {
@@ -12,7 +12,7 @@ pub(super) struct Target {
     source: (Option<ColumnId>, ColumnId),
     revision: u64,
     active_layer: usize,
-    curve: Option<(usize, sheaf_core::graph::Trendline)>,
+    curve: Option<(usize, argos_core::graph::Trendline)>,
 }
 
 pub(super) struct Event {

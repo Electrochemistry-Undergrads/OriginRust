@@ -1,8 +1,8 @@
 //! What a project holds, as data.
 
+use argos_core::Project;
+use argos_core::project::Window;
 use serde::Serialize;
-use sheaf_core::Project;
-use sheaf_core::project::Window;
 
 /// One column of a worksheet.
 #[derive(Clone, Debug, Serialize)]

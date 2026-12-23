@@ -3,78 +3,78 @@ int rc = run.LoadOC(%WORK%epw-ref.c, 16);
 newbook name:=SYMQ;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.002*(col(A)-10)^2;
-double rSYMQ = sheaf_epw(0.12, 0, 0.06);
+double rSYMQ = argos_epw(0.12, 0, 0.06);
 ?rSYMQ
 #[SYMQ]Sheet1
 newbook name:=SYMQ12;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.002*(col(A)-10)^2;
-double rSYMQ12 = sheaf_epw(0.12, 0, 0.12);
+double rSYMQ12 = argos_epw(0.12, 0, 0.12);
 ?rSYMQ12
 #[SYMQ12]Sheet1
 newbook name:=JOIN;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.002*(col(A)<=10?col(A):col(A)-15.15)^2;
-double rJOIN = sheaf_epw(0.12, 0, 0.06);
+double rJOIN = argos_epw(0.12, 0, 0.06);
 ?rJOIN
 #[JOIN]Sheet1
 newbook name:=JOIN12;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.002*(col(A)<=10?col(A):col(A)-15.15)^2;
-double rJOIN12 = sheaf_epw(0.12, 0, 0.12);
+double rJOIN12 = argos_epw(0.12, 0, 0.12);
 ?rJOIN12
 #[JOIN12]Sheet1
 newbook name:=JOINL;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*(col(A)<=10?col(A):col(A)-15.15)+0.002*(col(A)<=10?col(A):col(A)-15.15)^2;
-double rJOINL = sheaf_epw(0.12, 0, 0.06);
+double rJOINL = argos_epw(0.12, 0, 0.06);
 ?rJOINL
 #[JOINL]Sheet1
 newbook name:=QD06;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
-double rQD06 = sheaf_epw(0.12, 0, 0.06);
+double rQD06 = argos_epw(0.12, 0, 0.06);
 ?rQD06
 #[QD06]Sheet1
 newbook name:=SP3;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[4]=col(B)[4]+0.05;
-double rSP3 = sheaf_epw(0.12, 0, 0.06);
+double rSP3 = argos_epw(0.12, 0, 0.06);
 #[SP3]Sheet1
 newbook name:=SP6;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[7]=col(B)[7]+0.05;
-double rSP6 = sheaf_epw(0.12, 0, 0.06);
+double rSP6 = argos_epw(0.12, 0, 0.06);
 #[SP6]Sheet1
 newbook name:=SP9;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[10]=col(B)[10]+0.05;
-double rSP9 = sheaf_epw(0.12, 0, 0.06);
+double rSP9 = argos_epw(0.12, 0, 0.06);
 #[SP9]Sheet1
 newbook name:=SP12;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[13]=col(B)[13]+0.05;
-double rSP12 = sheaf_epw(0.12, 0, 0.06);
+double rSP12 = argos_epw(0.12, 0, 0.06);
 #[SP12]Sheet1
 newbook name:=SP44;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[45]=col(B)[45]+0.05;
-double rSP44 = sheaf_epw(0.12, 0, 0.06);
+double rSP44 = argos_epw(0.12, 0, 0.06);
 #[SP44]Sheet1
 newbook name:=SP46;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[47]=col(B)[47]+0.05;
-double rSP46 = sheaf_epw(0.12, 0, 0.06);
+double rSP46 = argos_epw(0.12, 0, 0.06);
 #[SP46]Sheet1
 newbook name:=SP48;
 col(A)=data(0,20,0.05);
 col(B)=0.2+0.01*col(A)+0.002*col(A)^2;
 col(B)[49]=col(B)[49]+0.05;
-double rSP48 = sheaf_epw(0.12, 0, 0.06);
+double rSP48 = argos_epw(0.12, 0, 0.06);
 #[SP48]Sheet1

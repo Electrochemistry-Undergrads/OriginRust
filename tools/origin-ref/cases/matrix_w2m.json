@@ -1,7 +1,7 @@
 {
  "suite": "matrix_w2m",
  "crate": "core",
- "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent), the linear fit option (lr) and equal coordinates, for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The x-* cases choose the tolerance just below and just above the deviation (largest difference between a step and the mean step, divided by the mean step), so that each shows which side Origin is on; dn-* sweep the tolerance for coordinates whose smallest step (not the largest) deviates most. A refusal by Origin has no outputs and Sheaf must refuse the same cases (refusal: match).",
+ "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent), the linear fit option (lr) and equal coordinates, for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The x-* cases choose the tolerance just below and just above the deviation (largest difference between a step and the mean step, divided by the mean step), so that each shows which side Origin is on; dn-* sweep the tolerance for coordinates whose smallest step (not the largest) deviates most. A refusal by Origin has no outputs and Argos must refuse the same cases (refusal: match).",
  "books": {
   "x-n3-10-11": {
    "A": [

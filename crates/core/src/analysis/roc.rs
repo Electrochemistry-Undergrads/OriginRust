@@ -1,4 +1,4 @@
-//! Statistics > ROC Curve as a tool of `Project::analyze`. The numerics are in `sheaf_calc` (`roc`); what the tool
+//! Statistics > ROC Curve as a tool of `Project::analyze`. The numerics are in `argos_calc` (`roc`); what the tool
 //! computes and reports is written down in `docs/spec/statistics.md`, section 19.
 //!
 //! The chosen columns are the test variables followed, as the last one, by the state column (Origin's dialog also
@@ -187,7 +187,7 @@ pub(super) fn run(
     let direction = if spec.higher_is_positive { "higher" } else { "lower" };
     notes.push(format!(
         "Positive state: {positive}; {direction} test values point to it. Standard error, interval and p-value as Origin's; \
-         the best cut-off (Sheaf's own) has the largest sensitivity + specificity - 1."
+         the best cut-off (Argos's own) has the largest sensitivity + specificity - 1."
     ));
 
     let mut on_sheet = vec![label_column("Data", table.rows.iter().map(|(l, _)| l.clone()).collect())];

@@ -1,7 +1,7 @@
 # T487: Several Graph Slicer columns
 
 **Status:** done 2026-11-26 (Claude Windows "claude:3", graphing "Graph Slicer"). Left item of T406/T444/T467 (claude:work's,
-unclaimed); Origin 2025's Graph Slicer, Sheaf's own design.
+unclaimed); Origin 2025's Graph Slicer, Argos's own design.
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Graph Slicer": several slicer columns remain.
 
 ## What it does

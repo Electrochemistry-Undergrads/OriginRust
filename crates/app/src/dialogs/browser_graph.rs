@@ -1,10 +1,10 @@
 //! Graph > Browser Graph... (T410): make a plot of the active layer step through the Y columns of its sheet or
 //! the same column of every sheet (`Project::set_graph_browser`); the bar above the graph then steps it.
-//! Remove Browser leaves the plot on the dataset it shows. Rules in `sheaf_core::browser`.
+//! Remove Browser leaves the plot on the dataset it shows. Rules in `argos_core::browser`.
 
+use argos_core::browser::BrowseBy;
+use argos_core::{Project, WindowId};
 use eframe::egui;
-use sheaf_core::browser::BrowseBy;
-use sheaf_core::{Project, WindowId};
 
 pub enum BrowserOutcome {
     Open,

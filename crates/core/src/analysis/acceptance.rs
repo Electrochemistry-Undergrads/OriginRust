@@ -2,12 +2,12 @@
 //! sampling plan designed from AQL, LTPD and the two risks, or a plan given by hand, with its operating
 //! characteristic and, with a lot size, the average outgoing quality and total inspection. Needs no
 //! worksheet data; the result is a new workbook and a graph of the OC curve. Rules:
-//! `docs/spec/statistics.md`, "Acceptance sampling"; the numbers are `sheaf_calc::acceptance`.
+//! `docs/spec/statistics.md`, "Acceptance sampling"; the numbers are `argos_calc::acceptance`.
 
 use super::{AnalysisError, Report};
 use crate::template::Template;
 use crate::{ColumnData, Designation, Project, Worksheet};
-use sheaf_calc::acceptance::{self as acc, SamplingPlan};
+use argos_calc::acceptance::{self as acc, SamplingPlan};
 
 /// What Acceptance Sampling is asked for.
 #[derive(Debug, Clone, PartialEq)]

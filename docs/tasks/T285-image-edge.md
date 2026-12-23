@@ -4,7 +4,7 @@
 HANDOFF "Next candidates" B for T207. Origin 2016's `imgEdge` gives a binary edge map: a cell is
 an edge when its filter response, in 0..255 levels, is above the threshold `t`. A threshold sweep
 on steps of 10, 20, 40 and 80 levels showed the Sobel and Prewitt responses equal the step (the
-gradient over the kernel weight, 4 and 3). Sheaf's Edge Detection gave the continuous Sobel
+gradient over the kernel weight, 4 and 3). Argos's Edge Detection gave the continuous Sobel
 magnitude; it is now Origin's binary map with Sobel/Prewitt Horizontal, Vertical or both and a
 threshold, in a window. Laplace and compass filters (Origin's default is Laplace horizontal) are not
 built.

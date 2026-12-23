@@ -34,7 +34,7 @@ and hit-test keeps working at any zoom.
   slice.
 - The Standard toolbar combo lists 25, 50, 75, 100 and 200 percent, accepts 300 when typed,
   and displays the current zoom rounded to a whole percent. Gui-look 4.x records the measured
-  pan and zoom commands and Sheaf's validation and centre anchoring policy.
+  pan and zoom commands and Argos's validation and centre anchoring policy.
 
 ## Where
 

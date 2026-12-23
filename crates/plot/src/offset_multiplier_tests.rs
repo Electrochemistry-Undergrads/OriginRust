@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, ObjectKind};
-use sheaf_core::graph::{LabelForm, Stack};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{LabelForm, Stack};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project() -> (Project, WindowId) {
     let mut p = Project::new();

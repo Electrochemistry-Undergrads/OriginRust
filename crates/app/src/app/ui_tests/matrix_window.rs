@@ -12,7 +12,7 @@ fn a_matrix_is_made_shown_and_a_typed_cell_is_one_undo_step() {
     let (id, name) = books[0].clone();
     assert_eq!(name, "MBook1");
     assert_eq!(h.state().doc.undo_label(), Some("New matrix"));
-    let sheet = |h: &Harness<'static, SheafApp>| project(h).matrix_sheet(id, 0).unwrap().clone();
+    let sheet = |h: &Harness<'static, ArgosApp>| project(h).matrix_sheet(id, 0).unwrap().clone();
     assert_eq!((sheet(&h).rows, sheet(&h).cols), (32, 32), "Origin's default size");
     settle(&mut h);
     // The grid shows the column numbers and the missing values.
@@ -49,7 +49,7 @@ fn the_matrix_menu_transforms_sets_values_converts_and_plots_the_active_sheet() 
     h.state_mut().apply(Action::NewMatrix, &ctx);
     settle(&mut h);
     let id = project(&h).matrix_books().next().unwrap().id;
-    let sheet = |h: &Harness<'static, SheafApp>| project(h).matrix_sheet(id, 0).unwrap().clone();
+    let sheet = |h: &Harness<'static, ArgosApp>| project(h).matrix_sheet(id, 0).unwrap().clone();
     assert_eq!(h.state().menu_context().kind, menus::WindowKind::Matrix, "the new matrix window is active");
     // Set Matrix Values... with a formula in i and j.
     menu_path(&mut h, &["Matrix", "Set Matrix Values..."]);
@@ -80,7 +80,7 @@ fn the_matrix_menu_transforms_sets_values_converts_and_plots_the_active_sheet() 
     show_window(&mut h, "MBook1");
     let graphs = project(&h).graphs().count();
     let action =
-        menus::resolve(&menus::Cmd::PlotField(sheaf_core::template::FieldTemplate::HeatMap), &h.state().menu_context())
+        menus::resolve(&menus::Cmd::PlotField(argos_core::template::FieldTemplate::HeatMap), &h.state().menu_context())
             .unwrap();
     h.state_mut().apply(action, &ctx);
     settle(&mut h);
@@ -121,7 +121,7 @@ fn worksheet_convert_to_matrix_direct_and_xyz_gridding_make_matrix_books() {
     });
     settle(&mut h);
     let book = project(&h).workbooks().next().unwrap().id;
-    let cols: Vec<sheaf_core::ColumnId> =
+    let cols: Vec<argos_core::ColumnId> =
         project(&h).workbook(book).unwrap().sheet().columns.iter().map(|c| c.id).collect();
     h.state_mut().apply(Action::ConvertToMatrix { book, columns: cols.clone(), xyz: true }, &ctx);
     settle(&mut h);
@@ -140,10 +140,10 @@ fn worksheet_convert_to_matrix_direct_and_xyz_gridding_make_matrix_books() {
 
 #[test]
 fn analysis_mathematics_inverse_writes_the_inverse_to_a_new_matrix_book() {
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 2, cols: 2, ranges: None }).unwrap();
@@ -173,10 +173,10 @@ fn analysis_mathematics_inverse_writes_the_inverse_to_a_new_matrix_book() {
 
 #[test]
 fn two_d_fft_and_ifft_round_trip_through_new_matrix_books() {
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 2, cols: 3, ranges: None }).unwrap();
@@ -205,9 +205,9 @@ fn two_d_fft_and_ifft_round_trip_through_new_matrix_books() {
 #[test]
 fn a_binary_2d_array_is_imported_with_origins_options_into_the_active_sheet_or_a_new_book() {
     use crate::dialogs::import_bin2d::{ImportBin2dDialog, import_bin2d};
-    use sheaf_core::matrix_project::MatrixOp;
-    use sheaf_io::bin2d::{Bin2dOptions, Sign};
-    let dir = std::env::temp_dir().join(format!("sheaf-bin2d-{}", std::process::id()));
+    use argos_core::matrix_project::MatrixOp;
+    use argos_io::bin2d::{Bin2dOptions, Sign};
+    let dir = std::env::temp_dir().join(format!("argos-bin2d-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("frame.bin");
     let bytes: Vec<u8> = (0..6).flat_map(|k| (k as f32 * 0.5).to_le_bytes()).collect();
@@ -226,7 +226,7 @@ fn a_binary_2d_array_is_imported_with_origins_options_into_the_active_sheet_or_a
     let s = &book.sheets[0];
     assert_eq!((s.cols, s.rows, s.value(1, 2)), (3, 2, 2.5));
     // Into an existing sheet: its ranges and names stay (measured in Origin).
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("keep me");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 4, cols: 5, ranges: Some((5.0, 7.0, -1.0, 1.0)) })
@@ -248,7 +248,7 @@ fn a_binary_2d_array_is_imported_with_origins_options_into_the_active_sheet_or_a
 
 #[test]
 fn an_imported_picture_becomes_a_matrix_of_gray_levels() {
-    let dir = std::env::temp_dir().join(format!("sheaf-import-image-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-import-image-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("photo.png");
     // 3 x 2 pixels: a gray ramp on top, white below.
@@ -281,11 +281,11 @@ fn an_imported_picture_becomes_a_matrix_of_gray_levels() {
 
 #[test]
 fn the_image_menu_adjusts_and_filters_the_active_matrix_in_place() {
-    use sheaf_core::matrix_image::ImageOp;
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_image::ImageOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 3, cols: 3, ranges: None }).unwrap();
@@ -319,11 +319,11 @@ fn the_image_menu_adjusts_and_filters_the_active_matrix_in_place() {
 #[test]
 fn image_levels_crop_resize_and_subtract_change_the_active_matrix() {
     use crate::dialogs::matrix_ops::{apply_image, subtract_image};
-    use sheaf_core::matrix_image::ImageOp;
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_image::ImageOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let (mut a, mut b) = (sheaf_core::WindowId(0), sheaf_core::WindowId(0));
+    let (mut a, mut b) = (argos_core::WindowId(0), argos_core::WindowId(0));
     h.state_mut().doc.apply("Matrices", |p| {
         for id in [&mut a, &mut b] {
             *id = p.add_matrix_book("");
@@ -351,7 +351,7 @@ fn image_levels_crop_resize_and_subtract_change_the_active_matrix() {
 
 #[test]
 fn a_colour_picture_imports_as_rgb_sheets_that_turn_gray_or_split() {
-    let dir = std::env::temp_dir().join(format!("sheaf-import-rgb-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-import-rgb-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("flag.png");
     let rgb: Vec<u8> = vec![255, 0, 0, 0, 255, 0];
@@ -382,13 +382,13 @@ fn a_colour_picture_imports_as_rgb_sheets_that_turn_gray_or_split() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-fn gray_book(h: &Harness<'static, SheafApp>) -> sheaf_core::WindowId {
+fn gray_book(h: &Harness<'static, ArgosApp>) -> argos_core::WindowId {
     project(h).matrix_books().nth(1).unwrap().id
 }
 
 #[test]
 fn polar_contour_items_plot_three_selected_columns_in_a_polar_layer() {
-    let ctx_cols = |h: &Harness<'static, SheafApp>| -> Vec<sheaf_core::ColumnId> {
+    let ctx_cols = |h: &Harness<'static, ArgosApp>| -> Vec<argos_core::ColumnId> {
         project(h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.id).collect()
     };
     let mut h = start(Vec::new());
@@ -436,7 +436,7 @@ fn ternary_contour_plots_four_selected_columns_in_a_ternary_layer() {
         }
     });
     settle(&mut h);
-    let cols: Vec<sheaf_core::ColumnId> =
+    let cols: Vec<argos_core::ColumnId> =
         project(&h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.id).collect();
     {
         let mut c = h.state().menu_context();
@@ -455,10 +455,10 @@ fn ternary_contour_plots_four_selected_columns_in_a_ternary_layer() {
 
 #[test]
 fn profiles_cut_a_row_or_column_into_a_workbook_and_line_graph() {
-    use sheaf_core::matrix_project::MatrixOp;
+    use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());
     let ctx = h.ctx.clone();
-    let mut id = sheaf_core::WindowId(0);
+    let mut id = argos_core::WindowId(0);
     h.state_mut().doc.apply("Matrix", |p| {
         id = p.add_matrix_book("");
         p.apply_matrix_op(id, 0, &MatrixOp::SetDimensions { rows: 3, cols: 4, ranges: Some((0.0, 3.0, 10.0, 30.0)) })
@@ -485,7 +485,7 @@ fn profiles_cut_a_row_or_column_into_a_workbook_and_line_graph() {
     assert_eq!(b2.sheet().columns[0].numeric().unwrap(), [10.0, 20.0, 30.0], "Y of each row");
     assert_eq!(b2.sheet().columns[1].numeric().unwrap(), [14.0, 24.0, 34.0]);
     // Contour Profiles of a graph that shows the matrix opens on that matrix.
-    let graph = h.state_mut().doc.edit("Heat", |p| p.plot_matrix(sheaf_core::template::FieldTemplate::HeatMap, id, 0));
+    let graph = h.state_mut().doc.edit("Heat", |p| p.plot_matrix(argos_core::template::FieldTemplate::HeatMap, id, 0));
     h.state_mut().apply(Action::Profile { book: None, graph: Some(graph.unwrap()) }, &ctx);
     settle(&mut h);
     assert!(h.state().matrix_dialog.as_ref().is_some_and(|d| d.book == id), "the profile window is for that matrix");

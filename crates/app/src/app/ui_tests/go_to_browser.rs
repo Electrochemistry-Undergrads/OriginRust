@@ -1,6 +1,6 @@
 use super::*;
 
-fn fixture(tag: &str) -> (Harness<'static, SheafApp>, WindowId) {
+fn fixture(tag: &str) -> (Harness<'static, ArgosApp>, WindowId) {
     let mut h = start(vec![data_file(tag)]);
     let book = project(&h).workbooks().next().unwrap().id;
     h.state_mut().doc.apply("Column Browser fixture", |p| {
@@ -34,11 +34,11 @@ fn fixture(tag: &str) -> (Harness<'static, SheafApp>, WindowId) {
     (h, book)
 }
 
-fn original_cell(h: &Harness<'static, SheafApp>, book: WindowId) -> Option<(usize, usize)> {
+fn original_cell(h: &Harness<'static, ArgosApp>, book: WindowId) -> Option<(usize, usize)> {
     h.state().books.get(&book).unwrap().active_cell()
 }
 
-fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
     h.get_by_label(label).focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -46,7 +46,7 @@ fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
     settle(h);
 }
 
-fn browser(h: &mut Harness<'static, SheafApp>) {
+fn browser(h: &mut Harness<'static, ArgosApp>) {
     click(h, "▶");
     click(h, "Select Columns...");
     assert!(h.query_by_label("List Columns").is_some());
@@ -54,7 +54,7 @@ fn browser(h: &mut Harness<'static, SheafApp>) {
     assert!(!egui::Popup::is_any_open(&h.ctx), "the parent flyout must release input to the browser");
 }
 
-fn add(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn add(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, name);
     click(h, "Add");
 }
@@ -239,7 +239,7 @@ fn browser_exclude_all_columns_leaves_no_selection_and_scope_change_restores_the
     assert_eq!(project(&h), &before);
 }
 
-fn select_with(h: &mut Harness<'static, SheafApp>, label: &str, modifiers: egui::Modifiers) {
+fn select_with(h: &mut Harness<'static, ArgosApp>, label: &str, modifiers: egui::Modifiers) {
     pause(h);
     let at = h.get_by_label(label).rect().center();
     h.event(egui::Event::PointerMoved(at));
@@ -253,12 +253,12 @@ fn select_with(h: &mut Harness<'static, SheafApp>, label: &str, modifiers: egui:
     settle(h);
 }
 
-fn row_button(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn row_button(h: &mut Harness<'static, ArgosApp>, label: &str) {
     h.get_all_by_label(label).find(|node| !node.accesskit_node().is_disabled()).unwrap().click();
     settle(h);
 }
 
-fn edit_rows(h: &mut Harness<'static, SheafApp>, reference: &str) {
+fn edit_rows(h: &mut Harness<'static, ArgosApp>, reference: &str) {
     click(h, &format!("Edit rows for {reference}"));
     assert!(h.query_by_label("Entire Column(s)").is_some());
 }

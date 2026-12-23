@@ -5,13 +5,13 @@ fn gauss(x: f64, y0: f64, xc: f64, w: f64, a: f64) -> f64 {
     y0 + a / (w * (std::f64::consts::PI / 2.0).sqrt()) * (-2.0 * ((x - xc) / w).powi(2)).exp()
 }
 
-fn open_window(h: &mut Harness<'static, SheafApp>) {
+fn open_window(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Analysis", "Fitting", "Simulate Curve..."]);
     assert!(h.state().simulate.is_some());
 }
 
 /// Types a number into the field that is named by its label.
-fn type_number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn type_number(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     let at = h.get_by_label(name).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -20,7 +20,7 @@ fn type_number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn type_gauss(h: &mut Harness<'static, SheafApp>) {
+fn type_gauss(h: &mut Harness<'static, ArgosApp>) {
     for (name, value) in
         [("y0", "1"), ("xc", "5"), ("w", "2"), ("A", "4"), ("From", "0"), ("To", "10"), ("Points", "5")]
     {

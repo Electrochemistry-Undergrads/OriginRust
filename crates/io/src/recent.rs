@@ -19,7 +19,7 @@ use std::fs::{OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The most entries each list keeps (Sheaf's choice, not measured in Origin).
+/// The most entries each list keeps (Argos's choice, not measured in Origin).
 /// Origin 2016 shows 15 recent projects, numbered 1 to 9 and A to F (measured, recent-files.md 2).
 pub const MAX_ENTRIES: usize = 15;
 /// The most commands each Most Recently Used menu keeps. Origin's FAQ-873 says "up to 10 items"
@@ -47,19 +47,19 @@ pub fn default_path() -> Option<PathBuf> {
 }
 
 /// The recent projects, books, graphs and imports, each newest first. The books and graphs are the
-/// window files of File > Save Window As (`.sheafbook`, `.sheafgraph`); an older `recent.json`
+/// window files of File > Save Window As (`.argosbook`, `.argosgraph`); an older `recent.json`
 /// without them loads with those two lists empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecentList {
     /// Projects opened or saved, as canonical paths.
     pub projects: Vec<PathBuf>,
-    /// Workbook files (`.sheafbook`) saved or opened, as canonical paths.
+    /// Workbook files (`.argosbook`) saved or opened, as canonical paths.
     pub books: Vec<PathBuf>,
-    /// Graph files (`.sheafgraph`) saved or opened, as canonical paths.
+    /// Graph files (`.argosgraph`) saved or opened, as canonical paths.
     pub graphs: Vec<PathBuf>,
     /// Data files imported, as canonical paths.
     pub imports: Vec<PathBuf>,
-    /// Files written by successful exports, newest first (Sheaf's choice, docs/spec/recent-lists.md 3).
+    /// Files written by successful exports, newest first (Argos's choice, docs/spec/recent-lists.md 3).
     pub exports: Vec<ExportEntry>,
     /// The Most Recently Used commands of the Plot, Worksheet, Analysis and Statistics menus: menu
     /// name to command keys, newest first (docs/spec/recent-lists.md 2).
@@ -452,7 +452,7 @@ fn lock_within(path: &Path, wait: Duration) -> Result<Option<std::fs::File>, IoE
         Err(_) => {
             let e = std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
-                "another Sheaf is still changing this settings file; nothing was written, try again",
+                "another Argos is still changing this settings file; nothing was written, try again",
             );
             Err(IoError::io(&lock_path, e))
         }

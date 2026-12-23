@@ -1,4 +1,4 @@
-//! Linked reports (T439; Origin 2019b's linked HTML/Markdown analysis reports, Sheaf's own design): a Notes window's
+//! Linked reports (T439; Origin 2019b's linked HTML/Markdown analysis reports, Argos's own design): a Notes window's
 //! text read as a report. Links in it show live values of the project and a figure line embeds a graph; the report
 //! is shown resolved in the Notes window's Preview and written as HTML or Markdown with the graphs as pictures.
 //!

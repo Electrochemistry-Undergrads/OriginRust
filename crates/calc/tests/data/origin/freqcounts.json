@@ -1,6 +1,6 @@
 {
  "suite": "freqcounts",
- "about": "Frequency counts (freqcounts): the bin centres, upper edges, counts and cumulative counts of the sheet Origin writes (and with freq:=1 cumulfreq:=1 the relative columns, as percent with show:=percent). Port of stats-freq.lines.txt (f1_*: the five samples of stats-norm, default and given ranges), stats-freq2.lines.txt (f2_*: the values 0..10 once each) and stats-freq3.lines.txt (f3_*: the value v appears 2^v times, so a count shows which values a bin holds; the 2047 values are filled by a loop in `pre`, the book holds one dummy cell, because a list that long crashes Origin, and Sheaf builds the same data from args.data) and of the frequency count tests of origin_stats_tests.rs. Each result sheet is renamed to its case id. One row past the rows Origin wrote is read, so a bin Sheaf adds or drops shows. A bin holds its lower edge and not its upper edge. The old test compared the default bins of D, C and E and the given range 9 to 14.4 of A (Origin chose 0.9 from 9.0 to 14.4 for A; f1_A_default is that run and f1_A_given the range given). With cmin:=1 cmax:=1 (f1_D_closed, f3_2_8_closed) Origin adds a one-value row at each end; the old test used only the rows between (f1_D_closed reads rows 2 to 5 and Sheaf ignores the two options, as before), and Sheaf has no such option for f3_2_8_closed.",
+ "about": "Frequency counts (freqcounts): the bin centres, upper edges, counts and cumulative counts of the sheet Origin writes (and with freq:=1 cumulfreq:=1 the relative columns, as percent with show:=percent). Port of stats-freq.lines.txt (f1_*: the five samples of stats-norm, default and given ranges), stats-freq2.lines.txt (f2_*: the values 0..10 once each) and stats-freq3.lines.txt (f3_*: the value v appears 2^v times, so a count shows which values a bin holds; the 2047 values are filled by a loop in `pre`, the book holds one dummy cell, because a list that long crashes Origin, and Argos builds the same data from args.data) and of the frequency count tests of origin_stats_tests.rs. Each result sheet is renamed to its case id. One row past the rows Origin wrote is read, so a bin Argos adds or drops shows. A bin holds its lower edge and not its upper edge. The old test compared the default bins of D, C and E and the given range 9 to 14.4 of A (Origin chose 0.9 from 9.0 to 14.4 for A; f1_A_default is that run and f1_A_given the range given). With cmin:=1 cmax:=1 (f1_D_closed, f3_2_8_closed) Origin adds a one-value row at each end; the old test used only the rows between (f1_D_closed reads rows 2 to 5 and Argos ignores the two options, as before), and Argos has no such option for f3_2_8_closed.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/freqcounts.json. Do not edit by hand.",
  "books": {
   "samples": {
@@ -268,10 +268,10 @@
     }
    },
    "known": {
-    "center": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
-    "end": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
-    "count": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
-    "cum": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Sheaf's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given)."
+    "center": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "end": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "count": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given).",
+    "cum": "Origin chose bins of 0.9 from 9.0 to 14.4 (6 bins); Argos's size rule gives 1 and its end margin stops at 13.5 (5 bins). The old test gave the range 9 to 14.4 for this sample (case f1_A_given)."
    },
    "origin": {
     "status": "ok",
@@ -887,7 +887,7 @@
    },
    "expect": "error",
    "origin_expect": "error",
-   "note": "Origin refuses the custom bin list given this way (the call returned False in the earlier run); Sheaf has no custom bins either",
+   "note": "Origin refuses the custom bin list given this way (the call returned False in the earlier run); Argos has no custom bins either",
    "origin": {
     "status": "error",
     "messages": [
@@ -995,8 +995,8 @@
     }
    },
    "known": {
-    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
-    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
    },
    "origin": {
     "status": "ok",
@@ -1115,8 +1115,8 @@
     }
    },
    "known": {
-    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
-    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+    "count": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the value 10, the largest of the data and above the range, in that row below (count 3 in the first row, 2 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
    },
    "origin": {
     "status": "ok",
@@ -1547,8 +1547,8 @@
     }
    },
    "known": {
-    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
-    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
    },
    "origin": {
     "status": "ok",
@@ -1614,8 +1614,8 @@
     }
    },
    "known": {
-    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
-    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
    },
    "origin": {
     "status": "ok",
@@ -1736,7 +1736,7 @@
     }
    },
    "expect": "error",
-   "note": "Origin adds a one-value row at each end (the 4 twos and the 256 eights are counted there) and Sheaf has no such option",
+   "note": "Origin adds a one-value row at each end (the 4 twos and the 256 eights are counted there) and Argos has no such option",
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1801,8 +1801,8 @@
     }
    },
    "known": {
-    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
-    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Sheaf); with outright:=1 as well, the row above does not hold it any more. Sheaf counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
+    "count": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied.",
+    "cum": "With the row below on (outleft:=1) Origin counts the 1024 values of 10, the largest of the data and above the range, in that row below (count 1027 in the first row, 3 in Argos); with outright:=1 as well, the row above does not hold it any more. Argos counts it in the row above, and nowhere when only outleft:=1 is given. Documented by the old test as 'Origin moves the largest values from the row above to the row below', not copied."
    },
    "origin": {
     "status": "ok",

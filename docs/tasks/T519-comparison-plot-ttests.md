@@ -3,7 +3,7 @@
 **Status:** done 2026-11-29 (Claude Windows "claude:gmail", statistics 23). T64's "Left" (Origin 2027): the report of a
 paired t-test makes a Multiple Comparisons Plot (the pairs the test used, one bracket, the pairs joined in the scatter
 type) and the report of a one-sample t-test a Significance Plot (a mark over each column, a dashed line at the
-hypothesized mean), from the report sheet's button, Statistics > Multiple Comparisons Plot..., `sheaf analyze ttest
+hypothesized mean), from the report sheet's button, Statistics > Multiple Comparisons Plot..., `argos analyze ttest
 --comparison-plot` and MCP. Not measured in Origin.
 **Size:** S. **Spec:** statistics 23.
 

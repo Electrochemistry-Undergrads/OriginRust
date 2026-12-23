@@ -114,14 +114,14 @@ impl Project {
                 for &(x, y) in &pairs {
                     all.extend_from_slice(self.numeric(if axis_x { x } else { y }).unwrap_or(&[]));
                 }
-                let opts = sheaf_calc::freq::FreqOptions {
+                let opts = argos_calc::freq::FreqOptions {
                     min: None,
                     max: None,
-                    size: sheaf_calc::freq::BinSize::Auto,
+                    size: argos_calc::freq::BinSize::Auto,
                     below: false,
                     above: false,
                 };
-                let Some(f) = sheaf_calc::freq::freq_counts(&all, &opts) else { continue };
+                let Some(f) = argos_calc::freq::freq_counts(&all, &opts) else { continue };
                 let end = f.rows.iter().map(|r| r.end).filter(|e| e.is_finite()).fold(f64::NEG_INFINITY, f64::max);
                 if !(end.is_finite() && f.bin_size > 0.0) {
                     continue;

@@ -1,5 +1,5 @@
 //! File > Find in Project Files... (T361; Origin 2026's "Find in Project Files", not in Origin 2016, so the window is
-//! Sheaf's own): every project file (`.sheaf`, `.opj`, `.opju`) in a folder, and its subfolders when asked, is opened
+//! Argos's own): every project file (`.argos`, `.opj`, `.opju`) in a folder, and its subfolders when asked, is opened
 //! read-only and searched with the rules of Find in Project (`crate::project_find`): names, long names, comments,
 //! units, data cells and text on graphs. The files with hits are listed with their hits; Open opens the chosen file
 //! (asking first when this project has unsaved changes).
@@ -25,7 +25,7 @@ pub fn project_files(folder: &Path, subfolders: bool) -> Vec<PathBuf> {
     let mut entries: Vec<PathBuf> = read.filter_map(|e| e.ok().map(|e| e.path())).collect();
     entries.sort();
     let mut out: Vec<PathBuf> =
-        entries.iter().filter(|p| p.is_file() && sheaf_io::is_project_file(p)).cloned().collect();
+        entries.iter().filter(|p| p.is_file() && argos_io::is_project_file(p)).cloned().collect();
     if subfolders {
         for dir in entries.iter().filter(|p| p.is_dir()) {
             out.extend(project_files(dir, true));
@@ -45,7 +45,7 @@ pub fn search_files(folder: &Path, subfolders: bool, spec: &FindSpec) -> Vec<Fil
 /// The hits of one project file: `None` when it has none.
 fn search_file(path: PathBuf, spec: &FindSpec) -> Option<FileHits> {
     let spec = FindSpec { within: FindScope::EntireProject, ..spec.clone() };
-    match sheaf_io::open_project(&path) {
+    match argos_io::open_project(&path) {
         Ok(opened) => {
             let hits = find_in_project(&opened.project, &spec, &[]);
             (!hits.is_empty()).then_some(FileHits { path, hits, error: None })
@@ -258,7 +258,7 @@ impl FindFilesDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::{ColumnData, Designation, Project};
 
     fn save(dir: &Path, name: &str, long: &str) -> PathBuf {
         let mut p = Project::new();
@@ -266,25 +266,25 @@ mod tests {
         let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
         p.column_mut(c).unwrap().long_name = format!("{long} current");
         let path = dir.join(name);
-        sheaf_io::project_file::save(&p, &path).unwrap();
+        argos_io::project_file::save(&p, &path).unwrap();
         path
     }
 
     #[test]
     fn files_with_hits_are_listed_and_subfolders_follow_the_choice() {
-        let dir = std::env::temp_dir().join(format!("sheaf-find-files-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-find-files-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("deeper")).unwrap();
-        let cv = save(&dir, "a.sheaf", "Voltammetry");
-        save(&dir, "b.sheaf", "Impedance");
-        let deep = save(&dir.join("deeper"), "c.sheaf", "Voltammetry");
+        let cv = save(&dir, "a.argos", "Voltammetry");
+        save(&dir, "b.argos", "Impedance");
+        let deep = save(&dir.join("deeper"), "c.argos", "Voltammetry");
         std::fs::write(dir.join("notes.txt"), "Voltammetry").unwrap();
         let spec = FindSpec { text: "voltammetry".into(), ..FindSpec::default() };
         let found: Vec<PathBuf> = search_files(&dir, true, &spec).into_iter().map(|f| f.path).collect();
         assert_eq!(found, [cv.clone(), deep]);
         let found: Vec<PathBuf> = search_files(&dir, false, &spec).into_iter().map(|f| f.path).collect();
         assert_eq!(found, [cv]);
-        std::fs::write(dir.join("broken.sheaf"), "not a project").unwrap();
+        std::fs::write(dir.join("broken.argos"), "not a project").unwrap();
         let all = search_files(&dir, false, &spec);
         assert!(all.iter().any(|f| f.error.is_some()), "a file that cannot be read is listed with its error");
         let _ = std::fs::remove_dir_all(&dir);
@@ -293,14 +293,14 @@ mod tests {
     #[test]
     fn the_text_of_a_notes_window_is_found_in_a_saved_project() {
         // T407: Find in Project Files searches notes windows too.
-        let dir = std::env::temp_dir().join(format!("sheaf-find-notes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-find-notes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let id = p.add_notes();
         p.notes_mut(id).unwrap().text = "calibrated against the platinum reference".into();
-        let path = dir.join("notes.sheaf");
-        sheaf_io::project_file::save(&p, &path).unwrap();
+        let path = dir.join("notes.argos");
+        argos_io::project_file::save(&p, &path).unwrap();
         let spec = FindSpec { text: "platinum".into(), ..FindSpec::default() };
         let found = search_files(&dir, false, &spec);
         assert_eq!(found.len(), 1);
@@ -311,12 +311,12 @@ mod tests {
     #[test]
     fn a_background_search_finds_what_the_plain_one_finds() {
         // T441: the thread reports the total, each file, and the end; the results match `search_files`.
-        let dir = std::env::temp_dir().join(format!("sheaf-find-files-bg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-find-files-bg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("deeper")).unwrap();
-        save(&dir, "a.sheaf", "Voltammetry");
-        save(&dir, "b.sheaf", "Impedance");
-        save(&dir.join("deeper"), "c.sheaf", "Voltammetry");
+        save(&dir, "a.argos", "Voltammetry");
+        save(&dir, "b.argos", "Impedance");
+        save(&dir.join("deeper"), "c.argos", "Voltammetry");
         let mut d = FindFilesDialog::new(Some(&dir));
         d.spec.text = "voltammetry".into();
         d.start_search();

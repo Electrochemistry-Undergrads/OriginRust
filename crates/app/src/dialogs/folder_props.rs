@@ -3,9 +3,9 @@
 //! `docs/spec/workbook-model.md`, "Folders".
 
 use crate::panels::explorer;
+use argos_core::Project;
+use argos_core::project::Folder;
 use eframe::egui;
-use sheaf_core::Project;
-use sheaf_core::project::Folder;
 
 pub enum FolderOutcome {
     Open,

@@ -1,7 +1,7 @@
 # T120: Worksheet > Conditional Formatting > Conditional Heatmap...
 
 **Status:** Conditional Heatmap shipped on 2026-11-17 from Origin's documentation. Load Palette
-uses Sheaf's built-in increment lists as of 2026-11-30; JASC-PAL file import was added on 2026-12-01.
+uses Argos's built-in increment lists as of 2026-11-30; JASC-PAL file import was added on 2026-12-01.
 The Manager can edit an existing rule. Introducing Other Colors in Mixing and other palette-file
 formats remain open. JASC file handling follows public format documentation, not a native fixture.
 **Size:** M. **Source:** greyed inventory package B7 (T35 leftover).
@@ -27,14 +27,14 @@ From docs.originlab.com/origin-help/conditional-format, Conditional Heatmap dial
 - A new rule goes to the top of the Manager list; the upper rule wins where rules overlap.
 
 Not documented: default colours, default level count, how a level's colour is chosen, ties at level
-bounds, missing values. Sheaf's choices are labelled unmeasured in the spec.
+bounds, missing values. Argos's choices are labelled unmeasured in the spec.
 
 ## Steps
 
 1. Core: `Rule::Heatmap` in `crates/core/src/condformat.rs`, evaluation over the whole range,
    discrete levels as palette classes; tests.
 2. App: the dialog (`crates/app/src/dialogs/cond_format.rs`), the menu item enabled, undo; a UI test.
-3. Files: `.sheaf` saves it (serde); `.opj` warns as for the other rules; XLSX snapshot colours.
+3. Files: `.argos` saves it (serde); `.opj` warns as for the other rules; XLSX snapshot colours.
 4. Spec subsection, greyed inventory recount, index.
 
 ## Done when
@@ -49,7 +49,7 @@ The shared palette reader accepts public Adobe Color Table files for Custom well
 and Conditional Heatmap. The new ACT entries preserve existing JASC controls and
 reuse complete-file validation, existing preference/capacity/history behaviour and
 embedded heatmap palette values. Graphing 7.12 and the Conditional Heatmap spec
-separate documented Origin 2021 support from explicit Sheaf bounds/RGB-only policies;
+separate documented Origin 2021 support from explicit Argos bounds/RGB-only policies;
 there is no Native 2016 ACT measurement. JASC/export/pool schema/math remain unchanged.
 Other palette formats and the remaining brief items stay open.
 
@@ -73,7 +73,7 @@ The shared reader validates the complete RIFF/chunk/padding/data/count structure
 GDI RGB usage flags before mutation, preserving existing ordered atomic well imports,
 preferences and embedded heatmap palettes. Extended/YUV/XYZ/system-index palettes
 remain unsupported. Graphing 7.12 and the Conditional Heatmap spec distinguish the
-public format and documented earlier Origin support from explicit Sheaf validation
+public format and documented earlier Origin support from explicit Argos validation
 policies, without a fresh Native 2016 file/workflow measurement. JASC logic, ACT,
 export/math/model/parent Apply/history remain unchanged; one unknown-header diagnostic
 is updated. Other palette formats and the remaining brief work stay open.

@@ -29,12 +29,12 @@ mod tests;
 use super::dataset::MISSING;
 use super::strings::encode_cp1252;
 use crate::error::IoError;
+use argos_core::Project;
+use argos_core::column::{Column, ColumnData, Designation, FormulaState, RecalcMode};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::project::{Folder, Window};
+use argos_core::worksheet::{Workbook, Worksheet};
 use layout::{ColumnSpec, DatasetSpec, LayerSpec, WindowSpec, framed};
-use sheaf_core::Project;
-use sheaf_core::column::{Column, ColumnData, Designation, FormulaState, RecalcMode};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::project::{Folder, Window};
-use sheaf_core::worksheet::{Workbook, Worksheet};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use tail::{Dependency, FolderOut, TailSpec};
@@ -65,7 +65,7 @@ pub fn write_file(project: &Project, path: &Path) -> Result<Vec<String>, IoError
 pub fn write_named(project: &Project, name: &str, time: f64) -> Result<OpjWrite, IoError> {
     // Notes windows are written (T470). Notes sheets (T188) are not: a workbook keeps its other sheets
     // (or one empty one).
-    let left_out = |s: &sheaf_core::Worksheet| s.is_notes() || s.graph_sheet.is_some();
+    let left_out = |s: &argos_core::Worksheet| s.is_notes() || s.graph_sheet.is_some();
     let notes_sheets: usize = project.workbooks().map(|b| b.sheets.iter().filter(|s| left_out(s)).count()).sum();
     let without;
     let project = if notes_sheets == 0 {
@@ -265,7 +265,7 @@ struct Writer {
     /// The folder tree, with the windows of every folder as positions in the window list.
     tree: FolderOut,
     /// Where the window being written stood in the workspace, if the project knows.
-    place: Option<sheaf_core::project::WindowPlace>,
+    place: Option<argos_core::project::WindowPlace>,
     /// The data set being written is a Numeric-format column (8-byte cells, T337).
     numeric_cells: bool,
     /// The Comments of the window being written (T283).
@@ -353,8 +353,8 @@ impl Writer {
     /// A matrix book (T472, `opj-format.md` 13.16): the window, one layer per sheet with its size, the
     /// X/Y range as the annotations `X1`, `X2`, `Y1`, `Y2` when it is not Origin's 1 to 10, one column
     /// record that points at the sheet's data set, and the data set of the numbers row by row.
-    fn matrix_book(&mut self, book: &sheaf_core::matrix::MatrixBook) -> Result<(), IoError> {
-        use sheaf_core::matrix::DEFAULT_RANGE;
+    fn matrix_book(&mut self, book: &argos_core::matrix::MatrixBook) -> Result<(), IoError> {
+        use argos_core::matrix::DEFAULT_RANGE;
         self.check_name("matrix book name", &book.name, MAX_DATASET_NAME)?;
         if book.sheets.len() > 1 && book.name.len() + 1 + book.sheets.len().to_string().len() > MAX_DATASET_NAME {
             return fail(format!(
@@ -441,7 +441,7 @@ impl Writer {
     }
 
     /// A Notes window (T470): its name and text go into the notes list after the window list.
-    fn notes_window(&mut self, n: &sheaf_core::notes_window::Notes) -> Result<(), IoError> {
+    fn notes_window(&mut self, n: &argos_core::notes_window::Notes) -> Result<(), IoError> {
         self.check_name("Notes window name", &n.name, MAX_DATASET_NAME)?;
         self.notes.notes_labels_dropped += usize::from(!n.long_name.trim().is_empty() || !self.comments.is_empty());
         self.count_lossy(&n.text);
@@ -594,7 +594,7 @@ impl Writer {
             records.extend(framed(&layout::column_record(&spec)));
             self.notes.params_dropped += usize::from(!column.params.is_empty());
             self.notes.formats_dropped +=
-                usize::from(column.format != sheaf_core::format::NumberFormat::General && display.is_none());
+                usize::from(column.format != argos_core::format::NumberFormat::General && display.is_none());
             self.notes.hidden_dropped += usize::from(column.hidden);
             // T303: the interval is written; only its X name and units are not.
             self.notes.sampling_dropped +=
@@ -1118,8 +1118,8 @@ impl Writer {
 /// digits byte (`0x1F`: decimal places + 3, `0x80 | n` significant digits, 0 default) of a numeric
 /// display, as Origin 2016 writes them (T337, measured); `None` for the default display.
 /// Date, Time, Month and Day of Week displays (T474) give their own two bytes.
-fn numeric_display(f: sheaf_core::format::NumberFormat) -> Option<(u8, u8)> {
-    use sheaf_core::format::NumberFormat as F;
+fn numeric_display(f: argos_core::format::NumberFormat) -> Option<(u8, u8)> {
+    use argos_core::format::NumberFormat as F;
     if let Some(code) = crate::opj::date_time_code(f) {
         return Some(code);
     }

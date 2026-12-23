@@ -15,17 +15,17 @@ static double round_part(double lo, double hi, int n, int which)
 	return inc;
 }
 
-double sheaf_round_first(double lo, double hi, int n)
+double argos_round_first(double lo, double hi, int n)
 {
 	return round_part(lo, hi, n, 0);
 }
 
-double sheaf_round_last(double lo, double hi, int n)
+double argos_round_last(double lo, double hi, int n)
 {
 	return round_part(lo, hi, n, 1);
 }
 
-double sheaf_round_size(double lo, double hi, int n)
+double argos_round_size(double lo, double hi, int n)
 {
 	return round_part(lo, hi, n, 2);
 }

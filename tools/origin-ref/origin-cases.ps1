@@ -65,7 +65,7 @@ if (-not $NoTest) {
     $failed = 0
     try {
         foreach ($c in $crates) {
-            cargo test -p "sheaf-$c" --test origin_cases -- --nocapture
+            cargo test -p "argos-$c" --test origin_cases -- --nocapture
             if ($LASTEXITCODE) { $failed = $LASTEXITCODE }
         }
     } finally { Pop-Location }

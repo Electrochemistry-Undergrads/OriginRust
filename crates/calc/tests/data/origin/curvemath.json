@@ -1283,7 +1283,7 @@
     }
    },
    "known": {
-    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Sheaf's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Sheaf sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
+    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Argos's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Argos sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
    },
    "origin": {
     "status": "ok",
@@ -1330,7 +1330,7 @@
     }
    },
    "known": {
-    "y": "Common range with a repeated reference X (5.5 twice, y 30.25 in the first row and 99 in the last): at X = 5.5 Origin subtracts the first row (data 55 - 30.25 = 24.75), Sheaf the last (55 - 99 = -44). The merged X values and every other value agree. The old tests only had the repeated X between data points, where both agree."
+    "y": "Common range with a repeated reference X (5.5 twice, y 30.25 in the first row and 99 in the last): at X = 5.5 Origin subtracts the first row (data 55 - 30.25 = 24.75), Argos the last (55 - 99 = -44). The merged X values and every other value agree. The old tests only had the repeated X between data points, where both agree."
    },
    "origin": {
     "status": "ok",
@@ -1475,7 +1475,7 @@
     }
    },
    "known": {
-    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Sheaf's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Sheaf sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
+    "y": "An unsorted reference (rows in the order 8.5, 1.5, 5.5, 3.5 and, in the first case, a repeated 5.5): inside its X range Origin's values equal Argos's, outside they differ. Measured: below the smallest reference X (1.5) Origin keeps the value of that point (2.25 at X = 0 and X = 1, no slope), above the largest (8.5) it continues with slope 10 (77.25 at 9, 87.25 at 10), the slope of the line through the first two reference rows (8.5, 72.25) and (1.5, 2.25), not through the two largest X. Argos sorts the reference and continues its end segments (as it does for a sorted reference, which matches). The old tests did not cover an unsorted reference."
    },
    "origin": {
     "status": "ok",

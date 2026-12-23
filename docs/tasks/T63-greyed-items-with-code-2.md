@@ -19,7 +19,7 @@ behavior on 2026-11-24.
 ## Goal
 
 Expose working features through their remaining entry points. State-disabled is distinct from
-"Not available in Sheaf yet". A lead that needs real feature work is reassigned with a written
+"Not available in Argos yet". A lead that needs real feature work is reassigned with a written
 reason; enabling a misleading substitute does not complete parity.
 
 ## Origin facts
@@ -37,12 +37,12 @@ before calling them Origin-compatible; otherwise preserve disabled state or docu
 | B | Horizontal Step, Vertical Step, Spline Connected (3) | Done 2026-11-19: `Template::StepHorizontal`, `StepVertical`, `SplineConnected` (the Line template with that connection); UI test in `ui_tests.rs` |
 | C | Probability Plot, Q-Q Plot (2) | Reviewed: deferred to B8/T14; documented score/confidence defaults need feature work before these entries can be wired (see review below) |
 | D | Open Excel (1) | Reassigned to B14 in the inventory on 2026-12-08: T30 imports Excel into worksheets; this item needs Excel-window support and remains disabled |
-| E | Graph as Image, Multi-Page PDF without graph active (2) | Done 2026-11-19 (T182). Sheaf opens Export Graphs on every project graph. Origin 2016's workbook image and multipage PDF options open the active sheet. Measured 2026-11-24 (graphing 9.7a) |
+| E | Graph as Image, Multi-Page PDF without graph active (2) | Done 2026-11-19 (T182). Argos opens Export Graphs on every project graph. Origin 2016's workbook image and multipage PDF options open the active sheet. Measured 2026-11-24 (graphing 9.7a) |
 | F | Standard/Explorer Duplicate (2) | Done: Standard toolbar uses the active window; Explorer window context item uses the clicked window; both reuse the existing duplicate command |
 | G | Object Edit Bring to Front/Send to Back (2) | T24 shape ordering; only shape selection supported today, broader object order is B2 |
 | H | Row Numbers/Uniform/Normal in menu and column context (6) | Done 2026-11-19: `Project::fill_quick` writes values (no formula) into every row of the sheet, one undo step; UI test `ui_tests/fill_pattern.rs` |
 | I | X/Y Axis Tick Labels (2) | Done 2026-11-19: `PropsTab::XTickLabels`/`YTickLabels` open the axis dialog on that axis's Tick Labels tab; the axis right-click Tick Labels... does too |
-| J | Add Plot to Layer: Line, Scatter, Line + Symbol, Column, Area (5) | Done: measured in Origin 2016 (each item opens Layer Contents for the active layer with that type on the plot type button); Sheaf opens its Layer Contents the same way, Area added to the button's list; UI tests `ui_tests/add_plot_to_layer.rs` |
+| J | Add Plot to Layer: Line, Scatter, Line + Symbol, Column, Area (5) | Done: measured in Origin 2016 (each item opens Layer Contents for the active layer with that type on the plot type button); Argos opens its Layer Contents the same way, Area added to the button's list; UI tests `ui_tests/add_plot_to_layer.rs` |
 | K | Column-header Frequency Count (1) | Done 2026-11-19: runs the same Frequency Counts window as Statistics > Descriptive Statistics > Frequency Counts... (Origin's `freqcounts` for both) |
 
 ## Steps
@@ -88,7 +88,7 @@ identifies the Plot menu entries and documents Blom scores and a checked 95% con
 default. Its [plot guide](https://docs.originlab.com/origin-help/probplot-qqplot/)
 also describes observed values on X and distribution quantiles on Y for Q-Q plots.
 
-The existing Sheaf tools use Filliben positions, expose distribution/graph controls without a
+The existing Argos tools use Filliben positions, expose distribution/graph controls without a
 score or confidence-band choice, and put theoretical Q-Q quantiles on X. A menu alias would
 inherit those differences. Resolving them belongs to the T14 calculation/options work, beyond
 this dispatch group. These are published-document checks, not new Origin 2016 measurements;

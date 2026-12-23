@@ -5,7 +5,7 @@
 //!
 //! The solver is Levenberg-Marquardt on the signed distances with a numerical Jacobian; the distance to a circle is
 //! exact, the distance to an ellipse is found by a bracketed search on the angle of the nearest point. Origin uses
-//! ODRPACK, whose residual sum of squares and errors differ from the exact distance sum by about 0.1 %; Sheaf reports
+//! ODRPACK, whose residual sum of squares and errors differ from the exact distance sum by about 0.1 %; Argos reports
 //! the exact distances (errors `sqrt(s^2 diag((J^T J)^-1))`, `s^2 = RSS / (n - p)`).
 //!
 //! R-square follows Origin's number: `1 - RSS / TSS` with `TSS` the sum of squares of the X and Y values together about
@@ -15,7 +15,7 @@
 use crate::dist::{t_critical, t_two_sided_p};
 use crate::report::{FitError, FitReport, FitStatus, Parameter, Statistics};
 
-/// An implicit function of the Implicit category of Origin's fit window that Sheaf fits: Circle and Ellipse. PlaneMod
+/// An implicit function of the Implicit category of Origin's fit window that Argos fits: Circle and Ellipse. PlaneMod
 /// (three variables) is not supported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImplicitFunction {
@@ -367,7 +367,7 @@ pub fn fit_implicit(
     let adj = if tss > 0.0 && dof > 0 { 1.0 - reduced / (tss / (n - 1) as f64) } else { f64::NAN };
     let mut warnings = Vec::new();
     // Points on a line (or all the same) have no closed curve: the search runs off to huge or zero sizes. This is
-    // Sheaf's own check (Origin's behaviour on such data was not measured).
+    // Argos's own check (Origin's behaviour on such data was not measured).
     let extent = {
         let span = |v: &[f64]| {
             v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min)

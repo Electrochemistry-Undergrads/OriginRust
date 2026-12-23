@@ -50,7 +50,7 @@ pub fn arg_bool(args: &Value, key: &str) -> Result<bool, String> {
 static TEXTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Text outputs (the labels of a frequency table) are compared as numbers: each distinct text gets a code, in
-/// Origin's fixture and on Sheaf's side alike. An output with `"text": true` in its tolerance is shown as text.
+/// Origin's fixture and on Argos's side alike. An output with `"text": true` in its tolerance is shown as text.
 pub fn text_code(s: &str) -> f64 {
     let mut t = TEXTS.lock().unwrap();
     let at = t.iter().position(|x| x == s).unwrap_or_else(|| {
@@ -127,11 +127,11 @@ pub fn check_case(
     let mut notes = Vec::new();
     let origin = &case["origin"];
     let status = origin["status"].as_str().unwrap_or("?");
-    // `"refusal": "match"`: Origin's error status means that it refused the case, and Sheaf must refuse it as well
+    // `"refusal": "match"`: Origin's error status means that it refused the case, and Argos must refuse it as well
     // (and must not refuse a case that Origin answers). For a sweep whose cases are chosen just either side of a limit.
     let origin_errs = case["origin_expect"].as_str() == Some("error")
         || (case["refusal"].as_str() == Some("match") && status == "error");
-    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Sheaf's `expect` is checked.
+    // A case may record that Origin refuses it (`origin_expect: "error"`); then only Argos's `expect` is checked.
     if status != "ok" && !(origin_errs && status == "error") {
         bad.push(format!("Origin status {status}: {}", origin["messages"]));
         return (bad, known_seen, notes);
@@ -147,8 +147,8 @@ pub fn check_case(
     let got = run_tool(tool, book, &case["args"]);
     if case["refusal"].as_str() == Some("match") {
         match (&got, origin_errs) {
-            (Ok(_), true) => bad.push("Origin refuses this case and Sheaf answers it".into()),
-            (Err(e), false) => bad.push(format!("Origin answers this case and Sheaf refuses it: {e}")),
+            (Ok(_), true) => bad.push("Origin refuses this case and Argos answers it".into()),
+            (Err(e), false) => bad.push(format!("Origin answers this case and Argos refuses it: {e}")),
             _ => {}
         }
         if origin_errs {
@@ -157,10 +157,10 @@ pub fn check_case(
     }
     if case["expect"].as_str() == Some("error") {
         if let Ok(out) = got {
-            bad.push(format!("Sheaf was expected to refuse this case but returned {} outputs", out.len()));
+            bad.push(format!("Argos was expected to refuse this case but returned {} outputs", out.len()));
         } else if status == "ok" {
             notes.push(format!(
-                "Origin answers this case and Sheaf refuses it: {}",
+                "Origin answers this case and Argos refuses it: {}",
                 case["note"].as_str().unwrap_or("(no note)")
             ));
         }
@@ -172,7 +172,7 @@ pub fn check_case(
     let got = match got {
         Ok(g) => g,
         Err(e) => {
-            bad.push(format!("Sheaf: {e}"));
+            bad.push(format!("Argos: {e}"));
             return (bad, known_seen, notes);
         }
     };
@@ -187,12 +187,12 @@ pub fn check_case(
         let want = origin_values(want);
         let mut problems = Vec::new();
         match got.get(name) {
-            None => problems.push(format!("{name}: Origin gave {want:?}, Sheaf has no such output")),
-            // Origin lists the entries with nothing in them where Sheaf lists none (for example the pairs of a
+            None => problems.push(format!("{name}: Origin gave {want:?}, Argos has no such output")),
+            // Origin lists the entries with nothing in them where Argos lists none (for example the pairs of a
             // comparison with no error degrees of freedom).
             Some(g) if g.is_empty() && want.iter().all(|w| w.is_nan()) => {}
             Some(g) if g.len() != want.len() => {
-                problems.push(format!("{name}: Origin gave {} values, Sheaf {}", want.len(), g.len()));
+                problems.push(format!("{name}: Origin gave {} values, Argos {}", want.len(), g.len()));
             }
             Some(g) => {
                 for (i, (&g, &w)) in g.iter().zip(&want).enumerate() {
@@ -201,10 +201,10 @@ pub fn check_case(
                         let idx = if want.len() > 1 { format!("[{i}]") } else { String::new() };
                         let rel = (g - w).abs() / w.abs().max(f64::MIN_POSITIVE);
                         problems.push(if tol["text"].as_bool() == Some(true) {
-                            format!("{name}{idx}: Sheaf {}, Origin {}", text_of(g), text_of(w))
+                            format!("{name}{idx}: Argos {}, Origin {}", text_of(g), text_of(w))
                         } else {
                             format!(
-                                "{name}{idx}: Sheaf {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
+                                "{name}{idx}: Argos {g:?}, Origin {w:?} (relative difference {rel:.1e}, tolerance {tol})"
                             )
                         });
                     }

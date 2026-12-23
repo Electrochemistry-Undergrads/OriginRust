@@ -1,12 +1,12 @@
-//! Checks of the horizontal bar templates from `sheaf plot`: `-t stacked-bar`, `stacked-bar-100`
+//! Checks of the horizontal bar templates from `argos plot`: `-t stacked-bar`, `stacked-bar-100`
 //! and `floating-bar`.
 
-use sheaf_core::graph::PlotKind;
+use argos_core::graph::PlotKind;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-bars-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-bars-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -23,14 +23,14 @@ fn the_bar_templates_make_horizontal_plots_of_their_kind() {
         // A floating bar chains its columns as Origin does (graphing 14.12): A-B and B-C.
         ("floating-bar", PlotKind::FloatingBar, 2),
     ] {
-        let (svg, saved) = (dir.join(format!("{name}.svg")), dir.join(format!("{name}.sheaf")));
-        let out = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+        let (svg, saved) = (dir.join(format!("{name}.svg")), dir.join(format!("{name}.argos")));
+        let out = Command::new(env!("CARGO_BIN_EXE_argos"))
             .args(["plot", data.to_str().unwrap(), "-t", name, "-o", svg.to_str().unwrap()])
             .args(["--save", saved.to_str().unwrap()])
             .output()
             .expect("the program starts");
         assert!(out.status.success(), "{name}: {}", String::from_utf8_lossy(&out.stderr));
-        let p = sheaf_io::project_file::load(&saved).expect("the saved project loads");
+        let p = argos_io::project_file::load(&saved).expect("the saved project loads");
         let l = &p.graphs().next().expect("one graph").layers[0];
         assert!(l.plots.iter().all(|q| q.kind == kind), "{name}");
         assert_eq!(l.plots.len(), plots, "{name}");

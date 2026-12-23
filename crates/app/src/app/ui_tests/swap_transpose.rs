@@ -31,7 +31,7 @@ fn swap_columns_exchanges_two_columns_in_one_undo_step() {
     settle(&mut h);
     let order: Vec<String> = sheet(&h).columns.iter().map(|c| c.short_name.clone()).collect();
     assert_eq!(order, ["C", "B", "A"]);
-    assert_eq!(sheet(&h).columns[2].designation, sheaf_core::Designation::X, "A keeps its designation");
+    assert_eq!(sheet(&h).columns[2].designation, argos_core::Designation::X, "A keeps its designation");
     assert_eq!(h.state().doc.undo_label(), Some("Swap columns"));
     h.state_mut().apply(Action::Undo, &ctx);
     settle(&mut h);

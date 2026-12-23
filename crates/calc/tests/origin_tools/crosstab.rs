@@ -2,8 +2,8 @@
 //! the table as `args.table` (rows of counts); the Origin side builds the same table from text levels or raw
 //! number columns in `pre`.
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 use crate::origin_common::*;
 
@@ -43,7 +43,7 @@ fn cmh_outputs(args: &Value) -> Result<Outputs, String> {
             [[v[0], v[1]], [v[2], v[3]]]
         })
         .collect();
-    let m = cmh(&strata, arg_f64(args, "alpha")?).ok_or("Sheaf returned no Cochran-Mantel-Haenszel result")?;
+    let m = cmh(&strata, arg_f64(args, "alpha")?).ok_or("Argos returned no Cochran-Mantel-Haenszel result")?;
     let chi = |t: &ChiSquareTest| vec![t.statistic, t.df, t.p];
     Ok(Outputs::from([
         ("cmh".to_string(), chi(&m.corrected)),

@@ -1,7 +1,7 @@
 //! The title of an existing colour or bubble scale. Drafts stay outside the document until OK.
 
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::{Document, WindowId};
 
 pub struct ScaleTitleDialog {
     graph: WindowId,

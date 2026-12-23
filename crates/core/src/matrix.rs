@@ -7,8 +7,8 @@
 
 use crate::column::ColumnData;
 use crate::ids::WindowId;
+use argos_expr::{ColumnRef, Expr, ExprError, Host};
 use serde::{Deserialize, Serialize};
-use sheaf_expr::{ColumnRef, Expr, ExprError, Host};
 use std::sync::Arc;
 
 /// Origin's size for a new matrix sheet, in both directions.
@@ -343,14 +343,14 @@ impl MatrixSheet {
     }
 
     /// The inverse of the matrix as Origin 2016's `minverse` makes it (Analysis > Mathematics > Inverse,
-    /// T193, measured by T290; `sheaf_calc::minverse`): the inverse of a square matrix of full rank, else
+    /// T193, measured by T290; `argos_calc::minverse`): the inverse of a square matrix of full rank, else
     /// the pseudoinverse (`cols x rows`), with `true` beside it. A missing cell counts as Origin's missing
     /// number (in effect 0). The result is a fresh sheet named "Inversed1" on the default ranges, 1 to the
     /// number of columns and 1 to the number of rows, without labels, as Origin's.
     pub fn inverse(&self) -> Result<(MatrixSheet, bool), MatrixError> {
         let (rows, cols) = (self.rows, self.cols);
         let a: Vec<f64> = (0..rows * cols).map(|k| self.value(k / cols, k % cols)).collect();
-        let r = sheaf_calc::minverse::minverse(&a, rows, cols).ok_or_else(|| {
+        let r = argos_calc::minverse::minverse(&a, rows, cols).ok_or_else(|| {
             MatrixError::Invalid("the matrix is empty or holds an infinite value; it has no inverse".into())
         })?;
         let s = MatrixSheet::from_values(

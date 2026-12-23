@@ -1,6 +1,6 @@
 {
  "suite": "peaks",
- "about": "Peak finding with pkfind, method max: the 1-based row of every peak and of both feet (and their X and Y where the call gave them). Port of pkfind-suite1/2, pkfind-feet-suite1/2 and peaks-probe1 and of origin_peaks.rs / origin_peaks_options.rs: the data are those of the old tests (x = 0..20 step 0.1: three positive gaussians and a negative one with an offset of 0.2 and a ripple 0.12 sin(9x); eleven triangles of half width 0.5 with shifted and negated copies), and every call of the scripts is a case, so the options of the old test files (npts, dir, filter, smooth, fheight, hwidth) are all there. Each output list is read to 40 rows; rows Origin leaves empty are missing and match only a missing value on Sheaf's side, so a surplus peak on either side fails. The calls that find no peak make pkfind return an error (origin_expect), and nothing is compared for them.",
+ "about": "Peak finding with pkfind, method max: the 1-based row of every peak and of both feet (and their X and Y where the call gave them). Port of pkfind-suite1/2, pkfind-feet-suite1/2 and peaks-probe1 and of origin_peaks.rs / origin_peaks_options.rs: the data are those of the old tests (x = 0..20 step 0.1: three positive gaussians and a negative one with an offset of 0.2 and a ripple 0.12 sin(9x); eleven triangles of half width 0.5 with shifted and negated copies), and every call of the scripts is a case, so the options of the old test files (npts, dir, filter, smooth, fheight, hwidth) are all there. Each output list is read to 40 rows; rows Origin leaves empty are missing and match only a missing value on Argos's side, so a surplus peak on either side fails. The calls that find no peak make pkfind return an error (origin_expect), and nothing is compared for them.",
  "books": {
   "g201": {
    "A": {
@@ -578,7 +578,7 @@
     "hwidth": null
    },
    "origin_expect": "error",
-   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Sheaf returns no peaks); nothing is compared."
+   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Argos returns no peaks); nothing is compared."
   },
   {
    "id": "pk2-L16-npts2-dirp",
@@ -602,7 +602,7 @@
     "hwidth": null
    },
    "origin_expect": "error",
-   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Sheaf returns no peaks); nothing is compared."
+   "note": "Series D (the triangles lowered by 2) has no positive peak: Origin's pkfind stops with an error (the old test: Argos returns no peaks); nothing is compared."
   },
   {
    "id": "pk2-L17-npts2-dirn-filternone",
@@ -1242,8 +1242,8 @@
     "hwidth": 0.2
    },
    "known": {
-    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Sheaf decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
-    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Sheaf decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
+    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
+    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
    }
   },
   {
@@ -1752,8 +1752,8 @@
     "hwidth": 0.2
    },
    "known": {
-    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Sheaf decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
-    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Sheaf decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
+    "left": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks.",
+    "right": "hwidth 0.2: the limit lies exactly on a grid distance (two points of step 0.1) and Origin's rounding decides per peak whether the third point is searched; Argos decides the same way for every peak. The old test left this case out. The centres agree; the feet differ by one row in some peaks."
    }
   },
   {

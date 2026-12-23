@@ -54,7 +54,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
     h.state_mut().doc.edit("Filter rows", |p| p.set_row_filter(book, 0, "col(A) != 2")).unwrap();
     settle(&mut h);
     let source = project(&h).workbook(book).unwrap().clone();
-    let open_copy = |h: &mut Harness<'static, SheafApp>| {
+    let open_copy = |h: &mut Harness<'static, ArgosApp>| {
         show_window(h, "Book1 - sample.csv");
         right_click_text(h, "B(Y1)");
         menu_entry(h, "Copy Columns to...").click();
@@ -62,7 +62,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
         assert!(h.query_by_label("Ignore Hidden Rows").is_some());
         click(h, "New book");
     };
-    let copied = |h: &Harness<'static, SheafApp>| {
+    let copied = |h: &Harness<'static, ArgosApp>| {
         project(h).workbooks().last().unwrap().sheets[0].columns[0].numeric().unwrap().to_vec()
     };
 
@@ -84,7 +84,7 @@ fn column_copy_dialog_ignores_filtered_rows_by_default_and_can_include_them() {
 }
 
 /// The window's check box with this label (the worksheet's own label rows also say "Long Name" and "Units").
-fn copy_box<'a>(h: &'a Harness<'static, SheafApp>, label: &'a str) -> Option<egui_kittest::Node<'a>> {
+fn copy_box<'a>(h: &'a Harness<'static, ArgosApp>, label: &'a str) -> Option<egui_kittest::Node<'a>> {
     h.query(By::new().role(egui::accesskit::Role::CheckBox).label(label))
 }
 
@@ -108,8 +108,8 @@ fn copy_columns_window_follows_origins_control_order() {
     for label in ["Long Name", "Units", "Comments", "Parameters", "User-Defined Parameters"] {
         assert!(copy_box(&h, label).is_some(), "{label}");
     }
-    let disabled = |h: &Harness<'static, SheafApp>, l: &str| copy_box(h, l).unwrap().accesskit_node().is_disabled();
-    assert!(disabled(&h, "Parameters"), "Sheaf has no system Parameters row");
+    let disabled = |h: &Harness<'static, ArgosApp>, l: &str| copy_box(h, l).unwrap().accesskit_node().is_disabled();
+    assert!(disabled(&h, "Parameters"), "Argos has no system Parameters row");
     assert!(!disabled(&h, "User-Defined Parameters"));
     h.get(By::new().role(egui::accesskit::Role::CheckBox).label("Copy Data")).click();
     settle(&mut h);

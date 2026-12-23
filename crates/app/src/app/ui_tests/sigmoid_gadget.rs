@@ -22,8 +22,8 @@ fn curve(hill: bool) -> (Vec<f64>, Vec<f64>) {
     (x, y)
 }
 
-fn open(hill: bool) -> (Harness<'static, SheafApp>, WindowId) {
-    let dir = std::env::temp_dir().join(format!("sheaf-app-ui-sigmoid-{}-{hill}", std::process::id()));
+fn open(hill: bool) -> (Harness<'static, ArgosApp>, WindowId) {
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-sigmoid-{}-{hill}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sigmoid.csv");

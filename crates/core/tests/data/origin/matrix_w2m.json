@@ -1,6 +1,6 @@
 {
  "suite": "matrix_w2m",
- "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent) and the linear fit option (lr), for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The tolerances are chosen just below and just above Sheaf's measure of the deviation (largest difference between a step and the mean step, divided by the mean step), so that the case shows which side Origin is on; a refusal by Origin has no outputs.",
+ "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent) and the linear fit option (lr), for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The tolerances are chosen just below and just above Argos's measure of the deviation (largest difference between a step and the mean step, divided by the mean step), so that the case shows which side Origin is on; a refusal by Origin has no outputs.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/matrix_w2m.json. Do not edit by hand.",
  "books": {
   "x-n3-10-11": {

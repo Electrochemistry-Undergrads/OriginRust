@@ -16,16 +16,16 @@
 //! As Origin: one sheet named after the file and the book long name the file name; a Text & Numeric column per SAS
 //! column whose long name is the column's name and comment its label; the DATE, MMDDYY, DDMMYY, YYMMDD, IS8601DA and
 //! WEEKDATE formats give dates (days from 1960 plus 2436934), HHMM and TIME times (seconds as a fraction of a day),
-//! DATETIME both. Origin keeps text padding, truncates seconds and reads compressed files as empty columns; Sheaf trims
+//! DATETIME both. Origin keeps text padding, truncates seconds and reads compressed files as empty columns; Argos trims
 //! trailing spaces, keeps fractions of a second and refuses compressed files with a message.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::datetime::{DatePattern, TimePattern};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::datetime::{DatePattern, TimePattern};
+use argos_core::format::NumberFormat;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::collections::BTreeMap;
 use std::path::Path;
 

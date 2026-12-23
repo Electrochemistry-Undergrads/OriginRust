@@ -1,6 +1,6 @@
 """Prints crates/calc/tests/fixtures/changepoint_exact.rs: change points by exact optimal partitioning (an O(n^2)
-dynamic programme over every split) with the costs and penalties of `sheaf_calc::changepoint` (T346), so the PELT
-answer of Sheaf can be checked against the true optimum.
+dynamic programme over every split) with the costs and penalties of `argos_calc::changepoint` (T346), so the PELT
+answer of Argos can be checked against the true optimum.
 
 Usage: python3 tools/changepoint-ref.py > crates/calc/tests/fixtures/changepoint_exact.rs
 Needs numpy. The series use a fixed linear congruential generator, the same as the unit tests of

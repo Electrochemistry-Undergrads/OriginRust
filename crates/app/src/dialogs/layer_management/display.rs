@@ -1,8 +1,8 @@
 //! Layer Management > Display settings held until Apply.
 
+use argos_core::Color;
+use argos_core::graph::{Graph, LayerBorder, LayerDrawingOrder, LayerElementScale};
 use eframe::egui;
-use sheaf_core::Color;
-use sheaf_core::graph::{Graph, LayerBorder, LayerDrawingOrder, LayerElementScale};
 
 use crate::object_format::PALETTE;
 

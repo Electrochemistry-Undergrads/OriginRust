@@ -1,17 +1,17 @@
 //! The matrix side of the Origin comparisons, shared by the test targets that include it by path
 //! (`crates/core/tests/origin_cases.rs` and `crates/plot/tests/origin_cases.rs`): the Origin command text of a case
-//! (`w2m xy:=xcol ...`, `mshrink cols:=2 rows:=2`) is read here, so one string drives both Origin and Sheaf.
+//! (`w2m xy:=xcol ...`, `mshrink cols:=2 rows:=2`) is read here, so one string drives both Origin and Argos.
 //! The including test declares `mod origin_common;` (the shared comparison) next to `mod origin_matrix;`.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
 
 use crate::origin_common::*;
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::matrix::{FlipDirection, MatrixSheet, Rotation};
+use argos_core::matrix_convert::{ColumnParam, LabelSource, W2mOptions, XyLayout, worksheet_to_matrix, xyz_to_matrix};
 use serde_json::Value;
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::matrix::{FlipDirection, MatrixSheet, Rotation};
-use sheaf_core::matrix_convert::{ColumnParam, LabelSource, W2mOptions, XyLayout, worksheet_to_matrix, xyz_to_matrix};
-use sheaf_core::ColumnId;
 
 /// The `key:=value` words of an Origin command line.
 pub fn options(text: &str) -> BTreeMap<String, String> {
@@ -66,7 +66,8 @@ pub fn columns(book: &Book, args: &Value) -> Vec<Column> {
         .iter()
         .enumerate()
         .map(|(k, (letter, values))| {
-            let mut c = Column::new(ColumnId(k as u64 + 1), letter, Designation::Y, ColumnData::numeric(values.clone()));
+            let mut c =
+                Column::new(ColumnId(k as u64 + 1), letter, Designation::Y, ColumnData::numeric(values.clone()));
             let label = |key: &str| args[key][letter.as_str()].as_str().unwrap_or("").to_string();
             c.long_name = label("longnames");
             c.units = label("units");
@@ -114,4 +115,3 @@ pub fn apply(m: MatrixSheet, op: &str) -> Result<MatrixSheet, String> {
         other => Err(format!("operation {other}")),
     }
 }
-

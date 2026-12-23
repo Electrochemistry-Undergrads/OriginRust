@@ -12,13 +12,13 @@ mod origin_matrix;
 
 use std::collections::BTreeMap;
 
+use argos_core::column::Column;
+use argos_core::matrix::MatrixSheet;
+use argos_core::matrix_convert::{ColumnParam, LabelSource, XyLayout};
+use argos_core::{ColumnId, matrix_convert, matrix_grid};
 use origin_common::*;
 use origin_matrix::*;
 use serde_json::Value;
-use sheaf_core::column::Column;
-use sheaf_core::matrix::MatrixSheet;
-use sheaf_core::matrix_convert::{ColumnParam, LabelSource, XyLayout};
-use sheaf_core::{ColumnId, matrix_convert, matrix_grid};
 
 /// What the case reads back: the size, and X, Y and Z of every cell in the order of `m2w ... option:=xconst`
 /// (X stays while Y runs through the rows of that column).
@@ -69,7 +69,7 @@ fn matrix_to_sheet(book: &Book, args: &Value) -> Result<Outputs, String> {
         let label_key = if layout == XyLayout::YAcrossColumns { "ylabel" } else { "xlabel" };
         let labels = match o.get(label_key).map(String::as_str) {
             Some("row1") => LabelSource::FirstRow,
-            // The system parameter rows are the user parameters P1, P2, ... of Sheaf's columns; `sysparam:=pK`
+            // The system parameter rows are the user parameters P1, P2, ... of Argos's columns; `sysparam:=pK`
             // is row K, a bare number n is row n + 1 (measured), and none given is P1.
             Some("syspara") => LabelSource::Parameter(ColumnParam::User(match o.get("sysparam") {
                 None => "P1".to_string(),
@@ -105,7 +105,10 @@ fn matrix_to_sheet(book: &Book, args: &Value) -> Result<Outputs, String> {
     if let Some(row) = args["row"].as_str() {
         let key = if row.len() == 2 && row.starts_with('p') { row.to_ascii_uppercase() } else { row.to_string() };
         for (k, c) in ws.columns.iter().enumerate() {
-            out.insert(format!("lab{}", k + 1), vec![c.params.get(&key).and_then(|t| t.parse().ok()).unwrap_or(f64::NAN)]);
+            out.insert(
+                format!("lab{}", k + 1),
+                vec![c.params.get(&key).and_then(|t| t.parse().ok()).unwrap_or(f64::NAN)],
+            );
         }
     }
     Ok(out)
@@ -118,7 +121,7 @@ fn grid(book: &Book, args: &Value) -> Result<Outputs, String> {
     let size = |key: &str| args[key].as_u64().unwrap_or(0) as usize;
     let m = match args["fn"].as_str().unwrap_or("") {
         "xyz_tps" => matrix_grid::tps_to_matrix(&x, &y, &z, size("cols"), size("rows"), "MSheet1"),
-        other => return Err(format!("no Sheaf method for {other}")),
+        other => return Err(format!("no Argos method for {other}")),
     };
     Ok(read_back(&m.map_err(|e| e.to_string())?))
 }
@@ -128,7 +131,7 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "grid" => grid(book, args),
         "matrix" => matrix(book, args),
         "matrix_to_sheet" => matrix_to_sheet(book, args),
-        other => Err(format!("no Sheaf side for tool {other}")),
+        other => Err(format!("no Argos side for tool {other}")),
     }
 }
 

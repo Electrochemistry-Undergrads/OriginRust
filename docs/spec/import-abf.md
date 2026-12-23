@@ -2,12 +2,12 @@
 
 T663. Origin 2016 has a pCLAMP filter (`Filters/pCLAMP.oif`, X-Function `imppClamp`, `*.abf; *.dat; *.ab?`, "supports
 pClamp 9 (ABF 1.8) and pClamp 10 (ABF 2.0)"; its Origin C in `OriginC/OriginLab/pCLAMPImport.h`, with the decoding in
-Axon's DLL). Sheaf reads ABF 1.x and 2.x files through the ordinary import (`sheaf import FILE`, File > Import, whose
-chooser lists `.abf`, drag and drop; `sheaf_io::abf`), recognised by `ABF ` or `ABF2` whatever the extension. The bytes
+Axon's DLL). Argos reads ABF 1.x and 2.x files through the ordinary import (`argos import FILE`, File > Import, whose
+chooser lists `.abf`, drag and drop; `argos_io::abf`), recognised by `ABF ` or `ABF2` whatever the extension. The bytes
 are read as Axon's published ABF layouts. The workbook is the one Origin 2016 gave its own samples
 (`Samples/Import and Export/pClamp`: 2CHTAPE.DAT, 96322001.ABF, FIXED.DAT, DACFILE.DAT; 2026-12-08, hidden Origin
 through `tools/origin-ref/run-labtalk-lines.ps1`, `imppClamp fname:=...`; probe scripts in `re-workspace/scratch/t663`,
-not committed), and Sheaf's import of those four matched Origin's names, units and values (float32, to the last bit).
+not committed), and Argos's import of those four matched Origin's names, units and values (float32, to the last bit).
 
 ## 1. File
 
@@ -30,7 +30,7 @@ not committed), and Sheaf's import of those four matched Origin's names, units a
 
 ## 2. Workbook
 
-| | Origin 2016 (measured on its samples) | Sheaf |
+| | Origin 2016 (measured on its samples) | Argos |
 |---|---|---|
 | Book | a new book, long name the file name (2CHTAPE.DAT), comments the path | long name the file name |
 | Sheet | one, Sheet1 | the same |
@@ -52,4 +52,4 @@ not committed), and Sheaf's import of those four matched Origin's names, units a
 
 - `crates/io/src/abf/tests.rs`: a gap-free two-channel file as 2CHTAPE.DAT, fixed-length sweeps at the synch times,
   episodic sweeps of two channels, ABF 2 gap-free and episodic files, refusals.
-- `crates/cli/tests/import_abf.rs`: `sheaf import` of an ABF file.
+- `crates/cli/tests/import_abf.rs`: `argos import` of an ABF file.

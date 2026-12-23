@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn an_auto_analysis_link_follows_a_mask_a_removed_point_and_a_move() {
-        use sheaf_calc::{Boundary, SmoothMethod};
+        use argos_calc::{Boundary, SmoothMethod};
         let (mut d, _, [_, b, _]) = setup();
         let options = SmoothOptions {
             method: SmoothMethod::AdjacentAveraging { weighted: false },

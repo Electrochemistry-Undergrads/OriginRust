@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 
 use crate::origin_common::*;
+use argos_calc::cwt::{CwtWavelet, cwt};
+use argos_calc::kde::{Kde2dMethod, density_2d_with};
+use argos_calc::wavelet::{self, Extension, Threshold, Wavelet};
+use argos_calc::xyzarea::xyz_surface_area;
 use serde_json::Value;
-use sheaf_calc::cwt::{CwtWavelet, cwt};
-use sheaf_calc::kde::{Kde2dMethod, density_2d_with};
-use sheaf_calc::wavelet::{self, Extension, Threshold, Wavelet};
-use sheaf_calc::xyzarea::xyz_surface_area;
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
     Some(match tool {

@@ -36,7 +36,7 @@ pub fn button_row(ui: &mut egui::Ui, apply_enabled: bool) -> Option<DialogButton
 }
 
 /// The first row of an X-Function dialog: the label "Dialog Theme", a wide box for the name of a
-/// saved theme and the small arrow that opens the menu of theme actions. Sheaf has no saved
+/// saved theme and the small arrow that opens the menu of theme actions. Argos has no saved
 /// themes, so the row is shown grey, as the picture of Origin's dialogs shows it with none chosen.
 pub fn dialog_theme_row(ui: &mut egui::Ui) {
     ui.horizontal(|ui| {

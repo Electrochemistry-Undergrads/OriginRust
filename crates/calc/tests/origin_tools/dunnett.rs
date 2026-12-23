@@ -1,13 +1,13 @@
 //! Tool table of Dunnett's many-to-one comparison against Origin's statistics library (`stats_anova_mean_comparison`
 //! with type 6). The library gives, for every pair of levels, the mean difference (later level minus earlier) and the
 //! standard error but no statistic or p-value, so only those two are compared, and only for the pairs that contain
-//! the control (`args.ctrl_rows`: the rows of Origin's pair list that do). Sheaf's difference is `level - control`;
+//! the control (`args.ctrl_rows`: the rows of Origin's pair list that do). Argos's difference is `level - control`;
 //! it is turned into Origin's sign (later minus earlier) by the pair order, and the rows come out in Origin's order.
 
 use std::collections::BTreeMap;
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 use crate::origin_common::*;
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::scene::ObjectKind;
-use sheaf_core::template::Template;
+use argos_core::template::Template;
 
 const TEMPLATES: [Template; 4] = [Template::Multi3YYy, Template::Multi3YYY, Template::Multi4YYyy, Template::Multi4YyYy];
 
@@ -12,15 +12,15 @@ fn project(template: Template) -> (Project, WindowId) {
 fn project_with_names(template: Template, names: &[&str]) -> (Project, WindowId) {
     let mut p = Project::new();
     let book = p.add_workbook("synthetic");
-    p.add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
+    p.add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![0.0, 1.0, 2.0])).unwrap();
     let mut ys = Vec::new();
     for (i, name) in names.iter().enumerate() {
         let id = p
             .add_column(
                 book,
                 0,
-                sheaf_core::Designation::Y,
-                sheaf_core::ColumnData::numeric(vec![1.0 + i as f64, 2.0 + i as f64, 3.0 + i as f64]),
+                argos_core::Designation::Y,
+                argos_core::ColumnData::numeric(vec![1.0 + i as f64, 2.0 + i as f64, 3.0 + i as f64]),
             )
             .unwrap();
         p.column_mut(id).unwrap().long_name = (*name).into();
@@ -130,7 +130,7 @@ fn native_top_left_points_are_retained_for_all_four_templates() {
     ];
     for (template, (nx, ny)) in TEMPLATES.into_iter().zip(native) {
         let (p, g) = project(template);
-        let sheaf_core::graph::LegendPosition::ManualTopLeft { x, y } = p.graph(g).unwrap().layers[0].legend.position
+        let argos_core::graph::LegendPosition::ManualTopLeft { x, y } = p.graph(g).unwrap().layers[0].legend.position
         else {
             panic!("{template:?}")
         };
@@ -156,7 +156,7 @@ fn multi_y_legend_text_grows_right_from_the_same_anchor() {
 
 #[test]
 fn legacy_manual_centres_and_dialog_plan_defaults_remain_unchanged() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
     let (mut p, g) = project(Template::Multi3YYy);
     p.graph_mut(g).unwrap().layers[0].legend.position = LegendPosition::Manual { x: 0.5, y: 0.5 };
     let before = bounds(&p, g);
@@ -164,12 +164,12 @@ fn legacy_manual_centres_and_dialog_plan_defaults_remain_unchanged() {
     p.column_mut(y).unwrap().long_name = "Alpha with a considerably longer title".into();
     let after = bounds(&p, g);
     assert!((before.x + before.w / 2.0 - after.x - after.w / 2.0).abs() < 1e-9);
-    assert_eq!(sheaf_core::multi_y::MultiYOptions::default().plan(3).unwrap().legend, LegendPosition::TopRight);
+    assert_eq!(argos_core::multi_y::MultiYOptions::default().plan(3).unwrap().legend, LegendPosition::TopRight);
 }
 
 #[test]
 fn multi_y_legend_visible_bounds_match_the_native_anchor_and_clear_the_frame() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
     for template in TEMPLATES {
         let (p, g) = project(template);
         let frame = layout_geometry(&p, g).unwrap()[0].frame;

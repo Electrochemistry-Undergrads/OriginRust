@@ -4,7 +4,7 @@
 For every window it lists the header, then for each layer the layer header, the annotations
 (header and three blocks), the column records and the three groups of axis blocks. A block is
 printed as its size and the non-zero bytes as `offset:hex` runs, so that two files (one written
-by Origin, one by Sheaf) can be compared with a plain text diff.
+by Origin, one by Argos) can be compared with a plain text diff.
 
 Usage: opj-dump-blocks.py FILE.opj [--window NAME] [--full]
 """

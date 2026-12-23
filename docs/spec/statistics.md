@@ -12,7 +12,7 @@ the raw output of the runs (`stats2-*.out.txt`, `stats2-*.cases.json`).
 
 The numerics are in `crates/calc` (`hypothesis`, `anova`, `anova2`, `nonparam`, `correlation`, `freq`,
 `normality`), the operations in `crates/core/src/analysis.rs` and its `statistics` submodule, the command line
-is `sheaf analyze ttest | vartest | proptest | anova | anova2 | mannwhitney | signrank | kruskal | corr | histogram | normality | stemleaf | crosstab | bin2d`, and
+is `argos analyze ttest | vartest | proptest | anova | anova2 | mannwhitney | signrank | kruskal | corr | histogram | normality | stemleaf | crosstab | bin2d`, and
 the app has a Statistics menu with one window.
 
 ## 1 t-tests
@@ -36,12 +36,12 @@ difference), not to the test statistic. A two-tailed test gives the interval of 
 one-tailed test gives the interval of level `1 - 2 alpha`, so that its one finite end is the one-sided
 bound of level `1 - alpha` (for alpha 0.05 and an upper-tail test the 90 % interval is reported).
 Origin's interval for the unequal-variance test is the pooled one (pooled standard error, `n1 + n2 - 2`
-degrees of freedom), while its t, DF and Prob are Welch's. Sheaf does the same (measured: on
+degrees of freedom), while its t, DF and Prob are Welch's. Argos does the same (measured: on
 A = 10 + 2 sin(3i) + i/4, i = 1..8, and B = 11.5 + 2.5 cos(2i) + i/5, i = 1..10, Origin gives DF 15.634 and
 LCL -3.34117967, UCL 0.17642427, the pooled interval to 8 digits; test
 `welch_test_reports_the_pooled_interval_as_origin` in `crates/calc/src/hypothesis.rs`).
 
-Sheaf reports N, mean, SD and SEM of each sample, the estimate, its standard error, the hypothesized
+Argos reports N, mean, SD and SEM of each sample, the estimate, its standard error, the hypothesized
 value, t, DF, Prob, the confidence level, LCL, UCL and a 0/1 Reject column, and one plain-English line
 per test.
 
@@ -51,7 +51,7 @@ Each column is a group (missing values are ignored). The summary table has the r
 groups), Error (within) and Total with DF, sum of squares and mean square, and for Model the
 statistic F = MS(model) / MS(error) and `Prob>F` from the F distribution. Origin also reports the
 descriptive statistics of the groups (N, mean, SD, SEM) and R-squared (`SS model / SS total`), the root of
-the error mean square and its ratio to the grand mean ("COV"). Sheaf writes the same into one sheet:
+the error mean square and its ratio to the grand mean ("COV"). Argos writes the same into one sheet:
 a groups table, the ANOVA table, a small table of R-squared, root MSE, COV and grand mean, and the
 comparison table below.
 
@@ -82,7 +82,7 @@ ANOVA (groups of 6, 7 and 5) and an unbalanced 2x3 two-way ANOVA, the difference
 q agree to 1e-14, but Origin's p-values are off by about 1e-7 absolute (3.6693e-5 against the exact
 3.6787e-5; 1.3305e-6 against 1.3761e-6, 3.4 %), and its critical q at 0.05 (3.67336 for k 3, df 15)
 is 4.4e-6 below the exact 3.6733777, which moves its interval ends by that factor. That is the size of
-error of a fixed-grid algorithm such as AS 190, which NAG's routine is based on. Sheaf keeps the
+error of a fixed-grid algorithm such as AS 190, which NAG's routine is based on. Argos keeps the
 exact values; a fixture compared with Origin must allow 1e-7 absolute on Tukey p-values (evidence:
 `re-workspace/scratch/origin-diff/stats-fit/`, `anova::tukey_tail_tests`).
 
@@ -111,14 +111,14 @@ exact values; a fixture compared with Origin must allow 1e-7 absolute on Tukey p
   `crates/calc/tests/fixtures/bins_origin.rs`): the number of bins is `m = round(1.75 ln n)` (at least 2;
   steps at n = 5, 8, 14, 24, 42), the size is `range / (m - 0.19)` rounded to the nearest round number:
   one significant digit for n < 14 (sizes such as 0.9, 3, 9, 40000 occur), and 1, 2 or 5 times a power of
-  ten from n = 14 (midpoints 1.5, 3.5, 7.5). Sheaf reproduces 593 of 600 sizes (the misses lie within
+  ten from n = 14 (midpoints 1.5, 3.5, 7.5). Argos reproduces 593 of 600 sizes (the misses lie within
   rounding of a midpoint; the offset 0.19 is a fit, 0.2 gives 9 misses). The first and last edge follow
   from the size as described above, with 28 differences in 566 cases; in a further 34 cases Origin returns a
   last edge that is not a multiple of the size (for example -1.6212428 for data ending at -1.622), not copied.
   When it matters the user gives the bin size or number of bins, which agree exactly. For 40 values with a
   range of about 9.4 Origin chose 5 bins of 2; for 8 values between 9.9 and 13.4 bins of 0.9.
 
-The histogram tool in Sheaf writes the counts to a sheet (bin centre as X, bin end, count, cumulative
+The histogram tool in Argos writes the counts to a sheet (bin centre as X, bin end, count, cumulative
 count, percent) and, unless switched off, makes a graph with a column plot (`PlotKind::Column`) of the
 counts against the bin centres, with the count axis starting at zero. The bars are drawn by the existing
 column plot (width 0.7 of the smallest centre spacing), so there is a gap between the bars; Origin's
@@ -127,12 +127,12 @@ histogram has none. Closing that gap needs a change in `crates/plot` and is not 
 ## 4 Normality tests
 
 Origin offers Shapiro-Wilk (`swtest`), Kolmogorov-Smirnov, Lilliefors, Anderson-Darling and
-D'Agostino-Pearson; Sheaf computes all five for each column and reports the statistic and p-value of each.
+D'Agostino-Pearson; Argos computes all five for each column and reports the statistic and p-value of each.
 
 | Test | Needs | Statistic | Agreement with Origin |
 |---|---|---|---|
 | Shapiro-Wilk | 3 to 5000 numbers | W | W to 1e-9, p (Royston's approximation) to 1e-6 |
-| Kolmogorov-Smirnov | 2 numbers | D against a normal with the sample mean and SD | D exact; p to 1e-13 (see "Origin's Kolmogorov-Smirnov and Lilliefors p-values" below). Origin's `kstest` refuses 2 numbers; Sheaf computes D from 2 |
+| Kolmogorov-Smirnov | 2 numbers | D against a normal with the sample mean and SD | D exact; p to 1e-13 (see "Origin's Kolmogorov-Smirnov and Lilliefors p-values" below). Origin's `kstest` refuses 2 numbers; Argos computes D from 2 |
 | Lilliefors | 4 numbers | same D | p to 1e-8 over about 1000 Origin runs, n = 4 to 250: Dallal and Wilkinson below 0.1, Origin's own interpolation above (below), at most 0.2. Origin's `lillietest` refuses 3 numbers |
 | Anderson-Darling | 8 numbers | A squared | A squared to 1e-9, p to 1e-6 |
 | D'Agostino-Pearson | 8 numbers (kurtosis part 5) | K squared with 2 DF | z-scores, K squared and p to 1e-6 |
@@ -175,7 +175,7 @@ also in the rows the other column lacks. The coefficient tau-b itself uses the t
 ties, or without missing rows, this is the textbook p. It reproduces 48 Origin runs (`kendallmiss.json`: 10 to 30 rows,
 0 to 4 missing cells in each column, with and without ties) to 1e-15 (the earlier "full-column tie counts" trial
 had changed V but not the score S). Where V is not positive (many ties in a short pair list) Origin shows no p.
-Listwise deletion (only complete rows) was not measured; Sheaf uses the tie groups of the complete rows there.
+Listwise deletion (only complete rows) was not measured; Argos uses the tie groups of the complete rows there.
 
 ## 7 Two-way ANOVA
 
@@ -189,11 +189,11 @@ the table comes from linear regressions on dummy variables, which is what lets c
 one with the data) or raw data (every column is one cell of the design; the levels of A and B are set per
 column). It needs at least 4 numbers and at least two levels in each factor; rows with a missing number are
 dropped. Levels are numbered in the order they first appear (indexed) or in the order of the columns (raw).
-Sheaf takes both: `Tool::TwoWayAnova` with `TwoWayLayout::Indexed` (columns A, B, data; the factor columns may
+Argos takes both: `Tool::TwoWayAnova` with `TwoWayLayout::Indexed` (columns A, B, data; the factor columns may
 hold text or numbers) or `TwoWayLayout::Raw` (the levels per data column in the spec); command line
 `--y A,B,DATA` or `--raw --y COLS --levels-a ... --levels-b ...`.
 
-**Table.** Rows A, B, A*B (only with the interaction switched on, which Sheaf does by default), Model, Error
+**Table.** Rows A, B, A*B (only with the interaction switched on, which Argos does by default), Model, Error
 and Total, with DF, sum of squares, mean square, F and Prob>F for every row that has a test.
 
 **Which sums of squares (measured).** The sum of squares of a term is the rise of the residual sum of squares
@@ -208,11 +208,11 @@ interaction the interaction's sum of squares goes into the error), the Total row
 R-squared is `SS model / SS total` and the root MSE the root of the error mean square.
 
 **Edge cases.** With one number per cell and the interaction on, the error has no degrees of freedom and no F or
-p is shown (Origin shows nothing there either); Sheaf also lists no means comparisons. Constant data give zero
+p is shown (Origin shows nothing there either); Argos also lists no means comparisons. Constant data give zero
 sums of squares and no F. An empty cell (a combination of levels with no data) with the interaction on:
 Origin's library does not stop but its table is inconsistent (it counts the empty cell in the degrees of freedom),
-so Sheaf refuses and says which cell is empty; without the interaction an empty cell is fine, as long as the
-levels are connected through the data (otherwise Sheaf refuses, the effects cannot be told apart).
+so Argos refuses and says which cell is empty; without the interaction an empty cell is fine, as long as the
+levels are connected through the data (otherwise Argos refuses, the effects cannot be told apart).
 
 **Means comparisons.** Tukey, Bonferroni, Sidak, Fisher LSD and Scheffe, as in section 2, for the levels of A, for
 the levels of B and, with the interaction, for every one of the A x B cells (A changes slowest, so
@@ -222,17 +222,17 @@ marginal means are not adjusted for the other factor, which only matters in unba
 the t methods keeps the sign of the difference, the Tukey q and the Scheffe F do not. Origin's library numbers
 the methods 1 Tukey, 2 Bonferroni, 3 Sidak, 4 Fisher, 5 Scheffe, which differs from the order in its header comment.
 Holm methods (section 11) and Dunnett (section 15) are in the one-way ANOVA only. For constant data Origin's 0/0 turns into p = 0 and "significant" for
-equal means; Sheaf says p = 1.
+equal means; Argos says p = 1.
 
 **Sheet.** `ANOVA2Way1`: one table of N, mean, SD and SEM for each level of A, each level of B, each cell (with the
 interaction) and all the data; the ANOVA table; R-squared and root MSE; the comparison table. The descriptive
 statistics of the cells that Origin's library returns are only right for data sorted by cell (our test data are
-shuffled), so they were not used as a reference; Sheaf computes them from the cells directly.
+shuffled), so they were not used as a reference; Argos computes them from the cells directly.
 
 ## 8 Nonparametric tests
 
 Origin: Statistics > Nonparametric Tests; X-Functions `mwtest`, `signrank1`, `signrank2`, `kwanova`. Their
-reports have a table of descriptive statistics, a table of ranks and a table of test statistics; Sheaf puts the
+reports have a table of descriptive statistics, a table of ranks and a table of test statistics; Argos puts the
 numbers in one table row per test and in the result sheet. Missing values are ignored. Ranks: tied numbers get the
 mean of the ranks they span (the "tie correction" of the variance below is then needed and was confirmed).
 
@@ -246,12 +246,12 @@ first sample, not the smaller one). Normal approximation: mean `n1 n2 / 2`, vari
 adds the exact p-value: the permutation distribution of the rank sum of the first sample, using the mean ranks
 of the pooled data (so ties are handled exactly, not ignored): lower tail `P(R <= R1)`, upper `P(R >= R1)`,
 two-sided twice the smaller, at most 1. The runs matched it to 1e-9, with ties and unequal sizes up to 60 and 65
-numbers (the largest run; Origin showed no limit; the table of subset sums Sheaf builds is limited to 4e8 cells, beyond which Sheaf
+numbers (the largest run; Origin showed no limit; the table of subset sums Argos builds is limited to 4e8 cells, beyond which Argos
 reports the asymptotic p and says so). With the exact option Origin also prints a second number, the asymptotic
 p-value, which for the upper tail uses the plain `1 - Phi(Z)` and not the corrected one of the run without the
-option; the two-sided and lower values are the same in both runs. Sheaf copies this: with `exact` the upper
+option; the two-sided and lower values are the same in both runs. Argos copies this: with `exact` the upper
 asymptotic p is `1 - Phi(Z)` of the printed Z (all upper-tail runs in `stats2_origin.rs` match to 1e-9). If all
-numbers are equal Origin gives Z = 0 and p = 1 (all tails); a group of one number gives no result in Origin, Sheaf
+numbers are equal Origin gives Z = 0 and p = 1 (all tails); a group of one number gives no result in Origin, Argos
 computes the test.
 
 **Wilcoxon signed rank** (`signrank1` against a hypothesized median, default 0, and `signrank2` for pairs). The
@@ -266,14 +266,14 @@ p-value next to the asymptotic one, when there are at most 80 non-zero differenc
 asymptotic value alone, and five zero differences among 85 values bring it back, which is how the limit was found).
 The exact p is computed over the sign patterns with the mean ranks, lower `P(T <= T+)`, upper `P(T >= T+)`,
 two-sided twice the smaller, at most 1; the runs agree to 1e-9, including ties among the differences. If there is
-nothing to rank, Origin prints T = 0, no Z and p = 1; Sheaf says so in a sentence. Origin's normal tail gives 0 beyond
+nothing to rank, Origin prints T = 0, no Z and p = 1; Argos says so in a sentence. Origin's normal tail gives 0 beyond
 about 8 standard deviations, ours is exact there (compared with an absolute 1e-12).
 
 **Kruskal-Wallis** (`kwanova`; raw form, one column per group). `H = 12 / (N (N + 1)) sum(R_i^2 / n_i) - 3 (N + 1)`
 divided by `1 - sum(t^3 - t) / (N^3 - N)`; chi-squared with k - 1 degrees of freedom. A group of one number is
 allowed. If all numbers are equal H = 0 and p = 1. Origin has no exact option, and none is built.
 
-Sheaf's tools: `Tool::MannWhitney` (tail, exact, alpha), `Tool::SignedRank` (one-sample with the median, or paired;
+Argos's tools: `Tool::MannWhitney` (tail, exact, alpha), `Tool::SignedRank` (one-sample with the median, or paired;
 tail; whether to decide with the exact p; alpha) and `Tool::KruskalWallis`; sheets `MannWhitney1`, `SignedRank1`,
 `KruskalWallis1`. Each gives a sentence with the statistic, p-value and decision.
 
@@ -296,10 +296,10 @@ There is no p-value where r is exactly +1 or -1 (which includes every case of tw
 a constant column has no coefficients at all (its row and column are empty, including the diagonal). Pairwise
 deletion uses, for each pair of columns, the rows where both have a number. With missing values Origin's
 Kendall p takes the tie groups of the whole columns, not of the pairs (rule found 2026-12-13, section 4 "Origin's
-Kolmogorov-Smirnov and Lilliefors p-values"); Sheaf does the same since then, to 1e-15 over 48 runs. The Pearson
+Kolmogorov-Smirnov and Lilliefors p-values"); Argos does the same since then, to 1e-15 over 48 runs. The Pearson
 and Spearman p-values agree in all cases.
 
-Sheaf's `Tool::Correlation` (coefficients chosen with flags, listwise or pairwise, alpha for the sentence that
+Argos's `Tool::Correlation` (coefficients chosen with flags, listwise or pairwise, alpha for the sentence that
 names the significant pairs) writes `Correlation1`: the descriptive table, and for each coefficient the matrix of r
 (variable names down the side, one column per variable), the matrix of p-values and, when pairs have different
 counts, the matrix of N; the report table has one row per pair with N, r and p of every coefficient.
@@ -332,7 +332,7 @@ larger). Origin's binomial tail is off by up to 1.4e-6 relative. From 26 pairs u
 continuity correction, `Z = (|S - N/2| - 1/2) / (sqrt(N) / 2)` (negative when `S = N/2`), two-sided
 `min(1, 2 (1 - Phi(|Z|)))`, upper `1 - Phi(Z)`, lower `Phi(Z)` (here the direction does not matter: swapping the
 columns gives the same one-sided values). Z is printed only then. All pairs equal: p = 1 for every tail. Fewer than
-two pairs: no result. Tail names follow Origin's `F(x) < G(y)` / `F(x) > G(y)`; Sheaf's `Upper` is the latter.
+two pairs: no result. Tail names follow Origin's `F(x) < G(y)` / `F(x) > G(y)`; Argos's `Upper` is the latter.
 
 **Two-sample Kolmogorov-Smirnov** (`kstest2`, raw form; it prints N1, N2, D, Z and p). `D+` is the largest
 `F1 - F2`, `D-` the largest `F2 - F1` of the empirical distribution functions (evaluated at the distinct pooled
@@ -356,7 +356,7 @@ ranks for ties; `chi2 = 12 / (n k (k + 1)) sum R_j^2 - 3 n (k + 1)`, **no correc
 tie-corrected statistic differs from Origin's number; checked with ties in many rows), `k - 1` degrees of freedom,
 chi-square p. All numbers equal: chi2 = 0, p = 1. The report also has N, minimum, quartiles, median, maximum, mean
 rank and rank sum of each column. Origin writes **no report** when a row has a missing number or the columns
-have different lengths, and Sheaf refuses too, with a sentence.
+have different lengths, and Argos refuses too, with a sentence.
 
 **Grubbs** (`grubbs`; inputs the data and a level 0.1, 0.05 or 0.01 offered, any level accepted). Missing values
 are ignored but the index counts them as rows. `G = max |x - mean| / SD` of the point farthest from the mean (the
@@ -380,8 +380,8 @@ second lowest) and the highest value (gap to the second highest); the larger is 
 points and sum optional). One number per worksheet row across the chosen columns; NaN ignored. A row with no
 number gives missing values in every output including the count and the sum; one number has no SD and no SE.
 Saved Begin/End ranges now intersect each contributor at original row indices (T127,
-workbook-model13f.2; explicit Sheaf range policy, no new Native measurement).
-Sheaf adds the chosen columns behind the last chosen column (`Tool::RowStatistics`, long names "Mean", "Standard
+workbook-model13f.2; explicit Argos range policy, no new Native measurement).
+Argos adds the chosen columns behind the last chosen column (`Tool::RowStatistics`, long names "Mean", "Standard
 Deviation", "SE of Mean", "Minimum", "Maximum", "Number of Points", "Sum"). Origin's own dialog has more options
 (for example row ranges as input) that were not measured.
 
@@ -389,10 +389,10 @@ Deviation", "SE of Mean", "Minimum", "Maximum", "Number of Points", "Sum"). Orig
 `rowquantiles irng:=... min:= q1:= median:= q3:= max:=` (no method option) gives, for rows of 6, 6, 5, 5, 2 and 1
 numbers with missing cells skipped, exactly the quartile rule of Statistics on Columns (`quantile_origin`) applied
 to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. Its new columns come in the order
-Min, Q1, Median, Q3, Max with empty long names. Sheaf's Statistics on Rows has Q1, Median and Q3 boxes (off by
+Min, Q1, Median, Q3, Max with empty long names. Argos's Statistics on Rows has Q1, Median and Q3 boxes (off by
 default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
 
-Sheaf: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
+Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
 entries Statistics > Nonparametric Tests > Two Sample Kolmogorov-Smirnov Test, Mood's Median Test, Friedman ANOVA,
@@ -415,19 +415,19 @@ tables, 386 pairs.
   the error degrees of freedom.
 - The table is **sorted by that p-value**, smallest first (the pair index column shows where each came from; pairs
   are numbered (1,2), (1,3), (2,3), (1,4), ... from 0). Exactly equal p-values (symmetric data) come in an order we
-  could not predict from the data; Sheaf keeps the pair order.
+  could not predict from the data; Argos keeps the pair order.
 - The pair of rank `r` (from 0, `m` pairs in all) is judged at `alpha / (m - r)` (Bonferroni-Holm) or
   `1 - (1 - alpha)^(1 / (m - r))` (Sidak-Holm); these levels are returned in an extra column. The verdict is the
   step-down rule: significant only if this pair and every pair before it in the list have `p < level`. (The four
   searched inputs have a second p-value below its level after a first that is not; Origin says "not significant"
   for both.)
 - No confidence limits; the level column (Alpha) is shown for every method, before Sig (section 15.1); the degrees-of-freedom column is empty (0).
-- Constant data (error mean square 0): the statistic and p-value are blank and every pair is "significant"; Sheaf
+- Constant data (error mean square 0): the statistic and p-value are blank and every pair is "significant"; Argos
   says p = 1 and not significant, as for the other methods.
 - Agreement: mean differences and standard errors to 1e-12 relative; the statistic to 1e-12; p-values to 9.1e-6
   relative (Origin's t tail); levels to 1e-9; all 386 verdicts equal.
 - The two-way ANOVA library call with the Holm numbers returns the sorted unadjusted statistics and p-values but
-  no levels and no verdicts (the field is always 0), so Sheaf offers Holm in the one-way ANOVA only (menu, `sheaf
+  no levels and no verdicts (the field is always 0), so Argos offers Holm in the one-way ANOVA only (menu, `argos
   analyze anova --comparison holm-bonferroni | holm-sidak`) and refuses it in the two-way ANOVA.
 - **Dunnett** (method 6): the same call returns the differences and standard errors but no statistic, p-value or
   limits for any input, in the one-way and the two-way library functions, and the library has no way to name the
@@ -436,7 +436,7 @@ tables, 386 pairs.
 ## 12 Power and sample size
 
 Origin's Statistics > Power and Sample Size tools (`PSS_tTest1`, `PSS_tTest2`, `PSS_tTestPair`, `PSS_ANOVA1`; also
-proportion and variance tests, Sheaf's own in 12.1). The X-Functions themselves refused every call from a script (all
+proportion and variance tests, Argos's own in 12.1). The X-Functions themselves refused every call from a script (all
 returned an error for any argument form we tried), so their report layout was not read; the numbers come from the
 statistics library functions they call (public functions `ocmath_tTest_powers1`, `ocmath_tTest_samplesize`,
 `ocmath_two_sample_tTest_powers1` and `_samplesize`, the `_pair` versions, `ocmath_anova_powers1` and
@@ -451,7 +451,7 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   of the difference does not matter (also one-sided: the power of the upper test for `|delta|`). ANOVA with `k` groups
   of `n`: `F' ` noncentral F with `k - 1`, `k (n - 1)` degrees of freedom and noncentrality `n css / sd^2`, where `css`
   is the sum of squared deviations of the group means from their mean and `sd` the root of the error mean square.
-  Sheaf computes the noncentral t with Lenth's algorithm AS 243 and the noncentral F as a Poisson mixture of incomplete
+  Argos computes the noncentral t with Lenth's algorithm AS 243 and the noncentral F as a Poisson mixture of incomplete
   beta functions.
 - Origin's own powers are not exact: they differ from the exact value by up to 2.5e-5 (one sample, n = 5: 0.2113505, the
   exact value is 0.2113345; equal means give 0.0500001). The test accepts 3e-5.
@@ -465,21 +465,21 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   groups that is not whole, `css` = 0; a sample size below 2 for a t test is not an error but leaves its cell
   empty (return 0); `-187` the means are equal (no sample size exists); `-204` a wanted power of 0 or 1 or outside; `-186` a wanted power
   that 2 observations already reach: the table is still filled for the other powers, the cell of that one holds 2 for the
-  two-sample test and is empty for the one-sample, paired and ANOVA tests. Sheaf reports the same cases in words
+  two-sample test and is empty for the one-sample, paired and ANOVA tests. Argos reports the same cases in words
   (`PowerError`, notes).
 - One unexplained case is not copied: a two-sample test with a difference of 45 standard deviations returned lowest power 1
   and sample size 3 with return code 0 (all wanted powers), while 15 standard deviations gives -186 and size 2 as above;
-  Origin's noncentral t seems to fail there. Sheaf gives -186-style size 2.
-- Sheaf: `sheaf_calc::{t_power, t_powers, t_sample_sizes, anova_power, anova_powers, anova_sample_sizes, pnt, pnf}`;
+  Origin's noncentral t seems to fail there. Argos gives -186-style size 2.
+- Argos: `argos_calc::{t_power, t_powers, t_sample_sizes, anova_power, anova_powers, anova_sample_sizes, pnt, pnf}`;
   `Project::power_analysis` (new workbook `Book<n>` with the columns Sample Size and Power) and
-  `analysis::power_analysis`; `sheaf analyze power --test one-sample|two-sample|paired|anova --sizes ... | --powers ...`
+  `analysis::power_analysis`; `argos analyze power --test one-sample|two-sample|paired|anova --sizes ... | --powers ...`
   (no data file); Statistics > Power and Sample Size > the four tests (a small window; the report layout of Origin's tool
   is not copied).
 
-### 12.1 Proportion and variance tests (T415; Sheaf's own, not measured)
+### 12.1 Proportion and variance tests (T415; Argos's own, not measured)
 
 Origin's proportion and variance power tools were not measured (their X-Functions refuse script calls, as above), so
-these are textbook powers of the tests Sheaf runs in section 21, in the same window, workbook and CLI
+these are textbook powers of the tests Argos runs in section 21, in the same window, workbook and CLI
 (`--test one-proportion|two-proportions|one-variance|two-variances`, `--mean1` and `--mean2` the two proportions or
 variances; Statistics > Power and Sample Size > One-Proportion Test, Two-Proportion Test, One-Sample Variance Test,
 Two-Sample Variance Test, with no standard deviation box). `z` is the `1 - alpha/2` normal point (two-sided) or
@@ -566,10 +566,10 @@ matrix output was not used.
   Outliers >= Maximum, Separately Count Minimum, Separately Count Maximum), Output Binning Order (Ascending,
   Descending); then Quantity to Compute (Minimum, Maximum, Mean, Median, Sum, Count: the default, Percent Frequency),
   Output Worksheet (ticked), Subtotal Count for Each Binned Y, Output Matrix (not ticked).
-- Sheaf: `sheaf_calc::{bin2d, axis_layout, Bin2dOptions, AxisBins, Bin2dStat}`; `Tool::Binning2D` (one Y column
+- Argos: `argos_calc::{bin2d, axis_layout, Bin2dOptions, AxisBins, Bin2dStat}`; `Tool::Binning2D` (one Y column
   against its X column, or two chosen columns as X and Y; a third is ignored with a note) writing sheet `Binning2D<n>`
   in the layout above; Statistics > Descriptive Statistics > 2D Frequency Counts/Binning... (the groups above, without
-  the parts not built); `sheaf analyze bin2d FILE --y COL` (or `--y X,Y`) with `--stat
+  the parts not built); `argos analyze bin2d FILE --y COL` (or `--y X,Y`) with `--stat
   count|freq|sum|mean|min|max|median`, `--x-inc`, `--x-bins`, `--x-min`, `--x-max`, `--x-centers`, `--x-below`,
   `--x-above` and the same for Y.
 
@@ -594,14 +594,14 @@ on columns we wrote (`tools/origin-ref/stats5/g1.py`, parsed by `parse1.py`; `ma
   spelling of its first cell (`b, B` gives `b` with 2). In value order texts sort without regard to case (`c` before
   `Cc` before `d`); among numbers the missing value comes first in ascending and last in descending order.
 - **Order among equal counts**: Origin's follows no rule we found (with descending counts `b` came before `a` but `''`
-  before `Cc` before `d`; with ascending counts the numbers 10 before 7, as texts). Sheaf puts them in ascending value
+  before `Cc` before `d`; with ascending counts the numbers 10 before 7, as texts). Argos puts them in ascending value
   order; the counts, the frequencies of each category and the cumulative frequency at the end of each run of equal
   counts agree.
 - Categorical Order gave the order of Descending Counts on the (not categorical) columns measured and is not offered.
   The Indexed form (a group column and a data column: one block per group) and Show Zero Count Categories (an option
   of later Origin versions) are not built.
-- Sheaf: `sheaf_calc::{discrete_frequency, Category, DiscSort}`; `Tool::DiscreteFrequency` (`DiscreteFreqSpec`);
-  Statistics > Descriptive Statistics > Discrete Frequency...; `sheaf analyze discfreq FILE --y COLS [--relative]
+- Argos: `argos_calc::{discrete_frequency, Category, DiscSort}`; `Tool::DiscreteFrequency` (`DiscreteFreqSpec`);
+  Statistics > Descriptive Statistics > Discrete Frequency...; `argos analyze discfreq FILE --y COLS [--relative]
   [--cumulative] [--percent] [--no-count] [--case-sensitive] [--sort cdesc|casc|vasc|vdesc]`.
 
 ## 15 Dunnett comparisons and cross tabulation (measured against Origin 2016)
@@ -619,20 +619,20 @@ discrete frequency are measured against Origin: sections 11, 13 and 14.)
 ### 15.1 Dunnett in One-Way ANOVA
 
 Dunnett is an option of "Means comparison" next to Tukey, Bonferroni, Sidak, Fisher LSD, Scheffe and the two Holm
-methods of section 11 (menu: Statistics > ANOVA > One-Way ANOVA; `sheaf analyze anova --comparison dunnett
+methods of section 11 (menu: Statistics > ANOVA > One-Way ANOVA; `argos analyze anova --comparison dunnett
 [--control N]`). It is refused in the two-way ANOVA because it needs one control group.
 
-**Sheaf extension.** Origin 2016's independent One-Way ANOVA dialog has no Dunnett (measured, run d3: Means Comparison
+**Argos extension.** Origin 2016's independent One-Way ANOVA dialog has no Dunnett (measured, run d3: Means Comparison
 tab = Tukey, Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe', Holm-Bonferroni, Holm-Sidak; the word Dunnett appears nowhere).
 Dunnett exists only in Origin's One-Way Repeated Measures ANOVA (run r1: Tukey ... Scheffe', Dunnett, Holm-Bonferroni,
-Holm-Sidak, with a "Control Level" combo). So Dunnett in the independent one-way ANOVA is a Sheaf extension, and its control
-choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Sheaf builds no
+Holm-Sidak, with a "Control Level" combo). So Dunnett in the independent one-way ANOVA is an Argos extension, and its control
+choice, labels, statistic and limits follow the repeated-measures Dunnett where that was measured. Argos builds no
 repeated-measures ANOVA. The library call of section 11 gave no Dunnett statistic, so it is no help either.
 
 Measured in the repeated-measures Dunnett (8 subjects x 3 levels A, B, C; error MS 0.17136904761904606 on 14 df; runs
-r6, r9, r10 in `m2/dunnett`) and followed by Sheaf:
+r6, r9, r10 in `m2/dunnett`) and followed by Argos:
 
-- The control defaults to the first level; the "Control Level" combo lists the levels in data order (run r8). Sheaf: the
+- The control defaults to the first level; the "Control Level" combo lists the levels in data order (run r8). Argos: the
   first chosen column, or `--control` / "Control group".
 - Rows are the levels in data order with the control skipped, labelled "level control" (a space between the names:
   "A B", "C B" for control B), and `MeanDiff = mean(level) - mean(control)` (positive when the level is larger).
@@ -643,31 +643,31 @@ r6, r9, r10 in `m2/dunnett`) and followed by Sheaf:
   0.021491818079307112, control B/C for B vs C 1.412933109401493e-07 (identical for control B and C: balanced design).
   Limits are simultaneous: `MeanDiff -/+ 2.45696220298678 SEM` (control A: 2.2039488140692 to 3.221051185930804 and
   0.09144881406920113 to 1.1085511859308053). The Alpha column is the nominal 0.05; Sig is 1 where significant.
-- Sheaf agrees with all of these: statistic, difference and SEM to 1e-12 relative, p-values to 1.3e-6 relative, limits to
+- Argos agrees with all of these: statistic, difference and SEM to 1e-12 relative, p-values to 1.3e-6 relative, limits to
   3.1e-8 absolute (`origin_dunnett.rs`, three controls; the tolerances in that file are the gaps found, rounded up).
   The old scipy tests still pass unchanged, so the textbook definition below equals Origin's on these numbers.
 
 **Layout of the one-way means-comparison table** (measured, independent One-Way ANOVA run o1, repeated measures run r4;
-Sheaf follows it for every method as far as it was measured): columns MeanDiff, SEM, statistic, Prob, Alpha, Sig, then LCL
+Argos follows it for every method as far as it was measured): columns MeanDiff, SEM, statistic, Prob, Alpha, Sig, then LCL
 and UCL (the Holm tables have no limits). The statistic is titled "q Value" for Tukey
-(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (measured with Holm-Bonferroni only, run o4; Holm-Sidak's title was never observed and Sheaf gives it the same; signed `t`, sorted by p; the other methods show the size);
+(`q = |diff| / SEM * sqrt 2`) and "t Value" for the Holm methods (measured with Holm-Bonferroni only, run o4; Holm-Sidak's title was never observed and Argos gives it the same; signed `t`, sorted by p; the other methods show the size);
 rows are labelled "later earlier" ("B A", "C A", "C B": later level minus earlier level; Holm sorted: "B A", "C B", "C A");
 Alpha is the nominal level for Tukey (0.05) and `alpha / (m - rank + 1)` for Holm (0.016666666666666666, 0.025, 0.05); Sig is
 1/0. Numbers (data of the run: A, B, C above, error MS 0.6929761904761907 on 21 df): Tukey MeanDiff 2.7125000000000004,
 0.6000000000000014, -2.112499999999999; SEM 0.4162259574066083; q 9.216278369178225, 2.0386237867306716, 7.177654582447554;
 Prob 5.369597519733205e-06, 0.3385770722314926, 0.00014296086610077197; limits 1.6634 to 3.7616, -0.4491 to 1.6491,
--3.1616 to -1.0634. Sheaf: row labels, titles, column order, Alpha and Sig follow this (`anova_comparison_tables_follow_origins_layout`
+-3.1616 to -1.0634. Argos: row labels, titles, column order, Alpha and Sig follow this (`anova_comparison_tables_follow_origins_layout`
 in `statistics.rs`); the pair standard error column is titled "SE", not "SEM", because the group table on the same sheet
-already has a "SEM" column. Sheaf's Tukey p-value and limits differ slightly from Origin's (p 5.3999e-6 against
-5.3696e-6, limits 8.6e-6). Sheaf agrees with scipy's studentized range here (scipy sf(9.216278369178225; 3, 21) =
+already has a "SEM" column. Argos's Tukey p-value and limits differ slightly from Origin's (p 5.3999e-6 against
+5.3696e-6, limits 8.6e-6). Argos agrees with scipy's studentized range here (scipy sf(9.216278369178225; 3, 21) =
 5.399866909283624e-6; row 3 1.43006e-4 against Origin 1.42961e-4; scipy's critical value 3.5646248 gives the upper limit
-1.663373185 against Origin 1.663381823), so the gap is Origin's far tail, not a Sheaf defect: Sheaf is kept. Mid range the
+1.663373185 against Origin 1.663381823), so the gap is Origin's far tail, not an Argos defect: Argos is kept. Mid range the
 two agree (row 2: scipy 0.338577150830649, Origin 0.3385770722314926, relative gap 2.3e-7); `origin_dunnett.rs` uses
 per-row tolerances 1e-2, 1e-6, 1e-3.
 Only Tukey and Holm-Bonferroni were measured. For Bonferroni, Dunn-Sidak, Fisher LSD and Scheffe the column order, the Alpha
 column (nominal alpha here; whether Origin shows alpha or the per-pair level alpha/m for Bonferroni and Sidak is unknown), Sig,
-the limits and the "later earlier" labels are extrapolated, and the statistic titles keep Sheaf's "Statistic (|t|)" /
-"Statistic (F)". Origin's sub-table titles are "Tukey Test" and "Bonholm Test" (repeated measures "Dunnett Test"); Sheaf
+the limits and the "later earlier" labels are extrapolated, and the statistic titles keep Argos's "Statistic (|t|)" /
+"Statistic (F)". Origin's sub-table titles are "Tukey Test" and "Bonholm Test" (repeated measures "Dunnett Test"); Argos
 keeps its label-column titles "Tukey comparison" etc. A one-way ANOVA saved with the old column layout and recalculated
 loses its old result columns (the column count changed from 8 to 9, so `analyze_into` replaces them rather than updating in
 place); no migration is built. The repeated-measures tables differ from the independent ones (Index and DF columns,
@@ -698,7 +698,7 @@ place); no migration is built. The repeated-measures tables differ from the inde
 
 ### 15.2 Cross tabulation (measured against Origin 2016)
 
-Statistics > Descriptive Statistics > Cross Tabulation; `sheaf analyze crosstab --y ROW_COLUMN,COLUMN_COLUMN`. Two
+Statistics > Descriptive Statistics > Cross Tabulation; `argos analyze crosstab --y ROW_COLUMN,COLUMN_COLUMN`. Two
 columns of any type (text or numbers); each distinct value is a level. Origin's X-Function is `crosstab` (options
 `chi`, `fisher`, `kappa`, `bowker`, `cmh`, `risk`, `ratio`, `mosaic`, `sig`, `freq`).
 
@@ -716,39 +716,39 @@ warning is not a cell, so labels and warnings come from (a) only.
   [[1,1,0],[0,1,2],[1,1,1]], N = 8; c09/c10 of (a): 3 x 3 table, chi-square 1.25 and 4.225).
 - Masked cells count like blank cells (c32 of (a): `--` row of 3 rows, N stays 15). Rows hidden by `wrowhide` are
   dropped (B.out.txt `hide`: N = 11 of 15, rows 3..6 hidden). A real column filter condition was NOT run (no
-  LabTalk way found); Sheaf drops rows hidden by its sheet filter the same way, which is inferred.
+  LabTalk way found); Argos drops rows hidden by its sheet filter the same way, which is inferred.
 - The rows are the extent of the first (row) column; a shorter second column counts as blank below its end (N = 5
   for a,a,b,b,c against x,-,x,-,-) and data below the end of the first column is ignored (B.out.txt `short`).
-- A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Sheaf ignores every row range
+- A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Argos ignores every row range
   (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
   column).
 - Text levels match ignoring case (c08: a,A,b,B gives two levels, count 6 and 4). The spelling shown for a merged
-  level is NOT measured (first occurrence and lower case coincided); Sheaf shows the first spelling met.
+  level is NOT measured (first occurrence and lower case coincided); Argos shows the first spelling met.
 - Order: numbers from small to large, and digit-like text too (B.out.txt `digit`: "10","2","1" order 1, 2, 10); a
   column with any other text lists all levels in plain character order, and a number and the same text are one level
   (B.out.txt `mixed`: 10, 2, 5, apple, zeta, "10" x6 + 10 x4 = 10 rows). Case in the character order is not measured:
-  Sheaf orders the case-merged keys.
+  Argos orders the case-merged keys.
 - Level limit: no refusal at 250 (a) and 260 levels (B.out.txt L260: Pearson 260, df 259, p 0.470835925). The limit
-  above 260 is not measured; Sheaf refuses more than 1000 levels per variable or 250000 cells.
+  above 260 is not measured; Argos refuses more than 1000 levels per variable or 250000 cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
-  of `--` (c11, c12 of (a)). Sheaf does the same (adjusted residual NaN).
-- Frequency column (Origin's `freq`; Sheaf: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
+  of `--` (c11, c12 of (a)). Argos does the same (adjusted residual NaN).
+- Frequency column (Origin's `freq`; Argos: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
   Frequencies list): each row counts with its weight. c14 of (a): weights 12, 5, 3, 9 give 12 5 / 3 9, N 29, Pearson
   5.85483, likelihood ratio 6.07489, continuity correction 4.17146. c15: weights are rounded (2.5 counts 3), a zero
   weight gives a 0 cell and a negative weight is kept as a negative count (level c: Count -1, Row % 100, Column % -50,
   Total % -6.25, Std. and Adj. Residual `--`); the tests are computed from these counts as they are: Pearson -4.57143
   with p 1, likelihood ratio 2.71948 (df 2, p 0.25673; cells with a count of 0 or less add nothing). c16: a missing
   weight counts 0 (N 24; Pearson 14.4, p 1.47802e-4; likelihood ratio 18.25899; continuity correction 11.37778).
-  Sheaf does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Measured later (T721, `re-workspace/scratch/crosstab-weights`): weights that
+  Argos does all of this (tests in `categorical.rs`, compared at Origin's 6 printed digits). Measured later (T721, `re-workspace/scratch/crosstab-weights`): weights that
   are not whole numbers are rounded to the nearest whole number per cell (2.5 gives 3, 0.5 gives 1, 4.7 gives 5), but
   Origin rounds the row and column totals and N separately from the raw sums, so they need not add up (weights 2.5,
   3.5, 1.5, 0.5 give cells 3, 4, 2, 1 with row totals 6 and 2 and N 8; the expected counts and Pearson 1.33333 use
   those totals); a row whose weights add up to 0 still gets its table, with the Pearson statistic missing and p 1.
-  Sheaf rounds each weight half away from zero and builds every total from the rounded cells (N 10 above), and
+  Argos rounds each weight half away from zero and builds every total from the rounded cells (N 10 above), and
   refuses a row or table whose weights add up to 0 or less like an empty margin; neither of Origin's two behaviours
-  is copied (its totals contradict its cells). Sheaf's own choices (not measured): a masked weight counts 0, a 2 x 2
+  is copied (its totals contradict its cells). Argos's own choices (not measured): a masked weight counts 0, a 2 x 2
   table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
-- Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Sheaf: `--layer`, the last `--y` column, or
+- Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Argos: `--layer`, the last `--y` column, or
   the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
   column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
@@ -759,7 +759,7 @@ warning is not a cell, so labels and warnings come from (a) only.
   0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
   Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
-**The result sheet** keeps Sheaf's structure (counts block, one row per cell, Statistic/Value pairs) and takes
+**The result sheet** keeps Argos's structure (counts block, one row per cell, Statistic/Value pairs) and takes
 Origin's names. Per cell: Count, Expected (`row total * column total / N`), Row %, Column %, Total % (the
 definitions measured in (a)), and always Residual `O - E`, Std. Residual `(O - E)/sqrt(E)` and Adj. Residual
 `(O - E)/sqrt(E (1 - r/N)(1 - c/N))` (c04 of (a): 1.60357 and 3.1053; undefined values are NaN where Origin shows `--`).
@@ -769,7 +769,7 @@ Statistic rows, in Origin's order:
 |---|---|---|
 | Pearson / Likelihood Ratio Chi-Square, DF, Prob>ChiSq | textbook | a_num2x2: 1.7267219387755102 (p 0.18883007800059204), 1.7669132286932254 (p 0.18376455281013848); 3 x 3 tables of kappa_3x3_a..c (26.409623015873017, 51.16440539517462, 10.667349439775911). Statistics agree to 1e-12 relative |
 | Linear Association | `(N-1) r^2`, `r` the Pearson correlation of the numeric level values over the rows, df 1; only when both variables are numeric columns without a `--` level | a_num2x2: 1.6116071428571399 (p 0.20426603430054502); c07 of (a): 0.92295. Origin shows the row for any numeric table, not only 2 x 2; for a text table it notes that the test needs numbers |
-| Continuity Correction | Yates, 2 x 2 only, 0 where `|ad - bc| < N/2` | yates_0..9 (0 for 8 near-balanced tables, p 1; 10,9,9,11 gives 0.024375, p 0.87593453232953655; 20,10,8,22 gives 8.1026785714285712, p 0.0044199871461488849); a_num2x2: 0.63257334183673475. Sheaf's "move each count by 0.5 towards E, never past it" gives the same numbers |
+| Continuity Correction | Yates, 2 x 2 only, 0 where `|ad - bc| < N/2` | yates_0..9 (0 for 8 near-balanced tables, p 1; 10,9,9,11 gives 0.024375, p 0.87593453232953655; 20,10,8,22 gives 8.1026785714285712, p 0.0044199871461488849); a_num2x2: 0.63257334183673475. Argos's "move each count by 0.5 towards E, never past it" gives the same numbers |
 | Fisher Left-sided / Right-sided / Two-sided Prob | `P(X <= a)`, `P(X >= a)`, two-sided as below; 2 x 2 only | fisher_0..50 (below) |
 | Odds Ratio `r1|r2` with LCL, UCL | `ad/(bc)`, limits `exp(ln OR +- z sqrt(1/a+1/b+1/c+1/d))`, `z` the normal quantile at `1 - alpha/2`; NaN (`--`) when `b` or `c` is empty, otherwise 0 with limits 0 and 0 when `a` or `d` is empty, as the relative risks (c03 of (a), table [[5,0],[1,4]]; T700: [[0,5],[3,4]] and [[5,3],[4,0]] give 0, [[5,3],[0,4]] `--`) | (20,5,10,15): 6 [1.693179559274146, 21.261773332199297]; a_num2x2: 4.166666666666667 [0.47258754739183995, 36.736285598139915]; sig 0.1 changes the limits (c13 of (a)) |
 | Relative Risk P(c1\|r1)/P(c1\|r2), P(c1\|r2)/P(c1\|r1), P(c2\|r1)/P(c2\|r2), P(c2\|r2)/P(c2\|r1), each with LCL, UCL | ratio of the row proportions, limits `exp(ln RR +- z sqrt(1/x1 - 1/n1 + 1/x2 - 1/n2))`; a zero numerator gives 0 with limits 0 and 0, a zero denominator `--` (NaN) | orrr_0..2 (e.g. 1.9047619047619047 [0.6938480384143443, 5.22898057350362]); zero cases from c03 of (a) |
@@ -782,7 +782,7 @@ differs from `1 + P(observed)` by up to 6e-10. The two-sided value is the sum of
 observed one. In 44 of the 51 measured tables a second table of the same margins has an equal exact probability (a tied
 mirror); Origin includes the mirror in 25 of them (6,4,4,6; 10,2,2,10; 4,1,1,4; 2,6,6,2 ...) and leaves it out in 19
 (3,1,1,3; 7,3,3,7; 20,10,8,22; 30,20,20,30 ...), decided by the noise of its own probabilities: no pmf formula or
-tolerance reproduced all 44 decisions (best 33 to 36 of 51; `fisher_fit.py`). Sheaf includes tied tables
+tolerance reproduced all 44 decisions (best 33 to 36 of 51; `fisher_fit.py`). Argos includes tied tables
 (relative tolerance 1e-9), so for the 44 tied tables it agrees with Origin in 25 and differs by the mirror's
 probability in 19; for the other 7 it agrees (symmetric tables give 1). This stays different: the Origin rule is not
 known. The tests accept either value for a tied table and fix the count of 25 agreements.
@@ -790,11 +790,11 @@ known. The tests accept either value for a tied table and fix the count of 25 ag
 **Warning about small expected counts.** Origin writes "K cell(s) with expected count(s) less than 5" with a K that is
 not the number of such cells and no rule was found (fixtures `warnK_*`: no warning for [[5,5],[5,5]], [[6,6],[6,6]],
 [[20,2],[20,2]] which has two cells of expected count 2; K = 6 for [[4,4],[4,4]], 9 for [[2,1],[1,2]], 8 for the 4 x 3
-table of K10; the margins' cells seem to count too). Not reproduced: Sheaf keeps its note that counts the cells whose
+table of K10; the margins' cells seem to count too). Not reproduced: Argos keeps its note that counts the cells whose
 expected count is below 5 and warns in some tables where Origin does not.
 
 The significance sentence compares the Pearson p with `alpha`, as Origin does (c13 of (a)); the text differs.
-Sheaf writes a note and a one-row summary table (N, levels, Pearson, likelihood ratio, Fisher), which Origin does not.
+Argos writes a note and a one-row summary table (N, levels, Pearson, likelihood ratio, Fisher), which Origin does not.
 
 **Tests.** `crates/calc/tests/origin_crosstab.rs` (fixtures `crates/calc/tests/fixtures/origin_crosstab.rs`, from
 `fixtures.json`): 51 Fisher tables, 10 Yates tables, the three odds ratio/relative risk tables, the numeric 2 x 2 report
@@ -815,23 +815,23 @@ Dunnett and the one-way means-comparison tables:
 - Dunnett (the rest of 15.1 that is not measured): unbalanced or missing cells in the repeated-measures Dunnett, an
   alpha other than 0.05, four or more levels, large samples, and how Origin's repeated-measures Dunnett treats the sign
   of a negative difference with control A (all measured negative differences came with control B or C and were shown
-  as absolute values, which Sheaf does). The independent-groups Dunnett cannot be measured: Origin has none.
+  as absolute values, which Argos does). The independent-groups Dunnett cannot be measured: Origin has none.
 
 Cross tabulation:
 
 - The shown spelling of a merged level, the case order of text levels, a real column filter condition, the level limit
   above 260, and the rule of the small-expected-count warning (above).
 - The exact tie rule of Fisher's two-sided p (above). A row range passed in another notation than
-  `row:=col(1)[3:10]` (a range variable, the dialog; Sheaf ignores them all), and a text `--` against a blank cell
+  `row:=col(1)[3:10]` (a range variable, the dialog; Argos ignores them all), and a text `--` against a blank cell
   (they merge here).
-- The first column's extent: Sheaf ends it at the last filled cell (as for discrete frequency); Origin's rule for
+- The first column's extent: Argos ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
 - The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
-- Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Sheaf's is the
+- Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Argos's is the
   textbook 2 x 2 x K analysis above).
 - Not built: the mosaic plot, Origin's report-tree layout (the three notes about unavailable
-  tests are not written), and option switches for the tests (Sheaf always writes every test that applies; Origin writes
+  tests are not written), and option switches for the tests (Argos always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
 
 ## 16 Distribution fit (measured against Origin 2016), probability plot and Q-Q plot
@@ -842,14 +842,14 @@ data. The raw outputs are local (`re-workspace/scratch/stats-origin/m2/distfit/*
 `fixtures.json` beside them); the cases the tests use are in `crates/calc/tests/fixtures/origin_distfit.rs` (made by
 `tools/origin-distfit-fixtures.py`) and checked by `crates/calc/tests/origin_distfit.rs`. The report sheet of `distfit` holds
 text with 5 decimals (its numeric cells read back 0), so the Distribution Fit numbers are compared to that rounding (6e-6
-absolute plus 2e-7 relative). Where Origin's behaviour is only partly known Sheaf keeps its own and the item says so.
+absolute plus 2e-7 relative). Where Origin's behaviour is only partly known Argos keeps its own and the item says so.
 The Probability Plot and the Q-Q Plot: 16.2a is measured against Origin 2016 (T308, T311) and checked by
 `origin_probplot.rs` and `origin_qqplot.rs`; 16.2 is the rest of the two tools, with the scipy-checked numerics
 (`tools/stats-dist-ref.py`, `crates/calc/tests/fixtures/scipy_stats_dist.rs`, `scipy_stats_dist.rs`: scipy 1.18
 `scipy.stats.<dist>.fit`, `probplot`, `kstest`), not measured against Origin.
 
 The numerics are in `crates/calc` (`distfit`), the tools in `crates/core/src/analysis/dist.rs`, the command line is
-`sheaf analyze distfit | probplot | qqplot`, and the app has Statistics > Descriptive Statistics > Distribution
+`argos analyze distfit | probplot | qqplot`, and the app has Statistics > Descriptive Statistics > Distribution
 Fit, Probability Plot and Q-Q Plot (options in `dialogs/dist_options.rs`). Power and sample size is section 12
 (measured against Origin's library).
 
@@ -863,14 +863,14 @@ fixed at 0, so they need positive numbers (the exponential accepts 0).
 gamma or Weibull, a negative number with the exponential) Origin refuses the whole run: in script mode it opens a
 dialog and `Execute` never returns (six cases, `r2b`..`r2g`); the text of the message was not captured. A 0 with the
 exponential alone is accepted, a negative number with the normal alone is accepted. Weibull together with the plain
-K-S test also opens a dialog in script mode (not reproduced: Sheaf has no plain K-S row for the Weibull). Sheaf refuses
+K-S test also opens a dialog in script mode (not reproduced: Argos has no plain K-S row for the Weibull). Argos refuses
 the whole run in the same cases, with a message that names the family and says to leave it out of the distributions to fit (the app, the
 `--family` option and the MCP tool all have such a choice); when no chosen family can take the data the message says what
 the data lack (at least two numbers with some spread). The earlier version skipped the family with a note. Data without spread are still refused ("no spread"), and so are fewer than two numbers;
 **Origin fits both** (constant data: normal `mu` = the value, `sigma` 0 with limits `--`, K-S D 0 p 0 "Reject Normal",
-A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Sheaf does not do (kept, not measured
+A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Argos does not do (kept, not measured
 enough to copy: the other families' rows for constant data are only partly known). The exponential with a 0 has an
-infinite A2 in Sheaf; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
+infinite A2 in Argos; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
 unknown).
 
 **Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
@@ -885,23 +885,23 @@ unknown).
 
 z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits). The gamma information matrix is
 `n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). For `n = 2`
-`2n - 3 = 1` and the limits still exist (case `n2`); below that Sheaf gives no limit (NaN). All 29 parameter rows of
+`2n - 3 = 1` and the limits still exist (case `n2`); below that Argos gives no limit (NaN). All 29 parameter rows of
 the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
 
-**Goodness of fit (measured).** Per family Origin lists up to three tests; Sheaf lists the same rows with the decision
+**Goodness of fit (measured).** Per family Origin lists up to three tests; Argos lists the same rows with the decision
 column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reject <Family>`):
 
 | Row | Statistic | p-value |
 |---|---|---|
-| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p, not a Lilliefors p: Origin's `kstest` rule (twice the one-sided probability, at most 1; for n above 100 `2 exp(-2 (n + 2) d^2)`), section 4. Sheaf's `K-S test` row uses it since 2026-12-13 and reproduces the printed p to the five digits Origin shows (the `ks_p` field of the fit stays the exact distribution, section 16.3). |
-| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Sheaf has the Lilliefors p of section 4 (Dallal and Wilkinson below 0.1, Origin's interpolation above it) for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
-| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Sheaf does not have (`--`, no decision). |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p, not a Lilliefors p: Origin's `kstest` rule (twice the one-sided probability, at most 1; for n above 100 `2 exp(-2 (n + 2) d^2)`), section 4. Argos's `K-S test` row uses it since 2026-12-13 and reproduces the printed p to the five digits Origin shows (the `ks_p` field of the fit stays the exact distribution, section 16.3). |
+| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Argos has the Lilliefors p of section 4 (Dallal and Wilkinson below 0.1, Origin's interpolation above it) for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
+| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Argos does not have (`--`, no decision). |
 
-Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Sheaf the same; the modified and
+Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).
 
-**Not an Origin output, kept as labelled Sheaf extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
-columns with the comment "Sheaf extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
+**Not an Origin output, kept as labelled Argos extras:** log-likelihood, AIC and BIC (`Log-likelihood`, `AIC`, `BIC`
+columns with the comment "Argos extra, not an Origin output", one row per fit; `AIC = 2k - 2 ln L`, `BIC = k ln n -
 2 ln L`, k the fitted parameters), evaluated at the maximum likelihood estimates (so for the normal and lognormal at the
 SD with divisor n, where the likelihood is largest, not at the n - 1 SD the report shows, which would favour the gamma and
 Weibull in near ties), and the note that names the family with the lowest AIC. Origin has no such
@@ -917,12 +917,12 @@ else of the fit (limits, K-S, K-S modified, A-D) is computed for `params` and is
 Origin's order is only a property of the report: `Family::report_order` (`[1, 0]` for the Weibull) gives the order in
 which the parameters are listed, and `Family::param_names` the names in the order of `params`.
 
-**Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Sheaf
+**Result sheet `DistFit1`** (the name is not measured; Origin's report sheet takes the name given in `rt`): Argos
 puts three tables side by side, each in its own columns of different length like Origin's report: the parameter table
 (`Data`, `Distribution` on the first row of each family, `Parameter`, `Estimate`, `Lower 95%`, `Upper 95%`), the goodness-of-fit table
-(`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Sheaf extras. Origin's report also
+(`Data`, `Distribution`, `Test`, `Statistic`, `P-value` as text, `Decision`) and the Argos extras. Origin's report also
 has a title block and a descriptive-statistics table (N, Missing, mean, SD, SEM, the 95 % limits of the mean, minimum,
-quartiles, median, maximum), which Sheaf does not make (see 16.4).
+quartiles, median, maximum), which Argos does not make (see 16.4).
 
 ### 16.2 Probability plot and Q-Q plot
 
@@ -960,13 +960,13 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
 - **Scores** (the percent of the i-th of n ordered values, measured):
   - Blom `(i - 3/8) / (n + 1/4)`, Benard `(i - 0.3) / (n + 0.4)`, Hazen `(i - 1/2) / n`, Van der Waerden
     `i / (n + 1)`, Kaplan-Meier `i / n`. Kaplan-Meier puts the last value at 100 %, off the axis.
-  - Sheaf also offers Filliben (scipy's). The windows start on Blom; `sheaf analyze probplot|qqplot --scores`
+  - Argos also offers Filliben (scipy's). The windows start on Blom; `argos analyze probplot|qqplot --scores`
     starts on Filliben and takes `kaplan-meier` too.
 - **Estimates (measured):** maximum likelihood, except that the SD of the normal and the log SD of the lognormal
-  divide by `n - 1`. The exponential's scale is the mean. Sheaf's probability plot uses the same estimates
+  divide by `n - 1`. The exponential's scale is the mean. Argos's probability plot uses the same estimates
   (`prob_plot_params`); Distribution Fit keeps the maximum likelihood SD.
 - **Reference line (measured):** two points, the fitted quantiles at half the first point's percent and at 100
-  minus that (Blom on 10 values: 3.0488 % and 96.9512 %). Sheaf samples the fitted quantile between the same two
+  minus that (Blom on 10 values: 3.0488 % and 96.9512 %). Argos samples the fitted quantile between the same two
   percents ("Fit X", "Fit percent", 101 points). That is the same straight line on the normal, lognormal,
   Weibull and exponential axes, and the true curve for the gamma, where Origin draws the chord.
 - **Confidence band (measured exactly; `confidence_band`):** at 27 percents, 1 to 10, 20 to 90 by 10, and 91
@@ -989,7 +989,7 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
   - **Band:** at 51 even X values, from the line's start plus a 51st of its length to its end. At each value
     `x` it is the probability plot's band at `p = F(x)`, round `x` itself (`qq_band`; exact, with z through the
     round trip within 1e-11).
-  - Sheaf: "Data on X, quantiles on Y" (the window's start; `--data-on-x`) is Origin's orientation; without it
+  - Argos: "Data on X, quantiles on Y" (the window's start; `--data-on-x`) is Origin's orientation; without it
     the columns swap, as Origin's Exchange X-Y Axes would. The columns are "Data (ordered)", "Expected <family>
     value", "Line X", "Line Y" and, with a band, "Lower 95 % X/Y" and "Upper 95 % X/Y". The table keeps the
     least-squares slope, intercept and r of the data on the standard quantiles.
@@ -1036,7 +1036,7 @@ Still unmeasured against Origin (the Distribution Fit):
 - A probability plot of several families on one graph. (The probability and Q-Q plots' scores, estimates, reference
   lines and bands are measured, 16.2a; their axis tick percentages are not.)
 
-Measured but not built (kept as listed behaviour of Origin, no Sheaf option yet): constant data and one number in the
+Measured but not built (kept as listed behaviour of Origin, no Argos option yet): constant data and one number in the
 fit (Origin fits them, 16.1).
 
 ## 17 Principal component analysis (measured against Origin 2016)
@@ -1053,7 +1053,7 @@ datasets of each plot and a PNG export of every graph) and `t29-report-setup.lab
 `t29-report-steps.txt` (`origin-screenshot.ps1`: the report sheet window maximized, sections opened, one picture per
 screen). Raw outputs and pictures are local (`re-workspace/scratch/t29/pca*.out.txt`, `plots/`). The numerics are `crates/calc/src/pca.rs` (`nalgebra`'s symmetric
 eigen-decomposition), the tool `crates/core/src/analysis/multivariate.rs`, the command line
-`sheaf analyze pca`, the window Statistics > Multivariate Analysis > Principal Component Analysis...
+`argos analyze pca`, the window Statistics > Multivariate Analysis > Principal Component Analysis...
 (`dialogs/multivariate_options.rs`).
 
 ### 17.1 What Origin does (measured)
@@ -1067,7 +1067,7 @@ eigen-decomposition), the tool `crates/core/src/analysis/multivariate.rs`, the c
   also have empty scores (the run shows scores only for complete rows).
 - **Loadings are the eigenvectors** (unit length), not eigenvectors times sqrt of the eigenvalue.
 - **Sign.** Origin makes the components of each eigenvector add up to a positive number (checked on 8 data sets,
-  4 or 5 variables, both matrices); Sheaf does the same. A component whose sum is zero up to rounding would be
+  4 or 5 variables, both matrices); Argos does the same. A component whose sum is zero up to rounding would be
   ambiguous; none occurred.
 - **Scores** are `(x - mean)` (covariance) or `(x - mean) / SD` (correlation) times the eigenvectors; `std` divides
   each score column by `sqrt(eigenvalue)`, giving unit variance.
@@ -1109,7 +1109,7 @@ eigen-decomposition), the tool `crates/core/src/analysis/multivariate.rs`, the c
   and 0.854); the scores are the standardized ones when `std` is on, and those of the rows without missing values
   with listwise exclusion.
 
-### 17.2 What Sheaf does
+### 17.2 What Argos does
 
 The chosen columns are the variables (at least two), the chosen rows the cases. Options: correlation or covariance,
 listwise or pairwise, number of components (default 2, at most the number of columns), standardize scores, write
@@ -1128,14 +1128,14 @@ Mean, Standard Deviation ("Descriptive Statistics"); one column per variable nam
 Matrix"); Component, Principal Component Number, Eigenvalue, Percentage of Variance, Cumulative and, for a covariance
 analysis, Chisq, Degrees of Freedom, Significance Level ("Eigenvalues of the Correlation Matrix" or "... Covariance
 Matrix"); Coefficients of PC1 ... PCk ("Extracted Eigenvectors"); the scores "Principal Component k" ("Scores", only
-when written); then the plot data. The printed table keeps Sheaf's own headers. Numbers are numbers (Origin's report
+when written); then the plot data. The printed table keeps Argos's own headers. Numbers are numbers (Origin's report
 shows the two percentages as text). A note repeats Origin's remark on the equality of eigenvalues in the one form
 measured.
 
 **Graphs.** Like Origin, a run makes up to four graphs, each its own window: the scree plot (default on), the loading
 plot (on), the score plot (off) and the biplot (on), looking as in 17.1 (own sizes: the point squares are 3 pt, the
 vectors 0.5 pt). The switches are the window's check boxes and `--no-graph`, `--no-loading-plot`, `--no-biplot`,
-`--score-plot`, `--x-component`, `--y-component` of `sheaf analyze pca`; the components on the axes default to 1 and
+`--score-plot`, `--x-component`, `--y-component` of `argos analyze pca`; the components on the axes default to 1 and
 2. When the two components are not both among those extracted or are equal, the three plots are left out and a note
 says so. The plots need the scores of their two components; when "write the scores" is off they are added to the sheet
 with the plot data. The vectors are one line plot with a gap after each vector (a missing number) and the labels come
@@ -1156,11 +1156,11 @@ switches: the tests of the same file, `crates/cli/tests/analyze.rs` and the two 
 - The observation labels (`label`), the look of the points and vectors beyond what the pictures show (sizes, line
   widths and fonts are matched by eye, not read), the score plot on data with missing numbers, the loading plot and
   biplot of a covariance analysis with pairwise exclusion, the remark under the eigenvalue table when no group of
-  eigenvalues is equal or for a correlation analysis (Sheaf writes the remark only in the measured form), what Origin
+  eigenvalues is equal or for a correlation analysis (Argos writes the remark only in the measured form), what Origin
   does when `xcomp` or `ycomp` is beyond `npc`, other output options (the component-number selection by Kaiser or
   percent rule, the "Quantities to Compute" ticks), and a sign rule for a component whose sum is exactly zero. One vertical axis differed: the
   automatic range of the scores in the covariance run (scores -6.33..7.33) is -7.5 to 10 with step 5 in Origin and
-  -8 to 9 in Sheaf's automatic range (`autorange.rs`); the loading axes then follow Sheaf's limits there.
+  -8 to 9 in Argos's automatic range (`autorange.rs`); the loading axes then follow Argos's limits there.
 
 ## 18 K-means cluster analysis (measured against Origin 2016)
 
@@ -1173,7 +1173,7 @@ clusters and with `iter:=1`). Nine runs gave initial centres, final centres and 
 outputs are local (`re-workspace/scratch/t29/km2.out`, `km4.out`). The report layout comes from the pictures of the
 report sheet window (`t29-report-setup.labtalk.txt`, `t29-report-steps.txt`) and `kmeans-members.lines.txt` (the
 membership sheet's column labels). The numerics are `crates/calc/src/kmeans.rs`, the
-tool `crates/core/src/analysis/multivariate.rs`, the command line `sheaf analyze kmeans`, the window Statistics >
+tool `crates/core/src/analysis/multivariate.rs`, the command line `argos analyze kmeans`, the window Statistics >
 Multivariate Analysis > K-Means Cluster Analysis... (`dialogs/multivariate_options.rs`).
 
 ### 18.1 What Origin does (measured)
@@ -1187,10 +1187,10 @@ Multivariate Analysis > K-Means Cluster Analysis... (`dialogs/multivariate_optio
   different order).
 - **Iteration.** The final centres are not what Lloyd's iterations give from those starts in six of the nine
   runs (for example ten cases with k = 3: Origin ends with 3.25, 9.75 and 17.5, Lloyd's with 4, 11.75 and 20): they are a local optimum under single-case moves, the
-  Hartigan-Wong criterion, which Sheaf uses after the first nearest-centre assignment. Ties go to the lower cluster.
+  Hartigan-Wong criterion, which Argos uses after the first nearest-centre assignment. Ties go to the lower cluster.
   The iteration limit `iter` (measured again 2026-12-09, T684, `re-workspace/scratch/t683` p2): 0 and 1 are refused
   (no report; the earlier note that `iter:=1` gave the default's result read the previous call's sheet), and 2, 3, 10
-  and 100 gave identical reports on the 15-case and 10-case suites. Sheaf refuses a limit below 2 and keeps its
+  and 100 gave identical reports on the 15-case and 10-case suites. Argos refuses a limit below 2 and keeps its
   passes of single-case moves (default 100).
 - **Distances** are Euclidean on the raw values. **Report sheet** (columns side by side): per variable the mean, SD, N
   and missing count; per cluster the initial centre and the final centre (one value per variable), N, the sum of squared
@@ -1208,7 +1208,7 @@ Multivariate Analysis > K-Means Cluster Analysis... (`dialogs/multivariate_optio
   "Cluster SS" 178.9375 over "Error SS" 0.52083 is the F value 343.56. The membership sheet (`rd`) has the columns
   "Membership" and (with `distance`) "Distance".
 
-### 18.2 What Sheaf does
+### 18.2 What Argos does
 
 The chosen columns are the variables, the chosen rows the cases; a row with a missing number in any column is left out
 (not measured). Options: number of clusters (default 3, at least 2, at most the rows), maximum passes of single-case
@@ -1233,17 +1233,17 @@ result sheet in `multivariate.rs`.
 
 `re-workspace/scratch/t683` p1: the twelve cases of suite 1 with B missing in case 3 gave exactly the clusters,
 centres and ANOVA of the eleven other cases; the report's N is 11 for both variables, the missing count 0 for A and 1
-for B (each variable's own blank cells), and case 3 has an empty row in the membership sheet. Sheaf matches (it
+for B (each variable's own blank cells), and case 3 has an empty row in the membership sheet. Argos matches (it
 reported N as each variable's own count, 12 for A). Four clusters on six cases with three distinct values: Origin
-refuses (no report), as Sheaf does (an empty cluster).
+refuses (no report), as Argos does (an empty cluster).
 
 ### 18.3b Repeated cases among the first k (T730, measured 2026-12-14)
 
 `tools/origin-ref/kmeans-suite3.lines.txt` (raw output `re-workspace/scratch/t730/km1.out.txt`): six one-variable sets
 whose first k cases repeat a value (1, 1, 5, 9, 9, 13 and 1, 1, 1, 5, 9 with k = 3; 1, 1, 2, 2, 3, 3 and 0, 10, 5, 5, 0,
 10 with k = 3; 5, 5, 5, 5, 1, 9 and 2, 2, 8, 8, 8, 3 with k = 2). Origin ran all six: the replacement rule of 18.1 swaps
-the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 10, 5; 9, 1; 2, 8), and Sheaf gives the
-same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Sheaf's refusal
+the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 10, 5; 9, 1; 2, 8), and Argos gives the
+same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Argos's refusal
 of an empty cluster is reached only when there are fewer distinct cases than clusters, which Origin refuses too (18.3a).
 
 ### 18.4 Not measured
@@ -1252,7 +1252,7 @@ of an empty cluster is reached only when there are fewer distinct cases than clu
   user-chosen set of initial centres (Origin's dialog offers other initial-centre choices that were not run), a case
   that ties between two centres at the first assignment other than the ones in the runs, k-medians, the graph that
   Origin draws (`plot`, `iy`: not run, the call needs a range of plot variables), the Input Data and Notes tables
-  (not written by Sheaf), and the behaviour for more clusters than distinct rows.
+  (not written by Argos), and the behaviour for more clusters than distinct rows.
 
 ## 19 ROC curve (measured against Origin 2016, 19.5)
 
@@ -1265,7 +1265,7 @@ other sessions held the Origin lock, so **no Origin number was measured**. The n
 `tools/roc-ref.py` into `crates/calc/tests/scipy_roc.rs`; the rules are the textbook ones.
 
 The numerics are `crates/calc/src/roc.rs` (the rules are in its header), the tool
-`crates/core/src/analysis/roc.rs`, the command line `sheaf analyze roc`, the window Statistics > ROC Curve...
+`crates/core/src/analysis/roc.rs`, the command line `argos analyze roc`, the window Statistics > ROC Curve...
 (`dialogs/multivariate_options.rs`).
 
 ### 19.1 What Origin's dialog shows (measured: the control list of that one run)
@@ -1279,7 +1279,7 @@ Line" setting; a ticked **Standard Error and Confidence Interval** group with a 
 **Output** (Graph, an "Arrange Plots of Same Type in One Graph" setting, dataset identifier). The OK button stays off with
 the message "Please choose at least one value for the STATE Values" until a positive value is chosen.
 
-### 19.2 What Sheaf does
+### 19.2 What Argos does
 
 The chosen columns are the test variables, then the state column last (numbers or text). The positive state is the
 value in "Positive state value" (default 1; a text cell "1" equals a numeric 1); rows with a missing state or test value
@@ -1332,28 +1332,28 @@ number matches (the p-value to 1e-9 relative, the normal tail of `statrs`).
 - **Report** "ROC Curve1": Notes, Input Data, Case Processing Summary (Positive and Negative counts, "Larger
   test measurement values indicates more positive test", "The positive actual state is 1"), Area Under the
   Curve (Area, Std. Error, Asymptotic Prob, 95% LCL, 95% UCL) and the ROC Curve graph; no best cut-off
-  (Sheaf's best cut-off is its own). A second sheet "ROCValues1" holds the curve.
-- **Area**: the trapezoid area (the Mann-Whitney statistic, ties one half), as Sheaf already had.
+  (Argos's best cut-off is its own). A second sheet "ROCValues1" holds the curve.
+- **Area**: the trapezoid area (the Mann-Whitney statistic, ties one half), as Argos already had.
 - **Standard error**: neither DeLong's nor Hanley and McNeil's exponential approximation. It is
   `sqrt((A (1 - A) + (n_neg - 1) (Q1 - A^2) + (n_pos - 1) (Q2 - A^2)) / (n_pos n_neg))` with
   `Q1 = integral of sensitivity^2 d(1 - specificity)` and `Q2 = integral of specificity^2 d(sensitivity)` along
   the straight segments of the curve, so a segment of tied values counts `dx (y0^2 + y0 y1 + y1^2) / 3`. It
   reproduces all four to the last digit (0.077493787947229317 with ties, 0.10327314252246217,
-  0.18708286933869706 and 0 without). Sheaf now uses it.
+  0.18708286933869706 and 0 without). Argos now uses it.
 - **Interval**: `A -/+ 1.96 SE`, **not limited to [0, 1]** (UCL 1.0503 and 1.0419, LCL -0.0667). Copied.
 - **Asymptotic Prob**: two-sided normal p-value of `(A - 0.5) / SE0` with `SE0 = sqrt((n_pos + n_neg + 1) /
   (12 n_pos n_neg))`, the standard error when the area is 0.5 (0.0074055 where the observed SE would give
-  2e-7). Copied; Sheaf's `Z` is that statistic.
+  2e-7). Copied; Argos's `Z` is that statistic.
 - **Curve** ("Interpolation of data points"): one row per distinct value plus one, from (1, 1) to (0, 0),
   columns cut-off, 1 - specificity, sensitivity. The cut-offs are the midpoints between neighbouring
   distinct values (0.15 between 0.1 and 0.2) and, at the ends, the smallest value - 1 and the largest + 1
-  (-0.3 and 5.8 for data from 0.7 to 4.8), or 0 and 1 when every value lies in [0, 1]. Copied (Sheaf keeps
+  (-0.3 and 5.8 for data from 0.7 to 4.8), or 0 and 1 when every value lies in [0, 1]. Copied (Argos keeps
   its order from (0, 0) to (1, 1)).
 - **"Positive v.s. Low"** (2026-11-15, `r-lowA`, `r-lowB`): the area is 1 - A of the same data, the standard error,
   p-value and interval half-width are unchanged, and the cut-offs are the same midpoints and ends; the rows still run by
-  rising cut-off, which is now from (0, 0) (nobody positive below the smallest value - 1) to (1, 1). As Sheaf.
+  rising cut-off, which is now from (0, 0) (nobody positive below the smallest value - 1) to (1, 1). As Argos.
 - **Text states** (`r-txt`): a column of "no"/"yes" offers the values in order of appearance; with "yes" positive the
-  numbers are those of the numeric case (area 0.9375, SE 0.0897587913521567). As Sheaf.
+  numbers are those of the numeric case (area 0.9375, SE 0.0897587913521567). As Argos.
 - **Speed Mode**: chosen by a message to the Threshold Method list it gave exactly the interpolated result on the
   overlap set; that this setting took is not confirmed (a message did not set the positive value either), so Speed
   Mode is still not measured and not built.
@@ -1368,7 +1368,7 @@ cases with ties and 4 censored, one sample and two interleaved groups, with the 
 `kaplan-suite2.lines.txt` (12 cases whose last two are censored or events, and 19 cases in three groups, one of
 them a single case); `kaplan-probe.lines.txt` was a first look. Raw outputs are local
 (`re-workspace/scratch/t29/km1.out`, `km3.out`). The numerics are `crates/calc/src/survival.rs` (the rules are in its
-header), the tool `crates/core/src/analysis/survival.rs`, the command line `sheaf analyze kaplan-meier`, the window
+header), the tool `crates/core/src/analysis/survival.rs`, the command line `argos analyze kaplan-meier`, the window
 Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariate_options.rs`).
 
 ### 20.1 What Origin does (measured)
@@ -1414,7 +1414,7 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   once the curve is 0. The call with `sfci:=1` returned false (nothing drawn) with `plotinone:=1`; with `plotinone:=0`
   it made one graph per group. (The other plot options `omsf`, `hazard`, `lsf` write further column groups: 1 - S,
   the hazard and ln S; not read further.)
-- **Log-log limits of the curve** (T531; Sheaf's option, not in Origin 2016: "Log-log limits of the curve" with "Add
+- **Log-log limits of the curve** (T531; Argos's option, not in Origin 2016: "Log-log limits of the curve" with "Add
   confidence limits to the graph", `--band --loglog`): the curve's limit columns hold `S^exp(+z sqrt v)` and
   `S^exp(-z sqrt v)` instead, `v = se^2 / (S ln S)^2` the delta-method variance of `ln(-ln S)`, inside (0, 1); a
   survival of 0 or 1 (or a standard error of 0) is its own limit. The quartile limits keep the linear limits, as
@@ -1435,7 +1435,7 @@ Statistics > Survival Analysis > Kaplan-Meier Estimator... (`dialogs/multivariat
   then **Survival Plots** (the graph) and **Test of Equality over Groups** (rows Log Rank, Breslow, Tarone-Ware;
   Chi-Square, df, Prob>Chi-Square).
 
-### 20.2 What Sheaf does
+### 20.2 What Argos does
 
 The chosen columns are the time, the censor column and, optionally, a grouping column (numbers or text), in that order.
 A case is censored where its censor cell equals the censoring value (default 1; numbers compare by value, text as text);
@@ -1445,14 +1445,14 @@ group in the units row: Group, Total, Events, Censored, Percent Censored ("Summa
 group Time, Status, Cumulative Survival, Standard Error, Cumulative Event, Number Remaining ("Kaplan-Meier Survival
 Estimates"), Percent Failures, Estimate, "95% LCL", "95% UCL" ("Quartile Estimates") and Estimate, Std.Error, "95%
 LCL", "95% UCL" ("Mean Estimate"); Test (Log Rank, Breslow, Tarone-Ware), Chi-Square, df, Prob>Chi-Square ("Test of
-Equality over Groups"); then Sheaf's plot data per group ("Survival curve": the step curve starting at `(0, 1)` and
+Equality over Groups"); then Argos's plot data per group ("Survival curve": the step curve starting at `(0, 1)` and
 running to the largest time, the censored cases at their survival and, optionally, "95% UCI" and "95% LCI", the
-limits of the curve `S -/+ z se` **not cut off**, as Origin's). The printed table keeps Sheaf's own headers. The graph
+limits of the curve `S -/+ z se` **not cut off**, as Origin's). The printed table keeps Argos's own headers. The graph
 has one step line per group, a symbol at every censored case (Origin draws none) and optionally the limits as dotted
 lines; its vertical axis runs from -0.02 to 1.02 like Origin's; one undo removes sheet and graph. Tests with fewer than
 two groups say so in the notes. A negative time leaves its case out, as in Origin (T728). Without an event, or with a
 single case, a group has no mean (Origin prints 0 or an uninitialised number) and a single case has no survival estimate
-or quartiles; a single event that ends the curve has no standard error or limits of the mean. Sheaf also takes a
+or quartiles; a single event that ends the curve has no standard error or limits of the mean. Argos also takes a
 censor column of text (compared as text), which Origin 2016's `kaplanmeier` refuses. A time that is infinite, a
 confidence level outside 0 to 100, or other than two
 or three columns is refused.
@@ -1470,7 +1470,7 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 - Whether Origin offers other limit formulas (log, arcsine; its dialog showed one check box), why `sfci:=1` with
   `plotinone:=1` returned false, the survival graph of several groups with limits in one window, the other plot
   options (1 - S, hazard, ln S) beyond their first column group, stratified and trend tests, left-truncated data, the
-  Input Data and Notes tables (not written by Sheaf), and the default confidence level (T728 measured one event, four
+  Input Data and Notes tables (not written by Argos), and the default confidence level (T728 measured one event, four
   groups, single-case groups, negative times and text censor values: 20.1).
 
 ## 21 Variance and proportion tests
@@ -1478,7 +1478,7 @@ titles and the cut of the graph in `report_tables_and_unclamped_limits_follow_or
 Statistics > Hypothesis Testing: One-Sample Test for Variance, Two-Sample Test for Variance, One-Sample
 Proportion Test, Two-Sample Proportion Test (OriginPro 2016). Numerics in `crates/calc/src/vartest.rs`, fixtures
 in `crates/calc/tests/origin_vartest.rs`, sheets in `crates/core/src/analysis/statistics.rs` (`var_test`,
-`prop_test`), CLI `sheaf analyze vartest | proptest`. The variance tests were measured through the X-functions
+`prop_test`), CLI `argos analyze vartest | proptest`. The variance tests were measured through the X-functions
 `vartest1` and `vartest2` (probes `re-workspace/scratch/vartest/w/probe_v*`, `probe_m*`; no proportion X-function
 exists under any name tried) and through the report sheets of the dialogs; the proportion tests through the dialogs
 only (raw dumps in `re-workspace/scratch/vartest/w/<case>/out.txt`, screenshots `rep.png`; inputs in
@@ -1517,7 +1517,7 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   Level(s) in %; "Test Method": Normal Approximation (on), Use pooled p for test (off), Fisher's Exact Test (off);
   "Power Analysis" as above: Actual Power (off), Significance Level (0.05, greyed until a power box is ticked),
   Hypothetical Power (off), Hypothetical Sample Size(s) (`50 100 200`, greyed until Hypothetical Power is ticked).
-  Sheaf offers the Summarized form only (the Raw and Indexed forms are unmeasured and not implemented).
+  Argos offers the Summarized form only (the Raw and Indexed forms are unmeasured and not implemented).
 - A red line under the controls reads "Number of Success must not be less than 0" while the form is invalid and OK
   is greyed. Typing `0` into a Number of Success box leaves the box empty, so 0 successes can not be entered in the
   dialog at all (the runs for 0 of 10 and 0 of 8 produced no report); the hint is also there with every box empty.
@@ -1556,7 +1556,7 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   interval 1.5218 to 2.7311). One-sided tests keep the formula of the `1 - 2 alpha` interval for alpha 0.5 and more
   (measured 2026-12-02, `re-workspace/scratch/vartest/p7`, local only): A against variance 2 gave 2.0104 and 2.0104 at
   alpha 0.5, 2.3224 and 1.7517 at 0.6 and 4.5031 and 1.0616 at 0.9 (the lower limit then above the upper one), for the
-  upper and the lower tail alike; `vartest2` the same (A over B, 0.9: 1.2349 and 0.1809). Sheaf gives the same.
+  upper and the lower tail alike; `vartest2` the same (A over B, 0.9: 1.2349 and 0.1809). Argos gives the same.
 - Edge cases (`vartest1`/`vartest2`): variance 0 or negative fails (the call returns false, outputs untouched);
   n = 2 works (C, var 2: chi2 2.25, df 1, p 0.26722880508204305, limits 0.8957, 4582.16); a flat sample gives
   chi2 0, df 0, p 0, limits unset; as the second sample of the F test the statistic and p stay unset and the
@@ -1573,7 +1573,7 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   for the other tails; two-sided two-sample: `At the 0.05 level, the two population variances are NOT
   significantly different.`; the version without NOT and the one-sided two-sample wording were not seen:
   unmeasured), and, when intervals are ticked, "Confidence Intervals for Variance": Conf. Levels in %, Lower
-  Limits, Upper Limits (`--` where there is no limit). Sheaf writes the same groups as columns (Data, N, Mean,
+  Limits, Upper Limits (`--` where there is no limit). Argos writes the same groups as columns (Data, N, Mean,
   SD, Variance, Chi-Square, DF, Prob..., then Data, Conf. Levels in %, Lower Limits, Upper Limits) and the
   hypotheses and conclusion as notes.
 
@@ -1585,7 +1585,7 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
   the two-sample runs of 21.4 show the rule: measured only for fewer than 10 failures) and Confidence Intervals (Conf. Levels in
   %, Lower Limits, Upper Limits); then "Binomial Test" with Test Statistics (Success, N, Sample P, Exact P, LCL,
   UCL), the hypothesis lines and its Confidence Intervals. Whether the LCL and UCL columns exist with the intervals
-  off was not measured (every run had them ticked); Sheaf shows them only with the intervals on.
+  off was not measured (every run had them ticked); Argos shows them only with the intervals on.
 - Z = `(x - n p0) / sqrt(n p0 (1 - p0))`, but **0 when x < n p0** (Origin clips a negative z to 0 for every tail:
   45 of 100 against 0.5 gave Z 0 and p 0.5 for the upper and lower tails, 20 of 100 two-sided gave Z 0 and p 1).
   Two-sided p = `2 (1 - Phi(z))`, upper `1 - Phi(z)`, lower `Phi(z)`, all from the clipped z. 60 of 100 against 0.5:
@@ -1603,7 +1603,7 @@ Controls (read with `origin-dialog.ps1`; our dialogs copy the layout, not Origin
 - Exact interval: Clopper-Pearson, same one- and two-sided rules as the Wald interval (60 of 100, 95 %:
   0.49720915042233 to 0.69670523129712; 1 of 5: 0.00505076337946806 to 0.716417936118089). 20 of 20 two-sided:
   lower 0.831566529016915, upper `--` (all successes has no upper limit). 0 successes: the dialog does not accept
-  0 in the Number of Success box (21.1), so no report exists (Sheaf: no lower limit).
+  0 in the Number of Success box (21.1), so no report exists (Argos: no lower limit).
 - Power analysis (Actual Power, Hypothetical Power; runs o1 to o4): a section "Powers" with the table Alpha, Sample
   Size, Power, one row for the actual size (when Actual Power is ticked), then one row per hypothetical size (the
   size 100 appears twice when it is typed again). Two-sided, 60 of 100 against 0.5, alpha 0.05, sizes 50 100 200:
@@ -1654,11 +1654,11 @@ against 20 of 50. Each run gave one report sheet.
   order gave 0.98634419171744): tolerance 5e-10 absolute.
 - Warning line under the normal approximation's hypotheses (Origin's text says that with fewer than 10 successes
   and a sample size below successes + 10 the approximation might be unsatisfactory; ours is worded differently): it
-  appears when some sample has fewer than 10 failures (Sheaf also warns for fewer than 10 successes, unmeasured): 3/10 and 1/8, 10/10 and 5/10,
+  appears when some sample has fewer than 10 failures (Argos also warns for fewer than 10 successes, unmeasured): 3/10 and 1/8, 10/10 and 5/10,
   10/10 and 8/8, 20/25 and 20/25 (5 failures), 3/10 and 30/50, 30/50 and 3/10 all show it; 30/50 and 20/50, 12/30
   and 30/50, and 15/40 and 25/35 (the second sample has exactly 10 failures) do not. Every sample that showed it has fewer than 10 failures, and
   every one without it has 10 or more. No run had fewer than 10 successes with 10 or more failures (nor exactly 10
-  successes), so Sheaf's "fewer than 10 successes" half of the rule is an unmeasured guess; Origin's own text only
+  successes), so Argos's "fewer than 10 successes" half of the rule is an unmeasured guess; Origin's own text only
   describes the failures side. The one-sample report's warning follows the same rule.
 - Power analysis (Actual Power, Hypothetical Power; significance level of its own, default 0.05): table Alpha, Sample
   Size, Power. "Actual Power" gives one row per distinct sample size, each taken as the size of both samples (30
@@ -1675,7 +1675,7 @@ against 20 of 50. Each run gave one report sheet.
   columns exist with the intervals unticked (every run had them ticked), the pooled box together with the power
   analysis for unequal sample sizes (the power formula always used the average proportion `pbar`).
 
-### 21.5 Sheaf
+### 21.5 Argos
 
 `analyze` for the proportion tests reads no column (the first chosen column only names the workbook). The result
 sheet is named `VarTest1` or `PropTest1`. The proportion sheet is laid out as columns: the normal section (Sample,
@@ -1690,7 +1690,7 @@ likewise).
 
 Statistics > Descriptive Statistics > Graphical Summary. Numerics in `crates/calc/src/graph_summary.rs`, tool in
 `crates/core/src/analysis/summary.rs`, window in `crates/app/src/dialogs/analysis.rs`
-(`AnalysisKind::GraphSummary`), CLI `sheaf analyze graphsummary` (MCP: the bridged tool `graphsummary`).
+(`AnalysisKind::GraphSummary`), CLI `argos analyze graphsummary` (MCP: the bridged tool `graphsummary`).
 Documentation facts only, nothing measured: Origin 2026 is not available to the sessions that built this.
 
 ### 22.1 What Origin does (documentation, not measured)
@@ -1707,7 +1707,7 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
 - Not stated by Origin: the full statistic list, the default level, the destination of the outputs, the curve, the
   p-value method of the test, the interval formulas.
 
-### 22.2 What Sheaf does (Sheaf's choices)
+### 22.2 What Argos does (Argos's choices)
 
 - **Arrangement**: only Separate Graphs. The other three are in the enum (`GraphArrangement`) and the dialog (greyed,
   with a hover note) and are refused by the tool and by `--arrangement` with "not available yet".
@@ -1733,7 +1733,7 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
   neighbouring order statistics is not used.
 - **Normality Test**: Anderson-Darling A-squared and its p-value exactly as `calc::anderson_darling` gives them (the
   Normality Test tool; needs 8 numbers with spread, otherwise the cells are empty and a note says so).
-- **Report sheet** `GraphSummary1` (Sheaf's layout): the first seven columns are long-form tables, text columns
+- **Report sheet** `GraphSummary1` (Argos's layout): the first seven columns are long-form tables, text columns
   Variable, Group, Table, Statistic and number columns Value, Lower, Upper. The Table column holds "Description
   Statistics" (13 rows: N ... Maximum), "<level>% Confidence Intervals" (Mean, Median, Standard Deviation with estimate
   in Value and the limits in Lower and Upper) and "Normality Test" (A-Squared, P-Value). `Report.table` has one row per
@@ -1743,7 +1743,7 @@ Documentation facts only, nothing measured: Origin 2026 is not available to the 
   `N * bin width * pdf` of the sample mean and SD, so it is on the count axis), the two interval segments and the two
   estimates with their labels, and the Probability Plot tool's columns (normal, T14).
 - **Graph** per variable-group, long name `<variable> <group>` (the variable alone without groups), page 11 x 7 in
-  with three layers (Sheaf's layout, not Origin's): top left the histogram (bars) with the red normal curve, bottom
+  with three layers (Argos's layout, not Origin's): top left the histogram (bars) with the red normal curve, bottom
   left the interval plot (the mean and the median each a horizontal bar from lower to upper limit with a square at the
   estimate and its name; bars are line plots because the median interval is asymmetric and X error bars are
   symmetric), right the normal probability plot with the fitted line on a probability axis. The graph title is a text
@@ -1761,7 +1761,7 @@ mean 5.691666666666667, SD 2.4640905876697032, skewness 1.058210251752913 (`scip
 interval 1.7455498235905689 to 4.183725242485017 (`chi2.ppf`), median interval 3.9 to 7.2 with coverage 0.96142578125
 (`binom.cdf`), A-squared 0.30557037512815555 (`scipy.stats.anderson`). Tests in `calc::graph_summary` use 1e-9 relative
 (1e-12 for the plain statistics). The p-value is not compared with scipy (scipy 1.18 gives none for `anderson` without
-a method; Sheaf's comes from the existing implementation, section 4).
+a method; Argos's comes from the existing implementation, section 4).
 
 ### 22.4 Not done or not known
 
@@ -1777,7 +1777,7 @@ types are bar, box, violin and scatter; error bars are SD, SEM or 95 % CI; the b
 customized and can sit outside the plot area; an option shows only the p-values that meet a threshold. [W:Origin 2027
 product page] The older free "Paired Comparison Plot" app offers "Letters on Top", "Asterisk with Bracket" and "P-Value
 with Bracket" and "Exclude n.s. in Group". [W:app/paired-comparison-plot] None of this was measured; everything below
-that the documents do not say is Sheaf's choice, **unmeasured**.
+that the documents do not say is Argos's choice, **unmeasured**.
 
 **Made from.** The report sheet of a one-way ANOVA with a means comparison (any method, Dunnett included) and of a
 two-sample t-test (equal or unequal variances), of a paired t-test and of a one-sample t-test (T519; see "Paired and
@@ -1843,10 +1843,10 @@ without them (serde defaults).
   moved.
 - Brackets are not pickable or draggable and have no properties window yet. They are not written to `.opj`: the save
   warning names them ("layer N has K significance brackets that an Origin project file written here cannot hold") and
-  the `.opj.sheaf` companion keeps them.
+  the `.opj.argos` companion keeps them.
 
 **Paired and one-sample** (T519, Origin 2027's Multiple Comparisons Plot from a paired t-test and Significance Plot
-from a one-sample t-test; the drawing is Sheaf's, unmeasured).
+from a one-sample t-test; the drawing is Argos's, unmeasured).
 - Paired t-test: the two groups are the rows where both columns have a number, kept in step (so the plot shows the
   pairs the test used); one bracket with the report's "Prob", as for the two-sample test. The Scatter type also joins
   the two points of each pair with a grey 0.75 pt line (columns "Pair position" and "Pair value", one segment per pair
@@ -1859,11 +1859,11 @@ from a one-sample t-test; the drawing is Sheaf's, unmeasured).
   report sheet's button and the dialog read "Significance Plot...", the undo step "Significance plot", and the CLI
   prints "significance plot GraphN written to ...". One column gives one mark.
 
-**Two-way ANOVA** (T520; the choice of one factor per plot is Sheaf's, unmeasured). The report sheet keeps, for each
+**Two-way ANOVA** (T520; the choice of one factor per plot is Argos's, unmeasured). The report sheet keeps, for each
 factor (A, B, and with the interaction the cells "a / b", in the order of the report's comparison table), its groups
 (the numbers of each level, pooled over the other factor; of each cell), the groups `(i, j)` of each of its comparison
 rows and the row its rows start at (`ComparisonSource::sets`). The plot shows one of them: the dialog's **Factor** list
-(the two factor names, then both joined by "*" for the cells, such as "Dose*Strain"; default the first), `--factor a|b|cells` on `sheaf analyze anova2 ... --comparison-plot`
+(the two factor names, then both joined by "*" for the cells, such as "Dose*Strain"; default the first), `--factor a|b|cells` on `argos analyze anova2 ... --comparison-plot`
 (`--factor` on any other analysis, or `cells` with `--no-interaction`, is refused), `factor` in the layer's settings.
 The brackets read that factor's rows of "Prob" and "Significant" exactly as for the one-way ANOVA; the Y title takes
 the data column's unit (indexed data) or the unit all raw columns share. A factor without a comparison (cells without
@@ -1872,7 +1872,7 @@ numbers, or the cells of a model without the interaction) is refused with a mess
 **Where.** The report sheet of such a test shows a "Multiple Comparisons Plot..." button (for a one-sample t-test
 "Significance Plot...") at the right of the sheet tab strip, and Statistics > Multiple Comparisons Plot... works on the active sheet (a message when it is not such a report).
 The dialog has Plot Type, Error Bar (greyed for box and violin), Label (Asterisks or P-values), Significant only and
-its Threshold. `sheaf analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (every
+its Threshold. `argos analyze anova ... --comparison-plot OUT.(png|svg|pdf)` and the same on `analyze ttest` (every
 `--test`) with `--plot-type bar|box|violin|scatter`, `--error-bar sd|sem|ci95`, `--labels asterisks|p-values`,
 `--all-pairs`, `--threshold`; the graph also stays in a project saved with `--save`. MCP: the same option names in
 `analyze` for `anova` and `ttest` (`comparison_plot` is a path inside the allowed folders); the reply has
@@ -1914,7 +1914,7 @@ With df 0 (n = 4, two controls) Origin still prints r = -1 or 1 and "--" for p.
 
 **Refused (no report, the command returns false):** one variable only; a control column that is constant; two identical
 control columns; a variable that is also a control; a perfect correlation between the two variables (y = 2x + 1);
-n = 3 with one control. Origin gives no message to the script; Sheaf says why in a message.
+n = 3 with one control. Origin gives no message to the script; Argos says why in a message.
 
 **Report sheet** (a report tree, in the same book as the data): title "Partial Correlation Coefficients" with the time,
 then four sections: **Notes** (X-Function name, user name, time, "Data Filter" No), **Input Data** (a table `Data | Range` for
@@ -1929,15 +1929,15 @@ matrix of r only, with the variable names in column 1 (the first column of the c
 Unmeasured: the exact message texts of the refusals, whether the flag threshold follows another alpha (there is no alpha field),
 how the report looks with listwise deletion (the Notes lines were not compared), and the sheet names of a default run.
 
-**What Sheaf does (T81; `crates/calc/src/partcorr.rs`, `crates/core/src/analysis/partcorr.rs`, `dialogs/stats3_options.rs`,
-`sheaf analyze partial-corr`).** The six measured runs with data (a, b, c, d, e, g; 2 and 3 variables, 1 and 2 controls,
+**What Argos does (T81; `crates/calc/src/partcorr.rs`, `crates/core/src/analysis/partcorr.rs`, `dialogs/stats3_options.rs`,
+`argos analyze partial-corr`).** The six measured runs with data (a, b, c, d, e, g; 2 and 3 variables, 1 and 2 controls,
 pairwise and listwise with gaps, one- and two-tailed) are reproduced to the printed digits (`crates/calc/tests/origin_t81.rs`).
 The refusals are the six measured ones, each with a message that says why. With df 0 and two or more controls the coefficient is
 printed as -1 or 1 and has no p (Origin printed the same); with df 0 and one control it is refused. The window and the command
 have Origin's inputs (variables, controlling variables, Pairwise/Listwise, One-/Two-tailed, Show Significance, Flag Significant;
-defaults as measured). The report is a Sheaf sheet, not a copy of Origin's report tree: a descriptive table (variables, then
+defaults as measured). The report is an Argos sheet, not a copy of Origin's report tree: a descriptive table (variables, then
 controls), the matrix of coefficients (text with a `*` when "Flag Significant" is on) with the p-value and df matrices when "Show
-Significance" is on, a pair table in the result and the footer lines as notes. **Sheaf's own, unmeasured:** the sheet name
+Significance" is on, a pair table in the result and the footer lines as notes. **Argos's own, unmeasured:** the sheet name
 `PartialCorr1`, the refusal wording, the descriptive N under listwise deletion (the complete rows), the flag level fixed at 0.05.
 
 ## 25 Three-way ANOVA (T81, measured against Origin 2016 through its dialog)
@@ -1981,8 +1981,8 @@ likely one), the Raw layout, empty cells, rows with missing values, the mean plo
 comparison lists, the Levene numbers on a design with spread (the run used 2 numbers per cell, which makes it degenerate) and the
 two unidentified descriptive values.
 
-**What Sheaf does (T81; `crates/calc/src/anova3.rs`, `crates/core/src/analysis/anova3.rs`, `dialogs/stats3_options.rs`,
-`sheaf analyze anova3`).** Reproduced to the printed digits from the report sheet (`crates/calc/tests/origin_t81.rs`): both type III
+**What Argos does (T81; `crates/calc/src/anova3.rs`, `crates/core/src/analysis/anova3.rs`, `dialogs/stats3_options.rs`,
+`argos analyze anova3`).** Reproduced to the printed digits from the report sheet (`crates/calc/tests/origin_t81.rs`): both type III
 tables (balanced and unbalanced, Error and Total rows included), the descriptive statistics of A, A*B, A*B*C and all data, the
 means comparisons (Tukey, Bonferroni, LSD, Scheffe of A and B; the first eight Tukey pairs of A*B), Levene's DF, SS and MS, and the
 power of all seven effects at the actual and the three hypothetical sizes. Findings from reading the sheet cell by cell, all
@@ -1995,12 +1995,12 @@ implemented:
   A, B, C and A*B only (the dump holds no block for A*C, B*C or A*B*C).
 - Power: the noncentrality is `df1 * F * N / n` (n = the number of data), the denominator degrees of freedom `N - rank` (rank = the
   model's parameters, 12 here), and the "actual" size of an effect is `n` times the number of factors in it (24, 48 and 72); this
-  fits all 28 printed values, but it is one design, so it is Sheaf's reading of the rule.
+  fits all 28 printed values, but it is one design, so it is Argos's reading of the rule.
 - Levene: a one-way ANOVA of the absolute deviations from the finest cell means over the cells (the run's DF 11 and 12 and SS 1.04913).
 **Not reproduced, labelled:** Origin's Dunn-Sidak block of the three-way ANOVA prints a "Prob" column above 1 and swapped limits
-(it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Sheaf prints the correct Dunn-Sidak p and
+(it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Argos prints the correct Dunn-Sidak p and
 lists the Holm methods by increasing p as in the one-way ANOVA. Not built: the Mean Plot tab and graphs, the Raw layout, the Output
-tab (Plot Data, optional tables). **Sheaf's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
+tab (Plot Data, optional tables). **Argos's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
 blocks), the defaults of the dialog (all descriptive statistics, Tukey, Levene and power off), models with an interaction switched
 off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the formula is the standard one,
 checked only by hand).
@@ -2008,7 +2008,7 @@ checked only by hand).
 ## 26 Repeated measures ANOVA, one-way and two-way (T81, measured against Origin 2016 through its dialogs)
 
 Origin 2016's Statistics > ANOVA menu has **One-Way Repeated Measures ANOVA** (submenu "1 <Last used>", "Open Dialog..."),
-**Two-Way Repeated Measures ANOVA** and no single "Repeated Measures ANOVA..." item (that is the name in newer versions; Sheaf's
+**Two-Way Repeated Measures ANOVA** and no single "Repeated Measures ANOVA..." item (that is the name in newer versions; Argos's
 greyed item is replaced by the two Origin 2016 items). The X-Functions `ANOVAOneWayRM` and `ANOVATwoWayRM` have no script
 arguments: measured by automating the dialogs as in section 25. The result is a new sheet `ANOVAOneWayRM1` or `ANOVATwoWayRM1` in
 the input book. Data, numbers and the decoded columns: `tools/origin-ref/stats6/t81-origin.compact.json` (`rmanova1`, `rmanova2`).
@@ -2052,7 +2052,7 @@ Two-way descriptive statistics follow the same rule on the subjects' values aver
 taken as they are (cells): A level 1 mean 32.11473, SE 0.7067, limits 30.2981 / 33.93137 (t of 5 degrees of freedom); cell 1 SE
 0.67432.
 
-**What Sheaf does (T81, `sheaf_calc::rm_anova`, core `analysis/rmanova.rs`, `sheaf analyze rmanova`).** Menu items
+**What Argos does (T81, `argos_calc::rm_anova`, core `analysis/rmanova.rs`, `argos analyze rmanova`).** Menu items
 Statistics > ANOVA > One-Way Repeated Measures ANOVA... and Two-Way Repeated Measures ANOVA... (the single greyed "Repeated
 Measures ANOVA..." is gone). Indexed data only: columns factor, data, subject (one-way) or factor A, factor B, data, subject
 (two-way); levels and subjects may be text, levels are numbered in order of appearance. Each effect is tested on the subjects'
@@ -2070,7 +2070,7 @@ group with its own label column, as for the three-way ANOVA. Every number of bot
 blocks (to the printed digits; Tukey limits to 3e-4 relative) and the Holm orders and thresholds are reproduced by
 `crates/calc/tests/origin_t81.rs`.
 
-Sheaf's own, unmeasured: Interactions off in the two-way design simply leaves the A*B rows out (the error terms of A and B stay
+Argos's own, unmeasured: Interactions off in the two-way design simply leaves the A*B rows out (the error terms of A and B stay
 those of the full design); a subject without a number in every cell is left out with a note, a repeated number in one subject
 and cell is refused; the two-way multivariate tests and the two-way means comparisons are not offered (the Means Comparison tab of
 the two-way window only says so); Dunnett is not offered (it belongs to the Dunnett work); the confidence limits use the Input
@@ -2084,7 +2084,7 @@ errors, designs with a between-subjects factor (the dialog offers only the all-w
 
 Origin 2026b added One-Sample and Two-Sample Poisson Rate Test (Statistics: Hypothesis Testing).
 OriginLab's help describes the dialogs but prints no formulas, and the reference install (Origin 2016)
-has neither test, so Sheaf uses the textbook formulas (`crates/calc/src/poisson.rs`).
+has neither test, so Argos uses the textbook formulas (`crates/calc/src/poisson.rs`).
 
 - **Input** (Origin's Summarized form): Sample Size `n`, Total Occurrence `x` and Exposure `t` (the
   length of one observation: time, area, volume, items; default 1) of each sample. Raw and Indexed
@@ -2103,7 +2103,7 @@ has neither test, so Sheaf uses the textbook formulas (`crates/calc/src/poisson.
 - **Report** (`PoissonRate<n>` sheet): the hypotheses as notes, then an Exact and a Normal
   Approximation section, each with Total Occurrence, N, Exposure, Sample Rate (and for two samples
   the difference), Exact P or Z and P, and with intervals the headline LCL/UCL and the table of
-  confidence levels. CLI: `sheaf analyze poissontest FILE --total X[,X2] --size N[,N2]
+  confidence levels. CLI: `argos analyze poissontest FILE --total X[,X2] --size N[,N2]
   [--exposure T[,T2]] [--rate R | --difference D] [--tail ...] [--levels 90,95,99] [--no-exact |
   --no-normal] [--unpooled]`.
 - **Dialogs** (slice 2): Statistics > Hypothesis Testing > One-Sample Poisson Rate Test... and
@@ -2121,11 +2121,11 @@ app, which OriginLab's app page describes only by its options). Each value is cu
 whole number of leaf units; its last digit is the leaf and the digits before it the stem. Options, as on
 the app page:
 
-- **Leaf Unit**: Auto, or a positive number. Auto is Sheaf's rule (the page does not give Origin's):
+- **Leaf Unit**: Auto, or a positive number. Auto is Argos's rule (the page does not give Origin's):
   the power of ten one decade below the range of the data, so 12 to 87 has leaf unit 1 (stems are tens)
   and 0.5 to 4.9 has 0.1.
 - **Auto Split Stem**: when the display would have fewer than 5 lines, each stem gets two, leaves 0-4
-  then 5-9 (the 5 and the rule for "fewer" are Sheaf's reading of the page's "split at 5").
+  then 5-9 (the 5 and the rule for "fewer" are Argos's reading of the page's "split at 5").
 - **Max Number of Leaves per Stem** (50): more leaves on a line are counted and written as `+N`.
 - **Auto Trim Outliers**: values below Q1 - 1.5 IQR or above Q3 + 1.5 IQR (Origin's quartiles,
   `quantile_origin`) leave the stems and are listed on a `Low` line before them and a `High` line after.
@@ -2135,19 +2135,19 @@ most negative upward, so the 5-9 half of a split negative stem comes before its 
 between the first and the last line with data gets a line, empty ones too. Masked values and rows the
 worksheet filter hides are left out; text and empty cells are skipped.
 
-The result sheet (Sheaf's layout, Origin's report is not described) has one block of lines per input
+The result sheet (Argos's layout, Origin's report is not described) has one block of lines per input
 column: **Data** (the input's label), **Count**, **Stem** and **Leaf**; the notes give each column's
 leaf unit and whether its stems were split. Code: `crates/calc/src/stemleaf.rs`,
-`Tool::StemLeaf` in `crates/core/src/analysis/statistics.rs`. Command line (T279): `sheaf analyze stemleaf
+`Tool::StemLeaf` in `crates/core/src/analysis/statistics.rs`. Command line (T279): `argos analyze stemleaf
 FILE --y B [--leaf-unit U] [--split] [--max-leaves N] [--trim-outliers]`; the MCP `analyze` tool reaches it as
 `stemleaf` with the same options.
 
 ## 29 Quantile regression (T342, Origin 2019b app; not measured)
 
 Origin's Quantile Regression app (2019b) is not part of Origin 2016, so nothing here is copied from Origin; the
-statistics are the textbook ones (Koenker and Bassett 1978) and the layout is Sheaf's own.
+statistics are the textbook ones (Koenker and Bassett 1978) and the layout is Argos's own.
 
-**What is computed** (`sheaf_calc::quantreg`). For each quantile tau in (0, 1) the coefficients b of
+**What is computed** (`argos_calc::quantreg`). For each quantile tau in (0, 1) the coefficients b of
 `y = b0 + b1 x1 + ... + bk xk` (or without b0) minimize the sum of the check losses `rho(u) = u (tau - [u < 0])` of
 the residuals; tau = 0.5 is least absolute deviations. The linear programme (Koenker's dual, `max y'a` with
 `X'a = (1 - tau) X'1`, `0 <= a <= 1`) is solved with the Frisch-Newton interior-point method (Portnoy and Koenker
@@ -2171,7 +2171,7 @@ formulas evaluated in Python at the same coefficients (`standard_errors_match_st
 `re-workspace/scratch/t480/qr_se.py`, local only). A median fit need not be unique; another optimal vertex (scipy's,
 statsmodels' iterated fit) gives other errors. No confidence limits or tests between quantiles.
 
-**The tool** (`Tool::QuantReg`, Statistics > Quantile Regression..., `sheaf analyze quantreg --y X1[,X2..],Y`): the
+**The tool** (`Tool::QuantReg`, Statistics > Quantile Regression..., `argos analyze quantreg --y X1[,X2..],Y`): the
 chosen columns are the independent variables and, last, the dependent variable. Options: the quantiles (default
 0.1, 0.25, 0.5, 0.75, 0.9; `--quantiles`), Fit an intercept (default on; `--no-intercept`) and the graph (default
 on; `--no-graph`) and Standard errors (Robust, iid or None; `--se robust|iid|none`, T494). The result sheet
@@ -2183,9 +2183,9 @@ per quantile. A notes line per quantile writes the fitted equation.
 ## 30 Change point analysis (T346, Origin 2019b app; not measured)
 
 Origin's change-point app (2019b, beside Quantile Regression) is not part of Origin 2016, so nothing here is copied
-from Origin; the costs and penalties are those of R's `changepoint` package and the layout is Sheaf's own.
+from Origin; the costs and penalties are those of R's `changepoint` package and the layout is Argos's own.
 
-**What is computed** (`sheaf_calc::changepoint`). A series (in row order, missing values left out) is split into
+**What is computed** (`argos_calc::changepoint`). A series (in row order, missing values left out) is split into
 segments by minimizing the sum of the segment costs plus a penalty per change, solved exactly with PELT (Killick,
 Fearnhead and Eckley 2012). Costs (twice the negative normal log-likelihood): **Mean**, a change in mean with a
 common standard deviation estimated from the first differences (`MAD(diff) / 0.6745 / sqrt 2`, the ordinary standard
@@ -2199,7 +2199,7 @@ O(n^2) dynamic programme over every split) on 4 series and 10 settings each: the
 to 1e-9 (`crates/calc/tests/changepoint_exact.rs`, made by `tools/changepoint-ref.py`). With BIC or AIC the mean
 model finds many short segments in plain noise; MBIC is the default for that reason.
 
-**The tool** (`Tool::ChangePoint`, Statistics > Change Point Analysis..., `sheaf analyze changepoint --y COL
+**The tool** (`Tool::ChangePoint`, Statistics > Change Point Analysis..., `argos analyze changepoint --y COL
 [--change mean|variance|meanvar] [--penalty mbic|bic|aic|hq|NUMBER] [--min-segment N] [--no-graph]`): every chosen
 column is a series of its own. The result sheet `ChangePointN` has one row per segment: Segment, Start row, End
 row, Start X, End X (the column's X, else the row number), N, Mean, Standard deviation; then, with the graph, the
@@ -2208,9 +2208,9 @@ segments start and the penalty used.
 
 ## 31 Binned scatter (T356, Origin 2027 feature; not measured)
 
-Origin 2027 adds binned scatter plots; Origin 2016 has none, so this is Sheaf's own. Statistics > Descriptive
-Statistics > Binned Scatter... (`Tool::BinScatter`, `sheaf analyze binscatter --y COL [--bins N] [--equal-width |
---width W] [--error none|sd|se|ci] [--fit] [--no-graph]`, `sheaf_calc::binned_scatter`): every chosen column is binned against its X column (or the row
+Origin 2027 adds binned scatter plots; Origin 2016 has none, so this is Argos's own. Statistics > Descriptive
+Statistics > Binned Scatter... (`Tool::BinScatter`, `argos analyze binscatter --y COL [--bins N] [--equal-width |
+--width W] [--error none|sd|se|ci] [--fit] [--no-graph]`, `argos_calc::binned_scatter`): every chosen column is binned against its X column (or the row
 number); rows with a missing X or Y are left out. Bins of equal counts (default, 10 bins): the points in X order are
 cut into N groups whose sizes differ by at most one, the first `count % N` holding one more; a bin's X range is its
 smallest and largest X. Bins of equal width: N intervals from the smallest to the largest X (the last includes its
@@ -2230,8 +2230,8 @@ the bins' mean X (before T501 the graph's plots pointed at the label and table c
 ## 32 Time series pivot (T358, Origin 2025 feature; not measured)
 
 Origin 2025 adds a Time Series Pivot (aggregation of timestamped records by calendar intervals, with fiscal
-calendars and custom intervals); Origin 2016 has none, so this is Sheaf's own. Worksheet > Time Series Pivot...
-(`Tool::TimePivot`, `sheaf analyze timepivot --y COL [--period minute|hour|day|week|month|quarter|year] [--stat
+calendars and custom intervals); Origin 2016 has none, so this is Argos's own. Worksheet > Time Series Pivot...
+(`Tool::TimePivot`, `argos analyze timepivot --y COL [--period minute|hour|day|week|month|quarter|year] [--stat
 sum|mean|count|min|max|median]`): the X column holds date or date-time numbers (`crate::datetime`); every chosen Y
 column is summarized per calendar period (default: the mean per day). A period starts at the minute, the hour,
 midnight, the Monday of the week, the first of the month, of the quarter (January, April, July, October) or of the
@@ -2258,8 +2258,8 @@ counts the groups.
 
 ## 33 Manhattan plot (T362, Origin 2017 app; not measured)
 
-Origin's Manhattan Plot app (2017 Pro) is not part of Origin 2016, so this is Sheaf's own. Statistics > Manhattan
-Plot... (`Tool::Manhattan`, `sheaf analyze manhattan --y GROUP,POS,P [--threshold 5e-8] [--palette] [--gap PCT]
+Origin's Manhattan Plot app (2017 Pro) is not part of Origin 2016, so this is Argos's own. Statistics > Manhattan
+Plot... (`Tool::Manhattan`, `argos analyze manhattan --y GROUP,POS,P [--threshold 5e-8] [--palette] [--gap PCT]
 [--label-hits] [--no-graph]`): the chosen
 columns are the group (chromosome; numbers or text), the position and the p-value; with two chosen columns
 (position, p-value) the group is the sheet's X column for them. Rows with a missing group or position, or a p outside
@@ -2278,12 +2278,12 @@ The X axis places the group name at the midpoint of the group's plotted cumulati
 Groups with a shared midpoint are named on the same tick. The graph keeps these positions and names
 in the Special Ticks list with automatic ticks suppressed while the list has entries.
 Origin's Manhattan Plot app uses its chromosome input for the labels by default. The midpoint rule
-describes Sheaf's placement. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
+describes Argos's placement. [OriginLab Manhattan Plot app](https://www.originlab.com/FileExchange/details.aspx?fid=324)
 
 ## 34 Autocorrelation (T363, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the textbook
-formulas (Box, Jenkins and Reinsel). Statistics > Autocorrelation... (`Tool::Acf`, `sheaf analyze acf --y COL[,COL..]
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the textbook
+formulas (Box, Jenkins and Reinsel). Statistics > Autocorrelation... (`Tool::Acf`, `argos analyze acf --y COL[,COL..]
 [--lags N] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order, missing values
 left out. With `n` values and mean `m`, the ACF at lag `k` is `r_k = sum_{t<n-k} (x_t - m)(x_{t+k} - m) / sum (x_t -
 m)^2`; its bounds are `+-z * sqrt((1 + 2 sum_{j<k} r_j^2) / n)` (Bartlett), `z` the normal quantile of the confidence
@@ -2298,8 +2298,8 @@ seasonal decomposition and ARIMA are not built.
 
 ## 35 Rare event charts, G and T (T364, Origin 2027 Quality apps; not measured)
 
-Origin's G and T control charts (2027 Pro Quality improvement apps) are not part of Origin 2016, so this is Sheaf's
-own. Statistics > Rare Event Chart (G/T)... (`Tool::RareChart`, `sheaf analyze rarechart --y COL[,COL..] [--chart
+Origin's G and T control charts (2027 Pro Quality improvement apps) are not part of Origin 2016, so this is Argos's
+own. Statistics > Rare Event Chart (G/T)... (`Tool::RareChart`, `argos analyze rarechart --y COL[,COL..] [--chart
 g|t] [--limits probability|sigma] [--distribution weibull|exponential] [--sigma 3] [--no-graph]`): every chosen column
 is a chart of its own, in row order, missing values left out, at least 2 values. With `alpha` the normal upper tail
 beyond `sigma` (0.00135 for 3):
@@ -2320,8 +2320,8 @@ Benneyan G chart variants, are not built.
 
 ## 36 Process capability, normal and nonnormal (T365, Origin 2027 Quality apps; not measured)
 
-Origin 2027's Quality improvement apps add nonnormal process capability; Sheaf has no Origin 2016 capability window
-to copy, so this is Sheaf's own. Statistics > Process Capability... (`Tool::Capability`, `sheaf analyze capability
+Origin 2027's Quality improvement apps add nonnormal process capability; Argos has no Origin 2016 capability window
+to copy, so this is Argos's own. Statistics > Process Capability... (`Tool::Capability`, `argos analyze capability
 --y COL[,COL..] [--lsl L] [--usl U] [--subgroup 1] [--model normal|lognormal|weibull|boxcox|johnson] [--lambda L]
 [--cpm-target T] [--confidence 95] [--no-graph]`): every chosen
 column is a process of its own, in row order, missing values left out; at least one limit is needed, and LSL < USL.
@@ -2359,7 +2359,7 @@ column is a process of its own, in row order, missing values left out; at least 
   deviation, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`; Ppk by Bissell's
   approximation `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`. The columns Pp lower, Pp upper, Ppk lower and Ppk
   upper end the sheet; a note names the level.
-- **Within intervals** (T522; Sheaf's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
+- **Within intervals** (T522; Argos's choices, unmeasured): Cp and Cpk the same way with the within deviation and its
   degrees of freedom `nu` in place of `n - 1` (`Cp sqrt(chi2(a/2, nu) / nu)` to `Cp sqrt(chi2(1 - a/2, nu) / nu)`, a
   chi-square with non-integer `nu`; `Cpk -+ z sqrt(1 / 9n + Cpk^2 / 2 nu)`). `nu` gives the estimate the relative
   variance of a sample deviation, `Var(s_hat) / sigma^2 = 1 / (2 nu)`: for `k` complete subgroups (R bar / d2) the
@@ -2372,7 +2372,7 @@ column is a process of its own, in row order, missing values left out; at least 
   against numpy/scipy (`tools/capability-cp-ci-ref.py`, `crates/calc/tests/capability_cp_ci_reference.rs`: six cases,
   moving ranges and subgroups of 3, 4 and 5, one limit, a short sample, Box-Cox; d2 and d3 integrated there, the
   correlation by a double integral, and `nu` confirmed by simulating 200 000 samples to 3 %) to 1e-9.
-- **Pooled within deviation** (T523; Minitab's default for subgroups, Sheaf's choice of option, unmeasured): the
+- **Pooled within deviation** (T523; Minitab's default for subgroups, Argos's choice of option, unmeasured): the
   window's "Within sigma: R bar / d2 | Pooled SD" (Pooled SD only with subgroups of 2 or more) and `--within pooled`
   (refused with `--subgroup 1`). The values are cut into subgroups of m in row order, a short last one kept;
   `s_p = sqrt(sum of squares about each subgroup's mean / d)`, `d = sum (n_i - 1)`, and the within sigma is
@@ -2381,13 +2381,13 @@ column is a process of its own, in row order, missing values left out; at least 
   "pooled deviation of subgroups of m over c4". Checked against numpy/scipy (`tools/capability-pooled-ref.py`,
   `crates/calc/tests/capability_pooled_reference.rs`: five cases, subgroups of 2 to 6 with short last groups, one
   limit, Box-Cox; c4 against the textbook table and `s_p / c4` unbiased in simulation) to 1e-9.
-- **S bar** (T596; Minitab's option, Sheaf's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
+- **S bar** (T596; Minitab's option, Argos's weights, unmeasured): "Within sigma: S bar / c4" (`--within sbar`) takes
   the mean subgroup standard deviation over c4 (complete subgroups of the size, or the ID column's subgroups), as
   `sum h_i s_i / c4(n_i) / sum h_i` with `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of each
   unbiased `s_i / c4(n_i)` (equal sizes give S bar / c4), with `sum h_i / 2` degrees of freedom for the intervals;
   subgroups of one value are left out. Checked against numpy (the T587 reference, its unbiasedness and degrees of
   freedom by simulating 100 000 samples) to 1e-9.
-- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Sheaf's estimates, unmeasured): with "Last
+- **Subgroups from an ID column** (T587; Minitab's subgroup ID column, Argos's estimates, unmeasured): with "Last
   column: subgroup IDs" (`--subgroup-column`) the last chosen column holds subgroup IDs (text or numbers); consecutive
   rows with the same ID form a subgroup (an ID that comes back later starts a new one), rows without a number or an
   ID are left out, and the subgroup size is not used. Ranges: the within sigma is `sum f_i R_i / d2(n_i) / sum f_i`
@@ -2424,8 +2424,8 @@ of Cpm are not built.
 
 ## 37 Distribution Overview plot for right-censored data (T366, Origin 2026b; not measured)
 
-Origin 2026b's Distribution Overview plot is not part of Origin 2016, so this is Sheaf's own. Statistics > Survival
-Analysis > Distribution Overview Plot... (`Tool::LifeDist`, `sheaf analyze lifedist --y TIME,CENSOR [--distribution
+Origin 2026b's Distribution Overview plot is not part of Origin 2016, so this is Argos's own. Statistics > Survival
+Analysis > Distribution Overview Plot... (`Tool::LifeDist`, `argos analyze lifedist --y TIME,CENSOR [--distribution
 weibull|lognormal|exponential|normal] [--censor 1] [--no-graph]`): the chosen columns are the time and the censor
 column, as for the Kaplan-Meier estimator (a case is right-censored when its censor cell equals the censoring value;
 masked censor cells and missing times leave the case out). The distribution is fitted by maximum likelihood with right
@@ -2447,8 +2447,8 @@ regression with life data are not built.
 
 ## 38 Stability study and shelf life, ICH Q1E (T368, Origin 2027 Quality app; not measured)
 
-Origin 2027's stability-study app is not part of Origin 2016, so this is Sheaf's own, after ICH Q1E. Statistics >
-Stability Study... (`Tool::Stability`, `sheaf analyze stability --y TIME,RESPONSE[,BATCH] [--lsl L] [--usl U]
+Origin 2027's stability-study app is not part of Origin 2016, so this is Argos's own, after ICH Q1E. Statistics >
+Stability Study... (`Tool::Stability`, `argos analyze stability --y TIME,RESPONSE[,BATCH] [--lsl L] [--usl U]
 [--confidence 95] [--alpha 0.25] [--no-graph]`): rows with a missing time, response or batch are left out; numeric batch
 labels are sorted, text labels keep their first order; every batch needs two different times and the separate-lines
 model a residual degree of freedom. Three least-squares models: separate intercepts and slopes, separate intercepts
@@ -2468,10 +2468,10 @@ estimates, transformed responses and extrapolation rules are not built.
 ## 39 Acceptance sampling by attributes (T369, Origin 2026b Pro app; not measured)
 
 Origin 2026b's Acceptance Sampling app designs or evaluates lot-acceptance plans; Origin 2016 has nothing to copy,
-so this is Sheaf's own, checked against scipy (`tools/acceptance-ref.py`, `crates/calc/tests/acceptance_reference.rs`;
+so this is Argos's own, checked against scipy (`tools/acceptance-ref.py`, `crates/calc/tests/acceptance_reference.rs`;
 no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no worksheet data, one undo step
-"Acceptance sampling") and `sheaf analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05] [--beta 0.10] [--n N
---c C] [--lot N] [--export oc.csv] [--save p.sheaf]` (`sheaf_calc::acceptance`, `Project::acceptance_sampling`):
+"Acceptance sampling") and `argos analyze acceptance [--aql 0.01] [--ltpd 0.05] [--alpha 0.05] [--beta 0.10] [--n N
+--c C] [--lot N] [--export oc.csv] [--save p.argos]` (`argos_calc::acceptance`, `Project::acceptance_sampling`):
 
 - **Single sampling plan by attributes**: take `n` items, accept the lot with at most `c` defective. The probability
   of acceptance at a fraction defective `p` is binomial, `Pa(p) = P(X <= c)`, `X ~ B(n, p)` (type B; the lot is
@@ -2493,9 +2493,9 @@ no Origin numbers). Statistics > Acceptance Sampling... (a window that needs no 
 
 ## 40 Seasonal decomposition (T370, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the classical
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
 method (statsmodels' `seasonal_decompose` without trend extrapolation). Statistics > Seasonal Decomposition...
-(`Tool::Decompose`, `sheaf analyze decompose --y COL[,COL..] [--period 12] [--model additive|multiplicative]
+(`Tool::Decompose`, `argos analyze decompose --y COL[,COL..] [--period 12] [--model additive|multiplicative]
 [--stl [--stl-seasonal 7] [--robust]] [--no-graph]`): every chosen column is a series of its own, in row order, complete in the chosen rows (a missing value
 is refused), with at least two full periods; the multiplicative model needs values above 0. With period `m` the trend
 is the centred moving average of `m` points (odd `m`) or of `m + 1` points with half weights at the ends (even `m`),
@@ -2509,7 +2509,7 @@ part and the residuals. Checked against numpy (`tools/decompose-ref.py`, `crates
 to 1e-10.
 
 **STL** (T498; the window's "STL (loess), seasonal smoother" with Robust, `--stl [--stl-seasonal ns] [--robust]`;
-`sheaf_calc::stl`): Cleveland, Cleveland, McRae and Terpenning's (1990) seasonal-trend decomposition by loess, as
+`argos_calc::stl`): Cleveland, Cleveland, McRae and Terpenning's (1990) seasonal-trend decomposition by loess, as
 statsmodels' `STL` runs their Fortran `stl`, all smoothers of degree 1 at every point. The seasonal smoother's length
 `ns` is odd and at least 3 (7 by default); the trend's `nt` is the smallest odd integer at least `1.5 m / (1 - 1.5 /
 ns)` and the low-pass filter's `nl` the smallest odd integer above `m`. Each inner pass (5; 2 when robust) smooths
@@ -2529,9 +2529,9 @@ fitted), trend extrapolation of the classical method.
 
 ## 41 Stationarity tests, ADF and KPSS (T372, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the conventions
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the conventions
 of statsmodels' `adfuller` and `kpss` (nlags "legacy"). Statistics > Stationarity Tests (ADF, KPSS)...
-(`Tool::Stationarity`, `sheaf analyze stationarity --y COL[,COL..] [--adf-terms constant|trend|none] [--adf-lags P]
+(`Tool::Stationarity`, `argos analyze stationarity --y COL[,COL..] [--adf-terms constant|trend|none] [--adf-lags P]
 [--kpss-null level|trend] [--kpss-lags L | --kpss-auto]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows.
 
@@ -2562,9 +2562,9 @@ against statsmodels 0.15 on three series (`adf_p_values_critical_values_and_kpss
 
 ## 42 Exponential smoothing forecast (T374, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own, with the classical
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own, with the classical
 recursions and statsmodels' "legacy-heuristic" initial states. Statistics > Exponential Smoothing Forecast...
-(`Tool::ExpSmooth`, `sheaf analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative|auto] [--period
+(`Tool::ExpSmooth`, `argos analyze forecast --y COL[,COL..] [--model simple|holt|additive|multiplicative|auto] [--period
 12] [--constants a[,b[,g]]] [--horizon 10] [--damped] [--phi P] [--confidence 95] [--no-graph]`): every chosen column is a series of its own, in row order,
 complete in the chosen rows (simple needs 2 values, Holt 3, Holt-Winters two periods; multiplicative needs values
 above 0).
@@ -2602,9 +2602,9 @@ above 0).
   simple, Holt, damped Holt, additive and multiplicative Holt-Winters with given constants (the multiplicative states
   by scipy's `least_squares`), SSE to 1e-9 relative and initial states
   and forecasts to 1e-7 against an independent least-squares fit whose SSE agrees with statsmodels'
-  `ExponentialSmoothing(initialization_method="estimated")` to 1e-6; with fitted constants Sheaf's SSE is not above
+  `ExponentialSmoothing(initialization_method="estimated")` to 1e-6; with fitted constants Argos's SSE is not above
   statsmodels' optimum). statsmodels' forecasts that use the season updated by the last value read a different value
-  there (also with known initial states); Sheaf keeps the component-form update for the last value.
+  there (also with known initial states); Argos keeps the component-form update for the last value.
 - **Prediction intervals** (T427; `--confidence`, 95 % by default): written as `l' = l + phi b + a e`, `b' = phi b + a
   beta e`, `s' = s + gamma e` (`e` the one-step error) the recursions are the additive-error state space models,
   whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)`, `c_j = a (1 + beta (phi + ... + phi^j)) +
@@ -2625,8 +2625,8 @@ SSE-based AIC above, not an ETS likelihood).
 
 ## 43 ARIMA forecast (T376, Origin 2024b Time Series Analysis app; not measured)
 
-Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Sheaf's own. Statistics > ARIMA
-Forecast... (`Tool::Arima`, `sheaf analyze arima --y COL[,COL..] [--p 1] [--d 0] [--q 0] [--no-constant] [--horizon
+Origin's Time Series Analysis app (2024b Pro) is not part of Origin 2016, so this is Argos's own. Statistics > ARIMA
+Forecast... (`Tool::Arima`, `argos analyze arima --y COL[,COL..] [--p 1] [--d 0] [--q 0] [--no-constant] [--horizon
 10] [--confidence 95] [--auto [--max-p 3] [--max-q 3]] [--sp P] [--sd D] [--sq Q] [--period s] [--method css|ml]
 [--no-graph]`): every
 chosen column is a series of its own, in row order, complete in the chosen
@@ -2687,8 +2687,8 @@ invertibility constraints on CSS fits, exact likelihood with the integrated part
 
 ## 44 Random forest (T377, Origin 2026b Pro app; not measured)
 
-Origin 2026b's Random Forest app is not part of Origin 2016, so this is Sheaf's own (the CART and random forest of
-Breiman, with fully stated rules). Statistics > Random Forest (Machine Learning)... (`Tool::RandomForest`, `sheaf
+Origin 2026b's Random Forest app is not part of Origin 2016, so this is Argos's own (the CART and random forest of
+Breiman, with fully stated rules). Statistics > Random Forest (Machine Learning)... (`Tool::RandomForest`, `argos
 analyze randomforest --y PRED[,PRED..],RESPONSE [--task auto|classification|regression] [--trees 100] [--mtry 0]
 [--min-leaf 0] [--max-depth 0] [--seed 1] [--no-graph]`): the predictors are numeric columns and the last column is the
 response, classes (a text column, or numbers with `classification`; classes are numbered in their first order) or
@@ -2721,9 +2721,9 @@ prediction of new rows and saved models are not built.
 ## 45 Two-level factorial designs and effects (T380, base of Origin 2027's split-plot designs; not measured)
 
 Origin 2016 has no design of experiments, and Origin 2027's two-level split-plot designs need this base, so this is
-Sheaf's own. Statistics > Two-Level Experiments:
+Argos's own. Statistics > Two-Level Experiments:
 
-- **Factorial Design...** (`Tool::FactorialDesign`, `sheaf analyze factorial-design FILE --y COL [--factors 3]
+- **Factorial Design...** (`Tool::FactorialDesign`, `argos analyze factorial-design FILE --y COL [--factors 3]
   [--fraction 0] [--replicates 1] [--center-points 0] [--no-randomize] [--seed 1]`) reads no data; it writes a new sheet
   `DesignN` in the book (Run order, Standard order, one column per factor A, B, ... with coded levels -1/+1, and an empty
   Response column). Full designs take 2 to 10 factors; `2^(k-p)` fractions use Montgomery's standard generators for
@@ -2732,7 +2732,7 @@ Sheaf's own. Statistics > Two-Level Experiments:
   F=ACD, G=ABC, H=ABD. Standard order runs the base factors as a full design with A alternating fastest; replicates
   repeat it, centre points (all 0) follow, and the run order is a Fisher-Yates shuffle with the 64-bit LCG of section
   44 from the seed. The resolution is the shortest word of the defining relation.
-- **Factorial Effects...** (`Tool::FactorialEffects`, `sheaf analyze factorial-effects FILE --y F1[,F2..],RESPONSE
+- **Factorial Effects...** (`Tool::FactorialEffects`, `argos analyze factorial-effects FILE --y F1[,F2..],RESPONSE
   [--no-graph]`): rows missing a factor or the response are left out; each factor is coded to -1..+1 from its smallest
   and largest value. The model is the intercept, the main effects and the two-factor interactions in order; a term
   whose column is a multiple of an earlier one is left out as an alias (listed), and terms stop at `n - 1`. Least
@@ -2749,7 +2749,7 @@ fold-over, Plackett-Burman, response surfaces, half-normal plots and higher-orde
 ## 45a Mixture designs (T386, Origin 2026b's "mixture designs with several totals"; not measured)
 
 Origin 2016 has no design of experiments; the designs are the textbook ones (Cornell, *Experiments with
-Mixtures*; `sheaf_calc::mixture`). Statistics > Two-Level Experiments > Mixture Design... (CLI `analyze
+Mixtures*; `argos_calc::mixture`). Statistics > Two-Level Experiments > Mixture Design... (CLI `analyze
 mixture-design --components Q [--centroid-design] [--degree M] [--axial] [--centroid] [--replicates R]
 [--totals T1,T2] [--lower L1,L2,..] [--no-randomize] [--seed S]`; `Tool::MixtureDesign`):
 
@@ -2770,16 +2770,16 @@ mixture-design --components Q [--centroid-design] [--degree M] [--axial] [--cent
 
 ## 46 Two-level split-plot designs and effects (T382, Origin 2027 Quality app; not measured)
 
-Origin 2027's two-level split-plot experiments are not part of Origin 2016, so this is Sheaf's own, on section 45.
+Origin 2027's two-level split-plot experiments are not part of Origin 2016, so this is Argos's own, on section 45.
 Statistics > Two-Level Experiments:
 
-- **Split-Plot Design...** (`Tool::SplitPlotDesign`, `sheaf analyze split-plot-design FILE --y COL
+- **Split-Plot Design...** (`Tool::SplitPlotDesign`, `argos analyze split-plot-design FILE --y COL
   [--whole-plot-factors 1] [--subplot-factors 2] [--replicates 2] [--no-randomize] [--seed 1]`) reads no data; it
   writes a new sheet `SplitPlotN` (Run order, Whole plot, factor columns A, B, ... with the whole-plot factors first,
   an empty Response). Each whole plot holds one combination of the hard-to-change factors (a full `2^w` design,
   replicated) and every combination of the `s` subplot factors (`w + s <= 8`). Randomizing shuffles the whole plots,
   then the subplots within each, with the 64-bit LCG of section 44.
-- **Split-Plot Effects...** (`Tool::SplitPlotEffects`, `sheaf analyze split-plot-effects FILE --y
+- **Split-Plot Effects...** (`Tool::SplitPlotEffects`, `argos analyze split-plot-effects FILE --y
   PLOT,F1[,F2..],RESPONSE [--whole-plot-factors 1] [--no-graph]`): the first column numbers the whole plots, the first
   `w` factor columns are the whole-plot factors. Every whole plot must hold the same number of runs and one level of
   each whole-plot factor. The effects are those of section 45 (full model, coded factors); terms of whole-plot factors
@@ -2797,9 +2797,9 @@ designs, split-split-plot designs and variance components are not built.
 
 ## 47 Distribution analysis with arbitrary censoring (T384, Origin 2026b; not measured)
 
-Origin 2026b's distribution analysis with arbitrary censoring is not part of Origin 2016, so this is Sheaf's own,
+Origin 2026b's distribution analysis with arbitrary censoring is not part of Origin 2016, so this is Argos's own,
 extending section 37. Statistics > Survival Analysis > Distribution Analysis (Arbitrary Censoring)...
-(`Tool::LifeDistArbitrary`, `sheaf analyze lifedist-interval --y START,END [--distribution
+(`Tool::LifeDistArbitrary`, `argos analyze lifedist-interval --y START,END [--distribution
 weibull|lognormal|exponential|normal] [--no-graph]`): each row is the window in which a unit failed. Equal start and end
 mean an exact failure (`ln f(t)`), an empty end that it was still working at the start (right-censored, `ln S(t)`), an
 empty start that it failed before the end (left-censored, `ln F(t)`), otherwise that it failed between them
@@ -2816,14 +2816,14 @@ fitted distribution's probability axis as in section 37 (Weibull axis and log ti
 probability axis and log time for lognormal, probability axis for normal), with the fitted line; the sheet gets the
 columns Turnbull upper end, Percent failed (Turnbull), Line time and Fitted percent failed. Checked against scipy
 (`tools/interval-censor-ref.py`, `crates/calc/tests/interval_censor_reference.rs`: the log-likelihood at scipy's
-optimum to 1e-10, Sheaf's maximum no lower, parameters to 1e-5; scipy's own `fit(CensoredData)` agrees to 1e-3).
+optimum to 1e-10, Argos's maximum no lower, parameters to 1e-5; scipy's own `fit(CensoredData)` agrees to 1e-3).
 Nonparametric (Turnbull) estimates are section 53 (and the probability plot's points, T438), frequency columns
 section 49 and life-data regression section 48.
 
 ## 48 Life data regression (T391, Origin 2026b; not measured)
 
-Origin 2026b's regression with life data is not part of Origin 2016, so this is Sheaf's own: accelerated failure time
-models. Statistics > Survival Analysis > Life Data Regression... (`Tool::LifeRegression`, `sheaf analyze lifereg --y
+Origin 2026b's regression with life data is not part of Origin 2016, so this is Argos's own: accelerated failure time
+models. Statistics > Survival Analysis > Life Data Regression... (`Tool::LifeRegression`, `argos analyze lifereg --y
 COV[,COV..],TIME,CENSOR [--distribution weibull|lognormal|exponential] [--censor 1] [--percentiles 10,50,90] [--at
 V[,V..]] [--confidence 95]`): the chosen columns are numeric
 covariates, then the time (above 0) and the censor column (a case is right-censored when its cell equals the censoring
@@ -2868,7 +2868,7 @@ each coefficient compares its level with the first; a missing cell leaves the ro
 than 50 is refused, and covariate values for percentiles or survival curves are given per indicator column. Checked by
 fitting the same data with hand-made 0/1 columns (`crates/core/src/analysis/lifedist.rs`).
 **Reference levels** (T524): "Reference levels of text covariates" (both dialogs; comma-separated) and `--reference
-LEVEL,...` on `sheaf analyze lifereg` and `cox` name baselines: a text covariate with one of the named levels (the
+LEVEL,...` on `argos analyze lifereg` and `cox` name baselines: a text covariate with one of the named levels (the
 first named one it has) is compared against it, its other levels in the usual order; a named level that no text
 covariate has is refused. A note names every text covariate's baseline ("g against mid"). Checked as above with
 hand-made indicators against the chosen level.
@@ -2890,9 +2890,9 @@ missing. A term that does not name two different chosen covariates is refused. C
 survival curves are given per design column, products included. Checked against hand-made product columns.
 ## 49 Frequency columns of the life-data tools (T394, Origin 2026b; not measured)
 
-Origin 2026b's life-data analyses take an optional frequency input; so do Sheaf's Distribution Overview Plot (section
+Origin 2026b's life-data analyses take an optional frequency input; so do Argos's Distribution Overview Plot (section
 37), Distribution Analysis (Arbitrary Censoring) (section 47) and Life Data Regression (section 48): with "Last column:
-frequency (count) of each row" ticked (`--frequency` on `sheaf analyze lifedist`, `lifedist-interval` and `lifereg`),
+frequency (count) of each row" ticked (`--frequency` on `argos analyze lifedist`, `lifedist-interval` and `lifereg`),
 the last chosen column holds how many units each row stands for. A row of frequency `k` counts exactly as `k` copies
 of it (the fits, counts, plotting positions and graphs are those of the written-out rows); a frequency of 0 leaves
 the row out, a missing, negative or fractional one is refused, and the frequencies may add up to at most 1,000,000
@@ -2903,11 +2903,11 @@ the optional group column, `analyze kaplan-meier --frequency`) and Cox regressio
 
 ## 50 qPCR relative quantification and standard curves (T397, Origin 2027 Pro assay apps; not measured)
 
-Origin 2027's assay apps analyze qPCR experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
+Origin 2027's assay apps analyze qPCR experiments; Origin 2016 has none, so this is Argos's own. Statistics >
 Quantitative Assays (named Quantitative PCR before T584 added Western blots to it), qPCR Relative Quantification... and
 qPCR Standard Curve...:
 
-- **Relative Quantification...** (`Tool::Qpcr`, `sheaf analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..] [--control NAME]
+- **Relative Quantification...** (`Tool::Qpcr`, `argos analyze qpcr --y GROUP,TARGET_CT,REFERENCE_CT[,REFERENCE_CT..] [--control NAME]
   [--e-target 2] [--e-reference 2] [--confidence 95] [--no-graph]`): wells with a missing Ct are left out; groups keep
   their first order and the control is the named group (default the first); every group needs two wells. Per group,
   `dCt = Ct_target - Ct_reference` (mean, sample SD) and `ddCt = mean dCt - mean dCt(control)`. The expression ratio is
@@ -2930,19 +2930,19 @@ qPCR Standard Curve...:
   on the rest until two remain; Stability order (steadiest first) and M at exclusion (the last pair shares its M)
   follow, then Pairwise variation `V n/n+1`, the sample SD across the wells of `log2(NF_n / NF_n+1)` with `NF_n` the
   geometric mean quantity of the `n` steadiest genes (below 0.15: `n` genes suffice); notes repeat both.
-- **Standard Curve...** (`Tool::QpcrCurve`, `sheaf analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
+- **Standard Curve...** (`Tool::QpcrCurve`, `argos analyze qpcr-curve --y QUANTITY,CT [--no-graph]`): Ct against
   `log10` quantity by least squares (quantities above 0); slope, intercept, R^2, amplification factor `E = 10^(-1/slope)`
   and efficiency `(E - 1) 100 %`, with the curve graph.
 
 Checked against numpy and scipy (`tools/qpcr-ref.py`, `crates/calc/tests/qpcr_reference.rs`: Livak and Pfaffl on three
 groups, a ten-point standard curve) to 1e-10. Plate layouts, melt curves and outlier wells are not built; Western blot quantification is section 54.
 
-## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Sheaf's own, not measured)
+## 51 Monte Carlo simulation (T393, Origin 2027's Monte Carlo app; Argos's own, not measured)
 
 Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-carlo FILE --y Y --input NAME=DIST(...) [--input ...]
 --formula EXPR [--samples N] [--seed S] [--lsl L] [--usl U] [--optimize NAME=LOW:HIGH ...] [--aim T]
 [--correlation A,B=R ...] [--no-graph]`;
-`Tool::MonteCarlo`, `sheaf_calc::montecarlo`):
+`Tool::MonteCarlo`, `argos_calc::montecarlo`):
 
 - **Inputs**, one per line in the window: `name = normal(mean, sd)`, `uniform(low, high)`, `lognormal(mu, sigma)`
   (of `ln x`), `triangular(low, mode, high)` or `constant(value)`; `#` starts a comment. Names are letters, digits
@@ -2957,7 +2957,7 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
   constant); notes with the number of draws and seed, the specification (share of draws outside, Cp =
   (USL - LSL)/6s with both limits, Cpk = min(USL - mean, mean - LSL)/3s or the one-sided form) and the input the
   output follows most.
-- **Optimization** (T490, the last step of Origin's workflow; Sheaf's own): Optimize centres of, `name = low:high`
+- **Optimization** (T490, the last step of Origin's workflow; Argos's own): Optimize centres of, `name = low:high`
   for up to 4 inputs (`,` or `;` between them). Each input's centre (the mean of a normal, the middle of a uniform,
   the mode of a triangular, the median `e^mu` of a lognormal, a constant's value) moves within its range, the
   distribution keeping its shape (a lognormal is scaled), with the same random numbers throughout (common random
@@ -2989,10 +2989,10 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
 ## 52 Cox proportional hazards (T408, Origin 2026b; not measured)
 
 Origin 2026b's reliability and survival tools add Cox regression, which Origin 2016 does not have, so this is
-Sheaf's own. Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `sheaf analyze cox --y
+Argos's own. Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
 COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
 [--residuals] [--ph-test] [--no-graph]`,
-`sheaf_calc::cox`): the chosen columns are
+`argos_calc::cox`): the chosen columns are
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`
 maximizes Breslow's partial likelihood (tied failure times share one risk set) by Newton's method from 0, halving a
@@ -3035,10 +3035,10 @@ available here). Text (factor) covariates are T516 (section 48); time-varying co
 ## 53 Turnbull nonparametric estimate with arbitrary censoring (T409, Origin 2026b; not measured)
 
 Origin 2026b's reliability tools estimate the failure distribution of arbitrarily censored data without a model; not
-in Origin 2016, so this is Sheaf's own. Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary
-Censoring)... (`Tool::Turnbull`, `sheaf analyze turnbull --y START,END [--frequency] [--no-graph] [--confidence P]
+in Origin 2016, so this is Argos's own. Statistics > Survival Analysis > Nonparametric Analysis (Arbitrary
+Censoring)... (`Tool::Turnbull`, `argos analyze turnbull --y START,END [--frequency] [--no-graph] [--confidence P]
 [--band]`,
-`sheaf_calc::turnbull`): the rows are read as in section 47 (equal = exact `[t, t]`, empty end = right-censored
+`argos_calc::turnbull`): the rows are read as in section 47 (equal = exact `[t, t]`, empty end = right-censored
 `(t, inf)`, empty start = left-censored `(-inf, t]`, otherwise `(start, end]`), with an optional frequency column last
 (section 49). The estimate puts its mass on the Turnbull intervals: a left end of some row followed, in the sorted ends,
 by a right end of some row (at equal times an exact row's closed left end sorts before a right end, and a right end
@@ -3075,8 +3075,8 @@ to 1e-5).
 
 ## 54 Western blot quantification (T584, Origin 2027 Pro assay apps; not measured)
 
-Origin 2027's assay apps analyze Western blot experiments; Origin 2016 has none, so this is Sheaf's own. Statistics >
-Quantitative Assays > Western Blot Quantification... (`Tool::Western`, `sheaf_calc::western`, `sheaf analyze western --y
+Origin 2027's assay apps analyze Western blot experiments; Origin 2016 has none, so this is Argos's own. Statistics >
+Quantitative Assays > Western Blot Quantification... (`Tool::Western`, `argos_calc::western`, `argos analyze western --y
 GROUP,TARGET_BAND,LOADING_BAND [--control NAME] [--background B] [--confidence 95] [--no-graph]`) reads band
 intensities (densitometry volumes measured elsewhere), one lane per row:
 
@@ -3153,11 +3153,11 @@ Not verified or not done:
   Dixon, Chen-Shapiro and Cramer-von Mises are not built (the Friedman, median, sign and two-sample
   Kolmogorov-Smirnov tests and the Grubbs and Dixon tests are in section 10).
 - Mann-Whitney and Kruskal-Wallis take one column per sample; Origin's indexed form (a group column and a
-  data column) is not offered. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Sheaf's one
+  data column) is not offered. The correlation matrices of Origin's pwks/swks/kwks sheets are inside Argos's one
   result sheet, not separate sheets.
 - Origin's empty-cell two-way table and its cell statistics for
   unsorted data differ from ours (see the sections) and were not copied.
 - Several of the new Origin numbers were produced with a normal tail that returned 0 at 8.5 standard
   deviations; those are compared with an absolute tolerance.
 - The app window was checked with automated click tests, not looked at by the owner.
-- Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is a Sheaf extension); the cross tabulation is checked against scipy, not Origin.
+- Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is an Argos extension); the cross tabulation is checked against scipy, not Origin.

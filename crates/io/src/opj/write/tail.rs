@@ -48,7 +48,7 @@ pub(super) struct Dependency {
 }
 
 /// The creator name written in a recalculation entry, with its terminator.
-const CREATOR: &[u8] = b"Sheaf\0";
+const CREATOR: &[u8] = b"Argos\0";
 
 /// What follows the creator name in an entry, as Origin writes it. The meaning of these bytes is
 /// not known; they were the same in every entry of every file examined.

@@ -1,7 +1,7 @@
 //! Line Series (T82), Origin's Plot > Line + Symbol > Line Series: every worksheet row of the selected Y columns
 //! becomes one line whose values stand at X = 1, 2, ..., k (k columns) and are joined; the rows are not joined to
 //! each other. Origin makes one plot with a k-point segment line connection and keeps the rearranged data out of
-//! sight; Sheaf puts it on a new sheet `LineSeries` of the workbook (positions, values, column names).
+//! sight; Argos puts it on a new sheet `LineSeries` of the workbook (positions, values, column names).
 
 use crate::column::{Column, ColumnData, Designation};
 use crate::graph::{Connect, SymbolShape, TickLabelSource};

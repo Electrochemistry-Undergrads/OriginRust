@@ -14,7 +14,7 @@ with the centre line and the upper and lower control limits.
 1. Measure it in Origin 2016 with tools/origin-ref: the columns it takes, how it chooses the
    subgroup size, the layers, the lines and their labels, colours, axes and titles, and the
    control-limit constants.
-2. Build it: the subgroup statistics and limits in `sheaf-calc` or `sheaf-core`, a template with
+2. Build it: the subgroup statistics and limits in `argos-calc` or `argos-core`, a template with
    the two layers, and the menu item enabled.
 3. Tests, a graphing.md section, greyed inventory recount.
 

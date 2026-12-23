@@ -57,7 +57,7 @@ fn text_pattern_requires_matching_quotes_and_keeps_spaces_inside_them() {
 }
 
 /// Opens one of the three windows on column C (4 rows) of the sample sheet.
-fn open_fill(h: &mut Harness<'static, SheafApp>, kind: crate::dialogs::fill_pattern::FillKind) {
+fn open_fill(h: &mut Harness<'static, ArgosApp>, kind: crate::dialogs::fill_pattern::FillKind) {
     show_window(h, "Book1 - sample.csv");
     let c = column_id(h, "C");
     let ctx = h.ctx.clone();
@@ -65,11 +65,11 @@ fn open_fill(h: &mut Harness<'static, SheafApp>, kind: crate::dialogs::fill_patt
     settle(h);
 }
 
-fn shown(h: &Harness<'static, SheafApp>, text: &str) -> bool {
+fn shown(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query_all_by_label(text).next().is_some() || h.query_all_by_value(text).next().is_some()
 }
 
-fn edit_node<'a>(h: &'a Harness<'static, SheafApp>, label: &'a str) -> egui_kittest::Node<'a> {
+fn edit_node<'a>(h: &'a Harness<'static, ArgosApp>, label: &'a str) -> egui_kittest::Node<'a> {
     let role = if label == "Text to Repeat" {
         egui::accesskit::Role::MultilineTextInput
     } else {
@@ -78,7 +78,7 @@ fn edit_node<'a>(h: &'a Harness<'static, SheafApp>, label: &'a str) -> egui_kitt
     h.get_by_role_and_label(role, label)
 }
 
-fn type_into(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
+fn type_into(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
     edit_node(h, label).focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -148,10 +148,10 @@ fn date_window_starts_on_hours_and_counts_its_total() {
         assert!(shown(&h, label), "{label}");
     }
     assert!(shown(&h, "241"));
-    let today = sheaf_core::datetime::format_date(
+    let today = argos_core::datetime::format_date(
         (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() / 86_400) as f64
-            + sheaf_core::datetime::UNIX_EPOCH_VALUE,
-        sheaf_core::datetime::DatePattern::Mdy,
+            + argos_core::datetime::UNIX_EPOCH_VALUE,
+        argos_core::datetime::DatePattern::Mdy,
     );
     // From is today unless the test runs across midnight in a zone far from UTC.
     assert!(edit_node(&h, "From").value().is_some_and(|v| v.len() >= 8), "{today}");
@@ -206,7 +206,7 @@ fn row_numbers_and_random_numbers_fill_at_once_in_one_undo_step() {
     assert_eq!(project(&h).column(b).unwrap().numeric().unwrap(), [1.0, 2.0, 3.0, 4.0], "one step back");
     let c = column_id(&h, "C");
     h.state_mut()
-        .apply(Action::QuickFill { kind: sheaf_core::fill_pattern::QuickFill::Normal, columns: vec![b, c] }, &ctx);
+        .apply(Action::QuickFill { kind: argos_core::fill_pattern::QuickFill::Normal, columns: vec![b, c] }, &ctx);
     settle(&mut h);
     for col in [b, c] {
         let v = project(&h).column(col).unwrap().numeric().unwrap().to_vec();

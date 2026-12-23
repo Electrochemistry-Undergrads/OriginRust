@@ -1,6 +1,6 @@
 use super::*;
 
-fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
+fn field(h: &mut Harness<'static, ArgosApp>, label: &str, text: &str) {
     h.get_by_label(label).focus();
     settle(h);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -11,7 +11,7 @@ fn field(h: &mut Harness<'static, SheafApp>, label: &str, text: &str) {
     settle(h);
 }
 
-fn destination(h: &mut Harness<'static, SheafApp>, row: &str, column: &str, extend: bool) {
+fn destination(h: &mut Harness<'static, ArgosApp>, row: &str, column: &str, extend: bool) {
     ctrl(h, egui::Key::G);
     assert!(h.state().go_to.is_some());
     let row_bottom = h.get_by_label("Go to Row").rect().bottom();

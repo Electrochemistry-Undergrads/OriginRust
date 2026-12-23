@@ -4,7 +4,7 @@
 its source file on a timer, as Re-Import Directly does (T98). The choices are: every N seconds (5 to 86400, 60 to
 start with), only when the file's modification time changed (on to start with), and Paused. Stop Refreshing removes
 it. The setting saves with the workbook. A failed read pauses the refresh and says why. Each refresh is a "Re-import"
-undo step. Sheaf's own design (Origin 2016 has no periodic refresh).
+undo step. Argos's own design (Origin 2016 has no periodic refresh).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Data Connectors and periodic refresh".
 
 ## Left

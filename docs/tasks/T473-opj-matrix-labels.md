@@ -12,7 +12,7 @@ labels were not found in Origin's files and stay out of the `.opj` with a warnin
 ## Measured
 
 `re-workspace/scratch/t471/ml.opj`: `r.lname$`, `r.unit$`, `r.comment$` of `range r=1!1` on a new matrix. Origin read the labels
-of a written `sheaf-matrix.opj` back with the same properties (`Height`, `nm`, `scan 1`).
+of a written `argos-matrix.opj` back with the same properties (`Height`, `nm`, `scan 1`).
 
 ## Tests
 

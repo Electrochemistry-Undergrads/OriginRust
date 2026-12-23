@@ -5,7 +5,7 @@ rows" (P0, gap "no way to add a new parameter row"). The menu of the sheet's cor
 numbers) has Add User Parameter Row...: a small window asks the row's name; OK gives every column of
 the sheet that row, empty and ready to type into (`Worksheet::add_parameter_row`), in one undo step
 ("Add parameter row"). An empty name or one the sheet already has (any case) is refused and the window
-stays open. Sheaf's window; Origin's User Defined Parameters dialog was not compared.
+stays open. Argos's window; Origin's User Defined Parameters dialog was not compared.
 **Size:** S. **Spec:** feature-parity "Parameter, user parameter, F(x) rows".
 
 ## Tests

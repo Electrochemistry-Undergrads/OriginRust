@@ -1,6 +1,6 @@
 """Prints crates/calc/tests/fixtures/acf_reference.rs: ACF, Bartlett standard errors, PACF (from solving the
-Yule-Walker equations of each lag, independent of the Durbin-Levinson recursion Sheaf uses) and Ljung-Box Q and p
-(scipy.stats.chi2) for `sheaf_calc::acf` (T363).
+Yule-Walker equations of each lag, independent of the Durbin-Levinson recursion Argos uses) and Ljung-Box Q and p
+(scipy.stats.chi2) for `argos_calc::acf` (T363).
 
 Usage: python3 tools/acf-ref.py > crates/calc/tests/fixtures/acf_reference.rs
 Needs numpy and scipy. The series are closed-form or from a fixed linear congruential generator. None of these numbers

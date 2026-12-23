@@ -1,14 +1,14 @@
 //! Analysis > Fitting > Simulate Curve: the window that makes the curve of a library function for typed
-//! parameter values. The numbers and the new sheet come from `sheaf_core::analysis::Tool::SimulateCurve`;
-//! this file is the controls, the live preview and the one undo step. The layout is Sheaf's own until the
+//! parameter values. The numbers and the new sheet come from `argos_core::analysis::Tool::SimulateCurve`;
+//! this file is the controls, the live preview and the one undo step. The layout is Argos's own until the
 //! window of Origin is measured (`docs/spec/fitting.md`, section 13).
 
 use super::fit::{Series, draw_xy};
+use argos_core::analysis::{Request, RowRange, SimulateCurveSpec, SimulateX, Tool};
+use argos_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
+use argos_fit::library::{self, FunctionInfo};
+use argos_fit::simulate::{self as sim, Spacing};
 use eframe::egui::{self, DragValue};
-use sheaf_core::analysis::{Request, RowRange, SimulateCurveSpec, SimulateX, Tool};
-use sheaf_core::{ColumnData, ColumnId, Designation, Document, Project, WindowId};
-use sheaf_fit::library::{self, FunctionInfo};
-use sheaf_fit::simulate::{self as sim, Spacing};
 
 /// What the window did in this frame.
 pub enum Outcome {

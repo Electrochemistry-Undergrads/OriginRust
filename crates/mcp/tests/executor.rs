@@ -1,15 +1,15 @@
 //! The shared executor (docs/spec/mcp.md 11.10): the headless server runs on a `Document` and the
 //! app runs the same code with an undo history. These tests drive both the way the app will.
 
+use argos_core::column::{ColumnData, Designation, RecalcMode};
+use argos_core::graph::{ScaleLink, TickDirection};
+use argos_core::template::Template;
+use argos_core::{Document, Project};
+use argos_mcp::Server;
+use argos_mcp::exec::{Policy, Session, run_on_document};
+use argos_mcp::files::{OpenFiles, protected_set};
+use argos_mcp::roots::Roots;
 use serde_json::{Value, json};
-use sheaf_core::column::{ColumnData, Designation, RecalcMode};
-use sheaf_core::graph::{ScaleLink, TickDirection};
-use sheaf_core::template::Template;
-use sheaf_core::{Document, Project};
-use sheaf_mcp::Server;
-use sheaf_mcp::exec::{Policy, Session, run_on_document};
-use sheaf_mcp::files::{OpenFiles, protected_set};
-use sheaf_mcp::roots::Roots;
 use std::path::PathBuf;
 
 struct Dirs {
@@ -19,7 +19,7 @@ struct Dirs {
 
 impl Dirs {
     fn new(tag: &str) -> Dirs {
-        let base = std::env::temp_dir().join(format!("sheaf-mcp-exec-{tag}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("argos-mcp-exec-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let base = base.canonicalize().unwrap();
@@ -138,9 +138,9 @@ fn merge_graphs_creates_an_exportable_stack_in_source_order() {
     let d = Dirs::new("merge-graphs");
     let before = project_with_merge_sources();
     let sources: Vec<_> = before.graphs().cloned().collect();
-    sheaf_io::save::save_project(&before, &d.root.join("source.sheaf")).unwrap();
+    argos_io::save::save_project(&before, &d.root.join("source.argos")).unwrap();
     let mut s = Server::new(d.roots());
-    ok(&headless(&mut s, "open_project", json!({"path": "source.sheaf"})));
+    ok(&headless(&mut s, "open_project", json!({"path": "source.argos"})));
     let result = ok(&headless(
         &mut s,
         "merge_graphs",
@@ -210,10 +210,10 @@ fn attached_merge_rejects_bad_input_and_removes_sources_in_one_undo_step() {
 #[test]
 fn a_formula_column_follows_set_column_values_in_the_headless_server() {
     let d = Dirs::new("follow");
-    let file = d.root.join("f.sheaf");
-    sheaf_io::save::save_project(&project_with_formula_column(), &file).unwrap();
+    let file = d.root.join("f.argos");
+    argos_io::save::save_project(&project_with_formula_column(), &file).unwrap();
     let mut s = Server::new(d.roots());
-    ok(&headless(&mut s, "open_project", json!({"path": "f.sheaf"})));
+    ok(&headless(&mut s, "open_project", json!({"path": "f.argos"})));
     let before = ok(&headless(&mut s, "read_columns", json!({"columns": ["B"]})));
     assert_eq!(before["rows"], json!([[2.0], [4.0], [6.0]]));
     ok(&headless(&mut s, "set_column_values", json!({"column": "A", "formula": "col(A)*10"})));
@@ -228,14 +228,14 @@ fn opening_a_project_with_a_formula_column_leaves_its_data_unchanged() {
     let mut p = project_with_formula_column();
     let b = p.workbooks().next().unwrap().sheets[0].columns[1].id;
     *p.column_mut(b).unwrap().numeric_mut().unwrap() = vec![100.0, 200.0, 300.0];
-    sheaf_io::save::save_project(&p, &d.root.join("stale.sheaf")).unwrap();
+    argos_io::save::save_project(&p, &d.root.join("stale.argos")).unwrap();
 
     let mut s = Server::new(d.roots());
-    ok(&headless(&mut s, "open_project", json!({"path": "stale.sheaf"})));
+    ok(&headless(&mut s, "open_project", json!({"path": "stale.argos"})));
     assert_eq!(rows(s.project(), "B"), [100.0, 200.0, 300.0]);
     // The same through the executor with a history: replace, not an edit.
     let mut c = Caller::with_history(&d);
-    ok(&c.call("open_project", json!({"path": "stale.sheaf"})));
+    ok(&c.call("open_project", json!({"path": "stale.argos"})));
     assert_eq!(rows(c.doc.project(), "B"), [100.0, 200.0, 300.0]);
     assert!(c.doc.undo_label().is_none(), "opening is no undo step");
     assert_eq!(c.doc.generation(), 1);
@@ -263,7 +263,7 @@ fn a_failed_open_keeps_the_project() {
     let mut c = Caller::with_history(&d);
     ok(&c.call("import_files", json!({"files": ["a.csv"]})));
     let before = c.doc.project().clone();
-    refused(&c.call("open_project", json!({"path": "missing.sheaf"})));
+    refused(&c.call("open_project", json!({"path": "missing.argos"})));
     refused(&c.call("open_project", json!({"path": "a.csv"})));
     assert_eq!(c.doc.project(), &before);
     assert_eq!(c.doc.generation(), 0);
@@ -402,18 +402,18 @@ fn attached_the_tools_that_open_replace_or_save_are_refused_and_hidden() {
     let before = c.doc.project().clone();
     for (tool, args) in [
         ("new_project", json!({})),
-        ("open_project", json!({"path": "a.sheaf"})),
+        ("open_project", json!({"path": "a.argos"})),
         ("save_project", json!({"path": "a.opj"})),
     ] {
         let e = refused(&c.call(tool, args));
-        assert_eq!(e, "not available while attached: the person using Sheaf opens and saves projects", "{tool}");
+        assert_eq!(e, "not available while attached: the person using Argos opens and saves projects", "{tool}");
     }
     assert_eq!(c.doc.project(), &before);
     assert_eq!(c.doc.generation(), 0);
     assert_eq!(d.names(), ["a.csv"]);
-    let all: Vec<String> = sheaf_mcp::tools::list().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+    let all: Vec<String> = argos_mcp::tools::list().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
     let shown: Vec<String> =
-        sheaf_mcp::tools::list_attached().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
+        argos_mcp::tools::list_attached().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
     assert_eq!(all.len(), 21);
     assert_eq!(shown.len(), 18);
     assert!(shown.iter().any(|name| name == "merge_graphs"));
@@ -513,19 +513,19 @@ fn attached_exports_refuse_the_names_of_the_open_project() {
     std::fs::create_dir(d.root.join("recovery")).unwrap();
     for name in [
         "work.opj",
-        "work.opj.sheaf",
+        "work.opj.argos",
         "work.opj.bak",
         "original.opju.bak",
-        "original.opju.sheaf",
+        "original.opju.argos",
         "planted.bak",
         "other.opj",
         "recovery/autosave.txt",
     ] {
         let e = refused(&c.call("export_data", json!({"path": name})));
-        assert!(e.contains("belongs to the project open in Sheaf") || e.contains("kept for"), "{name}: {e}");
+        assert!(e.contains("belongs to the project open in Argos") || e.contains("kept for"), "{name}: {e}");
     }
     assert!(!d.root.join("planted.bak").exists());
-    assert!(!d.root.join("work.opj.sheaf").exists());
+    assert!(!d.root.join("work.opj.argos").exists());
     // A name that is not the project's is fine.
     ok(&c.call("export_data", json!({"path": "work.csv"})));
 }
@@ -617,7 +617,7 @@ fn an_extension_less_xlsx_export_reports_the_file_that_was_written() {
         ok(&c.call("import_files", json!({"files": ["a.csv"]})));
         let out = ok(&c.call("export_data", json!({"path": name, "format": "xlsx"})));
         let reported = PathBuf::from(out["path"].as_str().unwrap());
-        let expected = sheaf_mcp::roots::plain(d.root.join(format!("{name}.xlsx")));
+        let expected = argos_mcp::roots::plain(d.root.join(format!("{name}.xlsx")));
         assert_eq!(reported, expected, "attached: {attached}");
         assert!(reported.exists());
         // The name the writer would have made is checked like any other: it exists now.

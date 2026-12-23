@@ -466,7 +466,8 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let usable = odds_ratio > 0.0 && odds_ratio.is_finite();
     let se = if usable { (pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s)).sqrt() } else { f64::NAN };
     let half = z_two_sided(alpha) * se;
-    let odds_ratio_limits = if usable { (odds_ratio * (-half).exp(), odds_ratio * half.exp()) } else { (f64::NAN, f64::NAN) };
+    let odds_ratio_limits =
+        if usable { (odds_ratio * (-half).exp(), odds_ratio * half.exp()) } else { (f64::NAN, f64::NAN) };
     let df = (strata.len() - 1) as f64;
     let (bd, tarone) = if usable { breslow_day(strata, odds_ratio) } else { None }.unwrap_or((f64::NAN, f64::NAN));
     let chi = |x: f64| ChiSquareTest { statistic: x, df, p: if x.is_nan() { f64::NAN } else { chi_square_sf(x, df) } };

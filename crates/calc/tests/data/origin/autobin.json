@@ -1,6 +1,6 @@
 {
  "suite": "autobin",
- "about": "The automatic bin range and size of Origin's binning (library function RoundBinningRange, called from our own Origin C helper in cases-ref.c, one (n, min, max) per case). Port of stats-bins.lines.txt (24 cases, c24_*) and stats-bins2.lines.txt (600 generated cases, r600_*) and of the four tests of origin_stats_tests.rs on them. `size` is the size Sheaf's rule gives for n, min and max; `first` and `last` are the edges Sheaf gives for the size `inc`, which is the size Origin chose in the earlier run (the old test compared the edges for the size Origin chose; the new Origin numbers are checked against it). The fitted rule misses some cases (old tests allowed 2 of the 24 edge pairs, 2 of the 24 sizes, 8 of the 600 sizes and 28 of the 600 edge pairs; in 34 cases Origin returns an end that is not a multiple of the size, a quirk that was not copied); each miss is a known disagreement.",
+ "about": "The automatic bin range and size of Origin's binning (library function RoundBinningRange, called from our own Origin C helper in cases-ref.c, one (n, min, max) per case). Port of stats-bins.lines.txt (24 cases, c24_*) and stats-bins2.lines.txt (600 generated cases, r600_*) and of the four tests of origin_stats_tests.rs on them. `size` is the size Argos's rule gives for n, min and max; `first` and `last` are the edges Argos gives for the size `inc`, which is the size Origin chose in the earlier run (the old test compared the edges for the size Origin chose; the new Origin numbers are checked against it). The fitted rule misses some cases (old tests allowed 2 of the 24 edge pairs, 2 of the 24 sizes, 8 of the 600 sizes and 28 of the 600 edge pairs; in 34 cases Origin returns an end that is not a multiple of the size, a quirk that was not copied); each miss is a known disagreement.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/autobin.json. Do not edit by hand.",
  "books": {
   "d": {
@@ -69,7 +69,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -106,7 +106,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -1098,7 +1098,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -1546,7 +1546,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -1617,7 +1617,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -1994,7 +1994,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -2646,7 +2646,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -3369,7 +3369,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -4358,7 +4358,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -4939,7 +4939,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -5690,7 +5690,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -5795,7 +5795,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -6935,7 +6935,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -7485,7 +7485,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -7862,7 +7862,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -8484,7 +8484,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -8725,7 +8725,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -9068,7 +9068,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -9414,7 +9414,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -9485,7 +9485,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -9967,7 +9967,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -11784,7 +11784,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -11926,7 +11926,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -14055,7 +14055,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -14602,7 +14602,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -14812,7 +14812,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -15909,7 +15909,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -16150,7 +16150,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -16323,7 +16323,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -16836,7 +16836,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -17179,7 +17179,7 @@
     }
    },
    "known": {
-    "first": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "first": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -17216,7 +17216,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -17287,7 +17287,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -19577,7 +19577,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -20569,7 +20569,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",
@@ -20810,7 +20810,7 @@
     }
    },
    "known": {
-    "last": "Sheaf's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
+    "last": "Argos's one-tenth-of-a-bin margin rule (a fit) puts this end elsewhere than Origin does for the size Origin chose (the old test allowed 2 of the 24 and 28 of the 600 edge pairs)."
    },
    "origin": {
     "status": "ok",
@@ -21156,7 +21156,7 @@
     }
    },
    "known": {
-    "size": "Sheaf's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
+    "size": "Argos's fitted size rule gives another size than Origin's RoundBinningRange (the old test allowed 2 of the 24 and 8 of the 600 sizes)."
    },
    "origin": {
     "status": "ok",

@@ -1,10 +1,10 @@
 //! File > Save Template As... and Plot > User Templates > Manage... (T56): the name prompt for a new
 //! user graph template (or workbook template, T160) and the list that renames and deletes them. The files are written by
-//! `sheaf_io::user_templates`; these windows only ask. Rules: `docs/spec/graphing.md`, section 24.
+//! `argos_io::user_templates`; these windows only ask. Rules: `docs/spec/graphing.md`, section 24.
 
+use argos_core::WindowId;
+use argos_io::user_templates::TemplateKind;
 use eframe::egui::{self, RichText};
-use sheaf_core::WindowId;
-use sheaf_io::user_templates::TemplateKind;
 
 /// What the Save Template As window asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]

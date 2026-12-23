@@ -4,7 +4,7 @@
 one plot of the active layer step through similarly structured datasets: the Y columns of its sheet, or the column in
 the same place in every sheet of its workbook. The Previous and Next buttons of a bar above the graph show the other
 datasets, with the layer rescaled to each. A run of steps makes one undo step, and the browser saves with the project.
-Remove Browser leaves the plot on the dataset it shows. Sheaf's own design (Origin 2016 has no browser graph).
+Remove Browser leaves the plot on the dataset it shows. Argos's own design (Origin 2016 has no browser graph).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Browser Graph".
 
 ## Left

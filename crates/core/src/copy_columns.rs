@@ -160,7 +160,7 @@ impl Project {
 }
 
 impl Project {
-    /// Mirror Columns (T435, Origin 2026b's mirror columns; Sheaf's own design): copies `sources` to
+    /// Mirror Columns (T435, Origin 2026b's mirror columns; Argos's own design): copies `sources` to
     /// `dest` as [`Project::copy_columns_to`] does (every row), then gives each copy the reference
     /// `["Book"]"Sheet"!col(A)` to its source with Recalculate Auto, so it follows every change of the
     /// source and cannot be edited by hand. The copies remember their source (`Column::mirror_of`).

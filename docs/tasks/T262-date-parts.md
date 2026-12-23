@@ -16,5 +16,5 @@ alone as that time today, give -1 from 1 up to the first date, and read the frac
 
 ## Left
 
-- Origin's "today" is the local date; Sheaf uses the UTC date (only matters for time-alone values
+- Origin's "today" is the local date; Argos uses the UTC date (only matters for time-alone values
   near the date-dependent thresholds around midnight).

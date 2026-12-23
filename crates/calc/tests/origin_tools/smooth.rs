@@ -1,16 +1,16 @@
 //! The `smooth` tool of the case files (Origin's `smooth` X-Function) and the median filter.
 //!
 //! A case's `opts` is the option text of the Origin call (`method:=sg npts:=9 polyorder:=3 boundary:=reflect`);
-//! the same text is read here, with Origin's defaults for what it leaves out. With `x` in the arguments Sheaf
+//! the same text is read here, with Origin's defaults for what it leaves out. With `x` in the arguments Argos
 //! gets the X column too (the methods that need X, and the FFT filter); `y` names the data column. `rows`
-//! (a list of row numbers from 0) picks those rows of Sheaf's result, for the long series where only some rows
+//! (a list of row numbers from 0) picks those rows of Argos's result, for the long series where only some rows
 //! were read from Origin.
 
 use std::collections::BTreeMap;
 
 use crate::origin_common::*;
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 /// `key:=value` pairs of an option text.
 fn options(text: &str) -> BTreeMap<&str, &str> {
@@ -32,7 +32,7 @@ fn boundary(opts: &BTreeMap<&str, &str>) -> Result<Boundary, String> {
     }
 }
 
-/// Sheaf's smoothing options for an Origin option text. Origin's defaults: Savitzky-Golay, 5 points, order 2,
+/// Argos's smoothing options for an Origin option text. Origin's defaults: Savitzky-Golay, 5 points, order 2,
 /// percentile 50, span 0.1 of the points, binomial order 1.
 fn smooth_options(text: &str) -> Result<SmoothOptions, String> {
     let opts = options(text);
@@ -81,7 +81,7 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
                 other => return Err(format!("boundary {other:?} has no median filter")),
             };
             let out = median_filter(&book.col(args, "y")?, number(&opts, "npts", 5.0)? as usize, edge)
-                .ok_or("Sheaf returned no result")?;
+                .ok_or("Argos returned no result")?;
             Ok(picked(out, args))
         })()),
         _ => None,

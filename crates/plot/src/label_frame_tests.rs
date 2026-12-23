@@ -1,8 +1,8 @@
 use super::*;
 use crate::scene::{Item, Scene};
-use sheaf_core::graph::{LabelForm, LabelFrame, LabelPosition};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{LabelForm, LabelFrame, LabelPosition};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project() -> (Project, WindowId) {
     let mut p = Project::new();
@@ -32,7 +32,7 @@ fn project() -> (Project, WindowId) {
     (p, g)
 }
 
-fn labels(p: &mut Project, g: WindowId) -> &mut sheaf_core::graph::DataLabels {
+fn labels(p: &mut Project, g: WindowId) -> &mut argos_core::graph::DataLabels {
     &mut p.graph_mut(g).unwrap().layers[0].plots[0].decor.labels
 }
 

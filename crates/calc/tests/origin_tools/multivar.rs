@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use argos_calc::{KmeansOptions, PcaOptions, RankTest, kaplan_meier, kmeans, pca, rank_test};
 use serde_json::Value;
-use sheaf_calc::{KmeansOptions, PcaOptions, RankTest, kaplan_meier, kmeans, pca, rank_test};
 
 use crate::origin_common::*;
 
@@ -53,7 +53,7 @@ fn kaplan(book: &Book, args: &Value) -> Result<Outputs, String> {
     let mut counts = Vec::new();
     for (g, (t, c)) in samples.iter().enumerate() {
         let km = kaplan_meier(t, c, conf).map_err(|e| e.to_string())?;
-        let at = |f: &dyn Fn(&sheaf_calc::SurvivalRow) -> f64| km.rows.iter().map(f).collect::<Vec<_>>();
+        let at = |f: &dyn Fn(&argos_calc::SurvivalRow) -> f64| km.rows.iter().map(f).collect::<Vec<_>>();
         let g = g + 1;
         counts.extend([km.n as f64, km.events as f64, km.censored as f64]);
         out.insert(format!("g{g}_S"), at(&|r| nan_or(r.survival.map(|s| s.0))));
@@ -101,8 +101,8 @@ fn all_columns(book: &Book) -> Vec<Vec<f64>> {
 fn kmeans_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
     let k = arg_f64(args, "k")? as usize;
     let r = kmeans(&all_columns(book), &KmeansOptions { clusters: k, max_passes: 100 }).map_err(|e| e.to_string())?;
-    let per = |f: &dyn Fn(&sheaf_calc::Cluster) -> f64| r.clusters.iter().map(f).collect::<Vec<_>>();
-    let flat = |f: &dyn Fn(&sheaf_calc::Cluster) -> &Vec<f64>| r.clusters.iter().flat_map(|c| f(c).clone()).collect();
+    let per = |f: &dyn Fn(&argos_calc::Cluster) -> f64| r.clusters.iter().map(f).collect::<Vec<_>>();
+    let flat = |f: &dyn Fn(&argos_calc::Cluster) -> &Vec<f64>| r.clusters.iter().flat_map(|c| f(c).clone()).collect();
     let mut out = BTreeMap::from([
         ("mean".into(), r.mean.clone()),
         ("sd".into(), r.sd.clone()),

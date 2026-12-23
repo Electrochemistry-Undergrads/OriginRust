@@ -1,7 +1,7 @@
 # T40: Graphical Summary (descriptive report with normality test and charts)
 
 **Status:** done 2026-11-15 (session "mac-multipdf", macOS, no Origin), branch `graph-summary`: Statistics >
-Descriptive Statistics > Graphical Summary (Separate Graphs), `sheaf analyze graphsummary`, MCP via the
+Descriptive Statistics > Graphical Summary (Separate Graphs), `argos analyze graphsummary`, MCP via the
 bridge; statistics checked against scipy 1.18. Left: Per Variable, Per Group and All in One arrangements;
 Origin's table layout, names, panel styling and interval formulas unmeasured (statistics.md 22).
 **Size:** L. **Source:** `origin-2026-2027-gaps.md` (Analysis: Graphical Summary, Origin 2026).
@@ -25,9 +25,9 @@ an Anderson-Darling normality test, with diagnostic charts, in Origin's "Separat
   group/variable, one summary table; All in One: all subsets in one graph. (Left for later.)
 - The descriptive table shows mean and median with their confidence intervals; summary statistics
   include the Anderson-Darling normality test (2026 release). [W:blog; press release]
-- Not stated: full statistic list, default confidence level (Sheaf: 95 %), output destination,
-  the curve (Sheaf: normal with the sample mean and SD), the A-D p-value method (Sheaf: the
-  existing `sheaf-calc` normality A-D, as the Normality Test tool reports it).
+- Not stated: full statistic list, default confidence level (Argos: 95 %), output destination,
+  the curve (Argos: normal with the sample mean and SD), the A-D p-value method (Argos: the
+  existing `argos-calc` normality A-D, as the Normality Test tool reports it).
 
 ## Where
 
@@ -36,7 +36,7 @@ an Anderson-Darling normality test, with diagnostic charts, in Origin's "Separat
   plot and box/CI plot code from T14 (statistics.md 16) and T12.
 - `crates/core` analysis tool + report sheet + graph construction (see how the Normality Test,
   Descriptive Statistics and probability plot tools build their outputs), Statistics menu item and
-  options dialog in `crates/app`, `sheaf analyze graphsummary` in ops/CLI (MCP reaches it through
+  options dialog in `crates/app`, `argos analyze graphsummary` in ops/CLI (MCP reaches it through
   the bridge).
 - `docs/spec/statistics.md` new section.
 
@@ -45,7 +45,7 @@ an Anderson-Darling normality test, with diagnostic charts, in Origin's "Separat
 Separate Graphs output for ungrouped and grouped input: report tables with the statistics, CIs
 and A-D values (checked against scipy/R-style reference values in calc tests), one graph per
 variable-group with histogram + normal curve, CI plot and probability plot; menu, dialog and CLI;
-tests; spec records Origin's facts and Sheaf's choices. Other arrangements left in Status.
+tests; spec records Origin's facts and Argos's choices. Other arrangements left in Status.
 
 ## Don't
 

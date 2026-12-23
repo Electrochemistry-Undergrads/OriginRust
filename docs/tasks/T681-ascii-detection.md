@@ -13,7 +13,7 @@ with `impasc` on 35 crafted files (`re-workspace/scratch/t681`, local only).
 
 ## Left
 
-- Files where Origin's own guess is worse keep Sheaf's result (listed in 4.1).
+- Files where Origin's own guess is worse keep Argos's result (listed in 4.1).
 
 ## Tests
 

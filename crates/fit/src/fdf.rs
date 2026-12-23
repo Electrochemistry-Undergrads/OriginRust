@@ -3,7 +3,7 @@
 //! [`parse_fdf`] reads the text of a file into an [`FdfFunction`]; [`FdfFunction::to_fit_function`]
 //! turns it into a [`FitFunction`] that [`crate::nlsf::fit`] can use. The formula section of a
 //! file is written in a C-like dialect. It is translated to the expression language of
-//! `sheaf-expr`: comments are dropped, temporaries (`double t = ...;`) are substituted,
+//! `argos-expr`: comments are dropped, temporaries (`double t = ...;`) are substituted,
 //! `if / else if / else` blocks that assign the dependent variable become conditional
 //! expressions, `log` becomes `ln` in a formula (Origin C) but `log10` in a derived parameter (LabTalk), and `PI` and `NANUM` are
 //! mapped to `pi` and `na()`. Functions whose body calls a native routine, uses a loop or leaves
@@ -12,7 +12,7 @@
 //! The starting-value code (`Parameters Initialization`) is Origin C and is not executed. Only
 //! the numeric `Initial Values` of a file are used.
 
-use sheaf_expr::Expr;
+use argos_expr::Expr;
 
 use crate::nlsf::{FitFunction, Model, ParamSpec};
 use crate::report::FitError;
@@ -758,8 +758,8 @@ Lower Bounds=--(X,Off),--(X,Off),0.0(X,ON)\r\nUpper Bounds=--,--,--\r\nInitial V
     }
 }
 
-/// Turns a formula of Sheaf's expression language into the C-like dialect of an `.FDF` file: `ln(` is
-/// written `log(` (Origin C's natural log) and `log(` (base 10 in Sheaf) is written `log10(`, so that
+/// Turns a formula of Argos's expression language into the C-like dialect of an `.FDF` file: `ln(` is
+/// written `log(` (Origin C's natural log) and `log(` (base 10 in Argos) is written `log10(`, so that
 /// [`parse_fdf`] reads the same function back.
 fn to_fdf_formula(formula: &str) -> String {
     let chars: Vec<char> = formula.chars().collect();

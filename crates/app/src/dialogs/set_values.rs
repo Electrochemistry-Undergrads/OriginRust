@@ -4,11 +4,11 @@
 //! and a collapsible "Before Formula Scripts" box. With several columns it is Set Multiple Columns
 //! Values: one formula for all of them, where `j` is the column position (T53).
 
+use argos_core::{ColumnId, Document, Project, RecalcMode};
 use eframe::egui::{self, RichText};
-use sheaf_core::{ColumnId, Document, Project, RecalcMode};
 
 /// One entry of the Function menu: the name, the arguments as typed, a one-line description in
-/// Sheaf's own words, and an example that the tests evaluate.
+/// Argos's own words, and an example that the tests evaluate.
 pub struct FuncInfo {
     pub name: &'static str,
     pub args: &'static str,
@@ -20,7 +20,7 @@ const fn f(name: &'static str, args: &'static str, about: &'static str, example:
     FuncInfo { name, args, about, example }
 }
 
-/// The functions of `sheaf-expr`, grouped as the Function menu shows them.
+/// The functions of `argos-expr`, grouped as the Function menu shows them.
 pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
     (
         "Math",
@@ -487,7 +487,7 @@ impl SetValuesDialog {
                 return Ok(default);
             }
             match s.parse::<usize>() {
-                Ok(n) if n >= 1 => Ok(n.min(sheaf_core::formula::MAX_FORMULA_ROWS)),
+                Ok(n) if n >= 1 => Ok(n.min(argos_core::formula::MAX_FORMULA_ROWS)),
                 _ => Err(format!("\"{s}\" is not a row number")),
             }
         };
@@ -885,9 +885,9 @@ impl SetValuesDialog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use argos_expr::{Expr, SimpleHost};
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
-    use sheaf_expr::{Expr, SimpleHost};
 
     struct SearchState {
         doc: Document,
@@ -899,10 +899,10 @@ mod tests {
         let mut project = Project::new();
         let book = project.add_workbook("");
         project
-            .add_column(book, 0, sheaf_core::Designation::X, sheaf_core::ColumnData::numeric(vec![1.0, 4.0, 9.0]))
+            .add_column(book, 0, argos_core::Designation::X, argos_core::ColumnData::numeric(vec![1.0, 4.0, 9.0]))
             .unwrap();
         let target =
-            project.add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::default()).unwrap();
+            project.add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::default()).unwrap();
         let dialog = SetValuesDialog::new(&project, target);
         let mut harness = Harness::builder().with_size(egui::vec2(1050.0, 800.0)).with_step_dt(0.02).build_state(
             |ctx, state: &mut SearchState| {

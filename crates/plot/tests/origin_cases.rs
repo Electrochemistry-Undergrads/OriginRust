@@ -15,14 +15,14 @@ use serde_json::Value;
 /// bands (8 major x 5 minor levels of the Contour - Color Fill template).
 fn contour_range(book: &Book, args: &Value) -> Result<Outputs, String> {
     let m = matrix_of(book, args)?;
-    let (lo, hi) = sheaf_plot::contour_scale_range(m.values()).ok_or("the matrix has no number")?;
+    let (lo, hi) = argos_plot::contour_scale_range(m.values()).ok_or("the matrix has no number")?;
     Ok(Outputs::from([("lo".to_string(), vec![lo]), ("step".to_string(), vec![(hi - lo) / 48.0])]))
 }
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {
         "contour_range" => contour_range(book, args),
-        other => Err(format!("no Sheaf side for tool {other}")),
+        other => Err(format!("no Argos side for tool {other}")),
     }
 }
 

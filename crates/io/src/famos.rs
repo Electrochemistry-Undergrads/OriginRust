@@ -18,15 +18,15 @@
 //! the `CN` comment and units the `CR` unit; with `CR` transformation 1 the values are raw * factor + offset. A group
 //! without an X component gives its columns a sampling interval: dx and the unit from `CD`, x0 from `CD` (version 2
 //! without pretrigger) or else from the first component's buffer. Origin fails on keys it does not know, reads
-//! significant bits without sign extension and leaves its default book's empty column B; Sheaf skips unknown keys,
+//! significant bits without sign extension and leaves its default book's empty column B; Argos skips unknown keys,
 //! extends the sign and adds no empty column. Matrices (`CZ` segments) are left out with a warning.
 
 use crate::error::IoError;
-use sheaf_core::ColumnId;
-use sheaf_core::column::{Column, ColumnData, Designation, default_short_name};
-use sheaf_core::sampling::SamplingInterval;
-use sheaf_core::worksheet::ImportSource;
-use sheaf_core::{WindowId, Workbook, Worksheet};
+use argos_core::ColumnId;
+use argos_core::column::{Column, ColumnData, Designation, default_short_name};
+use argos_core::sampling::SamplingInterval;
+use argos_core::worksheet::ImportSource;
+use argos_core::{WindowId, Workbook, Worksheet};
 use std::path::Path;
 
 /// The most values read per component, and the most keys.

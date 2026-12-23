@@ -1,6 +1,6 @@
 {
  "suite": "normtests",
- "about": "Normality tests on the five samples of stats-norm.lines.txt (A 8 values, B 10, C 20 skewed, D 40 mixed, E the squares 1 to 25): Shapiro-Wilk, Lilliefors, Kolmogorov-Smirnov (parameters estimated), Anderson-Darling and the D'Agostino tests, through our own Origin C helper sheaf_norm in stats-ref.c (it calls the statistics library and writes the numbers into a column; rows 1,3: Shapiro-Wilk W, p; 5,7: Lilliefors; 9,11: Kolmogorov-Smirnov; 15,16: Anderson-Darling A squared, p; 18,19: K squared, p; 20-23: skewness and kurtosis z and p), and the swtest, kstest and lillietest X-Functions on samples A and C. Port of origin_stats_tests.rs: Shapiro-Wilk W 1e-9 and p 1e-6 relative; Lilliefors D 1e-9; Anderson-Darling and D'Agostino 1e-6 relative on the samples the old test used; the Kolmogorov-Smirnov p within 3 % where the old test compared it (samples of 8, 10 and 20 numbers) and the Lilliefors p within 3 % (8 numbers), 8 % (10 numbers) and exactly 0.2 where Origin caps it, as the old test. Samples of 5 or 40 numbers: Origin's KS p follows the rules in docs/spec/statistics.md (Origin's Kolmogorov-Smirnov and Lilliefors p-values) and Sheaf matches them, so these cases pass; the old test did not compare Anderson-Darling on 5 numbers.",
+ "about": "Normality tests on the five samples of stats-norm.lines.txt (A 8 values, B 10, C 20 skewed, D 40 mixed, E the squares 1 to 25): Shapiro-Wilk, Lilliefors, Kolmogorov-Smirnov (parameters estimated), Anderson-Darling and the D'Agostino tests, through our own Origin C helper argos_norm in stats-ref.c (it calls the statistics library and writes the numbers into a column; rows 1,3: Shapiro-Wilk W, p; 5,7: Lilliefors; 9,11: Kolmogorov-Smirnov; 15,16: Anderson-Darling A squared, p; 18,19: K squared, p; 20-23: skewness and kurtosis z and p), and the swtest, kstest and lillietest X-Functions on samples A and C. Port of origin_stats_tests.rs: Shapiro-Wilk W 1e-9 and p 1e-6 relative; Lilliefors D 1e-9; Anderson-Darling and D'Agostino 1e-6 relative on the samples the old test used; the Kolmogorov-Smirnov p within 3 % where the old test compared it (samples of 8, 10 and 20 numbers) and the Lilliefors p within 3 % (8 numbers), 8 % (10 numbers) and exactly 0.2 where Origin caps it, as the old test. Samples of 5 or 40 numbers: Origin's KS p follows the rules in docs/spec/statistics.md (Origin's Kolmogorov-Smirnov and Lilliefors p-values) and Argos matches them, so these cases pass; the old test did not compare Anderson-Darling on 5 numbers.",
  "setup": [
   "run.LoadOC(%WORK%stats-ref.c, 16);"
  ],
@@ -46,7 +46,7 @@
  "profiles": {
   "normtests": {
    "origin": [
-    "{@rc} = sheaf_norm({x|index} - 1, {at});"
+    "{@rc} = argos_norm({x|index} - 1, {at});"
    ],
    "pre": [
     "page.active = 1;"
@@ -264,10 +264,10 @@
     "at": 6
    },
    "known": {
-    "ad_a2": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it).",
-    "ad_p": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Sheaf's test needs 8 (the old test did not compare it)."
+    "ad_a2": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Argos's test needs 8 (the old test did not compare it).",
+    "ad_p": "Origin gives the Anderson-Darling statistic and p for 5 numbers; Argos's test needs 8 (the old test did not compare it)."
    },
-   "note": "Origin answers the Anderson-Darling test on 5 numbers and Sheaf does not."
+   "note": "Origin answers the Anderson-Darling test on 5 numbers and Argos does not."
   },
   {
    "id": "xf_A",

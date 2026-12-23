@@ -1,7 +1,7 @@
 # T240: Timing flakes in the MCP link tests (tests only)
 
 **Status:** done 2026-11-20 (Claude Windows "claude:1"). `crates/mcp/tests/link.rs` assumed that 100 ms
-was enough for a call to reach Sheaf's queue and that a job is in the executor's log once its reply
+was enough for a call to reach Argos's queue and that a job is in the executor's log once its reply
 arrived. Under load neither held: `the_owner_replacing_the_project_tells_the_assistant_once` failed 28 of
 384 times with 48 copies at once (the replace closed a connection still saying hello, or came before the
 call), and `a_cancelled_call_that_waited_behind_another_never_runs` ran a cancelled call. The test

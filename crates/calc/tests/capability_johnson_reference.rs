@@ -2,12 +2,12 @@
 //! `tools/capability-johnson-ref.py` (T461; none of these numbers come from Origin). The chosen family and `z` exactly,
 //! the parameters, the Anderson-Darling p-value and the overall indices to 1e-7 (statrs' and scipy's normal distribution
 //! functions differ in the last digits, which moves the quantile positions a little), the within deviation to 1e-6
-//! (Sheaf's six-decimal d2 table).
+//! (Argos's six-decimal d2 table).
 
 #[path = "fixtures/capability_johnson_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::capability::{CapModel, capability, johnson_fit};
+use argos_calc::capability::{CapModel, capability, johnson_fit};
 
 fn close(a: f64, b: f64, tol: f64, what: &str) {
     if b.is_nan() {

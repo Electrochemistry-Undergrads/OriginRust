@@ -1,7 +1,7 @@
 # T587: Process Capability with subgroups from an ID column
 
 **Status:** done 2026-11-30 (Claude Windows "claude:gmail", statistics 36). T525's "Left": Statistics > Process
-Capability... ("Last column: subgroup IDs") and `sheaf analyze capability --subgroup-column` take subgroups of any
+Capability... ("Last column: subgroup IDs") and `argos analyze capability --subgroup-column` take subgroups of any
 size from an ID column; the within sigma is the weighted R / d2 (or the pooled deviation) with matching degrees of
 freedom for the intervals. Not measured in Origin.
 **Size:** S. **Spec:** statistics 36.

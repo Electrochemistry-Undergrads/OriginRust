@@ -1,10 +1,10 @@
-//! `sheaf analyze subtract-line | reduce-x | translate | median-filter` (T23).
+//! `argos analyze subtract-line | reduce-x | translate | median-filter` (T23).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-manip-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-manip-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -23,8 +23,8 @@ fn data_file(dir: &Path) -> PathBuf {
     path
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -38,7 +38,7 @@ fn run_export(dir: &Path, tag: &str, args: &[&str]) -> String {
     let mut full = vec!["analyze", args[0], data.to_str().unwrap(), "--y", args[1]];
     full.extend_from_slice(&args[2..]);
     full.extend_from_slice(&["--export", out.to_str().unwrap()]);
-    let (ok, _, stderr) = sheaf(&full);
+    let (ok, _, stderr) = argos(&full);
     assert!(ok, "stderr: {stderr}");
     std::fs::read_to_string(&out).unwrap()
 }
@@ -57,7 +57,7 @@ fn subtract_line_outside_the_data_is_explained() {
     let dir = scratch("line-out");
     let data = data_file(&dir);
     let (ok, _, stderr) =
-        sheaf(&["analyze", "subtract-line", data.to_str().unwrap(), "--y", "y", "--x1", "0", "--x2", "9"]);
+        argos(&["analyze", "subtract-line", data.to_str().unwrap(), "--y", "y", "--x1", "0", "--x2", "9"]);
     assert!(!ok);
     assert!(stderr.contains("inside the X range"), "{stderr}");
 }
@@ -97,6 +97,6 @@ fn median_filter_removes_the_spike() {
     let odd = run_export(&dir, "median5", &["median-filter", "spiky", "--points", "5"]);
     assert_eq!(even, odd);
     let data = data_file(&dir);
-    let (ok, _, stderr) = sheaf(&["analyze", "median-filter", data.to_str().unwrap(), "--y", "spiky", "--points", "0"]);
+    let (ok, _, stderr) = argos(&["analyze", "median-filter", data.to_str().unwrap(), "--y", "spiky", "--points", "0"]);
     assert!(!ok, "{stderr}");
 }

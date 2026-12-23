@@ -74,11 +74,11 @@ The pieces:
 
 - **books**: our own deterministic inputs. Columns are named `A`, `B`, ... in order; a column is a list (`null` =
   missing) or a formula in `i` evaluated in Python (`math` functions; optional `"round"`). The values are written
-  into the fixture, so Origin and Sheaf get the same doubles. Each book is one Origin workbook. A column of more than
+  into the fixture, so Origin and Argos get the same doubles. Each book is one Origin workbook. A column of more than
   100 rows is sent in pieces of 100 (a LabTalk line of about 4000 characters crashed Origin). Origin's text-to-number
   conversion is not exact for some numbers written with an exponent (1 unit in the last place, for example the tails of
   a Gaussian); when the value Origin holds differs from the one sent by at most 4 units in the last place, the fixture's
-  book keeps Origin's value (so Sheaf computes from the same number) and lists it under `book_notes`; a larger
+  book keeps Origin's value (so Argos computes from the same number) and lists it under `book_notes`; a larger
   difference is an error of every case of the book.
 - **profiles**: what a case of one tool shares. A case takes the profile named by its `profile` key, or by its
   `tool`; `extends` merges another profile under it. Case keys override profile keys (dicts are merged).
@@ -96,14 +96,14 @@ The pieces:
   as `"na*(na-1)//2"`. `"rows": "<list expression>"` reads those rows instead of `row`/`n`; `"by_text": <col>`
   first orders the rows by the text of that column (for a table whose row order Origin does not fix);
   `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
-  output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
+  output `"text": true` in its `tol` as well, and let the Argos side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
   An output may name its own sheet with `"in": "<name>"` (filled in from the arguments like the origin lines, so
   `"M{id}"` works); outputs without `in` read `sheet_name`. Several sheets of one case are dumped, in the order of
   first use (a report sheet and a data sheet, as `kmeans` and `pca` make). A numeric cell reads as the number
   before a `%` sign (`56.31%` is 56.31), and `--` (a report cell with nothing to show) reads as missing. An
   infinite number is kept in the fixture as the string `"Infinity"` or `"-Infinity"` (JSON has no infinity) and
-  compares equal to an infinite Sheaf value.
+  compares equal to an infinite Argos value.
 - **tail**: LabTalk lines run after `origin` (a profile can hold the common read-back of a family of cases, e.g. the
   matrix suite's `m2w` of the result).
 - **result_book**: `true` when the case's `origin` lines make a book of their own (for example `m2w` makes a new
@@ -113,15 +113,15 @@ The pieces:
   cannot be dumped (the dump returns only the first column), so a matrix is read back as XYZ columns through `m2w`.
   A `sheet` output may also have `"len_of": "<output>"` (as many cells as that output has, read before it) and
   `"trim": true` (drop the empty cells at the end).
-- **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
+- **tool**, **args**: the Argos side. `run_tool` in `origin_cases.rs` maps the tool name to the Argos function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.
-- **tol**: per output, `{"rel": r, "abs": a}`, passing when `|sheaf - origin| <= a + r*|origin|`. A list gives one
+- **tol**: per output, `{"rel": r, "abs": a}`, passing when `|argos - origin| <= a + r*|origin|`. A list gives one
   tolerance per field of a record (used in turn, e.g. DF, SS, MS, F, P of a table row). `"*"` is the default;
-  without one, `rel 1e-9, abs 1e-12`. Missing in Origin only matches NaN in Sheaf; an output where Origin shows
+  without one, `rel 1e-9, abs 1e-12`. Missing in Origin only matches NaN in Argos; an output where Origin shows
   only missing values also matches an empty list.
-- **origin_only**: outputs that Sheaf does not have (e.g. a library return code).
-- **expect** `"error"`: Sheaf must refuse the case. **origin_expect** `"error"`: Origin refuses it (recorded, not a
+- **origin_only**: outputs that Argos does not have (e.g. a library return code).
+- **expect** `"error"`: Argos must refuse the case. **origin_expect** `"error"`: Origin refuses it (recorded, not a
   failure).
 - **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
   reported again if it starts to match.
@@ -138,7 +138,7 @@ The pieces:
    `run_tool` entry. For a new area of calc, put its tool table in `crates/calc/tests/origin_tools/<area>.rs`
    (a `run` returning `None` for tools that are not its own) and add it to `AREAS` in `origin_cases.rs`.
 2. Run `.\origin-cases.ps1 -Cases <file>`. Read the FAIL lines: a wrong tolerance, a wrong read-back position or a
-   real disagreement. Record real disagreements under `known` with the reason, or fix Sheaf.
+   real disagreement. Record real disagreements under `known` with the reason, or fix Argos.
 3. Commit the case file and the fixture together.
 
 For a crate that has no comparisons yet: add `serde_json` to its `[dev-dependencies]`, and a
@@ -159,7 +159,7 @@ Suites so far: `ttest` (the cases of `stats-ttest.lines.txt` plus edge cases), `
 `corrcoef`: the cases of `stats2-np*`) and `stats3` (`sign2`, `kstest2`, `mediantest`, `friedman`, `grubbs`, `qtest`
 and `rowstats`: the 222 cases of `stats3/`), `holm` (Bonferroni-Holm and Sidak-Holm means comparisons, `stats4-ref.c`),
 `power` (power and sample size of the t tests and the one-way ANOVA, `stats4-pss.c`; Origin's return code is compared
-with the code Sheaf's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
+with the code Argos's error stands for) and `bin2d` (`twoDBinning`: the bin ends and cells; the result sheet is renamed
 to the case id so that it can be read by name; the range text of the Y bins is text and stays in
 `origin_bin2d.rs`), the 223 cases of `stats4/`, and `discfreq` (`discfreqs`: text and number data, every sort order, relative and cumulative
 columns; labels are text, and the rows of equal counts are compared by label), the 16 cases of `stats5/`, `oneway`
@@ -190,7 +190,7 @@ alpha = 1 - level: the variance tests of `origin_vartest.rs`, 69 cases; the prop
 stay in the old test), `crosstab` (the `crosstab` report sheet: Fisher, Yates, odds ratio and relative risks, kappa
 and Bowker, residuals, zero cells; 80 cases of `origin_crosstab.rs`, 22 known: the tied-mirror rule of the Fisher
 two-sided p, empty cells, a negative kappa), `distfit` (Distribution Fit, statistics 16.1, read from the report sheet
-text with 5 decimals; 16 cases of `origin_distfit.rs`; the modified K-S p is compared where Sheaf has one and kept as
+text with 5 decimals; 16 cases of `origin_distfit.rs`; the modified K-S p is compared where Argos has one and kept as
 Origin-only output elsewhere) and `dunnett` (the independent one-way Tukey and Holm-Bonferroni of the Dunnett data
 through `stats-ref.c` and `stats4-ref.c`; the Dunnett table of the repeated measures ANOVA exists only as a dialog and
 stays in `origin_dunnett.rs`).
@@ -202,7 +202,7 @@ Anderson-Darling and D'Agostino through our Origin C helper in `stats-ref.c`, an
 samples: `ks-probe.lines.txt`), `freqcounts` (`freqcounts` with given ranges, outlier rows, intervals and relative
 columns, each result sheet renamed to the case id: `stats-freq/freq2/freq3.lines.txt`; 27 cases) and `autobin`
 (Origin's automatic bin range and size, `RoundBinningRange` through our Origin C helper `cases-ref.c`: the 24 + 600
-cases of `stats-bins*.lines.txt`; Sheaf's edges are compared for the size Origin chose). Their numbers were identical
+cases of `stats-bins*.lines.txt`; Argos's edges are compared for the size Origin chose). Their numbers were identical
 to the earlier runs (2701 of 2706 bit for bit, the other 5 within 2e-15 because the generated samples are computed by
 Python instead of Rust).
 
@@ -241,14 +241,14 @@ What they showed is written down in `docs/spec/import-ascii.md`, section 15.
 
 `opj-verify-features.ps1` loads an `.opj` in a hidden Origin (through COM, same lock, with a watchdog) and prints the
 folder tree with the windows of each folder and, per column, the recalculate mode and formula text that Origin reports.
-`cargo run -p sheaf-io --example opj_write_features -- FOLDER` writes the files it was used on; the results are in
+`cargo run -p argos-io --example opj_write_features -- FOLDER` writes the files it was used on; the results are in
 `docs/spec/opj-format.md`, sections 13.10 and 13.11.
 
 ## Graph features of written projects (stack offsets, double-Y, bar gap, axis sides)
 
 `opj-verify-graph-features.ps1` is `opj-verify-graphs.ps1` with more per layer: `layer.link`, `x.link`, `y.link`,
 `layer.unit`, `showAxes` and `showLabels` of both axes, the axis colours, and a PNG per graph. Pass several files in one call
-(`-Files @('a.opj','b.opj') -OutDir DIR`). `cargo run -p sheaf-io --example opj_write_graph_features -- FOLDER` writes the
+(`-Files @('a.opj','b.opj') -OutDir DIR`). `cargo run -p argos-io --example opj_write_graph_features -- FOLDER` writes the
 files it was used on (`gf-doubley`, `gf-stack`, `gf-bars`, `gf-axes`); the findings are in `docs/spec/opj-format.md`, section 13.12.
 
 ## Statistics breadth (sign test, Kolmogorov-Smirnov, median, Friedman, Grubbs, Dixon, row statistics)
@@ -378,6 +378,6 @@ labels of the `matrix-gen-levels.py` pictures. `matrix-probe*.lines.txt` are the
 
 `symbols.lines.txt` (run with `run-labtalk-lines.ps1`) plots shapes 1-20, the twelve interiors on a circle and a mix of
 shapes, interiors and `set -cf` over a yellow layer, and exports `shapes.png`, `interiors.png` and `fills.png` to
-`C:\temp\sheaf-symbols` (make the folder first; a path ending in a backslash makes `expGraph` fail). The plots are
+`C:\temp\argos-symbols` (make the folder first; a path ending in a backslash makes `expGraph` fail). The plots are
 ungrouped with `layer -gu`: in a plot group every member takes the first one's shape and interior. What the pictures
 showed is in `docs/spec/graphing.md` 5.4.

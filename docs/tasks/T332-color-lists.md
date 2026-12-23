@@ -1,11 +1,11 @@
 # T332: Origin's named colour lists
 
-**Status:** done 2026-11-21 (Claude Windows "claude:b284", graphing 1.5). The parity row "Colour palettes" said Sheaf
+**Status:** done 2026-11-21 (Claude Windows "claude:b284", graphing 1.5). The parity row "Colour palettes" said Argos
 did not have Origin's decoded default list and no named lists. The default list was already Origin's measured one
 (the base palette in order for a new graph, Q02 Basic for the area templates). This adds Origin 2016's 18 named lists,
 decoded from the `Themes\Color` files of the installation (Q02 Basic decodes to the measured theme list exactly):
 Plot Details > Group > Line Color > Details chooses one and recolours the plots, the project keeps its name
-(`Palette::list`), and `sheaf plot --color-list NAME` (or its code, `Q03`) does the same.
+(`Palette::list`), and `argos plot --color-list NAME` (or its code, `Q03`) does the same.
 **Size:** S. **Spec:** graphing 1.5.
 
 ## Left

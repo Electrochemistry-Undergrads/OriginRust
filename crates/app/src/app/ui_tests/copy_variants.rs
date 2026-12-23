@@ -2,7 +2,7 @@
 //! workbook-model.md 13.4c): whole columns only, as Origin 2016's.
 
 use super::*;
-use sheaf_core::clipboard::CopyPart;
+use argos_core::clipboard::CopyPart;
 
 #[test]
 fn the_copy_variants_need_whole_columns_and_copy_their_rows() {

@@ -1,11 +1,11 @@
 use super::*;
-use sheaf_core::graph::{
+use argos_core::graph::{
     AxisSide, Frame, LayerBorder, LayerDrawingOrder, LayerElementScale, OppositeAxisStyle, ScaleKind, ScaleLink,
     TickDirection,
 };
 
 /// The sample project with Graph1 made of `layers` independent layers (copies of its first one).
-fn with_layers(tag: &str, layers: usize) -> Harness<'static, SheafApp> {
+fn with_layers(tag: &str, layers: usize) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let id = project(&h).graphs().next().unwrap().id;
     h.state_mut().doc.apply("Add layers", |p| {
@@ -19,12 +19,12 @@ fn with_layers(tag: &str, layers: usize) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "Layer Management..."]);
     assert!(h.state().layer_management.is_some());
 }
 
-fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn number(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     let at = h.get_by_label(name).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -33,7 +33,7 @@ fn number(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn frames(h: &Harness<'static, SheafApp>) -> Vec<Frame> {
+fn frames(h: &Harness<'static, ArgosApp>) -> Vec<Frame> {
     graph(h).layers.iter().map(|l| l.frame).collect()
 }
 
@@ -327,7 +327,7 @@ fn linking_layer_2_to_layer_1_keeps_its_place_and_shows_in_the_grid() {
     assert!((page.left - before.left).abs() < 1e-9 && (page.width - before.width).abs() < 1e-9);
 }
 
-fn link_text(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+fn link_text(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -340,14 +340,14 @@ fn link_text(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
     );
 }
 
-fn link_formula(h: &mut Harness<'static, SheafApp>, axis: &str, from: &str, to: &str) {
+fn link_formula(h: &mut Harness<'static, ArgosApp>, axis: &str, from: &str, to: &str) {
     click(h, &format!("{axis} Axis Link"));
     click(h, "Custom Formula");
     link_text(h, &format!("{axis} From Formula"), from);
     link_text(h, &format!("{axis} To Formula"), to);
 }
 
-fn open_link(h: &mut Harness<'static, SheafApp>) {
+fn open_link(h: &mut Harness<'static, ArgosApp>) {
     open(h);
     click(h, "Layer2");
     click(h, "Link");
@@ -386,7 +386,7 @@ fn custom_formula_links_apply_to_selected_layers_and_survive_undo_and_reopen() {
     click(&mut h, "Apply");
     click(&mut h, "OK");
     let expected = graph(&h).layers.clone();
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     for i in [1, 2] {
         let link = graph(&h).valid_link(i).unwrap();
         assert_eq!(link.parent, 0);
@@ -404,12 +404,12 @@ fn custom_formula_links_apply_to_selected_layers_and_survive_undo_and_reopen() {
     assert_eq!(graph(&h).layers, expected);
 
     let folder = save_dir("lm-custom-link");
-    for extension in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("linked.{extension}"))).unwrap();
+    for extension in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("linked.{extension}"))).unwrap();
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|warning| warning.contains("axis link formulas")));
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(reopened.project.graph(id).unwrap().layers, expected);
     }
     let revision = h.state().doc.revision();
@@ -466,10 +466,10 @@ fn custom_formula_link_validation_uses_the_proposed_parent_range() {
     });
     settle(&mut h);
     let before = project(&h).clone();
-    let original_parent = sheaf_plot::layout_geometry(project(&h), id).unwrap()[0].x.endpoints();
+    let original_parent = argos_plot::layout_geometry(project(&h), id).unwrap()[0].x.endpoints();
     let mut without_child = before.clone();
     assert!(without_child.graph_mut(id).unwrap().delete_layer(1));
-    let independent_parent = sheaf_plot::layout_geometry(&without_child, id).unwrap()[0].x.endpoints();
+    let independent_parent = argos_plot::layout_geometry(&without_child, id).unwrap()[0].x.endpoints();
     assert_ne!(original_parent.1, independent_parent.1);
     open_link(&mut h);
     // Finite over the old Straight-linked range, but not after the child stops extending it.
@@ -483,7 +483,7 @@ fn custom_formula_link_validation_uses_the_proposed_parent_range() {
     link_text(&mut h, "X To Formula", "X2+50");
     click(&mut h, "Apply");
     click(&mut h, "OK");
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     let parent = geometry[0].x.endpoints();
     assert_ne!(parent, original_parent);
     assert_eq!(geometry[1].x.endpoints(), (parent.0 + 10.0, parent.1 + 50.0));
@@ -497,7 +497,7 @@ fn custom_formula_links_respect_the_childs_custom_scale_domain() {
     h.state_mut().doc.apply("Set custom child scale", |p| {
         let axis = &mut p.graph_mut(id).unwrap().layers[1].x_axis;
         axis.scale = ScaleKind::CustomFormula;
-        axis.custom_scale = Some(sheaf_core::scales::CustomScale { direct: "ln(x)".into(), inverse: "exp(x)".into() });
+        axis.custom_scale = Some(argos_core::scales::CustomScale { direct: "ln(x)".into(), inverse: "exp(x)".into() });
     });
     settle(&mut h);
     let before = project(&h).clone();
@@ -511,7 +511,7 @@ fn custom_formula_links_respect_the_childs_custom_scale_domain() {
     link_text(&mut h, "X To Formula", "10");
     click(&mut h, "Apply");
     click(&mut h, "OK");
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert_eq!(geometry[1].x.endpoints(), (1.0, 10.0));
     assert!(geometry[1].x.formula.is_some());
 }
@@ -535,7 +535,7 @@ fn preview_undo_with_no_selected_layer_clears_old_formula_fields() {
 
 #[test]
 fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() {
-    use sheaf_core::shape::{Shape, ShapeKind};
+    use argos_core::shape::{Shape, ShapeKind};
 
     let mut h = with_layers("lm-custom-link-zoom", 3);
     let id = graph(&h).id;
@@ -557,7 +557,7 @@ fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() 
     });
     settle(&mut h);
     let before = project(&h).clone();
-    let initial = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let initial = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert_eq!(initial[2].x.endpoints(), (2.5, 7.5));
     assert_eq!(initial[2].y.endpoints(), (2.5, 7.5));
 
@@ -585,7 +585,7 @@ fn custom_formula_links_refuse_zoom_controlled_layers_and_preserve_the_region() 
     }
     click(&mut h, "Apply");
     click(&mut h, "OK");
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert_eq!(geometry[1].x.endpoints(), (2.0, 8.0));
     assert_eq!(geometry[1].y.endpoints(), (2.0, 8.0));
     assert_eq!(geometry[2].x.endpoints(), initial[2].x.endpoints());
@@ -650,7 +650,7 @@ fn axes_apply_only_the_changed_settings_to_selected_layers() {
         assert_eq!(y.scale, ScaleKind::Log10);
         assert_eq!(y.show_title, original[i].y_axis.show_title);
     }
-    assert!(sheaf_plot::render_svg(project(&h), id).unwrap().contains("<svg"));
+    assert!(argos_plot::render_svg(project(&h), id).unwrap().contains("<svg"));
     menu(&mut h, "Edit", "Undo Layer Management");
     assert_eq!(project(&h), &before);
 }
@@ -698,12 +698,12 @@ fn axes_facing_style_changes_only_the_explicit_settings_and_round_trips() {
     }
     assert_eq!(project(&h), &expected);
     let folder = save_dir("lm-opposite-axis-style");
-    for extension in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("facing.{extension}"))).unwrap();
+    for extension in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("facing.{extension}"))).unwrap();
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|warning| warning.contains("opposite X axis style")));
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(reopened.project.graph(id), expected.graph(id));
     }
     menu(&mut h, "Edit", "Undo Layer Management");
@@ -717,7 +717,7 @@ fn axes_keep_straight_links_and_cancel_the_preview() {
     h.state_mut().doc.apply("Add linked layer", |p| {
         let graph = p.graph_mut(id).unwrap();
         graph.layers[0].x_axis.scale = ScaleKind::Log10;
-        graph.add_layer(sheaf_core::layers::NewLayerKind::RightY, 0).unwrap();
+        graph.add_layer(argos_core::layers::NewLayerKind::RightY, 0).unwrap();
     });
     settle(&mut h);
     let before = project(&h).clone();
@@ -740,7 +740,7 @@ fn axes_keep_straight_links_and_cancel_the_preview() {
     assert_eq!(layers[1].y_axis.scale, ScaleKind::Log2);
 }
 
-fn background_choice(h: &mut Harness<'static, SheafApp>, name: &str) {
+fn background_choice(h: &mut Harness<'static, ArgosApp>, name: &str) {
     click(h, "Background Color");
     h.get_all_by_label(name).into_iter().find(|node| !node.accesskit_node().is_disabled()).unwrap().click();
     settle(h);
@@ -760,7 +760,7 @@ fn display_background_apply_is_scoped_and_ok_is_one_undo_step() {
     assert_eq!(h.state().doc.revision(), revision);
     click(&mut h, "OK");
     let mut expected = before.clone();
-    expected[1].background = Some(sheaf_core::Color::RED);
+    expected[1].background = Some(argos_core::Color::RED);
     assert_eq!(graph(&h).layers, expected);
     assert_eq!(h.state().doc.undo_label(), Some("Layer Management"));
     menu(&mut h, "Edit", "Undo Layer Management");
@@ -776,7 +776,7 @@ fn display_background_mixed_layers_wait_for_a_choice_and_none_clears_only_the_se
     h.state_mut().doc.apply("Existing backgrounds", |p| {
         let layers = &mut p.graph_mut(id).unwrap().layers;
         for (layer, c) in
-            layers.iter_mut().zip([sheaf_core::Color::RED, sheaf_core::Color::BLUE, sheaf_core::Color::WHITE])
+            layers.iter_mut().zip([argos_core::Color::RED, argos_core::Color::BLUE, argos_core::Color::WHITE])
         {
             layer.background = Some(c);
         }
@@ -844,33 +844,33 @@ fn display_background_rgb_renders_and_survives_native_and_companion_saves() {
     }
     click(&mut h, "Apply");
     click(&mut h, "OK");
-    let c = sheaf_core::Color::rgb(17, 131, 213);
+    let c = argos_core::Color::rgb(17, 131, 213);
     assert_eq!(graph(&h).layers[0].background, Some(c));
     let id = project(&h).graphs().next().unwrap().id;
-    let scene = sheaf_plot::graph_scene(project(&h), id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), id).unwrap();
     assert!(
         scene.layers[0]
             .grid
             .iter()
-            .any(|item| matches!(item, sheaf_plot::scene::Item::Rect { fill: Some(fill), .. } if *fill == c))
+            .any(|item| matches!(item, argos_plot::scene::Item::Rect { fill: Some(fill), .. } if *fill == c))
     );
-    assert!(sheaf_plot::render_svg(project(&h), id).unwrap().contains("#1183D5"));
+    assert!(argos_plot::render_svg(project(&h), id).unwrap().contains("#1183D5"));
     let folder = save_dir("lm-background-rgb");
-    for ext in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("background.{ext}"))).unwrap();
+    for ext in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("background.{ext}"))).unwrap();
         if ext == "opj" {
             // T477: the .opj holds the layer background itself
             assert!(!saved.warnings.iter().any(|w| w.contains("layer background colour")), "{:?}", saved.warnings);
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(reopened.project.graphs().next().unwrap().layers[0].background, Some(c));
     }
 }
 
 #[test]
 fn display_border_edit_is_scoped_renders_outside_the_frame_and_round_trips() {
-    use sheaf_core::Color;
-    use sheaf_plot::scene::Item;
+    use argos_core::Color;
+    use argos_plot::scene::Item;
 
     let mut h = with_layers("lm-border", 2);
     let id = graph(&h).id;
@@ -907,7 +907,7 @@ fn display_border_edit_is_scoped_renders_outside_the_frame_and_round_trips() {
     expected_layers[1].border = expected;
     assert_eq!(graph(&h).layers, expected_layers);
 
-    let scene = sheaf_plot::graph_scene(project(&h), id).unwrap();
+    let scene = argos_plot::graph_scene(project(&h), id).unwrap();
     let layer = &scene.layers[1];
     let [Item::Rect { rect, fill: Some(Color::RED), stroke: None }, Item::Rect { fill: Some(Color::WHITE), .. }, ..] =
         layer.grid.as_slice()
@@ -922,15 +922,15 @@ fn display_border_edit_is_scoped_renders_outside_the_frame_and_round_trips() {
     assert!(layer.overlay.iter().any(|item| {
         matches!(item, Item::Rect { rect: outline, fill: None, stroke: Some(stroke) } if outline == rect && stroke.color == Color::BLUE)
     }));
-    let svg = sheaf_plot::render_svg(project(&h), id).unwrap();
+    let svg = argos_plot::render_svg(project(&h), id).unwrap();
     assert!(svg.contains("#FF0000") && svg.contains("#0000FF"));
     let folder = save_dir("lm-border");
-    for extension in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("border.{extension}"))).unwrap();
+    for extension in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("border.{extension}"))).unwrap();
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|w| w.contains("layer management border colours and dimensions")));
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(reopened.project.graphs().next().unwrap().layers, expected_layers);
     }
     menu(&mut h, "Edit", "Undo Layer Management");
@@ -942,7 +942,7 @@ fn drawing_order_is_page_wide_and_commits_only_after_apply_and_ok() {
     let mut h = with_layers("lm-drawing-order", 2);
     let before = project(&h).clone();
     let id = graph(&h).id;
-    let choose_composite = |h: &mut Harness<'static, SheafApp>| {
+    let choose_composite = |h: &mut Harness<'static, ArgosApp>| {
         click(h, "Drawing Order");
         click(h, "Draw Composite");
     };
@@ -969,12 +969,12 @@ fn drawing_order_is_page_wide_and_commits_only_after_apply_and_ok() {
     expected.graph_mut(id).unwrap().page.style.layer_drawing_order = LayerDrawingOrder::Composite;
     assert_eq!(project(&h), &expected);
     let folder = save_dir("lm-drawing-order");
-    for extension in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("order.{extension}"))).unwrap();
+    for extension in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("order.{extension}"))).unwrap();
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|warning| warning.contains("layer drawing order flag")));
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(
             reopened.project.graphs().next().unwrap().page.style.layer_drawing_order,
             LayerDrawingOrder::Composite
@@ -1032,12 +1032,12 @@ fn display_fixed_element_scale_validates_and_round_trips_the_selected_layer() {
     expected.graph_mut(id).unwrap().layers[1].element_scale = LayerElementScale::Fixed(0.75);
     assert_eq!(project(&h), &expected);
     let folder = save_dir("lm-fixed-element-scale");
-    for extension in ["sheaf", "opj"] {
-        let saved = sheaf_io::save::save_project(project(&h), &folder.join(format!("scale.{extension}"))).unwrap();
+    for extension in ["argos", "opj"] {
+        let saved = argos_io::save::save_project(project(&h), &folder.join(format!("scale.{extension}"))).unwrap();
         if extension == "opj" {
             assert!(saved.warnings.iter().any(|warning| warning.contains("layer management element scaling")));
         }
-        let reopened = sheaf_io::open_project(&saved.path).unwrap();
+        let reopened = argos_io::open_project(&saved.path).unwrap();
         assert_eq!(reopened.project.graph(id), expected.graph(id));
     }
     menu(&mut h, "Edit", "Undo Layer Management");
@@ -1115,7 +1115,7 @@ fn display_background_requires_selection_and_unchanged_or_reverted_colors_do_not
 
 #[test]
 fn nonlinear_custom_scale_add_validates_before_changing_the_preview() {
-    use sheaf_core::scales::CustomScale;
+    use argos_core::scales::CustomScale;
 
     let mut h = with_layers("lm-add-custom-formula", 1);
     let id = graph(&h).id;
@@ -1124,7 +1124,7 @@ fn nonlinear_custom_scale_add_validates_before_changing_the_preview() {
     click(&mut h, "Add");
     click(&mut h, "X Scale");
     click(&mut h, "Custom Formula");
-    let text = |h: &mut Harness<'static, SheafApp>, label, value: &str| {
+    let text = |h: &mut Harness<'static, ArgosApp>, label, value: &str| {
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, label).click();
         settle(h);
         ctrl(h, egui::Key::A);
@@ -1151,7 +1151,7 @@ fn nonlinear_custom_scale_add_validates_before_changing_the_preview() {
     let x = &graph(&h).layers[1].x_axis;
     assert_eq!(x.scale, ScaleKind::CustomFormula);
     assert_eq!(x.custom_scale, Some(CustomScale { direct: "x*x".into(), inverse: "sqrt(x)".into() }));
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert_eq!(geometry[1].x.endpoints(), (1.0, 5.0));
     assert_eq!(geometry[1].x.to_unit(2.0), 0.125);
     assert_eq!(h.state().doc.undo_label(), Some("Layer Management"));
@@ -1176,7 +1176,7 @@ fn discrete_scale_add_uses_the_inset_plots_and_undoes_the_layer() {
     click(&mut h, "OK");
 
     assert_eq!(graph(&h).layers[1].x_axis.scale, ScaleKind::Discrete);
-    let geometry = sheaf_plot::layout_geometry(project(&h), id).unwrap();
+    let geometry = argos_plot::layout_geometry(project(&h), id).unwrap();
     assert!(geometry[1].x.discrete.is_some());
     assert_eq!(h.state().doc.undo_label(), Some("Layer Management"));
     menu(&mut h, "Edit", "Undo");

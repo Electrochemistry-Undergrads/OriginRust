@@ -1,4 +1,4 @@
-//! The messages of the link between `sheaf-mcp --attach` and the desktop app (docs/spec/mcp.md sections
+//! The messages of the link between `argos-mcp --attach` and the desktop app (docs/spec/mcp.md sections
 //! 11.3 and 11.4): the hello, the requests and the replies.
 
 use serde_json::{Value, json};
@@ -17,14 +17,14 @@ pub const CODE_PARAMS: i64 = -32602;
 pub const CODE_CANCELLED: i64 = -32800;
 pub const CODE_OTHER: i64 = -32000;
 
-pub const REPLACED: &str = "the project in Sheaf was replaced";
+pub const REPLACED: &str = "the project in Argos was replaced";
 pub const CLOSED: &str = "the owner turned the link off";
-pub const BUSY_APP: &str = "Sheaf is busy with other assistants; try again";
-pub const OWNER_BUSY: &str = "the owner is busy or has a dialog open in Sheaf; the call did not run; try again";
-pub const STILL_RUNNING: &str = "still running in Sheaf; check list_contents before retrying";
-pub const LOST: &str = "connection to Sheaf lost; check the project before retrying";
+pub const BUSY_APP: &str = "Argos is busy with other assistants; try again";
+pub const OWNER_BUSY: &str = "the owner is busy or has a dialog open in Argos; the call did not run; try again";
+pub const STILL_RUNNING: &str = "still running in Argos; check list_contents before retrying";
+pub const LOST: &str = "connection to Argos lost; check the project before retrying";
 pub const REPLACED_FOR_ASSISTANT: &str =
-    "the project in Sheaf was replaced; look at it again with list_contents before changing anything";
+    "the project in Argos was replaced; look at it again with list_contents before changing anything";
 pub const CLOSED_FOR_ASSISTANT: &str = "the owner turned the link off";
 pub const NOT_ALLOWED: &str = "not allowed";
 pub const ONE_CALL: &str = "a call is already in flight on this connection";
@@ -54,7 +54,7 @@ impl Hello {
         let value: Value = serde_json::from_str(line).map_err(|_| None)?;
         let hello = value.get("hello").filter(|h| h.is_object()).ok_or(None)?;
         if hello.get("v").and_then(Value::as_u64) != Some(VERSION) {
-            return Err(Some(format!("unsupported link version (this Sheaf speaks version {VERSION})")));
+            return Err(Some(format!("unsupported link version (this Argos speaks version {VERSION})")));
         }
         let client = hello.get("client").and_then(Value::as_str).unwrap_or_default().to_string();
         let roots = match hello.get("roots") {
@@ -91,22 +91,22 @@ pub enum HelloFail {
     /// The app said no, with this message.
     Refused(String),
     /// The endpoint did not answer like the app.
-    NotSheaf(String),
+    NotArgos(String),
 }
 
 /// The app's version from a hello reply.
 pub fn parse_hello_reply(line: &str) -> Result<String, HelloFail> {
-    let other = || HelloFail::NotSheaf("the endpoint did not answer like Sheaf".to_string());
+    let other = || HelloFail::NotArgos("the endpoint did not answer like Argos".to_string());
     let value: Value = serde_json::from_str(line).map_err(|_| other())?;
     if let Some(e) = value.get("error") {
-        let message = e.get("message").and_then(Value::as_str).unwrap_or("Sheaf refused the connection");
+        let message = e.get("message").and_then(Value::as_str).unwrap_or("Argos refused the connection");
         return Err(HelloFail::Refused(message.to_string()));
     }
     match value.get("hello") {
         Some(h) if h.get("v").and_then(Value::as_u64) == Some(VERSION) => {
             Ok(h.get("app").and_then(Value::as_str).unwrap_or_default().to_string())
         }
-        Some(_) => Err(HelloFail::NotSheaf("Sheaf speaks another version of the link; update sheaf-mcp".to_string())),
+        Some(_) => Err(HelloFail::NotArgos("Argos speaks another version of the link; update argos-mcp".to_string())),
         None => Err(other()),
     }
 }
@@ -257,7 +257,7 @@ mod tests {
             Request::Call { id: 1, name: "plot".into(), args: json!({"y": ["B"]}), structured: true },
             Request::Cancel { id: 2, target: 1 },
             Request::ResourcesList { id: 3 },
-            Request::ResourceRead { id: 4, uri: "sheaf://project".into() },
+            Request::ResourceRead { id: 4, uri: "argos://project".into() },
         ];
         for r in calls {
             assert_eq!(Request::parse(&r.to_line()), Ok(r.clone()));
@@ -284,7 +284,7 @@ mod tests {
             parse_hello_reply(&error_line(None, CODE_OTHER, "not allowed")),
             Err(HelloFail::Refused("not allowed".to_string()))
         );
-        assert!(matches!(parse_hello_reply("<html>"), Err(HelloFail::NotSheaf(_))));
-        assert!(matches!(parse_hello_reply(r#"{"hello":{"v":9}}"#), Err(HelloFail::NotSheaf(_))));
+        assert!(matches!(parse_hello_reply("<html>"), Err(HelloFail::NotArgos(_))));
+        assert!(matches!(parse_hello_reply(r#"{"hello":{"v":9}}"#), Err(HelloFail::NotArgos(_))));
     }
 }

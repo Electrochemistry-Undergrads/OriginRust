@@ -8,7 +8,7 @@
 //! - Labels the user gave that the file does not hold stay (a comment and units typed on column B were
 //!   still there); the long name read from the file's header stays the file's.
 //!
-//! Sheaf's rules for what was not measured: a column the file no longer has is emptied; extra sheets are
+//! Argos's rules for what was not measured: a column the file no longer has is emptied; extra sheets are
 //! left alone.
 
 use crate::column::ColumnData;

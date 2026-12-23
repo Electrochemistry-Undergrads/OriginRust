@@ -51,7 +51,7 @@ pub enum MeansComparison {
     /// Holm's step-down procedure with the Sidak thresholds `1 - (1 - alpha)^(1 / (m - rank))`.
     HolmSidak,
     /// Dunnett: every group against one control group (the first group unless the caller says otherwise),
-    /// with simultaneous confidence intervals. See [`crate::dunnett`]. Not in Origin's independent one-way ANOVA (a Sheaf extension); statistic, labels and control follow its repeated-measures Dunnett.
+    /// with simultaneous confidence intervals. See [`crate::dunnett`]. Not in Origin's independent one-way ANOVA (an Argos extension); statistic, labels and control follow its repeated-measures Dunnett.
     Dunnett,
 }
 
@@ -76,7 +76,7 @@ impl MeansComparison {
         MeansComparison::HolmSidak,
     ];
 
-    /// [`MeansComparison::WITH_HOLM`] and Dunnett's many-to-one test (a Sheaf extension, measured in Origin's repeated-measures ANOVA only).
+    /// [`MeansComparison::WITH_HOLM`] and Dunnett's many-to-one test (an Argos extension, measured in Origin's repeated-measures ANOVA only).
     pub const WITH_DUNNETT: [MeansComparison; 8] = [
         MeansComparison::Tukey,
         MeansComparison::Bonferroni,
@@ -568,7 +568,7 @@ mod tukey_tail_tests {
     #[test]
     fn origin_2016_is_less_accurate_here() {
         // The one-way case of HANDOFF A1 (groups of 6, 7 and 5, pair G3 - G2, 2026-11-20): Origin 2016
-        // gives 3.6693e-5; the exact value is 3.6787e-5 (scipy's studentized_range agrees), so Sheaf
+        // gives 3.6693e-5; the exact value is 3.6787e-5 (scipy's studentized_range agrees), so Argos
         // keeps the exact value.
         let p = ptukey_upper(8.97858790416298, 3.0, 15.0);
         let origin = 3.669_285_681_429_102e-5;

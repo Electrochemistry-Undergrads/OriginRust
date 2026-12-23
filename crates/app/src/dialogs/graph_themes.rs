@@ -1,9 +1,9 @@
 //! Graph themes (T102): an axis's Save Format as Theme... and Tools > Theme Organizer (F7), as Origin
 //! 2016's windows (measured; `docs/spec/graphing.md`, "Graph themes"). The files are
-//! `sheaf_io::graph_themes`.
+//! `argos_io::graph_themes`.
 
+use argos_io::graph_themes::ThemeEntry;
 use eframe::egui::{self, RichText};
-use sheaf_io::graph_themes::ThemeEntry;
 
 pub enum SaveThemeOutcome {
     Open,

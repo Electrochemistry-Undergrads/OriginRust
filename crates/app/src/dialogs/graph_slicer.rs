@@ -1,9 +1,9 @@
 //! Graph > Graph Slicer... (T406): pick a category column of the plots' source sheet and tick the values to show
 //! (`Project::set_graph_slicer`); Remove Slicer shows every row again. Scope chooses the whole page or one layer and
-//! Extract applies the slicer and copies the rows it shows to a new workbook (T444). Rules in `sheaf_core::slicer`.
+//! Extract applies the slicer and copies the rows it shows to a new workbook (T444). Rules in `argos_core::slicer`.
 
+use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui;
-use sheaf_core::{ColumnId, Project, WindowId};
 
 pub enum SlicerOutcome {
     Open,

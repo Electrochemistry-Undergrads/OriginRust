@@ -131,6 +131,6 @@ fn riff_file_failure_keeps_heatmap_then_retry_embeds_colors_without_source() {
     let rule = edit.rule();
     let encoded = serde_json::to_vec(&rule).unwrap();
     std::fs::remove_file(path).unwrap();
-    let restored: sheaf_core::condformat::heatmap::Heatmap = serde_json::from_slice(&encoded).unwrap();
+    let restored: argos_core::condformat::heatmap::Heatmap = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(restored, rule);
 }

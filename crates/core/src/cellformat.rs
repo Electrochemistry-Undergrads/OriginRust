@@ -1,7 +1,7 @@
 //! Worksheet cell formats (T59): bold, italic, underline, font, size, text and fill colour and
 //! horizontal alignment of data cells and of label rows. Origin's Format Cells window and the
 //! Format toolbar set them. Origin documents conditional fill taking priority over manual fill;
-//! conditional text-colour priority remains unmeasured. Native control measurements and Sheaf's
+//! conditional text-colour priority remains unmeasured. Native control measurements and Argos's
 //! other rules are recorded in docs/spec/workbook-model.md "Cell formats".
 //!
 //! A sheet keeps an ordered list of [`FormatRange`]s. A range names columns by their stable id
@@ -326,7 +326,7 @@ impl ResolvedStyle<'_> {
     }
 
     /// Matched conditional fill wins over manual fill, as Origin documents. Text-colour priority
-    /// is Sheaf's unmeasured choice; bold, italic, underline, font, size and alignment are unaffected.
+    /// is Argos's unmeasured choice; bold, italic, underline, font, size and alignment are unaffected.
     pub fn with_conditional(mut self, cond: Option<CellStyle>) -> Self {
         if let Some(c) = cond {
             self.fill = c.fill.or(self.fill);
@@ -832,7 +832,7 @@ impl Worksheet {
     /// Puts the formats of the columns for which `columns` is true on the rows `order` moves
     /// them to (new row i takes old row `order[i]`, as `Column::reorder_rows` does); rows the
     /// order leaves out lose their formats, rows at or beyond `rows` stay. The formats follow the
-    /// rows, as cell notes do (Sheaf's choice, unmeasured).
+    /// rows, as cell notes do (Argos's choice, unmeasured).
     pub fn formats_reorder_rows(&mut self, columns: &dyn Fn(ColumnId) -> bool, order: &[usize], rows: usize) {
         if self.cell_formats.is_empty() {
             return;

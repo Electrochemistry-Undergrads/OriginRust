@@ -1,12 +1,12 @@
 //! RGB fields remain separate from the selected text until an explicit colour choice.
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn open_rgb(h: &mut Harness<'static, SheafApp>) {
+fn open_rgb(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Text color", "Custom RGB..."]);
 }
 
-fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
+fn channel(h: &mut Harness<'static, ArgosApp>, name: &str, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, name).click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -14,7 +14,7 @@ fn channel(h: &mut Harness<'static, SheafApp>, name: &str, value: &str) {
     settle(h);
 }
 
-fn rgb(h: &mut Harness<'static, SheafApp>, values: [&str; 3]) {
+fn rgb(h: &mut Harness<'static, ArgosApp>, values: [&str; 3]) {
     open_rgb(h);
     for (name, value) in ["Red", "Green", "Blue"].into_iter().zip(values) {
         channel(h, name, value);
@@ -23,7 +23,7 @@ fn rgb(h: &mut Harness<'static, SheafApp>, values: [&str; 3]) {
     assert!(h.query_by_label("Apply color").is_none(), "the colour menus close after a choice");
 }
 
-fn html_channel(h: &mut Harness<'static, SheafApp>, value: &str) {
+fn html_channel(h: &mut Harness<'static, ArgosApp>, value: &str) {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "HTML").click();
     settle(h);
     ctrl(h, egui::Key::A);
@@ -35,19 +35,19 @@ fn html_channel(h: &mut Harness<'static, SheafApp>, value: &str) {
     settle(h);
 }
 
-fn html_value(h: &Harness<'static, SheafApp>) -> Option<String> {
+fn html_value(h: &Harness<'static, ArgosApp>) -> Option<String> {
     h.get_by_role_and_label(egui::accesskit::Role::TextInput, "HTML").accesskit_node().value().map(|s| s.to_string())
 }
 
-fn texts(h: &Harness<'static, SheafApp>, kind: ObjectKind) -> Vec<(String, Color)> {
-    let scene = sheaf_plot::graph_scene(project(h), graph(h).id).unwrap();
+fn texts(h: &Harness<'static, ArgosApp>, kind: ObjectKind) -> Vec<(String, Color)> {
+    let scene = argos_plot::graph_scene(project(h), graph(h).id).unwrap();
     let layer = scene.layers.iter().find(|l| l.objects.iter().any(|o| o.layer == 0 && o.kind == kind)).unwrap();
     let object = layer.objects.iter().find(|o| o.layer == 0 && o.kind == kind).unwrap();
     layer.overlay[object.items.clone()]
         .iter()
         .filter_map(
             |item| {
-                if let sheaf_plot::scene::Item::Text(t) = item { Some((t.text.clone(), t.color)) } else { None }
+                if let argos_plot::scene::Item::Text(t) = item { Some((t.text.clone(), t.color)) } else { None }
             },
         )
         .collect()
@@ -78,8 +78,8 @@ fn text_editor_html_updates_rgb_and_formats_the_original_unicode_selection() {
     type_into_text_window(&mut h, "-1", false);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(32, 128, 224))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);
     ctrl(&mut h, egui::Key::Z);
@@ -160,10 +160,10 @@ fn text_editor_html_titles_and_legend_keep_raw_references_fonts_history_and_both
     let raw = expected.legend.text.as_deref().unwrap();
     assert!(raw.contains(r"\l(1)") && raw.contains("%(1)") && raw.contains(r"\l(2)") && raw.contains("%(2)"));
     let directory = save_dir("editor-html-objects");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("colored.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         assert_eq!(reopened.project.graphs().next().unwrap().layers[0], expected);
     }
     for _ in 0..3 {
@@ -225,7 +225,7 @@ fn text_editor_rgb_formats_one_paired_script_branch_without_changing_its_text() 
     rgb(&mut h, ["200", "40", "100"]);
     assert_eq!(project(&h), &before);
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "Pi2Q");
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "Pi2Q");
     assert!(labels(&h)[0].text.contains(r"\=(i,"));
     let rendered = texts(&h, ObjectKind::Label(0));
     assert_eq!(
@@ -254,12 +254,12 @@ fn text_editor_rgb_keeps_unicode_script_selection_and_typing_focus_in_a_draft() 
     assert_eq!(project(&h), &before);
     assert!(h.query_by_label("Formatted text preview").is_some());
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
-    let runs = sheaf_plot::markup::parse(&labels(&h)[0].text);
+    assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
+    let runs = argos_plot::markup::parse(&labels(&h)[0].text);
     assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(32, 128, 224))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);
-    let path = save_dir("editor-rgb-selection").join("colored.sheaf");
-    sheaf_io::save::save_project(project(&h), &path).unwrap();
+    let path = save_dir("editor-rgb-selection").join("colored.argos");
+    argos_io::save::save_project(project(&h), &path).unwrap();
     println!("RGB label screenshot fixture: {}", path.display());
     ctrl(&mut h, egui::Key::Z);
     assert_eq!(project(&h), &before);
@@ -301,14 +301,14 @@ fn text_editor_rgb_black_white_caret_and_reapply_preserve_the_undo_steps() {
     rgb(&mut h, ["255", "255", "255"]);
     type_into_text_window(&mut h, "X", false);
     click(&mut h, "OK");
-    assert_eq!(sheaf_plot::markup::parse(&labels(&h)[0].text)[0].color, Some(Color::WHITE));
+    assert_eq!(argos_plot::markup::parse(&labels(&h)[0].text)[0].color, Some(Color::WHITE));
     let white = project(&h).clone();
     let at = on(&h, 0, ObjectKind::Label(0));
     double_click_at(&mut h, at);
     ctrl(&mut h, egui::Key::A);
     rgb(&mut h, ["0", "0", "0"]);
     click(&mut h, "Apply");
-    assert_eq!(sheaf_plot::markup::parse(&labels(&h)[0].text)[0].color, Some(Color::BLACK));
+    assert_eq!(argos_plot::markup::parse(&labels(&h)[0].text)[0].color, Some(Color::BLACK));
     let black = project(&h).clone();
     rgb(&mut h, ["0", "0", "0"]);
     click(&mut h, "Apply");
@@ -351,15 +351,15 @@ fn text_editor_rgb_titles_and_legend_preserve_base_fonts_links_and_project_round
     }
     assert_eq!(texts(&h, ObjectKind::Legend).iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>(), ["up", "down"]);
     let directory = save_dir("editor-rgb-roundtrip");
-    for extension in ["sheaf", "opj"] {
+    for extension in ["argos", "opj"] {
         let path = directory.join(format!("colored.{extension}"));
-        sheaf_io::save::save_project(project(&h), &path).unwrap();
-        let reopened = sheaf_io::open_project(&path).unwrap();
+        argos_io::save::save_project(project(&h), &path).unwrap();
+        let reopened = argos_io::open_project(&path).unwrap();
         let layer = &reopened.project.graphs().next().unwrap().layers[0];
         assert_eq!(layer.x_axis.title, expected.x_axis.title);
         assert_eq!(layer.y_axis.title, expected.y_axis.title);
         assert_eq!(layer.legend, expected.legend);
-        if extension == "sheaf" {
+        if extension == "argos" {
             println!("RGB object screenshot fixture: {}", path.display());
         }
     }

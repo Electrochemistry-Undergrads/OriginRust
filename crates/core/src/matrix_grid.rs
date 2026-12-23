@@ -27,13 +27,17 @@ pub fn tps_to_matrix(
     name: &str,
 ) -> Result<MatrixSheet, MatrixError> {
     let n = x.len().min(y.len()).min(z.len());
-    let pts: Vec<(f64, f64, f64)> =
-        (0..n).filter(|&i| x[i].is_finite() && y[i].is_finite() && z[i].is_finite()).map(|i| (x[i], y[i], z[i])).collect();
+    let pts: Vec<(f64, f64, f64)> = (0..n)
+        .filter(|&i| x[i].is_finite() && y[i].is_finite() && z[i].is_finite())
+        .map(|i| (x[i], y[i], z[i]))
+        .collect();
     if pts.len() < 3 {
         return Err(MatrixError::Invalid("at least three points are needed for a thin plate spline".into()));
     }
     if pts.len() > MAX_TPS_POINTS {
-        return Err(MatrixError::Invalid(format!("more than {MAX_TPS_POINTS} points are too many for a thin plate spline")));
+        return Err(MatrixError::Invalid(format!(
+            "more than {MAX_TPS_POINTS} points are too many for a thin plate spline"
+        )));
     }
     let (mut x1, mut x2, mut y1, mut y2) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
     for p in &pts {
@@ -45,7 +49,8 @@ pub fn tps_to_matrix(
     if x1 == x2 || y1 == y2 {
         return Err(MatrixError::Invalid("the points lie on a line, so they enclose no area".into()));
     }
-    let (cols, rows) = (if cols == 0 { TPS_DEFAULT_SIZE } else { cols }, if rows == 0 { TPS_DEFAULT_SIZE } else { rows });
+    let (cols, rows) =
+        (if cols == 0 { TPS_DEFAULT_SIZE } else { cols }, if rows == 0 { TPS_DEFAULT_SIZE } else { rows });
     if rows.checked_mul(cols).is_none_or(|c| c > MAX_CELLS) {
         return Err(MatrixError::TooLarge { rows, cols });
     }
@@ -68,7 +73,8 @@ pub fn tps_to_matrix(
         }
         rhs[i] = pts[i].2;
     }
-    let w = solve(&mut a, &mut rhs, m).ok_or_else(|| MatrixError::Invalid("the thin plate spline system is singular".into()))?;
+    let w = solve(&mut a, &mut rhs, m)
+        .ok_or_else(|| MatrixError::Invalid("the thin plate spline system is singular".into()))?;
     let (dx, dy) = (1.0 / (cols - 1).max(1) as f64, 1.0 / (rows - 1).max(1) as f64);
     let mut out = Vec::with_capacity(rows * cols);
     for r in 0..rows {

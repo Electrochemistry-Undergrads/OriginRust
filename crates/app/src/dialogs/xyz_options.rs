@@ -1,9 +1,9 @@
 //! The input of Analysis > Mathematics > XYZ Surface Area (T91): the X, Y and Z columns of the sheet. Origin's
 //! `xyzarea` takes one range of three columns (`iz`); its window was not measured (`docs/spec/analysis-tools.md`,
-//! section 18), so the three boxes are Sheaf's layout.
+//! section 18), so the three boxes are Argos's layout.
 
+use argos_core::ColumnId;
 use eframe::egui::{self, Ui};
-use sheaf_core::ColumnId;
 
 /// The state of the XYZ Surface Area window.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,7 +14,7 @@ pub struct XyzState {
 
 impl XyzState {
     /// Starts with the chosen columns when there are three of them, else with the sheet's own X, Y and Z
-    /// (`sheaf_core::analysis::xyz_default_columns`), else with the first three columns.
+    /// (`argos_core::analysis::xyz_default_columns`), else with the first three columns.
     pub fn new(chosen: &[usize], default: Option<[usize; 3]>, total: usize) -> Self {
         let last = total.saturating_sub(1);
         let columns = if chosen.len() >= 3 {
@@ -61,12 +61,12 @@ mod tests {
     use super::*;
 
     fn columns(n: usize) -> Vec<(ColumnId, String)> {
-        let mut p = sheaf_core::Project::new();
+        let mut p = argos_core::Project::new();
         let book = p.add_workbook("t");
         (0..n)
             .map(|i| {
                 let id = p
-                    .add_column(book, 0, sheaf_core::Designation::Y, sheaf_core::ColumnData::numeric(vec![1.0]))
+                    .add_column(book, 0, argos_core::Designation::Y, argos_core::ColumnData::numeric(vec![1.0]))
                     .unwrap();
                 (id, format!("C{i}"))
             })

@@ -1,13 +1,13 @@
 //! File > Import > Binary 2D Array... (T199, matrices spec 7f, measured by T294): the options window for a
 //! chosen file, with the options and defaults of Origin 2016's `impBin2D` window. OK reads the file into
 //! the active matrix sheet, as Origin's Output does, keeping its ranges and names; with no matrix window
-//! active, into a new matrix book named after the file (Sheaf's choice: Origin writes into the active
+//! active, into a new matrix book named after the file (Argos's choice: Origin writes into the active
 //! worksheet). One undo step.
 
+use argos_core::matrix::MatrixSheet;
+use argos_core::{Document, WindowId};
+use argos_io::bin2d::{BYTE_LENGTHS, Bin2dOptions, Sign, read_bin2d};
 use eframe::egui;
-use sheaf_core::matrix::MatrixSheet;
-use sheaf_core::{Document, WindowId};
-use sheaf_io::bin2d::{BYTE_LENGTHS, Bin2dOptions, Sign, read_bin2d};
 use std::path::{Path, PathBuf};
 
 pub enum Outcome {
@@ -44,12 +44,12 @@ pub fn import_bin2d(
 ) -> Result<Imported, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let a = read_bin2d(&bytes, options)?;
-    if a.rows * a.cols > sheaf_core::matrix::MAX_CELLS {
+    if a.rows * a.cols > argos_core::matrix::MAX_CELLS {
         return Err(format!(
             "{} x {} numbers are more than a matrix holds ({} cells)",
             a.rows,
             a.cols,
-            sheaf_core::matrix::MAX_CELLS
+            argos_core::matrix::MAX_CELLS
         ));
     }
     let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -135,7 +135,7 @@ impl ImportBin2dDialog {
                     ui.label(&output);
                     ui.end_row();
                 });
-                // Sheaf's addition: the size the options give.
+                // Argos's addition: the size the options give.
                 match (self.options.check_type(), self.options.rows_for(self.len)) {
                     (Ok(()), Some(rows)) => ui.weak(format!("{rows} rows of {} numbers", self.options.cols)),
                     (Err(e), _) => ui.weak(e),

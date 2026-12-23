@@ -12,7 +12,7 @@ pub(super) fn valid(name: &str) -> bool {
 fn families() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
-        let mut names: Vec<_> = sheaf_plot::SystemFonts::shared()
+        let mut names: Vec<_> = argos_plot::SystemFonts::shared()
             .database()
             .faces()
             .flat_map(|face| face.families.iter().map(|(name, _)| name.clone()))
@@ -92,14 +92,14 @@ mod tests {
     fn font_switches_start_and_end_the_existing_symbol_greek_mapping() {
         let mut text = "m".to_string();
         let selection = editor::apply(&mut text, range(0, 1), Format::Family("Symbol"));
-        assert_eq!(sheaf_plot::markup::plain(&text), "μ");
+        assert_eq!(argos_plot::markup::plain(&text), "μ");
         editor::apply(&mut text, selection, Format::Family("Arial"));
         assert_eq!(text, r"\f:Arial(m)");
-        assert_eq!(sheaf_plot::markup::plain(&text), "m");
+        assert_eq!(argos_plot::markup::plain(&text), "m");
         let mut text = r"\g(m)".to_string();
         editor::apply(&mut text, range(3, 4), Format::Family("Arial"));
         assert_eq!(text, r"\g(\f:Arial(m))");
-        assert_eq!(sheaf_plot::markup::plain(&text), "m");
+        assert_eq!(argos_plot::markup::plain(&text), "m");
     }
 
     #[test]

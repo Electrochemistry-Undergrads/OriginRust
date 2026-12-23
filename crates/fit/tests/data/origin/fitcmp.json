@@ -1,6 +1,6 @@
 {
  "suite": "fitcmp",
- "about": "Model comparison (fitcmpmodel): AIC, BIC and F-test of two fitted models, the 24 pairs of fitcmp-suite1..3 (same data formulas, same tolerances). Origin fits both models (nlfit) and compares them; Sheaf takes the residual sum of squares, points and parameters that the old fixture holds for that pair (the inputs of the old test) and computes everything else, so a fit that ends elsewhere shows as a difference in rss.",
+ "about": "Model comparison (fitcmpmodel): AIC, BIC and F-test of two fitted models, the 24 pairs of fitcmp-suite1..3 (same data formulas, same tolerances). Origin fits both models (nlfit) and compares them; Argos takes the residual sum of squares, points and parameters that the old fixture holds for that pair (the inputs of the old test) and computes everything else, so a fit that ends elsewhere shows as a difference in rss.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/fitcmp.json. Do not edit by hand.",
  "books": {
   "s1c01_ExpDec1_ExpDec2": {

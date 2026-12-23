@@ -1,21 +1,21 @@
 //! Worksheet > Conditional Formatting > Highlight Min Max, Highlight Top Bottom, Conditional
 //! Highlight, Conditional Heatmap, Conditional Pareto and Conditional Outliers: the windows that add a rule to the active sheet for the selected cells (Origin's
 //! `wcolorbycr` and `wcolortb`, and its Heatmap dialog). The rule is evaluated live by the grid
-//! (see `sheaf_core::condformat`).
+//! (see `argos_core::condformat`).
 
 mod palette;
 pub(crate) use palette::load as load_palette_file;
 
 use super::frame::{DialogButton, button_row};
 use super::graph_props::color_button;
+use argos_core::color::Color;
+use argos_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
+use argos_core::condformat::highlight::{self, Cond, Join};
+use argos_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
+use argos_core::graph::{Palette, PaletteMode};
+use argos_core::template::{ORIGIN_COLOR_LISTS, color_list};
+use argos_core::{Document, WindowId};
 use eframe::egui;
-use sheaf_core::color::Color;
-use sheaf_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
-use sheaf_core::condformat::highlight::{self, Cond, Join};
-use sheaf_core::condformat::{self, Colours, CondFormat, CondRange, Direction, OutlierMethod, Rule};
-use sheaf_core::graph::{Palette, PaletteMode};
-use sheaf_core::template::{ORIGIN_COLOR_LISTS, color_list};
-use sheaf_core::{Document, WindowId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CondKind {
@@ -449,7 +449,7 @@ pub fn rule_text(rule: &Rule) -> String {
 
 /// A rule's cells in words: the columns' short names in sheet order and the rows (1-based), for
 /// example `B, C; rows 1 to end`.
-pub fn range_text(sheet: &sheaf_core::Worksheet, range: &CondRange) -> String {
+pub fn range_text(sheet: &argos_core::Worksheet, range: &CondRange) -> String {
     let names: Vec<&str> =
         sheet.columns.iter().filter(|c| range.columns.contains(&c.id)).map(|c| c.short_name.as_str()).collect();
     let last = range.last_row.map_or_else(|| "end".to_string(), |l| (l + 1).to_string());

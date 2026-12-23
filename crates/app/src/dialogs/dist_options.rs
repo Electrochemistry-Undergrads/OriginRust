@@ -2,8 +2,8 @@
 //! Plot. The window frame is the shared one of `analysis.rs`.
 
 use super::analysis::AnalysisKind;
+use argos_core::analysis::{DistFamily, DistFitSpec, PlotScores, ProbPlotKind, ProbPlotSpec, Tool};
 use eframe::egui;
-use sheaf_core::analysis::{DistFamily, DistFitSpec, PlotScores, ProbPlotKind, ProbPlotSpec, Tool};
 
 /// What the windows keep between frames.
 pub struct DistOptions {

@@ -20,7 +20,7 @@ pub fn level_text(col: &Column, row: usize) -> Option<String> {
 }
 
 /// Orders two level names: numerically when `numeric` (every level is a number), else by plain string order
-/// (case-sensitive; Sheaf's choice, Origin sorts alphabetically).
+/// (case-sensitive; Argos's choice, Origin sorts alphabetically).
 fn compare(numeric: bool, a: &str, b: &str) -> std::cmp::Ordering {
     if numeric && let (Ok(x), Ok(y)) = (a.parse::<f64>(), b.parse::<f64>()) {
         return x.total_cmp(&y);
@@ -50,7 +50,7 @@ pub fn sort_levels(levels: &mut [String]) {
 }
 
 /// The cells of `col` counted per distinct value (T83, Pareto chart): `(value as text, count)`, most frequent first,
-/// values with the same count in the order of their first cell. Empty cells are not counted (Sheaf's choice).
+/// values with the same count in the order of their first cell. Empty cells are not counted (Argos's choice).
 pub fn counts_descending(col: &Column) -> Vec<(String, usize)> {
     let mut out: Vec<(String, usize)> = Vec::new();
     for row in 0..col.data.len() {

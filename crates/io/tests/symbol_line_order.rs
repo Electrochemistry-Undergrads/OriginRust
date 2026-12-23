@@ -1,10 +1,10 @@
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation, Project};
-use sheaf_io::{open_project, save::save_project};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation, Project};
+use argos_io::{open_project, save::save_project};
 
 #[test]
 fn symbol_line_order_survives_native_and_companion_saves_with_an_explicit_opj_warning() {
-    let folder = std::env::temp_dir().join(format!("sheaf-symbol-line-order-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("argos-symbol-line-order-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let mut p = Project::new();
     let b = p.add_workbook("Data");
@@ -12,7 +12,7 @@ fn symbol_line_order_survives_native_and_companion_saves_with_an_explicit_opj_wa
     let g = p.add_graph(Template::LineSymbol);
     p.add_plot(g, 0, y).unwrap();
     p.graph_mut(g).unwrap().layers[0].plots[0].decor.symbol_line.draw_in_front = true;
-    for ext in ["sheaf", "opj"] {
+    for ext in ["argos", "opj"] {
         let path = folder.join(format!("order.{ext}"));
         let saved = save_project(&p, &path).unwrap();
         assert!(saved.main_written && saved.refusal.is_none());

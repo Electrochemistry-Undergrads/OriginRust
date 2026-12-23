@@ -1,4 +1,4 @@
-//! The tools: each reads its arguments, calls `sheaf-ops` and turns the result into JSON.
+//! The tools: each reads its arguments, calls `argos-ops` and turns the result into JSON.
 
 mod merge_graphs;
 
@@ -6,23 +6,23 @@ use crate::exec::Ctx;
 use crate::schemas::{self, Def};
 use crate::{analysis_tools, b64, bridge};
 use anyhow::{Context, anyhow};
+use argos_core::column::{Column, ColumnData, Designation, RecalcMode};
+use argos_core::project::Window;
+use argos_core::template::Template;
+use argos_core::{ColumnId, Project, WindowId};
+use argos_ops::analyze::{Job, Outcome, Target};
+use argos_ops::args::AnalyzeTool;
+use argos_ops::cli_analyze::{job_from, power_spec};
+use argos_ops::fit::{BandKind, FitRun, FitSpec, WeightKind};
+use argos_ops::import::{ImportLayout, ImportRequest};
+use argos_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
+use argos_ops::plot::{PanelsSpec, PlotSpec, Style};
+use argos_ops::render::{ExportSettings, MarginSettings};
+use argos_ops::tabular::SheetFormat;
+use argos_ops::{DataFormat, ReadSettings, ThousandsSetting};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
-use sheaf_core::column::{Column, ColumnData, Designation, RecalcMode};
-use sheaf_core::project::Window;
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnId, Project, WindowId};
-use sheaf_ops::analyze::{Job, Outcome, Target};
-use sheaf_ops::args::AnalyzeTool;
-use sheaf_ops::cli_analyze::{job_from, power_spec};
-use sheaf_ops::fit::{BandKind, FitRun, FitSpec, WeightKind};
-use sheaf_ops::import::{ImportLayout, ImportRequest};
-use sheaf_ops::pick::{named_columns, pick_book, pick_graph, pick_sheet};
-use sheaf_ops::plot::{PanelsSpec, PlotSpec, Style};
-use sheaf_ops::render::{ExportSettings, MarginSettings};
-use sheaf_ops::tabular::SheetFormat;
-use sheaf_ops::{DataFormat, ReadSettings, ThousandsSetting};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -33,7 +33,7 @@ const ROW_CAP: usize = 10_000_000;
 /// Largest image the server renders.
 const PIXEL_CAP: f64 = 40_000_000.0;
 
-/// The most pages one `export_graph` call writes into a multi-page PDF. Sheaf's own bound for
+/// The most pages one `export_graph` call writes into a multi-page PDF. Argos's own bound for
 /// one tool call (not an Origin limit): each page costs a render and a conversion.
 const MAX_EXPORT_PAGES: usize = 500;
 /// Longest side of an image returned in a reply.
@@ -333,7 +333,7 @@ fn kind_name(c: &Column) -> &'static str {
 
 /// The contents of the project (or one workbook) as `list_contents` shows them.
 pub fn contents(project: &Project, only: Option<WindowId>) -> Value {
-    fn folder(project: &Project, f: &sheaf_core::project::Folder) -> Value {
+    fn folder(project: &Project, f: &argos_core::project::Folder) -> Value {
         let windows: Vec<&str> = f.windows.iter().filter_map(|id| project.window(*id).map(Window::name)).collect();
         let folders: Vec<Value> = f.folders.iter().map(|c| folder(project, c)).collect();
         json!({"name": f.name, "windows": windows, "folders": folders})
@@ -364,7 +364,7 @@ pub fn contents(project: &Project, only: Option<WindowId>) -> Value {
             json!({"name": b.name, "long_name": b.long_name, "sheets": sheets})
         })
         .collect();
-    let in_book = |g: &sheaf_core::graph::Graph| match only {
+    let in_book = |g: &argos_core::graph::Graph| match only {
         None => true,
         Some(id) => g.referenced_columns().iter().any(|c| project.locate(*c).is_some_and(|(b, _, _)| b.id == id)),
     };
@@ -439,13 +439,13 @@ struct PathArgs {
 fn open_project(s: &mut Ctx, a: &Value) -> Res {
     let a: PathArgs = args(a)?;
     let path = s.policy.roots.check_open(&a.path)?;
-    if !sheaf_ops::session::is_project(&path) {
+    if !argos_ops::session::is_project(&path) {
         return Err(ToolError::new(format!(
-            "'{}' is not a project (.opj, .opju or .sheaf); use import_files for data files",
+            "'{}' is not a project (.opj, .opju or .argos); use import_files for data files",
             a.path
         )));
     }
-    let loaded = sheaf_ops::session::load_project(&path)?;
+    let loaded = argos_ops::session::load_project(&path)?;
     *s.project = loaded.project;
     s.session.path = Some(path.clone());
     s.session.suggested.clear();
@@ -472,9 +472,9 @@ fn save_project(s: &mut Ctx, a: &Value) -> Res {
         (None, Some(p)) => s.policy.roots.check_save(&p.display().to_string())?,
         (None, None) => return Err(ToolError::new("give a path: the project has not been opened or saved yet")),
     };
-    let target = sheaf_io::save::default_extension(&path);
-    let backup = s.session.foreign.iter().any(|f| sheaf_ops::session::same_file(f, &target));
-    let report = sheaf_ops::session::save_project(s.project, &path, backup)?;
+    let target = argos_io::save::default_extension(&path);
+    let backup = s.session.foreign.iter().any(|f| argos_ops::session::same_file(f, &target));
+    let report = argos_ops::session::save_project(s.project, &path, backup)?;
     if let Some(reason) = &report.refusal {
         let companion = report.companion.as_ref().map(|c| c.display().to_string()).unwrap_or_default();
         return Err(ToolError {
@@ -604,12 +604,12 @@ fn expand_checked(s: &Ctx, texts: &[String]) -> Result<Vec<PathBuf>, ToolError> 
     let mut out = Vec::new();
     for text in texts {
         let path = s.open_path(text)?;
-        if sheaf_ops::session::is_project(&path) {
-            // A project is opened with its `.opj.sheaf` companion: check that too.
+        if argos_ops::session::is_project(&path) {
+            // A project is opened with its `.opj.argos` companion: check that too.
             out.push(s.policy.roots.check_open(&path.display().to_string())?);
             continue;
         }
-        for m in sheaf_io::batch::expand_inputs(&path).map_err(ToolError::new)? {
+        for m in argos_io::batch::expand_inputs(&path).map_err(ToolError::new)? {
             let checked = s.policy.roots.check_path(&m, &m.display().to_string())?;
             if let Ok(meta) = std::fs::metadata(&checked)
                 && meta.is_file()
@@ -641,7 +641,7 @@ fn import_files(s: &mut Ctx, a: &Value) -> Res {
         partial_except_first: false,
         plot: a.plot,
     };
-    let report = sheaf_ops::import::import_files(s.project, &request)?;
+    let report = argos_ops::import::import_files(s.project, &request)?;
     s.session.foreign.extend(report.foreign_inputs.iter().cloned());
     for item in &report.items {
         if let Some(t) = Template::from_name(&item.suggested_template) {
@@ -1158,7 +1158,7 @@ fn session_options(raw: &Value, command: &str) -> Result<Map<String, Value>, Too
     Ok(map)
 }
 
-fn session_cli(s: &Ctx, command: &str, raw: &Value) -> Result<sheaf_ops::args::Cli, ToolError> {
+fn session_cli(s: &Ctx, command: &str, raw: &Value) -> Result<argos_ops::args::Cli, ToolError> {
     let options = session_options(raw, command)?;
     let roots = s.policy.roots.clone();
     let mut resolve = |p: &str| roots.check(p).map(|p| p.to_string_lossy().into_owned()).map_err(|e| anyhow!("{e}"));
@@ -1176,8 +1176,8 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
         ));
     }
     let bridged = if a.options.is_some() {
-        let sheaf_ops::args::Command::Plot(cli) = session_cli(s, "plot", a_raw)?.command else { unreachable!() };
-        Some(sheaf_ops::cli_plot::plot_spec(&cli))
+        let argos_ops::args::Command::Plot(cli) = session_cli(s, "plot", a_raw)?.command else { unreachable!() };
+        Some(argos_ops::cli_plot::plot_spec(&cli))
     } else {
         None
     };
@@ -1242,7 +1242,7 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
             partial_except_first: false,
             plot: false,
         };
-        let report = sheaf_ops::import::import_files(s.project, &request)?;
+        let report = argos_ops::import::import_files(s.project, &request)?;
         if report.items.is_empty() {
             return Err(ToolError::new(format!("no file could be imported: {}", report.errors.join("; "))));
         }
@@ -1258,7 +1258,7 @@ fn plot(s: &mut Ctx, a_raw: &Value) -> Res {
             }
         }
     }
-    let made = sheaf_ops::plot::build_graph(s.project, &spec, suggested)?;
+    let made = argos_ops::plot::build_graph(s.project, &spec, suggested)?;
     let name = s.project.graph(made).map(|g| g.name.clone()).unwrap_or_default();
     Ok(ToolOut::json(json!({
         "graph": name, "created": spec.graph.is_none(), "plots": plot_count(s.project, made),
@@ -1333,7 +1333,7 @@ fn check_dpi(dpi: f64) -> Result<(), ToolError> {
 }
 
 /// Fails when the figure of `graph` at this size and dpi would pass the pixel cap.
-fn check_pixels(project: &Project, graph: WindowId, size: sheaf_plot::ExportSize, dpi: f64) -> Result<(), ToolError> {
+fn check_pixels(project: &Project, graph: WindowId, size: argos_plot::ExportSize, dpi: f64) -> Result<(), ToolError> {
     let page = project.graph(graph).map(|g| (g.page.width_pt, g.page.height_pt)).unwrap_or((360.0, 252.0));
     let scale = size.scale(page.0, page.1).map_err(|e| ToolError::new(e.to_string()))?;
     let (est_w, est_h) = (page.0 / 72.0 * scale * dpi, page.1 / 72.0 * scale * dpi);
@@ -1346,7 +1346,7 @@ fn check_pixels(project: &Project, graph: WindowId, size: sheaf_plot::ExportSize
 }
 
 /// Several graphs into one PDF, one page per graph (Origin 2018b's multi-page PDF export,
-/// expGraph `multipage`). Sheaf's own rules: a path is needed, the format must be pdf, no image
+/// expGraph `multipage`). Argos's own rules: a path is needed, the format must be pdf, no image
 /// is returned, and each page passes the same pixel cap as a one-graph export.
 fn export_pages(s: &Ctx, a: &ExportArgs, ids: &[WindowId], dpi: f64) -> Res {
     let Some(path) = a.path.as_deref() else {
@@ -1376,7 +1376,7 @@ fn export_pages(s: &Ctx, a: &ExportArgs, ids: &[WindowId], dpi: f64) -> Res {
     for &g in ids {
         check_pixels(s.project, g, size, dpi)?;
     }
-    let bytes = sheaf_plot::render_multipage_pdf(s.project, ids, size, layout)
+    let bytes = argos_plot::render_multipage_pdf(s.project, ids, size, layout)
         .context("could not render the graphs as one PDF")?;
     s.policy.write_bytes(&path, &bytes)?;
     let names: Vec<String> = ids.iter().filter_map(|&g| s.project.graph(g)).map(|g| g.name.clone()).collect();
@@ -1442,7 +1442,7 @@ fn export_graph(s: &mut Ctx, a: &Value) -> Res {
     };
     let (size, _) = settings.resolve()?;
     check_pixels(s.project, graph, size, dpi)?;
-    let bytes = sheaf_ops::render::render_graph(s.project, graph, &settings, &format)?;
+    let bytes = argos_ops::render::render_graph(s.project, graph, &settings, &format)?;
     if let Some(p) = &path {
         s.policy.write_bytes(p, &bytes)?;
     }
@@ -1451,13 +1451,13 @@ fn export_graph(s: &mut Ctx, a: &Value) -> Res {
         let png = if format == "png" {
             bytes.clone()
         } else {
-            sheaf_ops::render::render_graph(s.project, graph, &settings, "png")?
+            argos_ops::render::render_graph(s.project, graph, &settings, "png")?
         };
         let png = match png_size(&png) {
             Some((w, h)) if f64::from(w.max(h)) > IMAGE_SIDE => {
                 let smaller =
                     ExportSettings { dpi: (dpi * IMAGE_SIDE / f64::from(w.max(h))).max(1.0), ..settings.clone() };
-                sheaf_ops::render::render_graph(s.project, graph, &smaller, "png")?
+                argos_ops::render::render_graph(s.project, graph, &smaller, "png")?
             }
             _ => png,
         };
@@ -1490,8 +1490,8 @@ fn export_data(s: &mut Ctx, a: &Value) -> Res {
     let (book, sheet) = locate_sheet(s.project, a.book.as_deref(), a.sheet.as_deref())?;
     let ws = &s.project.workbook(book).ok_or_else(|| anyhow!("workbook not found"))?.sheets[sheet];
     let chosen = a.format.as_deref().map(|f| one_of("format", f, &["csv", "tsv", "xlsx"])).transpose()?;
-    if chosen.as_deref() == Some("xlsx") || (chosen.is_none() && sheaf_ops::tabular::is_xlsx_path(&path)) {
-        let request = sheaf_ops::tabular::XlsxRequest { all_sheets: a.all_sheets, ..Default::default() };
+    if chosen.as_deref() == Some("xlsx") || (chosen.is_none() && argos_ops::tabular::is_xlsx_path(&path)) {
+        let request = argos_ops::tabular::XlsxRequest { all_sheets: a.all_sheets, ..Default::default() };
         // The Excel writer adds `.xlsx` to a name with no extension. Do it here, so that the file that
         // is checked, written and reported is the one that ends up on disk, headless or attached.
         let path = if path.extension().is_none() {
@@ -1503,7 +1503,7 @@ fn export_data(s: &mut Ctx, a: &Value) -> Res {
             path
         };
         let out = s.policy.write_with(&path, |to| {
-            sheaf_ops::tabular::write_xlsx(s.project, book, a.sheet.as_deref(), &request, to)
+            argos_ops::tabular::write_xlsx(s.project, book, a.sheet.as_deref(), &request, to)
         })?;
         return Ok(ToolOut::json(json!({
             "book": book_title(s.project, book), "sheet": sheet_name(s.project, book, sheet),
@@ -1516,7 +1516,7 @@ fn export_data(s: &mut Ctx, a: &Value) -> Res {
         Some(_) => SheetFormat::Csv,
         None => SheetFormat::from_path(&path),
     };
-    let bytes = sheaf_ops::tabular::sheet_to_bytes(ws, format)?;
+    let bytes = argos_ops::tabular::sheet_to_bytes(ws, format)?;
     s.policy.write_bytes(&path, &bytes)?;
     Ok(ToolOut::json(json!({
         "book": book_title(s.project, book), "sheet": sheet_name(s.project, book, sheet),
@@ -1539,7 +1539,7 @@ struct AnalyzeArgs {
     output: Option<String>,
 }
 
-fn report_json(project: &Project, r: &sheaf_core::analysis::Report) -> Value {
+fn report_json(project: &Project, r: &argos_core::analysis::Report) -> Value {
     let table = r.table.as_ref().map(|t| {
         let rows: Vec<Value> = t.rows.iter().map(|(label, values)| json!({"label": label, "values": values})).collect();
         json!({"headers": t.headers, "units": t.units, "rows": rows, "row_units": t.row_units})
@@ -1559,8 +1559,8 @@ fn report_json(project: &Project, r: &sheaf_core::analysis::Report) -> Value {
 fn analyze(s: &mut Ctx, a: &Value) -> Res {
     let a: AnalyzeArgs = args(a)?;
     let output = match a.output.as_deref() {
-        None | Some("next_to_input") => sheaf_core::analysis::OutputTarget::NextToInput,
-        Some("new_sheet") => sheaf_core::analysis::OutputTarget::NewSheet,
+        None | Some("next_to_input") => argos_core::analysis::OutputTarget::NextToInput,
+        Some("new_sheet") => argos_core::analysis::OutputTarget::NewSheet,
         Some(o) => return Err(ToolError::new(format!("output must be next_to_input or new_sheet (got \"{o}\")"))),
     };
     let options = a.options.clone().unwrap_or_default();
@@ -1577,7 +1577,7 @@ fn analyze(s: &mut Ctx, a: &Value) -> Res {
                 x_range: a.x_range,
                 read: ReadSettings::default(),
             };
-            let run = sheaf_ops::analyze::run_job_to(s.project, &target, job, &output)?;
+            let run = argos_ops::analyze::run_job_to(s.project, &target, job, &output)?;
             match run.outcome {
                 Outcome::Report(r) => Ok(ToolOut::json(report_json(s.project, &r))),
                 _ => Err(ToolError::new("the tool gave no report")),
@@ -1591,15 +1591,15 @@ fn analyze(s: &mut Ctx, a: &Value) -> Res {
 }
 
 /// Runs a tool whose options are those of its command-line definition: the JSON becomes an argv
-/// for the CLI's own clap types, `sheaf_ops::cli_analyze::job_from` makes the job, and the shared
-/// `run_job` runs it, as `sheaf analyze` does.
+/// for the CLI's own clap types, `argos_ops::cli_analyze::job_from` makes the job, and the shared
+/// `run_job` runs it, as `argos analyze` does.
 fn analyze_bridged(
     s: &mut Ctx,
     tool: &analysis_tools::Bridged,
     options: &Map<String, Value>,
     columns: &[String],
     a: &AnalyzeArgs,
-    output: &sheaf_core::analysis::OutputTarget,
+    output: &argos_core::analysis::OutputTarget,
 ) -> Res {
     let selection = bridge::Selection {
         columns,
@@ -1619,12 +1619,12 @@ fn analyze_bridged(
         options,
         &mut resolve,
     )?;
-    let sheaf_ops::args::Command::Analyze(parsed) = cli.command else {
+    let argos_ops::args::Command::Analyze(parsed) = cli.command else {
         return Err(ToolError::new("internal error: the options did not parse as an analysis"));
     };
     if matches!(parsed.tool, AnalyzeTool::Power { .. }) {
         let (spec, _) = power_spec(parsed.tool)?;
-        let (made, mut report) = sheaf_ops::analyze::run_power(&spec)?;
+        let (made, mut report) = argos_ops::analyze::run_power(&spec)?;
         let wb = made.workbook(report.book).ok_or_else(|| ToolError::new("the power table is missing"))?.clone();
         report.book = s.project.adopt_workbook(wb);
         // The message named the workbook of the temporary project; name the adopted one.
@@ -1635,11 +1635,11 @@ fn analyze_bridged(
     }
     // Acceptance sampling (T369) needs no data either: its book and OC graph go into the session project.
     if let AnalyzeTool::Acceptance { aql, ltpd, alpha, beta, n, c, lot, .. } = parsed.tool {
-        let spec = sheaf_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
+        let spec = argos_core::analysis::AcceptanceSpec { aql, ltpd, alpha, beta, plan: n.zip(c), lot };
         let report = s.project.acceptance_sampling(&spec).map_err(|e| ToolError::new(e.to_string()))?;
         return Ok(ToolOut::json(report_json(s.project, &report)));
     }
-    let plot = sheaf_ops::cli_analyze::comparison_plot_request(&parsed.tool)?;
+    let plot = argos_ops::cli_analyze::comparison_plot_request(&parsed.tool)?;
     let (target_args, job) = job_from(parsed.tool)?;
     let target = Target {
         y: target_args.y,
@@ -1649,7 +1649,7 @@ fn analyze_bridged(
         x_range: target_args.x_range,
         read: ReadSettings::default(),
     };
-    let run = sheaf_ops::analyze::run_job_to(s.project, &target, job, output)?;
+    let run = argos_ops::analyze::run_job_to(s.project, &target, job, output)?;
     for f in &run.foreign_inputs {
         if !s.session.foreign.contains(f) {
             s.session.foreign.push(f.clone());
@@ -1667,7 +1667,7 @@ fn analyze_bridged(
         out["warnings"] = json!(run.load_warnings);
     }
     if let Some(request) = &plot {
-        let graph = sheaf_ops::analyze::write_comparison_plot(s.project, &run, request)?;
+        let graph = argos_ops::analyze::write_comparison_plot(s.project, &run, request)?;
         let name = s.project.graph(graph).map_or_else(String::new, |g| g.name.clone());
         out["comparison_plot"] = json!({"graph": name, "file": request.path.display().to_string()});
     }
@@ -1688,7 +1688,7 @@ fn sort_sheet(s: &mut Ctx, a: &Value) -> Res {
     check_names(s.project, a.book.as_deref(), a.sheet.as_deref(), std::slice::from_ref(&a.key))?;
     let target = Target { book: book_name(s.project, a.book.as_deref())?, sheet: a.sheet, ..Target::default() };
     let job = Job::Sort { by: a.key, descending: a.descending.unwrap_or(false) };
-    let run = sheaf_ops::analyze::run_job(s.project, &target, job)?;
+    let run = argos_ops::analyze::run_job(s.project, &target, job)?;
     let rows = s.project.workbook(run.book).map_or(0, |b| b.sheets[run.sheet].row_count());
     Ok(ToolOut::json(json!({
         "book": book_title(s.project, run.book), "sheet": sheet_name(s.project, run.book, run.sheet), "rows": rows,
@@ -1708,7 +1708,7 @@ fn filter_sheet(s: &mut Ctx, a: &Value) -> Res {
     let a: FilterArgs = args(a)?;
     let target = Target { book: book_name(s.project, a.book.as_deref())?, sheet: a.sheet, ..Target::default() };
     let job = Job::Filter { condition: a.condition, in_place: a.in_place.unwrap_or(false) };
-    let run = sheaf_ops::analyze::run_job(s.project, &target, job)?;
+    let run = argos_ops::analyze::run_job(s.project, &target, job)?;
     match run.outcome {
         // `sheet` is where the rows are now, as before; `source_sheet` is the sheet that was filtered.
         Outcome::Filtered { kept, before, sheet_name } => Ok(ToolOut::json(json!({
@@ -1729,7 +1729,7 @@ struct CategoryArgs {
 
 fn list_fit_models(a: &Value) -> Res {
     let a: CategoryArgs = args(a)?;
-    let models: Vec<_> = sheaf_ops::fit::list_models()
+    let models: Vec<_> = argos_ops::fit::list_models()
         .into_iter()
         .filter(|m| a.category.as_deref().is_none_or(|c| m.category.eq_ignore_ascii_case(c)))
         .collect();
@@ -1853,7 +1853,7 @@ fn fit_spec(a: &FitArgs, project: &Project, fdf: Option<PathBuf>) -> Result<FitS
     Ok(spec)
 }
 
-fn fit_json(project: &Project, o: &sheaf_core::fitting::FitOutcome) -> Value {
+fn fit_json(project: &Project, o: &argos_core::fitting::FitOutcome) -> Value {
     let r = &o.report;
     let parameters: Vec<Value> = r
         .params
@@ -1896,8 +1896,8 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
         s.policy.check_new_file(p)?;
     }
     let spec = if a.options.is_some() {
-        let sheaf_ops::args::Command::Fit(cli) = session_cli(s, "fit", a_raw)?.command else { unreachable!() };
-        let mut spec = sheaf_ops::cli_fit::fit_spec(&cli);
+        let argos_ops::args::Command::Fit(cli) = session_cli(s, "fit", a_raw)?.command else { unreachable!() };
+        let mut spec = argos_ops::cli_fit::fit_spec(&cli);
         spec.book = book_name(s.project, spec.book.as_deref())?;
         check_names(s.project, spec.book.as_deref(), spec.sheet.as_deref(), &spec.y)?;
         spec
@@ -1907,8 +1907,8 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
     if plot_path.is_some() && (spec.compare.is_some() || !spec.rank.is_empty() || !spec.regress.is_empty()) {
         return Err(ToolError::new("plot applies to a fit of a model, not to compare_with, rank or regress"));
     }
-    let prepared = sheaf_ops::fit::prepare(&spec)?;
-    let result = sheaf_ops::fit::run(s.project, &spec, &prepared)?;
+    let prepared = argos_ops::fit::prepare(&spec)?;
+    let result = argos_ops::fit::run(s.project, &spec, &prepared)?;
     let policy = s.policy;
     let project = &mut *s.project;
     let value = match result.run {
@@ -1916,9 +1916,9 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
             let list: Vec<Value> = outcomes.iter().map(|o| fit_json(project, o)).collect();
             let image = match (&plot_path, outcomes.first(), columns.first()) {
                 (Some(path), Some(o), Some(c)) => {
-                    let graph = sheaf_ops::fit::fit_graph(project, o, *c)?;
+                    let graph = argos_ops::fit::fit_graph(project, o, *c)?;
                     policy.write_with(path, |to| {
-                        sheaf_ops::render::write_graph(project, graph, to, &ExportSettings::default())
+                        argos_ops::render::write_graph(project, graph, to, &ExportSettings::default())
                     })?;
                     json!(path)
                 }
@@ -1970,7 +1970,7 @@ fn fit(s: &mut Ctx, a_raw: &Value) -> Res {
 
 fn list_simulate_functions(a: &Value) -> Res {
     let a: CategoryArgs = args(a)?;
-    let functions: Vec<Value> = sheaf_ops::simulate::list_functions()
+    let functions: Vec<Value> = argos_ops::simulate::list_functions()
         .into_iter()
         .filter(|f| a.category.as_deref().is_none_or(|c| f.category.eq_ignore_ascii_case(c)))
         .map(|f| {
@@ -2001,7 +2001,7 @@ struct SimulateArgs {
     values: Option<bool>,
 }
 
-/// The shared simulation of `sheaf simulate` (`sheaf_ops::simulate::run`). Like a fit it is all or
+/// The shared simulation of `argos simulate` (`argos_ops::simulate::run`). Like a fit it is all or
 /// nothing: if the image cannot be written the executor undoes the new sheet and graph.
 fn simulate_curve(s: &mut Ctx, a_raw: &Value) -> Res {
     let a: SimulateArgs = args(a_raw)?;
@@ -2010,7 +2010,7 @@ fn simulate_curve(s: &mut Ctx, a_raw: &Value) -> Res {
         s.policy.check_new_file(p)?;
     }
     check_names(s.project, a.book.as_deref(), a.sheet.as_deref(), a.x_of.as_slice())?;
-    let spec = sheaf_ops::simulate::SimulateSpec {
+    let spec = argos_ops::simulate::SimulateSpec {
         function: a.function.clone().unwrap_or_else(|| "Gauss".to_string()),
         params: a.params.iter().map(|(k, v)| format!("{k}={v}")).collect(),
         from: a.from,
@@ -2022,13 +2022,13 @@ fn simulate_curve(s: &mut Ctx, a_raw: &Value) -> Res {
         sheet: a.sheet.clone(),
         plot: a.plot == Some(true) || image_path.is_some(),
     };
-    let run = sheaf_ops::simulate::run(s.project, &spec)?;
+    let run = argos_ops::simulate::run(s.project, &spec)?;
     let policy = s.policy;
     let project = &mut *s.project;
     let image = match (&image_path, run.report.new_graph) {
         (Some(path), Some(graph)) => {
             policy.write_with(path, |to| {
-                sheaf_ops::render::write_graph(project, graph, to, &ExportSettings::default())
+                argos_ops::render::write_graph(project, graph, to, &ExportSettings::default())
             })?;
             json!(path)
         }
@@ -2087,7 +2087,7 @@ struct BatchArgs {
     delete_books: bool,
 }
 
-/// The shared batch run of the window and `sheaf batch` (`Project::batch_process`, T238).
+/// The shared batch run of the window and `argos batch` (`Project::batch_process`, T238).
 fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     let a: BatchArgs = args(a)?;
     if a.files.is_empty() {
@@ -2099,7 +2099,7 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
         ));
     }
     let template_path = s.policy.roots.check_open(&a.template)?;
-    let template = sheaf_io::user_templates::load_book_file(&template_path)
+    let template = argos_io::user_templates::load_book_file(&template_path)
         .map_err(|e| ToolError::new(format!("could not read the workbook template '{}': {e}", a.template)))?;
     if let Some(sheet) = &a.summary
         && !template.book.sheets.iter().any(|w| w.name.eq_ignore_ascii_case(sheet))
@@ -2115,7 +2115,7 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     let mut data = Vec::new();
     let mut errors = Vec::new();
     for path in &files {
-        match sheaf_ops::read::read_data_file(path, &Default::default()) {
+        match argos_ops::read::read_data_file(path, &Default::default()) {
             Ok(imported) => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 data.push((name, imported.workbook));
@@ -2131,7 +2131,7 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
         )));
     }
     let identifier = a.identifier.as_deref().map(str::trim).filter(|t| !t.is_empty()).unwrap_or("Dataset");
-    let request = a.summary.as_ref().map(|sheet| sheaf_core::BatchSummaryRequest {
+    let request = a.summary.as_ref().map(|sheet| argos_core::BatchSummaryRequest {
         sheet: sheet.clone(),
         identifier: identifier.to_string(),
         delete_books: a.delete_books,
@@ -2159,11 +2159,11 @@ fn batch_process(s: &mut Ctx, a: &Value) -> Res {
     })))
 }
 
-/// The shared simulation of `sheaf simulate-surface` (`sheaf_ops::simulate_surface::run`).
+/// The shared simulation of `argos simulate-surface` (`argos_ops::simulate_surface::run`).
 fn simulate_surface(s: &mut Ctx, a_raw: &Value) -> Res {
     let a: SimulateSurfaceArgs = args(a_raw)?;
     check_names(s.project, a.book.as_deref(), None, &[])?;
-    let spec = sheaf_ops::simulate_surface::SimulateSurfaceOps {
+    let spec = argos_ops::simulate_surface::SimulateSurfaceOps {
         function: a.function.clone().unwrap_or_default(),
         params: a.params.iter().map(|(k, v)| format!("{k}={v}")).collect(),
         x_min: a.x_min,
@@ -2176,7 +2176,7 @@ fn simulate_surface(s: &mut Ctx, a_raw: &Value) -> Res {
         seed: a.seed,
         book: book_name(s.project, a.book.as_deref())?,
     };
-    let run = sheaf_ops::simulate_surface::run(s.project, &spec)?;
+    let run = argos_ops::simulate_surface::run(s.project, &spec)?;
     let project = &*s.project;
     let ws = &project.workbook(run.book).expect("the run found it").sheets[run.result_sheet];
     let (x, y, z) = (&ws.columns[0], &ws.columns[1], &ws.columns[2]);
@@ -2380,7 +2380,7 @@ mod tests {
             *s.project.column_mut(*id).unwrap().numeric_mut().unwrap() =
                 (0..8).map(|i| 10.0 * k as f64 + f64::from(i % 3)).collect();
         }
-        let dir = std::env::temp_dir().join(format!("sheaf-mcp-comparison-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-mcp-comparison-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let dir = dir.canonicalize().unwrap();
         s.policy = crate::exec::Policy::headless(crate::roots::Roots::new(std::slice::from_ref(&dir)).unwrap());
@@ -2416,7 +2416,7 @@ mod tests {
         let out = analyze(&mut s.ctx(), &json!({"tool": "statistics", "columns": ["B"]})).unwrap().value;
         let job = analysis_tools::build("statistics", &Map::new()).unwrap();
         let target = Target { y: vec!["B".into()], ..Target::default() };
-        let run = sheaf_ops::analyze::run_job(&mut direct, &target, job).unwrap();
+        let run = argos_ops::analyze::run_job(&mut direct, &target, job).unwrap();
         let Outcome::Report(r) = run.outcome else { panic!() };
         let table = r.table.unwrap();
         assert_eq!(out["table"]["headers"], json!(table.headers));

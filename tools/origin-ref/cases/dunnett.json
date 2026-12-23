@@ -1,6 +1,6 @@
 {
  "suite": "dunnett",
- "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Sheaf's (which agrees with scipy). The dl_* cases compare Origin's library Dunnett (differences and standard errors only, pairs that contain the control) with Sheaf's Dunnett for four or five levels, unbalanced groups, missing cells, every control level and alpha 0.01, 0.05 and 0.10. The statistic, p-value and limits of Origin's Dunnett exist only in the dialog of the repeated-measures ANOVA (its script call returns False), so they cannot be measured here.",
+ "about": "Independent one-way ANOVA table with the Tukey and Holm-Bonferroni comparisons of the three samples of the Dunnett measurement (Origin's statistics library through stats-ref.c and stats4-ref.c). Port of independent_one_way_tukey_and_holm_match_origin (origin_dunnett.rs); the old numbers came from the report sheet of the One-Way ANOVA dialog. The Dunnett table of the repeated measures ANOVA (three more tests of origin_dunnett.rs) is not ported: Origin gives it only through the One-Way Repeated Measures ANOVA dialog (every script call of ANOVAOneWayRM returned False), and its library call for Dunnett gives differences and standard errors but no statistic or p. Tolerances are those of the old test; its Tukey p tolerance (1e-2, 1e-6, 1e-3 for the three rows) is wide in the far tail where Origin's studentized range is less exact than Argos's (which agrees with scipy). The dl_* cases compare Origin's library Dunnett (differences and standard errors only, pairs that contain the control) with Argos's Dunnett for four or five levels, unbalanced groups, missing cells, every control level and alpha 0.01, 0.05 and 0.10. The statistic, p-value and limits of Origin's Dunnett exist only in the dialog of the repeated-measures ANOVA (its script call returns False), so they cannot be measured here.",
  "setup": [
   "int rc = run.LoadOC(%WORK%stats-ref.c, 16);",
   "?rc",
@@ -163,7 +163,7 @@
  },
  "profiles": {
   "oneway": {
-   "origin": "{@rc} = sheaf_anova(0, 1, 2, {method}, 4, {alpha});",
+   "origin": "{@rc} = argos_anova(0, 1, 2, {method}, 4, {alpha});",
    "pre": [
     "wks.ncols = 3;"
    ],
@@ -360,7 +360,7 @@
    }
   },
   "holm": {
-   "origin": "{@rc} = sheaf_mc({k}, {method}, {alpha});",
+   "origin": "{@rc} = argos_mc({k}, {method}, {alpha});",
    "pre": [
     "wks.ncols = {k};"
    ],
@@ -434,7 +434,7 @@
    }
   },
   "dunnett_lib": {
-   "origin": "{@rc} = sheaf_mc({k}, 6, {alpha});",
+   "origin": "{@rc} = argos_mc({k}, 6, {alpha});",
    "pre": [
     "wks.ncols = {k};"
    ],

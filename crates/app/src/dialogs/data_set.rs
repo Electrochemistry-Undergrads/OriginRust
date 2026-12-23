@@ -1,8 +1,8 @@
 //! Worksheet > Data Sets > Group Selected Columns... (T533): the name of the data set the selected columns become,
-//! their replicates in order. Rules in `sheaf_core::structured`.
+//! their replicates in order. Rules in `argos_core::structured`.
 
+use argos_core::ColumnId;
 use eframe::egui;
-use sheaf_core::ColumnId;
 
 pub enum DataSetOutcome {
     Open,

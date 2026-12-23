@@ -822,11 +822,11 @@
     "origin_opts": ""
    },
    "known": {
-    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
-    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
-    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
-    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
-    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
+    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
    }
   },
   {

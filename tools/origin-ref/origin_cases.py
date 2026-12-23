@@ -398,7 +398,7 @@ def parse(argv):
                         continue
                     if got is not None and v is not None and abs(got - v) <= 4 * math.ulp(v):
                         # Origin's text-to-number conversion is not exact for some numbers written with an exponent
-                        # (measured: 1 unit in the last place). The fixture keeps the value Origin holds, so Sheaf
+                        # (measured: 1 unit in the last place). The fixture keeps the value Origin holds, so Argos
                         # computes from the same number.
                         book_notes.append(f'book {name} column {letter} row {r + 1}: sent {v!r}, Origin holds {got!r}')
                         vals[r] = got

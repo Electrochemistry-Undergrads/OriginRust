@@ -62,5 +62,5 @@ for ci, c in enumerate(cases):
         out += "newbook;\n"
     vals = ', '.join(repr(float(v)) for v in c['vals'])
     out += f"col(1) = {{{vals}}};\n"
-    out += f"double r{ci} = sheaf_pss({c['kind']}, {c['mode']}, {c['tail']}, {c['alpha']}, {c['a']}, {c['b']}, {c['sd']}, 0);\n?r{ci}\n#[Book{ci+1}]Sheet1\n"
+    out += f"double r{ci} = argos_pss({c['kind']}, {c['mode']}, {c['tail']}, {c['alpha']}, {c['a']}, {c['b']}, {c['sd']}, 0);\n?r{ci}\n#[Book{ci+1}]Sheet1\n"
 open(sys.argv[2], 'w').write(out)

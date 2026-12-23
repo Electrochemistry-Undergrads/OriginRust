@@ -5,7 +5,7 @@
 #[path = "fixtures/sarima_reference.rs"]
 mod fixtures;
 
-use sheaf_calc::arima::{ArimaOrder, Seasonal, css, fit, forecast, standard_errors};
+use argos_calc::arima::{ArimaOrder, Seasonal, css, fit, forecast, standard_errors};
 
 fn close(a: &[f64], b: &[f64], tol: f64, what: &str) {
     assert_eq!(a.len(), b.len(), "{what}");

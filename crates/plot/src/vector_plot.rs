@@ -6,9 +6,9 @@
 use crate::data::PlotData;
 use crate::scene::{self, Item, Stroke};
 use crate::{LayerGeometry, plots::line_stroke};
-use sheaf_core::Project;
-use sheaf_core::graph::LineStyle;
-use sheaf_core::vector::{VectorPosition, VectorSpec};
+use argos_core::Project;
+use argos_core::graph::LineStyle;
+use argos_core::vector::{VectorPosition, VectorSpec};
 
 type Point = (f64, f64);
 

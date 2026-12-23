@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Opens project files written by Sheaf in a hidden Origin and compares every workbook, sheet,
+  Opens project files written by Argos in a hidden Origin and compares every workbook, sheet,
   column label and cell that Origin reports with what our own reader reports for the same file.
 
 .DESCRIPTION
@@ -11,11 +11,11 @@
                               the cells, never saves)
     3. opj-compare-cells.py compares the two.
   A file that Origin cannot load shows up as an empty or incomplete Origin listing and a failed
-  comparison. The Origin run takes the system-wide lock Global\SheafOriginReference (inside
+  comparison. The Origin run takes the system-wide lock Global\ArgosOriginReference (inside
   opj-dump-cells.ps1), is killed by a watchdog after -TimeoutSec seconds (a modal dialog in a hidden
   Origin would otherwise hang it) and only ever closes the Origin instance it started.
 
-  -DumpExe is the built example: `cargo build -p sheaf-io --example opj_dump`, then
+  -DumpExe is the built example: `cargo build -p argos-io --example opj_dump`, then
   target\debug\examples\opj_dump.exe (under your CARGO_TARGET_DIR).
 
   The exit status is the number of files that did not compare equal.

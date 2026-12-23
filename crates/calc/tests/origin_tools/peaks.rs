@@ -1,8 +1,8 @@
 //! Peak finding (`pkfind`, method `max`) and the peak chain (`integ1` over the rows the chain chose).
 
 use crate::origin_common::*;
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 use std::collections::BTreeMap;
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
@@ -63,9 +63,9 @@ fn pkfind(book: &Book, args: &Value) -> Result<Outputs, String> {
     ]))
 }
 
-/// The three peaks of the generated data of `origin_peakchain.rs`: Sheaf finds the peaks and their limits
+/// The three peaks of the generated data of `origin_peakchain.rs`: Argos finds the peaks and their limits
 /// (baseline through (0, 0.05) and (20, 0.25), height filter 0.2); Origin integrates the corrected curve over
-/// the rows given in the arguments, and the rows Sheaf chose are compared with them.
+/// the rows given in the arguments, and the rows Argos chose are compared with them.
 fn peak_chain(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
     let o = ChainOptions {
@@ -75,7 +75,7 @@ fn peak_chain(book: &Book, args: &Value) -> Result<Outputs, String> {
     };
     let r = analyze_peaks(&x, &y, &o).map_err(|e| format!("{e:?}"))?;
     let k = arg_f64(args, "peak")? as usize;
-    let p = r.peaks.get(k).ok_or_else(|| format!("Sheaf found {} peaks, no peak {k}", r.peaks.len()))?;
+    let p = r.peaks.get(k).ok_or_else(|| format!("Argos found {} peaks, no peak {k}", r.peaks.len()))?;
     Ok(BTreeMap::from([
         ("npeaks".into(), vec![r.peaks.len() as f64]),
         ("left".into(), vec![(p.left_index + 1) as f64]),

@@ -1639,7 +1639,7 @@
     }
    },
    "known": {
-    "FitStatus": "for an exact line (zero residuals) Origin's NLFit reports status 101 where Sheaf reports 100 (Exact); the old test did not compare the status"
+    "FitStatus": "for an exact line (zero residuals) Origin's NLFit reports status 101 where Argos reports 100 (Exact); the old test did not compare the status"
    }
   },
   {
@@ -1900,10 +1900,10 @@
     }
    },
    "known": {
-    "ChiSqr": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
-    "SSR": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
-    "COD": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
-    "FitStatus": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Sheaf reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)"
+    "ChiSqr": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Argos reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "SSR": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Argos reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "COD": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Argos reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)",
+    "FitStatus": "two points, two parameters (no degrees of freedom): Origin's NLFit reports FitStatus 102, ChiSqr 0, no residual sum of squares and COD 0.999; Argos reports the exact line (status 100, R-square 1, residual sum of squares about 4e-31, reduced chi-square undefined)"
    },
    "note": "Origin's NLFit of a line through two points ends with status 102 (not 100) and its statistics are not those of an exact fit"
   },
@@ -1940,7 +1940,7 @@
     }
    },
    "expect": "error",
-   "note": "statistical weights 1/y with a y of 0: Origin's fit fails (status -205); Sheaf refuses"
+   "note": "statistical weights 1/y with a y of 0: Origin's fit fails (status -205); Argos refuses"
   },
   {
    "id": "e3-nlfit-ins-zero-error",
@@ -1975,7 +1975,7 @@
     }
    },
    "expect": "error",
-   "note": "instrumental errors with a zero error: Origin's fit fails (status -204); Sheaf refuses"
+   "note": "instrumental errors with a zero error: Origin's fit fails (status -204); Argos refuses"
   },
   {
    "id": "e4-nlfit-stat-negative-y",

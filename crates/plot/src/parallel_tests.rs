@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_core::graph::PlotKind;
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, ColumnId, Designation};
+use argos_core::graph::PlotKind;
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, ColumnId, Designation};
 
 const NAN: f64 = f64::NAN;
 /// The scene writes coordinates to two decimals.
@@ -53,7 +53,7 @@ fn index(cols: &[Vec<f64>]) -> (Project, WindowId) {
     (p, g)
 }
 
-fn style(p: &mut Project, g: WindowId, f: impl Fn(&mut sheaf_core::graph::ParallelStyle)) {
+fn style(p: &mut Project, g: WindowId, f: impl Fn(&mut argos_core::graph::ParallelStyle)) {
     for pl in &mut p.graph_mut(g).unwrap().layers[0].plots {
         f(&mut pl.parallel);
     }
@@ -318,7 +318,7 @@ fn the_parallel_index_legend_is_a_hit_test_object_that_a_manual_position_moves()
         other => panic!("{other:?}"),
     }
     // Moving the layer legend moves the drawn one.
-    p.graph_mut(g).unwrap().layers[0].legend.position = sheaf_core::graph::LegendPosition::Manual { x: 0.5, y: 0.5 };
+    p.graph_mut(g).unwrap().layers[0].legend.position = argos_core::graph::LegendPosition::Manual { x: 0.5, y: 0.5 };
     let sc2 = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let b2 = legend_object(&sc2.layers[0]).unwrap().bounds;
     assert!((b2.x - b.x).abs() > 10.0, "{b:?} {b2:?}");
@@ -333,7 +333,7 @@ fn the_parallel_plot_colour_scale_is_a_legend_object_that_a_position_moves() {
     let (mut p, g, _) = parallel(&four());
     let sc = layout::build_scene(&p, g, &FixedMetrics).unwrap();
     let b = legend_object(&sc.layers[0]).expect("the colour scale is recorded").bounds;
-    p.graph_mut(g).unwrap().layers[0].legend.position = sheaf_core::graph::LegendPosition::TopLeft;
+    p.graph_mut(g).unwrap().layers[0].legend.position = argos_core::graph::LegendPosition::TopLeft;
     let b2 = legend_object(&layout::build_scene(&p, g, &FixedMetrics).unwrap().layers[0]).unwrap().bounds;
     assert!(b2.x < b.x - 10.0, "{b:?} {b2:?}");
 }

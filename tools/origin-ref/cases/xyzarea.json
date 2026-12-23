@@ -1,6 +1,6 @@
 {
  "suite": "xyzarea",
- "about": "XYZ Surface Area (xyzarea): the area of the surface through scattered points (Delaunay triangulation of XY, sum of the 3D triangles). Port of t91/xyzarea.lines.txt, xyzarea-cases.json and origin_xyzarea.rs; the inputs are those of xyzarea-cases.json. The area is the only output; with fewer than three points, or collinear points in XY, Origin returns False and Sheaf refuses.",
+ "about": "XYZ Surface Area (xyzarea): the area of the surface through scattered points (Delaunay triangulation of XY, sum of the 3D triangles). Port of t91/xyzarea.lines.txt, xyzarea-cases.json and origin_xyzarea.rs; the inputs are those of xyzarea-cases.json. The area is the only output; with fewer than three points, or collinear points in XY, Origin returns False and Argos refuses.",
  "books": {
   "plane5": {
    "A": [
@@ -812,7 +812,7 @@
    "book": "two",
    "args": {},
    "expect": "error",
-   "note": "Two points: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Sheaf refuses."
+   "note": "Two points: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Argos refuses."
   },
   {
    "id": "collin",
@@ -820,7 +820,7 @@
    "book": "collin",
    "args": {},
    "expect": "error",
-   "note": "Collinear points in XY: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Sheaf refuses."
+   "note": "Collinear points in XY: Origin's xyzarea runs but gives no area (the output stays empty, the function returns False); Argos refuses."
   }
  ]
 }

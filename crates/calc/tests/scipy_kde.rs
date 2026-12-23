@@ -11,8 +11,8 @@
 #[path = "fixtures/scipy_kde.rs"]
 mod fixtures;
 
+use argos_calc::kde::{Bandwidth, GRID_POINTS, bandwidth, density_at, kernel_density};
 use fixtures::*;
-use sheaf_calc::kde::{Bandwidth, GRID_POINTS, bandwidth, density_at, kernel_density};
 
 fn near(what: &str, got: f64, want: f64, rel: f64) {
     assert!((got - want).abs() <= rel * want.abs() + 1e-300, "{what}: got {got:?}, scipy gave {want:?}");

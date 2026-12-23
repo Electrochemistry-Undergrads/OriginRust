@@ -2,8 +2,8 @@
 //! to add or remove the last row or column. OK makes the table (in the active layer) or changes it, one
 //! undo step. Rules in `docs/spec/graphing.md`, "Tables".
 
+use argos_core::WindowId;
 use eframe::egui;
-use sheaf_core::WindowId;
 
 pub enum TableOutcome {
     Open,

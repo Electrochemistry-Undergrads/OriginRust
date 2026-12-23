@@ -1,7 +1,7 @@
 use super::*;
-use sheaf_core::project::Folder;
+use argos_core::project::Folder;
 
-fn fixture(tag: &str) -> Harness<'static, SheafApp> {
+fn fixture(tag: &str) -> Harness<'static, ArgosApp> {
     let mut h = start(vec![data_file(tag)]);
     let y = project(&h).workbooks().next().unwrap().sheet().columns[1].id;
     for _ in 0..2 {
@@ -12,16 +12,16 @@ fn fixture(tag: &str) -> Harness<'static, SheafApp> {
     h
 }
 
-fn open(h: &mut Harness<'static, SheafApp>) {
+fn open(h: &mut Harness<'static, ArgosApp>) {
     menu_path(h, &["Graph", "Merge Graph Windows..."]);
     assert!(h.state().merge_graphs.is_some());
 }
 
-fn has_image(h: &Harness<'static, SheafApp>) -> bool {
+fn has_image(h: &Harness<'static, ArgosApp>) -> bool {
     h.query_by_label("Merged graph preview").is_some()
 }
 
-fn number(h: &mut Harness<'static, SheafApp>, label: &str, value: &str) {
+fn number(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
     let at = h.get_by_label(label).rect().center();
     double_click_at(h, at);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);

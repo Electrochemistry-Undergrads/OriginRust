@@ -4,11 +4,11 @@
 **Model:** Sonnet (Haiku to run the suites). **Detail:** audit C "Missing objects", D "Numerically
 or behaviourally different".
 
-1. **Mann-Whitney print:** with "exact" selected and the asymptotic p printed, Sheaf prints the
+1. **Mann-Whitney print:** with "exact" selected and the asymptotic p printed, Argos prints the
    continuity-corrected value where Origin prints the uncorrected one, for the **upper tail only** (DONE, `d3f2e4b`)
    (two-sided and lower match). `mann_whitney()` in `crates/calc/src/nonparam.rs`; spec
    `docs/spec/statistics.md` (search "Mann-Whitney", around lines 193-196). Signed rank unaffected.
-2. **Spline connect:** Sheaf's Spline is Catmull-Rom with duplicated ends, needs no increasing X, and
+2. **Spline connect:** Argos's Spline is Catmull-Rom with duplicated ends, needs no increasing X, and
    above `SPLINE_MAX_POINTS = 2000` falls back to straight segments silently
    (`crates/plot/src/plots.rs`). Spec graphing.md 5.2: Origin uses a cubic spline, max 900 points.
    Measure what Origin draws above 900 points before copying.
@@ -22,7 +22,7 @@ or behaviourally different".
    Lilliefors p above 0.1 = linear interpolation through the 0.20 and 0.15 critical distances of Lilliefors'
    table (linear in n between rows, `0.736/sqrt(n)`, `0.768/sqrt(n)` above 30) and the distance where
    Dallal-Wilkinson reaches 0.1; Kendall p with missing rows uses the tie groups of the whole columns for both
-   S and V. Sheaf's Lilliefors now answers from 4 numbers as Origin does.)
+   S and V. Argos's Lilliefors now answers from 4 numbers as Origin does.)
 5. **Histogram automatic bin size** agrees with Origin in about 57 % of cases
    (`crates/calc/src/freq.rs`); measured cases in `tools/origin-ref/stats-bins*.lines.txt`. Find the
    rule from them. (DONE: `m = round(1.75 ln n)`, size `range/(m-0.19)` to 1 digit (n<14) or 1-2-5 (n>=14); 593/600.)

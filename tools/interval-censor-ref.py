@@ -1,5 +1,5 @@
 """Prints crates/calc/tests/fixtures/interval_censor_reference.rs: maximum likelihood with exact, right-, left- and
-interval-censored rows for `sheaf_calc::lifedata::fit_arbitrary` (T384), from scipy.
+interval-censored rows for `argos_calc::lifedata::fit_arbitrary` (T384), from scipy.
 
 The log-likelihood is written with scipy.stats logpdf / logsf / logcdf and differences of cdf/sf; it is maximized by
 scipy.optimize.minimize (Nelder-Mead, then BFGS, then Nelder-Mead again) on (ln shape, ln scale), (mu, ln sigma) or

@@ -8,7 +8,7 @@
 #[path = "fixtures/origin_t81_data.rs"]
 mod data;
 
-use sheaf_calc::{
+use argos_calc::{
     MeansComparison, RmTerm, ThreeWayEffect as Effect, ThreeWayTerms, anova_three_way, partial_correlation, rm_anova,
 };
 
@@ -52,7 +52,7 @@ fn partial_correlation_refuses_what_origin_refuses() {
     assert!(partial_correlation(&[x, &y2], &[z], false, false).is_err());
 }
 
-fn check_table(run: &data::A3Run) -> sheaf_calc::ThreeWayAnova {
+fn check_table(run: &data::A3Run) -> argos_calc::ThreeWayAnova {
     let r = anova_three_way(&run.a, &run.b, &run.c, &run.y, ThreeWayTerms::default()).unwrap();
     for &(term, df, ss, ms, f, p) in &run.table {
         let got = match term {
@@ -95,7 +95,7 @@ fn three_way_table_is_origin_s_type_three_for_balanced_and_unbalanced_data() {
     assert_eq!(unb.total.df, 25.0);
 }
 
-fn balanced() -> sheaf_calc::ThreeWayAnova {
+fn balanced() -> argos_calc::ThreeWayAnova {
     let run = data::a3_bal();
     anova_three_way(&run.a, &run.b, &run.c, &run.y, ThreeWayTerms::default()).unwrap()
 }
@@ -124,7 +124,7 @@ fn three_way_descriptive_statistics_of_the_balanced_run() {
 #[test]
 fn three_way_means_comparisons_match_the_balanced_run() {
     let r = balanced();
-    // Origin prints mean(i) - mean(j) and the signed statistic; Sheaf's Comparison has mean(j) - mean(i).
+    // Origin prints mean(i) - mean(j) and the signed statistic; Argos's Comparison has mean(j) - mean(i).
     let tukey_a = &r.compare(Effect::A, MeansComparison::Tukey, 0.05)[0];
     close(-tukey_a.diff, -1.83639, 1e-5, "Tukey A diff");
     close(tukey_a.se, 0.19737, 1e-4, "Tukey A SE");

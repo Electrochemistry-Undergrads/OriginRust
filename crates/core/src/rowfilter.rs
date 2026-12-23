@@ -10,8 +10,8 @@ use crate::graph::Plot;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
+use argos_expr::Expr;
 use serde::{Deserialize, Serialize};
-use sheaf_expr::Expr;
 use std::borrow::Cow;
 
 /// A filter on the rows of a worksheet.

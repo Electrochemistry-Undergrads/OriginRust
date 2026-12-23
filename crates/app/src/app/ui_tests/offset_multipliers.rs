@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn offset_multipliers_are_individual_and_support_apply_cancel_and_history() {
     let mut h = start(vec![data_file("offset-multipliers")]);
-    let open = |h: &mut Harness<'static, SheafApp>| {
+    let open = |h: &mut Harness<'static, ArgosApp>| {
         open_props(h, 0, PropsTab::Plots, Some(0));
         click(h, "Offset");
     };
@@ -48,7 +48,7 @@ fn scaled_integration_gadget_starts_in_source_units_and_dragging_keeps_the_area_
         (o.x, o.y, o.x_multiplier, o.y_multiplier) = (50.0, 70.0, 20.0, 30.0);
     });
     let (_, graph_id) = window_ids(&h);
-    let geom = sheaf_plot::layout_geometry(project(&h), graph_id).unwrap().remove(0);
+    let geom = argos_plot::layout_geometry(project(&h), graph_id).unwrap().remove(0);
     menu(&mut h, "Gadgets", "Integrate...");
     let g = graph_ui(&h).gadget.unwrap();
     assert!((g.x0 - (geom.x.from_unit(0.25) - 50.0) / 20.0).abs() < 1e-10);

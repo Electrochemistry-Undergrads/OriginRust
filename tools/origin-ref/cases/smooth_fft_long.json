@@ -280,7 +280,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1000_dx0.01_np1",
@@ -315,7 +315,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1000_dx0.01_np5",
@@ -350,7 +350,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1000_dx0.01_np50",
@@ -385,7 +385,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n2500_dx0.01_np5",
@@ -420,7 +420,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n5000_dx0.002_np5",
@@ -455,7 +455,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1099_dx0.01_np5",
@@ -490,7 +490,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1100_dx0.01_np5",
@@ -525,7 +525,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1550_dx0.01_np5",
@@ -560,7 +560,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n1999_dx0.01_np5",
@@ -595,7 +595,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n2950_dx0.01_np5",
@@ -630,7 +630,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n2999_dx0.01_np5",
@@ -665,7 +665,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n3049_dx0.01_np5",
@@ -700,7 +700,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n20000_dx0.01_np5",
@@ -735,7 +735,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n20000_dx0.01_np50",
@@ -770,7 +770,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   },
   {
    "id": "n50000_dx0.01_np5",
@@ -805,7 +805,7 @@
      "rows": "rows"
     }
    },
-   "note": "the rows are those the old test compared; Sheaf's whole column is computed, only these rows are compared"
+   "note": "the rows are those the old test compared; Argos's whole column is computed, only these rows are compared"
   }
  ]
 }

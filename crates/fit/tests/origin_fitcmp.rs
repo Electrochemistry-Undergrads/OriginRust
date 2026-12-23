@@ -6,8 +6,8 @@
 //! `fitcmp-make-fixture.py`). The inputs are the residual sum of squares, points and parameters
 //! Origin printed for each model; everything else is computed here and compared.
 
+use argos_fit::compare::{ModelSummary, Verdict, compare};
 use serde_json::Value;
-use sheaf_fit::compare::{ModelSummary, Verdict, compare};
 
 fn num(v: &Value) -> Option<f64> {
     v.as_f64()

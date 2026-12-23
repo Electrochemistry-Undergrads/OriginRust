@@ -18,5 +18,5 @@ candles), the axis ranges.
 
 ## Done when
 
-The items are enabled and draw as measured (fixtures), saved in `.sheaf`, fmt/clippy/tests pass, inventory
+The items are enabled and draw as measured (fixtures), saved in `.argos`, fmt/clippy/tests pass, inventory
 and spec updated.

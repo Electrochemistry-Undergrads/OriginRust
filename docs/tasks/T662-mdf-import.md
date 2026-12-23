@@ -6,7 +6,7 @@ list (ETAS INCA MDF, `docs/spec/ui-command-map.md` B3).
 
 ## What it does
 
-`sheaf_io::mdf` reads MDF 2.x and 3.x measurement files as Origin 2016's MDF filter laid out its own INCA sample: one
+`argos_io::mdf` reads MDF 2.x and 3.x measurement files as Origin 2016's MDF filter laid out its own INCA sample: one
 sheet with every channel of every data group (the time channel as X), long names, units, user parameters, the CC
 conversions applied and text tables as text. It also reads what Origin does not: later 3.x versions, big-endian
 files, unsorted data groups and two record IDs.

@@ -9,4 +9,4 @@ export CC_x86_64_unknown_linux_gnu="$here\stand-in.cmd"
 export AR_x86_64_unknown_linux_gnu="$here\stand-in.cmd"
 export PKG_CONFIG="$here\stand-in.cmd"
 export PKG_CONFIG_ALLOW_CROSS=1
-cargo clippy -p sheaf-app --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+cargo clippy -p argos-app --all-targets --target x86_64-unknown-linux-gnu -- -D warnings

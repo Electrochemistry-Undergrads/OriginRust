@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use argos_calc::*;
 use serde_json::Value;
-use sheaf_calc::*;
 
 use crate::origin_common::*;
 
@@ -24,12 +24,12 @@ fn out(list: &[(&str, f64)]) -> Outputs {
 
 fn one_sample(book: &Book, args: &Value) -> Result<VarTest, String> {
     vartest_one(&book.present(args, "x")?, arg_f64(args, "var")?, tail_of(args)?, arg_f64(args, "alpha")?)
-        .ok_or_else(|| "Sheaf returned no result".to_string())
+        .ok_or_else(|| "Argos returned no result".to_string())
 }
 
 fn two_sample(book: &Book, args: &Value) -> Result<VarTest, String> {
     vartest_two(&book.present(args, "x")?, &book.present(args, "y")?, 1.0, tail_of(args)?, arg_f64(args, "alpha")?)
-        .ok_or_else(|| "Sheaf returned no result".to_string())
+        .ok_or_else(|| "Argos returned no result".to_string())
 }
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {

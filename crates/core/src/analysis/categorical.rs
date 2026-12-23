@@ -1,10 +1,10 @@
-//! Cross tabulation: a statistics tool that works on a pair of columns. The numerics are in `sheaf_calc`
+//! Cross tabulation: a statistics tool that works on a pair of columns. The numerics are in `argos_calc`
 //! (`Crosstab`); this module reads the columns and writes the result sheet. What the tool reports is
 //! described in `docs/spec/statistics.md`, section 15.
 
 use super::statistics::{Output, check_alpha, label_column, level_text, num, number_column};
 use super::*;
-use sheaf_calc::{ChiSquareTest, Crosstab};
+use argos_calc::{ChiSquareTest, Crosstab};
 use std::collections::{BTreeMap, HashMap};
 
 /// The label of a blank or masked cell: Origin makes these a level of their own, listed first.
@@ -97,7 +97,7 @@ pub(super) fn crosstab(
     let cl = layer_id.map(column).transpose()?;
     // Origin's frequency column (`freq`): each row counts with its weight rounded to an integer (2.5 counts 3),
     // a negative weight is kept and a missing one counts 0 (Origin 2016, c14-c16). A masked weight counts 0 too
-    // (Sheaf's choice; not measured).
+    // (Argos's choice; not measured).
     let freq = columns.get(2).map(|&id| column(id)).transpose()?;
     if let Some(f) = freq
         && !f.data.is_numeric()
@@ -128,7 +128,7 @@ pub(super) fn crosstab(
     match rows {
         RowRange::All => {}
         // Origin ignored a row range passed as `row:=col(1)[3:10]` (the only notation measured); the others are
-        // unmeasured, Sheaf ignores them all.
+        // unmeasured, Argos ignores them all.
         RowRange::Rows(..) => rows_ignored = true,
         RowRange::XBetween(..) => {
             return Err(AnalysisError::BadOption(
@@ -293,7 +293,7 @@ pub(super) fn crosstab(
             for (((a, _), (b, _)), ((k, _), w)) in cells_r.iter().zip(&cells_c).zip(cells_l.iter().zip(&weights)) {
                 strata[layers.index(k)][levels_r.index(a)][levels_c.index(b)] += *w as f64;
             }
-            if let Some(m) = sheaf_calc::cmh(&strata, spec.alpha) {
+            if let Some(m) = argos_calc::cmh(&strata, spec.alpha) {
                 chi_rows(&mut names, &mut values, "CMH", &m.corrected);
                 chi_rows(&mut names, &mut values, "CMH (no continuity correction)", &m.uncorrected);
                 names.extend(

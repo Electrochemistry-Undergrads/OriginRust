@@ -11,8 +11,8 @@
 #[path = "fixtures/bin2d_origin.rs"]
 mod fixtures;
 
+use argos_calc::{AxisBins, Bin2dOptions, Bin2dStat, BinSize, bin2d};
 use fixtures::*;
-use sheaf_calc::{AxisBins, Bin2dOptions, Bin2dStat, BinSize, bin2d};
 
 /// (case, axis) pairs where our automatic range for a number of intervals differs from Origin's.
 const KNOWN_MISSES: &[(&str, char)] = &[("i_auto5", 'y'), ("i_auto_x1", 'x'), ("i_max", 'x')];

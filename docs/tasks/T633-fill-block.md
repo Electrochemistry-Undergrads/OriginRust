@@ -1,7 +1,7 @@
 # T633: Cell formula Fill Block
 
 **Status:** done 2026-12-03 (Claude Windows "claude:3", workbook-model 13u "Fill Block"). Left item of T632;
-spreadsheet behaviour, Sheaf's own (Origin 2016 has no cell formulas).
+spreadsheet behaviour, Argos's own (Origin 2016 has no cell formulas).
 **Size:** S.
 
 ## What it does

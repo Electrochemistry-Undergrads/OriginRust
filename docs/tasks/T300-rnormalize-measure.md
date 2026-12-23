@@ -5,7 +5,7 @@
 each column, not rows, so the gap was a misreading. Measured (`re-workspace/scratch/t299`, local): the
 results go to the end of the sheet as Normalized1, Normalized2, ... (numbering goes on across runs),
 keep the source's designation, and carry the comment "<method> of <column>" with Origin's method
-words. Sheaf's Normalize Columns now writes the same; the values already matched.
+words. Argos's Normalize Columns now writes the same; the values already matched.
 **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 4 (Where the results go).
 
 ## Tests
@@ -14,5 +14,5 @@ words. Sheaf's Normalize Columns now writes the same; the values already matched
 
 ## Left
 
-- The graph's Normalize: Origin's `normalize` names its column "Normalized Y1"; Sheaf uses the
+- The graph's Normalize: Origin's `normalize` names its column "Normalized Y1"; Argos uses the
   Normalize Columns names for both.

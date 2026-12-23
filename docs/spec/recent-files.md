@@ -50,9 +50,9 @@ To measure later on Windows with `tools/origin-ref` (screenshots to `re-workspac
 7. Whether the same file in two spellings (case, `..`, a link) counts as one entry.
 8. The text of an empty list (greyed "(none)" or nothing) and whether a "Clear" item exists.
 
-Until then every number and wording below is Sheaf's own choice.
+Until then every number and wording below is Argos's own choice.
 
-## 3. Sheaf's choices (labelled as such)
+## 3. Argos's choices (labelled as such)
 
 | Choice | Value |
 |---|---|
@@ -63,7 +63,7 @@ Until then every number and wording below is Sheaf's own choice.
 | Clear | an item "Clear Recent Projects" / "Clear Recent Imports" below a separator |
 | Missing file | a message in the Messages log and a dialog naming the file; the entry is removed |
 | Not a regular file | a folder, or a link to one, is reported and never opened or imported; the entry is removed |
-| Books, graphs | T54: File > Recent Books and Recent Graphs list the window files (`.sheafbook`, `.sheafgraph`, `window-files.md`) that were saved with Save Window As or opened; same length (15), order, canonical form and rules as the projects (Sheaf's choices, not measured: whether Origin lists files that were saved) |
+| Books, graphs | T54: File > Recent Books and Recent Graphs list the window files (`.argosbook`, `.argosgraph`, `window-files.md`) that were saved with Save Window As or opened; same length (15), order, canonical form and rules as the projects (Argos's choices, not measured: whether Origin lists files that were saved) |
 | Exports | Recent Exports lists the files successful exports wrote (T78, `recent-lists.md` 3) |
 | Import again | with the default settings of the file's type, as if the file had been dropped on the window |
 | What is listed | a project file opened or saved (Open, Save, Save As, command line, drag and drop, the list itself), and a data file imported (menu, drag and drop, command line); not recovered projects, not the autosave files, not templates |
@@ -74,17 +74,17 @@ Until then every number and wording below is Sheaf's own choice.
 ## 4. The file
 
 `recent.json` in the folder of the autosave settings (`recovery::default_settings_path`, section 3.1
-of `autosave.md`): `%APPDATA%\Sheaf\recent.json` on Windows,
-`$HOME/Library/Application Support/Sheaf/recent.json` on macOS, `$XDG_CONFIG_HOME/sheaf/recent.json`
-or `$HOME/.config/sheaf/recent.json` elsewhere. Without those variables there is no file and the app
+of `autosave.md`): `%APPDATA%\Argos\recent.json` on Windows,
+`$HOME/Library/Application Support/Argos/recent.json` on macOS, `$XDG_CONFIG_HOME/argos/recent.json`
+or `$HOME/.config/argos/recent.json` elsewhere. Without those variables there is no file and the app
 runs without lists. The app takes the path from `Startup.recent_path`, which `main.rs` fills with
 `recent::default_path()`; tests pass `None` or a temporary file and never the real folder.
 
 ```json
 {
-  "projects": ["/Users/a/Data/thesis.sheaf", "/Users/a/Data/old.opj"],
-  "books": ["/Users/a/Data/run1.sheafbook"],
-  "graphs": ["/Users/a/Data/fig1.sheafgraph"],
+  "projects": ["/Users/a/Data/thesis.argos", "/Users/a/Data/old.opj"],
+  "books": ["/Users/a/Data/run1.argosbook"],
+  "graphs": ["/Users/a/Data/fig1.argosgraph"],
   "imports": ["/Users/a/Data/run1.csv"]
 }
 ```
@@ -93,7 +93,7 @@ Each entry is a string (the path as text). A path that is not valid text is writ
 `{"bytes": [..]}` on Unix (the raw bytes) or `{"wide": [..]}` on Windows (the UTF-16 units), so every
 path a system can name survives a restart; an entry in the other system's form is skipped.
 
-`books` and `graphs` were added by T54; a file without them (written by an older Sheaf) loads with those lists empty, and the next change writes them.
+`books` and `graphs` were added by T54; a file without them (written by an older Argos) loads with those lists empty, and the next change writes them.
 
 Reading never fails. A missing, unreadable or damaged file gives empty lists; inside a good file a
 damaged entry is skipped and the others are kept; entries that are not absolute paths and repeated
@@ -115,7 +115,7 @@ entries are dropped; each list is cut to 15; unknown keys are ignored. Reading t
   the file and releases the lock. So an entry another instance added since this one last read is
   kept. The wait for the lock is 60 seconds (2 until T230, 10 until T378), in the system's queue of the lock
   (T387: polling every 10 ms let one writer lose to the others again and again on a loaded machine); when another instance
-  still holds it after that, the change is refused with "another Sheaf is still changing this settings
+  still holds it after that, the change is refused with "another Argos is still changing this settings
   file; nothing was written, try again" rather than written without the lock, which lost the other
   writer's change under heavy load (T378). Only when the lock file cannot be made or the file system
   cannot lock does the change go on without a lock. The file is written to a temporary file and renamed, so a
@@ -136,7 +136,7 @@ entries are dropped; each list is cut to 15; unknown keys are ignored. Reading t
   entries (section 3), then a separator and "Clear Recent Projects" / "Clear Recent Books" /
   "Clear Recent Graphs" / "Clear Recent Imports". An empty
   list shows a greyed "(none)" and a greyed Clear. The folder after the name is cut from the left with
-  `...` when longer than 48 characters and a name longer than 60 characters loses its middle (Sheaf's
+  `...` when longer than 48 characters and a name longer than 60 characters loses its middle (Argos's
   choices, not measured); the tooltip and the hint line
   show the whole path. A `&` in a file name is doubled so it is not an accelerator. Recent Exports
   lists the files exports wrote (T78, `recent-lists.md`).
@@ -155,7 +155,7 @@ entries are dropped; each list is cut to 15; unknown keys are ignored. Reading t
   Graphs, File > Append of a window file) and `save_window_to` (Save Window As) push the window file to
   Recent Books or Recent Graphs by its kind (`note_window`); a failed open or save pushes nothing, and a
   window file is never pushed to Recent Projects. A save the `.opj` writer refused (an Origin-unsafe name) writes only
-  the companion `x.opj.sheaf`; that file is what is pushed, because `x.opj` was never written (when
+  the companion `x.opj.argos`; that file is what is pushed, because `x.opj` was never written (when
   `x.opj` is written, it is the one pushed). An import is pushed under the path the file was read from
   (`Imported.path`, the raw `PathBuf`), not the display text in `workbook.source.path`, so a name that is
   not valid text on Unix still names the real file.
@@ -174,7 +174,7 @@ entries are dropped; each list is cut to 15; unknown keys are ignored. Reading t
 - **Pictures.** `--show "menu:File>Recent Graphs"` (with a data file on the command line so a graph is
   active), `--show menu:File>Recent Projects` and `--show menu:File>Import>Recent Imports` hold
   the submenus open for a screenshot. To keep the real folder out of it, run with `HOME` set to a
-  temporary folder that has `Library/Application Support/Sheaf/recent.json` (macOS).
+  temporary folder that has `Library/Application Support/Argos/recent.json` (macOS).
 
 ## 7. Tests that guard it
 
@@ -210,4 +210,4 @@ T54 adds, in `crates/app/src/app/ui_tests/save_window.rs`: a saved window listed
 in the file (never in Projects); a click on a Recent Books or Recent Graphs entry opens the file; a missing
 file or one of the other kind is reported and removed; Clear Recent Books and Clear Recent Graphs each empty
 one list; a damaged window file is not listed. In `crates/app/src/recent.rs`: `check_target` by window kind
-(the manifest decides, also for a renamed `.sheaf`).
+(the manifest decides, also for a renamed `.argos`).

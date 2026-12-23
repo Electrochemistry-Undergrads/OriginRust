@@ -1,13 +1,13 @@
-//! Checks of multi-panel graphs from `sheaf plot`: `--panels` with `--panel-y`, `--per-panel`,
+//! Checks of multi-panel graphs from `argos plot`: `--panels` with `--panel-y`, `--per-panel`,
 //! `--panel-gap`, `--panel-margins`, `--panel-order` and `--panel-link` (graphing spec 15.6).
 
-use sheaf_core::Project;
-use sheaf_core::graph::{Graph, LayerLink, ScaleLink};
+use argos_core::Project;
+use argos_core::graph::{Graph, LayerLink, ScaleLink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-panels-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-panels-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -25,8 +25,8 @@ fn three_ys(dir: &Path, name: &str, scale: f64) -> String {
     path.to_str().unwrap().to_string()
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -47,25 +47,25 @@ fn layer_columns(p: &Project, layer: usize) -> Vec<String> {
     graph(p).layers[layer].plots.iter().map(|q| p.column(q.y).unwrap().short_name.clone()).collect()
 }
 
-/// Runs `sheaf plot` on the inputs with the extra arguments, saves the project and returns it with
+/// Runs `argos plot` on the inputs with the extra arguments, saves the project and returns it with
 /// the SVG text.
 fn plot_and_load(dir: &Path, inputs: &[&str], extra: &[&str]) -> (Project, String) {
-    let (svg, saved) = (dir.join("o.svg"), dir.join("p.sheaf"));
+    let (svg, saved) = (dir.join("o.svg"), dir.join("p.argos"));
     let mut args = vec!["plot"];
     args.extend_from_slice(inputs);
     args.extend_from_slice(&["-o", s(&svg), "--save", s(&saved)]);
     args.extend_from_slice(extra);
-    let (ok, _, e) = sheaf(&args);
+    let (ok, _, e) = argos(&args);
     assert!(ok, "{extra:?}: {e}");
-    (sheaf_io::project_file::load(&saved).expect("the saved project loads"), std::fs::read_to_string(&svg).unwrap())
+    (argos_io::project_file::load(&saved).expect("the saved project loads"), std::fs::read_to_string(&svg).unwrap())
 }
 
-/// Runs `sheaf plot` with the extra arguments and returns its error message; the run must fail.
+/// Runs `argos plot` with the extra arguments and returns its error message; the run must fail.
 fn plot_error(dir: &Path, data: &str, extra: &[&str]) -> String {
     let out = dir.join("bad.svg");
     let mut args = vec!["plot", data, "-o", s(&out)];
     args.extend_from_slice(extra);
-    let (ok, _, stderr) = sheaf(&args);
+    let (ok, _, stderr) = argos(&args);
     assert!(!ok, "{extra:?} should fail");
     assert!(!out.exists(), "{extra:?} wrote a figure");
     stderr

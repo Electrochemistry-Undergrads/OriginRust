@@ -231,10 +231,10 @@ fn alias_e(formula: &str) -> String {
 /// Values of the derived quantities (FWHM, volume) of a surface function for fitted parameters.
 pub fn derived_values(name: &str, params: &[crate::report::Parameter]) -> Vec<(String, f64)> {
     let Some(e) = entry(name) else { return Vec::new() };
-    let host = sheaf_expr::SimpleHost::from_vars(params.iter().map(|p| (p.name.as_str(), p.value)));
+    let host = argos_expr::SimpleHost::from_vars(params.iter().map(|p| (p.name.as_str(), p.value)));
     e.derived
         .iter()
-        .filter_map(|(n, f)| Some((n.to_string(), sheaf_expr::Expr::parse(f).ok()?.eval(&host).ok()?)))
+        .filter_map(|(n, f)| Some((n.to_string(), argos_expr::Expr::parse(f).ok()?.eval(&host).ok()?)))
         .collect()
 }
 

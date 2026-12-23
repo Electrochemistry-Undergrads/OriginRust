@@ -1,7 +1,7 @@
 //! File input and output of the application: instrument files (CH
 //! Instruments text and binary, delimited text), text export, and the project file.
 //!
-//! Importers return plain [`sheaf_core::Workbook`] values with placeholder
+//! Importers return plain [`argos_core::Workbook`] values with placeholder
 //! identifiers; hand them to `Project::adopt_workbook` to give them real ones.
 
 pub mod abf;
@@ -64,30 +64,30 @@ pub use error::IoError;
 pub use excel::{is_excel_file, is_excel_workbook};
 pub use text::{decode_text, read_text_file};
 
-use sheaf_core::Workbook;
-use sheaf_core::template::Template;
-use sheaf_core::worksheet::ImportSource;
+use argos_core::Workbook;
+use argos_core::template::Template;
+use argos_core::worksheet::ImportSource;
 use std::path::{Path, PathBuf};
 
 /// A project read by [`open_project`].
 #[derive(Clone, Debug)]
 pub struct OpenedProject {
-    pub project: sheaf_core::Project,
+    pub project: argos_core::Project,
     /// True when the file is in another program's format (an Origin `.opj`
     /// project) and no companion was used. Such a project is not saved back to
     /// that file by itself; the user saves it under a name of their choice.
     pub foreign: bool,
-    /// The file a plain Save should write: the file itself for a `.sheaf` project, the `.opj` for
+    /// The file a plain Save should write: the file itself for a `.argos` project, the `.opj` for
     /// a companion, `None` for a foreign project.
     pub save_path: Option<std::path::PathBuf>,
-    /// True when the companion `x.opj.sheaf` was opened instead of `x.opj`.
+    /// True when the companion `x.opj.argos` was opened instead of `x.opj`.
     pub companion_used: bool,
     /// Things that were skipped or need a look.
     pub warnings: Vec<String>,
 }
 
-/// True for files that [`open_project`] reads: `.sheaf`, `.opj` and `.opju`.
-/// A `.sheaf` file that is a window file (File > Save Window As) or a user template is not a project: see
+/// True for files that [`open_project`] reads: `.argos`, `.opj` and `.opju`.
+/// A `.argos` file that is a window file (File > Save Window As) or a user template is not a project: see
 /// [`window_file::is_window_file`] and [`user_templates::is_template_file`].
 pub fn is_project_file(path: &Path) -> bool {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -101,9 +101,9 @@ fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// Opens a Sheaf project (`.sheaf`) or imports an Origin project (`.opj`).
+/// Opens an Argos project (`.argos`) or imports an Origin project (`.opj`).
 ///
-/// For `x.opj` with a companion `x.opj.sheaf` that Sheaf wrote beside it: the companion (the whole
+/// For `x.opj` with a companion `x.opj.argos` that Argos wrote beside it: the companion (the whole
 /// project) is opened when it is at least as new as the `.opj`; when the `.opj` is newer, it was
 /// changed in Origin, so the `.opj` is read and a warning says the companion was not used.
 pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
@@ -156,7 +156,7 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
                 }
             } else {
                 extra.push(format!(
-                    "{} is older than {} (which was changed after Sheaf saved it, for example in Origin), so it was not used. Graphs that only the companion held are not in this project.",
+                    "{} is older than {} (which was changed after Argos saved it, for example in Origin), so it was not used. Graphs that only the companion held are not in this project.",
                     companion.display(),
                     path.display()
                 ));
@@ -204,8 +204,8 @@ pub fn reimport_kind_of(source: &ImportSource) -> Option<ImportKind> {
 
 /// Books that keep their data out of the project file (T534) read their source again; a source that cannot be
 /// read leaves the book empty, with a warning.
-pub fn read_skipped_books(project: &mut sheaf_core::Project, warnings: &mut Vec<String>) {
-    let books: Vec<(sheaf_core::WindowId, String, ImportSource)> = project
+pub fn read_skipped_books(project: &mut argos_core::Project, warnings: &mut Vec<String>) {
+    let books: Vec<(argos_core::WindowId, String, ImportSource)> = project
         .workbooks()
         .filter(|b| b.skip_saving_data)
         .filter_map(|b| Some((b.id, b.name.clone(), b.source.clone()?)))
@@ -367,7 +367,7 @@ pub fn describe_subset(source: &ImportSource) -> Vec<String> {
     for (sheet, columns) in &source.excluded_columns {
         if !columns.is_empty() {
             let labels =
-                columns.iter().map(|&column| sheaf_core::column::default_short_name(column)).collect::<Vec<_>>();
+                columns.iter().map(|&column| argos_core::column::default_short_name(column)).collect::<Vec<_>>();
             out.push(format!("Unchecked columns in sheet {}: {}", sheet.saturating_add(1), labels.join(", ")));
         }
     }
@@ -866,7 +866,7 @@ mod tests {
     use super::*;
 
     fn temp(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-io-import-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-io-import-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

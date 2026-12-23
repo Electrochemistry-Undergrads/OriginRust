@@ -4,7 +4,7 @@
 //! (run with `run-labtalk-data.ps1`; the cases of suite 2 that found no peak make Origin stop with an
 //! error, so those were run one call at a time). Compared: the 1-based row of every peak (exact).
 
-use sheaf_calc::{PeakDirection, PeakFilter, PeakOptions, find_peaks};
+use argos_calc::{PeakDirection, PeakFilter, PeakOptions, find_peaks};
 #[allow(dead_code)]
 fn grid(n: usize, start: f64, step: f64) -> Vec<f64> {
     (0..n).map(|i| start + i as f64 * step).collect()

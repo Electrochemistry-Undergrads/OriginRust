@@ -1,7 +1,7 @@
 # T28: Autosave and recovery
 
 **Status:** done, merged 2026-11-14 night (macOS session "mac-autosave"; spec `docs/spec/autosave.md`).
-`sheaf_io::recovery` (session lock files instead of process ids, orphan listing, discard, 30-day prune,
+`argos_io::recovery` (session lock files instead of process ids, orphan listing, discard, 30-day prune,
 `AutosaveSettings`), the app's timer on a worker thread with an injected clock, the start-up Recover /
 Discard / Later dialog, Tools > Autosave..., `--recovery-dir`/`--no-recovery`; 31 io and 26 UI tests;
 reviewed by three agents with each finding checked, five fixed. Left: measure Origin's defaults and
@@ -27,17 +27,17 @@ or depend on the recovery file, and a clean exit removes it.
   Origin offers the autosaved project on the next start. Measure the defaults (on/off, interval, where
   the file goes, its name, what the start-up prompt offers) with `tools/origin-ref` and a screenshot of
   the Options tab into `re-workspace/scratch/t28/`.
-- Sheaf already writes atomically (`write_atomically` in `crates/io/src/save.rs`) and has
+- Argos already writes atomically (`write_atomically` in `crates/io/src/save.rs`) and has
   `backup_original`; reuse both.
 
 ## Where
 
-- `crates/io/src/save.rs`: a `save_recovery(project, dir) -> path` writing the native `.sheaf` format
+- `crates/io/src/save.rs`: a `save_recovery(project, dir) -> path` writing the native `.argos` format
   (never `.opj`: it must store everything, including what the `.opj` writer cannot).
-- Recovery folder: the platform data directory (`%LOCALAPPDATA%\Sheaf\Recovery`, macOS
-  `~/Library/Application Support/Sheaf/Recovery`, Linux `$XDG_DATA_HOME/sheaf/recovery`); one file per
+- Recovery folder: the platform data directory (`%LOCALAPPDATA%\Argos\Recovery`, macOS
+  `~/Library/Application Support/Argos/Recovery`, Linux `$XDG_DATA_HOME/argos/recovery`); one file per
   running instance named by process id and start time, with a small JSON sidecar (original path, time,
-  Sheaf version).
+  Argos version).
 - `crates/app/src/app.rs`: a timer in the update loop that saves when the project is dirty and the
   interval passed. Serialising must not freeze the UI: clone or snapshot the project, write on a worker
   thread. Look for the dirty flag the title bar's `*` uses.
@@ -47,8 +47,8 @@ or depend on the recovery file, and a clean exit removes it.
 
 ## Steps
 
-1. Spec section with the measured Origin defaults (or Sheaf's choice, labelled as such: 10 minutes, on).
-2. `save_recovery`/`list_recoveries`/`discard_recovery` in sheaf-io with tests in a temp directory
+1. Spec section with the measured Origin defaults (or Argos's choice, labelled as such: 10 minutes, on).
+2. `save_recovery`/`list_recoveries`/`discard_recovery` in argos-io with tests in a temp directory
    (stale process ids, a corrupt file, two instances).
 3. App timer on a worker thread; UI test that a dirty project produces a recovery file after the
    interval (inject the clock) and a clean exit removes it.

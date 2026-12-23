@@ -108,7 +108,7 @@ pub enum AxisPart {
     Scales,
     /// The axis title's horizontal and vertical offsets.
     TitleDimensions,
-    // The finer groups of the axis's Paste Format To (T171; Sheaf's field choices, not measured).
+    // The finer groups of the axis's Paste Format To (T171; Argos's field choices, not measured).
     // Each pastes a part of Styles and needs a clipboard that holds Styles.
     /// Major and minor tick directions.
     TickDirection,
@@ -462,8 +462,15 @@ pub enum AllKind {
 
 impl AllKind {
     /// Every entry in menu order.
-    pub const ALL: [AllKind; 7] =
-        [AllKind::Color, AllKind::LineStyle, AllKind::LineWidth, AllKind::Border, AllKind::Fill, AllKind::Fonts, AllKind::All];
+    pub const ALL: [AllKind; 7] = [
+        AllKind::Color,
+        AllKind::LineStyle,
+        AllKind::LineWidth,
+        AllKind::Border,
+        AllKind::Fill,
+        AllKind::Fonts,
+        AllKind::All,
+    ];
 
     /// The menu label.
     pub fn label(self) -> &'static str {
@@ -488,7 +495,7 @@ impl AllKind {
     }
 }
 
-/// Which axes of a graph the page's Paste Format To reaches with an axis format (T174; Sheaf's
+/// Which axes of a graph the page's Paste Format To reaches with an axis format (T174; Argos's
 /// meanings, not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AxisTargets {

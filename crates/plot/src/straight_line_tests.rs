@@ -1,10 +1,10 @@
 //! Straight lines at an axis value (T67, graphing spec "Straight lines").
 
 use super::*;
-use sheaf_core::graph::{Dash, ScaleKind, TickFormat};
-use sheaf_core::straight_line::{StraightLine, StraightLineLabel};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::graph::{Dash, ScaleKind, TickFormat};
+use argos_core::straight_line::{StraightLine, StraightLineLabel};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 const INK: Color = Color::rgb(9, 8, 7);
 

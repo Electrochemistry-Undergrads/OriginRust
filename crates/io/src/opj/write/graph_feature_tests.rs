@@ -5,11 +5,11 @@
 use super::*;
 use crate::opj::frame::Frames;
 use crate::opj::{OpjImport, dataset, read_opj_from, window};
-use sheaf_core::color::Color;
-use sheaf_core::graph::*;
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::stack::places;
-use sheaf_core::template::Template;
+use argos_core::color::Color;
+use argos_core::graph::*;
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::stack::places;
+use argos_core::template::Template;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -106,7 +106,7 @@ fn x_offsets_of_stacked_curves_are_written_and_read_back() {
 }
 
 #[test]
-fn a_waterfall_is_written_as_offsets_that_put_the_curves_where_sheaf_draws_them() {
+fn a_waterfall_is_written_as_offsets_that_put_the_curves_where_argos_draws_them() {
     let (imp, out) = round_trip(&stacked(Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 }));
     assert!(out.warnings.iter().any(|w| w.contains("waterfall")), "{:?}", out.warnings);
     let read = &imp.graphs[0].layers[0];
@@ -141,7 +141,7 @@ fn a_cumulative_stack_is_written_as_plain_curves_with_a_warning() {
 fn a_colour_mapped_waterfall_warns_that_the_mapping_was_not_written() {
     let mut p = stacked(Stack::Waterfall { dx_percent: 5.0, dy_percent: 10.0 });
     let id = p.graphs().next().unwrap().id;
-    p.graph_mut(id).unwrap().layers[0].waterfall_color = sheaf_core::graph::WaterfallColor::Y;
+    p.graph_mut(id).unwrap().layers[0].waterfall_color = argos_core::graph::WaterfallColor::Y;
     let (_, out) = round_trip(&p);
     assert!(out.warnings.iter().any(|w| w.contains("colour mapping")), "{:?}", out.warnings);
 }
@@ -612,7 +612,7 @@ fn line_graph(p: &mut Project, f: impl FnOnce(&mut Layer)) {
 
 #[test]
 fn date_tick_labels_are_written_as_origins_date_type() {
-    use sheaf_core::datetime::DatePattern;
+    use argos_core::datetime::DatePattern;
     let mut p = source();
     line_graph(&mut p, |l| l.x_axis.tick_format = TickFormat::DateTime(DatePattern::Mdy));
     let (imp, out) = round_trip(&p);
@@ -641,7 +641,7 @@ fn window_headers(bytes: &[u8]) -> Vec<Vec<u8>> {
 
 #[test]
 fn window_places_are_written_as_the_window_rectangle() {
-    use sheaf_core::project::{WindowPlace, WindowState};
+    use argos_core::project::{WindowPlace, WindowState};
     let mut p = stacked(Stack::None);
     let ids: Vec<WindowId> = p.windows.iter().map(|w| w.id()).collect();
     assert_eq!(ids.len(), 2);
@@ -690,13 +690,13 @@ fn a_ternary_layer_is_written_as_a_scatter_plot_and_named() {
 fn plot_decorations_are_named_in_the_save_warnings_and_a_layer_background_is_written() {
     let mut p = source();
     line_graph(&mut p, |l| {
-        l.background = Some(sheaf_core::Color::WHITE);
+        l.background = Some(argos_core::Color::WHITE);
         l.plots[0].decor.drop.vertical.on = true;
     });
     let (imp, out) = round_trip(&p);
     assert!(!out.warnings.iter().any(|w| w.contains("layer background colour")), "{:?}", out.warnings);
     assert!(out.warnings.iter().any(|w| w.contains("drop lines")), "{:?}", out.warnings);
-    assert_eq!(imp.graphs[0].layers[0].background, Some(sheaf_core::Color::WHITE));
+    assert_eq!(imp.graphs[0].layers[0].background, Some(argos_core::Color::WHITE));
 }
 
 #[test]
@@ -704,8 +704,8 @@ fn a_layer_background_colour_is_written_where_origin_keeps_it() {
     // T477, measured in Origin 2016 with `layer.color`: 2 at 0xA7, the nearest list position at 0xA8, the
     // colour code at 0x105 (a list position, or red, green, blue and 1).
     for (colour, position, code) in [
-        (sheaf_core::Color::rgb(255, 0, 0), 1u8, [1u8, 0, 0, 0]),
-        (sheaf_core::Color::rgb(17, 131, 213), 12, [17, 131, 213, 1]),
+        (argos_core::Color::rgb(255, 0, 0), 1u8, [1u8, 0, 0, 0]),
+        (argos_core::Color::rgb(17, 131, 213), 12, [17, 131, 213, 1]),
     ] {
         let mut p = source();
         line_graph(&mut p, |l| l.background = Some(colour));
@@ -730,16 +730,16 @@ fn a_layer_background_colour_is_written_where_origin_keeps_it() {
     assert_eq!(imp.graphs[0].layers[0].background, None);
 }
 
-/// Writes `sheaf-layer-color.opj` (graphs with a red and an RGB layer background) into `SHEAF_OPJ_LAYER_DIR`,
+/// Writes `argos-layer-color.opj` (graphs with a red and an RGB layer background) into `ARGOS_OPJ_LAYER_DIR`,
 /// so Origin can be asked `layer.color` (T477).
 #[test]
 #[ignore]
 fn write_layer_color_project_for_origin() {
-    let Ok(dir) = std::env::var("SHEAF_OPJ_LAYER_DIR") else { return };
+    let Ok(dir) = std::env::var("ARGOS_OPJ_LAYER_DIR") else { return };
     let mut p = source();
-    line_graph(&mut p, |l| l.background = Some(sheaf_core::Color::rgb(255, 0, 0)));
-    line_graph(&mut p, |l| l.background = Some(sheaf_core::Color::rgb(17, 131, 213)));
-    std::fs::write(std::path::Path::new(&dir).join("sheaf-layer-color.opj"), write_named(&p, "l", TIME).unwrap().bytes)
+    line_graph(&mut p, |l| l.background = Some(argos_core::Color::rgb(255, 0, 0)));
+    line_graph(&mut p, |l| l.background = Some(argos_core::Color::rgb(17, 131, 213)));
+    std::fs::write(std::path::Path::new(&dir).join("argos-layer-color.opj"), write_named(&p, "l", TIME).unwrap().bytes)
         .unwrap();
 }
 
@@ -749,8 +749,8 @@ fn lollipop_drop_settings_are_named_in_the_save_warnings() {
     line_graph(&mut p, |l| {
         let d = &mut l.plots[0].decor.drop.vertical;
         d.on = true;
-        d.target = sheaf_core::graph::DropTarget::NextDataPlot;
-        d.color_mode = sheaf_core::graph::DropColorMode::PlusMinus;
+        d.target = argos_core::graph::DropTarget::NextDataPlot;
+        d.color_mode = argos_core::graph::DropColorMode::PlusMinus;
     });
     let (_, out) = round_trip(&p);
     assert!(out.warnings.iter().any(|w| w.contains("Plus-Minus")), "{:?}", out.warnings);
@@ -759,7 +759,7 @@ fn lollipop_drop_settings_are_named_in_the_save_warnings() {
 #[test]
 fn an_axis_rug_is_named_in_the_save_warnings() {
     let mut p = source();
-    line_graph(&mut p, |l| l.y_axis.rug = sheaf_core::graph::Rug::shown());
+    line_graph(&mut p, |l| l.y_axis.rug = argos_core::graph::Rug::shown());
     let (_, out) = round_trip(&p);
     assert!(out.warnings.iter().any(|w| w.contains("axis rug")), "{:?}", out.warnings);
     let (_, out) = round_trip(&source());
@@ -769,7 +769,7 @@ fn an_axis_rug_is_named_in_the_save_warnings() {
 #[test]
 fn ridgeline_charts_are_written_as_plain_columns_with_a_save_warning() {
     let mut p = source();
-    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::Ridgeline);
+    line_graph(&mut p, |l| l.plots[0].kind = argos_core::graph::PlotKind::Ridgeline);
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|w| w.contains("ridgeline charts were written as plain columns")),
@@ -782,7 +782,7 @@ fn ridgeline_charts_are_written_as_plain_columns_with_a_save_warning() {
 #[test]
 fn hexbin_plots_are_written_as_scatter_plots_with_a_save_warning() {
     let mut p = source();
-    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::Hexbin);
+    line_graph(&mut p, |l| l.plots[0].kind = argos_core::graph::PlotKind::Hexbin);
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|w| w.contains("hexbin plots were written as scatter plots")),
@@ -795,7 +795,7 @@ fn hexbin_plots_are_written_as_scatter_plots_with_a_save_warning() {
 #[test]
 fn column_scatter_plots_are_written_as_scatter_plots_with_a_save_warning() {
     let mut p = source();
-    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::ColumnScatter);
+    line_graph(&mut p, |l| l.plots[0].kind = argos_core::graph::PlotKind::ColumnScatter);
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|w| w.contains("column scatter plots were written as scatter plots")),
@@ -806,7 +806,7 @@ fn column_scatter_plots_are_written_as_scatter_plots_with_a_save_warning() {
 
 #[test]
 fn parallel_plots_are_written_as_line_plots_with_a_save_warning() {
-    for kind in [sheaf_core::graph::PlotKind::Parallel, sheaf_core::graph::PlotKind::ParallelIndex] {
+    for kind in [argos_core::graph::PlotKind::Parallel, argos_core::graph::PlotKind::ParallelIndex] {
         let mut p = source();
         line_graph(&mut p, |l| l.plots[0].kind = kind);
         let (_, out) = round_trip(&p);
@@ -822,7 +822,7 @@ fn parallel_plots_are_written_as_line_plots_with_a_save_warning() {
 #[test]
 fn treemaps_are_written_as_column_plots_with_a_save_warning() {
     let mut p = source();
-    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::Treemap);
+    line_graph(&mut p, |l| l.plots[0].kind = argos_core::graph::PlotKind::Treemap);
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|w| w.contains("treemaps were written as column plots of their value column")),
@@ -835,7 +835,7 @@ fn treemaps_are_written_as_column_plots_with_a_save_warning() {
 #[test]
 fn sunbursts_are_written_as_column_plots_with_a_save_warning() {
     let mut p = source();
-    line_graph(&mut p, |l| l.plots[0].kind = sheaf_core::graph::PlotKind::Sunburst);
+    line_graph(&mut p, |l| l.plots[0].kind = argos_core::graph::PlotKind::Sunburst);
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|w| w.contains("sunburst plots were written as column plots of their value column")),
@@ -849,9 +849,9 @@ fn sunbursts_are_written_as_column_plots_with_a_save_warning() {
 fn grouped_indexed_plots_are_written_as_plain_plots_with_a_save_warning() {
     let mut p = source();
     line_graph(&mut p, |l| {
-        l.plots[0].kind = sheaf_core::graph::PlotKind::Column;
+        l.plots[0].kind = argos_core::graph::PlotKind::Column;
         l.plots[0].indexed =
-            Some(sheaf_core::graph::Indexed { group: l.plots[0].y, subset: None, error: Default::default() });
+            Some(argos_core::graph::Indexed { group: l.plots[0].y, subset: None, error: Default::default() });
     });
     let (_, out) = round_trip(&p);
     assert!(
@@ -865,7 +865,7 @@ fn grouped_indexed_plots_are_written_as_plain_plots_with_a_save_warning() {
 fn interval_plots_and_pareto_charts_are_written_as_plain_plots_with_a_save_warning() {
     let mut p = source();
     line_graph(&mut p, |l| {
-        l.plots[0].stat = Some(sheaf_core::graph::StatPlot::Pareto);
+        l.plots[0].stat = Some(argos_core::graph::StatPlot::Pareto);
     });
     let (_, out) = round_trip(&p);
     assert!(
@@ -877,7 +877,7 @@ fn interval_plots_and_pareto_charts_are_written_as_plain_plots_with_a_save_warni
 
 #[test]
 fn violin_plots_are_written_as_plain_columns_with_a_save_warning() {
-    for kind in [sheaf_core::graph::PlotKind::Violin, sheaf_core::graph::PlotKind::HalfViolin] {
+    for kind in [argos_core::graph::PlotKind::Violin, argos_core::graph::PlotKind::HalfViolin] {
         let mut p = source();
         line_graph(&mut p, |l| l.plots[0].kind = kind);
         let (_, out) = round_trip(&p);
@@ -940,7 +940,7 @@ fn the_legend_translation_save_warning_names_the_companion_setting() {
     let (_, out) = round_trip(&p);
     assert!(
         out.warnings.iter().any(|warning| {
-            warning.contains("legend translation mode and custom format") && warning.contains(".opj.sheaf companion")
+            warning.contains("legend translation mode and custom format") && warning.contains(".opj.argos companion")
         }),
         "{:?}",
         out.warnings,

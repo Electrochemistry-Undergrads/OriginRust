@@ -2,8 +2,8 @@
 //! with files separate from each importer's themes. No project/window ids are saved.
 
 use super::*;
+use argos_io::themes::{ThemeStore, clean_name, update};
 use serde_json::{Value, json};
-use sheaf_io::themes::{ThemeStore, clean_name, update};
 
 const DEFAULT: &str = "<default>";
 const LAST: &str = "<Last used>";
@@ -130,7 +130,7 @@ impl Themes {
                     });
                     let checked = clean_name(&name).and_then(|name| {
                         if name.eq_ignore_ascii_case(SYSTEM) {
-                            Err(sheaf_io::themes::NameError::Reserved)
+                            Err(argos_io::themes::NameError::Reserved)
                         } else {
                             Ok(name)
                         }
@@ -428,7 +428,7 @@ mod tests {
     use super::*;
 
     fn folder(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sheaf-export-themes-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("argos-export-themes-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -531,8 +531,8 @@ mod tests {
     #[test]
     fn only_successful_exports_record_last_used_and_storage_errors_keep_the_export() {
         let dir = folder("completed");
-        let mut project = sheaf_core::Project::new();
-        let graph = project.add_graph(sheaf_core::template::Template::Line);
+        let mut project = argos_core::Project::new();
+        let graph = project.add_graph(argos_core::template::Template::Line);
         let doc = Document::new(project);
         let mut d = ExportDialog::new(graph, Some(dir.join("output"))).with_themes(Some(dir.join("themes")));
         d.format = ExportFormat::Svg;

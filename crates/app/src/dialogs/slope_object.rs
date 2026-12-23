@@ -2,9 +2,9 @@
 //! colour (Auto is the plot's), width and decimal places. OK and Apply are one undo step each.
 
 use super::graph_props::color_button;
+use argos_core::graph::SlopeAnnotation;
+use argos_core::{Color, ColumnId, Document, WindowId};
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::SlopeAnnotation;
-use sheaf_core::{Color, ColumnId, Document, WindowId};
 
 pub struct SlopeDialog {
     graph: WindowId,

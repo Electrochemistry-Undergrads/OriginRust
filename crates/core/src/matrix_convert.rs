@@ -470,7 +470,7 @@ pub const MAX_SCATTER_POINTS: usize = 20_000;
 /// points); nodes outside the convex hull of the points are missing. Points with a missing X, Y or
 /// Z are ignored; of several points at one place the first is used.
 ///
-/// This is Sheaf's own gridding method, not one of Origin's (Origin's other gridding methods are
+/// This is Argos's own gridding method, not one of Origin's (Origin's other gridding methods are
 /// not implemented; see `docs/spec/matrices.md`).
 pub fn scatter_to_matrix(
     x: &[f64],

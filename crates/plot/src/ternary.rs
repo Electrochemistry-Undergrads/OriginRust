@@ -18,8 +18,8 @@ use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text::{self, ASCENT, DESCENT};
 use crate::ticks::{ResolvedAxis, resolve_axis_edges};
 use crate::{LayerGeometry, Rect};
-use sheaf_core::Project;
-use sheaf_core::graph::{Axis, AxisSide, Layer, LineStyle, ScaleKind, TernaryCoords, TernaryScale, TickDirection};
+use argos_core::Project;
+use argos_core::graph::{Axis, AxisSide, Layer, LineStyle, ScaleKind, TernaryCoords, TernaryScale, TickDirection};
 use std::borrow::Cow;
 
 /// Where the triangle of a ternary layer is.
@@ -147,7 +147,7 @@ pub(crate) fn scale_axis(axis: &Axis, percent: bool) -> ResolvedAxis {
 
 /// The three titles: bottom (X), right (Y), left (Z).
 fn titles(project: &Project, layer: &Layer, plots: &[PlotData]) -> [String; 3] {
-    let name = |id: Option<sheaf_core::ColumnId>| {
+    let name = |id: Option<argos_core::ColumnId>| {
         id.and_then(|c| project.column(c)).map(|c| c.axis_title()).unwrap_or_default()
     };
     let first = plots.first().map(|pd| pd.plot);

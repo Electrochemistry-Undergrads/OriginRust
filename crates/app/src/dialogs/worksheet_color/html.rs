@@ -1,6 +1,6 @@
 //! Two editable representations of the same opaque chooser draft.
 
-use sheaf_core::Color;
+use argos_core::Color;
 
 #[derive(Clone, Debug)]
 pub(super) struct Draft {

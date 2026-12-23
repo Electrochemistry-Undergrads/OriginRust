@@ -4,10 +4,10 @@
 //! four edges (Bottom, Top, Left, Right) on the others. The Top and Right pages control line and
 //! tick visibility. Layer Management sets the facing edge's other display choices.
 
+use argos_core::graph::*;
+use argos_core::{Color, ColumnId};
+use argos_plot::ticks::ResolvedAxis;
 use eframe::egui::{self, DragValue};
-use sheaf_core::graph::*;
-use sheaf_core::{Color, ColumnId};
-use sheaf_plot::ticks::ResolvedAxis;
 
 use super::graph_props::{
     color_button, dash_ui, font_ui, grid, group_box, optional_number, tab_row, tick_direction_ui,
@@ -186,7 +186,7 @@ fn rug_tab(ui: &mut egui::Ui, axis: &mut Axis, far: bool, cartesian: bool, plots
     });
 }
 
-/// The far edge (top of X, right of Y): Sheaf keeps its line and its ticks with the near axis.
+/// The far edge (top of X, right of Y): Argos keeps its line and its ticks with the near axis.
 fn far_edge_page(ui: &mut egui::Ui, axis: &mut Axis, tab: AxisTab, vertical: bool, id: &str) {
     let edge = if vertical { "right" } else { "top" };
     if tab == AxisTab::LineAndTicks {
@@ -285,9 +285,9 @@ fn special_ticks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&Resol
 }
 
 /// Origin's Breaks tab (graphing spec 3.6): Enable, the gap shared by the breaks (Origin's Break Half
-/// Length; Sheaf states the whole gap in percent of the axis length), the Number of Breaks (None, 1 to 7)
+/// Length; Argos states the whole gap in percent of the axis length), the Number of Breaks (None, 1 to 7)
 /// and a row per break with Break From, Break To, Auto Position and Position. A new row takes the middle
-/// half of what lies after the last break, as Origin filled the rows one at a time. Sheaf's "Step after"
+/// half of what lies after the last break, as Origin filled the rows one at a time. Argos's "Step after"
 /// stands for the tick step of Origin's Details... page.
 fn breaks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis>, id: &str) {
     let (lo, hi) = resolved.map_or((0.0, 1.0), |r| (r.min, r.max));
@@ -850,18 +850,18 @@ fn line_and_ticks_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, id: &s
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sheaf_core::template::Template;
+    use argos_core::template::Template;
 
     #[test]
     fn apply_to_copies_the_look_but_not_scale_limits_or_title() {
-        let g = Template::Line.new_graph(sheaf_core::WindowId(1), "G");
+        let g = Template::Line.new_graph(argos_core::WindowId(1), "G");
         let mut src = g.layers[0].x_axis.clone();
         src.line_width_pt = 2.5;
         src.tick_color = Some(Color::rgb(255, 0, 0));
         src.scale = ScaleKind::Ln;
         src.title = Some("src".into());
         let mut dst = g.layers[0].y_axis.clone();
-        let formula = sheaf_core::scales::CustomScale { direct: "x*x".into(), inverse: "sqrt(x)".into() };
+        let formula = argos_core::scales::CustomScale { direct: "x*x".into(), inverse: "sqrt(x)".into() };
         dst.scale = ScaleKind::CustomFormula;
         dst.custom_scale = Some(formula.clone());
         dst.min = Some(3.0);

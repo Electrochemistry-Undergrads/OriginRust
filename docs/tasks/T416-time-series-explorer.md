@@ -5,7 +5,7 @@ Series Explorer plots the selected columns as a Zoom graph (T112). The upper lay
 exact X extent, with the region as a full-height band covering one of 10 equal X intervals; the lower layer shows that
 interval. The bar above the graph has Previous, Next, Play/Pause (one interval a second, stopping at the last), the
 caption "Interval k of n" and the number of intervals (2 to 1000). A run of steps makes one undo step, and the
-explorer saves with the project. `sheaf plot -t time-series-explorer` makes one too. Sheaf's own design (Origin 2016
+explorer saves with the project. `argos plot -t time-series-explorer` makes one too. Argos's own design (Origin 2016
 has none).
 **Size:** S. **Source:** origin-2026-2027-gaps.md, "Time Series Explorer".
 

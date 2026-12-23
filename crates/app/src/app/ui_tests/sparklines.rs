@@ -1,7 +1,7 @@
 //! Worksheet sparklines (T175, workbook-model.md "Sparklines").
 
 use super::*;
-use sheaf_core::sheet_view::ViewSwitch;
+use argos_core::sheet_view::ViewSwitch;
 
 #[test]
 fn add_sparklines_marks_the_columns_and_shows_the_row_in_one_step() {

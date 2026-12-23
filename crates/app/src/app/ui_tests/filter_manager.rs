@@ -14,17 +14,17 @@ fn the_tools_menu_opens_the_filter_manager() {
     assert!(h.state().filter_manager.is_none());
 }
 
-fn start_with(path: &Path) -> Harness<'static, SheafApp> {
+fn start_with(path: &Path) -> Harness<'static, ArgosApp> {
     let startup = Startup { import_filters_path: Some(path.to_owned()), ..Default::default() };
     let mut h = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_step_dt(0.02)
-        .build_eframe(|cc| SheafApp::new(cc, startup));
+        .build_eframe(|cc| ArgosApp::new(cc, startup));
     settle(&mut h);
     h
 }
 
-fn drop_files(h: &mut Harness<'static, SheafApp>, paths: &[&Path]) {
+fn drop_files(h: &mut Harness<'static, ArgosApp>, paths: &[&Path]) {
     h.input_mut()
         .dropped_files
         .extend(paths.iter().map(|&path| egui::DroppedFile { path: Some(path.to_owned()), ..Default::default() }));

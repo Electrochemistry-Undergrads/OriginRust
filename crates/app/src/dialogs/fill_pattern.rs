@@ -4,11 +4,11 @@
 //! `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`, "Fill Column With patterns".
 
 use super::frame::{description_row, dialog_theme_row};
+use argos_core::ColumnId;
+use argos_core::datetime::{self, DatePattern, TimePattern};
+use argos_core::fill_pattern::{DateUnit, FillMode, FillPattern};
+use argos_core::format::NumberFormat;
 use eframe::egui::{self, Color32, RichText};
-use sheaf_core::ColumnId;
-use sheaf_core::datetime::{self, DatePattern, TimePattern};
-use sheaf_core::fill_pattern::{DateUnit, FillMode, FillPattern};
-use sheaf_core::format::NumberFormat;
 
 /// Which of the three items opened the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +50,7 @@ const TEXT_HINT: &str = r#"Use whitespace as separator, eg. Boston "New York" Ch
 /// What the Total Number of Whole Set shows for an empty text box (Origin's default of the set size).
 const EMPTY_TEXT_TOTAL: usize = 10;
 
-/// One item of the Display list: its label and the column format it stands for (None where Sheaf
+/// One item of the Display list: its label and the column format it stands for (None where Argos
 /// has no such format: the greyed items).
 struct Display {
     label: String,
@@ -61,7 +61,7 @@ struct Display {
 /// local time, from the system clock.
 fn now() -> f64 {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
-    (secs + sheaf_core::localtime::local_utc_offset_seconds() as f64) / 86_400.0 + datetime::UNIX_EPOCH_VALUE
+    (secs + argos_core::localtime::local_utc_offset_seconds() as f64) / 86_400.0 + datetime::UNIX_EPOCH_VALUE
 }
 
 /// The Display list of a date fill: Origin's 22 items, in its order. Items that show today's date
@@ -93,7 +93,7 @@ fn date_displays(today: f64) -> Vec<Display> {
         item(date(D::MonthShort), Some(NumberFormat::Date(D::MonthShort))),
         item(date(D::MonthLetter), Some(NumberFormat::Date(D::MonthLetter))),
         item(date(D::Quarter), Some(NumberFormat::Date(D::Quarter))),
-        // The user's custom formats of Origin's Options: Sheaf has none.
+        // The user's custom formats of Origin's Options: Argos has none.
         item(format!("{} (Global Custom1)", date(D::DmyDash)), None),
         item("hh:mm:ss.#### (Global Custom2)".into(), None),
         item("Custom Display".into(), None),
@@ -292,20 +292,20 @@ impl FillPatternDialog {
             FillKind::Numbers => {
                 let (from, to, inc) = (self.from.trim().parse(), self.to.trim().parse(), self.inc.trim().parse());
                 match (from, to, inc) {
-                    (Ok(f), Ok(t), Ok(i)) => sheaf_core::fill_pattern::number_run(f, t, i).map_or(0, |r| r.len()),
+                    (Ok(f), Ok(t), Ok(i)) => argos_core::fill_pattern::number_run(f, t, i).map_or(0, |r| r.len()),
                     _ => 0,
                 }
             }
             FillKind::Dates => {
                 match (self.read_date(&self.from), self.read_date(&self.to), self.inc.trim().parse::<f64>()) {
                     (Ok(f), Ok(t), Ok(i)) => {
-                        sheaf_core::fill_pattern::number_run(f, t, i * self.unit.days()).map_or(0, |r| r.len())
+                        argos_core::fill_pattern::number_run(f, t, i * self.unit.days()).map_or(0, |r| r.len())
                     }
                     _ => 0,
                 }
             }
             FillKind::Text => {
-                let items = sheaf_core::fill_pattern::text_items(&self.text).len();
+                let items = argos_core::fill_pattern::text_items(&self.text).len();
                 if items == 0 {
                     return EMPTY_TEXT_TOTAL;
                 }

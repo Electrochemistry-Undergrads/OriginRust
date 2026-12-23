@@ -1,8 +1,8 @@
 # Importing SPSS system files
 
-T659. Origin 2016 has an SPSS filter (X-Function `impSPSS`, `*.sav`). Sheaf reads SPSS system files, recognised by
-their header (`$FL2`, any extension), through the ordinary import (`sheaf import FILE`, File > Import, whose chooser
-lists `.sav` among the data files, drag and drop; `sheaf_io::sav`). The workbook is the one Origin 2016 gave three
+T659. Origin 2016 has an SPSS filter (X-Function `impSPSS`, `*.sav`). Argos reads SPSS system files, recognised by
+their header (`$FL2`, any extension), through the ordinary import (`argos import FILE`, File > Import, whose chooser
+lists `.sav` among the data files, drag and drop; `argos_io::sav`). The workbook is the one Origin 2016 gave three
 hand-made files (2026-12-08, `tools/origin-ref/run-labtalk-lines.ps1`, `impSPSS fname:=...`; files written from the
 published system-file layout by `re-workspace/scratch/t659/make_sav.py`, local only).
 
@@ -25,5 +25,5 @@ files (`$FL3`) are refused; a file that ends early keeps its whole cases with a 
   has no long name: Origin shows the SPSS name (`VOLT`) nowhere, and ignores the long-names extension record. The
   import notes list the names.
 - The first column is X, the others Y. A string variable is a text column; Origin kept the spaces that pad a value to
-  its 8 bytes (`alpha   `), Sheaf drops trailing spaces.
+  its 8 bytes (`alpha   `), Argos drops trailing spaces.
 - The system-missing value is an empty (missing) cell.

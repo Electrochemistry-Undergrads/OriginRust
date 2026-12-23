@@ -2,8 +2,8 @@
 //! selected cells of its column (a named range, T400). The window only asks; the app defines the name. Rules:
 //! `docs/spec/expression-language.md`, "Named cells".
 
+use argos_core::ColumnId;
 use eframe::egui;
-use sheaf_core::ColumnId;
 
 /// What the window asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,7 +100,7 @@ pub enum NameManagerOutcome {
 
 /// Worksheet > Name Manager... (T434): the names of one workbook, what they stand for, and Delete.
 pub struct NameManager {
-    pub book: sheaf_core::WindowId,
+    pub book: argos_core::WindowId,
 }
 
 impl NameManager {

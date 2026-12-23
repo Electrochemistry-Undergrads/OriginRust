@@ -12,10 +12,10 @@ mod tests;
 
 use crate::error::IoError;
 use crate::opj::OpjImport;
+use argos_core::column::{Column, ColumnData, Designation};
+use argos_core::ids::{ColumnId, WindowId};
+use argos_core::worksheet::{ImportSource, Workbook, Worksheet};
 use records::{ColumnValues, WindowRecord, find_columns, find_windows};
-use sheaf_core::column::{Column, ColumnData, Designation};
-use sheaf_core::ids::{ColumnId, WindowId};
-use sheaf_core::worksheet::{ImportSource, Workbook, Worksheet};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;

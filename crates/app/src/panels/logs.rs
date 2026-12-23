@@ -1,4 +1,4 @@
-//! The Messages Log and the Results Log: what Sheaf has said in the status bar and in message
+//! The Messages Log and the Results Log: what Argos has said in the status bar and in message
 //! boxes, and the report text the analysis and fit tools produce. Both keep the order in which
 //! things happened and can be cleared.
 
@@ -18,7 +18,7 @@ pub enum Level {
 
 #[derive(Clone, Debug)]
 pub struct Message {
-    /// Time since Sheaf started (the program has no clock library; a wall clock would need a
+    /// Time since Argos started (the program has no clock library; a wall clock would need a
     /// time zone).
     pub at: Duration,
     pub level: Level,

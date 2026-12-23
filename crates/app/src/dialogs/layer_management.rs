@@ -6,12 +6,12 @@
 
 use std::collections::BTreeSet;
 
+use argos_core::graph::{Axis, Coords, Frame, Graph, Layer, LayerDrawingOrder, ScaleKind, ScaleLink};
+use argos_core::layer_manage::{AlignEdge, ArrangeOptions, ArrangeOrder, LayerError, SizeUnit};
+use argos_core::layers::NewLayerKind;
+use argos_core::scales::CustomScale;
+use argos_core::{Document, Project, WindowId};
 use eframe::egui::{self, Color32, Sense, Stroke};
-use sheaf_core::graph::{Axis, Coords, Frame, Graph, Layer, LayerDrawingOrder, ScaleKind, ScaleLink};
-use sheaf_core::layer_manage::{AlignEdge, ArrangeOptions, ArrangeOrder, LayerError, SizeUnit};
-use sheaf_core::layers::NewLayerKind;
-use sheaf_core::scales::CustomScale;
-use sheaf_core::{Document, Project, WindowId};
 
 mod axes;
 mod display;
@@ -420,7 +420,7 @@ impl LayerManagementDialog {
                     }
                     let mut preview = project.clone();
                     *preview.graph_mut(id).expect("the managed graph exists") = graph.clone();
-                    let geometry = sheaf_plot::layout_geometry(&preview, id).map_err(|_| LayerError::NoLayers)?;
+                    let geometry = argos_plot::layout_geometry(&preview, id).map_err(|_| LayerError::NoLayers)?;
                     if custom_x && geometry[index].x.formula.is_none() {
                         return Err(LayerError::FormulaScale("X"));
                     }
@@ -492,7 +492,7 @@ impl LayerManagementDialog {
             // Link edits already applied to the preview can change the effective axis ranges.
             let mut draft = project.clone();
             *draft.graph_mut(self.graph).expect("the managed graph exists") = self.work.clone();
-            let geometry = match sheaf_plot::layout_geometry(&draft, self.graph) {
+            let geometry = match argos_plot::layout_geometry(&draft, self.graph) {
                 Ok(geometry) => geometry,
                 Err(e) => {
                     self.problem = Some(e.to_string());

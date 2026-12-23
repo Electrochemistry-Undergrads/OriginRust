@@ -1,9 +1,9 @@
 //! File > Open Sample Projects and Help > Open Sample Projects > Sample Projects (T133): the built-in
-//! samples of `sheaf_core::samples` with their descriptions; Open replaces the project with the chosen one
+//! samples of `argos_core::samples` with their descriptions; Open replaces the project with the chosen one
 //! (after the usual question about unsaved changes). Rules in `docs/spec/gui-look.md`, "Sample Projects".
 
+use argos_core::samples::SAMPLES;
 use eframe::egui;
-use sheaf_core::samples::SAMPLES;
 
 pub enum SampleOutcome {
     Open,

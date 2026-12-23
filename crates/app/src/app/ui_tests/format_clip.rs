@@ -2,34 +2,34 @@
 //! menus, the Apply Formats window and the one undo step "Apply Theme".
 
 use super::*;
-use sheaf_core::Color;
+use argos_core::Color;
 
-fn edit_layer(h: &mut Harness<'static, SheafApp>, change: impl FnOnce(&mut sheaf_core::Layer)) {
+fn edit_layer(h: &mut Harness<'static, ArgosApp>, change: impl FnOnce(&mut argos_core::Layer)) {
     let id = *h.state().graphs.keys().next().unwrap();
     h.state_mut().doc.apply("test edit", |p| change(&mut p.graph_mut(id).unwrap().layers[0]));
     settle(h);
 }
 
 /// Right-click on the page margin, outside every layer.
-fn right_click_page(h: &mut Harness<'static, SheafApp>) {
+fn right_click_page(h: &mut Harness<'static, ArgosApp>) {
     let g = graph(h);
     let at = graph_ui(h).page_point(g.page.width_pt - 4.0, g.page.height_pt - 4.0).expect("page corner is drawn");
     right_click_at(h, at);
 }
 
-fn right_click_on(h: &mut Harness<'static, SheafApp>, kind: ObjectKind) {
+fn right_click_on(h: &mut Harness<'static, ArgosApp>, kind: ObjectKind) {
     let at = on(h, 0, kind);
     right_click_at(h, at);
 }
 
 /// Copy Format from the page menu that is open on the page margin.
-fn page_copy(h: &mut Harness<'static, SheafApp>, choice: &str) {
+fn page_copy(h: &mut Harness<'static, ArgosApp>, choice: &str) {
     right_click_page(h);
     pick(h, "Copy Format");
     pick(h, choice);
 }
 
-fn styled(h: &mut Harness<'static, SheafApp>) {
+fn styled(h: &mut Harness<'static, ArgosApp>) {
     edit_layer(h, |l| {
         l.x_axis.color = Color::RED;
         l.x_axis.tick_font.color = Color::BLUE;
@@ -41,7 +41,7 @@ fn styled(h: &mut Harness<'static, SheafApp>) {
     });
 }
 
-fn plain(h: &mut Harness<'static, SheafApp>) {
+fn plain(h: &mut Harness<'static, ArgosApp>) {
     edit_layer(h, |l| {
         l.x_axis.color = Color::BLACK;
         l.x_axis.tick_font.color = Color::BLACK;
@@ -53,12 +53,12 @@ fn plain(h: &mut Harness<'static, SheafApp>) {
     });
 }
 
-fn pick(h: &mut Harness<'static, SheafApp>, label: &str) {
+fn pick(h: &mut Harness<'static, ArgosApp>, label: &str) {
     menu_entry(h, label).click();
     settle(h);
 }
 
-fn disabled(h: &Harness<'static, SheafApp>, label: &str) -> bool {
+fn disabled(h: &Harness<'static, ArgosApp>, label: &str) -> bool {
     menu_entry(h, label).accesskit_node().is_disabled()
 }
 
@@ -156,7 +156,7 @@ fn page_menu_copy_format_lists_the_supported_choices() {
 
 #[test]
 fn page_legend_translation_paste_keeps_the_target_legend_and_other_format() {
-    use sheaf_core::graph::{LegendTranslation, LegendTranslationMode};
+    use argos_core::graph::{LegendTranslation, LegendTranslationMode};
 
     let mut h = start(vec![data_file("fmt-legend-translation")]);
     let id = *h.state().graphs.keys().next().unwrap();
@@ -339,7 +339,7 @@ fn the_clipboard_kind_chooses_the_paste_menu() {
 
 #[test]
 fn legend_menu_copies_and_pastes_styles_as_one_undo_step() {
-    use sheaf_core::graph::{Font, LegendPosition};
+    use argos_core::graph::{Font, LegendPosition};
 
     let mut h = start(vec![data_file("fmt-legend")]);
     edit_layer(&mut h, |l| {
@@ -389,7 +389,7 @@ fn legend_menu_copies_and_pastes_styles_as_one_undo_step() {
 
 #[test]
 fn legend_copy_all_transfers_page_translation_in_one_undo_step() {
-    use sheaf_core::graph::{Font, LegendPosition, LegendTranslation, LegendTranslationMode};
+    use argos_core::graph::{Font, LegendPosition, LegendTranslation, LegendTranslationMode};
 
     let mut h = start(vec![data_file("fmt-legend-all-translation")]);
     let id = *h.state().graphs.keys().next().unwrap();
@@ -556,7 +556,7 @@ fn page_paste_format_to_all_lists_the_measured_kinds_and_pastes_what_origin_past
 
 #[test]
 fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
-    use sheaf_core::graph::LegendPosition;
+    use argos_core::graph::LegendPosition;
     let mut h = start(vec![data_file("fmt-legend-dims")]);
     edit_layer(&mut h, |l| {
         l.legend.position = LegendPosition::Manual { x: 0.25, y: 0.6 };

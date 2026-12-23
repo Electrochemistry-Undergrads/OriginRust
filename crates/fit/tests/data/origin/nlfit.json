@@ -1,6 +1,6 @@
 {
  "suite": "nlfit",
- "about": "Nonlinear curve fits (NLFit, Levenberg-Marquardt): the 21 fits of nlfit-suite (Gauss, Lorentz, ExpDec1/2, Boltzmann, Line; fixed, bounded, weighted, iteration limit) and the quick-fit functions (ExpGrow1 with x0 held at 0, Logistic, Hill, DoseResp). Sheaf starts from the starting values Origin chose (args.init, the ones of the old fixture) and must follow the same path (iteration count compared); the -own cases start from Sheaf's own starting values and are compared more loosely (as the old own-starting-values test: bounded and iteration-limited fits left out). Origin's report sheet gives parameters, errors, statistics and the ANOVA table.",
+ "about": "Nonlinear curve fits (NLFit, Levenberg-Marquardt): the 21 fits of nlfit-suite (Gauss, Lorentz, ExpDec1/2, Boltzmann, Line; fixed, bounded, weighted, iteration limit) and the quick-fit functions (ExpGrow1 with x0 held at 0, Logistic, Hill, DoseResp). Argos starts from the starting values Origin chose (args.init, the ones of the old fixture) and must follow the same path (iteration count compared); the -own cases start from Argos's own starting values and are compared more loosely (as the old own-starting-values test: bounded and iteration-limited fits left out). Origin's report sheet gives parameters, errors, statistics and the ANOVA table.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/nlfit.json. Do not edit by hand.",
  "books": {
   "gauss": {

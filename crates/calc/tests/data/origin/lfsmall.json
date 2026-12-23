@@ -1,6 +1,6 @@
 {
  "suite": "lfsmall",
- "about": "The kstest and lillietest X-Functions for 2, 3 and 4 numbers (n = 4: 24 samples with a distance from 0.2 to the largest found; exponential, cubed exponential and normal draws rounded to 4 places, numpy default_rng seed 77): whether Origin answers below the five numbers Sheaf needs for the Lilliefors test, and with which p (T16 item 4, docs/spec/statistics.md).",
+ "about": "The kstest and lillietest X-Functions for 2, 3 and 4 numbers (n = 4: 24 samples with a distance from 0.2 to the largest found; exponential, cubed exponential and normal draws rounded to 4 places, numpy default_rng seed 77): whether Origin answers below the five numbers Argos needs for the Lilliefors test, and with which p (T16 item 4, docs/spec/statistics.md).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/lfsmall.json. Do not edit by hand.",
  "books": {
   "n4a": {

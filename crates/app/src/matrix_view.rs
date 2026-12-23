@@ -7,10 +7,10 @@
 //! text that is not a number is refused with a note on the status bar.
 
 use crate::actions::Action;
+use argos_core::format::NumberFormat;
+use argos_core::{Document, WindowId};
 use eframe::egui::{self, Align, Layout, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
-use sheaf_core::format::NumberFormat;
-use sheaf_core::{Document, WindowId};
 
 const ROW_HEIGHT: f32 = 20.0;
 const ROW_HEADER: f32 = 44.0;
@@ -36,7 +36,7 @@ impl MatrixUi {
 /// File > Import > Image (T204): reads a picture file as gray levels into a new matrix book named
 /// after the file, as one undo step, and returns its id.
 pub fn import_image(doc: &mut Document, path: &std::path::Path) -> Result<WindowId, String> {
-    let pic = sheaf_io::image_import::read_picture(path)?;
+    let pic = argos_io::image_import::read_picture(path)?;
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let file = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     // As Origin's impImage (measured, T301): X from 0 to cols - 1 and Y from 0 to rows - 1.
@@ -49,8 +49,8 @@ pub fn import_image(doc: &mut Document, path: &std::path::Path) -> Result<Window
             .channels
             .iter()
             .map(|(channel, values)| {
-                let name = if gray { sheaf_core::project::clean_window_name(&stem) } else { channel.clone() };
-                sheaf_core::matrix::MatrixSheet::from_values(name, 0, pic.rows, pic.cols, values.clone(), x, y)
+                let name = if gray { argos_core::project::clean_window_name(&stem) } else { channel.clone() };
+                argos_core::matrix::MatrixSheet::from_values(name, 0, pic.rows, pic.cols, values.clone(), x, y)
                     .map_err(|e| e.to_string())
             })
             .collect::<Result<Vec<_>, String>>()?;

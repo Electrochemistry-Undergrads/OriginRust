@@ -502,7 +502,7 @@
     "n": 101,
     "opts": "method:=fft npts:=0"
    },
-   "note": "npts 0 is the script's own extra; Origin's column differs from Sheaf's (see known)",
+   "note": "npts 0 is the script's own extra; Origin's column differs from Argos's (see known)",
    "tol": {
     "y": {
      "rel": 1e-10,
@@ -510,7 +510,7 @@
     }
    },
    "known": {
-    "y": "npts:=0 (an extra of smooth-suite1; the old test never checked it): Origin returns a strongly smoothed curve (y[0] -0.1411, y[100] 3.8896), Sheaf takes it as an unlimited cutoff and keeps every bin but the Nyquist one (y[0] 0.3556). What cutoff Origin uses for npts 0 was not measured."
+    "y": "npts:=0 (an extra of smooth-suite1; the old test never checked it): Origin returns a strongly smoothed curve (y[0] -0.1411, y[100] 3.8896), Argos takes it as an unlimited cutoff and keeps every bin but the Nyquist one (y[0] 0.3556). What cutoff Origin uses for npts 0 was not measured."
    }
   }
  ]

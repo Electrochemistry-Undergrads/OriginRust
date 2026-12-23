@@ -1,6 +1,6 @@
 use super::*;
 
-fn pick(h: &mut Harness<'static, SheafApp>, field: &str, value: &str) {
+fn pick(h: &mut Harness<'static, ArgosApp>, field: &str, value: &str) {
     click(h, field);
     click(h, value);
 }
@@ -15,7 +15,7 @@ fn error_bars_can_use_an_unmarked_numeric_column_and_change_the_target() {
         .edit("Prepare errors", |p| {
             let err = p.add_column(book, 0, Designation::Disregard, ColumnData::numeric(vec![0.2; 4]))?;
             p.add_column(book, 0, Designation::Label, ColumnData::text(vec!["text".into(); 4]))?;
-            Ok::<_, sheaf_core::project::ProjectError>(err)
+            Ok::<_, argos_core::project::ProjectError>(err)
         })
         .unwrap();
     settle(&mut h);
@@ -50,7 +50,7 @@ fn error_bars_choose_from_other_workbooks_and_preserve_other_layers_and_styles()
             g.layers[1].plots[1].rows = Some((1, 3));
             g.layers[1].plots[1].x_error = Some(err);
             g.layers[1].plots[1].error.cap_width_pt = 12.0;
-            Ok::<_, sheaf_core::project::ProjectError>(err)
+            Ok::<_, argos_core::project::ProjectError>(err)
         })
         .unwrap();
     h.state_mut().graphs.get_mut(&graph).unwrap().active_layer = 1;
@@ -106,7 +106,7 @@ fn error_bars_can_replace_an_existing_error_column_in_one_undo_step() {
             for plot in &mut g.layers[0].plots {
                 plot.y_error = Some(err);
             }
-            Ok::<_, sheaf_core::project::ProjectError>(err)
+            Ok::<_, argos_core::project::ProjectError>(err)
         })
         .unwrap();
     settle(&mut h);

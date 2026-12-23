@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::scene::{Anchor, Item, LayerScene, Scene, Stroke, TextItem};
-use sheaf_core::template::Template;
-use sheaf_core::{Color, ColumnData, Designation};
+use argos_core::template::Template;
+use argos_core::{Color, ColumnData, Designation};
 
 fn project() -> (Project, WindowId) {
     let mut p = Project::new();
@@ -211,7 +211,7 @@ fn eps_runs_through_ghostscript_when_it_is_installed() {
         return;
     };
     let (p, g) = project();
-    let dir = std::env::temp_dir().join(format!("sheaf-eps-gs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-eps-gs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("fig.eps");
     export_file(&p, g, &path, 72.0).unwrap();
@@ -271,7 +271,7 @@ fn emf_header_and_record_stream_are_consistent() {
     let n_desc = u32::from_le_bytes(head[60..64].try_into().unwrap()) as usize;
     let off = u32::from_le_bytes(head[64..68].try_into().unwrap()) as usize;
     let desc: Vec<u16> = head[off..off + n_desc * 2].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-    assert!(String::from_utf16_lossy(&desc).starts_with("Sheaf"));
+    assert!(String::from_utf16_lossy(&desc).starts_with("Argos"));
     // Every object is created before it is selected, and the saved device contexts balance.
     let n_handles = u16::from_le_bytes(head[56..58].try_into().unwrap()) as u32;
     let mut created = std::collections::HashSet::new();
@@ -333,10 +333,10 @@ fn emf_text_records_carry_the_string_font_and_spacing() {
 
 #[test]
 fn thin_dash_lengths_reach_svg_eps_and_emf_in_points() {
-    let line = sheaf_core::graph::LineStyle {
-        dash: sheaf_core::graph::Dash::Dash,
+    let line = argos_core::graph::LineStyle {
+        dash: argos_core::graph::Dash::Dash,
         width_pt: 0.5,
-        ..sheaf_core::graph::LineStyle::solid(Color::BLACK, 0.5)
+        ..argos_core::graph::LineStyle::solid(Color::BLACK, 0.5)
     };
     let stroke = crate::plots::line_stroke(&line);
     let scene = scene_with(vec![Item::Path { d: "M10 20L60 20".into(), fill: None, stroke: Some(stroke) }]);
@@ -387,7 +387,7 @@ fn emf_flattens_translucent_fills_and_scales() {
 
 #[test]
 fn eps_and_emf_are_exported_by_extension() {
-    let dir = std::env::temp_dir().join(format!("sheaf-plot-vector-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-plot-vector-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (p, g) = project();
     export_file(&p, g, &dir.join("a.EPS"), 72.0).unwrap();

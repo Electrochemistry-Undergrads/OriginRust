@@ -10,8 +10,8 @@
 use crate::LayerGeometry;
 use crate::data::PlotData;
 use crate::scene::{self, Anchor, Item, Stroke, TextItem};
-use sheaf_core::Color;
-use sheaf_core::graph::Layer;
+use argos_core::Color;
+use argos_core::graph::Layer;
 use std::borrow::Cow;
 
 /// The resistances and reactances of the labelled grid lines.
@@ -141,8 +141,8 @@ mod tests {
 #[cfg(test)]
 mod layer_tests {
     use crate::*;
-    use sheaf_core::template::Template;
-    use sheaf_core::{ColumnData, Designation, Project};
+    use argos_core::template::Template;
+    use argos_core::{ColumnData, Designation, Project};
 
     #[test]
     fn a_smith_layer_draws_the_reflection_coefficients_over_its_grid() {

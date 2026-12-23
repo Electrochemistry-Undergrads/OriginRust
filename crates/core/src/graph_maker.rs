@@ -1,4 +1,4 @@
-//! Plot > Graph Maker (T640; Origin 2023's Graph Maker, first slice, Sheaf's own layout): a graph made by putting
+//! Plot > Graph Maker (T640; Origin 2023's Graph Maker, first slice, Argos's own layout): a graph made by putting
 //! columns of a sheet into slots instead of selecting them first. X (one column, else each Y's own X), Y (one or
 //! more), Color (a numeric column whose values colour the points through the colour map) and Size (a numeric column
 //! whose values size the points) with a plot type. The graph is the plot type's graph of the Y columns

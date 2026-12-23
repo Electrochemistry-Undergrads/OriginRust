@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn fixture(tag: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-psd-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-psd-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let data = dir.join("data.csv");
@@ -17,7 +17,7 @@ fn plot_writes_psd_with_requested_pixel_size_and_fractional_dpi() {
     let (dir, data) = fixture("write");
     for name in ["figure.psd", "figure.PSD"] {
         let out = dir.join(name);
-        let run = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+        let run = Command::new(env!("CARGO_BIN_EXE_argos"))
             .arg("plot")
             .arg(&data)
             .arg("-o")
@@ -41,7 +41,7 @@ fn plot_writes_psd_with_requested_pixel_size_and_fractional_dpi() {
 fn plot_rejects_oversized_psd_without_writing_a_partial_file() {
     let (dir, data) = fixture("oversize");
     let out = dir.join("large.psd");
-    let run = Command::new(env!("CARGO_BIN_EXE_sheaf"))
+    let run = Command::new(env!("CARGO_BIN_EXE_argos"))
         .arg("plot")
         .arg(data)
         .arg("-o")

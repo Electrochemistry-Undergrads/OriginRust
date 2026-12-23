@@ -1,4 +1,4 @@
-//! `sheaf analyze iir-filter` and `fir-filter` (T55) on a synthetic signal: 10 Hz and 200 Hz sines at
+//! `argos analyze iir-filter` and `fir-filter` (T55) on a synthetic signal: 10 Hz and 200 Hz sines at
 //! Fs = 1000 Hz. The checks are physical (the stopband is attenuated, the passband kept); the numbers of
 //! the designs against `scipy.signal` are in `crates/calc/tests/scipy_filters.rs`.
 
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-cli-test-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-cli-test-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -27,8 +27,8 @@ fn signal_file(dir: &Path) -> PathBuf {
     path
 }
 
-fn sheaf(args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_sheaf")).args(args).output().expect("the program starts");
+fn argos(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_argos")).args(args).output().expect("the program starts");
     (
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -36,7 +36,7 @@ fn sheaf(args: &[&str]) -> (bool, String, String) {
     )
 }
 
-/// Runs `sheaf analyze <args>` on the signal and returns the filtered column.
+/// Runs `argos analyze <args>` on the signal and returns the filtered column.
 fn filtered(tag: &str, args: &[&str]) -> Vec<f64> {
     let dir = scratch(tag);
     let data = signal_file(&dir);
@@ -44,7 +44,7 @@ fn filtered(tag: &str, args: &[&str]) -> Vec<f64> {
     let mut all = vec!["analyze"];
     all.extend_from_slice(args);
     all.extend_from_slice(&[data.to_str().unwrap(), "--y", "B", "--export", out.to_str().unwrap()]);
-    let (ok, stdout, stderr) = sheaf(&all);
+    let (ok, stdout, stderr) = argos(&all);
     assert!(ok, "stderr: {stderr}");
     assert!(stdout.contains("filter"), "{stdout}");
     let text = std::fs::read_to_string(&out).unwrap();
@@ -158,15 +158,15 @@ fn unusable_filters_are_refused_with_a_reason() {
     let dir = scratch("filters-bad");
     let data = signal_file(&dir);
     let d = data.to_str().unwrap();
-    let (ok, _, err) = sheaf(&["analyze", "iir-filter", d, "--y", "B", "--cutoff", "600"]);
+    let (ok, _, err) = argos(&["analyze", "iir-filter", d, "--y", "B", "--cutoff", "600"]);
     assert!(!ok && err.contains("Nyquist"), "{err}");
     let (ok, _, err) =
-        sheaf(&["analyze", "iir-filter", d, "--y", "B", "--type", "band-pass", "--cutoff", "300", "--cutoff2", "100"]);
+        argos(&["analyze", "iir-filter", d, "--y", "B", "--type", "band-pass", "--cutoff", "300", "--cutoff2", "100"]);
     assert!(!ok && err.contains("first cutoff"), "{err}");
     let (ok, _, err) =
-        sheaf(&["analyze", "fir-filter", d, "--y", "B", "--type", "high-pass", "--order", "21", "--cutoff", "100"]);
+        argos(&["analyze", "fir-filter", d, "--y", "B", "--type", "high-pass", "--order", "21", "--cutoff", "100"]);
     assert!(!ok && err.contains("even order"), "{err}");
-    let (ok, _, err) = sheaf(&["analyze", "fir-filter", d, "--y", "B", "--order", "2000", "--cutoff", "100"]);
+    let (ok, _, err) = argos(&["analyze", "fir-filter", d, "--y", "B", "--order", "2000", "--cutoff", "100"]);
     assert!(!ok && err.contains("order"), "{err}");
 }
 
@@ -201,7 +201,7 @@ fn a_window_parameter_that_overflows_is_refused_even_without_scaling() {
         let mut a = vec!["analyze", "fir-filter", d, "--y", "B", "--cutoff", "100", "--window", "kaiser"];
         a.extend_from_slice(&["--window-param", "800"]);
         a.extend_from_slice(extra);
-        let (ok, _, err) = sheaf(&a);
+        let (ok, _, err) = argos(&a);
         assert!(!ok && err.contains("not finite"), "{extra:?}: {err}");
     }
 }
@@ -218,7 +218,7 @@ fn a_high_order_band_pass_is_not_all_zero() {
     let data = dir.join("tone.csv");
     std::fs::write(&data, text).unwrap();
     let out = dir.join("out.csv");
-    let (ok, _, err) = sheaf(&[
+    let (ok, _, err) = argos(&[
         "analyze",
         "iir-filter",
         data.to_str().unwrap(),

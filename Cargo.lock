@@ -3418,7 +3418,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sheaf-app"
+name = "argos-app"
 version = "0.1.0"
 dependencies = [
  "arboard",
@@ -3435,19 +3435,19 @@ dependencies = [
  "objc2-pdf-kit",
  "rfd",
  "serde_json",
- "sheaf-calc",
- "sheaf-core",
- "sheaf-expr",
- "sheaf-fit",
- "sheaf-io",
- "sheaf-mcp",
- "sheaf-plot",
+ "argos-calc",
+ "argos-core",
+ "argos-expr",
+ "argos-fit",
+ "argos-io",
+ "argos-mcp",
+ "argos-plot",
  "windows-sys 0.61.2",
  "winit",
 ]
 
 [[package]]
-name = "sheaf-calc"
+name = "argos-calc"
 version = "0.1.0"
 dependencies = [
  "nalgebra",
@@ -3458,56 +3458,56 @@ dependencies = [
 ]
 
 [[package]]
-name = "sheaf-cli"
+name = "argos-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "flate2",
  "serde_json",
- "sheaf-core",
- "sheaf-io",
- "sheaf-ops",
- "sheaf-plot",
+ "argos-core",
+ "argos-io",
+ "argos-ops",
+ "argos-plot",
  "tempfile",
  "zip",
 ]
 
 [[package]]
-name = "sheaf-core"
+name = "argos-core"
 version = "0.1.0"
 dependencies = [
  "libc",
  "serde",
  "serde_json",
- "sheaf-calc",
- "sheaf-expr",
- "sheaf-fit",
+ "argos-calc",
+ "argos-expr",
+ "argos-fit",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
-name = "sheaf-expr"
+name = "argos-expr"
 version = "0.1.0"
 dependencies = [
  "stacker",
 ]
 
 [[package]]
-name = "sheaf-fit"
+name = "argos-fit"
 version = "0.1.0"
 dependencies = [
  "nalgebra",
  "serde",
  "serde_json",
- "sheaf-expr",
+ "argos-expr",
  "statrs",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "sheaf-io"
+name = "argos-io"
 version = "0.1.0"
 dependencies = [
  "calamine",
@@ -3517,14 +3517,14 @@ dependencies = [
  "rust_xlsxwriter",
  "serde",
  "serde_json",
- "sheaf-core",
- "sheaf-expr",
+ "argos-core",
+ "argos-expr",
  "thiserror 2.0.21",
  "zip",
 ]
 
 [[package]]
-name = "sheaf-launcher"
+name = "argos-launcher"
 version = "0.1.0"
 dependencies = [
  "tempfile",
@@ -3532,7 +3532,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sheaf-mcp"
+name = "argos-mcp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -3540,29 +3540,29 @@ dependencies = [
  "getrandom 0.3.4",
  "serde",
  "serde_json",
- "sheaf-core",
- "sheaf-io",
- "sheaf-ops",
- "sheaf-plot",
+ "argos-core",
+ "argos-io",
+ "argos-ops",
+ "argos-plot",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
-name = "sheaf-ops"
+name = "argos-ops"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "serde",
  "serde_json",
- "sheaf-core",
- "sheaf-fit",
- "sheaf-io",
- "sheaf-plot",
+ "argos-core",
+ "argos-fit",
+ "argos-io",
+ "argos-plot",
 ]
 
 [[package]]
-name = "sheaf-plot"
+name = "argos-plot"
 version = "0.1.0"
 dependencies = [
  "color_quant",
@@ -3575,8 +3575,8 @@ dependencies = [
  "resvg",
  "roxmltree",
  "serde_json",
- "sheaf-calc",
- "sheaf-core",
+ "argos-calc",
+ "argos-core",
  "svg2pdf",
  "thiserror 2.0.21",
  "tiff",

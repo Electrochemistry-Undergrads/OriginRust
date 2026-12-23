@@ -1,6 +1,6 @@
 {
  "suite": "nlfit_global",
- "about": "Global nonlinear fits (NLFit with mode:=global): two or three datasets with some parameters shared, held at a value, or weighted by instrumental errors; the 6 fits of nlfit-global-gen.py (same data formulas, tolerance 1e-6 as the old test). Sheaf starts from Origin's starting values of every copy of every parameter (args.init). Origin's report gives no iteration count for these fits, so the results are compared.",
+ "about": "Global nonlinear fits (NLFit with mode:=global): two or three datasets with some parameters shared, held at a value, or weighted by instrumental errors; the 6 fits of nlfit-global-gen.py (same data formulas, tolerance 1e-6 as the old test). Argos starts from Origin's starting values of every copy of every parameter (args.init). Origin's report gives no iteration count for these fits, so the results are compared.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/nlfit_global.json. Do not edit by hand.",
  "books": {
   "gauss_share_xc": {

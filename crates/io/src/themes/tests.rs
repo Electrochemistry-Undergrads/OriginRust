@@ -2,12 +2,12 @@ use super::*;
 use crate::ascii::{AsciiOptions, Blocks, DateImport, Delimiter, ImportSelection, Thousands};
 use crate::batch::{BatchLayout, BatchOptions, PlaceOptions};
 use crate::excel::SheetRef;
+use argos_core::datetime::DateOrder;
 use serde_json::json;
-use sheaf_core::datetime::DateOrder;
 use std::sync::{Arc, Barrier};
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sheaf-io-themes-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("argos-io-themes-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -183,7 +183,7 @@ fn the_window_settings_survive_a_round_trip() {
 }
 
 #[test]
-fn a_file_from_an_older_sheaf_is_filled_from_the_defaults() {
+fn a_file_from_an_older_argos_is_filled_from_the_defaults() {
     let old = json!({ "delimiter": "Comma", "header_lines": 3, "skip_rows": 7 });
     let opts: AsciiOptions = serde_json::from_value(old).unwrap();
     assert_eq!(opts.delimiter, Delimiter::Comma);
@@ -202,7 +202,7 @@ fn a_file_from_an_older_sheaf_is_filled_from_the_defaults() {
 }
 
 #[test]
-fn fields_from_a_newer_sheaf_are_ignored() {
+fn fields_from_a_newer_argos_are_ignored() {
     let newer = json!({ "split_scans": false, "a_future_option": { "x": 1 } });
     let opts: ChiOptions = serde_json::from_value(newer).unwrap();
     assert!(!opts.split_scans && opts.add_charge);
@@ -395,7 +395,7 @@ fn a_theme_that_does_not_fit_the_settings_is_listed_but_cannot_be_used() {
 }
 
 #[test]
-fn a_file_from_a_newer_sheaf_with_extra_members_loads() {
+fn a_file_from_a_newer_argos_with_extra_members_loads() {
     let dir = scratch("newer");
     let text = json!({
         "version": 9,

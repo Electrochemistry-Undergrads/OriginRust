@@ -1,7 +1,7 @@
 //! Cheap metadata polling, with periodic content checks for filesystems with coarse timestamps.
 
 use super::storage;
-use sheaf_core::format_clip::FormatClip;
+use argos_core::format_clip::FormatClip;
 use std::path::Path;
 use std::time::{Duration, Instant};
 

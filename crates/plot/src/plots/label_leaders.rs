@@ -3,7 +3,7 @@
 use super::{label_box_corners, line_stroke};
 use crate::Rect;
 use crate::scene::{Item, TextItem, line_to, move_to};
-use sheaf_core::graph::{DataLabels, LineStyle};
+use argos_core::graph::{DataLabels, LineStyle};
 
 type Point = (f64, f64);
 
@@ -95,9 +95,9 @@ mod tests {
     use super::*;
     use crate::FixedMetrics;
     use crate::scene::Scene;
-    use sheaf_core::graph::{Dash, LabelFrame, LabelPosition};
-    use sheaf_core::template::Template;
-    use sheaf_core::{Color, ColumnData, Designation, Project, WindowId};
+    use argos_core::graph::{Dash, LabelFrame, LabelPosition};
+    use argos_core::template::Template;
+    use argos_core::{Color, ColumnData, Designation, Project, WindowId};
 
     fn color() -> Color {
         Color::rgb(177, 0, 177)

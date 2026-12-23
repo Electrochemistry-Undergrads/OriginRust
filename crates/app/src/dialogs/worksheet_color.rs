@@ -4,8 +4,8 @@ use crate::custom_colors::hsl;
 mod html;
 
 use crate::text_format::{Change, Request, Snapshot};
+use argos_core::Color;
 use eframe::egui;
-use sheaf_core::Color;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {

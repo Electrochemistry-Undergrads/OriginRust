@@ -3,9 +3,9 @@
 use super::*;
 use crate::data::Dim;
 use crate::tests::{doc, svg_of, texts};
-use sheaf_core::graph::{PlotKind, SymbolShape};
-use sheaf_core::template::Template;
-use sheaf_core::{ColumnData, Designation};
+use argos_core::graph::{PlotKind, SymbolShape};
+use argos_core::template::Template;
+use argos_core::{ColumnData, Designation};
 
 fn made() -> (Project, WindowId) {
     let mut p = Project::new();

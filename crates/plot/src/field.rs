@@ -8,10 +8,10 @@ use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text;
-use sheaf_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, Page};
-use sheaf_core::matrix::spaced;
-use sheaf_core::matrix_convert::{scatter_to_matrix, xyz_to_matrix};
-use sheaf_core::{Color, Project};
+use argos_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, Page};
+use argos_core::matrix::spaced;
+use argos_core::matrix_convert::{scatter_to_matrix, xyz_to_matrix};
+use argos_core::{Color, Project};
 use std::collections::HashMap;
 
 /// The numbers of a field with the coordinates of its columns and rows.
@@ -187,7 +187,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot) -> Option<FieldGrid>
 /// The cells of a layer's heat map or contour plot (T189, the 2D Integrate gadget): each grid
 /// point's X, Y and Z (missing values left out), and the area one cell covers (|dX dY|). `None`
 /// for a layer without a field or with an empty one.
-pub fn field_cells(project: &Project, layer: &sheaf_core::graph::Layer) -> Option<(Vec<[f64; 3]>, f64)> {
+pub fn field_cells(project: &Project, layer: &argos_core::graph::Layer) -> Option<(Vec<[f64; 3]>, f64)> {
     let grid = resolve(project, layer.field.as_ref()?)?;
     let dx = FieldGrid::step(grid.x_from, grid.x_to, grid.cols).abs();
     let dy = FieldGrid::step(grid.y_from, grid.y_to, grid.rows).abs();
@@ -240,9 +240,10 @@ pub(crate) fn auto_range(lo: f64, hi: f64) -> (f64, f64) {
 /// matrix with missing cells starts at the lowest and ends at the highest number that is there). `None`
 /// when there is no number.
 pub fn contour_scale_range(z: &[f64]) -> Option<(f64, f64)> {
-    let (lo, hi) = z.iter().filter(|v| v.is_finite()).fold(None, |r: Option<(f64, f64)>, &v| {
-        Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))))
-    })?;
+    let (lo, hi) = z
+        .iter()
+        .filter(|v| v.is_finite())
+        .fold(None, |r: Option<(f64, f64)>, &v| Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v)))))?;
     Some(auto_range(lo, hi))
 }
 

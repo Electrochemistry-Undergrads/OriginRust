@@ -1,7 +1,7 @@
 # T365: Process capability (normal and nonnormal)
 
 **Status:** done 2026-11-22 (Claude Windows "claude:gmail", statistics 36). HANDOFF C (Origin 2027 Pro Quality
-improvement apps, "assess nonnormal process capability"): Statistics > Process Capability... and `sheaf analyze
+improvement apps, "assess nonnormal process capability"): Statistics > Process Capability... and `argos analyze
 capability` give Cp, CPL, CPU, Cpk (within deviation from subgroup ranges or moving ranges), Pp, PPL, PPU, Ppk and
 observed and expected parts per million for a normal model, and the percentile-method Pp/Ppk and expected parts per
 million for a lognormal or Weibull fit, with a histogram, the fitted curve and the limits. Not measured in Origin.

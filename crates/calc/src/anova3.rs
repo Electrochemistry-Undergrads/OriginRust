@@ -15,6 +15,7 @@ use crate::anova::{Comparison, MeansComparison, compare_means};
 use crate::anova2::{TwoWayRow, effect_columns, f_test, fit};
 use crate::hypothesis::SampleStats;
 use crate::power::pnf;
+use crate::util::{centred, mean, rounding_ss};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 
 /// The most cells whose pairwise comparison is listed (as in the two-way ANOVA).
@@ -257,13 +258,15 @@ pub fn anova_three_way(
         }
         cols
     };
-    let (sse_full, rank) = fit(&model_without(None), &y);
+    // Every model has a constant, so the sums of squares are those of the numbers about their mean.
+    let about = centred(&y);
+    let (sse_full, rank) = fit(&model_without(None), &about);
     if rank < nominal_rank {
         return Err(ThreeWayError::RankDeficient);
     }
     let overall = SampleStats::of(&y);
-    let sst: f64 = y.iter().map(|v| (v - overall.mean).powi(2)).sum();
-    let noise = 1e-20 * y.iter().map(|v| v * v).sum::<f64>();
+    let sst: f64 = about.iter().map(|v| v * v).sum();
+    let noise = rounding_ss(&y, &about);
     let sse = if sse_full <= noise { 0.0 } else { sse_full };
     let df_error = (n - rank) as f64;
     let mse = if df_error > 0.0 { sse / df_error } else { f64::NAN };
@@ -274,7 +277,7 @@ pub fn anova_three_way(
     };
     let mut rows = Vec::new();
     for e in Effect::ALL.into_iter().filter(|&e| included(e)) {
-        let (sse_without, rank_without) = fit(&model_without(Some(e)), &y);
+        let (sse_without, rank_without) = fit(&model_without(Some(e)), &about);
         rows.push((e, row(sse_without - sse_full, (rank - rank_without) as f64)));
     }
     let model = row(sst - sse, (rank - 1) as f64);
@@ -320,29 +323,35 @@ impl ThreeWayAnova {
     }
 
     /// Levene's test for equal variances: the one-way ANOVA of `|y - cell mean|` over the finest cells.
+    ///
+    /// The error sum of squares is summed within the cells. A cell whose deviations are all equal (one or two numbers,
+    /// constant, or two values equally often) adds 0; when every cell is like that F and p do not exist (NaN).
     pub fn levene(&self) -> Option<Levene> {
-        let cells = self.cell_stats.len();
-        let dev: Vec<f64> =
-            self.y.iter().zip(&self.cell_of_row).map(|(v, &c)| (v - self.cell_stats[c].mean).abs()).collect();
-        let mut sums = vec![(0usize, 0.0f64); cells];
-        for (d, &c) in dev.iter().zip(&self.cell_of_row) {
-            sums[c].0 += 1;
-            sums[c].1 += d;
+        let mut cells: Vec<Vec<f64>> = vec![Vec::new(); self.cell_stats.len()];
+        for (v, &c) in self.y.iter().zip(&self.cell_of_row) {
+            cells[c].push(*v);
         }
-        let used: Vec<(usize, f64)> = sums.into_iter().filter(|s| s.0 > 0).collect();
-        let n = dev.len();
-        let groups = used.len();
+        cells.retain(|c| !c.is_empty());
+        let (n, groups) = (self.y.len(), cells.len());
         if groups < 2 || n <= groups {
             return None;
         }
-        let grand = dev.iter().sum::<f64>() / n as f64;
-        let ss_total: f64 = dev.iter().map(|d| (d - grand).powi(2)).sum();
-        let ss_model: f64 = used.iter().map(|(k, s)| *k as f64 * (s / *k as f64 - grand).powi(2)).sum();
-        let ss_error = (ss_total - ss_model).max(0.0);
-        let ss_error = if ss_error <= 1e-20 * dev.iter().map(|v| v * v).sum::<f64>() { 0.0 } else { ss_error };
+        // Size, mean and sum of squares of the deviations of each cell.
+        let used: Vec<(f64, f64, f64)> = cells
+            .iter()
+            .map(|c| {
+                let about = centred(c);
+                let dev: Vec<f64> = about.iter().map(|v| v.abs()).collect();
+                let ss: f64 = centred(&dev).iter().map(|v| v * v).sum();
+                (c.len() as f64, mean(&dev), if ss <= rounding_ss(c, &about) { 0.0 } else { ss })
+            })
+            .collect();
+        let grand = used.iter().map(|(k, m, _)| k * m).sum::<f64>() / n as f64;
+        let ss_model: f64 = used.iter().map(|(k, m, _)| k * (m - grand).powi(2)).sum();
+        let ss_error: f64 = used.iter().map(|(_, _, ss)| ss).sum();
         let (df_model, df_error) = ((groups - 1) as f64, (n - groups) as f64);
         let mse = ss_error / df_error;
-        let (f, p) = f_test(ss_model, df_model, mse, df_error);
+        let (f, p) = if ss_error > 0.0 { f_test(ss_model, df_model, mse, df_error) } else { (f64::NAN, f64::NAN) };
         Some(Levene {
             model: TwoWayRow { df: df_model, sum_sq: ss_model, mean_sq: ss_model / df_model, f, p },
             error: TwoWayRow { df: df_error, sum_sq: ss_error, mean_sq: mse, f: f64::NAN, p: f64::NAN },

@@ -43,6 +43,28 @@ fn the_circle_report_is_placed_in_three_sheets_with_the_distances_next_to_y() {
     assert_eq!(p.workbook(again.book).unwrap().sheets[again.param_sheet].name, "FitImplicit2");
 }
 
+/// T758: points on a line have no best ellipse. The sheets say so and show no number and no curve in its place.
+#[test]
+fn a_fit_without_a_best_curve_says_so_in_the_sheets() {
+    let mut p = Project::new();
+    let book = p.add_workbook("Book1");
+    let x: Vec<f64> = (0..20).map(|i| f64::from(i) / 2.0 + 0.05 * (17.0 * f64::from(i)).sin()).collect();
+    let y: Vec<f64> = (0..20).map(|i| 1.0 + f64::from(i) + 0.05 * (29.0 * f64::from(i)).sin()).collect();
+    let x = p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+    let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+    let out = p.fit_implicit(&ImplicitRequest::new(x, y, "Ellipse")).unwrap();
+    assert!(out.message.contains("no best ellipse: a parabola fits at least as well"), "{}", out.message);
+    assert!(!out.message.contains("NaN"), "{}", out.message);
+    let book = p.workbook(out.book).unwrap();
+    assert!(book.sheets[out.param_sheet].columns[1].numeric().unwrap().iter().all(|v| v.is_nan()));
+    assert_eq!(book.sheets[out.curve_sheet].row_count(), 0);
+    let ColumnData::Text(text) = &book.sheets[out.stats_sheet].columns[2].data else { panic!("text column") };
+    assert!(text.iter().any(|t| t.contains("grows without end")), "{text:?}");
+    let sheet = &book.sheets[0];
+    let distances = sheet.column(out.distance_column).unwrap().numeric().unwrap();
+    assert!(distances.iter().all(|d| d.abs() < 0.2));
+}
+
 #[test]
 fn a_bad_function_or_rows_change_nothing() {
     let (mut p, x, y) = circle_project();

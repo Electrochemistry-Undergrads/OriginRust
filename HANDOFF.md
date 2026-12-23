@@ -44,7 +44,9 @@ GitHub: renumber them if the board already used them.
 - **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
   NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
   still means not compared with Origin: its conventions, windows and defaults stay open. See the
-  [brief](docs/tasks/T748-independent-maths-check.md).
+  [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
+  (T758 to T761), except the automatic starting values (T749). Stability studies now count dates in days from each
+  batch's first date, and a circle or ellipse fit without a best curve gives no numbers but says why.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

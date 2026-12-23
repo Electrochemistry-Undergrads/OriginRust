@@ -68,6 +68,172 @@ fn three_way_levene_on_data_with_spread_is_scipy_mean_centred() {
     close(l.model.p, A3_LEVENE[1], 1e-9, "Levene p");
 }
 
+/// A 2 x 2 x 2 design (C fastest) with the numbers of each cell.
+fn eight_cells(cells: &[Vec<f64>]) -> (Vec<usize>, Vec<usize>, Vec<usize>, Vec<f64>) {
+    let rows = || cells.iter().enumerate().flat_map(|(i, c)| c.iter().map(move |v| (i, *v)));
+    (
+        rows().map(|(i, _)| i / 4).collect(),
+        rows().map(|(i, _)| i / 2 % 2).collect(),
+        rows().map(|(i, _)| i % 2).collect(),
+        rows().map(|(_, v)| v).collect(),
+    )
+}
+
+/// T761: the deviations of two numbers from their mean are equal, and so are those of two values that occur equally
+/// often and of values that differ in the last digit only. The error sum of squares is 0 and F does not exist, on every
+/// level and in every unit.
+#[test]
+fn three_way_levene_without_variation_within_the_cells_has_no_f() {
+    let spread = [0.31, 1.72, 0.94, 2.57, -1.25, 0.43, 0.96, 2.21, 3.18, 1.13, 0.05, 0.37, 1.95, 3.01, -0.52, 0.64];
+    for (level, unit) in
+        [(0.0, 1.0), (1e6, 0.1), (1e6, 1e-3), (-3e9, 1.0), (45000.0, 1e-3), (1e12, 1.0), (5.0, 1e-12), (5.0, 1e12)]
+    {
+        let v: Vec<f64> = spread.iter().map(|s| level + s * unit).collect();
+        let pairs: Vec<Vec<f64>> = v.chunks(2).map(<[f64]>::to_vec).collect();
+        let one_or_two: Vec<Vec<f64>> = v.chunks(2).enumerate().map(|(i, c)| c[..1 + i % 2].to_vec()).collect();
+        let two_values: Vec<Vec<f64>> = v.chunks(2).map(|c| vec![c[0], c[1], c[1], c[0], c[1], c[0]]).collect();
+        let last_digit: Vec<Vec<f64>> = v.chunks(2).map(|c| vec![c[0], c[1], c[1].next_up(), c[0]]).collect();
+        for cells in [pairs, one_or_two, two_values, last_digit] {
+            let (a, b, c, y) = eight_cells(&cells);
+            let l = anova_three_way(&a, &b, &c, &y, ThreeWayTerms { abc: false, ..Default::default() });
+            let l = l.unwrap().levene().unwrap();
+            assert_eq!(l.error.sum_sq, 0.0, "{level} {unit} {cells:?}");
+            assert!(l.model.sum_sq > 0.0 && l.model.f.is_nan() && l.model.p.is_nan(), "{level} {unit} {:?}", l.model);
+        }
+    }
+}
+
+/// T761: cells of one to five numbers; exact fractions of the stored numbers, p with mpmath. On the level 0 scipy
+/// `levene(center="mean")` gives the same.
+#[test]
+fn three_way_levene_of_uneven_cells_keeps_its_digits_on_any_level() {
+    let cells = [
+        vec![0.31, 1.72, 0.94],
+        vec![2.5, -1.25],
+        vec![0.4, 0.9, 2.2, 3.1],
+        vec![1.1],
+        vec![0.05, 0.35, 1.95],
+        vec![3.0, -0.5],
+        vec![0.6, 0.1, 0.2, 0.75, 2.4],
+        vec![1.5, 1.9],
+    ];
+    for (level, model, error, f, p) in [
+        (0.0, 6.01914430976431, 2.518638518518518, 4.779680978836784, 0.0062586418082270473),
+        (1e6, 6.019144309704579, 2.5186385185074074, 4.779680978810439, 0.0062586418083763786),
+        (-3e9, 6.01914415662193, 2.51863881802603, 4.779680288846975, 0.006258645719163552),
+    ] {
+        let at: Vec<Vec<f64>> = cells.iter().map(|c| c.iter().map(|v| v + level).collect()).collect();
+        let (a, b, c, y) = eight_cells(&at);
+        let l = anova_three_way(&a, &b, &c, &y, ThreeWayTerms::default()).unwrap().levene().unwrap();
+        assert_eq!((l.model.df, l.error.df), (7.0, 14.0));
+        close(l.model.sum_sq, model, 1e-12, "model SS");
+        close(l.error.sum_sq, error, 1e-12, "error SS");
+        close(l.model.f, f, 1e-12, "F");
+        close(l.model.p, p, 1e-9, "p");
+    }
+}
+
+/// T761: numbers near 1e9 that differ by about 1e-3 hold four digits of the spread. The error sum of squares counted as
+/// rounding and every test came out without F, or with an infinite one.
+#[test]
+fn two_and_three_way_anova_see_a_small_spread_on_a_high_level() {
+    let y = |level: f64, unit: f64| -> Vec<f64> { A3_Y.iter().map(|v| level + unit * v).collect() };
+    let run = |y: &[f64]| anova_three_way(&A3_A, &A3_B, &A3_C, y, ThreeWayTerms::default()).unwrap();
+    let (high, low) = (run(&y(1e9, 1e-3)), run(&A3_Y));
+    for ((e, h), (_, l)) in high.rows.iter().zip(&low.rows) {
+        close(h.f, l.f, 2e-3, e.letters());
+        close(h.p, l.p, 2e-2, e.letters());
+    }
+    let run = |y: &[f64]| argos_calc::anova_two_way(&A3_A, &A3_B, y, true).unwrap();
+    let (high, low) = (run(&y(1e9, 1e-3)), run(&A3_Y));
+    close(high.factor_a.f, low.factor_a.f, 2e-3, "A");
+    close(high.factor_b.f, low.factor_b.f, 2e-3, "B");
+    close(high.interaction_row.unwrap().f, low.interaction_row.unwrap().f, 2e-3, "A*B");
+}
+
+/// T761: the model sum of squares came from group means at the full level of the data, which near 1e12 have few digits left
+/// for their differences. Exact fractions, p with mpmath; the numbers are multiples of 1/4, so every level holds them.
+#[test]
+fn one_way_anova_keeps_its_digits_on_any_level() {
+    let groups = [vec![1.5, 2.25, 0.75, 3.0], vec![2.5, 4.0, 3.25], vec![5.5, 3.75, 4.5, 4.25, 6.0]];
+    for level in [0.0, 1e12, -3e12] {
+        let at: Vec<Vec<f64>> = groups.iter().map(|g| g.iter().map(|v| v + level).collect()).collect();
+        let r = argos_calc::anova_one_way(&at.iter().map(Vec::as_slice).collect::<Vec<_>>()).unwrap();
+        close(r.model.sum_sq, 19.153125, 1e-12, "model SS");
+        close(r.error.sum_sq, 7.3625, 1e-12, "error SS");
+        close(r.f, 11.706494057724958, 1e-12, "F");
+        close(r.p, 0.003132243218068381, 1e-9, "p");
+    }
+}
+
+/// T761: a subject with the same number at every level gives contrasts of 0; their rounding gave an F and a p at random
+/// (p below 1e-40 for 200 subjects near 1e6).
+#[test]
+fn repeated_measures_of_equal_levels_have_no_f() {
+    for level in [0.0, 1e6, 1e12] {
+        for (levels, cells) in [(vec![4], 4), (vec![3, 3], 9), (vec![2], 2)] {
+            let subjects: Vec<Vec<f64>> =
+                (0..200).map(|i| vec![level + (f64::from(i) * 0.7).sin() * 3.1; cells]).collect();
+            let r = rm_anova(&subjects, &levels, true).unwrap();
+            for e in &r.effects {
+                assert_eq!((e.ss, e.ss_error), (0.0, 0.0), "{level} {levels:?} {:?}", e.term);
+                assert!(e.rows.iter().all(|r| r.f.is_nan() && r.p.is_nan()));
+                assert!(e.multivariate.is_none());
+            }
+            assert!(r.compare(argos_calc::MeansComparison::FisherLsd, 0.05).iter().all(|c| c.p > 0.99));
+        }
+        // An effect that is the same for every subject has no error: F is infinite, as for the other designs.
+        let shift: Vec<Vec<f64>> = (0..200)
+            .map(|i| [0.1, 1.3, 2.2].map(|s| level.min(1e6) + (f64::from(i) * 0.7).sin() * 3.1 + s).to_vec())
+            .collect();
+        let r = rm_anova(&shift, &[3], false).unwrap();
+        assert_eq!((r.effects[0].ss_error, r.effects[0].rows[0].f), (0.0, f64::INFINITY));
+    }
+}
+
+/// T761: two levels that agree in every subject make the covariance of the contrasts singular: Hotelling's test does not
+/// exist, as Mauchly's. Its rounded inverse gave an F of -6459, 5.1 or 62.
+#[test]
+fn repeated_measures_with_two_equal_levels_have_no_multivariate_test() {
+    for level in [3.7, 5.1, 0.4] {
+        let data: Vec<Vec<f64>> = (0..8)
+            .map(|i| {
+                let t = f64::from(i);
+                let twice = 6.2 + (2.3 * t).cos();
+                vec![level + t.sin(), 5.1 + (1.7 * t).sin(), twice, twice]
+            })
+            .collect();
+        let r = rm_anova(&data, &[4], false).unwrap();
+        assert!(r.effects[0].multivariate.is_none(), "{level} {:?}", r.effects[0].multivariate);
+        assert!(r.effects[0].rows[0].f.is_finite());
+    }
+}
+
+/// T761: the marginal means of A are the same numbers added in another order. Without error their last digit made the
+/// pair "significant" with p = 0.
+#[test]
+fn means_that_differ_by_rounding_are_equal_without_error() {
+    let b_means = [[1.1, 1.3, 1.7, 0.2], [0.2, 1.7, 1.3, 1.1]];
+    let (mut a, mut b, mut y) = (vec![], vec![], vec![]);
+    for (i, row) in b_means.iter().enumerate() {
+        for v in row {
+            for _ in 0..3 {
+                a.push(i);
+                b.push([1.1, 1.3, 1.7, 0.2].iter().position(|w| w == v).unwrap());
+                y.push(*v);
+            }
+        }
+    }
+    let r = argos_calc::anova_two_way(&a, &b, &y, true).unwrap();
+    assert_eq!((r.error.sum_sq, r.factor_a.sum_sq), (0.0, 0.0));
+    let c = r.compare_a(argos_calc::MeansComparison::Tukey, 0.05)[0];
+    assert!(c.p > 0.99 && !c.significant, "{c:?}");
+    // One way: groups that are constant up to the last digit.
+    let sum = 0.1 + 0.2;
+    let r = argos_calc::anova_one_way(&[&[0.3, sum, 0.3], &[sum, sum, 0.3], &[0.3, 0.3, 0.3]]).unwrap();
+    assert!(r.error.sum_sq == 0.0 && r.f.is_nan() && r.p.is_nan(), "{r:?}");
+}
+
 /// `want`: SS, SS error, F, Mauchly W, chi-square, its p, GG, HF, p assumed, p GG, p HF, p lower bound.
 fn check_effect(e: &argos_calc::RmEffect, want: &[f64], what: &str) {
     let s = e.sphericity.unwrap();

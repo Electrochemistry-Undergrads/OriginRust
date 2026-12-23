@@ -2523,6 +2523,10 @@ impl Project {
         if let Some(g) = self.graph_mut(graph) {
             for (k, (layer, style)) in g.layers.iter_mut().zip(styles).enumerate() {
                 layer.x_axis.show_title = k == 0;
+                // Origin stores the step when it makes the panel (graphing 13.16).
+                if let Some(HistogramStyle { begin: Some(begin), end: Some(end), .. }) = style {
+                    layer.x_axis.major_step = Some(crate::autorange::stacked_histogram_step(end - begin));
+                }
                 for axis in [&mut layer.x_axis, &mut layer.y_axis] {
                     axis.show_opposite = true;
                     axis.opposite_ticks = false;

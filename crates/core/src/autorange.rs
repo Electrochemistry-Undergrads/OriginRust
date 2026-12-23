@@ -79,6 +79,17 @@ fn table_step(e: f64) -> f64 {
     })
 }
 
+/// The X tick step Origin stores on a panel of Stacked Histograms, for bins that cover `span` (end minus begin).
+///
+/// The histogram template's empty axis has a step of 0.2, and Origin keeps it while the bins hold 6 to 20 of
+/// those steps; otherwise it reads the table of [`linear_step`] with the unscaled span. The comparison with 6 is
+/// made without a tolerance, as measured: bins -1.6..-0.4 (6.000000000000001 steps) keep 0.2, bins 2.8..4.0
+/// (5.999999999999996) take 0.5. Measured in Origin (graphing spec 13.16).
+pub fn stacked_histogram_step(span: f64) -> f64 {
+    const TEMPLATE_STEP: f64 = 0.2;
+    if (6.0..=20.0).contains(&(span / TEMPLATE_STEP)) { TEMPLATE_STEP } else { table_step(span) }
+}
+
 /// `floor(q)` that ignores float noise just below a whole number.
 fn floor_tol(q: f64) -> f64 {
     (q + 1e-9).floor()

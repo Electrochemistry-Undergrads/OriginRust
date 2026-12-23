@@ -100,9 +100,13 @@ impl ArgosApp {
     }
 
     /// After `path` was opened: a copy from the unsaved or the backup folder gets no file name, so that Save asks for
-    /// one instead of writing into Argos's own folder. True when `path` is such a copy.
+    /// one instead of writing into Argos's own folder. True when `path` is in one of these folders.
     pub(super) fn opened_safety_copy(&mut self, path: &Path) -> bool {
         self.unsaved_source = None;
+        // A copy the user moved to a folder of their own is their file: it opens, saves and stays as any other.
+        if !self.in_copy_folder(path) {
+            return false;
+        }
         if let Some(original) = copies::unsaved_original(path) {
             self.path = None;
             self.recovered_from = original;
@@ -122,16 +126,13 @@ impl ArgosApp {
             ));
             return true;
         }
-        if self.in_copy_folder(path) {
-            self.path = None;
-            self.recovered_from = Some(path.to_path_buf());
-            self.say(format!(
-                "Opened {} from Argos's own folder; it has no file name yet, so Save asks for one",
-                path.display()
-            ));
-            return true;
-        }
-        false
+        self.path = None;
+        self.recovered_from = Some(path.to_path_buf());
+        self.say(format!(
+            "Opened {} from Argos's own folder; it has no file name yet, so Save asks for one",
+            path.display()
+        ));
+        true
     }
 
     /// True for a file in Argos's own backup folder or unsaved folder: file choosers do not start there.

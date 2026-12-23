@@ -170,6 +170,30 @@ fn opening_the_unsaved_copy_over_an_untitled_project_does_not_lose_it() {
 }
 
 #[test]
+fn a_copy_moved_to_the_users_folder_is_an_ordinary_file() {
+    let place = Place::new("moved");
+    let mut h = place.start(vec![data_file("nets-moved")]);
+    act(&mut h, Action::NewProject);
+    click(&mut h, "Don't save");
+    let mine = place.dir.join("mine.argos");
+    std::fs::rename(place.unsaved("UNTITLED.argos"), &mine).unwrap();
+    h.state_mut().open_picked(mine.clone());
+    settle(&mut h);
+    assert_eq!(h.state().path.as_deref(), Some(mine.as_path()));
+    let bytes = std::fs::read(&mine).unwrap();
+    // Neither a save under another name nor "Don't save" touches it.
+    assert!(h.state_mut().save_to(place.dir.join("other.argos")));
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+    h.state_mut().open_picked(mine.clone());
+    settle(&mut h);
+    change(&mut h);
+    act(&mut h, Action::NewProject);
+    click(&mut h, "Don't save");
+    assert_eq!(std::fs::read(&mine).unwrap(), bytes);
+    assert_eq!(names(&place.folders.unsaved), ["mine.argos"]);
+}
+
+#[test]
 fn a_save_first_copies_the_version_on_disk() {
     let place = Place::new("backup");
     let file = place.dir.join("lab.argos");

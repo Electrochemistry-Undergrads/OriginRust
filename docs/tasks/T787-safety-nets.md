@@ -36,7 +36,8 @@ From the pages "Opening, Closing and Backing Up the Origin Project File", "The (
 ## Where Argos differs on purpose
 
 - Recovery files of a crash are kept 30 days, not 12 hours. The dialog at the next start stays.
-- A project opened from the backup or unsaved folder has no file name, so Save cannot write over the copy.
+- A project opened from the backup or unsaved folder has no file name, so Save cannot write over the copy. A
+  copy the user moved to a folder of their own is an ordinary file and is never removed.
 - Opening the unsaved `UNTITLED` while another unnamed project is open, and not saving that one, would replace the file that is
   being opened. The second copy is called `UNTITLED (2)`.
 - Saving a project leaves the unsaved copy of a project of the same name in another folder alone.
@@ -57,6 +58,7 @@ of the new project.
 
 - What Origin offers at the start after a crash.
 - The exact texts of the Open Folder entries ("Project Backup" or "Project Backup Folder"; the help has both).
+- Whether a backup of an earlier day stays beside the newest one (one page speaks of saves "on the same day").
 - Whether Origin compares 20 MB with the file or with the project in memory. Argos takes the file.
 
 ## What is left

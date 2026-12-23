@@ -30,7 +30,9 @@ System Path tab of Options. The folders for backups and unsaved projects came wi
 `BACKUP` file in the User Files Folder. The help contradicts itself once: the System Path page says backups are kept
 7 days, the two other pages say they are never cleaned up. Argos never removes them.
 
-Not measured: what Origin offers at the start after a crash, and the exact texts of the menu entries (the help writes both
+Not measured: what Origin offers at the start after a crash, whether a backup of an earlier day is kept beside the newest one
+(the Open/Close page says a later save "on the same day" replaces it, the other pages speak of one file per name; Argos keeps
+one per name), and the exact texts of the menu entries (the help writes both
 "Project Backup" and "Project Backup Folder").
 
 ## 3. Settings and folders
@@ -225,6 +227,9 @@ project came from, when that is known, never in Argos's own folder. This differs
 ([FAQ](https://docs.originlab.com/quick-help/onedrive-file-corrupted-project-backup/)); a save must not destroy the backup
 it was opened from. Such a file is not listed under Recent Projects. Saving removes the unsaved copy the project was opened from.
 
+A copy the user moved or copied to another folder is an ordinary file: it keeps its name, Save writes to it, and Argos never
+removes it.
+
 ### 8.4 Help > Open Folder
 
 Autosave, Project Backup and Unsaved Projects open the folder in the file manager (Explorer, Finder, `xdg-open`). A folder that
@@ -242,5 +247,5 @@ without recovery. An AI assistant attached to the app (`mcp.md`) can write into 
 
 `crates/io/src/safety_copies/tests.rs`: the bytes and the date of a backup, replacement, one name in two folders, companions, failures,
 links, file rights, equal data in an unsaved copy, the size limit, removal and pruning with a given clock.
-`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening, the clash of 8.2, the switches in
+`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening, a copy moved elsewhere, the clash of 8.2, the switches in
 Options, a run without folders, the menu, and the start-up clean-up. Every test has its own folders.

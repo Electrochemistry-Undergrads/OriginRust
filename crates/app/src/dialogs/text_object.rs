@@ -3,7 +3,8 @@
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
 
-use argos_core::graph::{Font, TextLabel};
+use crate::buttons::PushButton as _;
+use argos_core::graph::{Font, Graph, LegendScope, TextLabel};
 use argos_core::{Document, WindowId};
 use argos_plot::scene::ObjectKind;
 use eframe::egui::{self, DragValue};
@@ -16,6 +17,9 @@ mod palette;
 mod preview;
 use editor::Format;
 
+/// The title line Add Legend Title proposes (T751).
+const NEW_LEGEND_TITLE: &str = "Legend Title";
+
 pub struct TextDialog {
     graph: WindowId,
     layer: usize,
@@ -23,6 +27,8 @@ pub struct TextDialog {
     label: Option<usize>,
     object: Option<ObjectKind>,
     automatic: bool,
+    /// The first line of the legend is its title (T751).
+    title_row: bool,
     visible: bool,
     generation: u64,
     /// Where a new label goes (fractions of the layer frame).
@@ -44,6 +50,29 @@ pub struct TextDialog {
     scripts: paired::Picker,
 }
 
+/// The layer whose legend lists the plots of `layer`: its own when that is shown, otherwise the shown or
+/// else the first shared legend of the frame (a right Y layer has no legend of its own), otherwise its
+/// own hidden one. `None` when that legend cannot be drawn: its layer is hidden, or it lists no visible
+/// plot or a parallel plot. A visible plot of a column without numbers counts, though it has no entry.
+pub fn legend_layer(graph: &Graph, layer: usize) -> Option<usize> {
+    let shown = |i: usize| graph.layers[i].legend.visible;
+    let shared = |i: usize| graph.layers[i].legend.scope == LegendScope::Graph;
+    graph.layers.get(layer)?;
+    let together = graph.same_frame(layer);
+    let owner = if shown(layer) {
+        layer
+    } else {
+        let legends = || together.iter().copied().filter(|&i| shared(i));
+        legends().find(|&i| shown(i)).or_else(|| legends().next()).unwrap_or(layer)
+    };
+    if graph.layers[owner].display.hidden {
+        return None;
+    }
+    let listed = if shared(owner) { together } else { vec![owner] };
+    let mut plots = listed.iter().flat_map(|&i| &graph.layers[i].plots).filter(|p| p.visible).peekable();
+    (plots.peek().is_some() && !plots.any(|p| p.kind.is_parallel())).then_some(owner)
+}
+
 impl TextDialog {
     /// For a new label in `layer`, at `at` (fractions of the layer frame).
     pub fn new_label(doc: &Document, graph: WindowId, layer: usize, at: (f64, f64)) -> Option<Self> {
@@ -54,6 +83,7 @@ impl TextDialog {
             label: None,
             object: None,
             automatic: false,
+            title_row: false,
             visible: true,
             generation: doc.generation(),
             at,
@@ -82,6 +112,7 @@ impl TextDialog {
             label: Some(label),
             object: None,
             automatic: false,
+            title_row: false,
             visible: true,
             generation: doc.generation(),
             at: (l.x, l.y),
@@ -111,6 +142,27 @@ impl TextDialog {
         Self::for_object(doc, graph, layer, ObjectKind::Legend)
     }
 
+    /// The legend content with a title line on top, selected so that typing replaces it (T751). A
+    /// legend that already has a title gets no second one: its own is selected.
+    pub fn legend_title(doc: &Document, graph: WindowId, layer: usize) -> Option<Self> {
+        let mut dialog = Self::legend(doc, graph, layer)?;
+        if argos_plot::legend_title(&dialog.text).is_none() {
+            let first = argos_plot::legend_first_line(&dialog.text);
+            // An empty first line is the place of the title.
+            dialog.text = if first.trim().is_empty() {
+                format!("{NEW_LEGEND_TITLE}{}", &dialog.text[first.len()..])
+            } else {
+                format!("{NEW_LEGEND_TITLE}\n{}", dialog.text)
+            };
+            dialog.automatic = false;
+        }
+        dialog.title_row = true;
+        dialog.visible = true;
+        let title = argos_plot::legend_first_line(&dialog.text).chars().count();
+        dialog.selection = CCursorRange::two(CCursor::new(0), CCursor::new(title));
+        Some(dialog)
+    }
+
     fn for_object(doc: &Document, graph: WindowId, layer: usize, object: ObjectKind) -> Option<Self> {
         let l = doc.project().graph(graph)?.layers.get(layer)?;
         let (text, font, automatic, visible) = match object {
@@ -134,6 +186,7 @@ impl TextDialog {
         };
         let mut dialog = Self::new_label(doc, graph, layer, (0.5, 0.5))?;
         dialog.object = Some(object);
+        dialog.title_row = object == ObjectKind::Legend && l.legend.title_row;
         dialog.automatic = automatic;
         dialog.visible = visible;
         dialog.selection = CCursorRange::one(CCursor::new(text.chars().count()));
@@ -205,6 +258,7 @@ impl TextDialog {
                             && let Some(text) = self.automatic_text(doc)
                         {
                             self.text = text;
+                            self.title_row = false;
                             self.selection = CCursorRange::one(CCursor::new(self.text.chars().count()));
                             self.focus = true;
                         }
@@ -231,7 +285,7 @@ impl TextDialog {
                 }
                 ui.horizontal(|ui| {
                     for format in Format::ALL {
-                        let button = ui.button(format.icon()).on_hover_text(format.tip());
+                        let button = ui.push_button(format.icon()).on_hover_text(format.tip());
                         button.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
                         });
@@ -359,7 +413,13 @@ impl TextDialog {
                         ui,
                         &self.text,
                         preview_font,
-                        preview::Context { doc, graph: self.graph, layer: self.layer, object },
+                        preview::Context {
+                            doc,
+                            graph: self.graph,
+                            layer: self.layer,
+                            object,
+                            title_row: self.title_row,
+                        },
                     );
                 } else {
                     self.preview.show(ui, &self.text, preview_font, self.rotation);
@@ -369,17 +429,17 @@ impl TextDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.is_empty() && self.is_new_label() {
                             close = true; // an empty new label cancels
                         } else if self.apply(doc) {
                             close = true;
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
+                    if ui.push_button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
                         self.apply(doc);
                     }
                 });
@@ -406,11 +466,15 @@ impl TextDialog {
         let (graph, layer, text, rotation) = (self.graph, self.layer, self.text.clone(), self.rotation);
         if let Some(object) = self.object {
             let (automatic, visible) = (self.automatic, self.visible);
+            // Without a title line there is no title any more.
+            self.title_row &= !automatic && argos_plot::legend_title(&text).is_some();
+            let title_row = self.title_row;
             let label = if object == ObjectKind::Legend { "Edit legend text" } else { "Edit axis title" };
             doc.apply(label, |p| {
                 if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
                     if object == ObjectKind::Legend {
                         l.legend.text = (!automatic).then_some(text);
+                        l.legend.title_row = title_row;
                         l.legend.font = font;
                         l.legend.visible = visible;
                     } else {

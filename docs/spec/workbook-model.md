@@ -641,8 +641,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
   submenu, an Argos UI choice. They reuse the same captured range changes and persistence as
   basic/custom colours, including stale-target rejection and independent data/label styles.
 - **Dialog scope.** Set Data Style > More... reuses the selected-range Format Cells window.
-  Origin 2016 has no Default data-style command; Rich Text/Wrap Text/Float remain separate,
-  unsupported text controls (B5). Its Worksheet Properties Format tab instead has category
+  Origin 2016 has no Default data-style command; Rich Text/Wrap Text/Float are separate
+  switches of the cell format (T208, T753, T214). Its Worksheet Properties Format tab instead has category
   defaults (Data > Standard, plus headers and label categories). F4 now opens a separate
   category-font dialog with Standard, Data, Column Labels, Column Header,
   Row Header, Long Name, Units, Comments and F(x)= family and size controls (GUI 3).
@@ -2055,3 +2055,13 @@ Empty cell and "missing" (NaN) should be distinct states, both displayed as blan
 6. Format code numbering between LabTalk `wks.col.format` (1..) and Origin C (0..) in this version.
 7. Mask storage and its propagation to plots and exports.
 8. Sparklines and sampling interval details (P2).
+
+## Empty cells, cell formulas and small numbers of imported sheets (T744, 2026-12-22)
+
+- A cell of a Text & Numeric column that was never filled or was cleared is an **empty text** and shows nothing; a missing **number** shows `--`.
+  Both count as missing. The `.argos` and `.opj` writers keep the difference.
+- Text cells that start with `=` are cell formulas; after the import they are worked out like formulas typed in. One that cannot be read stays a text.
+- General numbers below 0.001 are shown in scientific notation (`1.23E-4`).
+- Units that bring their own brackets (`[g]`, `(g)`) get no second pair in an axis title.
+- The shown label rows, the active sheet, the looks of cell ranges and custom number formats of columns made by formulas come from the file like those of
+  any other column (opj-format.md 14.7).

@@ -3,6 +3,7 @@
 //! work is `Project::set_sampling_interval` and `Project::show_x_column`; rules in
 //! `docs/spec/workbook-model.md`, "Sampling interval".
 
+use crate::buttons::PushButton as _;
 use argos_core::ColumnId;
 use argos_core::sampling::SamplingInterval;
 use eframe::egui::{self, DragValue, RichText};
@@ -67,7 +68,7 @@ impl SamplingDialog {
                 });
                 if let Some(from) = &self.from_x {
                     // Origin's vinc check (T228): take the start and step of the column's evenly spaced X.
-                    if ui.button("From X Column").clicked() {
+                    if ui.push_button("From X Column").clicked() {
                         match from {
                             Ok((x0, inc, units, long_name)) => {
                                 self.x0 = *x0;
@@ -89,7 +90,7 @@ impl SamplingDialog {
                     ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = SamplingOutcome::Set {
                             columns: self.columns.clone(),
                             x0: self.x0,
@@ -98,7 +99,7 @@ impl SamplingDialog {
                             units: self.units.clone(),
                         };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = SamplingOutcome::Closed;
                     }
                 });
@@ -151,10 +152,10 @@ impl ShowXDialog {
                     ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = ShowXOutcome::Show { columns: self.columns.clone(), clear: self.clear };
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = ShowXOutcome::Closed;
                     }
                 });

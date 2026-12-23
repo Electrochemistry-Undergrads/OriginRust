@@ -85,6 +85,8 @@ impl Graph {
                 out.extend(p.x);
                 out.push(p.y);
                 out.extend(p.y_error);
+                out.extend(p.error.minus_column);
+                out.extend(p.decor.colors.as_ref().and_then(|c| c.by));
                 if let LabelForm::Column { column } = p.decor.labels.form {
                     out.push(column);
                 }
@@ -135,6 +137,10 @@ impl Graph {
                 {
                     *id = id.map(f);
                 }
+                p.error.minus_column = p.error.minus_column.map(f);
+                if let Some(list) = &mut p.decor.colors {
+                    list.by = list.by.map(f);
+                }
                 if let LabelForm::Column { column } = &mut p.decor.labels.form {
                     *column = f(*column);
                 }
@@ -144,6 +150,11 @@ impl Graph {
                 }
                 p.treemap.order_column = p.treemap.order_column.map(f);
                 for c in &mut p.sunburst.categories {
+                    *c = f(*c);
+                }
+            }
+            if let Some(field) = &mut layer.field {
+                for c in field.source.columns_mut() {
                     *c = f(*c);
                 }
             }
@@ -490,6 +501,99 @@ pub enum FieldSource {
     /// normalized to fractions) and the value `z`, read like scattered XYZ points over the
     /// fractions of `a` and `b`.
     Ternary { a: ColumnId, b: ColumnId, c: ColumnId, z: ColumnId },
+    /// A block of worksheet cells: the rows `first_row..end_row` (0-based) of these columns (Origin's virtual
+    /// matrix, T744). The columns stand side by side along X and the rows upwards along Y, or the other way
+    /// round when `rows_along_x` is set, each at 1, 2, 3, ...
+    Cells {
+        columns: Vec<ColumnId>,
+        first_row: usize,
+        end_row: usize,
+        #[serde(default, skip_serializing_if = "is_false")]
+        rows_along_x: bool,
+    },
+}
+
+impl FieldSource {
+    /// Every column the source reads.
+    fn columns_mut(&mut self) -> Vec<&mut ColumnId> {
+        match self {
+            FieldSource::Matrix { .. } => Vec::new(),
+            FieldSource::Xyz { x, y, z } => vec![x, y, z],
+            FieldSource::Ternary { a, b, c, z } => vec![a, b, c, z],
+            FieldSource::Cells { columns, .. } => columns.iter_mut().collect(),
+        }
+    }
+}
+
+/// Levels and colours set one by one (imported graphs, T744). They replace the levels and the palette of the field.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LevelTable {
+    /// The levels from the lowest to the highest, at least two and rising.
+    pub values: Vec<f64>,
+    /// The colour of each band between two levels, one fewer than the levels.
+    pub colors: Vec<Color>,
+    /// The colours of values below the lowest and above the highest level; `None` leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<Color>,
+    /// The levels (by position) with a contour line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<usize>,
+    /// Where contour lines have their labels: X, Y and the level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<[f64; 3]>,
+}
+
+impl LevelTable {
+    /// The colour of a value; `None` for one that is missing or left out.
+    pub fn color_of(&self, v: f64) -> Option<Color> {
+        let (first, last) = (self.values.first()?, self.values.last()?);
+        if v.is_nan() {
+            None
+        } else if v < *first {
+            self.below
+        } else if v > *last {
+            self.above
+        } else {
+            let band = self.values.partition_point(|level| *level <= v).saturating_sub(1);
+            self.colors.get(band.min(self.colors.len().saturating_sub(1))).copied()
+        }
+    }
+
+    /// Whether the levels rise and there is one colour for each band.
+    pub fn is_valid(&self) -> bool {
+        self.values.len() >= 2
+            && self.colors.len() + 1 == self.values.len()
+            && self.values.iter().all(|v| v.is_finite())
+            && self.values.windows(2).all(|w| w[0] < w[1])
+    }
+}
+
+/// Where a colour scale stands and what it shows, when that was set (imported graphs, T744).
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScalePlace {
+    /// The upper left corner of the bar, in widths and heights of the layer's frame from its upper left corner.
+    pub x: f64,
+    pub y: f64,
+    /// The height of the bar in heights of the frame, with the cells for values beyond the scale.
+    pub height: f64,
+    pub width_pt: f64,
+    /// Show the cells for values beyond the scale.
+    pub ends: bool,
+    /// Show ticks beside the labels.
+    pub ticks: bool,
+    /// Which levels have a label; the highest one always has.
+    pub labels: ScaleLabels,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum ScaleLabels {
+    /// Every `step`-th level from the lowest.
+    Every { step: usize },
+    /// Round values at even distances.
+    Round,
 }
 
 /// How the cells of the field are drawn.
@@ -543,6 +647,8 @@ pub struct ColorScale {
     pub title: Option<String>,
     pub font: Font,
     pub title_font: Font,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<ScalePlace>,
 }
 
 /// A heat map or contour plot that fills a layer.
@@ -565,6 +671,8 @@ pub struct FieldPlot {
     /// paints them light gray, measured by T401).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub above_color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<LevelTable>,
 }
 
 impl FieldPlot {
@@ -573,6 +681,7 @@ impl FieldPlot {
         match &self.source {
             FieldSource::Xyz { x, y, z } => vec![*x, *y, *z],
             FieldSource::Ternary { a, b, c, z } => vec![*a, *b, *c, *z],
+            FieldSource::Cells { columns, .. } => columns.clone(),
             FieldSource::Matrix { .. } => Vec::new(),
         }
     }
@@ -952,6 +1061,10 @@ pub struct BarSpacing {
     /// X spacing, which is the same as a gap of `100 - width`; it overrides `gap_pct` while set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width_pct: Option<f64>,
+    /// Only the column plots of one group stand side by side; a plot outside a group takes the whole room at its
+    /// X positions, over the others (imported graphs, T744).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_group: bool,
 }
 
 /// Origin's default gap between bars, in percent.
@@ -963,7 +1076,7 @@ fn default_gap_pct() -> f64 {
 
 impl Default for BarSpacing {
     fn default() -> Self {
-        BarSpacing { gap_pct: DEFAULT_BAR_GAP_PCT, overlap_pct: 0.0, width_pct: None }
+        BarSpacing { gap_pct: DEFAULT_BAR_GAP_PCT, overlap_pct: 0.0, width_pct: None, by_group: false }
     }
 }
 
@@ -984,6 +1097,10 @@ pub enum TickLabelSource {
     Auto,
     /// Always numbers.
     Numbers,
+    /// An X axis of categories: the different texts of the first plot's X column are the categories 1, 2, 3, ... in
+    /// the order they appear in, and every row stands at the number of its text. A row without a text is not
+    /// drawn (Origin's categorical column, T744).
+    Categories,
     /// The major tick at value k shows the cell of row k (counted from 1) of this column; other
     /// ticks get no label.
     Column { column: ColumnId },
@@ -1384,6 +1501,8 @@ pub enum TickFormat {
     Auto,
     Decimal(u8),
     Scientific(u8),
+    /// Scientific, with as many digits as the ticks of the axis need to differ from one another.
+    ScientificAuto,
     /// The axis values are date numbers (see `datetime`): ticks fall on round times and labels
     /// are dates (with the given pattern) or times of day, depending on the tick step.
     DateTime(crate::datetime::DatePattern),
@@ -1495,6 +1614,10 @@ pub struct Axis {
     /// keeps a dragged title where it was put.
     #[serde(default, skip_serializing_if = "is_zero_pair")]
     pub title_offset_pt: (f64, f64),
+    /// A title that was put somewhere by hand keeps this distance in points from the edge of the frame to the middle of
+    /// its letters, whatever room the tick labels need (T744). `None`: just outside the tick labels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_distance_pt: Option<f64>,
     /// Draw the axis line, its ticks and its tick labels in the color of the layer's first
     /// visible plot instead of `color` and the tick font's color.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -1674,12 +1797,27 @@ pub struct AxisBreak {
     /// the setting existed, so that their breaks stay where they were.
     #[serde(default)]
     pub auto_position: bool,
+    /// The part after the break is drawn on a log10 scale (T744); its ticks are the decades then.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub log_after: bool,
+    /// The number of minor ticks after the break; `None` is that of the axis.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_after: Option<u32>,
 }
 
 impl AxisBreak {
     /// A break of the values `from..to` placed automatically (in the middle when it is the only one).
     pub fn new(from: f64, to: f64) -> AxisBreak {
-        AxisBreak { from, to, position_pct: 50.0, gap_pct: BREAK_GAP_PCT, step_after: None, auto_position: true }
+        AxisBreak {
+            from,
+            to,
+            position_pct: 50.0,
+            gap_pct: BREAK_GAP_PCT,
+            step_after: None,
+            auto_position: true,
+            log_after: false,
+            minor_after: None,
+        }
     }
 
     /// The break Origin's dialog adds after `existing` on an axis from `min` to `max`: the middle half of
@@ -2331,6 +2469,9 @@ pub struct HistogramStyle {
     pub begin: Option<f64>,
     /// End of the last bin.
     pub end: Option<f64>,
+    /// The gap between two bars in percent of a bin; without one they touch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_pct: Option<f64>,
 }
 
 impl HistogramStyle {
@@ -2430,6 +2571,10 @@ pub struct PlotDecor {
     /// Lines from each point to the Y axis (Origin's "Horizontal") and to the X axis ("Vertical").
     #[serde(default, skip_serializing_if = "DropLines::is_default")]
     pub drop: DropLines,
+    /// Points per unit of the column that sizes the symbols (Origin's Scaling Factor). `None`: the sizes of the
+    /// column are spread over the sizes of a bubble plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_per_value: Option<f64>,
     /// Enables Fill Area Under Curve with this colour for filled modes; sidelines use the line
     /// style instead. `None` disables both fills and sidelines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2472,6 +2617,18 @@ pub struct PlotDecor {
     /// Data > Mark Data Range (T118): the two marked rows, first <= last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub markers: Option<(usize, usize)>,
+    /// The points that were given a style of their own (T744).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<crate::point_style::PointStyle>,
+    /// The colours of the symbols or bars from a list, point by point (T744).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colors: Option<crate::point_style::PointColors>,
+    /// What the boxes of a box chart draw (T746).
+    #[serde(default, skip_serializing_if = "crate::distribution_look::BoxLook::is_default")]
+    pub boxes: crate::distribution_look::BoxLook,
+    /// The distribution fitted to the values of a histogram and drawn over its bars (T746).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distribution_curve: Option<crate::distribution_look::HistogramCurve>,
 }
 
 pub use argos_calc::trend::TrendKind;
@@ -2593,11 +2750,18 @@ pub enum FillUnderMode {
     InclusiveBrokenByMissingValues,
     SidelinesOnly,
     SidelinesAndBase,
+    /// The area between this plot and the next one of the layer; the last plot has none (T746).
+    ToNextPlot,
 }
 
 impl FillUnderMode {
-    pub const ALL: [Self; 4] =
-        [Self::Normal, Self::InclusiveBrokenByMissingValues, Self::SidelinesOnly, Self::SidelinesAndBase];
+    pub const ALL: [Self; 5] = [
+        Self::Normal,
+        Self::InclusiveBrokenByMissingValues,
+        Self::SidelinesOnly,
+        Self::SidelinesAndBase,
+        Self::ToNextPlot,
+    ];
 
     pub fn is_normal(&self) -> bool {
         *self == Self::Normal
@@ -2613,6 +2777,7 @@ impl FillUnderMode {
             Self::InclusiveBrokenByMissingValues => "Inclusive broken by missing values",
             Self::SidelinesOnly => "Sidelines only",
             Self::SidelinesAndBase => "Sidelines and Base",
+            Self::ToNextPlot => "Fill to next data plot",
         }
     }
 }
@@ -2935,11 +3100,30 @@ pub struct ErrorStyle {
     pub direction: ErrorDirection,
     /// Total width of the cap in points; 0 draws no cap.
     pub cap_width_pt: f64,
+    /// The colour of the bars; `None` follows the plot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    /// The width of the bars and caps in points; `None` follows the plot's line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_pt: Option<f64>,
+    /// A band of this colour between the ends of the Y errors, drawn under the plot (T744).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub band: Option<Color>,
+    /// A column of its own for the lower half of the Y errors; the plot's Y error column is the upper half then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minus_column: Option<ColumnId>,
 }
 
 impl Default for ErrorStyle {
     fn default() -> Self {
-        ErrorStyle { direction: ErrorDirection::Both, cap_width_pt: DEFAULT_ERROR_CAP_PT }
+        ErrorStyle {
+            direction: ErrorDirection::Both,
+            cap_width_pt: DEFAULT_ERROR_CAP_PT,
+            color: None,
+            width_pt: None,
+            band: None,
+            minus_column: None,
+        }
     }
 }
 
@@ -2986,6 +3170,9 @@ pub struct Legend {
     pub text_color_follows_plot: bool,
     /// Draw a box around the legend.
     pub frame: bool,
+    /// The colour and the width of its line; without them it has the colour of the text and 0.75 pt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_line: Option<(Color, f64)>,
     pub background: Option<Color>,
     #[serde(default, skip_serializing_if = "LegendScope::is_layer")]
     pub scope: LegendScope,
@@ -2996,6 +3183,10 @@ pub struct Legend {
     /// Use the stock 3Ys/4Ys legend's measured spacing and first-plot membership.
     #[serde(default, skip_serializing_if = "is_false")]
     pub stock_multi_y: bool,
+    /// The rows are this many font sizes apart, and the box is 2.54 font sizes wider than the text: the spacing of
+    /// the legends of imported projects, as their stored boxes show (T744). `None`: the spacing of a new legend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row_step: Option<f64>,
     /// The legend text in Origin's notation, one entry per line: `\l(n)` draws the symbol of
     /// plot n, `%(n)` is its name, any other text is shown as it is (with the label markup). `n`
     /// counts the plots the legend lists (`l.p`, layer and plot, when it lists several layers).
@@ -3003,6 +3194,10 @@ pub struct Legend {
     /// plots as they come and go.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The first line of `text` is a title from Add Legend Title: with several columns it stands above
+    /// them all (T751). Without this a first line is an entry like the others.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub title_row: bool,
     /// Drawn under the plots (the right-click Push to back of data; Bring to front of data undoes it,
     /// T152).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -3025,6 +3220,12 @@ impl Legend {
     /// Upper-left fractions of the layer frame, measured in Origin 2016. The rectangle grows
     /// right/down as its text, rows or columns change; it is not a centre or right-edge anchor.
     pub const AUTOMATIC_ANCHOR: (f64, f64) = (0.8223, -0.1044);
+
+    /// Reconstruct Legend: back to the automatic text, without a title.
+    pub fn reconstruct(&mut self) {
+        self.text = None;
+        self.title_row = false;
+    }
 
     /// The automatic legend text for plots with these ids (see [`Legend::text`]): a symbol and a
     /// name per line.
@@ -3299,10 +3500,11 @@ mod tests {
         }
         assert_eq!(layer.legend.scope, LegendScope::Layer);
         assert_eq!((layer.legend.columns, layer.legend.text.as_deref()), (1, None));
+        assert!(!layer.legend.title_row);
         assert_eq!(layer.x_axis.max, Some(2.0));
         // Saving it again writes none of the new keys, so the file looks as before.
         let json = serde_json::to_string(&layer).unwrap();
-        for key in ["\"link\"", "\"side\"", "color_follows_plot", "\"scope\"", "\"columns\"", "\"text\""] {
+        for key in ["\"link\"", "\"side\"", "color_follows_plot", "\"scope\"", "\"columns\"", "\"text\"", "title_row"] {
             assert!(!json.contains(key), "{key} in {json}");
         }
         let back: Layer = serde_json::from_str(&json).unwrap();
@@ -3320,6 +3522,7 @@ mod tests {
         layer.legend.scope = LegendScope::Graph;
         layer.legend.columns = 2;
         layer.legend.text = Some("\\l(1) a\n%(2)".into());
+        layer.legend.title_row = true;
         let json = serde_json::to_string(&layer).unwrap();
         assert!(json.contains(r#""link":{"parent":0,"x":"straight","y":"none"}"#), "{json}");
         assert!(json.contains(r#""side":"opposite""#) && json.contains(r#""side":"hidden""#), "{json}");
@@ -3398,7 +3601,7 @@ mod tests {
             assert_eq!(axis.tick_label_source, TickLabelSource::Auto);
             assert_eq!(axis.tick_label_angle_deg, 0.0);
         }
-        assert_eq!(layer.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None });
+        assert_eq!(layer.bars, BarSpacing { gap_pct: 20.0, overlap_pct: 0.0, width_pct: None, by_group: false });
         // Saved again, none of the new keys is written, and it reads back equal.
         let json = serde_json::to_string(&layer).unwrap();
         for key in ["tick_label_source", "tick_label_angle_deg", "\"bars\""] {
@@ -3422,7 +3625,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<Layer>(&json).unwrap(), layer);
         // A bar entry with only one of its numbers takes the default for the other.
         let bars: BarSpacing = serde_json::from_str(r#"{"overlap_pct":-50.0}"#).unwrap();
-        assert_eq!(bars, BarSpacing { gap_pct: 20.0, overlap_pct: -50.0, width_pct: None });
+        assert_eq!(bars, BarSpacing { gap_pct: 20.0, overlap_pct: -50.0, width_pct: None, by_group: false });
         assert_eq!(serde_json::from_str::<TickLabelSource>(r#"{"kind":"auto"}"#).unwrap(), TickLabelSource::Auto);
     }
 

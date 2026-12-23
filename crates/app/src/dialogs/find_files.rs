@@ -7,6 +7,7 @@
 //! Find All searches on a background thread (T441): the files appear as they are searched, a line counts them, Stop
 //! ends the search after the file in hand, and the window and the rest of the program stay responsive.
 
+use crate::buttons::{PushButton as _, push};
 use crate::project_find::{FindHit, FindScope, FindSpec, find_in_project};
 use eframe::egui;
 use std::path::{Path, PathBuf};
@@ -184,7 +185,7 @@ impl FindFilesDialog {
                     ui.label("Folder");
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut self.folder).desired_width(320.0));
-                        if ui.button("Browse...").clicked()
+                        if ui.push_button("Browse...").clicked()
                             && let Some(dir) = crate::file_dialog::FileDialog::new().pick_folder()
                         {
                             self.folder = dir.display().to_string();
@@ -200,19 +201,19 @@ impl FindFilesDialog {
                 });
                 ui.horizontal(|ui| {
                     let can = !self.spec.text.trim().is_empty() && !self.folder.trim().is_empty();
-                    if ui.add_enabled(can && self.running.is_none(), egui::Button::new("Find All")).clicked() {
+                    if ui.add_enabled(can && self.running.is_none(), push(egui::Button::new("Find All"))).clicked() {
                         self.start_search();
                     }
-                    if ui.add_enabled(self.running.is_some(), egui::Button::new("Stop")).clicked() {
+                    if ui.add_enabled(self.running.is_some(), push(egui::Button::new("Stop"))).clicked() {
                         self.stop_search();
                     }
                     let openable = self.chosen.is_some();
-                    if ui.add_enabled(openable, egui::Button::new("Open")).clicked()
+                    if ui.add_enabled(openable, push(egui::Button::new("Open"))).clicked()
                         && let Some(f) = self.chosen.and_then(|i| self.results.as_ref()?.get(i))
                     {
                         outcome = FindFilesOutcome::OpenFile(f.path.clone());
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = FindFilesOutcome::Closed;
                     }
                 });

@@ -4,6 +4,7 @@
 //! import window (Dialog Themes, `argos_io::themes`) with Delete. Rules in
 //! `docs/spec/import-ascii.md`, "Dialog themes".
 
+use crate::buttons::{PushButton as _, push};
 use argos_io::import_filters::{DropFilter, DropSettings};
 use argos_io::themes::{AsciiSettings, ChiSettings, ExcelSettings, Kind};
 use eframe::egui::{self, RichText};
@@ -137,13 +138,13 @@ impl FilterManager {
                     self.selected = pick;
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Delete")).clicked() {
+                    if ui.add_enabled(self.selected.is_some(), push(egui::Button::new("Delete"))).clicked() {
                         self.delete_selected();
                     }
-                    if ui.add_enabled(self.draft != *applied, egui::Button::new("Apply")).clicked() {
+                    if ui.add_enabled(self.draft != *applied, push(egui::Button::new("Apply"))).clicked() {
                         apply = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });

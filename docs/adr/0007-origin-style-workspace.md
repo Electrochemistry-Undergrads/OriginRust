@@ -64,6 +64,9 @@ app must stay testable with `egui_kittest` and `--screenshot`.
    corners, one-pixel borders, flat buttons, small spacing, tick boxes and radio buttons close to
    Windows. The font is egui's built-in one unless Segoe UI is found in the Windows font folder at
    run time (we do not ship it). Dark mode is not offered at first.
+   *Changed 2026-12-22 by the owner:* the buttons have Argos's own colours, "Clear Sight" (`buttons.rs`, T745): white
+   tool buttons with a dark border and three accents that colour-blind people can tell apart, and blue push buttons.
+   Everything else keeps the look described here.
 8. **Dialogs** use `egui::Window` with the Windows button order OK, Cancel, Apply at the bottom
    right and, for the large ones, a "?" button.
 9. **Saving as .opj.** The owner also wants exported projects to be `.opj`. That is not a look

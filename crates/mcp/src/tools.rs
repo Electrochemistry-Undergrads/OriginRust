@@ -1541,7 +1541,15 @@ struct AnalyzeArgs {
 
 fn report_json(project: &Project, r: &argos_core::analysis::Report) -> Value {
     let table = r.table.as_ref().map(|t| {
-        let rows: Vec<Value> = t.rows.iter().map(|(label, values)| json!({"label": label, "values": values})).collect();
+        // Dates are texts, as in the cells `read_cells` gives.
+        let value = |(c, x): (usize, &f64)| t.date_text(c, *x).map_or_else(|| json!(x), Value::from);
+        let rows: Vec<Value> = t
+            .rows
+            .iter()
+            .map(|(label, values)| {
+                json!({"label": label, "values": values.iter().enumerate().map(value).collect::<Vec<_>>()})
+            })
+            .collect();
         json!({"headers": t.headers, "units": t.units, "rows": rows, "row_units": t.row_units})
     });
     json!({
@@ -2402,6 +2410,28 @@ mod tests {
         );
         assert!(std::fs::read_to_string(&path).unwrap().contains("p &lt; 0.0001"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// T759: the start and expiry dates of a stability study are texts in the reply, like the cells of a date column.
+    #[test]
+    fn analyze_gives_dates_as_text() {
+        use argos_core::datetime::{DatePattern, date_value};
+        let mut s = sheet_with(5, &["A", "B"]);
+        let ids: Vec<_> = s.project.workbooks().next().unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+        let start = date_value(2025, 1, 15).unwrap();
+        let x = s.project.column_mut(ids[0]).unwrap();
+        *x.numeric_mut().unwrap() = (0..5).map(|i| start + 90.0 * f64::from(i)).collect();
+        x.format = argos_core::format::NumberFormat::Date(DatePattern::Iso);
+        *s.project.column_mut(ids[1]).unwrap().numeric_mut().unwrap() = [100.1, 99.0, 98.3, 97.2, 96.6].into();
+        let request = json!({"tool": "stability", "columns": ["A", "B"], "options": {"lsl": 95.0, "usl": 105.0}});
+        let out = match analyze(&mut s.ctx(), &request) {
+            Ok(o) => o.value,
+            Err(e) => panic!("{}", e.message),
+        };
+        let row = &out["table"]["rows"][1]["values"];
+        assert_eq!(row[4], json!("2025-01-15"), "{out}");
+        assert!(row[3].is_f64() && row[5].as_str().unwrap().starts_with("2026-"), "{out}");
+        assert_eq!(out["table"]["rows"][0]["values"][6], Value::Null);
     }
 
     #[test]

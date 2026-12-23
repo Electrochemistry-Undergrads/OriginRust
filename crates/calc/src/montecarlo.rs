@@ -280,7 +280,7 @@ pub fn summarize(values: &[f64], lsl: Option<f64>, usl: Option<f64>) -> McSummar
     let mut v: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
     v.sort_by(f64::total_cmp);
     let n = v.len();
-    let mean = if n == 0 { f64::NAN } else { v.iter().sum::<f64>() / n as f64 };
+    let mean = crate::util::mean(&v);
     let sd = if n < 2 { f64::NAN } else { (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt() };
     let out_of_spec = if lsl.is_none() && usl.is_none() || n == 0 {
         f64::NAN

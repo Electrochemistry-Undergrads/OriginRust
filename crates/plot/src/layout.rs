@@ -111,10 +111,11 @@ fn build_graph_scene(project: &Project, graph: &Graph, m: &dyn TextMeasurer) -> 
             && layer.legend.scope == LegendScope::Graph
             && let Some(last) = layers.last_mut()
         {
-            let entries: Vec<&PlotData> = g.same_frame(i).into_iter().flat_map(|j| pds[j].plots.iter()).collect();
+            let mut entries: Vec<&PlotData> = g.same_frame(i).into_iter().flat_map(|j| pds[j].plots.iter()).collect();
             let start = last.overlay.len();
-            let ids = g
+            let mut ids = g
                 .legend_ids_by_slot(i, |j| legend::plot_slots(&g.layers[j], &pds[j].plots, layer.legend.stock_multi_y));
+            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, &pds);
             draw_legend(
                 &mut last.overlay,
                 project,
@@ -436,7 +437,12 @@ pub(crate) fn resolve_dim(
         }
     };
     if let Some(column) = data::label_column(project, axis, dim, first) {
-        crate::ticks::label_from_cells(&mut resolved, &data::cell_texts(column));
+        let texts = if axis.tick_label_source == argos_core::graph::TickLabelSource::Categories {
+            data::category_texts(column)
+        } else {
+            data::cell_texts(column)
+        };
+        crate::ticks::label_from_cells(&mut resolved, &texts);
     }
     resolved
 }
@@ -615,7 +621,8 @@ fn group_geometry(
         label_edges(&mut edges, &g.layers[i], f, x, y, m, stack::waterfall(g, i).is_some(), &pds[i].plots);
     }
     // A linked X:Y ratio is not given up to keep the labels on the page.
-    let fitted = if linked_height.is_some() { bounds } else { fit_on_page(bounds, &edges, &g.page) };
+    let fixed = linked_height.is_some() || g.page.style.keep_frames;
+    let fitted = if fixed { bounds } else { fit_on_page(bounds, &edges, &g.page) };
     let f = if bounds == nominal { fitted } else { scale_into(nominal, bounds, fitted) };
     members
         .iter()
@@ -1031,6 +1038,8 @@ fn layer_scene(
         }
         None => (xa, ya),
     };
+    let behind = ItemList::Plots;
+    crate::shapes::draw_shapes(&mut scene.plots, &mut scene.objects, layer, index, geom.frame, m, behind);
     if let (Some(grid), Some(field)) = (&layer_data.field, &layer.field)
         && layer.display.show_data
     {
@@ -1062,7 +1071,7 @@ fn layer_scene(
                     n => Some(&drawn[(k + 1) % n]),
                 };
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, geom, next, m, &label_plot_color);
+                draw_plot(&mut scene.plots, pd, geom, next, drawn.get(k + 1), m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -1075,7 +1084,7 @@ fn layer_scene(
                 moved.frame.x += k * sx * geom.frame.w;
                 moved.frame.y -= k * sy * geom.frame.h;
                 let start = scene.plots.len();
-                draw_plot(&mut scene.plots, pd, &moved, None, m, &label_plot_color);
+                draw_plot(&mut scene.plots, pd, &moved, None, None, m, &label_plot_color);
                 let kind = ObjectKind::Plot(plot_index(pd));
                 hit::record(&mut scene.objects, &scene.plots, start, kind, index, ItemList::Plots, &[], m);
             }
@@ -1162,7 +1171,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     if geom.ternary.is_some() {
@@ -1173,7 +1182,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     if geom.polar.is_some() {
@@ -1187,7 +1196,7 @@ fn layer_scene(
             scene.underlay_len = out.len();
             scene.data_on_top = true;
         }
-        draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+        draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
         return scene;
     }
     // Axis Position "At Position =" (T243): the line where the other axis has that value, drawn as an
@@ -1349,7 +1358,7 @@ fn layer_scene(
     if waterfall.is_none() {
         crate::straight_line::draw(out, objects, project, layer, index, geom, m);
     }
-    draw_legend_and_labels(out, objects, project, g, index, f, pds, m);
+    draw_legend_and_labels(out, objects, project, g, index, f, all_data, m);
     scene
 }
 
@@ -1361,10 +1370,11 @@ fn draw_legend_and_labels(
     g: &Graph,
     index: usize,
     f: Rect,
-    pds: &[PlotData],
+    all_data: &[LayerData],
     m: &dyn TextMeasurer,
 ) {
     let layer = &g.layers[index];
+    let pds: &[PlotData] = &all_data[index].plots;
     // View > Show > Labels off (T177): no legend, free labels or drawn objects.
     if !layer.display.show_labels {
         return;
@@ -1376,9 +1386,10 @@ fn draw_legend_and_labels(
     // The legend is under the free labels and drawn objects, or over them after Bring to the front (T152).
     let legend = |objects: &mut Vec<SceneObject>, out: &mut Vec<Item>| {
         if layer.legend.scope == LegendScope::Layer {
-            let entries: Vec<&PlotData> = pds.iter().collect();
+            let mut entries: Vec<&PlotData> = pds.iter().collect();
             let start = out.len();
-            let ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
+            let mut ids = g.legend_ids_by_slot(index, |_| legend::plot_slots(layer, pds, layer.legend.stock_multi_y));
+            legend::add_layers(layer.legend.text.as_deref(), &mut entries, &mut ids, all_data);
             draw_legend(
                 out,
                 project,
@@ -1405,6 +1416,21 @@ fn draw_legend_and_labels(
             rec(objects, out, start, ObjectKind::Label(k), &[r]);
             continue;
         }
+        // `%(?X)` in a text is the title that the axis would have, as in the titles themselves.
+        let named;
+        let label = if label.text.contains("%(?") {
+            let text = substitute_axis_tokens(&label.text, |y, option| {
+                let axis = if y { &layer.y_axis } else { &layer.x_axis };
+                match title_source(project, axis, pds, y) {
+                    TitleSource::Column(c) => title_option_text(project, c, option),
+                    TitleSource::Text(s) => s,
+                }
+            });
+            named = argos_core::graph::TextLabel { text, ..label.clone() };
+            &named
+        } else {
+            label
+        };
         let size = label.font.size_pt;
         // A label that names plots with \l(n) or %(n), as Origin's text objects may (a pasted copy of
         // the legend, T178): drawn with the legend's line layout and the layer's plots, without the
@@ -1420,11 +1446,13 @@ fn draw_legend_and_labels(
                 background: None,
                 columns: 1,
                 stock_multi_y: false,
+                row_step: None,
                 text: Some(label.text.clone()),
                 ..layer.legend.clone()
             };
-            let entries: Vec<&PlotData> = pds.iter().collect();
-            let ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
+            let mut entries: Vec<&PlotData> = pds.iter().collect();
+            let mut ids: Vec<String> = (1..=entries.len()).map(|k| k.to_string()).collect();
+            legend::add_layers(Some(&label.text), &mut entries, &mut ids, all_data);
             draw_legend(
                 out,
                 project,
@@ -1448,7 +1476,7 @@ fn draw_legend_and_labels(
         text::place_label(out, m, &label.text, &label.font, pos, label.rotation_deg, &label_plot_color);
         rec(objects, out, start, ObjectKind::Label(k), &[]);
     }
-    crate::shapes::draw_shapes(out, objects, layer, index, f, m);
+    crate::shapes::draw_shapes(out, objects, layer, index, f, m, ItemList::Overlay);
     if layer.legend.on_top {
         legend(objects, out);
     }
@@ -1698,15 +1726,17 @@ fn draw_axis_lines(
         line_to(&mut d, q.0, q.1);
         let horizontal = (y1 - y0).abs() < 1e-9;
         let length = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt();
+        // no longer than the ticks (seen in the pictures that Origin keeps in its files)
+        let reach = if a.major_tick_len_pt > 0.0 { a.major_tick_len_pt.min(BREAK_MARK_PT) } else { BREAK_MARK_PT };
         for &(lo, hi) in &cuts {
             let half = (hi - lo) * length / 2.0;
             for p in [at(lo), at(hi)] {
                 if horizontal {
-                    move_to(&mut d, p.0 - half, p.1 + BREAK_MARK_PT);
-                    line_to(&mut d, p.0 + half, p.1 - BREAK_MARK_PT);
+                    move_to(&mut d, p.0 - half, p.1 + reach);
+                    line_to(&mut d, p.0 + half, p.1 - reach);
                 } else {
-                    move_to(&mut d, p.0 - BREAK_MARK_PT, p.1 + half);
-                    line_to(&mut d, p.0 + BREAK_MARK_PT, p.1 - half);
+                    move_to(&mut d, p.0 - reach, p.1 + half);
+                    line_to(&mut d, p.0 + reach, p.1 - half);
                 }
             }
         }
@@ -2275,7 +2305,10 @@ fn draw_x_title(
     let size = axis.title_font.size_pt;
     // T484: tall math in the title keeps the gap from its own ink
     let (ascent, descent) = text::tall_extent(&title);
-    let baseline = if axis.side == AxisSide::Opposite {
+    let half = 0.5 * (ASCENT - DESCENT) * size;
+    let baseline = if let Some(d) = axis.title_distance_pt.filter(|d| d.is_finite()) {
+        half + if axis.side == AxisSide::Opposite { f.y - d } else { f.y + f.h + d }
+    } else if axis.side == AxisSide::Opposite {
         // The text's bottom edge (baseline plus descent) faces the labels below it.
         labels_edge - 0.6 * size - descent * size
     } else {
@@ -2307,7 +2340,10 @@ fn draw_y_title(
     let title = resolved_title(project, g, all_data, layer, axis, pds, true);
     let size = axis.title_font.size_pt;
     let (ascent, descent) = text::tall_extent(&title);
-    let x = if axis.side == AxisSide::Opposite {
+    let half = 0.5 * (ASCENT - DESCENT) * size;
+    let x = if let Some(d) = axis.title_distance_pt.filter(|d| d.is_finite()) {
+        half + if axis.side == AxisSide::Opposite { f.x + f.w + d } else { f.x - d }
+    } else if axis.side == AxisSide::Opposite {
         // The tops of the letters (the ascent side) face the labels on the left.
         labels_edge + 0.6 * size + ascent * size
     } else {
@@ -2425,6 +2461,8 @@ enum Cell {
         line_width: Option<f64>,
         style: legend::LineSampleStyle,
     },
+    /// A line that belongs to no plot, and its length.
+    Line(LineStyle, f64),
     /// Text with the label markup, and its width in points.
     Text(String, f64),
     /// A text span already parsed around its tab boundaries.
@@ -2452,14 +2490,14 @@ fn measure_legend_cells(cells: &mut [Cell], sample: f64, gap: f64, tab_advance: 
     let mut after_symbol = false;
     for cell in cells {
         width += match cell {
-            Cell::Sample { length, .. } => legend_sample_advance(*length, sample),
+            Cell::Sample { length, .. } | Cell::Line(_, length) => legend_sample_advance(*length, sample),
             Cell::Text(_, w) | Cell::Styled(_, w) | Cell::Wrapped(_, w) => *w + if after_symbol { gap } else { 0.0 },
             Cell::Tab(advance) => {
                 *advance = tab_advance(width);
                 *advance
             }
         };
-        after_symbol = matches!(cell, Cell::Sample { .. });
+        after_symbol = matches!(cell, Cell::Sample { .. } | Cell::Line(..));
     }
     width
 }
@@ -2512,9 +2550,15 @@ fn draw_legend(
         return;
     }
     let fs = lg.font.size_pt;
-    let (sample, gap, row_step) = if lg.stock_multi_y { (2.22, 0.275, 1.22) } else { (2.2, 0.5, 1.3) };
+    let (sample, gap, row_step) = if let Some(step) = lg.row_step {
+        (2.22, 0.27, step)
+    } else if lg.stock_multi_y {
+        (2.22, 0.275, 1.22)
+    } else {
+        (2.2, 0.5, 1.3)
+    };
     let (sample, gap, row_h) = (sample * fs, gap * fs, row_step * fs);
-    let pad = 0.4 * fs;
+    let pad = if lg.row_step.is_some() { 0.1 * fs } else { 0.4 * fs };
     let col_gap = fs;
     // Origin 2016 Arial exports place stops about 3.5 base font sizes apart (graphing 7.11).
     let tab_step = (3.5 * fs).max(0.0);
@@ -2525,21 +2569,11 @@ fn draw_legend(
     let text_width = |t: &str| text::segments_width(m, &segments(t), &lg.font, fs);
     let outer_space = |c: char| c != '\t' && c.is_whitespace();
 
-    // Piled, floating and lying bars list the last plot first (measured, spec 14.12).
-    let reversed = entries.first().is_some_and(|pd| {
-        pd.plot.kind.is_stacked_column() || pd.plot.kind.is_floating() || pd.plot.kind == PlotKind::Bar
-    });
-    let text = lg.text.clone().unwrap_or_else(|| {
-        if reversed && !lg.stock_multi_y {
-            let rev: Vec<String> = ids.iter().rev().cloned().collect();
-            Legend::automatic_text(&rev)
-        } else {
-            lg.default_text(owner_layer, ids)
-        }
-    });
+    let text = (lg.text.clone())
+        .unwrap_or_else(|| legend::automatic_text(lg, owner_layer, ids, entries.first().map(|pd| pd.plot)));
     let mut rows = Vec::new();
     let mut separation_before = 0.0;
-    for line in legend::lines(&text) {
+    for line in legend::lines(&text).iter().map(|line| legend::hoist_symbols(line)) {
         if let Some(percent) = legend::separation_percent(&line) {
             separation_before += f64::from(percent) / 100.0 * fs;
             continue;
@@ -2560,12 +2594,9 @@ fn draw_legend(
                 legend::Part::Text(t) => pending.push_str(t),
                 legend::Part::Name(id, option) => {
                     if let Some(k) = legend::resolve(ids, id) {
-                        pending.push_str(&crate::legend_translation::name(
-                            project,
-                            entries[k].plot,
-                            option,
-                            translation,
-                        ));
+                        pending.push_str(&legend::category_name(project, entries[k], option).unwrap_or_else(|| {
+                            crate::legend_translation::name(project, entries[k].plot, option, translation)
+                        }));
                     }
                 }
                 legend::Part::Wrap(text) => {
@@ -2573,6 +2604,12 @@ fn draw_legend(
                         flush(&mut pending, &mut cells, &mut after_symbol);
                         cells.push(Cell::Wrapped(vec![text.to_string()], 0.0));
                     }
+                }
+                legend::Part::Line(options) => {
+                    flush(&mut pending, &mut cells, &mut after_symbol);
+                    let length = sample * legend::line_length_scale(options).unwrap_or(1.0);
+                    cells.push(Cell::Line(legend::free_line(options), length));
+                    after_symbol = true;
                 }
                 legend::Part::Symbol(id, options) => {
                     flush(&mut pending, &mut cells, &mut after_symbol);
@@ -2597,7 +2634,8 @@ fn draw_legend(
                         };
                         cells.push(Cell::Sample {
                             entry,
-                            row: legend::symbol_row(options),
+                            row: legend::symbol_row(options)
+                                .or_else(|| legend::category_row(project, entries[entry], options)),
                             size: legend::symbol_size(options, fs),
                             length,
                             line_width,
@@ -2647,13 +2685,23 @@ fn draw_legend(
     if rows.is_empty() {
         return;
     }
-    let per_col = rows.len().div_ceil((lg.columns.max(1) as usize).min(rows.len()));
-    let n_cols = rows.len().div_ceil(per_col);
+    // With several columns, the title of Add Legend Title stands above all columns (T751). Any other first
+    // line keeps its entry's place: it may be the heading of the first column.
+    let titled = lg.title_row
+        && lg.columns > 1
+        && rows.len() > 1
+        && legend::legend_title(&text).is_some()
+        && legend::has_plot_refs(&text);
+    let titles = usize::from(titled);
+    let entry_rows = rows.len() - titles;
+    let per_col = entry_rows.div_ceil((lg.columns.max(1) as usize).min(entry_rows));
+    let n_cols = entry_rows.div_ceil(per_col);
     let column_budget = (f.w - 2.0 * pad - col_gap * (n_cols - 1) as f64) / n_cols as f64;
-    for row in &mut rows {
+    for (r, row) in rows.iter_mut().enumerate() {
+        let budget = if r < titles { f.w - 2.0 * pad } else { column_budget };
         let wraps = row.cells.iter().filter(|cell| matches!(cell, Cell::Wrapped(..))).count();
         if wraps > 0 {
-            let available = (column_budget - row.width).max(0.0) / wraps as f64;
+            let available = (budget - row.width).max(0.0) / wraps as f64;
             for cell in &mut row.cells {
                 if let Cell::Wrapped(lines, width) = cell {
                     (*lines, *width) = legend::wrap_literal(&lines[0], available, |s| m.width(s, &lg.font, fs));
@@ -2666,20 +2714,26 @@ fn draw_legend(
     let mut col_w = Vec::with_capacity(n_cols);
     let mut row_centers = Vec::with_capacity(rows.len());
     let mut content_height: f64 = 0.0;
-    for column in rows.chunks(per_col) {
+    let (mut title_width, mut title_height) = (0.0, 0.0);
+    if titles > 0 {
+        title_width = rows[0].width;
+        title_height = row_h * rows[0].line_count as f64 + rows[1].separation_before;
+        row_centers.push(row_h * 0.5);
+    }
+    for column in rows[titles..].chunks(per_col) {
         let mut extra = 0.0;
         let mut lines = 0;
         for (i, row) in column.iter().enumerate() {
             if i > 0 {
                 extra += row.separation_before;
             }
-            row_centers.push(row_h * (lines as f64 + 0.5) + extra);
+            row_centers.push(row_h * (lines as f64 + 0.5) + extra + title_height);
             lines += row.line_count;
         }
         col_w.push(column.iter().map(|row| row.width).fold(0.0, f64::max));
-        content_height = content_height.max(row_h * lines as f64 + extra);
+        content_height = content_height.max(row_h * lines as f64 + extra + title_height);
     }
-    let w = 2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64;
+    let w = (2.0 * pad + col_w.iter().sum::<f64>() + col_gap * (n_cols - 1) as f64).max(2.0 * pad + title_width);
     let h = 2.0 * pad + content_height;
 
     // Margin from the nearest frame edges; ticks pointing in push the legend further.
@@ -2700,7 +2754,8 @@ fn draw_legend(
         LegendPosition::Manual { x, y } => (f.x + x * f.w - w / 2.0, f.y + y * f.h - h / 2.0),
     };
     if lg.background.is_some() || lg.frame {
-        let stroke = lg.frame.then(|| Stroke::solid(lg.font.color, 0.75));
+        let (color, width) = lg.frame_line.unwrap_or((lg.font.color, 0.75));
+        let stroke = lg.frame.then(|| Stroke::solid(color, width));
         out.push(Item::Rect { rect: Rect { x: x0, y: y0, w, h }, fill: lg.background, stroke });
     }
     let row_color = if lg.text_color_follows_plot { legend_sample_color(entries[0]) } else { lg.font.color };
@@ -2708,7 +2763,7 @@ fn draw_legend(
     let mut font = lg.font.clone();
     for (r, row) in rows.iter().enumerate() {
         font.color = row_color;
-        let col = r / per_col;
+        let col = r.saturating_sub(titles) / per_col;
         let col_x = x0 + pad + col_w[..col].iter().sum::<f64>() + col_gap * col as f64;
         let cy = y0 + pad + row_centers[r];
         let baseline = cy + (ASCENT - DESCENT) / 2.0 * fs;
@@ -2716,6 +2771,14 @@ fn draw_legend(
         let mut after_symbol = false;
         for cell in &row.cells {
             match cell {
+                Cell::Line(style, length) => {
+                    let mut d = String::new();
+                    move_to(&mut d, x, cy);
+                    line_to(&mut d, x + length, cy);
+                    out.push(Item::Path { d, fill: None, stroke: Some(line_stroke(style)) });
+                    x += legend_sample_advance(*length, sample);
+                    after_symbol = true;
+                }
                 &Cell::Sample { entry: k, row, size, length, line_width, style } => {
                     let (sx0, sx1) = (x, x + length);
                     let entry = entries[k];
@@ -2759,6 +2822,7 @@ fn draw_legend(
                     // A line plot filled under its curve shows a filled box, as Origin's legend does.
                     let mut front_line = None;
                     if let Some(fill) = legend_line_sample_fill(plot) {
+                        let fill = fill::tint(fill, plot.decor.fill.transparency_pct);
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
                             fill: Some(fill),
@@ -2800,10 +2864,10 @@ fn draw_legend(
                             Some(Stroke::solid(plot.line.color, plot.line.width_pt.max(0.5))),
                         );
                     } else if matches!(plot.kind, PlotKind::Histogram | PlotKind::Box) {
-                        // An outlined box in the plot's colour, without a fill.
+                        // An outlined box in the plot's colour, filled when the boxes of the chart are.
                         out.push(Item::Rect {
                             rect: Rect { x: sx0, y: cy - fs / 2.0, w: sample, h: fs },
-                            fill: None,
+                            fill: plot.decor.boxes.fill.filter(|_| plot.kind == PlotKind::Box),
                             stroke: Some(Stroke::solid(plot.symbol.color, plot.line.width_pt.max(0.5))),
                         });
                     } else if plot.kind.is_violin() {

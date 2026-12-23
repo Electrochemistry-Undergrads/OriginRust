@@ -10,6 +10,7 @@
 
 use crate::anova::{Comparison, MeansComparison, compare_means};
 use crate::hypothesis::SampleStats;
+use crate::util::{centred, rounding_ss};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor};
 
 /// One row of the two-way table.
@@ -107,10 +108,13 @@ pub(crate) fn fit(cols: &[Vec<f64>], y: &[f64]) -> (f64, usize) {
             basis.push(v);
         }
     }
+    // The second pass takes off what the rounding of long sums left in the first.
     let mut r = y.to_vec();
-    for q in &basis {
-        let d = dot(q, &r);
-        r.iter_mut().zip(q).for_each(|(x, qx)| *x -= d * qx);
+    for _ in 0..2 {
+        for q in &basis {
+            let d = dot(q, &r);
+            r.iter_mut().zip(q).for_each(|(x, qx)| *x -= d * qx);
+        }
     }
     (dot(&r, &r), basis.len())
 }
@@ -145,7 +149,7 @@ pub(crate) fn f_test(ss: f64, df: f64, mse: f64, dfe: f64) -> (f64, f64) {
         return if ms > 0.0 { (f64::INFINITY, 0.0) } else { (f64::NAN, f64::NAN) };
     }
     let f = ms / mse;
-    let p = FisherSnedecor::new(df, dfe).map(|d| 1.0 - d.cdf(f)).unwrap_or(f64::NAN);
+    let p = FisherSnedecor::new(df, dfe).map(|d| d.sf(f)).unwrap_or(f64::NAN);
     (f, p)
 }
 
@@ -198,21 +202,23 @@ pub fn anova_two_way(a: &[usize], b: &[usize], y: &[f64], interaction: bool) -> 
     };
     let empty: &[Vec<f64>] = &[];
     let full_cols = if interaction { with(&[&ca, &cb, &cab]) } else { with(&[&ca, &cb]) };
-    let (sse, rank) = fit(&full_cols, &y);
+    // Every model has a constant, so the sums of squares are those of the numbers about their mean.
+    let about = centred(&y);
+    let (sse, rank) = fit(&full_cols, &about);
     let expected_rank = if interaction { na * nb } else { na + nb - 1 };
     if rank < expected_rank {
         return Err(TwoWayError::Disconnected);
     }
-    let (sse_no_a, rank_no_a) = fit(&if interaction { with(&[empty, &cb, &cab]) } else { with(&[&cb]) }, &y);
-    let (sse_no_b, rank_no_b) = fit(&if interaction { with(&[&ca, empty, &cab]) } else { with(&[&ca]) }, &y);
+    let (sse_no_a, rank_no_a) = fit(&if interaction { with(&[empty, &cb, &cab]) } else { with(&[&cb]) }, &about);
+    let (sse_no_b, rank_no_b) = fit(&if interaction { with(&[&ca, empty, &cab]) } else { with(&[&ca]) }, &about);
 
     let overall = SampleStats::of(&y);
-    let sst: f64 = y.iter().map(|v| (v - overall.mean).powi(2)).sum();
-    let sse = if sse <= 1e-20 * y.iter().map(|v| v * v).sum::<f64>() { 0.0 } else { sse };
+    let sst: f64 = about.iter().map(|v| v * v).sum();
+    // Sums of squares below rounding noise (constant data) count as exactly zero.
+    let noise = rounding_ss(&y, &about);
+    let sse = if sse <= noise { 0.0 } else { sse };
     let (df_error, df_model) = ((n - rank) as f64, (rank - 1) as f64);
     let mse = if df_error > 0.0 { sse / df_error } else { f64::NAN };
-    // Sums of squares below rounding noise (constant data) count as exactly zero.
-    let noise = 1e-20 * y.iter().map(|v| v * v).sum::<f64>();
     let row = |ss: f64, df: f64| {
         let ss = if ss <= noise { 0.0 } else { ss };
         let (f, p) = f_test(ss, df, mse, df_error);
@@ -221,7 +227,7 @@ pub fn anova_two_way(a: &[usize], b: &[usize], y: &[f64], interaction: bool) -> 
     let factor_a = row(sse_no_a - sse, (rank - rank_no_a) as f64);
     let factor_b = row(sse_no_b - sse, (rank - rank_no_b) as f64);
     let interaction_row = interaction.then(|| {
-        let (sse_no_ab, rank_no_ab) = fit(&with(&[&ca, &cb]), &y);
+        let (sse_no_ab, rank_no_ab) = fit(&with(&[&ca, &cb]), &about);
         row(sse_no_ab - sse, (rank - rank_no_ab) as f64)
     });
     let model = row(sst - sse, df_model);

@@ -9,6 +9,7 @@
 //! model gives each batch's mean line and its confidence bound `yhat -+ t sqrt(MSE x0' (X'X)^-1 x0)` on the
 //! model's residual degrees of freedom: one-sided at the confidence level for one specification limit, two-sided
 //! for two. A batch's shelf life is the first time from 0 where a bound reaches a limit; the study's is the smallest.
+//! Time 0 is the start of storage: dates must be turned into ages first (`argos_core` does it).
 //! Checked against numpy/scipy in `crates/calc/tests/stability_reference.rs` (made by `tools/stability-ref.py`).
 
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
@@ -60,7 +61,7 @@ pub struct Stability {
     pub p_intercepts: f64,
     /// Per batch: number of points, intercept and slope of its line under the chosen model, shelf life.
     pub batches: Vec<BatchLine>,
-    /// The smallest shelf life (infinite when no bound reaches a limit before `HORIZON` times the last time).
+    /// The smallest shelf life (infinite when no bound reaches a limit before `HORIZON` times the longest time).
     pub shelf_life: f64,
     /// Residual mean square and degrees of freedom of the chosen model, and the t quantile of the bounds.
     pub mse: f64,
@@ -70,6 +71,9 @@ pub struct Stability {
     inverse: Vec<Vec<f64>>,
     theta: Vec<f64>,
     groups: usize,
+    clock: Clock,
+    /// The mean response, which the lines were fitted about.
+    level: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -80,7 +84,7 @@ pub struct BatchLine {
     pub shelf_life: f64,
 }
 
-/// The search for a shelf life stops at this many times the last time point.
+/// The search for a shelf life stops at this many times the longest time (the time farthest from 0).
 pub const HORIZON: f64 = 10.0;
 
 /// Why the study could not be fitted.
@@ -168,6 +172,27 @@ fn row(model: StabilityModel, g: usize, b: usize, t: f64) -> Vec<f64> {
     }
 }
 
+/// The times of the design: about their mean and over their largest distance from it, so that a date (45000 days) or a
+/// small unit does not make the matrix look singular.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Clock {
+    origin: f64,
+    unit: f64,
+}
+
+impl Clock {
+    fn of(data: &[(usize, f64, f64)]) -> Clock {
+        let times: Vec<f64> = data.iter().map(|d| d.1).collect();
+        let origin = crate::util::mean(&times);
+        let unit = times.iter().map(|t| (t - origin).abs()).fold(0.0, f64::max);
+        Clock { origin, unit: if unit > 0.0 { unit } else { 1.0 } }
+    }
+
+    fn at(self, t: f64) -> f64 {
+        (t - self.origin) / self.unit
+    }
+}
+
 struct Fitted {
     theta: Vec<f64>,
     inverse: Vec<Vec<f64>>,
@@ -208,12 +233,24 @@ fn f_sf(f: f64, d1: f64, d2: f64) -> f64 {
 impl Stability {
     /// The fitted mean of batch `b` at time `t`.
     pub fn mean(&self, b: usize, t: f64) -> f64 {
-        row(self.model, self.groups, b, t).iter().zip(&self.theta).map(|(a, c)| a * c).sum()
+        let above: f64 =
+            row(self.model, self.groups, b, self.clock.at(t)).iter().zip(&self.theta).map(|(a, c)| a * c).sum();
+        self.level + above
+    }
+
+    /// The slope of batch `b`'s line.
+    fn slope(&self, b: usize) -> f64 {
+        let slope = match self.model {
+            StabilityModel::Separate => self.theta[self.groups + b],
+            StabilityModel::CommonSlope => self.theta[self.groups],
+            StabilityModel::Pooled => self.theta[1],
+        };
+        slope / self.clock.unit
     }
 
     /// The half width of the confidence bound of batch `b`'s mean at time `t`.
     pub fn half_width(&self, b: usize, t: f64) -> f64 {
-        let r = row(self.model, self.groups, b, t);
+        let r = row(self.model, self.groups, b, self.clock.at(t));
         let q: f64 = (0..r.len()).map(|i| (0..r.len()).map(|j| r[i] * self.inverse[i][j] * r[j]).sum::<f64>()).sum();
         self.t * (self.mse * q).sqrt()
     }
@@ -247,17 +284,20 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         return Err(StabilityError::NoResidualDf);
     }
     let gf = g as f64;
+    let clock = Clock::of(&data);
+    let level = crate::util::mean(&data.iter().map(|d| d.2).collect::<Vec<_>>());
+    let scaled: Vec<(usize, f64, f64)> = data.iter().map(|&(b, t, y)| (b, clock.at(t), y - level)).collect();
     let (model, p_slopes, p_intercepts, chosen) = if g == 1 {
-        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled, 1, &data)?)
+        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled, 1, &scaled)?)
     } else {
-        let m1 = fit(StabilityModel::Separate, g, &data)?;
-        let m2 = fit(StabilityModel::CommonSlope, g, &data)?;
+        let m1 = fit(StabilityModel::Separate, g, &scaled)?;
+        let m2 = fit(StabilityModel::CommonSlope, g, &scaled)?;
         let df1 = (n - 2 * g) as f64;
         let p_slopes = f_sf(((m2.sse - m1.sse) / (gf - 1.0)) / (m1.sse / df1), gf - 1.0, df1);
         if p_slopes < opts.alpha {
             (StabilityModel::Separate, p_slopes, f64::NAN, m1)
         } else {
-            let m3 = fit(StabilityModel::Pooled, g, &data)?;
+            let m3 = fit(StabilityModel::Pooled, g, &scaled)?;
             let df2 = (n - g - 1) as f64;
             let p_int = f_sf(((m3.sse - m2.sse) / (gf - 1.0)) / (m2.sse / df2), gf - 1.0, df2);
             if p_int < opts.alpha {
@@ -283,8 +323,10 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         inverse: chosen.inverse,
         theta: chosen.theta,
         groups: g,
+        clock,
+        level,
     };
-    let last = data.iter().map(|d| d.1).fold(0.0, f64::max);
+    let end = HORIZON * data.iter().map(|d| d.1.abs()).fold(0.0, f64::max);
     for b in 0..g {
         // The margin to the nearer limit: positive while both bounds are inside.
         let margin = |t: f64| {
@@ -296,34 +338,28 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
         if margin(0.0) <= 0.0 {
             return Err(StabilityError::OutAtStart);
         }
-        let end = HORIZON * last.max(1.0);
-        let steps = 2000;
+        // The mean is linear and the half width convex in time (the norm of a linear function), so the margin is
+        // concave: once it has reached 0 it never comes back, and its sign at the end tells whether there is a root.
         let mut life = f64::INFINITY;
-        let mut a = 0.0;
-        for k in 1..=steps {
-            let bnd = end * f64::from(k) / f64::from(steps);
-            if margin(bnd) <= 0.0 {
-                let mut b2 = bnd;
-                for _ in 0..200 {
-                    let mid = 0.5 * (a + b2);
-                    if mid <= a || mid >= b2 {
-                        break;
-                    }
-                    if margin(mid) > 0.0 {
-                        a = mid;
-                    } else {
-                        b2 = mid;
-                    }
+        if margin(end) <= 0.0 {
+            let (mut inside, mut outside) = (0.0, end);
+            loop {
+                let mid = 0.5 * (inside + outside);
+                if mid <= inside || mid >= outside {
+                    break;
                 }
-                life = 0.5 * (a + b2);
-                break;
+                if margin(mid) > 0.0 {
+                    inside = mid;
+                } else {
+                    outside = mid;
+                }
             }
-            a = bnd;
+            life = outside;
         }
         s.batches.push(BatchLine {
             n: data.iter().filter(|d| d.0 == b).count(),
             intercept: s.mean(b, 0.0),
-            slope: s.mean(b, 1.0) - s.mean(b, 0.0),
+            slope: s.slope(b),
             shelf_life: life,
         });
     }
@@ -348,6 +384,33 @@ mod tests {
         assert!(s.shelf_life < 10.0 && s.shelf_life > 9.0, "{}", s.shelf_life);
         let t = s.shelf_life;
         assert!((s.mean(0, t) - s.half_width(0, t) - 90.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_study_that_ends_at_time_0_does_not_depend_on_the_unit() {
+        // y = 100 - 0.5 t with a zigzag, sampled from -24 to 0: the bound meets 95 near 9.5 in every unit.
+        let life = |unit: f64| {
+            let data: Vec<(usize, f64, f64)> = (0..9)
+                .map(|i| {
+                    (0, unit * f64::from(3 * i - 24), 100.0 - 0.5 * f64::from(3 * i - 24) + f64::from(i % 2) * 0.2)
+                })
+                .collect();
+            stability(&data, StabilityOptions { lower: Some(95.0), ..Default::default() }).unwrap().shelf_life / unit
+        };
+        let months = life(1.0);
+        assert!(months > 9.0 && months < 10.5, "{months}");
+        for unit in [1e-12, 30.4, 1e6, 1e12] {
+            assert!((life(unit) - months).abs() < 1e-9 * months, "unit {unit}: {} vs {months}", life(unit));
+        }
+    }
+
+    #[test]
+    fn batches_with_one_and_the_same_value_are_pooled() {
+        let data: Vec<(usize, f64, f64)> = (0..8).map(|i| (i / 4, (i % 4) as f64, 0.1)).collect();
+        let s = stability(&data, StabilityOptions { lower: Some(0.05), ..Default::default() }).unwrap();
+        assert_eq!((s.model, s.p_slopes, s.p_intercepts), (StabilityModel::Pooled, 1.0, 1.0));
+        assert_eq!((s.mse, s.shelf_life), (0.0, f64::INFINITY));
+        assert!(s.batches.iter().all(|b| b.intercept == 0.1 && b.slope == 0.0), "{:?}", s.batches);
     }
 
     #[test]

@@ -435,6 +435,17 @@ pub fn cdf(family: Family, params: &[f64], x: f64) -> f64 {
     }
 }
 
+/// `1 - cdf`, to full precision in the upper tail too (the gamma only where the tail is not small).
+pub fn sf(family: Family, params: &[f64], x: f64) -> f64 {
+    match family {
+        Family::Normal if params[1] > 0.0 => std_normal().sf((x - params[0]) / params[1]),
+        Family::Lognormal if params[1] > 0.0 && x > 0.0 => std_normal().sf((x.ln() - params[0]) / params[1]),
+        Family::Exponential if x > 0.0 => (-x / params[0]).exp(),
+        Family::Weibull if x > 0.0 => (-(x / params[1]).powf(params[0])).exp(),
+        _ => 1.0 - cdf(family, params, x),
+    }
+}
+
 /// Log-likelihood of the numbers of `data` under the distribution.
 pub fn log_likelihood(family: Family, params: &[f64], data: &[f64]) -> f64 {
     let half_ln_2pi = 0.5 * (2.0 * std::f64::consts::PI).ln();

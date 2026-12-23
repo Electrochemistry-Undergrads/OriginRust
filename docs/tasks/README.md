@@ -107,7 +107,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T102](T102-graph-themes.md) | Save Format as Theme, Theme Organizer (graph themes) | M | done 2026-11-16 (graphing 29); left: legend themes, system themes |
 | [T103](T103-new-from-template.md) | File > New > From Template | S | done 2026-11-16 (graphing 24); left: workbook templates |
 | [T104](T104-system-templates.md) | Plot > System Templates... | S | done 2026-11-16 (graphing 24); left: Plot Setup... |
-| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer | S | Built-in browsing shipped 2026-11-16. Sample Curve and browsing saved user functions added 2026-11-29 (fitting.md). New Function / Save creation implemented 2026-12-08 (scoped checks pass; full gate/local merge pending). Existing-definition editing and the typeset equation remain open. |
+| [T105](T105-fitting-function-organizer.md) | Tools > Fitting Function Organizer | S | Built-in browsing shipped 2026-11-16. Sample Curve and browsing saved user functions added 2026-11-29 (fitting.md). New Function / Save creation implemented 2026-12-08 (scoped checks pass; full gate/local merge pending). Imported definitions are edited in place since 2026-12-22 (T742). The typeset equation remains open. |
 | [T106](T106-import-filters-manager.md) | Tools > Import Filters Manager (saved import themes) | S | Lists file types and saved themes. Per-filter drag-and-drop switches and exclusions added 2026-11-30 (import-ascii.md). Customize Menu and Edit remain open. |
 | [T107](T107-vector-plots.md) | Plot > Specialized > Vector XYAM, Vector XYXY | M | plots, legend arrows, Vector tab styling and data selectors, and XYAM angle conventions and real-world magnitude (graphing 30) |
 | [T108](T108-stock-plots.md) | Plot > Stock: High-Low-Close, Japanese Candlestick, OHLC Bar Chart | M | done 2026-11-16 (graphing 31); left: Plot Details price tabs, date X axis |
@@ -124,7 +124,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T119](T119-add-function-graph.md) | Graph > Add Function Graph... (B3 slice) | S | done 2026-11-16 (graphing 41), not measured (Origin COM unregistered); left: measure and match |
 | [T120](T120-conditional-heatmap.md) | Worksheet > Conditional Formatting > Conditional Heatmap... (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Heatmap"), not measured; increment lists + JASC-PAL added 2026-12-01; left: Other Colors mixing, other palette-file formats |
 | [T121](T121-conditional-outliers-pareto.md) | Conditional Formatting > Conditional Outliers and Conditional Pareto (B7 slice) | S | done 2026-11-17 (gui-look "Conditional Pareto and Conditional Outliers"), not measured |
-| [T122](T122-conditional-format-manager.md) | Conditional Formatting > Conditional Format Manager (B7 slice) | M | Manager shipped 2026-11-17; typed range editing 2026-11-30; row dragging with one Undo step 2026-12-08 (gui-look "Conditional Format Manager"). Fmt/strict App Clippy/31 conditional-format tests pass; full gate/local-main integration pending. Worksheet reselection remains open. |
+| [T122](T122-conditional-format-manager.md) | Conditional Formatting > Conditional Format Manager (B7 slice) | M | Manager shipped 2026-11-17; typed range editing 2026-11-30; row dragging with one Undo step 2026-12-08 (gui-look "Conditional Format Manager"). Done 2026-12-22: the range can be selected on the worksheet. |
 | [T123](T123-conditional-highlight.md) | Conditional Formatting > Conditional Highlight (B7 slice) | M | done 2026-11-17 (gui-look "Conditional Highlight"), not measured; left: dates, statistics values, whole-row extend, text custom |
 | [T124](T124-pivot-table.md) | Worksheet > Pivot Table (B7 slice) | M | done 2026-11-17 (workbook-model 13n), not measured; left: Others, extra values, user-parameter position |
 | [T129](T129-slide-show-dependent-graphs.md) | Column header > Slide Show of Dependent Graphs (B5 slice) | S | done 2026-11-18 (gui-look "Slide Show of Dependent Graphs"), not measured; left: measure and match |
@@ -209,9 +209,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T200](T200-cell-sparkline.md) | Data cell Insert Sparklines... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T202](T202-cell-image.md) | Data cell Insert Images from Files... (PNG) (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured; left: other formats |
 | [T205](T205-cell-arrow.md) | Data cell Insert Arrow, row number Insert Graph... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
-| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text, Float |
+| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; left: graph Paste Link, Paste Special |
-| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text |
+| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
@@ -366,7 +366,31 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T527](T527-lifereg-interactions.md) | Interaction terms in Life Data Regression and Cox | S | done 2026-11-29 (statistics 48) |
 | [T530](T530-turnbull-loglog.md) | Log-log confidence limits of the Turnbull survival | S | done 2026-11-30 (statistics 53) |
 | [T526](T526-numeric-factors.md) | Numeric covariates taken as factors (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
+| [T743](T743-opju-parity.md) | Read `.opju` projects with the same result as `.opj` ones (graphs, tables, formulas, matrices, notes, folders) | L | done 2026-12-22 (cloud session) |
+| [T744](T744-imported-graph-look.md) | Imported graphs look as in Origin: hidden plots, reversed axes, inset scale, label factors, fills and gradients, drawn objects (both formats) | L | done 2026-12-22 (cloud session) |
 | [T740](T740-linux-desktop-app.md) | Build and run the desktop app on Linux (eframe X11/Wayland features, dialogs, clipboard, `lp` printing, CI) | M | working 2026-12-22: run on X11 and Wayland in virtual sessions, Copy Page and file windows fixed; left: a person using it on a real GNOME or KDE desktop |
+| [T741](T741-ivium-import.md) | Import Ivium potentiostat `.idf` and `.ids` files | S | done 2026-12-22 (import-ivium.md) |
+| [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
+| [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
+| [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | done 2026-12-22 (opj-format 14.5; graphing, last section) |
+| [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | working 2026-12-22 (cloud session, branch `claude/admiring-cray-k6hgak`): the title is built as T751; now it stays on Reconstruct and the entries stay automatic (the owner's choice) |
+| [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
+| [T758](T758-implicit-fits-near-a-line.md) | Circle and ellipse fits of noisy points that lie almost on a line | M | done 2026-12-23, not measured (fitting 18); left: Origin's own answer to such points |
+| [T759](T759-stability-dates.md) | Stability study with dates as times: ages from each batch's first date, start and expiry dates | S | done 2026-12-23 (statistics 38) |
+| [T760](T760-boxcox-curve.md) | Exact fitted curve of every process capability model, also Box-Cox with an extreme lambda | S | done 2026-12-23, not measured (statistics 36) |
+| [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
+| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |
+| T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch) |
+| T757 | Gadgets > Go To... (B9) | S | working 2026-12-22 (cloud session, same branch) |
+| T815 | Named colour lists and HSL in every custom colour chooser (T58 and T59 leftovers) | M | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
+| T816 | View > Actively Update Plots; the worksheet corner's Parameters and Filter rows (B6) | M | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
+| T817 | Tools > System Variables and Tools > Protection > Protect Project (B13) | M | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
+| [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
+| [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
+| [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
+| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | done 2026-12-22, not measured (gui-look Set Data Style) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

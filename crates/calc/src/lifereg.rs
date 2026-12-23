@@ -39,6 +39,30 @@ pub struct LifeRegression {
     pub failures: usize,
     /// The covariance of `(b, ln sigma)` (`b` alone for the exponential), the inverse observed information (T437).
     pub cov: Vec<Vec<f64>>,
+    centred: Centred,
+}
+
+/// The fit on the covariates minus their means and over their sizes: predictions far from 0 keep their digits there.
+#[derive(Debug, Clone, PartialEq)]
+struct Centred {
+    means: Vec<f64>,
+    sizes: Vec<f64>,
+    /// `(b, ln sigma)` and its covariance.
+    theta: Vec<f64>,
+    cov: Vec<Vec<f64>>,
+}
+
+impl Centred {
+    /// `1` and the covariates `x` in this frame.
+    fn row(&self, x: &[f64]) -> Vec<f64> {
+        let near = x.iter().zip(&self.means).zip(&self.sizes).map(|((v, m), s)| (v - m) / s);
+        std::iter::once(1.0).chain(near).collect()
+    }
+
+    /// The fitted log time (location) at a row of [`Centred::row`].
+    fn location(&self, row: &[f64]) -> f64 {
+        row.iter().zip(&self.theta).map(|(a, b)| a * b).sum()
+    }
 }
 
 /// A predicted percentile life (T437).
@@ -62,8 +86,7 @@ impl LifeRegression {
         x.iter()
             .zip(t)
             .map(|(row, &ti)| {
-                let mu =
-                    self.coefficients[0] + row.iter().zip(&self.coefficients[1..]).map(|(a, b)| a * b).sum::<f64>();
+                let mu = self.centred.location(&self.centred.row(row));
                 let e = (ti.ln() - mu) / self.scale;
                 let cs = match self.dist {
                     LifeDist::Lognormal => -std_normal().sf(e).ln(),
@@ -80,13 +103,14 @@ impl LifeRegression {
             LifeDist::Lognormal => std_normal().inverse_cdf(p),
             _ => (-(-p).ln_1p()).ln(),
         };
-        let mut g: Vec<f64> = std::iter::once(1.0).chain(x.iter().copied()).collect();
-        let eta: f64 = self.coefficients.iter().zip(&g).map(|(b, v)| b * v).sum();
+        let mut g = self.centred.row(x);
+        let eta = self.centred.location(&g);
         if self.dist != LifeDist::Exponential {
             g.push(self.scale * w);
         }
         let log = eta + self.scale * w;
-        let var: f64 = (0..g.len()).map(|i| (0..g.len()).map(|j| g[i] * self.cov[i][j] * g[j]).sum::<f64>()).sum();
+        let var: f64 =
+            (0..g.len()).map(|i| (0..g.len()).map(|j| g[i] * self.centred.cov[i][j] * g[j]).sum::<f64>()).sum();
         let se_log = var.max(0.0).sqrt();
         let z = std_normal().inverse_cdf(0.5 + confidence / 2.0);
         Percentile { p, estimate: log.exp(), se_log, lower: (log - z * se_log).exp(), upper: (log + z * se_log).exp() }
@@ -327,46 +351,10 @@ pub fn life_regression_arbitrary(
     fit(data, &start, &fitted)
 }
 
-/// The maximization shared by both entry points: `start_lt` are the log times of the start's least squares over the
-/// rows where `used` holds (the failures, or every row that is not right-censored).
-fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
-    let (x, dist) = (data.x, data.dist);
-    let n = data.lt.len();
-    let p = x[0].len();
-    let k = p + 1;
-    let failures = used.iter().filter(|f| **f).count();
-    let free = if dist == LifeDist::Exponential { k } else { k + 1 };
-    if failures < free {
-        return Err(LifeRegError::TooFewFailures(failures));
-    }
-    // Start: least squares of the failures' log times (all rows when that is singular).
-    let rows: Vec<usize> = (0..n).filter(|&r| used[r]).collect();
-    let ls_fit = |rows: &[usize]| -> Option<(Vec<f64>, f64)> {
-        let mut xtx = vec![vec![0.0; k]; k];
-        let mut xty = vec![0.0; k];
-        for &r in rows {
-            let xr: Vec<f64> = std::iter::once(1.0).chain(x[r].iter().copied()).collect();
-            for i in 0..k {
-                xty[i] += xr[i] * start_lt[r];
-                for j in 0..k {
-                    xtx[i][j] += xr[i] * xr[j];
-                }
-            }
-        }
-        let inv = invert(&xtx)?;
-        let b: Vec<f64> = (0..k).map(|i| (0..k).map(|j| inv[i][j] * xty[j]).sum()).collect();
-        let ss: f64 = rows
-            .iter()
-            .map(|&r| (start_lt[r] - b[0] - x[r].iter().zip(&b[1..]).map(|(a, c)| a * c).sum::<f64>()).powi(2))
-            .sum();
-        Some((b, (ss / rows.len() as f64).sqrt().max(0.1)))
-    };
-    let all: Vec<usize> = (0..n).collect();
-    let (b0, s0) = ls_fit(&rows).or_else(|| ls_fit(&all)).ok_or(LifeRegError::NoConvergence)?;
-    let mut theta = b0;
-    if data.sigma_free() {
-        theta.push(s0.ln());
-    }
+/// Climbs from `theta` to the maximum of the likelihood: the parameters, the log-likelihood and the inverse of the
+/// observed information there. `None` when the likelihood or the information gives nothing usable.
+fn maximize(data: &Data<'_>, mut theta: Vec<f64>) -> Option<(Vec<f64>, f64, Vec<Vec<f64>>)> {
+    let (n, free) = (data.lt.len(), theta.len());
     let (mut ll, mut g) = data.eval(&theta);
     for _ in 0..500 {
         let gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
@@ -405,11 +393,92 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         }
     }
     if !ll.is_finite() {
-        return Err(LifeRegError::NoConvergence);
+        return None;
     }
     let h = data.hessian(&theta);
     let neg: Vec<Vec<f64>> = h.iter().map(|r| r.iter().map(|v| -v).collect()).collect();
-    let cov = invert(&neg).ok_or(LifeRegError::NoConvergence)?;
+    invert(&neg).map(|cov| (theta, ll, cov))
+}
+
+/// The fit shared by both entry points: `start_lt` are the log times of the start's least squares over the
+/// rows where `used` holds (the failures, or every row that is not right-censored).
+///
+/// The covariates are taken about their means and scaled; the intercept, the coefficients and their covariance are
+/// turned back at the end.
+fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression, LifeRegError> {
+    let (scaled, means, sizes) = crate::util::standard_columns(data.x);
+    if sizes.iter().any(|v| *v <= 0.0) {
+        return Err(LifeRegError::NoConvergence);
+    }
+    let data = Data { x: &scaled, ..data };
+    let (x, dist) = (data.x, data.dist);
+    let n = data.lt.len();
+    let p = x[0].len();
+    let k = p + 1;
+    let failures = used.iter().filter(|f| **f).count();
+    let free = if dist == LifeDist::Exponential { k } else { k + 1 };
+    if failures < free {
+        return Err(LifeRegError::TooFewFailures(failures));
+    }
+    // Start: least squares of the failures' log times (all rows when that is singular).
+    let rows: Vec<usize> = (0..n).filter(|&r| used[r]).collect();
+    let ls_fit = |rows: &[usize]| -> Option<(Vec<f64>, f64)> {
+        let mut xtx = vec![vec![0.0; k]; k];
+        let mut xty = vec![0.0; k];
+        for &r in rows {
+            let xr: Vec<f64> = std::iter::once(1.0).chain(x[r].iter().copied()).collect();
+            for i in 0..k {
+                xty[i] += xr[i] * start_lt[r];
+                for j in 0..k {
+                    xtx[i][j] += xr[i] * xr[j];
+                }
+            }
+        }
+        let inv = invert(&xtx)?;
+        let b: Vec<f64> = (0..k).map(|i| (0..k).map(|j| inv[i][j] * xty[j]).sum()).collect();
+        let ss: f64 = rows
+            .iter()
+            .map(|&r| (start_lt[r] - b[0] - x[r].iter().zip(&b[1..]).map(|(a, c)| a * c).sum::<f64>()).powi(2))
+            .sum();
+        Some((b, (ss / rows.len() as f64).sqrt().max(0.1)))
+    };
+    let all: Vec<usize> = (0..n).collect();
+    // Or no effect of the covariates at all: one far-out covariate can make the straight line useless.
+    let flat = || {
+        let v: Vec<f64> = rows.iter().map(|&r| start_lt[r]).collect();
+        let m = crate::util::mean(&v);
+        let sd = (v.iter().map(|a| (a - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let b: Vec<f64> = std::iter::once(m).chain(std::iter::repeat_n(0.0, p)).collect();
+        Some((b, sd.max(0.1)))
+    };
+    let climb = |start: Option<(Vec<f64>, f64)>| {
+        let (mut theta, s0) = start?;
+        if data.sigma_free() {
+            theta.push(s0.ln());
+        }
+        maximize(&data, theta)
+    };
+    let (near_theta, ll, near) =
+        climb(ls_fit(&rows).or_else(|| ls_fit(&all))).or_else(|| climb(flat())).ok_or(LifeRegError::NoConvergence)?;
+    // b_j = g_j / s_j and b_0 = g_0 - sum g_j m_j / s_j.
+    let back: Vec<Vec<f64>> = (0..free)
+        .map(|i| {
+            (0..free)
+                .map(|j| match (i, j) {
+                    (0, j) if j > 0 && j < k => -means[j - 1] / sizes[j - 1],
+                    (i, j) if i == j && i > 0 && i < k => 1.0 / sizes[i - 1],
+                    (i, j) => f64::from(u8::from(i == j)),
+                })
+                .collect()
+        })
+        .collect();
+    let theta: Vec<f64> = back.iter().map(|r| r.iter().zip(&near_theta).map(|(a, b)| a * b).sum()).collect();
+    let cov: Vec<Vec<f64>> = (0..free)
+        .map(|i| {
+            let left: Vec<f64> = (0..free).map(|c| (0..free).map(|r| back[i][r] * near[r][c]).sum()).collect();
+            (0..free).map(|j| left.iter().zip(&back[j]).map(|(a, b)| a * b).sum()).collect()
+        })
+        .collect();
     let se: Vec<f64> = (0..k).map(|i| cov[i][i].max(0.0).sqrt()).collect();
     let z: Vec<f64> = theta[..k].iter().zip(&se).map(|(b, s)| b / s).collect();
     let p = z.iter().map(|v| 2.0 * std_normal().sf(v.abs())).collect();
@@ -431,6 +500,7 @@ fn fit(data: Data<'_>, start_lt: &[f64], used: &[bool]) -> Result<LifeRegression
         n,
         failures,
         cov,
+        centred: Centred { means, sizes, theta: near_theta, cov: near },
     })
 }
 

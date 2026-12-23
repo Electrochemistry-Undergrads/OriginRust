@@ -3,6 +3,7 @@
 //! runs the tool on OK; a problem is shown in the window, which stays open.
 
 use super::frame::{DialogButton, button_row};
+use crate::buttons::PushButton as _;
 use argos_core::analysis::RowRange;
 use argos_core::fitting::{
     BestSubsetOutcome, BestSubsetRequest, CompareDatasetsOptions, CompareDatasetsOutcome, CompareOutcome, FitModel,
@@ -440,10 +441,10 @@ impl FitMoreDialog {
                                     }
                                 });
                             let category = self.category.clone();
-                            if ui.small_button("Select all").clicked() {
+                            if ui.small_push_button("Select all").clicked() {
                                 self.functions.iter_mut().filter(|f| f.1 == category).for_each(|f| f.2 = true);
                             }
-                            if ui.small_button("Clear").clicked() {
+                            if ui.small_push_button("Clear").clicked() {
                                 self.functions.iter_mut().for_each(|f| f.2 = false);
                             }
                         });

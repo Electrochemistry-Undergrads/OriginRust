@@ -11,6 +11,7 @@
 //! `docs/adr/0006-fit-results.md` says, and if no graph shows the column yet a new graph with the
 //! data and the fitted curve is made.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::Algorithm;
 use argos_core::fitting::{
@@ -892,7 +893,7 @@ impl FitDialog {
             FitKind::Fdf => {
                 ui.horizontal(|ui| {
                     ui.label("File Name(.FDF)");
-                    if ui.button("Choose file...").clicked()
+                    if ui.push_button("Choose file...").clicked()
                         && let Some(path) = crate::file_dialog::FileDialog::new()
                             .add_filter("Origin fit function", &["fdf", "FDF"])
                             .pick_file()
@@ -1509,15 +1510,15 @@ impl FitDialog {
                 ui.horizontal(|ui| {
                     let ok = self.model_problem.is_none();
                     let can_step = ok && self.iterative();
-                    one_iteration = ui.add_enabled(can_step, egui::Button::new("1 Iteration")).clicked();
-                    trial = ui.add_enabled(ok, egui::Button::new("Fit until converged")).clicked();
-                    revert = ui.add_enabled(!self.history.is_empty(), egui::Button::new("Revert")).clicked();
+                    one_iteration = ui.add_enabled(can_step, push(egui::Button::new("1 Iteration"))).clicked();
+                    trial = ui.add_enabled(ok, push(egui::Button::new("Fit until converged"))).clicked();
+                    revert = ui.add_enabled(!self.history.is_empty(), push(egui::Button::new("Revert"))).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        cancel = ui.button("Cancel").clicked();
-                        done = ui.add_enabled(ok, egui::Button::new("Done")).clicked();
-                        fit_and_write = ui.add_enabled(ok, egui::Button::new("Fit")).clicked();
+                        cancel = ui.push_button("Cancel").clicked();
+                        done = ui.add_enabled(ok, push(egui::Button::new("Done"))).clicked();
+                        fit_and_write = ui.add_enabled(ok, push(egui::Button::new("Fit"))).clicked();
                         let label = if self.lower_open { "Hide lower panel" } else { "Show lower panel" };
-                        if ui.small_button(label).clicked() {
+                        if ui.small_push_button(label).clicked() {
                             self.lower_open = !self.lower_open;
                         }
                     });

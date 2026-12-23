@@ -4,6 +4,7 @@
 //! (the preview); Undo takes the last Apply back in the preview; OK writes the working copy to the
 //! graph as one undo step; Cancel, Escape and closing the window drop it.
 
+use crate::buttons::{PushButton as _, push};
 use std::collections::BTreeSet;
 
 use argos_core::graph::{Axis, Coords, Frame, Graph, Layer, LayerDrawingOrder, ScaleKind, ScaleLink};
@@ -241,13 +242,13 @@ impl LayerManagementDialog {
                 ui.separator();
                 ui.add(egui::Label::new(HINT).wrap());
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.history.is_empty(), egui::Button::new("Undo")).clicked() {
+                    if ui.add_enabled(!self.history.is_empty(), push(egui::Button::new("Undo"))).clicked() {
                         self.undo();
                     }
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         result = self.commit(doc);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });
@@ -380,7 +381,7 @@ impl LayerManagementDialog {
         let kind = self.add_kind;
         let anchor =
             if kind == NewLayerKind::Normal { self.selected.first().copied().or(Some(0)) } else { self.add_parent };
-        if ui.add_enabled(anchor.is_some(), egui::Button::new("Apply")).clicked()
+        if ui.add_enabled(anchor.is_some(), push(egui::Button::new("Apply"))).clicked()
             && let Some(anchor) = anchor
         {
             let (x_scale, y_scale) = (self.add_x, self.add_y);
@@ -481,7 +482,7 @@ impl LayerManagementDialog {
                 number(ui, "Bottom Margin", &mut o.margin_bottom, 90.0);
             });
         });
-        if ui.button("Apply").clicked() {
+        if ui.push_button("Apply").clicked() {
             self.apply_arrangement(project);
         }
     }
@@ -578,7 +579,7 @@ impl LayerManagementDialog {
             }
         }
         let ready = self.mode != SizeMode::Swap || (self.swap_a.is_some() && self.swap_b.is_some());
-        if ui.add_enabled(ready, egui::Button::new("Apply")).clicked() {
+        if ui.add_enabled(ready, push(egui::Button::new("Apply"))).clicked() {
             let sel = self.selection();
             let (unit, r) = (self.unit, self.reference);
             let (w, h, l, t) = (self.width, self.height, self.left, self.top);

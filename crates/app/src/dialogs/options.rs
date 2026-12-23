@@ -3,6 +3,7 @@
 //! Tools > Autosave...); File Locations lists the folders Argos keeps its files in. Built from Origin's
 //! documented behaviour, not measured; rules in `docs/spec/gui-look.md`, "Options".
 
+use crate::buttons::PushButton as _;
 use argos_io::recovery::{AutosaveSettings, MAX_MINUTES, MIN_MINUTES};
 use eframe::egui;
 use std::path::PathBuf;
@@ -82,10 +83,10 @@ impl OptionsDialog {
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         outcome = OptionsOutcome::Done(self.autosave.clamped());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = OptionsOutcome::Cancelled;
                     }
                 });

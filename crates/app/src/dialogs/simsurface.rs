@@ -4,6 +4,7 @@
 //! functions with their own parameter values and ranges, 20 by 20 points, Noise Level (%)); Recalculate and the
 //! preview pane are not built, and the output goes to a new workbook or a new sheet (Argos's choice, 16.3).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::{Request, RowRange, SimulateSurfaceSpec, Tool};
 use argos_core::{ColumnData, Designation, Document, Project, WindowId};
 use argos_fit::simsurface as sim;
@@ -173,13 +174,13 @@ impl SimulateSurfaceDialog {
                     ui.colored_label(ui.visuals().error_fg_color, e);
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(check.is_none(), egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(check.is_none(), push(egui::Button::new("OK"))).clicked() {
                         match self.run(doc) {
                             Ok(done) => outcome = done,
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });
@@ -233,7 +234,7 @@ impl SimulateSurfaceDialog {
                 });
             },
         );
-        if ui.button("Initial values").on_hover_text("Put the values Origin's window shows back").clicked() {
+        if ui.push_button("Initial values").on_hover_text("Put the values Origin's window shows back").clicked() {
             self.reset_values();
         }
     }

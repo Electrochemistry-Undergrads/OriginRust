@@ -8,6 +8,7 @@
 //! View also draws the text without smoothing. Full Screen shows only the page over the whole
 //! screen until Esc.
 
+use crate::buttons::PushButton as _;
 use crate::graph_zoom::MARGIN;
 use argos_core::graph::PageGrid;
 use argos_core::project::ViewMode;
@@ -163,6 +164,16 @@ fn grid_underlay(scene: &Scene, scale: f64, intervals: u32) -> LayerScene {
     }
 }
 
+/// The intervals of a page grid along each page dimension: the default Origin spacings measured in a
+/// fitted page (graphing 22.12 and 22.13).
+pub fn grid_intervals(grid: PageGrid) -> u32 {
+    match grid {
+        PageGrid::Off => 0,
+        PageGrid::Object => 36,
+        PageGrid::Layer => 25,
+    }
+}
+
 /// Draws the graph-window picture, including the optional underlay and Draft View's unsmoothed text.
 pub fn raster(
     mode: ViewMode,
@@ -170,12 +181,7 @@ pub fn raster(
     scale: f64,
     grid: PageGrid,
 ) -> Result<argos_plot::Raster, argos_plot::PlotError> {
-    // The default Origin spacings measured in a fitted page (graphing 22.12 and 22.13).
-    let intervals = match grid {
-        PageGrid::Off => 0,
-        PageGrid::Object => 36,
-        PageGrid::Layer => 25,
-    };
+    let intervals = grid_intervals(grid);
     if intervals > 0 {
         scene.layers.insert(0, grid_underlay(scene, scale, intervals));
     }
@@ -315,7 +321,7 @@ impl FullScreen {
                     ui.add_space(6.0);
                     ui.checkbox(&mut self.never_remind, "Do not show this message in the future");
                     ui.add_space(6.0);
-                    if ui.button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                    if ui.push_button("OK").clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                         self.reminder = false;
                     }
                 });

@@ -9,6 +9,7 @@
 use super::frame::{
     DialogButton, description_row, dialog_theme_row, ok_cancel_apply, preview_area, read_only_box, tree_node,
 };
+use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, FindMethod, FindOptions, FitBaseline,
     FsdOptions, LimitMode, PeakBaselineSpec, PeakChainSpec, PeakFitSpec, PeakShape,
@@ -1812,7 +1813,7 @@ impl AnalysisDialog {
                     .desired_width(140.0)
                     .id(egui::Id::new("peak_theme_name")),
             );
-            if ui.button("Save as Theme").clicked() {
+            if ui.push_button("Save as Theme").clicked() {
                 self.theme_note = Some(match self.tool() {
                     Ok(Tool::PeakChain(spec)) => match argos_io::peak_themes::save(&path, &self.theme_name, &spec) {
                         Ok((name, true)) => format!("Replaced the theme {name}"),
@@ -1864,11 +1865,11 @@ impl AnalysisDialog {
             });
         });
         ui.horizontal(|ui| {
-            if ui.add_enabled(self.chain_page > 0, egui::Button::new("Prev")).clicked() {
+            if ui.add_enabled(self.chain_page > 0, push(egui::Button::new("Prev"))).clicked() {
                 self.chain_page -= 1;
             }
             // Next stops on the last page before Finish, as in Origin.
-            if ui.add_enabled(self.chain_page + 1 < pages.len(), egui::Button::new("Next")).clicked() {
+            if ui.add_enabled(self.chain_page + 1 < pages.len(), push(egui::Button::new("Next"))).clicked() {
                 self.chain_page += 1;
             }
             ui.weak("OK runs the analysis (Origin's Finish).");
@@ -2060,16 +2061,19 @@ impl AnalysisDialog {
                             ui.label(format!("Anchor points picked: {}", self.chain_picked.len()));
                             ui.horizontal(|ui| {
                                 let label = if self.anchor_picking { "Stop Picking" } else { "Pick on Graph" };
-                                if ui.button(label).clicked() {
+                                if ui.push_button(label).clicked() {
                                     self.anchor_picking = !self.anchor_picking;
                                 }
                                 if ui
-                                    .add_enabled(!self.chain_picked.is_empty(), egui::Button::new("Remove Last"))
+                                    .add_enabled(!self.chain_picked.is_empty(), push(egui::Button::new("Remove Last")))
                                     .clicked()
                                 {
                                     self.chain_picked.pop();
                                 }
-                                if ui.add_enabled(!self.chain_picked.is_empty(), egui::Button::new("Clear")).clicked() {
+                                if ui
+                                    .add_enabled(!self.chain_picked.is_empty(), push(egui::Button::new("Clear")))
+                                    .clicked()
+                                {
                                     self.chain_picked.clear();
                                 }
                             });
@@ -2159,7 +2163,7 @@ impl AnalysisDialog {
                             .response
                             .on_hover_text(format!("Peak {}", k + 1));
                         ui.label(format!("Peak {}", k + 1));
-                        if ui.small_button("Remove").clicked() {
+                        if ui.small_push_button("Remove").clicked() {
                             remove = Some(k);
                         }
                     });
@@ -2167,7 +2171,7 @@ impl AnalysisDialog {
                 if let Some(k) = remove {
                     self.chain_fit_shapes.remove(k);
                 }
-                if ui.button("Add Peak Function").clicked() {
+                if ui.push_button("Add Peak Function").clicked() {
                     self.chain_fit_shapes.push(None);
                 }
             }
@@ -2821,7 +2825,7 @@ impl AnalysisDialog {
                         ui.add(DragValue::new(from).speed(0.01));
                         ui.label("to");
                         ui.add(DragValue::new(to).speed(0.01));
-                        if ui.small_button("Remove").clicked() {
+                        if ui.small_push_button("Remove").clicked() {
                             remove = Some(i);
                         }
                     });
@@ -2829,7 +2833,7 @@ impl AnalysisDialog {
                 if let Some(i) = remove.filter(|_| self.ranges.len() > 1) {
                     self.ranges.remove(i);
                 }
-                if ui.button("Add range").clicked() {
+                if ui.push_button("Add range").clicked() {
                     let last = self.ranges.last().copied().unwrap_or((0.0, 1.0));
                     self.ranges.push(last);
                 }
@@ -4743,7 +4747,7 @@ impl AnalysisDialog {
         ui.horizontal(|ui| {
             let width = (ui.available_width() - 34.0).max(120.0);
             read_only_box(ui, &text, width);
-            if ui.button("...").on_hover_text("Choose the columns of the sheet").clicked() {
+            if ui.push_button("...").on_hover_text("Choose the columns of the sheet").clicked() {
                 self.picker = Some(self.sheet_columns_selected());
             }
         });
@@ -4808,10 +4812,10 @@ impl AnalysisDialog {
                 });
                 ui.add_space(6.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         done = Some(false);
                     }
-                    if ui.add_enabled(ticks.iter().any(|t| *t), egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ticks.iter().any(|t| *t), push(egui::Button::new("OK"))).clicked() {
                         done = Some(true);
                     }
                 });
@@ -4908,12 +4912,12 @@ impl AnalysisDialog {
                 ui.separator();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // Right to left: the arrow that hides the preview is the rightmost control.
-                    let arrow = egui::Button::new(if self.show_preview { "<<" } else { ">>" });
+                    let arrow = push(egui::Button::new(if self.show_preview { "<<" } else { ">>" }));
                     if ui.add_enabled(self.has_preview(), arrow).on_hover_text("Hide or show the preview").clicked() {
                         self.show_preview = !self.show_preview;
                     }
                     pressed = ok_cancel_apply(ui, true);
-                    if ui.add_enabled(self.has_preview(), egui::Button::new("Preview")).clicked() {
+                    if ui.add_enabled(self.has_preview(), push(egui::Button::new("Preview"))).clicked() {
                         preview_now = true;
                     }
                     ui.add_enabled(self.has_preview(), egui::Checkbox::new(&mut self.auto_preview, "Auto Preview"));
@@ -5150,7 +5154,7 @@ impl FilterDialog {
                 ui.horizontal_wrapped(|ui| {
                     ui.weak("Insert:");
                     for (short, label) in &columns {
-                        if ui.small_button(short).on_hover_text(label).clicked() {
+                        if ui.small_push_button(short).on_hover_text(label).clicked() {
                             self.condition.push_str(&format!("col({short})"));
                         }
                     }
@@ -5164,8 +5168,8 @@ impl FilterDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    run = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    run = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if run {

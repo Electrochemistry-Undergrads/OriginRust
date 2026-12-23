@@ -383,6 +383,14 @@ mod tests {
         let power = ws.columns.iter().find(|c| c.long_name == "Power").unwrap().numeric().unwrap();
         assert_eq!(power.len(), 7 * 4);
         assert!((power[0] - 0.99997).abs() < 6e-5 && (power[4] - 0.62766).abs() < 6e-5, "{power:?}");
+        // T761: two numbers per cell leave Levene's test without F; its cells are empty and the note says why.
+        let after = |name: &str| {
+            let start = names.iter().position(|n| *n == "Levene's Test").unwrap();
+            ws.columns[start..].iter().find(|c| c.long_name == name).unwrap().numeric().unwrap()
+        };
+        assert_eq!(after("Sum of Squares")[1], 0.0);
+        assert!(after("F Value")[0].is_nan() && after("Prob>F")[0].is_nan());
+        assert!(r.notes.iter().any(|n| n.starts_with("Levene's test:") && n.contains("F is not defined")));
     }
 
     #[test]

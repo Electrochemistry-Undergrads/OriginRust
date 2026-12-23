@@ -1,5 +1,6 @@
 //! The question at start-up when an earlier run left work behind: Recover, Discard or Later.
 
+use crate::buttons::PushButton as _;
 use argos_io::recovery::Recovery;
 use eframe::egui::{self, RichText};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -48,13 +49,13 @@ impl RecoveryOffer {
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Recover").clicked() {
+                    if ui.push_button("Recover").clicked() {
                         choice = RecoveryChoice::Recover;
                     }
-                    if ui.button("Discard").clicked() {
+                    if ui.push_button("Discard").clicked() {
                         choice = RecoveryChoice::Discard;
                     }
-                    if ui.button("Later").clicked() {
+                    if ui.push_button("Later").clicked() {
                         choice = RecoveryChoice::Later;
                     }
                 });

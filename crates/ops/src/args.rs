@@ -1238,7 +1238,7 @@ pub enum PanelLinkArg {
 
 #[derive(Args, Debug)]
 pub struct ExportArgs {
-    /// A .argos project or an Origin .opj project (its graphs are read) or .opju project (only its workbooks are read). For an output ending in
+    /// A .argos project or an Origin .opj or .opju project (their graphs are read). For an output ending in
     /// .opj a data file (CH Instruments text, CSV or other delimited text) is also accepted.
     pub project: PathBuf,
     /// Name of the graph (default: the only graph of the project). Repeat it to export several
@@ -3881,7 +3881,8 @@ pub enum AnalyzeTool {
         frequency: bool,
     },
     /// Stability study (ICH Q1E): --y TIME,RESPONSE[,BATCH]; per-batch lines, poolability tests and the shelf life
-    /// where a confidence bound of the mean meets a specification limit, with a graph.
+    /// where a confidence bound of the mean meets a specification limit, with a graph. A TIME column of dates counts
+    /// days from each batch's first date; other times count from 0.
     Stability {
         #[command(flatten)]
         target: TargetArgs,

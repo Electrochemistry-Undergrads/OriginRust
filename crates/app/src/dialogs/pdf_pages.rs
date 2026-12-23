@@ -1,6 +1,7 @@
 //! File > Import > PDF Tables... (T601): the pages of the chosen PDFs to read, as a list such as `1-3, 5, 8-`;
 //! empty reads every page. Rules in `argos_io::pdf_tables`.
 
+use crate::buttons::{PushButton as _, push};
 use eframe::egui;
 use std::path::PathBuf;
 
@@ -42,11 +43,11 @@ impl PdfPagesDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(error.is_none(), egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(error.is_none(), push(egui::Button::new("OK"))).clicked() {
                         outcome =
                             PdfPagesOutcome::Import { files: self.files.clone(), pages: self.pages.trim().to_string() };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = PdfPagesOutcome::Closed;
                     }
                 });

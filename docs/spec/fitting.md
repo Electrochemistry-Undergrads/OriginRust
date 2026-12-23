@@ -18,7 +18,7 @@ A user-defined function is created with `FitFunction::from_formula(name, "y0 + A
 | Maximum iterations | 400 | read from a running Origin (`maxIter` of the fit tree) |
 | Confidence level | 0.95 | Origin report |
 | Scale errors by reduced chi-square | on, also with instrumental weights; `FitOptions::scale_errors`, the NLFit window's "Scale Error with sqrt(Reduced Chi-Sqr)" box and `--no-scale-errors`. Without weights it is always on, whatever the switch says | section 6; the "always on without weights" rule is from Origin's own fit code (it forces the scaling when a data set has no weights), not measured through LabTalk |
-| Derivatives | numeric, central differences, step 6e-6 times `max(|p|, 1e-3)`, taken across bounds | ours; the differences from Origin in every compared number stay below 5e-10 |
+| Derivatives | numeric, central differences, step 6e-6 times `max(|p|, 1e-3)`, taken across bounds. The step is made shorter when the curve bends within it (second over first difference above 1e-4: a narrow peak far from zero, a tiny parameter) or when a second step, 7.389 times shorter, disagrees with it (a periodic curve far from zero repeats within the step), and longer when the change is lost in rounding (T748, `derivative.rs`) | ours; the differences from Origin in every compared number stay below 5e-10 |
 
 ## 3. Algorithm
 
@@ -193,6 +193,9 @@ Linear Fit with X Error (`FitModel::LinearXError`). Origin's routine could not b
 Storage: these tools only create ordinary worksheets and columns (no analysis-link or other new object), so the `.opj` writer needs no new warning.
 
 ## 12a. Best Subset Selection (T347, Argos's own)
+
+Each predictor is used minus its mean and divided by its length, so neither an offset nor the unit of a predictor
+changes a result (T748).
 
 Origin's Best Subset Selection is a 2025b Pro app (not in Origin 2016, not run), so the definitions are
 the textbook ones (`argos_fit::subset`). Analysis > Fitting > Best Subset Selection... (the Multiple
@@ -547,7 +550,13 @@ Analysis > Fitting > Nonlinear Implicit Curve Fit... fits `f(x, y, params) = 0` 
 - It can be scripted with the ordinary fit commands: `nlbegin iy:=(1,2) func:=Circle nltree:=tt; nlfit; nlend output:=1;` gives a normal fit report sheet `FitNL1` (title "Nonlinear Curve Fit"; both input columns listed as `Indep`, ranges `[Book1]Sheet1!A` and `!B`; the equation line `f = (x-xc)^2 + (y-yc)^2 - r^2`; status "Succeeded(100)") and a sheet `FitNLCurve1` of 3859 rows by 6 columns (a dense curve, then the data and per-point values); the report's graph column names read "B vs. A". The report's function-name cell shows another function's name (`Gauss`) when run from script: not copied. `nlbegino` with the same arguments gave no report.
 - **The numbers**: xc 2.0013316329019277 (error 0.021154562615), yc 2.9711534273535309 (0.02123133529951), r 5.0035928649486374 (0.014985779192603); t values 94.6, 139.9, 333.9; Prob>|t| 0; points 24, degrees of freedom 21, Reduced Chi-Sqr 0.0053861099224216807 (residual sum of squares 0.1131083083708553 = 21 times that), R-Square(COD) 0.99981540526164769, Adj. R-Square 0.999797824810376. The ANOVA rows hold 0. The residual plots are not made ("Attention: No plot due to compution error").
 - **What it computes** (checked against numpy and scipy, not Origin's code): the parameters are those of the **geometric** circle fit (minimising the sum of squared orthogonal distances `(sqrt((x-xc)^2+(y-yc)^2) - r)^2`): `scipy.optimize.least_squares` on the distances gives xc 2.00133163, yc 2.97115343, r 5.00359228, within 6e-8 of Origin; the algebraic fit of `f` itself (a plain least-squares fit of `f = 0`) gives 2.00176, 2.97179, 5.00406 and is not what Origin reports. `scipy.odr` (ODRPACK, implicit model) gives 2.00133163, 2.97115345, 5.00359134, sum of squared deltas 0.1130241 and errors 0.021140, 0.021217, 0.014976; Origin 0.1131083 and 0.021155, 0.021231, 0.014986; the exact distance sum is 0.1132499. So Origin's solver is an ODRPACK-type orthogonal distance fit; its residual sum of squares and errors differ from scipy's by about 0.1 %. **Argos's choice**: the exact geometric sum of squares and errors `sqrt(s^2 diag((J^T J)^-1))` with the Jacobian of the distances and `s^2 = RSS/(n - p)` (0.021161, 0.021238, 0.014990, 0.03 % above Origin's); test tolerances 1e-6 on parameters and 2e-3 relative on statistics, labelled "scipy-checked, Origin within 0.2 %".
-**Built (T91).** `argos_fit::implicit` (Circle and Ellipse by Levenberg-Marquardt on the signed orthogonal distances; the ellipse's nearest point by a bracketed angle search), `Project::fit_implicit` (sheets `FitImplicit<n>` with Parameter, Value, Standard Error, t-Value, Prob>|t|, LCL, UCL, Dependency; `FitImplicit<n>Stats`; `FitImplicitCurve<n>` with 360 segments of the closed fitted curve; a `Distance of Y` column next to the Y column), the window (a mode of the fit-more window: X and Y column, Circle or Ellipse, confidence level; starting values estimated by the Kasa circle or the half ranges), `argos fit-implicit` (with `--init`, `--rows`, `--x-range`). **Measured vs not**: the circle is checked against Origin's report (`crates/fit/tests/origin_implicit.rs`: parameters 1e-6, errors, reduced chi-square and RSS 2e-3, R-square and adjusted R-square 2e-6); **R-square uses the total sum of squares of the X and Y values stacked about their common mean** (612.7385286 for the measured data, to 1e-9; found by comparing Origin's R-square with the data) and the adjusted value `1 - (n-1)/dof (1 - R2)`; the ANOVA table is not written (Origin's rows hold 0). The ellipse is **scipy-checked, not Origin** (parameters 1e-6, errors 1e-4). Not built: PlaneMod, the Levenberg Marquardt algorithm choice, weights, fixed parameters, the residual plots, Origin's 3859-row `FitNLCurve1` (Argos writes the 360-segment curve instead).
+**Built (T91).** `argos_fit::implicit` (Circle and Ellipse by least squares on the signed orthogonal distances, see T758 below), `Project::fit_implicit` (sheets `FitImplicit<n>` with Parameter, Value, Standard Error, t-Value, Prob>|t|, LCL, UCL, Dependency; `FitImplicit<n>Stats`; `FitImplicitCurve<n>` with 360 segments of the closed fitted curve; a `Distance of Y` column next to the Y column), the window (a mode of the fit-more window: X and Y column, Circle or Ellipse, confidence level; starting values estimated by the Kasa circle or the half ranges), `argos fit-implicit` (with `--init`, `--rows`, `--x-range`). **Measured vs not**: the circle is checked against Origin's report (`crates/fit/tests/origin_implicit.rs`: parameters 1e-6, errors, reduced chi-square and RSS 2e-3, R-square and adjusted R-square 2e-6); **R-square uses the total sum of squares of the X and Y values stacked about their common mean** (612.7385286 for the measured data, to 1e-9; found by comparing Origin's R-square with the data) and the adjusted value `1 - (n-1)/dof (1 - R2)`; the ANOVA table is not written (Origin's rows hold 0). The ellipse is **scipy-checked, not Origin** (parameters 1e-6, errors 1e-4). Not built: PlaneMod, the Levenberg Marquardt algorithm choice, weights, fixed parameters, the residual plots, Origin's 3859-row `FitNLCurve1` (Argos writes the 360-segment curve instead).
+- Solved about the middle of the points and over their extent, so an offset or a unit of 1e-9 changes nothing (T748).
+- **Points almost on a line or on a short arc (T758; not measured in Origin).** The curve is solved for as `A u^2 + B v^2 + D u + E v + F = 0` with coefficients of length 1 (`argos_fit::implicit::conic`), where a huge circle lies next to the straight line and an endless ellipse next to a parabola, a pair of parallel lines or a line. Several starts (algebraic fits for several ratios of the axes, curves through some of the points, the Kasa circle) are tried; the best is taken to the end with Newton steps. `initial` still gives the Kasa circle or the half ranges.
+  - The minimum lies at a finite size: the report is that of the minimum, status Converged. A note says when a straight line (circle: `RSS(line) <= RSS (1 + t^2 / dof)`, `t` of the chosen confidence level) or an endlessly long curve (ellipse, by half axis) fits within the scatter of the points.
+  - The sum of squares only falls as the curve grows: no parameters (missing values) and no curve; status "no best circle: a straight line fits at least as well" or "no best ellipse: a parabola (a pair of parallel lines, a straight line) fits at least as well"; the distances and the residual sum of squares are those of that limit, the degrees of freedom stay `n - p`.
+  - Points on one line up to the rounding of their numbers: status "degenerate data", no parameters. Points that several ellipses fit equally well (the corners of a square): "the points do not determine one ellipse".
+  - Own starting values are followed to the minimum they lead to; a note says when the automatic ones reach a smaller sum of squares. If they lead to no finite curve, the automatic ones are used.
 - Not measured: Ellipse and PlaneMod runs, weights, the Levenberg Marquardt choice, iteration counts, fixed parameters, what the 3859 rows of `FitNLCurve1` are (the implicit curve f = 0 on a grid of the range is the natural reading) and the window's other pages.
 
 ## Fitting Function Organizer (T105, measured 2026-11-16, Origin 2016)
@@ -610,12 +619,9 @@ the reloaded definition stays selected. An unchanged Save performs no write.
 Cancel, Close, the window close button and Escape discard the draft. Editing
 leaves worksheet data, the project and undo history unchanged.
 
-The bounded editor accepts only files whose complete text can be reproduced by
-Argos's existing expression writer. Built-ins, read-only files, symbolic links,
-and definitions with extra metadata, comments, bounds, fixed or derived
-parameters, unsupported forms or other text that would be lost remain available
-for browsing. This includes otherwise equivalent imported files with different
-formatting. They are never silently converted by Save. The editor rechecks that
+A file whose complete text Argos's own writer would reproduce is edited as a whole, parameter names
+included. Any other definition that can be fitted is edited in place (T742, below). Built-ins, read-only
+files, symbolic links and definitions whose code cannot be read stay available for browsing. The editor rechecks that
 the original file exists, is a writable regular file and still has the captured
 contents before replacement; an error leaves the draft open and the original
 untouched. A changed file requires Cancel and reopening the Organizer. New
@@ -625,10 +631,28 @@ The [Organizer manual](https://docs.originlab.com/origin-help/fitfunc-organizer/
 documents modifying user functions, saving changes and cancelling unsaved edits;
 the [user-defined function tutorial](https://docs.originlab.com/tutorials/userdef-fitfunc/)
 also describes later editing through Organizer or Builder. The explicit Edit
-Function draft, fixed identity, conservative round-trip eligibility and stale-file
-checks are Argos policies. This adds no fresh Native2016 measurement. General
-editing of imported definitions, the typeset Equation, Hints, References and
-Parameter Settings remain open.
+Function draft, fixed identity, in-place editing and stale-file checks are Argos
+policies. This adds no fresh Native2016 measurement. The typeset Equation, Hints,
+References and Parameter Settings remain open.
+
+**Editing imported definitions in place (T742, 2026-12-22, Argos's own).** A definition from
+elsewhere may hold bounds, fixed parameters, constraints, derived parameters, comments and
+code that sets starting values. Edit Function shows its description, its parameters with their
+initial values (a name alone where the file gives none) and its formula in Argos's expression
+language. Save writes only what changed into the file's own text:
+
+- The description and each initial value replace their own characters. Flags such as `(F)`,
+  spaces and comments on the line stay. A missing key is added after the name.
+- A changed formula replaces the whole `[Formula]` section (its comments and temporaries too) by
+  `y = expression;`, with the file's own dependent variable. The file is then a user-defined
+  expression: a `Function Source` that names a compiled routine becomes `N/A` and `Function Type`
+  becomes `User-Defined`, so that Origin does not go on computing the old formula.
+- The parameters keep their names and order, because the file's other parts use them. A new formula must
+  still use every parameter that the old one used.
+- Formulas are written as Origin reads them, here and in the Builder: function names in small letters, `ln` as
+  `log`, `log` as `log10` and `na()` as `NANUM`.
+- The new text is read back. If anything but the change would differ, or the function could no
+  longer be fitted, Save is refused with the reason and the file stays as it was.
 
 ## Fitting Function Builder (T132, 2026-11-18, not measured)
 

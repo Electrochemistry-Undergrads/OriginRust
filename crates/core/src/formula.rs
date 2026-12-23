@@ -275,7 +275,7 @@ impl Host for SheetHost<'_> {
     fn column_has_text(&self, col: &ColumnRef) -> bool {
         self.find(col).is_some_and(|c| match &c.data {
             ColumnData::Text(_) => true,
-            ColumnData::Mixed { texts, .. } => !texts.is_empty(),
+            ColumnData::Mixed { texts, .. } => texts.values().any(|t| !t.is_empty()),
             ColumnData::Numeric(_) => false,
         })
     }

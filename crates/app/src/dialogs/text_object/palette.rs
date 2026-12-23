@@ -1,4 +1,5 @@
 //! Published Classic colours and opaque RGB text escapes (graphing 7.2-7.3).
+use crate::buttons::{PushButton as _, push};
 use crate::custom_colors::hsl;
 use argos_core::Color;
 use eframe::egui;
@@ -196,14 +197,14 @@ impl Picker {
     pub fn show(&mut self, ui: &mut egui::Ui) -> Option<TextColor> {
         let mut selected = None;
         for color in TextColor::BASIC {
-            if ui.button(color.label()).clicked() {
+            if ui.push_button(color.label()).clicked() {
                 self.seed(color.channels());
                 selected = Some(color);
             }
         }
         egui::containers::menu::SubMenuButton::new("More Classic colors").ui(ui, |ui| {
             for color in TextColor::EXTRA {
-                if ui.button(color.label()).clicked() {
+                if ui.push_button(color.label()).clicked() {
                     self.seed(color.channels());
                     selected = Some(color);
                     ui.close();
@@ -285,7 +286,7 @@ impl Picker {
                     });
                 }
                 crate::custom_colors::add_button(ui, rgb.map(|[r, g, b]| Color::rgb(r, g, b)), "Text color");
-                if ui.add_enabled(rgb.is_some(), egui::Button::new("Apply color")).clicked() {
+                if ui.add_enabled(rgb.is_some(), push(egui::Button::new("Apply color"))).clicked() {
                     selected = rgb.map(TextColor::Rgb);
                     ui.close();
                 }

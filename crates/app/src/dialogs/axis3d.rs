@@ -3,6 +3,7 @@
 //! automatic until set, and the view's Turn and Tilt (T172). Origin's 3D axis dialog was not
 //! probed; this is Argos's smaller window.
 
+use crate::buttons::PushButton as _;
 use argos_core::graph::Space3dScale;
 use argos_core::{Document, Project, WindowId};
 use eframe::egui;
@@ -151,13 +152,13 @@ impl Axis3dDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         match set_scales(doc, self.graph, self.layer, self.scales, (self.azimuth, self.elevation)) {
                             Ok(()) => result = Outcome::Done,
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Apply").clicked() {
+                    if ui.push_button("Apply").clicked() {
                         match set_scales(doc, self.graph, self.layer, self.scales, (self.azimuth, self.elevation)) {
                             Ok(()) => {
                                 self.problem = None;
@@ -170,7 +171,7 @@ impl Axis3dDialog {
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

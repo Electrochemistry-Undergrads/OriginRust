@@ -285,6 +285,7 @@ impl Writer {
             layer_drawing_order: style.layer_drawing_order,
             axis_layer_icons: style.axis_layer_icons,
             grid: style.grid,
+            snap_objects: style.snap_objects,
             master_items_on_screen: style.master_items_on_screen,
             use_master_items: style.use_master_items,
             legend_translation: style.legend_translation.clone(),
@@ -292,6 +293,9 @@ impl Writer {
         };
         if *style != supported_style {
             notes.push("the page's border, layer icons, window title choice and comments were not written".into());
+        }
+        if style.snap_objects {
+            notes.push("the page's Snap Objects to Grid switch was not written".into());
         }
         if style.layer_drawing_order != LayerDrawingOrder::default() {
             notes.push("the page's layer drawing order flag was not written".into());
@@ -548,6 +552,15 @@ impl Writer {
                 (_, true) => {
                     (frame_pt.left + frame_pt.width + tick * 3.4 + h / 2.0, frame_pt.top + frame_pt.height / 2.0, 900)
                 }
+            };
+            // T744: a title put somewhere by hand
+            let away = axis.title_distance_pt.filter(|d| d.is_finite());
+            let (cx, cy) = match (away, kind, opposite) {
+                (None, ..) => (cx, cy),
+                (Some(d), AnnKind::XTitle, false) => (cx, frame_pt.top + frame_pt.height + d),
+                (Some(d), AnnKind::XTitle, true) => (cx, frame_pt.top - d),
+                (Some(d), _, false) => (frame_pt.left - d, cy),
+                (Some(d), _, true) => (frame_pt.left + frame_pt.width + d, cy),
             };
             // T291: the title's own rotation and offset.
             let angle = match axis.title_rotation_deg.filter(|a| a.is_finite()) {
@@ -1396,7 +1409,7 @@ fn unwritten_layer_features(graph: &Graph, index: usize, roles: &[Role], notes: 
         notes.push("the number of columns of the legend was not written; its entries stand in one column".into());
     }
     for axis in [&layer.x_axis, &layer.y_axis] {
-        if axis.tick_label_source != TickLabelSource::Auto {
+        if !matches!(axis.tick_label_source, TickLabelSource::Auto | TickLabelSource::Categories) {
             notes.push("the choice of tick labels (numbers, or the cells of a column) was not written".into());
         }
         if axis.tick_label_angle_deg != 0.0 {
@@ -1557,6 +1570,7 @@ fn axis_spec(axis: &Axis, notes: &mut Vec<String>) -> AxisBlocks {
     match axis.tick_format {
         TickFormat::Auto => {}
         TickFormat::Decimal(d) => decimals = Some(d.min(15)),
+        TickFormat::ScientificAuto => scientific = true,
         TickFormat::Scientific(d) => (scientific, decimals) = (true, Some(d.min(15))),
         TickFormat::DateTime(pattern) => {
             // Origin offers a fixed list of date formats, the Date display list (T475)

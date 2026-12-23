@@ -174,7 +174,7 @@ fn a_project_never_saved_has_no_original_in_the_sidecar() {
 fn a_recovery_file_is_always_an_argos_project_never_an_opj() {
     let dir = scratch("native");
     let id = crashed(&dir, &project(&[1.0]), Some(Path::new("/lab/x.opj")));
-    assert_eq!(file_names(&dir), vec![format!("{id}.json"), format!("{id}.lock"), format!("{id}.argos")]);
+    assert_eq!(file_names(&dir), vec![format!("{id}.argos"), format!("{id}.json"), format!("{id}.lock")]);
     assert!(project_file::load(&dir.join(format!("{id}.argos"))).is_ok());
 }
 

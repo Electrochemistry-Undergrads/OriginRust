@@ -5,6 +5,7 @@
 //! Export Report... writes it as HTML or Markdown with the figures' graphs as PNG files beside it.
 
 use crate::actions::Action;
+use crate::buttons::PushButton as _;
 use argos_core::{Document, WindowId};
 use eframe::egui;
 
@@ -128,7 +129,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, id: WindowId, state: &mut NotesUi
     ui.horizontal(|ui| {
         ui.selectable_value(&mut state.preview, false, "Edit");
         ui.selectable_value(&mut state.preview, true, "Preview");
-        if ui.button("Export Report...").clicked() {
+        if ui.push_button("Export Report...").clicked() {
             actions.push(Action::ExportReport(id));
         }
     });

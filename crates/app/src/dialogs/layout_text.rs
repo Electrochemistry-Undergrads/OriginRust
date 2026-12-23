@@ -2,6 +2,7 @@
 //! and its size. OK adds it centred at the top of the page, or changes the clicked item (its box
 //! takes the new text's size, its top left corner stays), as one undo step.
 
+use crate::buttons::PushButton as _;
 use argos_core::layout_page::LayoutContent;
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -86,8 +87,8 @@ impl LayoutText {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

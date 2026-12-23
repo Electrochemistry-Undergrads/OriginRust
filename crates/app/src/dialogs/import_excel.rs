@@ -10,6 +10,7 @@ use super::import::{
 };
 use super::import_columns::ImportColumns;
 use super::import_theme::{ThemeRow, Themed};
+use crate::buttons::{PushButton as _, push};
 use argos_core::template::Template;
 use argos_io::batch::{ImportMode, PlaceOptions};
 use argos_io::chi::ChiOptions;
@@ -396,10 +397,10 @@ impl ExcelImportDialog {
                 egui::TopBottomPanel::bottom("import_excel_buttons").show_inside(ui, |ui| {
                     ui.add_space(6.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             outcome = ImportOutcome::Cancelled;
                         }
-                        if ui.add_enabled(self.can_import_columns(), egui::Button::new("OK")).clicked() {
+                        if ui.add_enabled(self.can_import_columns(), push(egui::Button::new("OK"))).clicked() {
                             outcome = self.confirm();
                         }
                         if self.files.len() > 1 {
@@ -542,7 +543,7 @@ impl ExcelImportDialog {
                     self.current = i;
                 }
                 response.context_menu(|ui| {
-                    if ui.button("Remove from the list").clicked() {
+                    if ui.push_button("Remove from the list").clicked() {
                         remove = Some(i);
                         ui.close();
                     }
@@ -552,7 +553,7 @@ impl ExcelImportDialog {
                 self.files.remove(i);
                 self.preview = None;
             }
-            if ui.small_button("Add files...").clicked()
+            if ui.small_push_button("Add files...").clicked()
                 && let Some(more) = crate::file_dialog::FileDialog::new()
                     .set_title("Add Excel workbooks")
                     .add_filter("Excel workbooks", &argos_io::excel::EXTENSIONS)
@@ -640,12 +641,12 @@ impl ExcelImportDialog {
             }
             Ok(list) => {
                 ui.horizontal(|ui| {
-                    if ui.small_button("Select all").clicked() {
+                    if ui.small_push_button("Select all").clicked() {
                         for c in list.iter_mut().filter(|c| c.is_worksheet()) {
                             c.selected = true;
                         }
                     }
-                    if ui.small_button("Clear").clicked() {
+                    if ui.small_push_button("Clear").clicked() {
                         for c in list.iter_mut() {
                             c.selected = false;
                         }

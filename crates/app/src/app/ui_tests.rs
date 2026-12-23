@@ -18,6 +18,7 @@ mod cell_format_hsl;
 mod cell_format_html;
 mod cell_format_lifetime;
 mod cell_notes;
+mod cell_wrap;
 mod color_scale;
 mod comparison_plot;
 mod cond_format;
@@ -28,6 +29,7 @@ mod custom_color_palette_riff;
 mod custom_color_wells;
 mod data_range_row_statistics;
 mod data_range_statistics;
+mod distribution_look;
 mod duplicate_entries;
 mod excel;
 mod export_themes;
@@ -52,10 +54,12 @@ mod import_columns;
 mod import_themes;
 mod label_frames;
 mod label_whiteout;
+mod layer_mouse;
 mod layer_visibility;
 mod layers;
 mod layout_page;
 mod legend_position;
+mod legend_title;
 mod live;
 mod lollipop;
 mod matrix_window;
@@ -80,6 +84,7 @@ mod shape_resize;
 mod simulate;
 mod skip_points;
 mod slope;
+mod snap_grid;
 mod sort_x;
 mod straight_line;
 mod sunburst;
@@ -116,7 +121,10 @@ mod worksheet_style_menu;
 
 /// Writes a small data file into a fresh temporary folder and returns its path.
 fn data_file(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}", std::process::id()));
+    // Tests run side by side: two with the same tag must not delete each other's folder.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("argos-app-ui-{tag}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("sample.csv");
@@ -1924,7 +1932,7 @@ fn convolution_and_correlation_open_from_signal_processing_and_write_a_new_sheet
 
 #[test]
 fn fft_opens_from_signal_processing_and_writes_a_spectrum_sheet() {
-    let mut h = start(vec![data_file("fft")]);
+    let mut h = start(vec![data_file("fft-second")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
     assert!(h.state().analysis.is_some(), "the window is open");
@@ -4776,7 +4784,7 @@ fn the_statistics_menu_makes_a_discrete_frequency() {
 /// Statistics > Stem-and-Leaf Plot... (T275) writes the lines of the display to a new sheet.
 #[test]
 fn the_statistics_menu_makes_a_stem_and_leaf_plot() {
-    let mut h = start(vec![data_file("histogram")]);
+    let mut h = start(vec![data_file("histogram-second")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Descriptive Statistics", "Stem-and-Leaf Plot..."]);
     for label in ["Auto Leaf Unit", "Auto Split Stem", "Max Number of Leaves per Stem", "Auto Trim Outliers"] {
@@ -8546,7 +8554,7 @@ fn define_name_on_a_cell_lets_formulas_read_it() {
     let mut h = start(vec![data_file("named-cell")]);
     show_window(&mut h, "Book1 - sample.csv");
     let (b, c) = (column_id(&h, "B"), column_id(&h, "C"));
-    let entries = menus::cell_menu_for(false, (b, 1), false, false, false, false, (false, false));
+    let entries = menus::cell_menu_for(false, (b, 1), false, false, false, false, (false, false, false));
     assert!(entries.iter().any(|e| matches!(e, menus::Entry::Item(i)
         if i.label == "Define Name..." && i.cmd == Some(menus::Cmd::DefineName { column: b, row: 1 }))));
     let ctx = h.ctx.clone();
@@ -8751,7 +8759,7 @@ fn the_explorer_search_box_narrows_the_window_list() {
 
 #[test]
 fn a_folder_can_be_renamed_and_deleted_with_its_windows() {
-    let mut h = start(vec![data_file("folders")]);
+    let mut h = start(vec![data_file("folders-second")]);
     let ctx = h.ctx.clone();
     h.state_mut().apply(Action::NewFolder(Vec::new()), &ctx);
     h.state_mut().apply(Action::RenameFolder(vec![0]), &ctx);

@@ -586,6 +586,75 @@ fn columns_fill_top_to_bottom_and_widen_the_legend() {
 }
 
 #[test]
+fn a_title_stands_above_the_columns_and_takes_no_entry_place() {
+    let (mut p, g) = project(4);
+    let auto = legend_automatic_text(&p, g, 0).unwrap();
+    let draw = |p: &mut Project, columns: u32, text: &str| {
+        let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+        legend.title_row = true;
+        (legend.columns, legend.text) = (columns, Some(text.into()));
+        (legend_items(&scene(p, g)).0, automatic_legend_box(p, g))
+    };
+    let row_h = 1.3 * 22.0;
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+    for columns in [1, 2, 4] {
+        let (plain, plain_box) = draw(&mut p, columns, &auto);
+        let (titled, titled_box) = draw(&mut p, columns, &format!("T\n{auto}"));
+        assert_eq!((titled.len(), titled[0].2.as_str()), (5, "T"));
+        near(titled[0].0, titled_box.x + 0.4 * 22.0);
+        near(titled[0].1, plain[0].1);
+        for (entry, was) in titled[1..].iter().zip(&plain) {
+            assert_eq!(entry.2, was.2);
+            near(entry.0, was.0);
+            near(entry.1, was.1 + row_h);
+        }
+        near(titled_box.w, plain_box.w);
+        near(titled_box.h, plain_box.h + row_h);
+    }
+    // A gap after the title moves every column; a title wider than the columns widens the frame only.
+    let long = "A title that is wider than both of the columns of the legend together";
+    let (short, short_box) = draw(&mut p, 2, &format!("T\n{auto}"));
+    let (wide, wide_box) = draw(&mut p, 2, &format!("{long}\n\\sep:50\n{auto}"));
+    for (a, b) in wide[1..].iter().zip(&short[1..]) {
+        near(a.0, b.0);
+        near(a.1, b.1 + 11.0);
+    }
+    assert!(wide_box.w > short_box.w);
+    near(wide_box.h, short_box.h + 11.0);
+    // Text without plots has no title line: its first line stays in the first column.
+    let (text, _) = draw(&mut p, 2, "a\nb\nc\nd");
+    assert_eq!((text[0].1, text[1].0), (text[2].1, text[0].0));
+}
+
+#[test]
+fn a_heading_over_each_column_keeps_its_place_without_the_title_flag() {
+    let (mut p, g) = project(4);
+    let legend = &mut p.graph_mut(g).unwrap().layers[0].legend;
+    legend.columns = 2;
+    legend.text = Some("Sample A\n\\l(1) %(1)\n\\l(2) %(2)\nSample B\n\\l(3) %(3)\n\\l(4) %(4)".into());
+    let (texts, _) = legend_items(&scene(&p, g));
+    let names: Vec<&str> = texts.iter().map(|t| t.2.as_str()).collect();
+    assert_eq!(names, ["Sample A", "Series 1", "Series 2", "Sample B", "Series 3", "Series 4"]);
+    let row_h = 1.3 * 22.0;
+    for k in 0..3 {
+        assert_eq!(texts[k].1, texts[k + 3].1, "row {k} of both columns");
+        assert!((texts[k].1 - texts[0].1 - k as f64 * row_h).abs() < 1e-9);
+    }
+    assert!(texts[3].0 > texts[1].0, "the second heading starts the second column");
+    assert!((automatic_legend_box(&p, g).h - 0.8 * 22.0 - 3.0 * row_h).abs() < 1e-9);
+}
+
+#[test]
+fn the_automatic_text_of_stacked_columns_lists_the_plots_as_drawn() {
+    let (mut p, g) = project_with_template(3, Template::StackedColumn);
+    let auto = legend_automatic_text(&p, g, 0).unwrap();
+    assert_eq!(auto, "\\l(3) %(3)\n\\l(2) %(2)\n\\l(1) %(1)");
+    let drawn = legend_items(&scene(&p, g));
+    p.graph_mut(g).unwrap().layers[0].legend.text = Some(auto);
+    assert_eq!(legend_items(&scene(&p, g)), drawn, "the text the editor starts from changes nothing");
+}
+
+#[test]
 fn wrapped_legend_captions_share_the_sample_and_keep_their_column_slots() {
     let (mut p, g) = project(3);
     let graph = p.graph_mut(g).unwrap();

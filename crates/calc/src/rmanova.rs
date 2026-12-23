@@ -9,7 +9,8 @@
 //! The between-subjects part is the intercept and the subjects.
 
 use crate::anova::{Comparison, MeansComparison, compare_means};
-use nalgebra::DMatrix;
+use crate::util::{centred, rounding_ss};
+use nalgebra::{DMatrix, DVector};
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, StudentsT};
 
 /// Why a repeated measures ANOVA could not be computed.
@@ -80,7 +81,8 @@ pub struct RmRow {
 }
 
 /// Mauchly's test of sphericity and the epsilons of one effect (only for an effect with at least two degrees
-/// of freedom and more subjects than degrees of freedom).
+/// of freedom). With no more subjects than degrees of freedom, or a singular covariance, the test does not exist
+/// (`w`, `chi_sq` and `p` are NaN); the epsilons do.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sphericity {
     pub w: f64,
@@ -159,7 +161,7 @@ fn f_upper(f: f64, d1: f64, d2: f64) -> f64 {
     if f.is_infinite() {
         return 0.0;
     }
-    FisherSnedecor::new(d1, d2).map_or(f64::NAN, |d| 1.0 - d.cdf(f))
+    FisherSnedecor::new(d1, d2).map_or(f64::NAN, |d| d.sf(f))
 }
 
 /// The orthonormal (Helmert) contrasts of `k` levels, `k - 1` rows.
@@ -213,20 +215,29 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
     if data.iter().any(|r| r.len() != cells || r.iter().any(|v| !v.is_finite())) {
         return Err(RmError::BadData);
     }
-    let y = DMatrix::from_fn(n, cells, |r, c| data[r][c]);
+    let all = data.concat();
+    // The contrasts do not see the level of a subject, so they are taken of the numbers about the subject's mean.
+    let about: Vec<f64> = data.iter().flat_map(|row| centred(row)).collect();
+    let noise = rounding_ss(&all, &about);
+    let y = DMatrix::from_row_slice(n, cells, &about);
     let nf = n as f64;
     let terms: Vec<RmTerm> = match levels.len() {
         1 => vec![RmTerm::A],
         _ if interaction => vec![RmTerm::A, RmTerm::B, RmTerm::Ab],
         _ => vec![RmTerm::A, RmTerm::B],
     };
-    let effects = terms.into_iter().map(|t| effect(t, &y, levels)).collect();
+    let effects = terms.into_iter().map(|t| effect(t, &y, levels, noise)).collect();
 
-    let grand = y.iter().sum::<f64>() / (nf * cells as f64);
-    let ss_subjects: f64 = (0..n).map(|r| cells as f64 * (y.row(r).sum() / cells as f64 - grand).powi(2)).sum();
+    let grand = crate::util::mean(&all);
+    let about = centred(&all);
+    let noise = rounding_ss(&all, &about);
+    let above_noise = |ss: f64| if ss <= noise { 0.0 } else { ss };
+    let ss_subjects = above_noise(
+        about.chunks(cells).map(|row| cells as f64 * (row.iter().sum::<f64>() / cells as f64).powi(2)).sum(),
+    );
     let df_subjects = nf - 1.0;
     let ms_subjects = ss_subjects / df_subjects;
-    let ss_int = nf * cells as f64 * grand * grand;
+    let ss_int = above_noise(nf * cells as f64 * grand * grand);
     let f_int = ss_int / ms_subjects;
     Ok(RmAnova {
         n,
@@ -238,7 +249,8 @@ pub fn rm_anova(data: &[Vec<f64>], levels: &[usize], interaction: bool) -> Resul
     })
 }
 
-fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize]) -> RmEffect {
+/// One effect of the numbers `y` about the subjects' means; a sum of squares up to `noise` is rounding and counts as 0.
+fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize], noise: f64) -> RmEffect {
     let n = y.nrows();
     let nf = n as f64;
     let w = contrasts(term, levels);
@@ -247,9 +259,12 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize]) -> RmEffect {
     let scores = y * w.transpose();
     let mean: Vec<f64> = (0..d).map(|j| scores.column(j).sum() / nf).collect();
     let ss: f64 = nf * mean.iter().map(|m| m * m).sum::<f64>();
-    let s = DMatrix::from_fn(d, d, |i, j| {
-        (0..n).map(|r| (scores[(r, i)] - mean[i]) * (scores[(r, j)] - mean[j])).sum::<f64>() / (nf - 1.0)
-    });
+    let ss = if ss <= noise { 0.0 } else { ss };
+    let dev: Vec<Vec<f64>> = scores.column_iter().map(|c| centred(c.as_slice())).collect();
+    let mut s = DMatrix::from_fn(d, d, |i, j| dev[i].iter().zip(&dev[j]).map(|(a, b)| a * b).sum::<f64>() / (nf - 1.0));
+    if (nf - 1.0) * s.trace() <= noise {
+        s.fill(0.0);
+    }
     let ss_error = (nf - 1.0) * s.trace();
     let df_error = (nf - 1.0) * df;
     let ms = ss / df;
@@ -279,10 +294,15 @@ fn effect(term: RmTerm, y: &DMatrix<f64>, levels: &[usize]) -> RmEffect {
     RmEffect { term, ss, ss_error, rows, sphericity, multivariate: multivariate(&s, &mean, n) }
 }
 
+/// True when a covariance matrix with these eigenvalues has no inverse beyond rounding.
+fn singular(roots: &DVector<f64>) -> bool {
+    roots.min() <= 1e-12 * roots.max()
+}
+
 /// Mauchly's test and the epsilons from the covariance matrix `s` of the orthonormal contrast scores.
 fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     let d = s.nrows();
-    if d < 2 || n <= d {
+    if d < 2 {
         return None;
     }
     let (df, nf) = (d as f64, n as f64);
@@ -291,25 +311,39 @@ fn sphericity(s: &DMatrix<f64>, n: usize) -> Option<Sphericity> {
     if tr.is_nan() || tr2.is_nan() || tr <= 0.0 || tr2 <= 0.0 {
         return None;
     }
-    let w = s.determinant() / (tr / df).powi(d as i32);
-    if w.is_nan() || w <= 0.0 {
-        return None;
-    }
-    let w = w.min(1.0);
-    let chi_sq = -(nf - 1.0 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * w.ln();
+    // Mauchly's W itself may be tiny with many levels; a singular covariance shows in its eigenvalues.
+    let roots = s.clone().symmetric_eigenvalues();
+    let ln_w = if n > d && !singular(&roots) {
+        (roots.iter().map(|v| v.ln()).sum::<f64>() - df * (tr / df).ln()).min(0.0)
+    } else {
+        f64::NAN
+    };
+    let w = ln_w.exp();
+    let chi_sq = -(nf - 1.0 - (2.0 * df * df + df + 2.0) / (6.0 * df)) * ln_w;
     let chi_df = df * (df + 1.0) / 2.0 - 1.0;
-    let p = ChiSquared::new(chi_df).map_or(f64::NAN, |c| 1.0 - c.cdf(chi_sq.max(0.0)));
+    let p =
+        ChiSquared::new(chi_df).map_or(f64::NAN, |c| if chi_sq.is_nan() { f64::NAN } else { c.sf(chi_sq.max(0.0)) });
     let gg = (tr * tr / (df * tr2)).clamp(1.0 / df, 1.0);
     let hf_den = df * (nf - 1.0 - df * gg);
-    let hf = if hf_den > 0.0 { ((nf * df * gg - 2.0) / hf_den).min(1.0) } else { 1.0 };
+    let hf = if n == 2 {
+        f64::NAN // 0 / 0: two subjects say nothing about it
+    } else if hf_den > 0.0 {
+        ((nf * df * gg - 2.0) / hf_den).min(1.0)
+    } else {
+        1.0
+    };
     Some(Sphericity { w, chi_sq, df: chi_df, p, greenhouse_geisser: gg, huynh_feldt: hf, lower_bound: 1.0 / df })
 }
 
 /// Pillai's trace, Wilks' lambda, Hotelling's trace and Roy's root of the effect: the one-sample Hotelling
-/// problem of the scores (a single non-zero eigenvalue `T^2 / (n - 1)`).
+/// problem of the scores (a single non-zero eigenvalue `T^2 / (n - 1)`). None with too few subjects or a singular
+/// covariance.
 fn multivariate(s: &DMatrix<f64>, mean: &[f64], n: usize) -> Option<Multivariate> {
     let d = s.nrows();
     if n <= d {
+        return None;
+    }
+    if singular(&s.clone().symmetric_eigenvalues()) {
         return None;
     }
     let inv = s.clone().try_inverse()?;

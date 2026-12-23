@@ -6,10 +6,13 @@ Every Origin menu item Argos lacks is drawn greyed with the tooltip "Not availab
 them, by menu, and tags each line with the package that will enable it. The packages and their order
 are in [PLAN.md](PLAN.md).
 
+Convert to Standard Font Size stays grey (`N`): Origin offers it only for graphs made before 8.5.1 SR0, see
+[T751](T751-legend-title.md).
+
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **52 greyed items: 45 in the menu bar, 0 on the toolbars, 7 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **47 greyed items: 42 in the menu bar, 0 on the toolbars, 5 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -69,10 +72,10 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `T126` | 0 |
 | `T127` | 0 |
 | `T128` | 0 |
-| `B2` | 3 |
-| `B3` | 3 |
+| `B2` | 1 |
+| `B3` | 0 |
 | `B4` | 0 |
-| `B5` | 4 |
+| `B5` | 3 |
 | `B6` | 7 |
 | `B7` | 0 |
 | `B8` | 0 |
@@ -83,10 +86,10 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B14` | 6 |
 | `B15` | 1 |
 | `B16` | 15 |
-| `N` | 9 |
+| `N` | 10 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 1 items, backlog packages (`B`) 42, not planned (`N`) 9.
+Briefs (`T`) hold 1 items, backlog packages (`B`) 36, not planned (`N`) 10.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -127,8 +130,7 @@ changes. The baseline labels remain open until implementation or a documented re
 
 ### Graph
 - `N` Fit Layer to Graph
-- `B3` Convert to Standard Font Size
-- `B3` Legend: Add Legend Title
+- `N` Convert to Standard Font Size
 
 ### Data
 
@@ -147,7 +149,6 @@ changes. The baseline labels remain open until implementation or a documented re
 - `N` Menu
 - `B16` Programming Control...
 - `B2` Object Properties... [Workbook]
-- `B2` Snap Layers to Grid · Snap Objects to Grid [Graph]
 - `B6` Snap to Grid · Merge cells [Workbook]
 
 ### Window
@@ -160,10 +161,8 @@ changes. The baseline labels remain open until implementation or a documented re
 ## Context menus
 
 - `B6` Worksheet data cell: Insert Variables...
-- `B5` Worksheet data cell > Set Data Style: Wrap Text
 - `B6` Worksheet corner: Parameters · Filter
 - `B16` Graph legend: Programming Control...
-- `B3` Graph legend > Legend: Add Legend Title
 - `T72` Graph page > Paste Format To: All
 
 No greyed item was found in the label-cell menu or the Integrate gadget menu.

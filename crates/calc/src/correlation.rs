@@ -39,8 +39,7 @@ pub struct Corr {
 }
 
 fn pearson_r(x: &[f64], y: &[f64]) -> f64 {
-    let n = x.len() as f64;
-    let (mx, my) = (x.iter().sum::<f64>() / n, y.iter().sum::<f64>() / n);
+    let (mx, my) = (crate::util::mean(x), crate::util::mean(y));
     let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
     for (a, b) in x.iter().zip(y) {
         let (da, db) = (a - mx, b - my);

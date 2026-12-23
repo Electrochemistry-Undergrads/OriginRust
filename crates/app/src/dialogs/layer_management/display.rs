@@ -1,5 +1,6 @@
 //! Layer Management > Display settings held until Apply.
 
+use crate::buttons::push;
 use argos_core::Color;
 use argos_core::graph::{Graph, LayerBorder, LayerDrawingOrder, LayerElementScale};
 use eframe::egui;
@@ -125,7 +126,7 @@ impl DisplayDraft {
                 changes
             })
             .filter(DisplayChanges::has_change);
-        if ui.add_enabled(changes.is_some(), egui::Button::new("Apply")).clicked() { changes } else { None }
+        if ui.add_enabled(changes.is_some(), push(egui::Button::new("Apply"))).clicked() { changes } else { None }
     }
 
     fn show_colors(&mut self, ui: &mut egui::Ui) -> DisplayChanges {

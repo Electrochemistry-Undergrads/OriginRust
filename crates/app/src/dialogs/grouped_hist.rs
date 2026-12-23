@@ -3,6 +3,7 @@
 //! GroupedHist workbook and graph (`Project::plot_grouped_histogram`); rules in
 //! `docs/spec/graphing.md`, "Grouped histogram".
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::{ColumnId, Project, WindowId};
 use eframe::egui;
 
@@ -84,14 +85,14 @@ impl GroupedHistDialog {
                 ui.weak("Origin 2026's plot; not measured (Origin 2016 has none). The bins are shared.");
                 ui.horizontal(|ui| {
                     let ok = self.data != self.group;
-                    if ui.add_enabled(ok, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(ok, push(egui::Button::new("OK"))).clicked() {
                         outcome = GroupedHistOutcome::Make {
                             data: self.columns[self.data].0,
                             group: self.columns[self.group].0,
                             separate: self.separate,
                         };
                     }
-                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         outcome = GroupedHistOutcome::Closed;
                     }
                 });

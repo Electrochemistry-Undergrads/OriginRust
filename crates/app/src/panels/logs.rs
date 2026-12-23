@@ -4,6 +4,7 @@
 
 use super::PanelId;
 use crate::actions::Action;
+use crate::buttons::push;
 use eframe::egui::{self, Color32, RichText};
 use std::time::{Duration, Instant};
 
@@ -81,7 +82,7 @@ const WARNING: Color32 = Color32::from_rgb(170, 70, 0);
 const DIM: Color32 = Color32::from_rgb(110, 110, 118);
 
 fn clear_row(ui: &mut egui::Ui, label: &str, empty: bool) -> bool {
-    ui.horizontal(|ui| ui.add_enabled(!empty, egui::Button::new(label)).clicked()).inner
+    ui.horizontal(|ui| ui.add_enabled(!empty, push(egui::Button::new(label))).clicked()).inner
 }
 
 pub fn show_messages(ui: &mut egui::Ui, logs: &Logs, actions: &mut Vec<Action>) {

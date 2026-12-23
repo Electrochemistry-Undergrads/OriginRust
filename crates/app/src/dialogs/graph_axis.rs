@@ -4,6 +4,7 @@
 //! four edges (Bottom, Top, Left, Right) on the others. The Top and Right pages control line and
 //! tick visibility. Layer Management sets the facing edge's other display choices.
 
+use crate::buttons::PushButton as _;
 use argos_core::graph::*;
 use argos_core::{Color, ColumnId};
 use argos_plot::ticks::ResolvedAxis;
@@ -234,18 +235,18 @@ fn apply_to_button(ui: &mut egui::Ui, graph: &mut Graph, li: usize, vertical: bo
     ui.menu_button("Apply To...", |ui| {
         let src = if vertical { graph.layers[li].y_axis.clone() } else { graph.layers[li].x_axis.clone() };
         let mut done = false;
-        if ui.button("Other axis of this layer").clicked() {
+        if ui.push_button("Other axis of this layer").clicked() {
             let l = &mut graph.layers[li];
             copy_axis_look(if vertical { &mut l.x_axis } else { &mut l.y_axis }, &src);
             done = true;
         }
-        if ui.button("Same axis in all layers").clicked() {
+        if ui.push_button("Same axis in all layers").clicked() {
             for l in &mut graph.layers {
                 copy_axis_look(if vertical { &mut l.y_axis } else { &mut l.x_axis }, &src);
             }
             done = true;
         }
-        if ui.button("Both axes in all layers").clicked() {
+        if ui.push_button("Both axes in all layers").clicked() {
             for l in &mut graph.layers {
                 copy_axis_look(&mut l.x_axis, &src);
                 copy_axis_look(&mut l.y_axis, &src);
@@ -269,7 +270,7 @@ fn special_ticks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&Resol
         for (i, t) in axis.special_ticks.iter_mut().enumerate() {
             ui.add(DragValue::new(&mut t.value).speed(0.1).max_decimals(8));
             ui.add(egui::TextEdit::singleline(&mut t.label).desired_width(140.0));
-            if ui.button("Remove").clicked() {
+            if ui.push_button("Remove").clicked() {
                 remove = Some(i);
             }
             ui.end_row();
@@ -278,7 +279,7 @@ fn special_ticks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&Resol
     if let Some(i) = remove {
         axis.special_ticks.remove(i);
     }
-    if ui.button("Add Tick").clicked() {
+    if ui.push_button("Add Tick").clicked() {
         let mid = resolved.map_or(0.0, |r| r.from_unit(0.5));
         axis.special_ticks.push(SpecialTick { value: mid, label: String::new() });
     }
@@ -347,7 +348,7 @@ fn breaks_tab(ui: &mut egui::Ui, axis: &mut Axis, resolved: Option<&ResolvedAxis
                         ui.add(DragValue::new(&mut b.position_pct).range(2.0..=98.0).speed(0.5));
                     }
                     optional_number(ui, &mut b.step_after, resolved.map(|r| r.step), speed);
-                    if ui.small_button("Delete").clicked() {
+                    if ui.small_push_button("Delete").clicked() {
                         remove = Some(k);
                     }
                     ui.end_row();
@@ -482,6 +483,7 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickLabelSource::Auto => "Automatic",
                             TickLabelSource::Numbers => "Numeric",
                             TickLabelSource::Column { .. } => "Text from dataset",
+                            TickLabelSource::Categories => "Categorical",
                         };
                         egui::ComboBox::from_id_salt(format!("{id}_source")).selected_text(name).show_ui(ui, |ui| {
                             // The automatic mode only exists for X: a Y axis always shows numbers.
@@ -489,6 +491,10 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                                 ui.selectable_value(&mut axis.tick_label_source, TickLabelSource::Auto, "Automatic");
                             }
                             ui.selectable_value(&mut axis.tick_label_source, TickLabelSource::Numbers, "Numeric");
+                            if !vertical {
+                                let categories = TickLabelSource::Categories;
+                                ui.selectable_value(&mut axis.tick_label_source, categories, "Categorical");
+                            }
                             let is_column = matches!(axis.tick_label_source, TickLabelSource::Column { .. });
                             let first = columns.first().map(|(c, _)| *c);
                             if ui.selectable_label(is_column, "Text from dataset").clicked()
@@ -520,29 +526,32 @@ fn tick_labels_tab(ui: &mut egui::Ui, axis: &mut Axis, vertical: bool, columns: 
                             TickFormat::Auto => 0,
                             TickFormat::Decimal(_) => 1,
                             TickFormat::Scientific(_) => 2,
+                            TickFormat::ScientificAuto => 3,
                             // Set automatically for a date column; the menu shows it as Automatic.
                             TickFormat::DateTime(_) => 0,
                         };
                         let digits = match axis.tick_format {
                             TickFormat::Decimal(d) | TickFormat::Scientific(d) => d,
-                            TickFormat::Auto | TickFormat::DateTime(_) => 2,
+                            TickFormat::Auto | TickFormat::ScientificAuto | TickFormat::DateTime(_) => 2,
                         };
                         let before = kind;
                         egui::ComboBox::from_id_salt(format!("{id}_fmt"))
-                            .selected_text(["Automatic", "Decimal", "Scientific"][kind])
+                            .selected_text(["Automatic", "Decimal", "Scientific", "Scientific (automatic)"][kind])
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(&mut kind, 0, "Automatic");
                                 ui.selectable_value(&mut kind, 1, "Decimal");
                                 ui.selectable_value(&mut kind, 2, "Scientific");
+                                ui.selectable_value(&mut kind, 3, "Scientific (automatic)");
                             });
                         let mut d = digits;
-                        if kind != 0 {
+                        if matches!(kind, 1 | 2) {
                             ui.add(DragValue::new(&mut d).range(0..=10).suffix(" digits"));
                         }
                         if kind != before || d != digits {
                             axis.tick_format = match kind {
                                 1 => TickFormat::Decimal(d),
                                 2 => TickFormat::Scientific(d),
+                                3 => TickFormat::ScientificAuto,
                                 _ => TickFormat::Auto,
                             };
                         }

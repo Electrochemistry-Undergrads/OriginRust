@@ -3,6 +3,7 @@
 //! starting with `=` makes or changes the cell formula). Rules in `argos_core::cell_formula`.
 
 use crate::actions::Action;
+use crate::buttons::PushButton as _;
 use crate::grid::{BookUi, Sel};
 use argos_core::{ColumnId, Document, WindowId};
 use eframe::egui;
@@ -73,7 +74,7 @@ pub fn show(
             // Fill Block (T633): a block whose top-left cell holds a formula.
             if let Some(((column, row), last_row, last_column)) = state.and_then(|s| formula_block(doc, book, s))
                 && ui
-                    .button("Fill Block")
+                    .push_button("Fill Block")
                     .on_hover_text("Copy the top-left cell's formula to every cell of the selected block")
                     .clicked()
             {
@@ -85,7 +86,7 @@ pub fn show(
         // Fill Down (T455): the cell's formula copied to the rows below, its relative rows shifted.
         if doc.project().cell_formula(column, row).is_some()
             && ui
-                .button("Fill Down")
+                .push_button("Fill Down")
                 .on_hover_text("Copy this formula to the rows below, as far as the sheet has data")
                 .clicked()
         {
@@ -94,7 +95,7 @@ pub fn show(
         // Fill Right (T630): the cell's formula copied to the cells on its right, its relative columns moved.
         if doc.project().cell_formula(column, row).is_some()
             && ui
-                .button("Fill Right")
+                .push_button("Fill Right")
                 .on_hover_text("Copy this formula to the cells on its right in this row")
                 .clicked()
         {

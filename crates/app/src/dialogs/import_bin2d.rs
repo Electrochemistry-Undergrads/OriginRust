@@ -4,6 +4,7 @@
 //! active, into a new matrix book named after the file (Argos's choice: Origin writes into the active
 //! worksheet). One undo step.
 
+use crate::buttons::PushButton as _;
 use argos_core::matrix::MatrixSheet;
 use argos_core::{Document, WindowId};
 use argos_io::bin2d::{BYTE_LENGTHS, Bin2dOptions, Sign, read_bin2d};
@@ -146,8 +147,8 @@ impl ImportBin2dDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    if ui.button("Cancel").clicked() {
+                    ok = ui.push_button("OK").clicked();
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });

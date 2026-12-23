@@ -5,6 +5,7 @@
 //! peak and their sum are drawn on the graph. One undo step.
 
 use super::frame::{DialogButton, button_row};
+use crate::buttons::{PushButton as _, push};
 use crate::reader;
 use argos_core::analysis::{
     AnalysisError, ChainBaseline, ChainOptions, FitBaseline, PeakChainSpec, PeakFitSpec, PeakShape, Report, Request,
@@ -210,14 +211,14 @@ impl MultiPeakDialog {
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(!self.centers.is_empty(), egui::Button::new("Remove Last")).clicked() {
+                        if ui.add_enabled(!self.centers.is_empty(), push(egui::Button::new("Remove Last"))).clicked() {
                             self.centers.pop();
                         }
-                        if ui.add_enabled(!self.centers.is_empty(), egui::Button::new("Fit")).clicked() {
+                        if ui.add_enabled(!self.centers.is_empty(), push(egui::Button::new("Fit"))).clicked() {
                             fit = true;
                         }
-                        ui.add_enabled(false, egui::Button::new("Open NLFit"));
-                        if ui.button("Cancel").clicked() {
+                        ui.add_enabled(false, push(egui::Button::new("Open NLFit")));
+                        if ui.push_button("Cancel").clicked() {
                             cancel = true;
                         }
                     });

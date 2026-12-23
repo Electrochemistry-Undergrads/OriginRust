@@ -1,6 +1,7 @@
 //! Layout > Add Graph... and Add Worksheet... (T237): choose a graph, or a worksheet, of the
 //! project; OK puts its picture on the page in the next free cell, as one undo step.
 
+use crate::buttons::PushButton as _;
 use argos_core::layout_page::LayoutContent;
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -75,8 +76,8 @@ impl LayoutAddGraph {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ok = ui.button("OK").clicked();
-                    cancel = ui.button("Cancel").clicked();
+                    ok = ui.push_button("OK").clicked();
+                    cancel = ui.push_button("Cancel").clicked();
                 });
             });
         if !open || cancel {

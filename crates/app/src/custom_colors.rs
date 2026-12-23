@@ -147,7 +147,7 @@ fn error(ui: &mut egui::Ui) {
 pub fn add_button(ui: &mut egui::Ui, color: Option<Color>, prefix: &str) {
     let values = colors();
     let enabled = color.is_some_and(|c| c.a == 255 && values.len() < MAX_COLORS && !values.contains(&c));
-    let response = ui.add_enabled(enabled, egui::Button::new("Add to Custom"));
+    let response = ui.add_enabled(enabled, crate::buttons::push(egui::Button::new("Add to Custom")));
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, format!("{prefix}: Add to Custom"))
     });

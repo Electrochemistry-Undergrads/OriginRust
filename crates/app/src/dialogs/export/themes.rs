@@ -2,6 +2,7 @@
 //! with files separate from each importer's themes. No project/window ids are saved.
 
 use super::*;
+use crate::buttons::push;
 use argos_io::themes::{ThemeStore, clean_name, update};
 use serde_json::{Value, json};
 
@@ -62,29 +63,29 @@ impl Themes {
             ui.add(egui::TextEdit::singleline(&mut shown).interactive(false).desired_width(320.0));
             ui.menu_button("▶", |ui| {
                 let named = self.names.contains(&self.selected);
-                if ui.button("Save as <default>").clicked() {
+                if ui.push_button("Save as <default>").clicked() {
                     command = Some(Command::SaveDefault);
                     ui.close();
                 }
-                if ui.add_enabled(named, egui::Button::new("Save")).clicked() {
+                if ui.add_enabled(named, push(egui::Button::new("Save"))).clicked() {
                     command = Some(Command::Save);
                     ui.close();
                 }
-                if ui.button("Save As...").clicked() {
+                if ui.push_button("Save As...").clicked() {
                     self.prompt = Some(if named { self.selected.clone() } else { String::new() });
                     self.focus_prompt = true;
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(SYSTEM).clicked() {
+                if ui.push_button(SYSTEM).clicked() {
                     command = Some(Command::Choose(SYSTEM.into()));
                     ui.close();
                 }
-                if self.has_default && ui.button("Reset").clicked() {
+                if self.has_default && ui.push_button("Reset").clicked() {
                     command = Some(Command::ResetDefault);
                     ui.close();
                 }
-                if ui.add_enabled(named, egui::Button::new("Delete...")).clicked() {
+                if ui.add_enabled(named, push(egui::Button::new("Delete..."))).clicked() {
                     self.delete = Some(self.selected.clone());
                     ui.close();
                 }
@@ -146,12 +147,12 @@ impl Themes {
                         ui.label("A theme of this name will be replaced.");
                     }
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(checked.is_ok(), egui::Button::new("OK")).clicked()
+                        if ui.add_enabled(checked.is_ok(), push(egui::Button::new("OK"))).clicked()
                             || (checked.is_ok() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
                         {
                             command = checked.ok().map(Command::SaveAs);
                         }
-                        if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                             close = true;
                         }
                     });
@@ -168,10 +169,10 @@ impl Themes {
                 .show(ctx, |ui| {
                     ui.label(format!("Delete '{name}'?"));
                     ui.horizontal(|ui| {
-                        if ui.button("Delete").clicked() {
+                        if ui.push_button("Delete").clicked() {
                             command = Some(Command::Delete(name.clone()));
                         }
-                        if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        if ui.push_button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                             close = true;
                         }
                     });

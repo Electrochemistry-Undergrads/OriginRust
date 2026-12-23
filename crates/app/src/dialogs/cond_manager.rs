@@ -1,12 +1,14 @@
 //! Worksheet > Conditional Formatting > Conditional Format Manager: the conditional formats of the
 //! active worksheet, top rule first (the upper rule wins where ranges overlap). A format can be
-//! renamed, moved up or down, or removed. Double-click the range to type a replacement.
+//! renamed, moved up or down, or removed. Double-click the range to type a replacement or to select it
+//! on the worksheet.
 //! Edit Rule opens the window that made the rule. Each change is one undo step.
 
 mod drag;
 mod range;
 
 use super::cond_format::{range_text, rule_text};
+use crate::buttons::{PushButton as _, push};
 use argos_core::condformat::CondRange;
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -46,6 +48,27 @@ impl CondManagerDialog {
         let sheet = b.active_sheet.min(b.sheets.len().checked_sub(1)?);
         let selected = (!b.sheets[sheet].cond_formats.is_empty()).then_some(0);
         Some(CondManagerDialog { book, sheet, selected, renaming: None, range_edit: None })
+    }
+
+    /// The sheet whose range is being edited, while one is.
+    pub fn picking(&self) -> Option<usize> {
+        self.range_edit.as_ref().map(|_| self.sheet)
+    }
+
+    /// Gives the range editor the keyboard again after a click elsewhere took it.
+    pub fn focus_range(&mut self) {
+        if let Some(edit) = &mut self.range_edit {
+            edit.focus = true;
+        }
+    }
+
+    /// Puts a range selected on the worksheet into the open range editor; Enter applies it as if typed.
+    pub fn pick_range(&mut self, sheet: &argos_core::Worksheet, picked: &CondRange) {
+        if let Some(edit) = &mut self.range_edit {
+            edit.text = range::format(sheet, picked);
+            edit.invalid = false;
+            edit.focus = true;
+        }
     }
 
     /// Draws the window.
@@ -191,26 +214,26 @@ impl CondManagerDialog {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let sel = self.selected;
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Edit Rule")).clicked()
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Edit Rule"))).clicked()
                         && let Some(i) = sel
                     {
                         outcome = ManagerOutcome::EditRule { sheet: sheet_index, index: i };
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i > 0), egui::Button::new("Move Up")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i > 0), push(egui::Button::new("Move Up"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i - 1));
                     }
-                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), egui::Button::new("Move Down")).clicked()
+                    if ui.add_enabled(sel.is_some_and(|i| i + 1 < count), push(egui::Button::new("Move Down"))).clicked()
                         && let Some(i) = sel
                     {
                         swap = Some((i, i + 1));
                     }
-                    if ui.add_enabled(sel.is_some(), egui::Button::new("Remove")).clicked() {
+                    if ui.add_enabled(sel.is_some(), push(egui::Button::new("Remove"))).clicked() {
                         remove = sel;
                     }
                     ui.add_space(12.0);
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = ManagerOutcome::Closed;
                     }
                 });
@@ -218,7 +241,7 @@ impl CondManagerDialog {
                     if edit.invalid {
                         ui.colored_label(ui.visuals().error_fg_color, "Enter a valid range on this worksheet.");
                     }
-                    ui.weak("Use A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
+                    ui.weak("Select the range on the worksheet, or type A[2]:C[5] for cells or A:C for whole columns. Press Enter to apply.");
                 } else {
                     ui.weak("The upper format wins. Drag a left-hand grip to reorder; double-click a name or range to edit it.");
                 }

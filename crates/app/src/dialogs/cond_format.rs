@@ -8,6 +8,7 @@ pub(crate) use palette::load as load_palette_file;
 
 use super::frame::{DialogButton, button_row};
 use super::graph_props::color_button;
+use crate::buttons::{PushButton as _, push};
 use argos_core::color::Color;
 use argos_core::condformat::heatmap::{self, Heatmap, LevelScale, LevelStep, MiddlePosition, Mixing, Target};
 use argos_core::condformat::highlight::{self, Cond, Join};
@@ -277,7 +278,7 @@ impl HeatEdit {
                 ui.add(egui::DragValue::new(&mut self.from).speed(0.1));
                 ui.label("To");
                 ui.add(egui::DragValue::new(&mut self.to).speed(0.1));
-                if ui.add_enabled(extent.is_some(), egui::Button::new("Find Min/Max")).clicked()
+                if ui.add_enabled(extent.is_some(), push(egui::Button::new("Find Min/Max"))).clicked()
                     && let Some((lo, hi)) = extent
                 {
                     (self.from, self.to) = (lo, hi);
@@ -339,7 +340,7 @@ impl HeatEdit {
                         }
                     }
                     ui.separator();
-                    if ui.button("Load JASC Palette...").clicked() {
+                    if ui.push_button("Load JASC Palette...").clicked() {
                         ui.close();
                         if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load JASC Palette")
@@ -349,7 +350,7 @@ impl HeatEdit {
                             self.load_palette(&path);
                         }
                     }
-                    if ui.button("Load Adobe ACT Palette...").clicked() {
+                    if ui.push_button("Load Adobe ACT Palette...").clicked() {
                         ui.close();
                         if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load Adobe ACT Palette")
@@ -359,7 +360,7 @@ impl HeatEdit {
                             self.load_palette(&path);
                         }
                     }
-                    if ui.button("Load Microsoft PAL Palette...").clicked() {
+                    if ui.push_button("Load Microsoft PAL Palette...").clicked() {
                         ui.close();
                         if let Some(path) = crate::file_dialog::FileDialog::new()
                             .set_title("Load Microsoft PAL Palette")

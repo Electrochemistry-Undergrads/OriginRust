@@ -4,6 +4,7 @@
 //! end-point baseline, so the straight line through the two feet is the peak's sloped baseline. One undo step.
 //! From a workbook the typed window of `analysis.rs` is used.
 
+use crate::buttons::{PushButton as _, push};
 use crate::reader;
 use argos_core::analysis::{CvChargeSpec, Report, Request, RowRange, Tool};
 use argos_core::{ColumnId, Document, Project, WindowId};
@@ -119,13 +120,13 @@ impl CvPickDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.feet.is_empty(), egui::Button::new("Remove Last")).clicked() {
+                    if ui.add_enabled(!self.feet.is_empty(), push(egui::Button::new("Remove Last"))).clicked() {
                         self.feet.pop();
                     }
-                    if ui.add_enabled(self.feet.len() == 2, egui::Button::new("Calculate")).clicked() {
+                    if ui.add_enabled(self.feet.len() == 2, push(egui::Button::new("Calculate"))).clicked() {
                         run = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         cancel = true;
                     }
                 });

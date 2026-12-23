@@ -5,6 +5,7 @@
 //! With PDF and more than one graph chosen, a check box writes them all into one multi-page PDF
 //! (Origin 2018b, expGraph `multipage`; graphing.md 9.6).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::{Document, WindowId};
 use argos_plot::{ColorDepth, ExportLayout, ExportSize, Margin, RasterOptions, SizeUnit, TiffCompression};
 use eframe::egui::{self, DragValue};
@@ -646,7 +647,7 @@ impl ExportDialog {
                             ui.label("Path");
                             ui.horizontal(|ui| {
                                 ui.add(egui::TextEdit::singleline(&mut self.path).desired_width(250.0));
-                                if ui.button("...").on_hover_text("Choose the folder").clicked()
+                                if ui.push_button("...").on_hover_text("Choose the folder").clicked()
                                     && let Some(dir) =
                                         crate::file_dialog::FileDialog::new().set_title("Export folder").pick_folder()
                                 {
@@ -784,7 +785,7 @@ impl ExportDialog {
                                                 .suffix(" dpi"),
                                         );
                                         for preset in [150.0, 300.0, 600.0, 1200.0] {
-                                            if ui.small_button(format!("{preset}")).clicked() {
+                                            if ui.small_push_button(format!("{preset}")).clicked() {
                                                 self.dpi = preset;
                                             }
                                         }
@@ -886,10 +887,10 @@ impl ExportDialog {
                     ui.separator();
                     ui.horizontal(|ui| {
                         ui.label("A file with this name exists. Replace it?");
-                        if ui.button("Replace").clicked() {
+                        if ui.push_button("Replace").clicked() {
                             outcome = self.run(doc, close, true);
                         }
-                        if ui.button("Don't replace").clicked() {
+                        if ui.push_button("Don't replace").clicked() {
                             self.pending = None;
                         }
                     });
@@ -897,11 +898,11 @@ impl ExportDialog {
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.auto_preview, "Auto Preview");
-                    if ui.button("Preview").clicked() {
+                    if ui.push_button("Preview").clicked() {
                         want_preview = true;
                     }
                     if ui
-                        .button(if self.show_preview { "<<" } else { ">>" })
+                        .push_button(if self.show_preview { "<<" } else { ">>" })
                         .on_hover_text("Hide or show the preview")
                         .clicked()
                     {
@@ -909,13 +910,13 @@ impl ExportDialog {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let can = self.can_apply();
-                        if ui.add_enabled(can, egui::Button::new("Apply")).clicked() {
+                        if ui.add_enabled(can, push(egui::Button::new("Apply"))).clicked() {
                             outcome = self.run(doc, false, false);
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             outcome = ExportOutcome::Closed;
                         }
-                        if ui.add_enabled(can, egui::Button::new("OK")).clicked() {
+                        if ui.add_enabled(can, push(egui::Button::new("OK"))).clicked() {
                             outcome = self.run(doc, true, false);
                         }
                     });

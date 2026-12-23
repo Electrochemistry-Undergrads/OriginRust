@@ -606,7 +606,12 @@ Argos's choices, all **unmeasured**:
   Dropping on the source row, outside the list, or after Escape changes no rule or history entry.
   A drag also expires if the document changes before release; it cannot apply an old row index to
   a changed list. Grips are disabled while a name or range is being edited or only one format exists.
-- Reselecting a range from the worksheet remains open.
+- A range can also be selected on the worksheet (added 2026-12-22): while a Range cell is being edited, a new
+  selection of cells, rows, columns or the whole sheet on the format's sheet replaces the text in the editor, in
+  the notation above; a block that reaches the last data row follows the data (`B[2]:B[0]`). Enter applies it and
+  Escape discards it, as for a typed range; the editor gets the keyboard back when the mouse button goes up. What was selected before the edit began, a label cell, and a selection
+  on another sheet or in another workbook change nothing. Origin's documentation says the range can be reselected
+  but not how the window behaves meanwhile; keeping the window in place, with the sheet usable beside it, is Argos's.
 
 
 #### Conditional Highlight (T123)
@@ -1398,12 +1403,45 @@ text as typed. Float works since T214 (2026-11-20, not measured): the same kind 
 default, as measured); left-aligned text (text cells, or any cell aligned left) that is wider than its
 cell runs on over the cells to its right while they are empty (no text or number, no graph, picture,
 sparkline or arrow) and visible, up to the first one that is not; hidden columns are skipped. Wrap Text
-remains disabled (it is on by default in Origin, so it would change every sheet), assigned to B5's
-worksheet text controls; it is not a Clear Formats operation. The earlier Default entry
+works since T753 (2026-12-22, not measured), see below. The earlier Default entry
 was a placeholder, not an Origin measurement. The [Origin 2016 training manual](https://blog.originlab.com/ftp/dist/Origin_2016_Intermediate_Training_Manual.pdf)
 also uses Set Data Style > Rich Text for report cells. Raw captures and control lists stay local in
 `re-workspace/scratch/t59-worksheet-dialog/`; delayed initial dialog captures and the misleadingly
 named default-action follow-up were excluded from behavioural claims.
+
+**Wrap Text (T753, 2026-12-22, not measured).** The third ticked switch of Set Data Style, one undo step.
+*Documented by OriginLab:* text longer than the cell is wide is wrapped to the cell's width, and never in
+the middle of a word ([Format Cells](https://www.originlab.com/doc/Origin-Help/FormatCells-Dialog)); from
+Origin 2023 a Rich Text cell can wrap too, its lines are centred in height, and the user changes the
+cell's height to see the effect
+([ORG-14088](https://www.originlab.com/releasenotes/detail.aspx?id=20232ORG-14088)).
+*Argos's choices:*
+
+- **Unset means off.** Origin's new sheets have Wrap Text on (measured 2016, above); Argos's cells are one
+  line until the user turns it on, so existing projects and the usual look do not change and the tick
+  shows only what the user set.
+- **Lines.** They break at blanks, and in Chinese, Japanese and Korean text between characters, but not
+  before closing or after opening punctuation and not inside full-width numbers and Latin words. The cell
+  shows whole lines only, from the first one, centred in height, so a row of the usual height shows one
+  line. Lines keep 4 px from both sides and follow the cell's alignment. While a cell is edited its text is
+  one line.
+- **What does not show is marked.** The last line ends in "…" when more text follows, and so does a word
+  wider than the cell, as text cut in a one-line cell does: "-5 to 5" never reads as "-5".
+- **Row height.** The switch never changes a row's height; the status bar then names Worksheet Properties >
+  Miscellaneous > Resize Cells to Fit Content. That command gives a wrapped cell the height of its lines.
+  A column with wrapped text keeps at least its present width: it grows only for its other cells, its
+  headings and Min Width, and Max Width still limits it.
+- **Numbers never wrap.** A number, date or time is drawn as without the switch; part of a number on a line
+  of its own would read as another number.
+- **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
+  Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
+  in "…" where the room is used up: at a cell that is not empty, has a fill, is in the selected block or is
+  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A cell
+  that is selected in a block, or has both a fill and a text colour, does not float.
+- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
+  the three.
+- **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
+- Print and worksheet image export show one line, as for Rich Text and Float.
 
 Argos's **Format Cells** window (cell/column/row menus, Format > Cell..., Set Data Style > More...)
 retains its existing manual-style subset: Font, Size (0 = Default), Bold/Italic/Underline,
@@ -2170,6 +2208,7 @@ the old tabbed app and is in git history). Element by element gaps are listed in
 | Status bar with data statistics, AU, angle unit, active object | Average/Sum/Count, AU : ON, reference and Radian boxes; reference lacks Origin's `1: ` prefix and `col[r1:r2]` range |
 | Plot Details dialog with layer/plot tree on the left, tabs; axis dialog with Horizontal/Vertical list | Same layout with OK/Cancel/Apply; several tabs and controls missing (audit B) |
 | Light, small, flat Windows controls (9 pt Segoe UI), grey workspace | Light theme, Segoe UI from the Windows font folder when present, grey workspace |
+| Flat tool buttons, grey push buttons | On purpose different, the owner's choice of 2026-12-22 (T745): white tool buttons with a dark border and blue, vermilion or green accents; blue push buttons |
 
 
 ## 8. Unknowns left after the second study

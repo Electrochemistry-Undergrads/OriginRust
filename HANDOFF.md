@@ -24,17 +24,66 @@ The program, crates (`argos-*`), commands, environment variables (`ARGOS_*`), fo
 - **Unmerged branches and worktrees** still use the old names: rename in them when taking in `main`. The Origin lock
   changed too (`Global\ArgosOriginReference`), so a worktree on the old name does not wait for one on the new name.
 
-## Cloud session of 2026-12-22 (branch `claude/admiring-keller-x39lkp`, from `main` at `10cbc1e2`)
+## Cloud session of 2026-12-22 (merged into `main` on GitHub at the owner's request)
 
-Not merged; it had no access to the board or to Origin, so check both before merging.
+It had no access to the board or to Origin. **On the Windows computer, fetch and merge `origin/main` into the local
+`main` before the next daily push**, or GitHub rejects that push. The numbers T740 to T742 were the next free ones on
+GitHub: renumber them if the board already used them.
 
 - **CI on `main` failed on every push from 2026-12-14**: the rewrite of this file broke the sentence that
   `tools/greyed-count.py` looks for, and the `check` job stopped there, before format, Clippy and the tests. The
   tool is repaired and finds the sentence below in any line wrapping. Behind it was one Clippy error (a sunburst
   test), fixed too.
 - **Linux desktop app (T740):** run for the first time, on X11 and Wayland; Copy Page and the file windows fixed.
-  The number T740 was the next free one on GitHub: renumber it if the board already used it.
-- Checked at the end: format, strict Clippy for Linux and (the app) for Windows, 6353 tests, doc tests.
+- **Conditional Format Manager (T122):** the range can be selected on the worksheet; the task is complete.
+- **Ivium files (T741):** `.idf` and `.ids` import, one sheet per data set. Every value of two public impedance files
+  was compared; a real voltammetry or chronoamperometry file has not been tried.
+- **Fitting Function Organizer (T742):** imported `.FDF` definitions are edited inside their own text.
+- **Button colours (T745):** the owner chose "Clear Sight". In new windows write `ui.push_button("OK")` or
+  `push(Button::new(..))` from `crates/app/src/buttons.rs`, not `ui.button`; in menus `ui.button` stays right.
+- **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
+  NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
+  still means not compared with Origin: its conventions, windows and defaults stay open. See the
+  [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
+  (T758 to T761), except the automatic starting values (T749). Stability studies now count dates in days from each
+  batch's first date, and a circle or ellipse fit without a best curve gives no numbers but says why.
+
+## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
+
+Merged into `main` on the owner's word. It had no access to the board or to Origin, so the claims are recorded here only.
+
+- **T743, done:** `.opj` and `.opju` files go through one import. A `.opju` file is unpacked into the records of the
+  `.opj` reader and `opj::build` makes the project from them, so a new feature of the import works for both formats at
+  once. Every read-back test of the `.opj` writer also packs its bytes as `.opju` and compares the two projects.
+  Do not add a second builder. Layout: [opju-format.md](docs/spec/opju-format.md); brief:
+  [T743](docs/tasks/T743-opju-parity.md).
+- **T744, done:** imported graphs and tables take the look they have in Origin (axes, breaks, texts, legends, fills, colour lists,
+  single points, drawn objects, heat maps, label rows, cell looks, columns made by formulas). Bytes: opj-format.md section 14;
+  what is left: [T744](docs/tasks/T744-imported-graph-look.md). Several settings could only be learned from `.opju` files.
+- **T746, done:** the fill to the next plot, the parts of box charts, the curve over a histogram and the outlines and hatches of bars of
+  imported graphs, and what is left: [T746](docs/tasks/T746-imported-graph-parts.md).
+- The numbers T743, T744 and T746 were the next free ones on GitHub: renumber them if the board already used them.
+- **Pictures of Origin inside the files:** Origin stores a preview picture of each window, in front of the *next*
+  window's record. They show how Origin itself draws the graph, so graph import can be compared without Origin.
+- Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
+  are reported instead of guessed.
+
+## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
+
+Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, T749, T754 to T757 and
+the rest of T72 are in work. It had no access to the board or to Origin, so everything below follows
+Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
+the board already used them.
+
+- **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
+  T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
+- **Add Legend Title (T751).** A stored flag (`Legend::title_row`) puts the title above all columns, so existing
+  legends draw as before.
+- **Wrap Text (T753).** Wrapped text that does not fit its cell ends in "…". Float (T214) had only stored its switch:
+  the text was still cut at its own cell. It now runs on over empty cells.
+- **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
+- The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
+  their work is there in a later form. Nothing was deleted.
 
 ## State on 2026-12-13
 
@@ -53,9 +102,9 @@ Not merged; it had no access to the board or to Origin, so check both before mer
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 52 item locations (45 menu bar, 0 toolbar, 7 context menu): 9 not planned,
-  15 scripting (`B16`), 28 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
-  re-checked, so it understates progress.
+- Greyed inventory: 47 item locations (42 menu bar, 0 toolbar, 5 context menu): 10 not planned,
+  15 scripting (`B16`), 22 others. [Parity table](docs/spec/feature-parity.md): every row was
+  checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).
 
@@ -176,9 +225,14 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run --workspace --no-fail-fast
 cargo test --workspace --doc
+cargo test -p argos-app
 python3 tools/greyed-count.py --check
 ```
 
+GitHub uses the newest stable Rust, whose Clippy knows more rules than an older one: run `rustup update stable` first, or
+the `check` job can fail on code that is clean here.
+
+`cargo test -p argos-app` is how CI runs the UI tests: all in one process, where shared state shows (LESSONS.md).
 Use a distinct `CARGO_TARGET_DIR=target/wt-<worktree>` on C: (the NVMe drive). While working, run only
 the crate you changed (`cargo nextest run -p <crate>`); take the `workspace-test` lock for a full run.
 Check free space first. App changes also need a focused UI regression and a screenshot/export check;

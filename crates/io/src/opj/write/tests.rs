@@ -64,6 +64,8 @@ fn sample_project() -> Project {
 }
 
 fn read_back(bytes: &[u8]) -> OpjImport {
+    // the same project as an `.opju` file gives the same import (T743)
+    crate::opju::testutil::assert_same_as_opju(bytes);
     read_opj_from(Cursor::new(bytes.to_vec()), Path::new("written.opj")).unwrap()
 }
 

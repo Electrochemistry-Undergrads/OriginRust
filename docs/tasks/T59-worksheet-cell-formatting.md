@@ -10,8 +10,8 @@ Remaining work includes named colour lists/project palettes, HSL in other choose
 further dialog and native precedence/sort/storage measurements, and vertical
 alignment until a supported worksheet route is established. Rich Text and Float
 are implemented separately under [T208](T208-cell-rich-text.md) and
-[T214](T214-cell-float.md), with their own limits; Wrap Text remains disabled
-under B5. Empty-label printing retains T27's documented extent policy.
+[T214](T214-cell-float.md), with their own limits, and Wrap Text under
+[T753](T753-cell-wrap-text.md). Empty-label printing retains T27's documented extent policy.
 See [GUI 3](../spec/gui-look.md) and [workbook model 13b](../spec/workbook-model.md).
 Older validation counts and then-open items below describe their dated slices;
 the earlier status audit added no runtime changes or new native measurements.

@@ -6,6 +6,7 @@ use crate::actions::{
     Action, CellOp, CopyKind, DataEdit, DataTool, GraphOp, GraphTool, ImportPick, LabelRow, SheetOp, ViewOp,
 };
 use crate::autosave::{Autosave, Due};
+use crate::buttons::PushButton as _;
 use crate::dialogs::add_layer::LayerChoice;
 use crate::dialogs::analysis::{AnalysisDialog, AnalysisKind, AnalysisOutcome, FilterDialog, FilterOutcome};
 use crate::dialogs::autosave::{AutosaveDialog, AutosaveOutcome};
@@ -118,6 +119,7 @@ use crate::recent::{self, Recent, RecentKind};
 use crate::theme;
 use crate::toolbar::{self, Bar, Toolbars};
 use crate::workspace::{WindowInfo, Workspace};
+use argos_core::cellformat::CellFormat;
 use argos_core::clipboard::CopyOptions;
 use eframe::egui::{self, RichText};
 
@@ -287,6 +289,8 @@ pub struct ArgosApp {
     set_values: Option<SetValuesDialog>,
     /// Each workbook's selection while Set Column Values is open (T423): a new selection is a picked reference.
     formula_pick: Option<std::collections::HashMap<WindowId, (crate::grid::Sel, Vec<ColumnId>, usize)>>,
+    /// The book, format sheet, active sheet and selection while a range is edited in the Conditional Format Manager.
+    cond_range_pick: Option<(WindowId, usize, usize, crate::grid::Sel, Vec<ColumnId>)>,
     analysis: Option<AnalysisDialog>,
     fit: Option<FitDialog>,
     fit_more: Option<FitMoreDialog>,
@@ -539,6 +543,7 @@ impl ArgosApp {
             multi_y: None,
             set_values: None,
             formula_pick: None,
+            cond_range_pick: None,
             analysis: None,
             fit: None,
             fit_more: None,
@@ -1142,7 +1147,7 @@ impl ArgosApp {
             .add_filter("Argos window files", &[WindowFileKind::Book.extension(), WindowFileKind::Graph.extension()])
             .add_filter("Argos project", &[project_file::EXTENSION])
             .add_filter("Origin project", &["opj"])
-            .add_filter("Origin Unicode project (workbooks only)", &["opju"]);
+            .add_filter("Origin Unicode project", &["opju"]);
         if let Some(dir) = self.folder() {
             chooser = chooser.set_directory(dir);
         }
@@ -2204,6 +2209,28 @@ impl ArgosApp {
         }
     }
 
+    /// A switch of the data cell's Set Data Style menu for the selected cells, one undo step. True when it
+    /// changed the sheet.
+    fn apply_data_style(&mut self, book: WindowId, style: CellFormat) -> bool {
+        let target = match self.format_target(book) {
+            Ok(target) => target,
+            Err(e) => {
+                self.warn(e);
+                return false;
+            }
+        };
+        let before = self.doc.revision();
+        self.doc.apply("Set Data Style", |p| {
+            if let Some(b) = p.workbook_mut(book) {
+                let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
+                if let Some(ws) = b.sheets.get_mut(at) {
+                    ws.apply_cell_format(target, style);
+                }
+            }
+        });
+        self.doc.revision() != before
+    }
+
     /// Shows a message in the status bar and keeps it in the Messages Log.
     fn say(&mut self, text: impl Into<String>) {
         let text = text.into();
@@ -2731,36 +2758,22 @@ impl ArgosApp {
                     Err(e) => self.warn(format!("{}: {e}", path.display())),
                 }
             }
-            Action::SetRichText { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    argos_core::cellformat::CellFormat { rich_text: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
+            Action::SetRichText { book, on } => {
+                self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
+            }
+            Action::SetWrapText { book, on } => {
+                // Rows keep their height, as in Origin, and a row of the usual height shows one line:
+                // say where the other lines come from.
+                if self.apply_data_style(book, CellFormat { wrap: Some(on), ..Default::default() }) && on {
+                    self.say(
+                        "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
+                         Resize Cells to Fit Content shows every line",
+                    );
                 }
-                Err(e) => self.warn(e),
-            },
-            Action::SetFloat { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    argos_core::cellformat::CellFormat { float: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
-                }
-                Err(e) => self.warn(e),
-            },
+            }
+            Action::SetFloat { book, on } => {
+                self.apply_data_style(book, CellFormat { float: Some(on), ..Default::default() });
+            }
             Action::SetCellArrow { column, row, double } => {
                 let label = if double.is_some() { "Insert Arrow" } else { "Remove Arrow" };
                 self.doc.apply(label, |p| {
@@ -3886,6 +3899,8 @@ impl ArgosApp {
                     PageSwitch::AxisLayerIcons => "Show Axis Layer Icons",
                     PageSwitch::ObjectGrid => "Show Object Grid",
                     PageSwitch::LayerGrid => "Show Layer Grid",
+                    PageSwitch::SnapObjects => "Snap Objects to Grid",
+                    PageSwitch::SnapLayers => "Snap Layers to Grid",
                     PageSwitch::MasterItemsOnScreen => "Show Master Items on Screen",
                 };
                 self.doc.apply(label, |p| {
@@ -3901,6 +3916,8 @@ impl ArgosApp {
                             PageSwitch::LayerGrid => {
                                 g.page.style.grid = if on { PageGrid::Layer } else { PageGrid::Off }
                             }
+                            PageSwitch::SnapObjects => g.page.style.snap_objects = on,
+                            PageSwitch::SnapLayers => g.page.style.snap_layers = on,
                             PageSwitch::MasterItemsOnScreen => g.page.style.master_items_on_screen = on,
                         }
                     }
@@ -4005,6 +4022,9 @@ impl ArgosApp {
             Action::EditLegendText { graph, layer } => {
                 self.text_dialog = TextDialog::legend(&self.doc, graph, layer);
             }
+            Action::AddLegendTitle { graph, layer } => {
+                self.text_dialog = TextDialog::legend_title(&self.doc, graph, layer);
+            }
             Action::AddShape { graph, layer, shape } => {
                 self.doc.apply("Add drawn object", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
@@ -4080,6 +4100,18 @@ impl ArgosApp {
                     });
                 }
             }
+            Action::PlaceLayer { graph, layer, revision, frame, resize } => {
+                if self.doc.revision() == revision {
+                    let label = if resize { "Resize layer" } else { "Move layer" };
+                    let done = self.doc.edit(label, |p| match p.graph_mut(graph) {
+                        Some(g) => g.place_layer(layer, frame).map_err(|e| e.to_string()),
+                        None => Err("The graph is gone".to_string()),
+                    });
+                    if let Err(e) = done {
+                        self.warn(e);
+                    }
+                }
+            }
             Action::MoveLayerScale { graph, layer, scale, revision, position } => {
                 if self.doc.revision() == revision && position.0.is_finite() && position.1.is_finite() {
                     self.doc.apply("Move scale", |p| {
@@ -4127,10 +4159,10 @@ impl ArgosApp {
                     }
                 });
             }
-            Action::MoveLegend { graph, layer, x, y } => {
+            Action::MoveLegend { graph, layer, position } => {
                 self.doc.apply("Move legend", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                        l.legend.position = argos_core::graph::LegendPosition::Manual { x, y };
+                        l.legend.position = position;
                     }
                 });
             }
@@ -5980,8 +6012,8 @@ impl ArgosApp {
                     .collect();
                 ui.label(egui::RichText::new(format!("{} ...", preview.join(", "))).weak());
                 ui.horizontal(|ui| {
-                    accept = ui.button("Fill Suggested Rows").clicked();
-                    close = ui.button("No Thanks").clicked();
+                    accept = ui.push_button("Fill Suggested Rows").clicked();
+                    close = ui.push_button("No Thanks").clicked();
                 });
             });
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -7947,6 +7979,38 @@ impl ArgosApp {
         }
     }
 
+    /// Conditional Format Manager (T122): while a range is being edited there, a new selection on the format's sheet
+    /// becomes the range in the editor. A selection made before the edit began, or on another sheet, changes nothing.
+    /// A click on a sheet gives the keyboard to its grid; the editor gets it back when the button goes up, so that
+    /// Enter applies what was clicked.
+    fn pick_cond_range(&mut self, ctx: &egui::Context) {
+        let target = self.cond_manager.as_ref().and_then(|d| Some((d.book, d.picking()?)));
+        if let Some(d) = self.cond_manager.as_mut().filter(|_| target.is_some())
+            && !ctx.input(|i| i.pointer.any_down())
+        {
+            let focused = ctx.memory(|m| m.focused());
+            if focused.is_none_or(|id| self.books.keys().any(|b| grid::grid_id(*b) == id)) {
+                d.focus_range();
+            }
+        }
+        let now = target.and_then(|(book, sheet)| {
+            let state = self.books.get(&book)?;
+            let active = self.doc.project().workbook(book)?.active_sheet;
+            Some((book, sheet, active, state.sel.clone(), state.selected.clone()))
+        });
+        let before = std::mem::replace(&mut self.cond_range_pick, now.clone());
+        let (Some(before), Some(now)) = (before, now) else { return };
+        // Changing the sheet tab also changes the selection: that is not a pick.
+        if before == now || (before.0, before.1, before.2) != (now.0, now.1, now.2) || now.1 != now.2 {
+            return;
+        }
+        let Ok(range) = self.cond_range(now.0) else { return };
+        let Some(sheet) = self.doc.project().workbook(now.0).and_then(|b| b.sheets.get(now.1)) else { return };
+        if let Some(d) = &mut self.cond_manager {
+            d.pick_range(sheet, &range);
+        }
+    }
+
     /// Interactive formula references (T423): while Set Column Values is open, a new selection in a sheet (one
     /// column, one cell, or cells of one column) is inserted into the formula at its cursor as `col(B)`, `col(B)[3]`
     /// or `col(B)[2:5]`, with `Sheet2!` or `[Book2]Sheet1!` in front when it is not on the window's sheet.
@@ -8473,6 +8537,8 @@ impl ArgosApp {
                 .is_some_and(|g| g.page.style.active_layer_indicator),
             axis_layer_icons: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.axis_layer_icons),
             page_grid: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.grid).unwrap_or_default(),
+            snap_objects: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_objects),
+            snap_layers: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_layers),
             master_items_on_screen: graph.and_then(|id| {
                 let g = project.graph(id)?;
                 project.master_graph_for(g).map(|_| g.page.style.master_items_on_screen)
@@ -8516,6 +8582,10 @@ impl ArgosApp {
                 project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(|l| {
                     argos_core::layer_scale::LayerScale::applies(l, argos_core::layer_scale::LayerScaleKind::Color)
                 })
+            }),
+            legend_layer: graph.and_then(|g| {
+                let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
+                crate::dialogs::text_object::legend_layer(project.graph(g)?, layer)
             }),
             can_cumulate: graph.is_some_and(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
@@ -8927,7 +8997,7 @@ impl ArgosApp {
                         "txt", "csv", "tsv", "dat", "asc", "prn", "bin", "jdx", "dx", "jcm", "wav", "spc", "nc", "edf",
                         "bdf", "rec", "isf", "ibw", "pxp", "mat", "spe", "tdms", "sav", "mzxml", "mzml", "mzdata", "0",
                         "1", "raw", "qda", "qpc", "cdf", "mdf", "abf", "h5", "hdf5", "he5", "jnb", "sas7bdat", "sie",
-                        "vms", "vamas",
+                        "vms", "vamas", "idf", "ids",
                     ],
                 )
             };
@@ -8974,13 +9044,13 @@ impl ArgosApp {
             ui.label(RichText::new(APP_NAME).size(30.0).strong());
             ui.label("Import instrument data, make figures, analyse.");
             ui.add_space(14.0);
-            if ui.button("Import data files...").clicked() {
+            if ui.push_button("Import data files...").clicked() {
                 actions.push(Action::Import(None));
             }
-            if ui.button("Open a project...").clicked() {
+            if ui.push_button("Open a project...").clicked() {
                 actions.push(Action::OpenProject);
             }
-            if ui.button("New workbook").clicked() {
+            if ui.push_button("New workbook").clicked() {
                 actions.push(Action::NewWorkbook);
             }
             ui.add_space(10.0);
@@ -9318,6 +9388,7 @@ impl ArgosApp {
             self.scale_title_dialog = None;
         }
         self.pick_formula_reference(ctx);
+        self.pick_cond_range(ctx);
         if let Some(d) = &mut self.set_values
             && !d.show(ctx, &mut self.doc)
         {
@@ -9889,7 +9960,7 @@ impl ArgosApp {
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         let (id, name) = (d.window, d.long_name.clone());
                         let short = d.short_name.clone();
                         let comments = d.comments.clone();
@@ -9926,7 +9997,7 @@ impl ArgosApp {
                             }
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         done = true;
                     }
                 });
@@ -9946,10 +10017,10 @@ impl ArgosApp {
                     ui.add(egui::TextEdit::singleline(name).desired_width(160.0)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(name.clone());
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -9991,11 +10062,11 @@ impl ArgosApp {
                     ui.add(egui::DragValue::new(count).range(1..=MAX_ADDED_COLUMNS)).labelled_by(label.id);
                 });
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         add = Some(*count);
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
                 });
@@ -10026,7 +10097,7 @@ impl ArgosApp {
                         ui.end_row();
                     });
                     ui.horizontal(|ui| {
-                        if ui.button("OK").clicked() {
+                        if ui.push_button("OK").clicked() {
                             let (book, sheet, name, long) =
                                 (d.book, d.sheet, d.name.clone(), d.long_name.trim().to_string());
                             let name = name.trim().to_string();
@@ -10066,7 +10137,7 @@ impl ArgosApp {
                             }
                             done = true;
                         }
-                        if ui.button("Cancel").clicked() {
+                        if ui.push_button("Cancel").clicked() {
                             done = true;
                         }
                     });
@@ -10121,7 +10192,7 @@ impl ArgosApp {
                     ui.label(text);
                 });
                 ui.add_space(8.0);
-                if ui.button("OK").clicked() {
+                if ui.push_button("OK").clicked() {
                     close = true;
                 }
             });
@@ -10202,13 +10273,13 @@ impl ArgosApp {
                 ui.label("Save them first?");
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.push_button("Save").clicked() {
                         answer = Some(0);
                     }
-                    if ui.button("Don't save").clicked() {
+                    if ui.push_button("Don't save").clicked() {
                         answer = Some(1);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         answer = Some(2);
                     }
                 });
@@ -10650,7 +10721,7 @@ fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
 
 /// The lines of [`fit_lines`] that come from the report alone.
 fn fit_report_lines(r: &argos_core::fitting::Report) -> Vec<String> {
-    let n = |v: f64| argos_core::format::format_general(v, 6);
+    let n = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
     let mut lines = vec![format!("{}: {}", r.model, r.equation)];
     for p in &r.params {
         lines.push(if p.fixed {
@@ -10701,6 +10772,12 @@ pub(crate) fn delete_columns(project: &mut Project, columns: &[ColumnId]) {
                         }
                         if p.y_error.is_some_and(|e| columns.contains(&e)) {
                             p.y_error = None;
+                        }
+                        if p.error.minus_column.is_some_and(|e| columns.contains(&e)) {
+                            p.error.minus_column = None;
+                        }
+                        if p.decor.colors.as_ref().and_then(|c| c.by).is_some_and(|c| columns.contains(&c)) {
+                            p.decor.colors = None;
                         }
                         if p.x_error.is_some_and(|e| columns.contains(&e)) {
                             p.x_error = None;

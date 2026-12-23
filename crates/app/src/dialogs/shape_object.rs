@@ -3,6 +3,7 @@
 //! are one undo step each.
 
 use super::graph_props::{color_button, dash_ui};
+use crate::buttons::PushButton as _;
 use argos_core::graph::Dash;
 use argos_core::shape::{Shape, ShapeKind};
 use argos_core::{Color, Document, WindowId};
@@ -20,6 +21,8 @@ pub struct ShapeDialog {
     fill: Color,
     head: f64,
     head_at_start: bool,
+    /// Origin's Behind Data.
+    behind_data: bool,
 }
 
 impl ShapeDialog {
@@ -38,6 +41,7 @@ impl ShapeDialog {
             fill: s.fill.unwrap_or(Color::rgba(200, 220, 255, 255)),
             head: s.head_pt,
             head_at_start: s.head_at_start,
+            behind_data: s.behind_data,
         })
     }
 
@@ -93,17 +97,20 @@ impl ShapeDialog {
                         ui.checkbox(&mut self.head_at_start, "Also at the start");
                         ui.end_row();
                     }
+                    ui.label("Layer");
+                    ui.checkbox(&mut self.behind_data, "Behind Data");
+                    ui.end_row();
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         self.apply(doc);
                         close = true;
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         close = true;
                     }
-                    if ui.button("Apply").clicked() {
+                    if ui.push_button("Apply").clicked() {
                         self.apply(doc);
                     }
                 });
@@ -120,6 +127,7 @@ impl ShapeDialog {
             s.fill = (!self.kind.is_linear() && self.filled).then_some(self.fill);
             s.head_pt = self.head;
             s.head_at_start = self.head_at_start && self.kind == ShapeKind::Arrow;
+            s.behind_data = self.behind_data;
         };
         doc.apply("Edit drawn object", |p| {
             if let Some(s) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)).and_then(|l| l.shapes.get_mut(k))

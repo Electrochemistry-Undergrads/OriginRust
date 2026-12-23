@@ -4,6 +4,7 @@
 //! `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`, "Fill Column With patterns".
 
 use super::frame::{description_row, dialog_theme_row};
+use crate::buttons::{PushButton as _, push};
 use argos_core::ColumnId;
 use argos_core::datetime::{self, DatePattern, TimePattern};
 use argos_core::fill_pattern::{DateUnit, FillMode, FillPattern};
@@ -371,13 +372,13 @@ impl FillPatternDialog {
                     ui.label(RichText::new(p).color(Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!empty_text, egui::Button::new("OK")).clicked() {
+                    if ui.add_enabled(!empty_text, push(egui::Button::new("OK"))).clicked() {
                         match self.pattern() {
                             Ok(p) => outcome = FillOutcome::Fill(self.columns.clone(), p),
                             Err(e) => self.problem = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = FillOutcome::Closed;
                     }
                 });

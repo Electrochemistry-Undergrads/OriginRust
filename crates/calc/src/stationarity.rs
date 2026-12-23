@@ -170,27 +170,48 @@ pub fn schwert_lags(n: usize) -> usize {
 
 /// Least squares of `y` on the columns `x` (rows of regressors): coefficients, their standard errors and SSR.
 fn ols(x: &[Vec<f64>], y: &[f64]) -> Result<(Vec<f64>, Vec<f64>, f64), StationarityError> {
-    let k = x[0].len();
-    let mut xtx = vec![vec![0.0; k]; k];
-    let mut xty = vec![0.0; k];
-    for (r, yi) in x.iter().zip(y) {
-        for i in 0..k {
-            xty[i] += r[i] * yi;
-            for j in 0..k {
-                xtx[i][j] += r[i] * r[j];
-            }
-        }
-    }
-    let inv = invert(&xtx).ok_or(StationarityError::Singular)?;
-    let beta: Vec<f64> = (0..k).map(|i| (0..k).map(|j| inv[i][j] * xty[j]).sum()).collect();
-    let ssr: f64 =
-        x.iter().zip(y).map(|(r, yi)| (yi - r.iter().zip(&beta).map(|(a, b)| a * b).sum::<f64>()).powi(2)).sum();
-    let m = y.len();
+    let (k, m) = (x[0].len(), y.len());
     if m <= k {
         return Err(StationarityError::TooShort(m));
     }
+    // With a constant in the model the other columns and y are taken about their means, and every column is scaled to
+    // the size 1: a level far from 0 or a small unit would otherwise look like a singular matrix.
+    let constant = (0..k).find(|&j| x.iter().all(|r| r[j] == 1.0));
+    let slopes: Vec<usize> = (0..k).filter(|j| Some(*j) != constant).collect();
+    let centre = |v: &[f64]| if constant.is_some() { crate::util::mean(v) } else { 0.0 };
+    let y_mean = centre(y);
+    let (mut means, mut sizes, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    for &j in &slopes {
+        let column: Vec<f64> = x.iter().map(|r| r[j]).collect();
+        let mean = centre(&column);
+        let size = column.iter().map(|v| (v - mean).abs()).fold(0.0, f64::max);
+        if size <= 0.0 {
+            return Err(StationarityError::Singular);
+        }
+        z.push(column.iter().map(|v| (v - mean) / size).collect::<Vec<f64>>());
+        means.push(mean);
+        sizes.push(size);
+    }
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(u, v)| u * v).sum::<f64>();
+    let yc: Vec<f64> = y.iter().map(|v| v - y_mean).collect();
+    let q = slopes.len();
+    let ztz: Vec<Vec<f64>> = z.iter().map(|a| z.iter().map(|b| dot(a, b)).collect()).collect();
+    let zty: Vec<f64> = z.iter().map(|a| dot(a, &yc)).collect();
+    let inv = if q > 0 { invert(&ztz).ok_or(StationarityError::Singular)? } else { Vec::new() };
+    let g: Vec<f64> = inv.iter().map(|row| dot(row, &zty)).collect();
+    let ssr: f64 = (0..m).map(|r| (yc[r] - (0..q).map(|a| z[a][r] * g[a]).sum::<f64>()).powi(2)).sum();
     let s2 = ssr / (m - k) as f64;
-    let se = (0..k).map(|i| (s2 * inv[i][i]).sqrt()).collect();
+    let (mut beta, mut se) = (vec![0.0; k], vec![0.0; k]);
+    for (a, &j) in slopes.iter().enumerate() {
+        beta[j] = g[a] / sizes[a];
+        se[j] = (s2 * inv[a][a]).sqrt() / sizes[a];
+    }
+    if let Some(c) = constant {
+        let at: Vec<f64> = means.iter().zip(&sizes).map(|(m, s)| m / s).collect();
+        beta[c] = y_mean - dot(&at, &g);
+        let spread: f64 = inv.iter().zip(&at).map(|(row, a)| a * dot(row, &at)).sum();
+        se[c] = (s2 * (1.0 / m as f64 + spread)).sqrt();
+    }
     Ok((beta, se, ssr))
 }
 
@@ -273,7 +294,7 @@ fn kpss_residuals(y: &[f64], null: KpssNull) -> Result<Vec<f64>, StationarityErr
     let n = y.len();
     Ok(match null {
         KpssNull::Level => {
-            let m = y.iter().sum::<f64>() / n as f64;
+            let m = crate::util::mean(y);
             y.iter().map(|v| v - m).collect()
         }
         KpssNull::Trend => {

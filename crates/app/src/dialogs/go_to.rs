@@ -1,6 +1,7 @@
 //! Edit > Go to... (Ctrl+G) in a workbook: a small window that asks for a row and a column and
 //! navigates to rows, columns or a cell without changing worksheet data.
 
+use crate::buttons::PushButton as _;
 use argos_core::{Column, Project, WindowId, Worksheet};
 use eframe::egui;
 
@@ -106,7 +107,7 @@ impl GoToDialog {
                                     column.designation.tag(),
                                     column.long_name
                                 );
-                                if ui.button(label).clicked() {
+                                if ui.push_button(label).clicked() {
                                     self.column = column_reference(column);
                                     self.browser_ordinal = None;
                                     self.error = None;
@@ -115,14 +116,14 @@ impl GoToDialog {
                             }
                         });
                         ui.separator();
-                        if ui.button("Reset").clicked() {
+                        if ui.push_button("Reset").clicked() {
                             self.column.clear();
                             self.browser_ordinal = None;
                             self.error = None;
                             ui.close();
                         }
                         ui.separator();
-                        if ui.button("Select Columns...").clicked() {
+                        if ui.push_button("Select Columns...").clicked() {
                             self.browser = Some(ColumnBrowser::new(self.book, workbook.active_sheet));
                             egui::Popup::close_all(ctx);
                             ui.close();
@@ -143,10 +144,10 @@ impl GoToDialog {
             let enter = !picker_was_open && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = GoToOutcome::Closed;
                     }
-                    if ui.button("OK").clicked() || enter {
+                    if ui.push_button("OK").clicked() || enter {
                         let browser_column = self.browser_ordinal.map(|ordinal| ordinal.to_string());
                         match parse_target(
                             sheet,

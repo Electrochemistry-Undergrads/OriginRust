@@ -34,7 +34,7 @@ pub mod latex;
 mod layer_scale;
 mod layout;
 mod legend;
-pub use legend::substitute_plot_names;
+pub use legend::{legend_first_line, legend_plot_refs, legend_title, substitute_plot_names};
 mod legend_anchor;
 mod legend_translation;
 mod margin;
@@ -117,6 +117,8 @@ mod fill_sideline_tests;
 mod grouped_tests;
 #[cfg(test)]
 mod hexbin_tests;
+#[cfg(test)]
+mod imported_look_tests;
 #[cfg(test)]
 mod label_frame_tests;
 #[cfg(test)]
@@ -602,12 +604,14 @@ pub fn legend_text(project: &Project, graph: WindowId, layer: usize) -> Result<S
 pub fn legend_automatic_text(project: &Project, graph: WindowId, layer: usize) -> Result<String, PlotError> {
     let g = project.graph(graph).ok_or(PlotError::NoSuchGraph(graph))?;
     let l = g.layers.get(layer).ok_or(PlotError::NoSuchLayer(layer))?;
+    let first = std::cell::Cell::new(None);
     let ids = g.legend_ids_by_slot(layer, |j| {
         let member = &g.layers[j];
         let data = data::collect(project, member);
+        first.set(first.get().or(data.plots.first().map(|p| p.plot)));
         legend::plot_slots(member, &data.plots, l.legend.stock_multi_y)
     });
-    Ok(l.legend.default_text(layer, &ids))
+    Ok(legend::automatic_text(&l.legend, layer, &ids, first.get()))
 }
 
 /// The scene of a graph, with the pickable objects that [`hit::hit_test`] looks at, measured

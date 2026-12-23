@@ -43,6 +43,10 @@ impl Graph {
                 plot.symbol.size_pt *= factor;
                 plot.symbol.edge_width_pt *= factor;
                 plot.error.cap_width_pt *= factor;
+                plot.error.width_pt = plot.error.width_pt.map(|w| w * factor);
+                for point in &mut plot.decor.points {
+                    point.size_pt = point.size_pt.map(|s| s * factor);
+                }
             }
         }
         styled
@@ -506,6 +510,13 @@ impl Graph {
         let targets: Vec<(usize, Frame)> =
             sel.iter().map(|&i| (i, Frame { left: x, top: y, ..self.page_frame(i) })).collect();
         self.atomic(|g| g.write_page_frames(&targets))
+    }
+
+    /// Gives one layer a new frame, in fractions of the page (moving or resizing it with the mouse, T752).
+    /// The layers linked to it follow.
+    pub fn place_layer(&mut self, index: usize, frame: Frame) -> Result<(), LayerError> {
+        self.checked_selection(&[index])?;
+        self.atomic(|g| g.write_page_frames(&[(index, frame)]))
     }
 
     /// Size/Position > Align > Apply: moves the chosen edge of the selected layers to the same edge

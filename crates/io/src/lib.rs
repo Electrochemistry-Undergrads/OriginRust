@@ -26,6 +26,7 @@ pub mod igor;
 pub mod image_import;
 pub mod import_filters;
 pub mod isf;
+pub mod ivium;
 pub mod jcamp;
 pub mod jnb;
 pub mod kgraph;
@@ -101,29 +102,14 @@ fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// Opens an Argos project (`.argos`) or imports an Origin project (`.opj`).
+/// Opens an Argos project (`.argos`) or imports an Origin project (`.opj`, `.opju`).
 ///
 /// For `x.opj` with a companion `x.opj.argos` that Argos wrote beside it: the companion (the whole
 /// project) is opened when it is at least as new as the `.opj`; when the `.opj` is newer, it was
 /// changed in Origin, so the `.opj` is read and a warning says the companion was not used.
 pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
     if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("opju")) {
-        let mut import = opju::read_opju(path)?;
-        let mut warnings = std::mem::take(&mut import.warnings);
-        warnings.insert(
-            0,
-            format!(
-                "Imported from an Origin Unicode project ({}). Workbooks are read; graphs are not yet.",
-                import.version
-            ),
-        );
-        return Ok(OpenedProject {
-            project: import.into_project(),
-            foreign: true,
-            save_path: None,
-            companion_used: false,
-            warnings,
-        });
+        return Ok(foreign_project(opju::read_opju(path)?, "Unicode project", Vec::new()));
     }
     let is_opj = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("opj"));
     if is_opj {
@@ -162,23 +148,7 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
                 ));
             }
         }
-        let mut import = opj::read_opj(path)?;
-        let mut warnings = std::mem::take(&mut import.warnings);
-        warnings.insert(
-            0,
-            format!(
-                "Imported from an Origin {} project. Workbooks, matrices, Notes windows and basic graphs are read.",
-                import.version
-            ),
-        );
-        warnings.splice(1..1, extra);
-        Ok(OpenedProject {
-            project: import.into_project(),
-            foreign: true,
-            save_path: None,
-            companion_used: false,
-            warnings,
-        })
+        Ok(foreign_project(opj::read_opj(path)?, "project", extra))
     } else {
         // A companion opened by name still saves to the .opj it belongs to.
         let save_path = if project_file::is_companion(path) { save::companion_target(path) } else { None };
@@ -190,6 +160,17 @@ pub fn open_project(path: &Path) -> Result<OpenedProject, IoError> {
         project.refill_mirrors();
         Ok(OpenedProject { project, foreign: false, save_path, companion_used: false, warnings })
     }
+}
+
+/// The project of an Origin file, with what the reader noted and, behind the first line, `extra`.
+fn foreign_project(mut import: opj::OpjImport, kind: &str, extra: Vec<String>) -> OpenedProject {
+    let mut warnings = vec![format!(
+        "Imported from an Origin {} {kind}. Workbooks, matrices, Notes windows and basic graphs are read.",
+        import.version
+    )];
+    warnings.extend(extra);
+    warnings.append(&mut import.warnings);
+    OpenedProject { project: import.into_project(), foreign: true, save_path: None, companion_used: false, warnings }
 }
 
 /// The importer that reads a book's source again (as Re-Import Directly does); `None` for one that cannot.
@@ -244,7 +225,7 @@ pub struct Imported {
     pub path: PathBuf,
     /// The data; `workbook.source` records the file and importer.
     pub workbook: Workbook,
-    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670), `"sie"` (T671) or `"vamas"` (XPS).
+    /// `"chi"`, `"ascii"`, `"excel"`, `"prism"` (T447), `"rpc3"` (T517), `"jcamp"` (T646), `"wav"` (T647), `"spc"` (T648), `"netcdf"` (T649), `"edf"` (T650), `"isf"` (T651), `"igor"` (T652), `"matlab"` (T653), `"spe"` (T654), `"mzxml"` (T655), `"tdms"` (T656), `"opus"` (T657), `"spss"` (T659), `"famos"` (T660), `"kgraph"` (T661), `"mdf"` (T662), `"abf"` (T663), `"heka"` (T664), `"hdf5"` (T665), `"jnb"` (T668), `"sas"` (T669), `"cdf"` (T670), `"sie"` (T671), `"ivium"` (T741) or `"vamas"` (XPS).
     pub format: &'static str,
     /// The graph template that suits the data: cyclic voltammetry for a CHI
     /// CV file, a plain line plot otherwise.
@@ -598,6 +579,18 @@ pub fn import_file_with_excel(
             format: "igor",
             suggested_template: Template::Line,
             meta: vec![("Waves".to_string(), r.waves.join(", "))],
+            warnings: r.warnings,
+        });
+    }
+    // An Ivium potentiostat file (T741): .idf or .ids with a primary_data line; other .idf files fall through.
+    if kind == ImportKind::Auto && matches!(ext.as_str(), "idf" | "ids") && ivium::looks_like_ivium(&bytes) {
+        let r = ivium::read_ivium(&bytes, &shown).map_err(|e| name_file(e, &shown))?;
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook: r.workbook,
+            format: "ivium",
+            suggested_template: Template::Line,
+            meta: r.meta,
             warnings: r.warnings,
         });
     }

@@ -2,6 +2,7 @@
 //! String mode compares displayed text. Searches traverse columns from the cursor and wrap,
 //! optionally upward. Replacement edits are applied by the caller in one undo step.
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::{Column, WindowId, Worksheet};
 use eframe::egui;
 use std::ops::Range;
@@ -222,18 +223,18 @@ impl FindDialog {
             let enter = valid && !popup_was_open && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         outcome = FindOutcome::Closed;
                     }
                     if self.replacing {
-                        if ui.add_enabled(can_replace, egui::Button::new("Replace All")).clicked() {
+                        if ui.add_enabled(can_replace, push(egui::Button::new("Replace All"))).clicked() {
                             outcome = FindOutcome::ReplaceAll;
                         }
-                        if ui.add_enabled(can_replace, egui::Button::new("Replace")).clicked() {
+                        if ui.add_enabled(can_replace, push(egui::Button::new("Replace"))).clicked() {
                             outcome = FindOutcome::Replace;
                         }
                     }
-                    if ui.add_enabled(valid, egui::Button::new("Find Next")).clicked() || enter {
+                    if ui.add_enabled(valid, push(egui::Button::new("Find Next"))).clicked() || enter {
                         outcome = FindOutcome::Next;
                     }
                 });

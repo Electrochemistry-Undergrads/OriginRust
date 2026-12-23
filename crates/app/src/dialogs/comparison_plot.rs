@@ -2,6 +2,7 @@
 //! means comparison or of a two-sample or paired t-test, and the Significance Plot of a one-sample t-test (T519). OK
 //! makes the graph as one undo step.
 
+use crate::buttons::PushButton as _;
 use argos_core::compplot::{BracketLabels, ComparisonErrorBar, ComparisonPlotOptions, ComparisonPlotType};
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -108,14 +109,14 @@ impl ComparisonPlotDialog {
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         let (book, sheet, options) = (self.book, self.sheet, self.options.clone());
                         match doc.edit(undo, |p| p.comparison_plot(book, sheet, &options)) {
                             Ok(graph) => outcome = Outcome::Created(graph),
                             Err(e) => self.error = Some(e),
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         outcome = Outcome::Closed;
                     }
                 });

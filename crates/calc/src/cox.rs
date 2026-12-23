@@ -170,6 +170,8 @@ pub enum CoxError {
     Missing(usize),
     NoCovariates,
     TooFewEvents(usize),
+    /// A covariate (0-based) with the same value in every case.
+    Constant(usize),
     BadLevel,
     NoConvergence,
 }
@@ -181,6 +183,7 @@ impl std::fmt::Display for CoxError {
             CoxError::Missing(r) => write!(f, "row {} has a missing value", r + 1),
             CoxError::NoCovariates => f.write_str("give at least one covariate column"),
             CoxError::TooFewEvents(k) => write!(f, "{k} failures are too few for this model"),
+            CoxError::Constant(j) => write!(f, "covariate {} has the same value in every case", j + 1),
             CoxError::BadLevel => f.write_str("the confidence level must lie between 0 and 1"),
             CoxError::NoConvergence => {
                 f.write_str("the fit did not converge (a covariate may separate the failures completely)")
@@ -339,6 +342,12 @@ pub fn cox_stratified(
     if events <= p {
         return Err(CoxError::TooFewEvents(events));
     }
+    // The likelihood does not change with a shift of a covariate, and its unit only divides the coefficient.
+    let (scaled, means, sizes) = crate::util::standard_columns(x);
+    if let Some(j) = sizes.iter().position(|v| *v <= 0.0) {
+        return Err(CoxError::Constant(j));
+    }
+    let x = &scaled[..];
     // The cases of each stratum sorted by time, and the start of each case's tie group within its stratum.
     let count = strata.iter().copied().max().map_or(0, |m| m + 1);
     let groups: Vec<(Vec<usize>, Vec<usize>)> = (0..count)
@@ -400,9 +409,7 @@ pub fn cox_stratified(
     let wald: f64 = (0..p).map(|i| (0..p).map(|j| b[i] * info[i][j] * b[j]).sum::<f64>()).sum();
     let inv0 = invert(&i0).ok_or(CoxError::NoConvergence)?;
     let score: f64 = (0..p).map(|i| (0..p).map(|j| g0[i] * inv0[i][j] * g0[j]).sum::<f64>()).sum();
-    // The baseline at the covariate means (Breslow's or Efron's increments).
-    let means: Vec<f64> = (0..p).map(|i| x.iter().map(|r| r[i]).sum::<f64>() / n as f64).collect();
-    let eta_mean: f64 = means.iter().zip(&b).map(|(a, c)| a * c).sum();
+    // The baseline at the covariate means (Breslow's or Efron's increments), where the scaled covariates are 0.
     let weight = |c: usize| x[c].iter().zip(&b).map(|(a, cc)| a * cc).sum::<f64>().exp();
     let mut curves = Vec::new();
     let mut martingale = vec![0.0; n];
@@ -459,11 +466,11 @@ pub fn cox_stratified(
                     .collect();
                 for &c in &order[k..end] {
                     if failed[c] {
-                        schoenfeld.push((c, x[c].iter().zip(&mean_x).map(|(a, mu)| a - mu).collect()));
+                        schoenfeld.push((c, (0..p).map(|i| (x[c][i] - mean_x[i]) * sizes[i]).collect()));
                     }
                 }
                 times.push(tk);
-                survival.push((-h0 * eta_mean.exp()).exp());
+                survival.push((-h0).exp());
             }
             // Every case at this time has the cumulative hazard up to and including it.
             for &c in &order[k..end] {
@@ -483,6 +490,10 @@ pub fn cox_stratified(
         })
         .collect();
     let (times, survival) = curves.first().cloned().unwrap_or_default();
+    // Back to the covariates' own units.
+    let b: Vec<f64> = b.iter().zip(&sizes).map(|(v, s)| v / s).collect();
+    let se: Vec<f64> = se.iter().zip(&sizes).map(|(v, s)| v / s).collect();
+    let cov: Vec<Vec<f64>> = (0..p).map(|i| (0..p).map(|j| cov[i][j] / (sizes[i] * sizes[j])).collect()).collect();
     Ok(Cox {
         hazard_ratio: b.iter().map(|v| v.exp()).collect(),
         hr_low: b.iter().zip(&se).map(|(c, s)| (c - zq * s).exp()).collect(),

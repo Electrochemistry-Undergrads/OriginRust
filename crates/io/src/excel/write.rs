@@ -358,7 +358,7 @@ fn write_column(
         }
         ColumnData::Mixed { numbers, texts } => {
             for (row, x) in numbers.iter().enumerate() {
-                match texts.get(&row).filter(|_| x.is_nan()) {
+                match texts.get(&row).filter(|s| x.is_nan() && !s.is_empty()) {
                     Some(s) => {
                         if s.chars().count() > MAX_TEXT {
                             notes.clipped += 1;
@@ -374,7 +374,7 @@ fn write_column(
                 }
             }
             // Text cells below the last number.
-            for (row, s) in texts.range(numbers.len()..) {
+            for (row, s) in texts.range(numbers.len()..).filter(|(_, s)| !s.is_empty()) {
                 if s.chars().count() > MAX_TEXT {
                     notes.clipped += 1;
                 }

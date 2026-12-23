@@ -5,6 +5,7 @@
 //! The clipboard is inside the program: Origin does not use the system clipboard for formats.
 //! A private profile file remembers it across a restart and shares subsequent copies (26.10).
 
+use crate::buttons::{PushButton as _, push};
 use argos_core::format_clip::{self, AxisPart, FormatClip, GraphPart, Group};
 use argos_core::{Document, WindowId};
 use eframe::egui;
@@ -328,15 +329,15 @@ impl ApplyFormats {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     let can_undo = self.applied && doc.undo_label() == Some(APPLY_UNDO);
-                    if ui.add_enabled(can_undo, egui::Button::new("Undo Apply")).clicked() {
+                    if ui.add_enabled(can_undo, push(egui::Button::new("Undo Apply"))).clicked() {
                         doc.undo();
                         self.applied = false;
                     }
                     let can_apply = matches!(kind(), Some(ClipKind::Graph | ClipKind::Axis));
-                    if ui.add_enabled(can_apply, egui::Button::new("Apply")).clicked() {
+                    if ui.add_enabled(can_apply, push(egui::Button::new("Apply"))).clicked() {
                         self.apply(doc);
                     }
-                    if ui.button("Close").clicked() {
+                    if ui.push_button("Close").clicked() {
                         close = true;
                     }
                 });

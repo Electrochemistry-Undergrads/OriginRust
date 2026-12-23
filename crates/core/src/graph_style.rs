@@ -165,17 +165,28 @@ impl GradientDirection {
     }
 }
 
-/// A linear gradient: the fill colour at the start of the shape, `color` at its end.
+/// A linear gradient: the fill colour at the start of the shape, `color` at its end and, if set, `middle` between them.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
     pub color: Color,
     #[serde(default)]
     pub direction: GradientDirection,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub middle: Option<Color>,
 }
 
 impl Gradient {
     pub fn new(color: Color) -> Gradient {
-        Gradient { color, direction: GradientDirection::LeftToRight }
+        Gradient { color, direction: GradientDirection::LeftToRight, middle: None }
+    }
+
+    /// The colour at `t` (0 to 1) of a gradient that starts with `from`.
+    pub fn at(&self, from: Color, t: f64) -> Color {
+        match self.middle {
+            Some(middle) if t < 0.5 => from.lerp(&middle, 2.0 * t),
+            Some(middle) => middle.lerp(&self.color, 2.0 * t - 1.0),
+            None => from.lerp(&self.color, t),
+        }
     }
 }
 
@@ -473,12 +484,21 @@ pub struct PageStyle {
     /// The page's object or layer alignment grid in the graph window.
     #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
     pub grid: PageGrid,
+    /// Format > Snap Objects to Grid (T750): objects moved or resized with the mouse go to the object grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_objects: bool,
+    /// Format > Snap Layers to Grid (T752): layers moved or resized with the mouse go to the layer grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_layers: bool,
     /// Include the project's Master page annotations in this page's output.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub use_master_items: bool,
     /// Also display the master annotations in the graph window.
     #[serde(default, skip_serializing_if = "is_false")]
     pub master_items_on_screen: bool,
+    /// Layers stay exactly where they are, also when their labels run off the page: imported graphs (T744).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_frames: bool,
     /// Data > Lock Position (T186).
     #[serde(default, skip_serializing_if = "is_default")]
     pub lock_position: LockPosition,
@@ -522,8 +542,11 @@ impl Default for PageStyle {
             active_layer_indicator: false,
             axis_layer_icons: false,
             grid: PageGrid::Off,
+            snap_objects: false,
+            snap_layers: false,
             use_master_items: true,
             master_items_on_screen: false,
+            keep_frames: false,
             lock_position: LockPosition::LayerIcon,
             title_display: TitleDisplay::Both,
             comments: String::new(),
@@ -575,6 +598,15 @@ mod tests {
     }
 
     #[test]
+    fn a_page_saved_before_snap_objects_reads_as_off_and_off_is_not_written() {
+        let old: PageStyle = serde_json::from_str(r#"{"grid":"object"}"#).unwrap();
+        assert_eq!((old.grid, old.snap_objects), (PageGrid::Object, false));
+        assert!(!serde_json::to_string(&old).unwrap().contains("snap"));
+        let on = serde_json::to_string(&PageStyle { snap_objects: true, ..PageStyle::default() }).unwrap();
+        assert!(on.contains(r#""snap_objects":true"#), "{on}");
+    }
+
+    #[test]
     fn the_new_page_and_fill_settings_round_trip() {
         let page = PageStyle {
             border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
@@ -582,6 +614,8 @@ mod tests {
             active_layer_indicator: true,
             axis_layer_icons: true,
             grid: PageGrid::Layer,
+            snap_objects: true,
+            snap_layers: true,
             use_master_items: false,
             master_items_on_screen: true,
             lock_position: LockPosition::LastPoint,
@@ -589,6 +623,7 @@ mod tests {
             comments: "notes".into(),
             connect_across_breaks: true,
             connect_across_missing: true,
+            keep_frames: true,
             activate_by_icon_only: true,
             icon_double_click_plot_setup: true,
             layer_drawing_order: LayerDrawingOrder::Composite,
@@ -600,7 +635,7 @@ mod tests {
         let json = serde_json::to_string(&page).unwrap();
         assert_eq!(serde_json::from_str::<PageStyle>(&json).unwrap(), page);
         let mut fill = FillStyle { transparency_pct: 25, pattern: FillPattern::Cross, ..FillStyle::default() };
-        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop });
+        fill.gradient = Some(Gradient { color: Color::RED, direction: GradientDirection::BottomToTop, middle: None });
         let json = serde_json::to_string(&fill).unwrap();
         assert_eq!(serde_json::from_str::<FillStyle>(&json).unwrap(), fill);
         assert!(FillStyle::default().is_plain() && !fill.is_plain());

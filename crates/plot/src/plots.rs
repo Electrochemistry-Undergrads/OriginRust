@@ -62,6 +62,7 @@ pub(crate) fn draw_plot(
     pd: &PlotData,
     geom: &LayerGeometry,
     next: Option<&PlotData>,
+    after: Option<&PlotData>,
     m: &dyn TextMeasurer,
     label_plot_color: &impl Fn(usize) -> Option<argos_core::Color>,
 ) {
@@ -156,7 +157,14 @@ pub(crate) fn draw_plot(
         && plot.kind.has_line()
         && !plot.kind.is_area()
     {
-        draw_fill_under(out, pd, geom, color);
+        if decor.fill_under_mode == FillUnderMode::ToNextPlot {
+            draw_fill_between(out, pd, after, geom, color);
+        } else {
+            draw_fill_under(out, pd, geom, color);
+        }
+    }
+    if pd.err.is_some() && !plot.kind.is_bar() {
+        draw_error_band(out, pd, geom);
     }
     // The Drop Lines tab is only offered for line and symbol plots (not bars or areas); the
     // other kinds draw none, whatever was set while the plot was of a kind that has them.
@@ -180,6 +188,7 @@ pub(crate) fn draw_plot(
         crate::hexbin::draw_hexbin(out, pd, geom);
     } else if plot.kind.is_bar() {
         draw_columns(out, pd, geom);
+        draw_distribution_curve(out, pd, geom);
     }
     if pd.err.is_some() || pd.xerr.is_some() {
         draw_error_bars(out, pd, geom);
@@ -252,6 +261,43 @@ fn draw_fill_under(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, col
     if !d.is_empty() {
         out.push(Item::Path { d, fill: Some(color), stroke: None });
     }
+}
+
+/// The filled area between a plot and the next one of its layer (Origin's Fill to next data plot, T746). A missing point
+/// of either is left out of its outline.
+fn draw_fill_between(
+    out: &mut Vec<Item>,
+    pd: &PlotData,
+    after: Option<&PlotData>,
+    geom: &LayerGeometry,
+    color: argos_core::Color,
+) {
+    let Some(after) = after else { return };
+    let curve = |pd: &PlotData| {
+        let points: Vec<(f64, f64)> =
+            pd.line_rows().filter_map(|i| geom.checked_data_to_page(pd.x_at(i), pd.y_at(i))).collect();
+        let connect = match pd.plot.line.connect {
+            Connect::Spline if !spline_applies(pd) => Connect::Straight,
+            c => c,
+        };
+        let mut d = String::new();
+        if points.len() >= 2 {
+            polyline_path(&mut d, &points, connect);
+        }
+        crate::hit::path_points(&d)
+    };
+    let (mut outline, back) = (curve(pd), curve(after));
+    if outline.is_empty() || back.is_empty() {
+        return;
+    }
+    // the way back runs against the first curve
+    let runs_right = |c: &[(f64, f64)]| c[0].0 <= c[c.len() - 1].0;
+    if runs_right(&outline) == runs_right(&back) {
+        outline.extend(back.into_iter().rev());
+    } else {
+        outline.extend(back);
+    }
+    fill_polygon(out, &outline, color, &pd.plot.decor.fill);
 }
 
 /// Drop lines: from each point across to the left edge of the frame (the Y axis, "Horizontal")
@@ -365,14 +411,26 @@ fn draw_data_labels(
     for i in pd.point_rows() {
         let (lx, ly) =
             if pd.transposed() { (pd.x_at(i), pd.y_at(i) + shift) } else { (pd.x_at(i) + shift, pd.y_at(i)) };
-        let Some((px, py)) = geom.checked_data_to_page(lx, ly) else { continue };
+        let Some((mut px, mut py)) = geom.checked_data_to_page(lx, ly) else { continue };
+        // the middle of a bar, not of its end
+        if pd.bar.is_some() && labels.position == LabelPosition::Center {
+            let base = pd.base_at(i).unwrap_or(0.0);
+            let foot = if pd.transposed() { (base, ly) } else { (lx, base) };
+            if let Some((bx, by)) = geom.checked_data_to_page(foot.0, foot.1) {
+                (px, py) = ((px + bx) / 2.0, (py + by) / 2.0);
+            }
+        }
         let (xv, yv) = (pd.source_x_at(i), pd.y.get(i).copied().unwrap_or(f64::NAN));
         if !labels.labels_row(i) {
             continue;
         }
         let number = |v: f64| match labels.decimals {
             Some(d) if v.is_finite() => format!("{v:.*}", usize::from(d)),
-            _ => label_number(v),
+            // as the worksheet shows it
+            _ => match pd.label_format {
+                argos_core::format::NumberFormat::General => label_number(v),
+                format => format.format(v),
+            },
         };
         let text = match labels.form {
             LabelForm::X => number(xv),
@@ -1156,6 +1214,13 @@ fn near_frame(geom: &LayerGeometry, p: (f64, f64), margin: f64) -> bool {
     p.0 >= f.x - margin && p.0 <= f.x + f.w + margin && p.1 >= f.y - margin && p.1 <= f.y + f.h + margin
 }
 
+/// The mean distance of the categories of a column plot in decades.
+fn log_spacing(pd: &PlotData) -> Option<f64> {
+    let at = pd.rows().filter(|&i| pd.val_at(i).is_finite()).map(|i| pd.cat_at(i)).filter(|x| *x > 0.0);
+    let (n, lo, hi) = at.fold((0usize, f64::INFINITY, 0f64), |(n, lo, hi), x| (n + 1, lo.min(x), hi.max(x)));
+    (n >= 2 && hi > lo).then(|| (hi / lo).log10() / (n as f64 - 1.0))
+}
+
 /// One bar per row from the base to the value, in the plot's slot of the layer's group of bars
 /// (graphing spec 14.4). The base is 0 on a linear value axis (the plot's offset in a stacked
 /// layer, the end of the bar below in a stacked column plot, the base column of a floating
@@ -1181,30 +1246,65 @@ fn draw_columns(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let place = |cat: f64, val: f64| {
         if transposed { geom.checked_data_to_page(val, cat) } else { geom.checked_data_to_page(cat, val) }
     };
+    // On a logarithmic category axis the bars are equally wide on the page: their places are counted in decades, and
+    // they are twice as wide as on a linear axis (bars of 50 % touch there in Origin's own previews, T744).
+    let category_scale = if transposed { geom.y.scale } else { geom.x.scale };
+    let decades = (category_scale == ScaleKind::Log10 && !histogram).then(|| log_spacing(pd)).flatten();
     for i in pd.rows() {
         let (cat, top) = (pd.cat_at(i), pd.val_at(i));
         let base = pd.base_at(i).unwrap_or(default_base);
-        let left = cat + slot.left;
-        let (Some(a), Some(b)) = (place(left, base), place(left + slot.width, top)) else {
+        let (left, right) = match decades {
+            Some(per_slot) => {
+                let at = |v: f64| 10f64.powf(cat.log10() + 2.0 * v / slot.spacing * per_slot);
+                (at(slot.left), at(slot.left + slot.width))
+            }
+            None => (cat + slot.left, cat + slot.left + slot.width),
+        };
+        let (Some(a), Some(b)) = (place(left, base), place(right, top)) else {
             continue;
         };
         let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
         let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
         let rect = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-        let style = &plot.decor.fill;
+        let mut style = plot.decor.fill;
+        let mut stroke = stroke.clone();
+        if let Some(own) = pd.point_style(i) {
+            style.pattern = own.pattern.unwrap_or(style.pattern);
+            style.pattern_color = own.pattern_color.unwrap_or(style.pattern_color);
+            if let (Some(stroke), Some(color)) = (&mut stroke, own.border) {
+                stroke.color = color;
+            }
+        }
         if histogram && style.is_plain() {
-            out.push(Item::Rect { rect, fill: None, stroke: stroke.clone() });
+            out.push(Item::Rect { rect, fill: None, stroke });
         } else {
-            fill_rect(out, rect, plot.symbol.color, style, stroke.clone());
+            fill_rect(out, rect, pd.point_color(i).unwrap_or(plot.symbol.color), &style, stroke);
         }
     }
+}
+
+/// The fitted distribution over the bars of a histogram, in the line style of the plot.
+fn draw_distribution_curve(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let Some(curve) = &pd.distribution else { return };
+    let points: Vec<(f64, f64)> =
+        curve.iter().filter_map(|&(x, y)| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y))).collect();
+    if points.len() < 2 {
+        return;
+    }
+    let mut d = String::new();
+    polyline_path(&mut d, &points, Connect::Straight);
+    let look = pd.plot.decor.distribution_curve.as_ref();
+    let color = look.and_then(|c| c.color).unwrap_or(pd.plot.line.color);
+    let width = look.and_then(|c| c.width_pt).unwrap_or(pd.plot.line.width_pt);
+    out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, width.max(0.5))) });
 }
 
 /// Width of a box's whisker caps, in X axis units (measured: a tenth of the box spacing).
 const BOX_CAP: f64 = 0.1;
 /// Size of the cross at the whisker ends and of the outliers, and of the square at the mean, in pt.
 const BOX_CROSS_PT: f64 = 7.0;
-const BOX_MEAN_PT: f64 = 5.0;
+/// The part of the width of a box over which its data points are spread.
+const BOX_POINTS_WIDTH: f64 = 0.8;
 
 /// Origin's pie: a pie of 70 % of the frame height, a little left of the middle, slices clockwise
 /// from 12 o'clock outlined in black, each labelled outside with its share to two decimals, a
@@ -1318,16 +1418,57 @@ fn draw_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 
 fn draw_one_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &crate::data::BoxStats) {
     let color = pd.plot.symbol.color;
+    let look = &pd.plot.decor.boxes;
     let width = pd.plot.line.width_pt.max(0.5);
     let at = |x: f64, y: f64| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y));
     let (l, r) = (b.pos - b.width / 2.0, b.pos + b.width / 2.0);
-    if let (Some(a), Some(c)) = (at(l, b.q1), at(r, b.q3)) {
+    if look.show_box
+        && let (Some(a), Some(c)) = (at(l, b.q1), at(r, b.q3))
+    {
         out.push(Item::Rect {
             rect: Rect { x: a.0.min(c.0), y: a.1.min(c.1), w: (c.0 - a.0).abs(), h: (c.1 - a.1).abs() },
-            fill: None,
+            fill: look.fill,
             stroke: Some(Stroke::solid(color, width)),
         });
     }
+    let style = |shape, size, filled, color| SymbolStyle {
+        shape,
+        size_pt: size,
+        color,
+        filled,
+        interior: None,
+        fill_color: None,
+        edge_width_pt: width,
+        every: 1,
+    };
+    if look.show_box {
+        draw_box_lines(out, pd, geom, b);
+    }
+    if look.show_points {
+        let mut d = String::new();
+        for (k, v) in b.values.iter().enumerate() {
+            if let Some(p) = at(b.pos + crate::data::spread(k) * b.width * BOX_POINTS_WIDTH, *v) {
+                symbol_path(&mut d, look.point_shape, p.0, p.1, look.point_size_pt);
+            }
+        }
+        if !d.is_empty() {
+            out.push(symbol_item(d, &style(look.point_shape, look.point_size_pt, true, color)));
+        }
+    }
+    if let Some(p) = at(b.pos, b.mean) {
+        let mut d = String::new();
+        symbol_path(&mut d, look.mean_shape, p.0, p.1, look.mean_size_pt);
+        let color = look.mean_color.unwrap_or(color);
+        out.push(symbol_item(d, &style(look.mean_shape, look.mean_size_pt, look.mean_filled, color)));
+    }
+}
+
+/// The median, the whiskers with their caps and the crosses of a box.
+fn draw_box_lines(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &crate::data::BoxStats) {
+    let color = pd.plot.symbol.color;
+    let width = pd.plot.line.width_pt.max(0.5);
+    let at = |x: f64, y: f64| geom.checked_data_to_page(pd.display_x(x), pd.display_y(y));
+    let (l, r) = (b.pos - b.width / 2.0, b.pos + b.width / 2.0);
     let mut d = String::new();
     let seg = |d: &mut String, p: Option<(f64, f64)>, q: Option<(f64, f64)>| {
         if let (Some(p), Some(q)) = (p, q) {
@@ -1348,23 +1489,18 @@ fn draw_one_box(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry, b: &cr
             symbol_path(&mut crosses, SymbolShape::Cross, p.0, p.1, BOX_CROSS_PT);
         }
     }
-    let style = |shape, size| SymbolStyle {
-        shape,
-        size_pt: size,
-        color,
-        filled: false,
-        interior: None,
-        fill_color: None,
-        edge_width_pt: width,
-        every: 1,
-    };
     if !crosses.is_empty() {
-        out.push(symbol_item(crosses, &style(SymbolShape::Cross, BOX_CROSS_PT)));
-    }
-    if let Some(p) = at(b.pos, b.mean) {
-        let mut d = String::new();
-        symbol_path(&mut d, SymbolShape::Square, p.0, p.1, BOX_MEAN_PT);
-        out.push(symbol_item(d, &style(SymbolShape::Square, BOX_MEAN_PT)));
+        let style = SymbolStyle {
+            shape: SymbolShape::Cross,
+            size_pt: BOX_CROSS_PT,
+            color,
+            filled: false,
+            interior: None,
+            fill_color: None,
+            edge_width_pt: width,
+            every: 1,
+        };
+        out.push(symbol_item(crosses, &style));
     }
 }
 
@@ -1376,9 +1512,12 @@ fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let plot = pd.plot;
     let bar = plot.kind.is_bar();
     let color = if plot.kind.has_line() || bar { plot.line.color } else { plot.symbol.color };
+    let color = plot.error.color.unwrap_or(color);
     let half_cap = plot.error.cap_width_pt.max(0.0) / 2.0;
     let width = if bar { plot.line.width_pt.max(0.5) } else { (plot.line.width_pt / 2.0).max(0.5) };
+    let width = plot.error.width_pt.unwrap_or(width);
     let dir = plot.error.direction;
+    let split = pd.err_minus.is_some();
     let shift = pd.bar.map_or(0.0, |b| b.centre());
     let transposed = pd.transposed();
     let mut d = String::new();
@@ -1405,14 +1544,14 @@ fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     let cap_low = dir != ErrorDirection::Plus;
     let cap_high = dir != ErrorDirection::Minus;
     for i in pd.point_rows() {
-        if let Some((below, above)) = pd.reach(pd.err_at(i), dir) {
+        if let Some((below, above)) = pd.err_reach(i).filter(|_| plot.error.band.is_none()) {
             let (cat, val) = (pd.cat_at(i) + shift, pd.val_at(i));
             let place = |v: f64| {
                 if transposed { geom.checked_data_to_page(v, cat) } else { geom.checked_data_to_page(cat, v) }
             };
             if let (Some(lo), Some(hi)) = (place(val - below), place(val + above)) {
                 // The bar is vertical on the page unless the bars lie down.
-                segment(hi, lo, !transposed, cap_high, cap_low);
+                segment(hi, lo, !transposed, cap_high || split, cap_low || split);
             }
         }
         if !bar && let Some((below, above)) = pd.reach(pd.xerr_at(i), dir) {
@@ -1424,8 +1563,39 @@ fn draw_error_bars(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
             }
         }
     }
-    if !d.is_empty() {
+    if !d.is_empty() && width > 0.0 {
         out.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, width)) });
+    }
+}
+
+/// The filled band between the lower and upper ends of the Y errors; a point without an error ends it.
+fn draw_error_band(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
+    let Some(color) = pd.plot.error.band else { return };
+    let mut run: Vec<((f64, f64), (f64, f64))> = Vec::new();
+    let mut d = String::new();
+    let close = |run: &mut Vec<((f64, f64), (f64, f64))>, d: &mut String| {
+        if run.len() >= 2 {
+            let outline = run.iter().map(|r| r.0).chain(run.iter().rev().map(|r| r.1));
+            for (k, (x, y)) in outline.enumerate() {
+                if k == 0 { move_to(d, x, y) } else { line_to(d, x, y) }
+            }
+            d.push('Z');
+        }
+        run.clear();
+    };
+    for i in pd.line_rows() {
+        let (x, y) = (pd.x_at(i), pd.y_at(i));
+        let ends = pd.err_reach(i).and_then(|(below, above)| {
+            Some((geom.checked_data_to_page(x, y + above)?, geom.checked_data_to_page(x, y - below)?))
+        });
+        match ends {
+            Some(e) => run.push(e),
+            None => close(&mut run, &mut d),
+        }
+    }
+    close(&mut run, &mut d);
+    if !d.is_empty() {
+        out.push(Item::Path { d, fill: Some(color), stroke: None });
     }
 }
 
@@ -1488,20 +1658,25 @@ pub(crate) fn z_fraction((lo, hi): (f64, f64), v: f64) -> f64 {
     if hi > lo { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.5 }
 }
 
+/// The largest symbol that a value of the size column can ask for.
+const SIZED_MAX_PT: f64 = 1000.0;
+
 /// Row-driven marker sizes and colors on the same scales as the scatter plot.
 #[derive(Clone, Copy)]
-pub(crate) struct VariedSymbols<'a> {
+pub(crate) struct VariedSymbols<'a, 'p> {
     base: &'a SymbolStyle,
     size: Option<(&'a [f64], (f64, f64))>,
     color: Option<(&'a [f64], (f64, f64))>,
+    pd: &'p PlotData<'a>,
 }
 
-impl<'a> VariedSymbols<'a> {
-    pub(crate) fn new(pd: &PlotData<'a>) -> Self {
+impl<'a, 'p> VariedSymbols<'a, 'p> {
+    pub(crate) fn new(pd: &'p PlotData<'a>) -> Self {
         Self {
             base: &pd.plot.symbol,
             size: pd.size_z.map(|z| (z, z_range(z, pd))),
             color: pd.color_z.map(|z| (z, z_range(z, pd))),
+            pd,
         }
     }
 
@@ -1518,7 +1693,15 @@ impl<'a> VariedSymbols<'a> {
         let value_at = |z: &[f64]| row.and_then(|i| z.get(i)).copied().filter(|v| v.is_finite());
         if let Some((z, range)) = self.size {
             let v = value_at(z)?;
-            style.size_pt = BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v);
+            style.size_pt = match self.pd.plot.decor.size_per_value {
+                Some(per_value) => {
+                    let size = (v * per_value).clamp(0.0, SIZED_MAX_PT);
+                    // the edge keeps its share of the symbol
+                    style.edge_width_pt *= size / style.size_pt.max(0.1);
+                    size
+                }
+                None => BUBBLE_MIN_PT + (BUBBLE_MAX_PT - BUBBLE_MIN_PT) * z_fraction(range, v),
+            };
         }
         if let Some((z, range)) = self.color {
             // A row without a colour value is drawn in the colour below the levels (black), as Origin 2016 draws it
@@ -1528,6 +1711,16 @@ impl<'a> VariedSymbols<'a> {
                 (Some(_), None) => BELOW_LEVELS,
                 (None, None) => fallback_color?,
             };
+        }
+        if let Some(row) = row {
+            style.color = self.pd.point_color(row).unwrap_or(style.color);
+            if let Some(own) = self.pd.point_style(row) {
+                style.size_pt = own.size_pt.unwrap_or(style.size_pt);
+                style.shape = own.shape.unwrap_or(style.shape);
+                if own.interior.is_some() {
+                    style.interior = own.interior;
+                }
+            }
         }
         Some(style)
     }
@@ -1547,7 +1740,7 @@ fn draw_varied_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry)
 }
 
 fn draw_symbols(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
-    if pd.size_z.is_some() || pd.color_z.is_some() {
+    if pd.varied() {
         return draw_varied_symbols(out, pd, geom);
     }
     let sym = &pd.plot.symbol;
@@ -1949,7 +2142,9 @@ mod symbol_level_tests {
         p.add_plot(g, 0, y).unwrap();
         let base = p.graph(g).unwrap().layers[0].plots[0].symbol.clone();
         let z = [1.0, f64::NAN, 3.0, 9.0];
-        let v = VariedSymbols { base: &base, size: None, color: Some((&z, (1.0, 9.0))) };
+        let pds = crate::data::collect(&p, &p.graph(g).unwrap().layers[0]);
+        let pd = &pds.plots[0];
+        let v = VariedSymbols { base: &base, size: None, color: Some((&z, (1.0, 9.0))), pd };
         assert_eq!(v.at(0).unwrap().color, SYMBOL_LEVELS[0]);
         assert_eq!(v.at(1).unwrap().color, BELOW_LEVELS);
         assert_eq!(v.at(2).unwrap().color, SYMBOL_LEVELS[2]);

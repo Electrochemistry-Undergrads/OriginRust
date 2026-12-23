@@ -11,6 +11,7 @@ pub(super) mod custom;
 
 use super::frame::{DialogButton, ok_cancel_apply};
 use super::graph_props::color_button;
+use crate::buttons::PushButton as _;
 use argos_core::cellformat::{CellFormat, FormatTarget, HAlign, ResolvedStyle};
 use argos_core::color::Color;
 use argos_core::{Document, WindowId};
@@ -62,6 +63,7 @@ impl Edit {
             h_align: (self.align != from.align).then_some(self.align),
             rich_text: None,
             float: None,
+            wrap: None,
         }
     }
 }
@@ -231,7 +233,7 @@ impl CellFormatDialog {
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    clear = ui.button("Clear Formats").clicked();
+                    clear = ui.push_button("Clear Formats").clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         pressed = ok_cancel_apply(ui, self.shown != self.base);
                     });

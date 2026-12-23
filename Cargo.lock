@@ -258,6 +258,172 @@ dependencies = [
 ]
 
 [[package]]
+name = "argos-app"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "argos-calc",
+ "argos-core",
+ "argos-expr",
+ "argos-fit",
+ "argos-io",
+ "argos-mcp",
+ "argos-plot",
+ "clipboard-win",
+ "eframe",
+ "egui_extras",
+ "egui_kittest",
+ "embed-resource",
+ "image",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "objc2-pdf-kit",
+ "rfd",
+ "serde_json",
+ "windows-sys 0.61.2",
+ "winit",
+]
+
+[[package]]
+name = "argos-calc"
+version = "0.1.0"
+dependencies = [
+ "nalgebra",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "statrs",
+]
+
+[[package]]
+name = "argos-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argos-core",
+ "argos-io",
+ "argos-ops",
+ "argos-plot",
+ "clap",
+ "flate2",
+ "serde_json",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "argos-core"
+version = "0.1.0"
+dependencies = [
+ "argos-calc",
+ "argos-expr",
+ "argos-fit",
+ "libc",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "argos-expr"
+version = "0.1.0"
+dependencies = [
+ "stacker",
+]
+
+[[package]]
+name = "argos-fit"
+version = "0.1.0"
+dependencies = [
+ "argos-expr",
+ "nalgebra",
+ "serde",
+ "serde_json",
+ "statrs",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "argos-io"
+version = "0.1.0"
+dependencies = [
+ "argos-core",
+ "argos-expr",
+ "calamine",
+ "flate2",
+ "image",
+ "pdf-writer",
+ "rust_xlsxwriter",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "argos-launcher"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "argos-mcp"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argos-core",
+ "argos-io",
+ "argos-ops",
+ "argos-plot",
+ "clap",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "argos-ops"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argos-core",
+ "argos-fit",
+ "argos-io",
+ "argos-plot",
+ "clap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "argos-plot"
+version = "0.1.0"
+dependencies = [
+ "argos-calc",
+ "argos-core",
+ "color_quant",
+ "fontdb",
+ "gif 0.14.2",
+ "image",
+ "miniz_oxide 0.8.9",
+ "pdf-writer",
+ "png 0.18.1",
+ "resvg",
+ "roxmltree",
+ "svg2pdf",
+ "thiserror 2.0.21",
+ "tiff",
+ "ttf-parser",
+ "usvg",
+]
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3415,173 +3581,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "argos-app"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "clipboard-win",
- "eframe",
- "egui_extras",
- "egui_kittest",
- "embed-resource",
- "image",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "objc2-pdf-kit",
- "rfd",
- "serde_json",
- "argos-calc",
- "argos-core",
- "argos-expr",
- "argos-fit",
- "argos-io",
- "argos-mcp",
- "argos-plot",
- "windows-sys 0.61.2",
- "winit",
-]
-
-[[package]]
-name = "argos-calc"
-version = "0.1.0"
-dependencies = [
- "nalgebra",
- "rustfft",
- "serde",
- "serde_json",
- "statrs",
-]
-
-[[package]]
-name = "argos-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "flate2",
- "serde_json",
- "argos-core",
- "argos-io",
- "argos-ops",
- "argos-plot",
- "tempfile",
- "zip",
-]
-
-[[package]]
-name = "argos-core"
-version = "0.1.0"
-dependencies = [
- "libc",
- "serde",
- "serde_json",
- "argos-calc",
- "argos-expr",
- "argos-fit",
- "thiserror 2.0.21",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "argos-expr"
-version = "0.1.0"
-dependencies = [
- "stacker",
-]
-
-[[package]]
-name = "argos-fit"
-version = "0.1.0"
-dependencies = [
- "nalgebra",
- "serde",
- "serde_json",
- "argos-expr",
- "statrs",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "argos-io"
-version = "0.1.0"
-dependencies = [
- "calamine",
- "flate2",
- "image",
- "pdf-writer",
- "rust_xlsxwriter",
- "serde",
- "serde_json",
- "argos-core",
- "argos-expr",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "argos-launcher"
-version = "0.1.0"
-dependencies = [
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "argos-mcp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "getrandom 0.3.4",
- "serde",
- "serde_json",
- "argos-core",
- "argos-io",
- "argos-ops",
- "argos-plot",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "argos-ops"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "argos-core",
- "argos-fit",
- "argos-io",
- "argos-plot",
-]
-
-[[package]]
-name = "argos-plot"
-version = "0.1.0"
-dependencies = [
- "color_quant",
- "fontdb",
- "gif 0.14.2",
- "image",
- "miniz_oxide 0.8.9",
- "pdf-writer",
- "png 0.18.1",
- "resvg",
- "roxmltree",
- "serde_json",
- "argos-calc",
- "argos-core",
- "svg2pdf",
- "thiserror 2.0.21",
- "tiff",
- "ttf-parser",
- "usvg",
 ]
 
 [[package]]

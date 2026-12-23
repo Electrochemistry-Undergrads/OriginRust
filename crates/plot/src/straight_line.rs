@@ -35,7 +35,7 @@ pub(crate) fn value_text(line: &StraightLine, axis: &Axis, resolved: &ResolvedAx
     }
     let divisor = axis.tick_label_divisor;
     let display_value = if !logarithmic && divisor.is_finite() && divisor != 0.0 { value / divisor } else { value };
-    automatic_number(display_value, matches!(axis.tick_format, TickFormat::Scientific(_)))
+    automatic_number(display_value, matches!(axis.tick_format, TickFormat::Scientific(_) | TickFormat::ScientificAuto))
 }
 
 /// Origin 2016 uses five decimal places in the ordinary decimal range, regardless of tick

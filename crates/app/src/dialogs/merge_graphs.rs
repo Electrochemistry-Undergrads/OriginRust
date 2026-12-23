@@ -1,6 +1,7 @@
 //! Graph > Merge Graph Windows... (T60): copies the layers of several graphs into the cells of one
 //! new graph, over [`Project::merge_graphs`].
 
+use crate::buttons::{PushButton as _, push};
 use crate::workspace::{Mode, Workspace};
 use argos_core::column::default_short_name;
 use argos_core::merge::{
@@ -460,7 +461,7 @@ impl MergeGraphsDialog {
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.push_button("OK").clicked() {
                         if self.source.is_folder() && !self.folder.valid(doc.project()) {
                             self.problem = Some("Source folder tree changed. Reopen Merge Graph Windows.".into());
                         } else {
@@ -471,7 +472,7 @@ impl MergeGraphsDialog {
                             }
                         }
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.push_button("Cancel").clicked() {
                         result = Outcome::Closed;
                     }
                 });
@@ -507,10 +508,10 @@ impl MergeGraphsDialog {
                 let name = project.graph(*id).map_or("?", |g| g.name.as_str()).to_string();
                 ui.horizontal(|ui| {
                     ui.checkbox(on, name);
-                    if ui.add_enabled(i > 0, egui::Button::new("Up")).clicked() {
+                    if ui.add_enabled(i > 0, push(egui::Button::new("Up"))).clicked() {
                         swap = Some((i - 1, i));
                     }
-                    if ui.add_enabled(i + 1 < count, egui::Button::new("Down")).clicked() {
+                    if ui.add_enabled(i + 1 < count, push(egui::Button::new("Down"))).clicked() {
                         swap = Some((i, i + 1));
                     }
                 });

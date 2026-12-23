@@ -89,6 +89,7 @@ pub mod stft;
 pub mod stl;
 pub mod sunburst;
 pub mod survival;
+mod tails;
 pub mod trace;
 pub mod treemap;
 pub mod treemap_tree;

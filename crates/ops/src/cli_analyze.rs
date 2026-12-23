@@ -2042,7 +2042,7 @@ pub fn power_spec(a: AnalyzeTool) -> Result<analysis::PowerSpec> {
         one_sided,
         side,
         ratio,
-        pooled: _,
+        pooled,
         unpooled,
         exact,
         variance_method,
@@ -2057,8 +2057,8 @@ pub fn power_spec(a: AnalyzeTool) -> Result<analysis::PowerSpec> {
     if sizes.is_empty() == powers.is_empty() {
         bail!("give either --sizes (to find powers) or --powers (to find sample sizes)");
     }
-    if unpooled && test != PowerTestArg::TwoProportions {
-        bail!("--unpooled is for the two-proportion test");
+    if (pooled || unpooled) && test != PowerTestArg::TwoProportions {
+        bail!("--{} is for the two-proportion test", if pooled { "pooled" } else { "unpooled" });
     }
     if variance_method != VarianceMethodArg::Both && test != PowerTestArg::TwoVariances {
         bail!("--variance-method is for the two-variance test");

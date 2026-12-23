@@ -20,8 +20,8 @@
 //! does not exceed the wanted one (from 1 up; from 2 where the degrees of freedom are `n - 1`).
 
 use crate::power::t_upper_point;
-use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
-use statrs::function::beta::beta_reg;
+use crate::tails::{beta_point, chi2_point};
+use statrs::distribution::{ContinuousCDF, Normal};
 
 /// The parameter to estimate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +70,8 @@ pub enum EstimationError {
     /// A one-sided bound of less than 50 % would lie on the wrong side of the estimate.
     BoundLevel,
     BadExposure,
+    /// The expected count of a Poisson parameter is not a number the computer can hold.
+    BadCount,
     /// A sample size that is not a whole number or is below the smallest one.
     BadSize {
         smallest: f64,
@@ -88,6 +90,12 @@ impl std::fmt::Display for EstimationError {
             EstimationError::BadLevel => write!(f, "the confidence level must lie between 0 and 100 %"),
             EstimationError::BoundLevel => write!(f, "a confidence bound needs a confidence level of at least 50 %"),
             EstimationError::BadExposure => write!(f, "the exposure must be above 0"),
+            EstimationError::BadCount => {
+                write!(
+                    f,
+                    "the expected count (value x exposure x sample size) is too small or too large to compute with"
+                )
+            }
             EstimationError::BadSize { smallest } => {
                 write!(f, "the sample sizes must be whole numbers of at least {smallest}")
             }
@@ -99,27 +107,9 @@ impl std::fmt::Display for EstimationError {
     }
 }
 
-/// The largest sample size a margin is computed for, and searched up to: the library's distribution functions keep
-/// eight digits of the margin up to there and lose them soon after.
+/// The largest sample size a margin is computed for, and searched up to. The margins keep eight digits up to there, for
+/// any expected count of a Poisson parameter; those of a proportion take longer the larger the sample is.
 pub const MAX_ESTIMATION_SIZE: f64 = 1e7;
-
-/// The point of a Beta(a, b) distribution with `p` below it: bisection on the distribution function, down to neighbouring
-/// numbers.
-fn beta_point(a: f64, b: f64, p: f64) -> f64 {
-    let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
-    for _ in 0..1100 {
-        let mid = 0.5 * (lo + hi);
-        if mid <= lo || mid >= hi {
-            break;
-        }
-        if beta_reg(a, b, mid) < p {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    0.5 * (lo + hi)
-}
 
 impl EstimationPlan {
     /// The smallest sample the interval exists for.
@@ -163,7 +153,6 @@ impl EstimationPlan {
         }
         let g = if self.side == IntervalSide::TwoSided { (1.0 - self.level) / 2.0 } else { 1.0 - self.level };
         let v = self.value;
-        let chi2 = |df: f64| ChiSquared::new(df).expect("df > 0");
         let (lower, upper): (Box<dyn Fn() -> f64>, Box<dyn Fn() -> f64>) = match self.parameter {
             EstimatedParameter::Mean { sd_known } => {
                 let q = if sd_known {
@@ -176,17 +165,20 @@ impl EstimationPlan {
             }
             EstimatedParameter::StandardDeviation => {
                 let df = n - 1.0;
-                (
-                    Box::new(move || v * (1.0 - (df / chi2(df).inverse_cdf(1.0 - g)).sqrt())),
-                    Box::new(move || v * ((df / chi2(df).inverse_cdf(g)).sqrt() - 1.0)),
-                )
+                // 1 - sqrt(df / point), without the difference of two nearly equal numbers for large samples.
+                let share = move |p: f64| {
+                    let (point, excess) = chi2_point(df, p);
+                    v * excess / point / ((df / point).sqrt() + 1.0)
+                };
+                (Box::new(move || share(1.0 - g)), Box::new(move || -share(g)))
             }
             EstimatedParameter::Variance => {
                 let df = n - 1.0;
-                (
-                    Box::new(move || v * (1.0 - df / chi2(df).inverse_cdf(1.0 - g))),
-                    Box::new(move || v * (df / chi2(df).inverse_cdf(g) - 1.0)),
-                )
+                let share = move |p: f64| {
+                    let (point, excess) = chi2_point(df, p);
+                    v * excess / point
+                };
+                (Box::new(move || share(1.0 - g)), Box::new(move || -share(g)))
             }
             EstimatedParameter::Proportion => {
                 let x = n * v;
@@ -205,9 +197,12 @@ impl EstimationPlan {
             EstimatedParameter::PoissonRate | EstimatedParameter::PoissonMean => {
                 let units = if self.parameter == EstimatedParameter::PoissonRate { n * self.exposure } else { n };
                 let x = units * v;
+                if !(units.is_normal() && x.is_normal() && (2.0 * units).is_finite() && (2.0 * x).is_finite()) {
+                    return Err(EstimationError::BadCount);
+                }
                 (
-                    Box::new(move || v - chi2(2.0 * x).inverse_cdf(g) / (2.0 * units)),
-                    Box::new(move || chi2(2.0 * x + 2.0).inverse_cdf(1.0 - g) / (2.0 * units) - v),
+                    Box::new(move || -chi2_point(2.0 * x, g).1 / (2.0 * units)),
+                    Box::new(move || (chi2_point(2.0 * x + 2.0, 1.0 - g).1 + 2.0) / (2.0 * units)),
                 )
             }
         };

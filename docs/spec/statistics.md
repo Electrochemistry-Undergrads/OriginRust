@@ -491,7 +491,7 @@ equal groups):
 - Sizes must be whole numbers, a size below 2 (1 for a rate) has no power, proportions lie in (0, 1), variances and rates
   above 0. Sample sizes are the smallest whole number that reaches each wanted power; a wanted power that 2 observations
   already reach has none (the note gives the power of 2). For a rate the smallest sample is 1 and may be the answer.
-  Searches end at 1e9 (F test 1e7: the library's F distribution loses its digits above) with a message.
+  Searches end at 1e9 (F test 1e7, which takes longer with the size) with a message.
 - Checked against scipy: the pooled, Levene, F and rate powers (both tails, unequal groups and exposures, powers to 1e-10
   and sizes exactly; `tools/power-estimation-ref.py`, `crates/calc/tests/origin_doc_power.rs`); the unpooled, one-sample and
   F tests (`tools/power-rate-ref.py`, `crates/calc/tests/power_rate_reference.rs`: 64 cases of four
@@ -530,6 +530,10 @@ or `1 - level` (a bound):
 - The margin is the distance from the value to the limit; two-sided the larger of the two, and both are in the table
   (Lower Margin, Upper Margin) where they differ. The size is the smallest whole number, up to 1e7, whose margin is not
   above the wanted one; the table gives its actual margin.
+- Large counts and samples (`argos_calc::tails`): above 100 000 degrees of freedom the chi-square point is the
+  Cornish-Fisher series around the normal one, and the incomplete beta function (proportion here, F test in 12.1) runs its
+  continued fraction to the end. The library's lose their digits there or never end. Expected counts up to 1e15 and samples of
+  1e7 agree with scipy to 1e-8 of the margin. A count that no number can hold is refused.
 - Checked against scipy (margins to 1e-9, sizes exactly, both directions, two-sided and bounds;
   `tools/power-estimation-ref.py`). `argos_calc::estimation_size`, `Project::sample_size_estimation`, `argos analyze
   estimation-size --parameter mean|sd|variance|proportion|poisson-rate|poisson-mean --value V --margins ... | --sizes ...

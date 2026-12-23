@@ -84,9 +84,9 @@ fn powers_and_sizes_match_scipy() {
     }
 }
 
-#[test]
-fn margins_and_estimation_sizes_match_scipy() {
-    for &(what, value, level, side, exposure, margins, sizes) in fixtures::ESTIMATES {
+/// Compares the plans of a fixture; `slack` is the allowed error of a margin from the margin and the planning value.
+fn check_estimates(cases: &[fixtures::EstimationCase], slack: impl Fn(f64, f64) -> f64) {
+    for &(what, value, level, side, exposure, margins, sizes) in cases {
         let parameter = match what {
             "Mean" => EstimatedParameter::Mean { sd_known: false },
             "MeanKnown" => EstimatedParameter::Mean { sd_known: true },
@@ -108,8 +108,7 @@ fn margins_and_estimation_sizes_match_scipy() {
                 [(lo, lower, side != IntervalSide::UpperBound), (hi, upper, side != IntervalSide::LowerBound)]
             {
                 if there {
-                    let slack = 1e-9 * want.abs().max(value);
-                    assert!((got - want).abs() < slack, "{plan:?} n {n}: {got} vs {want}");
+                    assert!((got - want).abs() <= slack(want, value), "{plan:?} n {n}: {got} vs {want}");
                 } else {
                     assert!(got.is_nan(), "{plan:?}");
                 }
@@ -117,6 +116,45 @@ fn margins_and_estimation_sizes_match_scipy() {
         }
         for &(margin, want) in sizes {
             assert_eq!(plan.sample_size(margin), Ok(want), "{plan:?} margin {margin}");
+        }
+    }
+}
+
+#[test]
+fn margins_and_estimation_sizes_match_scipy() {
+    check_estimates(fixtures::ESTIMATES, |margin, value| 1e-9 * margin.abs().max(value));
+}
+
+/// Expected counts up to 1e15 and samples of 1e7, where the library's chi-square and beta distributions fail.
+#[test]
+fn margins_of_large_counts_and_samples_keep_their_digits() {
+    // The second part is the rounding of scipy's limit, of which the reference subtracts the value.
+    check_estimates(fixtures::LARGE_ESTIMATES, |margin, value| 1e-8 * margin.abs() + 4e-16 * value);
+    let rate = EstimationPlan {
+        parameter: EstimatedParameter::PoissonRate,
+        value: 1.0,
+        level: 0.95,
+        side: IntervalSide::TwoSided,
+        exposure: 1e200,
+    };
+    let m = rate.margin(1e4).unwrap();
+    assert!((m / 1.959963984540054e-102 - 1.0).abs() < 1e-12, "{m}");
+    for (value, exposure) in [(1e200, 1e200), (1e-200, 1e-200), (1e-315, 1.0), (1e-300, 1e305)] {
+        let r = EstimationPlan { value, exposure, ..rate }.margin(1e4);
+        assert_eq!(r, Err(EstimationError::BadCount), "{value} {exposure}");
+    }
+    // Hardly any count expected: the lower limit is 0.
+    let (lower, upper) = EstimationPlan { exposure: 1e-9, ..rate }.margins(1.0).unwrap();
+    assert!(lower == 1.0 && (upper / 3.688879454113936e9 - 1.0).abs() < 1e-8, "{lower} {upper}");
+}
+
+#[test]
+fn f_test_powers_of_large_samples_match_scipy() {
+    for &(r, ratio, powers) in fixtures::LARGE_F {
+        let o = RateOptions { levene: false, ratio, ..Default::default() };
+        for &(n, want) in powers {
+            let p = rate_power_with(RateTest::TwoVariances, n, r, 1.0, 0.05, true, o).unwrap();
+            assert!((p - want).abs() < 1e-9, "{r} {ratio} {n}: {p} vs {want}");
         }
     }
 }

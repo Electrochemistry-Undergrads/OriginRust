@@ -33,7 +33,7 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 ## What it does now
 
 - **Two proportions:** the pooled test is the default. The unpooled one stays as an option (`--unpooled`). `--pooled` is still
-  accepted. A stored request without the field means the unpooled test, as when it was stored.
+  accepted, for this test only. A stored request without the field means the unpooled test, as when it was stored.
 - **Two variances:** Levene's and the F test, a box each, both on; a column and a curve for each.
 - **Poisson rates:** one and two samples, with exposures.
 - **Alternative Hypothesis:** Not Equal, Greater Than or Less Than for the proportion, variance and rate tests. A sample size for
@@ -51,6 +51,8 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 - `crates/calc/tests/origin_doc_power.rs`: the table above at the printed digits; scipy for further powers (1e-10), sample sizes
   (exact), margins (1e-9); large samples, refusals, small second groups. Reference: `tools/power-estimation-ref.py`.
 - `crates/core/src/analysis/power.rs`: columns, alternatives, stored requests, options of another test, the curves of all tests.
+- Large samples against scipy: Poisson margins for expected counts up to 1e15, proportion bounds of 50 to 55 % and F test
+  powers for 1e7 observations. The library's distributions gave wrong margins and powers there, or did not end.
 - Command line, MCP and window tests (`crates/app/src/app/ui_tests/power.rs`).
 - The curves were compared by eye with the pictures of the tutorial.
 

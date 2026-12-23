@@ -1423,7 +1423,9 @@ fn power_and_estimation_sizes_of_the_published_tutorial_run_from_the_command_lin
     );
     for (args, why) in [
         ("power --test two-proportions --mean1 0.3 --mean2 0.15 --side less --powers 0.8", "other direction"),
-        ("power --test one-variance --mean1 2 --sizes 20 --unpooled", "two-proportion"),
+        ("power --test one-variance --mean1 2 --sizes 20 --unpooled", "--unpooled is for the two-proportion"),
+        ("power --test one-poisson-rate --mean1 8 --mean2 5 --sizes 10 --pooled", "--pooled is for the two-proportion"),
+        ("power --test one-sample --sizes 10 --pooled", "--pooled is for the two-proportion"),
         ("power --test one-variance --mean1 2 --sizes 20 --exposure 2", "Poisson rate"),
         ("power --test one-poisson-rate --mean1 2 --sizes 20 --exposure 0", "above 0"),
         ("power --test two-poisson-rates --mean1 2 --sizes 20 --exposure 1,2,3", "one value, or two"),

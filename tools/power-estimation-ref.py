@@ -148,3 +148,51 @@ for what, v, t, wanted in (
         print(f'    ("{what}", {f(v)}, {f(level)}, "{side}", {f(t)}, &[{", ".join(rows)}], '
               f'&[{", ".join(f"({f(m)}, {f(n)})" for m, n in need)}]),')
 print("];")
+
+
+def halve(fits, last):
+    """The smallest size that fits when all larger ones do."""
+    lo, hi = 0, last
+    assert fits(hi)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if fits(mid) else (mid, hi)
+    return hi
+
+
+print("/// Large expected counts and samples, and a high level: parameter, value, confidence level, side, exposure, (size, lower margin, upper")
+print("/// margin), (wanted margin, size).")
+print("pub const LARGE_ESTIMATES: &[EstimationCase] = &[")
+for what, v, level, side, t, sizes, wanted in (
+    ("PoissonMean", 1e6, 0.95, "TwoSided", 1.0, (1, 100, 10_000, 1_000_000, 10_000_000), ()),
+    ("PoissonMean", 1e9, 0.95, "TwoSided", 1.0, (10, 1000, 100_000, 1_000_000), (100.0,)),
+    ("PoissonMean", 1e9, 0.5, "UpperBound", 1.0, (10, 1000), ()),
+    ("PoissonRate", 500.0, 0.95, "TwoSided", 86400.0, (1, 3000), (1e-4,)),
+    ("PoissonRate", 100.0, 0.95, "TwoSided", 3600.0, (1, 3000), (5e-4,)),
+    ("PoissonRate", 1000.0, 0.95, "TwoSided", 1e6, (1, 3000), (1e-3, 1e-4)),
+    ("Proportion", 0.4, 0.51, "UpperBound", 1.0, (10_000, 100_000, 1_000_000, 10_000_000), ()),
+    ("Proportion", 0.4, 0.55, "LowerBound", 1.0, (10_000, 100_000, 1_000_000, 10_000_000), (1e-4,)),
+    ("Proportion", 0.2, 0.5, "UpperBound", 1.0, (3_000_000,), ()),
+    ("Proportion", 1e-5, 0.95, "TwoSided", 1.0, (1, 1000, 10_000_000), (5e-6,)),
+    ("Proportion", 0.999, 0.9, "TwoSided", 1.0, (1, 1000, 10_000_000), (1e-4,)),
+    ("StandardDeviation", 2.0, 0.51, "UpperBound", 1.0, (50_000, 200_000, 10_000_000), ()),
+    ("StandardDeviation", 2.0, 0.999999, "TwoSided", 1.0, (2, 3, 10), ()),
+    ("Variance", 2.0, 0.95, "TwoSided", 1.0, (50_000, 200_000, 10_000_000), (2e-3,)),
+):
+    rows = []
+    for n in sizes:
+        lo, hi = margins(what, v, level, side, t, n)
+        if what == "Proportion" and v > 0.5:  # the mirror image keeps the digits
+            hi, lo = margins(what, 1 - v, level, side, t, n)
+        rows.append(f"({f(n)}, {f(lo)}, {f(hi)})")
+    need = [(m, halve(lambda n: largest(what, v, level, side, t, n) <= m, 10_000_000)) for m in wanted]
+    print(f'    ("{what}", {f(v)}, {f(level)}, "{side}", {f(t)}, &[{", ".join(rows)}], '
+          f'&[{", ".join(f"({f(m)}, {f(n)})" for m, n in need)}]),')
+print("];")
+print("/// Two-sided F tests of large samples at 0.05: variance ratio, second group's size / first one's, (size, power).")
+print("pub const LARGE_F: &[(f64, f64, &[(f64, f64)])] = &[")
+for r, ratio in ((1.0012, 1.0), (1.004, 0.3), (0.998, 0.5)):
+    rows = ", ".join(f"({f(n)}, {f(power('F', n, r, 1.0, 0.05, 'Two', ratio, 1, 1))})"
+                     for n in (10_000, 1_000_000, 3_000_000, 10_000_000))
+    print(f"    ({f(r)}, {f(ratio)}, &[{rows}]),")
+print("];")

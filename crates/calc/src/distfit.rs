@@ -647,7 +647,7 @@ pub fn standard_quantile(family: Family, shape: f64, p: f64) -> f64 {
 /// Quantile of the standard gamma distribution (scale 1). statrs' `inverse_cdf` cannot go below about 9e-10, so
 /// for a small shape and a small `p` the answer is found here by bisection on `ln x`, with the lower-tail
 /// series `p ~ x^a / Gamma(a + 1)` as the starting bracket.
-fn gamma_quantile(shape: f64, p: f64) -> f64 {
+pub(crate) fn gamma_quantile(shape: f64, p: f64) -> f64 {
     let dist = Gamma::new(shape, 1.0).expect("positive shape");
     let x0 = dist.inverse_cdf(p);
     let accurate = |x: f64| {

@@ -37,6 +37,7 @@
 //! one-sided test; without it the test looks in the direction of the effect.
 
 use crate::hypothesis::Tail;
+use crate::tails::f_beyond;
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::beta::beta_reg;
 use statrs::function::gamma::ln_gamma;
@@ -535,7 +536,7 @@ impl RateOptions {
     }
 }
 
-/// The largest sample a power is computed for: the library's F distribution loses its digits above that.
+/// The largest sample a power is computed for: the F distribution takes longer the larger it is.
 fn largest_size(test: RateTest, o: RateOptions) -> f64 {
     if test == RateTest::TwoVariances && !o.levene { 1e7 / o.ratio.max(1.0) } else { MAX_SIZE }
 }
@@ -690,7 +691,7 @@ pub fn rate_power_with(
             let (below, above) = if test == RateTest::OneVariance {
                 beyond(&ChiSquared::new(n - 1.0).map_err(|_| PowerError::BadInput)?, share, r)
             } else {
-                beyond(&FisherSnedecor::new(n - 1.0, n2 - 1.0).map_err(|_| PowerError::BadInput)?, share, r)
+                f_beyond(n - 1.0, n2 - 1.0, share, r)
             };
             Ok(match side {
                 Tail::Two => below + above,

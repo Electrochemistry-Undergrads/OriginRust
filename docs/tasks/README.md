@@ -387,9 +387,6 @@ These priority packages retain their individual brief statuses and explicit defe
 | T818 | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | working 2026-12-23 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
 | T820 | Worksheet cell menu > Insert Variables... as fixed text (B6) ([draft](drafts/insert-variables.md)) | S | claimed 2026-12-23 (same session) |
-| T815 | Named colour lists and HSL in every custom colour chooser (T58 and T59 leftovers) | M | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
-| T816 | View > Actively Update Plots; the worksheet corner's Parameters and Filter rows (B6) | M | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
-| T817 | Graph page > Paste Format To > All (last grey item of T72) | S | working 2026-12-23 (cloud session, branch `claude/relaxed-shannon-2v6slz`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
 | [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |

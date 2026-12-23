@@ -69,7 +69,7 @@ fn missing_weights_leave_the_row_out_and_zero_weights_count_in_n() {
     assert_eq!((m.sum_weights, m.index_min, m.index_max, m.harmonic_mean), (2.0, 3.0, 1.0, 0.0));
     // Origin documents the limits of the mean with SD / sqrt(N), whatever the weights.
     let (lower, upper) = mean_confidence_limits(&s, 0.95);
-    assert!(((upper - lower) / 2.0 - 4.302652729911275 * 1.0 / 3f64.sqrt()).abs() < 1e-12, "{lower} {upper}");
+    assert!(((upper - lower) / 2.0 - 4.302652729749464 / 3f64.sqrt()).abs() < 1e-12, "{lower} {upper}");
     // No weight at all: nothing but the extremes.
     let none = stats_with(&[1.0, 2.0], Some(&[0.0, 0.0]), VarianceDivisor::N);
     assert!(none.mean.is_nan() && none.sd.is_nan() && none.median.is_nan());

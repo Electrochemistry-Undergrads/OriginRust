@@ -6,8 +6,8 @@
 //! edit) and a Manual link is marked pending until [`Project::recalculate_analysis`] is called. The
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
 //! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
-//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from) and
-//! the IIR and FIR filters (T55) can be linked; the other tools run once.
+//! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from),
+//! the IIR and FIR filters (T55) and the sheets of Find X from Y and Find Y from X (T779) can be linked; the other tools run once.
 
 use std::collections::HashSet;
 
@@ -19,6 +19,7 @@ use crate::analysis::{
     ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SubtractLineSpec, Tool, TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
+use crate::fitting::find_xy::FindTable;
 use crate::{ColumnId, Project};
 
 /// The tools whose runs can be repeated, in a form that is saved with the project.
@@ -39,6 +40,8 @@ pub enum LinkTool {
     SimulateCurve(SimulateCurveSpec),
     IirFilter(IirSpec),
     FirFilter(FirSpec),
+    /// A sheet of Find X from Y or Find Y from X after a fit (T779). Made by a fit, not by an analysis window.
+    FindXY(Box<FindTable>),
 }
 
 impl LinkTool {
@@ -64,8 +67,9 @@ impl LinkTool {
         }
     }
 
-    pub fn tool(&self) -> Tool {
-        match self {
+    /// The analysis tool that repeats the run; `None` for a table of a fit.
+    pub fn tool(&self) -> Option<Tool> {
+        Some(match self {
             LinkTool::Smooth(o) => Tool::Smooth(*o),
             LinkTool::Integrate(s) => Tool::Integrate(*s),
             LinkTool::FindPeaks(o) => Tool::FindPeaks(*o),
@@ -81,7 +85,8 @@ impl LinkTool {
             LinkTool::SimulateCurve(s) => Tool::SimulateCurve(s.clone()),
             LinkTool::IirFilter(s) => Tool::IirFilter(*s),
             LinkTool::FirFilter(s) => Tool::FirFilter(*s),
-        }
+            LinkTool::FindXY(_) => return None,
+        })
     }
 }
 
@@ -99,8 +104,9 @@ pub struct AnalysisLink {
 }
 
 impl AnalysisLink {
-    pub fn request(&self) -> Request {
-        Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool() }
+    /// The run as a request; `None` for a table of a fit.
+    pub fn request(&self) -> Option<Request> {
+        Some(Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool()? })
     }
 }
 
@@ -204,6 +210,12 @@ impl Project {
             }
         }
         Ok((report, outputs))
+    }
+
+    /// Remembers a run that was made elsewhere and marks its result columns as following their input.
+    pub(crate) fn add_analysis_link(&mut self, link: AnalysisLink) {
+        self.analysis_links.push(link);
+        self.mark_link(self.analysis_links.len() - 1, FormulaState::Current);
     }
 
     /// The link whose results include `column`.
@@ -327,8 +339,16 @@ impl Project {
     /// Runs the link `index` again now (Manual links wait for this) and marks its columns current.
     pub fn recalculate_analysis(&mut self, index: usize) -> Result<(), AnalysisError> {
         let link = self.analysis_links.get(index).cloned().ok_or(AnalysisError::NoSuchSheet)?;
-        match self.analyze_into(&link.outputs, &link.request(), &link.output) {
-            Ok((_, outputs)) => {
+        let done = match (&link.tool, link.request()) {
+            (LinkTool::FindXY(table), _) => {
+                let input = *link.columns.first().ok_or(AnalysisError::NoColumns)?;
+                self.recompute_find_table(table, input, &link.outputs).map(|()| link.outputs.clone())
+            }
+            (_, Some(request)) => self.analyze_into(&link.outputs, &request, &link.output).map(|(_, outputs)| outputs),
+            (_, None) => return Err(AnalysisError::NoColumns),
+        };
+        match done {
+            Ok(outputs) => {
                 self.analysis_links[index].outputs = outputs;
                 self.mark_link(index, FormulaState::Current);
                 Ok(())

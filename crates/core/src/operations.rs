@@ -9,6 +9,7 @@
 
 use crate::analysis_link::LinkTool;
 use crate::column::{FormulaState, RecalcMode};
+use crate::fitting::find_xy::FindKind;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 
@@ -47,6 +48,10 @@ pub fn tool_name(tool: &LinkTool) -> &'static str {
         LinkTool::SimulateCurve(_) => "Simulate Curve",
         LinkTool::IirFilter(_) => "IIR Filter",
         LinkTool::FirFilter(_) => "FIR Filter",
+        LinkTool::FindXY(t) => match t.kind {
+            FindKind::XFromY => "Find X from Y",
+            FindKind::YFromX => "Find Y from X",
+        },
     }
 }
 
@@ -74,7 +79,10 @@ impl Project {
                     inputs: link.columns.clone(),
                     outputs: link.outputs.clone(),
                     sheet,
-                    parameters: format!("{:?}", link.tool),
+                    parameters: match &link.tool {
+                        LinkTool::FindXY(t) => t.summary(),
+                        tool => format!("{tool:?}"),
+                    },
                 })
             })
             .collect();

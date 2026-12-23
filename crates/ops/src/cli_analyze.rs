@@ -8,7 +8,6 @@ use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::Wavelet;
 use argos_core::analysis::{self, BaselineSpec, IntegrateSpec, InterpSpec, Tool};
 use argos_core::analysis::{EstimatedParameter, EstimationPlan, IntervalSide};
-use std::path::PathBuf;
 
 pub(crate) fn tail_of(tail: TailArg) -> analysis::Tail {
     match tail {

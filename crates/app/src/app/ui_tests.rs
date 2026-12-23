@@ -73,6 +73,7 @@ mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;
+mod power;
 mod recent;
 mod recent_lists;
 mod rug;
@@ -8346,7 +8347,7 @@ fn power_of_a_proportion_test_from_the_menu() {
     let mut h = start(vec![data_file("power_prop")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "Two-Proportion Test..."]);
-    assert!(has_label(&h, "Proportion 2") && !has_label(&h, "Standard deviation"));
+    assert!(has_label(&h, "2nd Group Proportion(s)") && !has_label(&h, "Standard deviation"));
     let books = project(&h).workbooks().count();
     click(&mut h, "OK");
     assert!(h.state().power.is_none(), "OK runs and closes");
@@ -8356,7 +8357,7 @@ fn power_of_a_proportion_test_from_the_menu() {
     // 0.6 and 0.5 with 50, 100 and 200 per group: powers rise.
     assert!(p[0] < p[1] && p[1] < p[2] && p[2] < 1.0, "{p:?}");
     menu_path(&mut h, &["Statistics", "Power and Sample Size", "One-Sample Variance Test..."]);
-    assert!(has_label(&h, "Hypothesized variance"));
+    assert!(has_label(&h, "Null Variance"));
 }
 
 #[test]

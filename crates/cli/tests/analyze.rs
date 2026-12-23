@@ -1364,6 +1364,80 @@ fn power_of_proportion_and_variance_tests_runs_from_the_command_line() {
     assert!(!ok && err.contains("for one proportion"), "{err}");
 }
 
+/// T770: the numbers printed in OriginLab's tutorial "Power and Sample Size" (docs.originlab.com).
+#[test]
+fn power_and_estimation_sizes_of_the_published_tutorial_run_from_the_command_line() {
+    let run = |args: &str| {
+        let args: Vec<&str> = args.split(' ').collect();
+        let (ok, out, err) = argos(&[&["analyze"], &args[..]].concat());
+        (ok, out.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>(), err)
+    };
+    let table = |args: &str, rows: &[&str]| {
+        let (ok, out, err) = run(args);
+        assert!(ok, "{args}: {err}");
+        assert_eq!(out[..rows.len()], *rows, "{args}");
+        out
+    };
+    let sizes = "Target Power Sample Size Actual Power";
+    // The pooled test is the default; --pooled may still be written, --unpooled is Argos's other formula.
+    let two = "power --test two-proportions --mean1 0.3 --mean2 0.15 --side greater --powers 0.8";
+    let out = table(two, &[sizes, "0.8 95 0.800824"]);
+    assert_eq!(run(&format!("{two} --pooled")).1, out);
+    table(&format!("{two} --unpooled"), &[sizes, "0.8 93 0.80098"]);
+    table(
+        "power --test one-poisson-rate --mean1 8 --mean2 5 --side greater --powers 0.8,0.9,0.95",
+        &[sizes, "0.8 5 0.857991", "0.9 6 0.902806", "0.95 8 0.9554"],
+    );
+    table(
+        "power --test two-poisson-rates --mean1 12 --mean2 8 --side greater --powers 0.8",
+        &[sizes, "0.8 8 0.811913"],
+    );
+    let vars = "power --test two-variances --mean1 0.75 --mean2 1 --sizes 40,50";
+    table(vars, &["Sample Size Levene's Power F Test Power", "40 0.128775 0.142264", "50 0.151643 0.167826"]);
+    table(&format!("{vars} --variance-method f"), &["Sample Size Power", "40 0.142264"]);
+    // Several alternatives, and a saved project with the curves.
+    let dir = scratch("power-curve");
+    let file = dir.join("power.argos");
+    let out = table(
+        &format!(
+            "power --test one-proportion --mean2 0.02 --alternatives 0.05,0.06 --side greater --powers 0.8 --curve \
+             --save {}",
+            file.display()
+        ),
+        &["Alternative Proportion Target Power Sample Size Actual Power", "0.05 0.8 191 0.801156"],
+    );
+    assert!(out[2].starts_with("0.06 0.8 "), "{out:?}");
+    let saved = argos_io::project_file::load(&file).unwrap();
+    assert_eq!((saved.workbooks().count(), saved.graphs().count()), (1, 1));
+    // Exposures: four units of one hour are one of four hours.
+    let one = run("power --test two-poisson-rates --mean1 3 --mean2 2 --sizes 20").1;
+    let long = run("power --test two-poisson-rates --mean1 3 --mean2 2 --sizes 5 --exposure 4").1;
+    assert_eq!(one[1].rsplit(' ').next(), long[1].rsplit(' ').next());
+    // Sample size for estimation.
+    let mean = "estimation-size --value 200 --margins 25";
+    table(mean, &["Margin of Error Sample Size Actual Margin", "25 249 24.9634"]);
+    table(&format!("{mean} --sd-known"), &["Margin of Error Sample Size Actual Margin", "25 246 24.9925"]);
+    table(
+        "estimation-size --parameter proportion --value 0.5 --sizes 100",
+        &["Sample Size Margin of Error Lower Margin Upper Margin"],
+    );
+    for (args, why) in [
+        ("power --test two-proportions --mean1 0.3 --mean2 0.15 --side less --powers 0.8", "other direction"),
+        ("power --test one-variance --mean1 2 --sizes 20 --unpooled", "two-proportion"),
+        ("power --test one-variance --mean1 2 --sizes 20 --exposure 2", "Poisson rate"),
+        ("power --test one-poisson-rate --mean1 2 --sizes 20 --exposure 0", "above 0"),
+        ("power --test two-poisson-rates --mean1 2 --sizes 20 --exposure 1,2,3", "one value, or two"),
+        ("estimation-size --value 2", "either --margins"),
+        ("estimation-size --value 2 --margins 1 --exposure 3", "Poisson rate"),
+        ("estimation-size --parameter sd --value 2 --margins 1 --sd-known", "for the mean"),
+        ("estimation-size --parameter proportion --value 1.5 --margins 0.1", "between 0 and 1"),
+        ("estimation-size --value 2 --margins 1 --level 100", "between 0 and 100"),
+    ] {
+        let (ok, _, err) = run(args);
+        assert!(!ok && err.contains(why), "{args}: {err}");
+    }
+}
+
 #[test]
 fn power_needs_no_file_and_prints_origins_numbers() {
     // Two samples, means 5 and 6, sd 1.5, n = 10 per group: Origin gives 0.2921101.

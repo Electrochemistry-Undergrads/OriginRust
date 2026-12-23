@@ -399,7 +399,7 @@ tables, 386 pairs.
 ## 12 Power and sample size
 
 Origin's Statistics > Power and Sample Size tools (`PSS_tTest1`, `PSS_tTest2`, `PSS_tTestPair`, `PSS_ANOVA1`; also
-proportion and variance tests, Argos's own in 12.1). The X-Functions themselves refused every call from a script (all
+proportion, variance and Poisson rate tests in 12.1 and Sample Size for Estimation in 12.2). The X-Functions themselves refused every call from a script (all
 returned an error for any argument form we tried), so their report layout was not read; the numbers come from the
 statistics library functions they call (public functions `ocmath_tTest_powers1`, `ocmath_tTest_samplesize`,
 `ocmath_two_sample_tTest_powers1` and `_samplesize`, the `_pair` versions, `ocmath_anova_powers1` and
@@ -434,51 +434,107 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   and sample size 3 with return code 0 (all wanted powers), while 15 standard deviations gives -186 and size 2 as above;
   Origin's noncentral t seems to fail there. Argos gives -186-style size 2.
 - Argos: `argos_calc::{t_power, t_powers, t_sample_sizes, anova_power, anova_powers, anova_sample_sizes, pnt, pnf}`;
-  `Project::power_analysis` (new workbook `Book<n>` with the columns Sample Size and Power) and
-  `analysis::power_analysis`; `argos analyze power --test one-sample|two-sample|paired|anova --sizes ... | --powers ...`
-  (no data file); Statistics > Power and Sample Size > the four tests (a small window; the report layout of Origin's tool
-  is not copied).
+  `Project::power_analysis` (new workbook) and `analysis::power_analysis`; `argos analyze power --test
+  one-sample|two-sample|paired|anova --sizes ... | --powers ...` (no data file; `--export`, `--save`); Statistics > Power
+  and Sample Size > the four tests (a small window; the report layout of Origin's tool is not copied). Above 10 000
+  degrees of freedom the Student quantile is a series around the normal one (T770; the library's loses its digits there).
+- **The table** (T770, all tests; the columns follow the result sheets pictured in OriginLab's tutorial): Sample Size and
+  Power, or Target Power, Sample Size and Actual Power (the power of the size found). Several alternative values
+  (`--alternatives`, the window's "Alternative ...(s)" or "2nd Group ...(s)" field; not for the ANOVA) give a first column
+  with the alternative and a block of rows for each. Alpha and the null value stand in the notes, not in columns.
+- **Power Curve** (T770; `--curve`, the window's box; not for the ANOVA; `power_curve.rs`): the power against the
+  alternative, one line per sample size of the table, with the alternatives of the table as red marks, axis 0 to 1, a
+  grid and a legend headed "Sample Size:". Horizontal axis as published: the alternative proportion or rate, the second
+  group's proportion or rate, variance / null variance, variance 1 / variance 2, the difference of the means. The points
+  are on their own sheet of the workbook. The range is Argos's rule: from the value without an effect to where the
+  smallest sample has a power of 0.995 (at most three times as far as the largest sample needs), on the sides the test
+  looks at, and past every alternative of the table. The box with the assumptions beside Origin's graph is not drawn. Up
+  to 24 sizes.
 
-### 12.1 Proportion and variance tests (T415; Argos's own, not measured)
+### 12.1 Proportion, variance and Poisson rate tests (T415, T770; published formulas, not measured)
 
-Origin's proportion and variance power tools were not measured (their X-Functions refuse script calls, as above), so
-these are textbook powers of the tests Argos runs in section 21, in the same window, workbook and CLI
-(`--test one-proportion|two-proportions|one-variance|two-variances`, `--mean1` and `--mean2` the two proportions or
-variances; Statistics > Power and Sample Size > One-Proportion Test, Two-Proportion Test, One-Sample Variance Test,
-Two-Sample Variance Test, with no standard deviation box). `z` is the `1 - alpha/2` normal point (two-sided) or
-`1 - alpha` (one-sided), `n` the sample size (per group for two samples, equal groups):
+Origin's X-Functions for these (`PSS_proportionTest1`, `PSS_proportionTest2`, `PSS_varTest1`, `PSS_varTest2`,
+`PSS_poissonTest1`, `PSS_poissonTest2`) were not run. The powers follow OriginLab's published algorithm pages (PSS: One- and
+Two-Sample Proportion, Variance and Poisson Rate Test) and reproduce every number printed for them in OriginLab's tutorial
+"Power and Sample Size" at the printed digits (`crates/calc/tests/origin_doc_power.rs`). Same window, workbook and CLI as
+above (`--test one-proportion|two-proportions|one-variance|two-variances|one-poisson-rate|two-poisson-rates`; `--mean1` and
+`--mean2` the two values, for one sample the alternative and the null value; Statistics > Power and Sample Size). `z` is
+the `1 - alpha/2` normal point (two-sided) or `1 - alpha` (one-sided), `n` the sample size (per group for two samples,
+equal groups):
 
 - **One proportion** `p` against `p0` (normal-approximation z test, standard error at `p0`): power
   `Phi((|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))`, plus `Phi((-|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))` when
   two-sided.
-- **Two proportions** `p1`, `p2` (unpooled z test, the default of section 21): the same with `sqrt(p1 q1 + p2 q2)` for
-  both standard errors.
+- **Two proportions** `p1`, `p2` (pooled z test, the published formula and the default since T770): with `pbar = (n1 p1 +
+  n2 p2) / (n1 + n2)`, `se0 = sqrt(pbar qbar (1/n1 + 1/n2))` under the null and `se1 = sqrt(p1 q1 / n1 + p2 q2 / n2)` under
+  the alternative, power `Phi((|d| - z se0) / se1) [+ Phi((-|d| - z se0) / se1)]`. Until T770 the default was the unpooled
+  test, `se1` in both places; it is now an option (`--unpooled`, "Standard error: Unpooled"), Argos's own. A stored
+  request without the field `pooled` still means the unpooled test.
 - **One variance** `s2` against `s02` (chi-square, `n - 1` df): with `r = s2 / s02` the statistic is `r` times a
   chi-square, power `F(c(alpha/2) / r) + 1 - F(c(1 - alpha/2) / r)`; one-sided, the tail in the direction of `r`.
-- **Two variances** `s1`, `s2` (F with `n - 1` and `n - 1` df, `r = s1 / s2`): the same with the F distribution.
-- Equal values give power alpha; one-sided tests look in the direction of the effect, as for the t tests. Sizes must be
-  whole numbers, a size below 2 has no power, proportions lie in (0, 1) and variances above 0. Sample sizes are the
-  smallest whole number from 2 up that reaches each wanted power; a wanted power that 2 already reaches has none
-  (the note gives the power of 2).
-- Checked against scipy (`tools/power-rate-ref.py`, `crates/calc/tests/power_rate_reference.rs`: 64 cases of the four
+- **Two variances** `s1`, `s2`, two methods, both by default, with a column (and curve) each (`--variance-method
+  both|levene|f`, the boxes Levene's and F Test):
+  - *F test* with `n1 - 1` and `n2 - 1` df and `r = s1 / s2`: as for one variance, with the F distribution.
+  - *Levene's*: `rho = sqrt(s1 / s2)`, `theta = sqrt((rho^2 + n1/n2) / (rho^2 n1/n2 + 1))`, `shift = (rho - 1) / (sqrt(pi/2 -
+    1) sqrt(rho^2/n1 + 1/n2))`, `t` the Student point with `n1 + n2 - 2` df: power `Phi(shift - t/theta) [+ Phi(-shift -
+    t/theta)]`. `rho` is the ratio of the standard deviations; only this gives the printed numbers for variances 0.75 and
+    1. The formula is an approximation and dips a little below alpha next to equal variances for unequal `s1`, `s2`.
+- **One Poisson rate** `l` against `l0`, exposure `T` of one observation: the z test with `se0 = sqrt(l0 / (n T))`, `se1 =
+  sqrt(l / (n T))`.
+- **Two Poisson rates** `l1`, `l2`, exposures `T1`, `T2` (`--exposure T1,T2`; one value counts for both): `lc = (T1 l1 + T2
+  l2) / (T1 + T2)`, `se0 = sqrt(lc / n (1/T1 + 1/T2))`, `se1 = sqrt(l1 / (n T1) + l2 / (n T2))`.
+- Equal values give power alpha. A one-sided test is for a named side (`--side greater|less`, the window's Alternative
+  Hypothesis: Greater Than is the alternative above the null value, or the first group above the second); with `--one-sided` alone
+  it looks in the direction of the effect, as for the t tests. No sample size exists for the wrong side; that is refused.
+- Sizes must be whole numbers, a size below 2 (1 for a rate) has no power, proportions lie in (0, 1), variances and rates
+  above 0. Sample sizes are the smallest whole number that reaches each wanted power; a wanted power that 2 observations
+  already reach has none (the note gives the power of 2). For a rate the smallest sample is 1 and may be the answer.
+  Searches end at 1e9 (F test 1e7: the library's F distribution loses its digits above) with a message.
+- Checked against scipy: the pooled, Levene, F and rate powers (both tails, unequal groups and exposures, powers to 1e-10
+  and sizes exactly; `tools/power-estimation-ref.py`, `crates/calc/tests/origin_doc_power.rs`); the unpooled, one-sample and
+  F tests (`tools/power-rate-ref.py`, `crates/calc/tests/power_rate_reference.rs`: 64 cases of four
   tests, both kinds of test, alpha 0.01 to 0.1, sizes 2 to 1000, powers to 1e-9 and sample sizes exactly; the variance
   powers are also confirmed by simulating the tests).
-- **Options** (T500; `--exact`, `--pooled`, `--ratio R`; the window's Method, Standard error and "Group 2 size / group
+- **Options** (T500; `--exact`, `--unpooled`, `--ratio R`; the window's Method, Standard error and "Group 2 size / group
   1 size" rows, shown for the tests they belong to, refused for the others):
   - *Exact one-proportion test*: the power of the binomial test of section 21, `sum_x P(x | n, p)` over the counts it
     rejects at `alpha`: two-sided every count whose p-value (the probability under `p0` of the counts no more likely
     than it, within a relative 1e-7) is at most `alpha`; one-sided the tail in the direction of the effect. The power
     is not monotone in `n`, so the sample size is the first `n` from 2 that reaches the wanted power (searched up to
     20 000).
-  - *Pooled two-proportion test*: the standard error under the null from `pbar = (n1 p1 + n2 p2) / (n1 + n2)`, `se0 =
-    sqrt(pbar qbar (1/n1 + 1/n2))`, with the unpooled `se1 = sqrt(p1 q1 / n1 + p2 q2 / n2)` under the alternative:
-    power `Phi((|d| - z se0) / se1) [+ Phi((-|d| - z se0) / se1)]`.
   - *Unequal groups* (two proportions or variances): `n2 = R n1` (not rounded); the sizes are the first group's, and
     the smallest is the one whose second group has 2; the F test takes `n1 - 1` and `n2 - 1` df.
   - Checked against scipy's `binomtest` rejection regions (five cases, both tails, and the first `n` reaching 0.8) to
     1e-10 and statsmodels 0.15's `power_proportions_2indep` (four cases, ratios 0.5 to 2, both kinds of test) to 1e-12
     (`exact_pooled_and_unequal_proportion_powers_match_scipy_and_statsmodels`, `re-workspace/scratch/t480/power_ref.py`,
     local only).
+
+- **Not measured:** the smallest size Origin reports (2 or 1), what it does for a wanted power below the smallest sample's,
+  for the wrong side and for sizes that are not whole; its own rule for the ends of the curves; whether unequal groups can
+  be entered at all.
+
+### 12.2 Sample Size for Estimation (T770; Argos's formulas, not measured)
+
+Origin's tool (`sample_size_estimation`, Statistics > Power and Sample Size > Sample Size for Estimation) finds the sample
+size whose confidence interval has a wanted margin of error, or the margin of given sizes. OriginLab's page describes the
+inputs and prints no formula. Argos takes exact intervals around the value typed in, with `g = (1 - level) / 2` (two-sided)
+or `1 - level` (a bound):
+
+- **Mean (normal)**, standard deviation `s`: `t(1 - g, n - 1) s / sqrt n`; with a known standard deviation `z(1 - g) s /
+  sqrt n`. The tutorial's example (standard deviation 200, margin 25, 95 %, two-sided) gives the 249 printed there.
+- **Standard deviation, variance (normal)**: the chi-square limits with `n - 1` df.
+- **Proportion**: the Clopper-Pearson limits with `x = n p`, which need not be whole.
+- **Poisson rate** (exposure `T`) and **mean**: the exact limits `chi2(g, 2x) / (2 n T)` and `chi2(1 - g, 2x + 2) / (2 n T)`
+  with `x = n T l`.
+- The margin is the distance from the value to the limit; two-sided the larger of the two, and both are in the table
+  (Lower Margin, Upper Margin) where they differ. The size is the smallest whole number, up to 1e7, whose margin is not
+  above the wanted one; the table gives its actual margin.
+- Checked against scipy (margins to 1e-9, sizes exactly, both directions, two-sided and bounds;
+  `tools/power-estimation-ref.py`). `argos_calc::estimation_size`, `Project::sample_size_estimation`, `argos analyze
+  estimation-size --parameter mean|sd|variance|proportion|poisson-rate|poisson-mean --value V --margins ... | --sizes ...
+  [--level 95] [--interval two-sided|lower-bound|upper-bound] [--sd-known] [--exposure T]`.
+- **Not measured:** whether Origin uses exact or normal limits for everything but the mean, and which side it reports when
+  they differ.
 
 ## 13 2D frequency counts and binning
 

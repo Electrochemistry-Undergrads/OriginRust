@@ -75,7 +75,7 @@
   },
   "quoted": {
    "tool": "formula",
-   "origin": "col({t}) = {f};"
+   "origin": "csetvalue col:=col({t}) formula:=\"{fq}\";"
   }
  },
  "cases": [

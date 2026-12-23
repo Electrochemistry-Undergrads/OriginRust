@@ -70,6 +70,58 @@
     null,
     null
    ]
+  },
+  "j": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    -5,
+    2,
+    -9,
+    4,
+    3,
+    -2,
+    8,
+    1
+   ],
+   "D": [
+    7,
+    8,
+    null,
+    5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "E": [
+    10,
+    20,
+    30,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "profiles": {
@@ -79,7 +131,7 @@
   },
   "quoted": {
    "tool": "formula",
-   "origin": "col({t}) = {f};"
+   "origin": "csetvalue col:=col({t}) formula:=\"{fq}\";"
   }
  },
  "cases": [
@@ -22173,6 +22225,4650 @@
    },
    "known": {
     "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "join'v='+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join''+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)$",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)$",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+'_'+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+\"_\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+%(q$)_%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[1]",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[1]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[i]",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[2]",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[2]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i]$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A))+col(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A))+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join('v='+col(B)$)+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "(\"v=\"+col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)v=%(q$)+col(B)$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$+'')+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$+\"\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(col(B)$+%(q$)%(q$))+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+i",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)*1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(-col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(-col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)*1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(+col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(+col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+--col(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+--col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)[i]",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+abs(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+abs(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+int(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+int(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+sum(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+sum(col(C))*1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+sum(col(C))*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-sum(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+diff(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+diff(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+total(col(C))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+total(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)^1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)^1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+cell(i,1)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+cell(i,1)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B)$)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B))+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinleft(col(B)$,1)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "left(col(B)$,1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinleft(col(B)$,i)+col(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "left(col(B)$,i)+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(D)$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(D)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'q'+col(A)$",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"q\"+col(A)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)q%(q$)+col(A)$",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'q'+col(D)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"q\"+col(D)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)q%(q$)+col(D)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(A)$+col(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(A)$+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(C)+col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(A)+col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(A)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(D)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(D)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(D)[i]",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(D)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(C)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(C)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(col(C)+col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(col(C)+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(E)$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(E)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinupper('ab')+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "upper(\"ab\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "upper(%(q$)ab%(q$))+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinleft('ab',1)+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "left(\"ab\",1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "left(%(q$)ab%(q$),1)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(1)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A))+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(i)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(i)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join('a'+'b')+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "(\"a\"+\"b\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)a%(q$)+%(q$)b%(q$))+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+'x'+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+\"x\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+%(q$)x%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)$+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)$+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'x'+(col(B)$+col(A))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+(col(B)$+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+(col(B)$+col(A))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+('x'+col(A))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(\"x\"+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+(%(q$)x%(q$)+col(A))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i+1]$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i+1]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+'_'+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(B)+\"_\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)+%(q$)_%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)[1]$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)[1]$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)[i]$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)[i]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i]$+'z'+col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i]$+\"z\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)[i]$+%(q$)z%(q$)+col(A)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+2",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+2",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+i",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+i",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(A)*2",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)*2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)*2",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(A)[i]",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)[i]",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+sum(col(C))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+sum(col(C))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)[1]",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)[1]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)[1]",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)[1]$",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)[1]$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)[1]$",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+text(col(A))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+text(col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+text(col(A))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+upper(col(B))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+upper(col(B))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+upper(col(B))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)$+col(C)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)$+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)$+col(C)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join('v='+col(A))+col(B)$",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "(\"v=\"+col(A))+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)v=%(q$)+col(A))+col(B)$",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(total(col(C)))+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(total(col(C)))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A)[1])+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A)[1])+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B)[i]$)+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B)[i]$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$+'z')+i",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$+\"z\")+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(col(B)$+%(q$)z%(q$))+i",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(C)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(C)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?'y':'n'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?\"y\":\"n\"",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(C)>0?%(q$)y%(q$):%(q$)n%(q$)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?col(B)$:col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?col(B)$:col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?col(B)$:'n'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?col(B)$:\"n\"",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(C)>0?col(B)$:%(q$)n%(q$)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   }
+  },
+  {
+   "id": "constant-textupper('ab')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "upper(\"ab\")",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "upper(%(q$)ab%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin leaves the column empty for a text function of constants; Argos fills it"
+   }
+  },
+  {
+   "id": "constant-texttext(8.5,'*1')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "text(8.5,\"*1\")",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "text(8.5,%(q$)*1%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin leaves the column empty for a text function of constants; Argos fills it"
    }
   }
  ]

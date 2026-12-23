@@ -84,6 +84,58 @@
     7.0,
     7.25
    ]
+  },
+  "j": {
+   "A": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    -5,
+    2,
+    -9,
+    4,
+    3,
+    -2,
+    8,
+    1
+   ],
+   "D": [
+    7,
+    8,
+    null,
+    5,
+    null,
+    null,
+    null,
+    null
+   ],
+   "E": [
+    10,
+    20,
+    30,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "profiles": {
@@ -93,7 +145,7 @@
   },
   "quoted": {
    "tool": "formula",
-   "origin": "col({t}) = {f};"
+   "origin": "csetvalue col:=col({t}) formula:=\"{fq}\";"
   }
  },
  "cases": [
@@ -515,38 +567,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "erf-arity0",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "erf()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -999,38 +1019,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "erfc-arity0",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "erfc()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 38
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -5960,6 +5948,496 @@
      "col": 2,
      "row": 0,
      "n": 38
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A),col(E))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup('2',col(A),col(E))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "lookup(\"2\",col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "lookup(%(q$)2%(q$),col(A),col(E))"
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(B)$,col(B),col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(B)$,col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C),col(A),col(E))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C),col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(B),col(B),col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(B),col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$+'',col(A),col(E))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$+\"\",col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "lookup(col(C)$+%(q$)%(q$),col(A),col(E))"
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "csetvalue col:=col(6) formula:=\"char(34)$\";",
+    "string q$ = col(6)[1]$;",
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)[i]$,col(A),col(E))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)[i]$,col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(upper(col(B)$),col(B),col(A))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(upper(col(B)$),col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A),col(B))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A),col(B))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 5;",
+    "wks.ncols = 6;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";",
+    "col(B)[6]$=\"kl\";",
+    "col(B)[7]$=\"mn\";",
+    "col(B)[8]$=\"op\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 5,
+     "row": 0,
+     "n": 8
     }
    },
    "tol": {

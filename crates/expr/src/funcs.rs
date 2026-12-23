@@ -305,10 +305,11 @@ pub(crate) fn apply_bin(op: BinOp, a: f64, b: f64) -> f64 {
 }
 
 /// Origin's `==`: equal within 2e-14 of the larger magnitude (measured: at 1, 90 ulps apart are equal
-/// and 92 are not; at 1.9, 168 are and 176 are not). Zero equals only itself. `<` and `>` are exact.
+/// and 92 are not; at 1.9, 168 are and 176 are not). Zero equals only itself, and an infinity only the same
+/// infinity. `<` and `>` are exact.
 #[inline]
 fn nearly_equal(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() <= 2.0e-14 * a.abs().max(b.abs())
+    a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= 2.0e-14 * a.abs().max(b.abs()))
 }
 
 /// `min`/`max` of two numbers; a missing value on either side gives missing.
@@ -351,8 +352,12 @@ fn int(x: f64) -> f64 {
     to_i32_range(x.trunc())
 }
 
+/// Origin's `nint` adds a half and truncates, so 0.49999999999999994 is 1 (measured).
 fn nint(x: f64) -> f64 {
-    to_i32_range(x.round())
+    if x.is_nan() {
+        return NA;
+    }
+    to_i32_range((x.abs() + 0.5).floor().copysign(x))
 }
 
 /// Origin computes the inverse hyperbolic functions from the textbook logarithms, so `asinh(1e-20)`
@@ -780,7 +785,8 @@ fn date_fn(a: &[f64]) -> f64 {
         return NA;
     }
     if y < 100.0 {
-        y += if y < 50.0 { 2000.0 } else { 1900.0 };
+        // Origin's pivot (measured: 44 is 2044, 45 is 1945), after the rounding (44.5 is 1945).
+        y += if y < 45.0 { 2000.0 } else { 1900.0 };
     }
     let (y, m, d) = (y as i64, m as i64, d as i64);
     if d > days_in_month(y, m) {

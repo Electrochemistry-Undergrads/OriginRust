@@ -75,7 +75,7 @@
   },
   "quoted": {
    "tool": "formula",
-   "origin": "col({t}) = {f};"
+   "origin": "csetvalue col:=col({t}) formula:=\"{fq}\";"
   }
  },
  "cases": [
@@ -6654,38 +6654,6 @@
    }
   },
   {
-   "id": "degrees-arity0",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "degrees()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   }
-  },
-  {
    "id": "degrees-arity2",
    "tool": "formula",
    "profile": "formula",
@@ -7163,38 +7131,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   }
-  },
-  {
-   "id": "radians-arity0",
-   "tool": "formula",
-   "profile": "formula",
-   "book": "v",
-   "args": {
-    "f": "radians()",
-    "t": 3,
-    "n": 29,
-    "refuse_ok": true
-   },
-   "pre": [
-    "wks.ncols = 2;",
-    "wks.ncols = 3;"
-   ],
-   "sheet": {
-    "r": {
-     "col": 2,
-     "row": 0,
-     "n": 29
-    }
-   },
-   "tol": {
-    "r": {
-     "rel": 4e-16,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {

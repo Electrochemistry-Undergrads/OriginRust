@@ -329,13 +329,6 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
 // Numbers as text
 // ---------------------------------------------------------------------------------------------
 
-/// Rounds half away from zero to `decimals` places (Origin writes 2.5 with no decimals as 3).
-fn round_to(x: f64, decimals: usize) -> f64 {
-    let p = 10f64.powi(decimals.min(300) as i32);
-    let y = (x * p).round() / p;
-    if y.is_finite() { y } else { x }
-}
-
 /// Upper case of one character; a character whose upper case is several stays.
 fn upper_char(c: char) -> char {
     let mut up = c.to_uppercase();
@@ -345,11 +338,14 @@ fn upper_char(c: char) -> char {
     }
 }
 
-/// `a` rounded to `n` significant digits, halves away from zero, as scaling and `round` do it.
-fn round_places(a: f64, decimals: i32) -> f64 {
-    let p = 10f64.powi(decimals.clamp(-300, 300));
-    let y = if decimals < 0 { (a / 10f64.powi(-decimals.max(-300))).round() / p } else { (a * p).round() / p };
-    if y.is_finite() { y } else { a }
+/// `a` rounded to `n` significant digits as `*n` and the scientific forms write it (measured): half up
+/// on its first 17 significant digits, so that 4.35 (stored below) keeps 4.3 and 12345 goes to 12350.
+fn half_up_17(a: f64, n: usize) -> f64 {
+    let n = n.clamp(1, 16);
+    let (e, digits) = sci_parts(a, 17);
+    let kept: u64 = digits[..n].parse().unwrap_or(0);
+    let up = digits.as_bytes().get(n).is_some_and(|d| *d >= b'5');
+    format!("{}e{}", kept + u64::from(up), e - n as i32 + 1).parse().unwrap_or(a)
 }
 
 /// The exponent Origin chooses the number of decimals by: the logarithm in single precision, so that
@@ -402,7 +398,7 @@ fn sci_parts(a: f64, n: usize) -> (i32, String) {
 
 fn sci_text(neg: bool, a: f64, decimals: usize, plain: bool) -> String {
     // Halves go up (measured: `*4` of 12345 is 1.235E+04), which `{:e}` alone would not do.
-    let a = if a > 0.0 { round_places(a, decimals as i32 - sci_parts(a, 17).0) } else { a };
+    let a = if a > 0.0 { half_up_17(a, decimals + 1) } else { a };
     let (e, digits) = sci_parts(a, decimals + 1);
     let digits = if plain { digits.trim_end_matches('0').to_string() } else { digits };
     let digits = if digits.is_empty() { "0".to_string() } else { digits };
@@ -441,7 +437,7 @@ pub(crate) fn format_general(x: f64) -> String {
     let (e, _) = sci_parts(a, 15);
     if is_fixed(a, e, 6) {
         // Up to five decimals, trailing zeros dropped.
-        let text = format!("{:.5}", round_to(a, 5));
+        let text = format!("{:.5}", half_up_17(a, usize::try_from(e + 6).unwrap_or(1)));
         let text = text.trim_end_matches('0').trim_end_matches('.');
         format!("{}{text}", if neg { "-" } else { "" })
     } else {
@@ -481,7 +477,7 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
         let (e, _) = sci_parts(a, 17);
         return if is_fixed(a, e, n) {
             // Rounded to n digits, then written with the decimals the single-precision exponent leaves.
-            let value = round_places(a, n as i32 - 1 - e);
+            let value = half_up_17(a, n);
             let decimals = (n as i32 - 1 - single_exp10(a)).max(0) as usize;
             let text = format!("{value:.decimals$}");
             let text =

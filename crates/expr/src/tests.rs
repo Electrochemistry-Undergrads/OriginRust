@@ -629,8 +629,10 @@ fn rank_orders_ascending() {
 #[test]
 fn vector_functions_need_a_column() {
     assert!(Expr::parse("cumsum(3)").is_err());
-    // Origin takes a calculation over a column too, as in `diff(col(A)*2)`.
-    same(&rows("diff(col(A)*2)")[..4], &[-4.0, 6.0, -6.0, 8.0]);
+    // Origin takes a calculation over a column too, but its `diff` reads only the column at the far left
+    // of the arithmetic (measured: `diff(col(A)*2)` is `diff(col(A))`, `diff(2*col(A))` is empty).
+    same(&rows("diff(col(A)*2)")[..4], &[-2.0, 3.0, -3.0, 4.0]);
+    assert!(rows("diff(2*col(A))").iter().all(|v| v.is_nan()));
     same(&[rows("total(col(A)*2)")[0], rows("count(col(A)+col(A))")[0]], &[62.0, 9.0]);
     assert!(Expr::parse("total(col(A)[1]*2)").unwrap().eval_rows(&SimpleHost::new().short("A", &PROBE), 1).is_err());
     assert!(Expr::parse("shift(col(A))").is_err());
@@ -1463,4 +1465,17 @@ fn token_takes_the_nth_word_from_either_end() {
         ev_text(r#"upper(left(token("ada lovelace", 1), 1)) + ". " + token("ada lovelace", -1)"#),
         "A. lovelace"
     );
+}
+
+/// An infinity equals only itself: the relative tolerance of `==` would take `inf <= inf` for equal.
+#[test]
+fn infinite_cells_equal_only_the_same_infinity() {
+    let inf = f64::INFINITY;
+    let (a, b) = ([inf, -inf, 1.0], [5.0, inf, inf]);
+    let host = SimpleHost::new().short("A", &a).short("B", &b);
+    let run = |s: &str| Expr::parse(s).unwrap().eval_rows(&host, 3).unwrap();
+    assert_eq!(run("col(A)==col(B)"), [0.0, 0.0, 0.0]);
+    assert_eq!(run("col(A)==5"), [0.0, 0.0, 0.0]);
+    assert_eq!(run("col(A)!=col(B)"), [1.0, 1.0, 1.0]);
+    assert_eq!(run("col(A)==col(A)"), [1.0, 1.0, 1.0]);
 }

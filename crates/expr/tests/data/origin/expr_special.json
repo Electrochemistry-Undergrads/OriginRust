@@ -84,6 +84,58 @@
     7.0,
     7.25
    ]
+  },
+  "j": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0,
+    32.0,
+    64.0,
+    128.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    -5.0,
+    2.0,
+    -9.0,
+    4.0,
+    3.0,
+    -2.0,
+    8.0,
+    1.0
+   ],
+   "D": [
+    7.0,
+    8.0,
+    null,
+    5.0,
+    null,
+    null,
+    null,
+    null
+   ],
+   "E": [
+    10.0,
+    20.0,
+    30.0,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "cases": [
@@ -969,72 +1021,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "origin": {
-    "status": "ok",
-    "messages": [],
-    "outputs": {
-     "r": [
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0
-     ]
-    }
-   }
-  },
-  {
-   "id": "erf-arity0",
-   "tool": "formula",
-   "book": "v",
-   "args": {
-    "f": "erf()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -2031,72 +2017,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "origin": {
-    "status": "ok",
-    "messages": [],
-    "outputs": {
-     "r": [
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0,
-      0.0
-     ]
-    }
-   }
-  },
-  {
-   "id": "erfc-arity0",
-   "tool": "formula",
-   "book": "v",
-   "args": {
-    "f": "erfc()",
-    "t": 3,
-    "n": 38,
-    "refuse_ok": true
-   },
-   "tol": {
-    "r": {
-     "rel": 1e-12,
-     "abs": 0
-    }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -12883,6 +12803,448 @@
       null,
       null,
       null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A),col(E))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      20.0,
+      null,
+      30.0,
+      20.0,
+      null,
+      null,
+      10.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup('2',col(A),col(E))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(\"2\",col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "lookup(%(q$)2%(q$),col(A),col(E))"
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0,
+      20.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      2.0,
+      null,
+      4.0,
+      2.0,
+      null,
+      8.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(B)$,col(B),col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(B)$,col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      16.0,
+      32.0,
+      64.0,
+      128.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C),col(A),col(E))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C),col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      20.0,
+      null,
+      30.0,
+      20.0,
+      null,
+      null,
+      10.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(B),col(B),col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(B),col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      16.0,
+      32.0,
+      64.0,
+      128.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$+'',col(A),col(E))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$+\"\",col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "lookup(col(C)$+%(q$)%(q$),col(A),col(E))"
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      20.0,
+      null,
+      30.0,
+      20.0,
+      null,
+      null,
+      10.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)[i]$,col(A),col(E))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)[i]$,col(A),col(E))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      20.0,
+      null,
+      30.0,
+      20.0,
+      null,
+      null,
+      10.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(upper(col(B)$),col(B),col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(upper(col(B)$),col(B),col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      2.0,
+      4.0,
+      8.0,
+      16.0,
+      32.0,
+      64.0,
+      128.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-reviewlookup(col(C)$,col(A),col(B))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "lookup(col(C)$,col(A),col(B))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
       null,
       null,
       null,

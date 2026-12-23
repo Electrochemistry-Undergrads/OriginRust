@@ -9,6 +9,7 @@
 use crate::ast::{ColumnLabel, ColumnRef, Expr, Kind, Node, UnOp};
 use crate::error::ExprError;
 use crate::funcs::{self, Agg, BinOp, F1, F2, FnN, Func, NA, VecFn, apply_bin, max2, min2, truthy};
+use crate::parser::reads_whole_column;
 use crate::text::{self, StrFn, Value};
 use std::cell::{Cell, OnceCell};
 
@@ -482,6 +483,32 @@ fn build_block<'h>(host: &'h dyn Host, kind: Agg, n: &Node) -> Option<Result<C<'
     Some(Ok(C::AggBlock { kind, cols, first: first.max(1), last }))
 }
 
+/// What Origin's `diff` takes of a calculation: the column (or `sum`/`diff` of one) at the far left of
+/// its arithmetic, so that `diff(col(A)*2+col(B))` is `diff(col(A))`; nothing when something else
+/// stands there, as in `diff(2*col(A))`, `diff(abs(col(A)))` or `diff((col(A)+1)*col(B))` (measured).
+fn diff_operand(n: &Node) -> Option<&Node> {
+    let rank = |op: BinOp| match op {
+        BinOp::Add | BinOp::Sub => Some(1),
+        BinOp::Mul | BinOp::Div => Some(2),
+        BinOp::Pow => Some(3),
+        _ => None,
+    };
+    let (mut at, mut outer) = (n, 0);
+    loop {
+        match &at.kind {
+            Kind::Binary(op, x, _) => {
+                // A looser operator under a tighter one stood in parentheses.
+                let inner = rank(*op).filter(|r| *r >= outer)?;
+                (at, outer) = (x, inner);
+            }
+            Kind::Col { .. } | Kind::Call { func: Func::Vec(VecFn::Cumsum | VecFn::Diff), .. } => return Some(at),
+            // A named range; the row number `i` is no column.
+            Kind::Var { name, .. } if !name.eq_ignore_ascii_case("i") => return Some(at),
+            _ => return None,
+        }
+    }
+}
+
 fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<ColumnArg<'h>, ExprError> {
     let b = |n: &Node| build(host, seeds, n).map(Box::new);
     match &n.kind {
@@ -538,10 +565,24 @@ fn whole_column_rows(host: &dyn Host, n: &Node) -> Option<usize> {
         Kind::Cond(a, b, c) => {
             whole_column_rows(host, a).max(whole_column_rows(host, b)).max(whole_column_rows(host, c))
         }
-        Kind::Call { func: Func::Agg(_) | Func::Lookup | Func::Cell, .. } => None,
+        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => None,
+        // `lookup` has a value for every row of its first argument.
+        Kind::Call { func: Func::Lookup, args } => args.first().and_then(|a| whole_column_rows(host, a)),
         Kind::Call { args, .. } => args.iter().filter_map(|a| whole_column_rows(host, a)).max(),
         _ => None,
     })
+}
+
+/// The result cell of the row whose ref text is the largest not above the text of `x`, the first of
+/// equal ones.
+fn lookup(host: &dyn Host, x: &str, refs: &[(String, usize)], result: &Col<'_>) -> f64 {
+    let x = x.to_lowercase();
+    let at = refs.partition_point(|(key, _)| *key <= x);
+    let Some((best, _)) = at.checked_sub(1).map(|k| &refs[k]) else {
+        return NA;
+    };
+    let first = refs.partition_point(|(key, _)| key < best);
+    result.get(host, refs[first].1)
 }
 
 /// The cells of `lookup`'s reference column as the lower-case texts it compares, sorted by text and
@@ -686,7 +727,12 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             }
             Func::Vec(kind) => {
                 let arg = args.get(1).map(b).transpose()?;
-                let (col, range) = build_column_arg(host, seeds, &args[0])?;
+                let calculation = matches!(&args[0].kind, Kind::Binary(..) | Kind::Unary(..) | Kind::Call { .. });
+                let (col, range) = match diff_operand(&args[0]) {
+                    Some(operand) if kind == VecFn::Diff => build_column_arg(host, seeds, operand)?,
+                    None if kind == VecFn::Diff && calculation => (Col::Owned(Vec::new()), None),
+                    _ => build_column_arg(host, seeds, &args[0])?,
+                };
                 C::Vector { kind, col, range, arg, cache: OnceCell::new() }
             }
             Func::Agg(kind) => match build_block(host, kind, &args[0]) {
@@ -784,13 +830,8 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             // of `x`, the first of equal ones. The ref cells are short (`1E10`), `x` is written in
             // full (`10000000000`); a missing value is `--`.
             let text = texts.as_ref().and_then(|r| host.text_cell(r, row));
-            let x = text.unwrap_or_else(|| text::format_precision(ev(host, x, row), 14)).to_lowercase();
-            let at = refs.partition_point(|(key, _)| *key <= x);
-            let Some((best, _)) = at.checked_sub(1).map(|k| &refs[k]) else {
-                return NA;
-            };
-            let first = refs.partition_point(|(key, _)| key < best);
-            result.get(host, refs[first].1)
+            let x = text.unwrap_or_else(|| text::format_precision(ev(host, x, row), 14));
+            lookup(host, &x, refs, result)
         }
         C::CellAt(r, c) => {
             let (r, c) = (ev(host, r, row).round(), ev(host, c, row).round());
@@ -922,6 +963,10 @@ fn is_dynamic(host: &dyn Host, n: &Node) -> bool {
 enum V<'h> {
     Once(Box<V<'h>>),
     Num(C<'h>),
+    /// The values of `sum` or `diff` joined after a text.
+    Appended(C<'h>),
+    /// `lookup` of a text.
+    Lookup(Box<V<'h>>, Vec<(String, usize)>, Col<'h>),
     Str(String),
     /// A cell read bare: its text if it is a text cell, else its number.
     Cell(ColumnRef, Option<Box<V<'h>>>),
@@ -1006,16 +1051,40 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
             if matches!(op, BinOp::Eq | BinOp::Ne) && bare(x) && bare(y) {
                 return build(host, seeds, n).map(V::Num);
             }
-            // A bare column after a text is joined as its text (measured: `col(B)$+col(A)` is `ab1`,
-            // and `cd--` for a missing number), while a calculated number adds nothing.
-            let right = match &y.kind {
-                Kind::Col { .. } if *op == BinOp::Add && is_str(x) => {
-                    let (r, _) = cell_ref(host, y)?;
-                    Box::new(V::TextOf(r, None))
+            // After a text with a value in every row, parentheses do not count: `col(B)$+("x"+col(A))`
+            // is `col(B)$+"x"+col(A)` (measured), though `"x"+col(A)` alone is empty.
+            if let Kind::Binary(BinOp::Add, y1, y2) = &y.kind
+                && *op == BinOp::Add
+                && is_str(x)
+                && is_str(y)
+                && reads_whole_column(x)
+            {
+                let head = Node::new(Kind::Binary(BinOp::Add, x.clone(), y1.clone()), n.pos())?;
+                let all = Node::new(Kind::Binary(BinOp::Add, Box::new(head), y2.clone()), n.pos())?;
+                return build_v(host, seeds, &all, free);
+            }
+            if *op == BinOp::Add && is_str(x) && !is_str(y) {
+                // A number is added to a text only when the text has a value of its own in every row, as
+                // `col(B)$` has and `"v="` or `col(B)[1]$` have not: `"v="+col(A)` is empty (measured).
+                if !reads_whole_column(x) {
+                    return Ok(V::Num(C::Num(NA)));
                 }
-                _ => b(y, joined)?,
-            };
-            V::Bin(*op, b(x, joined)?, right)
+                // Then a column is joined as its text (`col(B)$+col(A)` is `ab1`, and `cd--` for a
+                // missing number), `sum` and `diff` as their values, and another number adds nothing.
+                return Ok(match appended(host, y)? {
+                    Some(Appended::Column(r)) => V::Bin(*op, b(x, joined)?, Box::new(V::TextOf(r, None))),
+                    Some(Appended::Vector(n)) => {
+                        V::Bin(*op, b(x, joined)?, Box::new(V::Appended(build(host, seeds, n)?)))
+                    }
+                    None => build_v(host, seeds, x, joined)?,
+                });
+            }
+            // A number before a text is nothing, and so is a column read bare there, whatever its cells
+            // hold (measured: `col(B)+col(B)$` of a text column is empty).
+            if *op == BinOp::Add && !is_str(x) && is_str(y) {
+                return Ok(V::Num(C::Num(NA)));
+            }
+            V::Bin(*op, b(x, joined)?, b(y, joined)?)
         }
         Kind::Cond(c, x, y) => V::Cond(b(c, false)?, b(x, free)?, b(y, free)?),
         Kind::Call { func, args } => match *func {
@@ -1042,6 +1111,11 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
                     V::Str1(f, list)
                 }
             }
+            Func::Lookup => {
+                let refs = lookup_keys(host, &args[1])?;
+                let result = build_col(host, args.get(2).unwrap_or(&args[1]))?;
+                V::Lookup(b(&args[0], true)?, refs, result)
+            }
             Func::U(f) => V::U(f, b(&args[0], false)?),
             Func::B(f) => V::B(funcs::power_for(f, host.fitting_power()), b(&args[0], false)?, b(&args[1], false)?),
             Func::N(f, _) => V::N(f, list(args)?),
@@ -1055,6 +1129,35 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
         | Kind::Label { text: false, .. }
         | Kind::Parameter { text: false, .. } => build(host, seeds, n).map(V::Num)?,
     })
+}
+
+/// What a number joined after a text adds, if it is not nothing.
+enum Appended<'n> {
+    Column(ColumnRef),
+    Vector(&'n Node),
+}
+
+/// The column, `sum` or `diff` that `y` in `col(B)$+y` stands for. Signs are dropped, and so is a row
+/// subscript that depends on the row (measured: `+-col(A)` and `+col(A)[i+1]` add `col(A)`).
+fn appended<'n>(host: &dyn Host, y: &'n Node) -> Result<Option<Appended<'n>>, ExprError> {
+    let mut at = y;
+    while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &at.kind {
+        at = a;
+    }
+    Ok(match &at.kind {
+        Kind::Col { .. } => Some(Appended::Column(cell_ref(host, at)?.0)),
+        Kind::Index { base, idx } if matches!(base.kind, Kind::Col { .. }) && uses_row(idx) => {
+            Some(Appended::Column(cell_ref(host, base)?.0))
+        }
+        Kind::Call { func: Func::Vec(VecFn::Cumsum | VecFn::Diff), .. } => Some(Appended::Vector(at)),
+        _ => None,
+    })
+}
+
+fn uses_row(n: &Node) -> bool {
+    let mut found = false;
+    n.walk(&mut |m| found |= matches!(&m.kind, Kind::Var { name, .. } if name.eq_ignore_ascii_case("i")));
+    found
 }
 
 /// The 0-based row an optional subscript points at; `None` when it is missing or out of range.
@@ -1076,6 +1179,17 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
         V::Num(c) => Value::Num(ev(host, c, row)),
         V::Str(s) => Value::Text(s.clone()),
         V::Once(a) => ev_v(host, a, 0),
+        V::Appended(c) => {
+            let x = ev(host, c, row);
+            Value::Text(if x.is_nan() { String::new() } else { text::format_general(x) })
+        }
+        V::Lookup(x, refs, result) => {
+            let x = match ev_v(host, x, row) {
+                Value::Text(t) => t,
+                Value::Num(x) => text::format_precision(x, 14),
+            };
+            Value::Num(lookup(host, &x, refs, result))
+        }
         V::Cell(r, idx) => {
             let Some(k) = subscript(host, idx, row) else {
                 return Value::Num(NA);

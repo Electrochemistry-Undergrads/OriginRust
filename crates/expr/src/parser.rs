@@ -17,6 +17,7 @@
 
 use crate::ast::{ColumnLabel, ColumnRef, Kind, Node, UnOp, WorksheetRef};
 use crate::error::ExprError;
+use crate::eval::grow_stack;
 use crate::funcs::{Agg, BinOp, Func, Resolved, resolve};
 use crate::lexer::{Tok, Token, lex};
 use crate::text::StrFn;
@@ -431,7 +432,12 @@ impl Parser {
         }
         match resolve(&name, args.len()) {
             Resolved::Found(mut func, canonical) => {
-                // `min(col(A))`, and `min(col(A)*2)`, are column statistics, not the identity.
+                // `date` and `time` ignore a minus sign in front of a column (measured: `time(29, -col(B), 0)`
+                // adds the minutes of B), which `-col(B)*1` or `0-col(B)` do not.
+                if matches!(canonical, "date" | "time") {
+                    args = args.into_iter().map(unsigned_column).collect();
+                }
+                // `min(col(A))`, and `min(abs(col(A)))`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func
                     && args.len() == 1
                     && reads_whole_column(&args[0])
@@ -520,12 +526,27 @@ impl Parser {
     }
 }
 
-/// Whether an expression reads a column as a whole: `col(A)*2`, but not the cell `col(A)[1]`.
-fn reads_whole_column(n: &Node) -> bool {
-    match &n.kind {
+/// Whether an expression reads a column as a whole, so that it has a value for every row: `col(A)*2`,
+/// `abs(col(A))`, `col(A)$`, but not the cell `col(A)[1]`, a statistic such as `mean(col(A))`, or a `%()`.
+pub(crate) fn reads_whole_column(n: &Node) -> bool {
+    grow_stack(|| match &n.kind {
         Kind::Col { .. } | Kind::Range { .. } => true,
-        Kind::Unary(_, a) => reads_whole_column(a),
+        Kind::Unary(_, a) | Kind::Text(a) => reads_whole_column(a),
         Kind::Binary(_, a, b) => reads_whole_column(a) || reads_whole_column(b),
+        Kind::Cond(a, b, c) => reads_whole_column(a) || reads_whole_column(b) || reads_whole_column(c),
+        // `lookup` has a value for every row of its first argument only; `cell` is one cell.
+        Kind::Call { func: Func::Lookup, args } => args.first().is_some_and(reads_whole_column),
+        Kind::Call { func: Func::Agg(_) | Func::Cell, .. } => false,
+        Kind::Call { args, .. } => args.iter().any(reads_whole_column),
         _ => false,
+    })
+}
+
+/// `-col(A)`, however many minus signs, as `col(A)`; anything else as it is.
+fn unsigned_column(n: Node) -> Node {
+    let mut inner = &n;
+    while let Kind::Unary(UnOp::Neg, a) = &inner.kind {
+        inner = a;
     }
+    if matches!(inner.kind, Kind::Col { .. }) { inner.clone() } else { n }
 }

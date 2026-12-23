@@ -70,6 +70,58 @@
     null,
     null
    ]
+  },
+  "j": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0,
+    32.0,
+    64.0,
+    128.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    -5.0,
+    2.0,
+    -9.0,
+    4.0,
+    3.0,
+    -2.0,
+    8.0,
+    1.0
+   ],
+   "D": [
+    7.0,
+    8.0,
+    null,
+    5.0,
+    null,
+    null,
+    null,
+    null
+   ],
+   "E": [
+    10.0,
+    20.0,
+    30.0,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "cases": [
@@ -17724,6 +17776,4059 @@
       "",
       "",
       "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join''+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)$",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "xab",
+      "xcd",
+      "xef",
+      "xgh",
+      "xij",
+      "xkl",
+      "xmn",
+      "xop"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+'_'+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+\"_\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+%(q$)_%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab_1",
+      "cd_2",
+      "ef_4",
+      "gh_8",
+      "ij_16",
+      "kl_32",
+      "mn_64",
+      "op_128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[1]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[1]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[i]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)[2]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)[2]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i]$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A))+col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A))+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "1-5",
+      "22",
+      "4-9",
+      "84",
+      "163",
+      "32-2",
+      "648",
+      "1281"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join('v='+col(B)$)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(\"v=\"+col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)v=%(q$)+col(B)$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "v=ab1",
+      "v=cd2",
+      "v=ef4",
+      "v=gh8",
+      "v=ij16",
+      "v=kl32",
+      "v=mn64",
+      "v=op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$+'')+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$+\"\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(col(B)$+%(q$)%(q$))+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+i",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)*1",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(-col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(-col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1",
+      "cd2",
+      "ef4",
+      "gh8",
+      "ij16",
+      "kl32",
+      "mn64",
+      "op128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)*1",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(+col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(+col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+--col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+--col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-col(C)[i]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-col(C)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+abs(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+abs(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+int(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+int(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+sum(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd-3",
+      "ef-12",
+      "gh-8",
+      "ij-5",
+      "kl-7",
+      "mn1",
+      "op2"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+sum(col(C))*1",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+sum(col(C))*1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-sum(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd-3",
+      "ef-12",
+      "gh-8",
+      "ij-5",
+      "kl-7",
+      "mn1",
+      "op2"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+diff(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+diff(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab7",
+      "cd-11",
+      "ef13",
+      "gh-1",
+      "ij-5",
+      "kl10",
+      "mn-7",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+total(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+total(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+2",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+-2",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+-2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(A)^1",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(A)^1",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+cell(i,1)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+cell(i,1)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B)$)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B)$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "AB1",
+      "CD2",
+      "EF4",
+      "GH8",
+      "IJ16",
+      "KL32",
+      "MN64",
+      "OP128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B))+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "AB1",
+      "CD2",
+      "EF4",
+      "GH8",
+      "IJ16",
+      "KL32",
+      "MN64",
+      "OP128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinleft(col(B)$,1)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "left(col(B)$,1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "a1",
+      "c2",
+      "e4",
+      "g8",
+      "i16",
+      "k32",
+      "m64",
+      "o128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinleft(col(B)$,i)+col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "left(col(B)$,i)+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "a-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(D)$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(D)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "71",
+      "82",
+      "--4",
+      "58",
+      "--16",
+      "--32",
+      "--64",
+      "--128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'q'+col(A)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"q\"+col(A)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)q%(q$)+col(A)$",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "q1",
+      "q2",
+      "q4",
+      "q8",
+      "q16",
+      "q32",
+      "q64",
+      "q128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'q'+col(D)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"q\"+col(D)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)q%(q$)+col(D)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(A)$+col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(A)$+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "1-5",
+      "22",
+      "4-9",
+      "84",
+      "163",
+      "32-2",
+      "648",
+      "1281"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(C)+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(A)+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(A)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abab",
+      "cdcd",
+      "efef",
+      "ghgh",
+      "ijij",
+      "klkl",
+      "mnmn",
+      "opop"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(D)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(D)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab7",
+      "cd8",
+      "ef--",
+      "gh5",
+      "ij--",
+      "kl--",
+      "mn--",
+      "op--"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(D)[i]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(D)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab7",
+      "cd8",
+      "ef--",
+      "gh5",
+      "ij--",
+      "kl--",
+      "mn--",
+      "op--"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(C)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(C)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-51",
+      "cd22",
+      "ef-94",
+      "gh48",
+      "ij316",
+      "kl-232",
+      "mn864",
+      "op1128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+(col(C)+col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(col(C)+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(E)$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(E)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "101",
+      "202",
+      "304",
+      "--8",
+      "--16",
+      "--32",
+      "--64",
+      "--128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinupper('ab')+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(\"ab\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "upper(%(q$)ab%(q$))+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinleft('ab',1)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "left(\"ab\",1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "left(%(q$)ab%(q$),1)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(1)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(1)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A))+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "11",
+      "22",
+      "44",
+      "88",
+      "1616",
+      "3232",
+      "6464",
+      "128128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(i)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(i)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join('a'+'b')+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(\"a\"+\"b\")+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)a%(q$)+%(q$)b%(q$))+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+'x'+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+\"x\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+%(q$)x%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abx1",
+      "cdx2",
+      "efx4",
+      "ghx8",
+      "ijx16",
+      "klx32",
+      "mnx64",
+      "opx128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'x'+col(B)$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+col(B)$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+col(B)$+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "xab1",
+      "xcd2",
+      "xef4",
+      "xgh8",
+      "xij16",
+      "xkl32",
+      "xmn64",
+      "xop128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'x'+(col(B)$+col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"x\"+(col(B)$+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)x%(q$)+(col(B)$+col(A))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "xab1",
+      "xcd2",
+      "xef4",
+      "xgh8",
+      "xij16",
+      "xkl32",
+      "xmn64",
+      "xop128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+('x'+col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+(\"x\"+col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)$+(%(q$)x%(q$)+col(A))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abx1",
+      "cdx2",
+      "efx4",
+      "ghx8",
+      "ijx16",
+      "klx32",
+      "mnx64",
+      "opx128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i+1]$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i+1]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)+'_'+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)+\"_\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)+%(q$)_%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)[1]$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)[1]$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abab",
+      "cdab",
+      "efab",
+      "ghab",
+      "ijab",
+      "klab",
+      "mnab",
+      "opab"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abab",
+      "abcd",
+      "abef",
+      "abgh",
+      "abij",
+      "abkl",
+      "abmn",
+      "abop"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(B)[i]$+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(B)[i]$+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abab1",
+      "cdcd2",
+      "efef4",
+      "ghgh8",
+      "ijij16",
+      "klkl32",
+      "mnmn64",
+      "opop128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[i]$+'z'+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[i]$+\"z\"+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(B)[i]$+%(q$)z%(q$)+col(A)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+2",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+2",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+i",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+i",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(A)*2",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)*2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)*2",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(A)[i]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(A)[i]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(A)[i]",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+sum(col(C))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+sum(col(C))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+sum(col(C))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)[1]",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)[1]",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)[1]",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)[1]$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)[1]$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)[1]$",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "v=ab",
+      "v=ab",
+      "v=ab",
+      "v=ab",
+      "v=ab",
+      "v=ab",
+      "v=ab",
+      "v=ab"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+text(col(A))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+text(col(A))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+text(col(A))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "v=1",
+      "v=2",
+      "v=4",
+      "v=8",
+      "v=16",
+      "v=32",
+      "v=64",
+      "v=128"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+upper(col(B))",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+upper(col(B))",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+upper(col(B))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "v=AB",
+      "v=CD",
+      "v=EF",
+      "v=GH",
+      "v=IJ",
+      "v=KL",
+      "v=MN",
+      "v=OP"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join'v='+col(B)$+col(C)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "\"v=\"+col(B)$+col(C)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "%(q$)v=%(q$)+col(B)$+col(C)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "v=ab-5",
+      "v=cd2",
+      "v=ef-9",
+      "v=gh4",
+      "v=ij3",
+      "v=kl-2",
+      "v=mn8",
+      "v=op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "join('v='+col(A))+col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(\"v=\"+col(A))+col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(%(q$)v=%(q$)+col(A))+col(B)$",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)[1]$+2",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)[1]$+2",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(total(col(C)))+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(total(col(C)))+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "jointext(col(A)[1])+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(col(A)[1])+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinupper(col(B)[i]$)+col(A)",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(col(B)[i]$)+col(A)",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "join(col(B)$+'z')+i",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "(col(B)$+\"z\")+i",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "(col(B)$+%(q$)z%(q$))+i",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "abz",
+      "cdz",
+      "efz",
+      "ghz",
+      "ijz",
+      "klz",
+      "mnz",
+      "opz"
+     ]
+    }
+   }
+  },
+  {
+   "id": "joincol(B)$+col(C)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(B)$+col(C)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-5",
+      "cd2",
+      "ef-9",
+      "gh4",
+      "ij3",
+      "kl-2",
+      "mn8",
+      "op1"
+     ]
+    }
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?'y':'n'",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?\"y\":\"n\"",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(C)>0?%(q$)y%(q$):%(q$)n%(q$)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?col(B)$:col(B)$",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?col(B)$:col(B)$",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "cond-textcol(C)>0?col(B)$:'n'",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "col(C)>0?col(B)$:\"n\"",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "col(C)>0?col(B)$:%(q$)n%(q$)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's column formulas give nothing for a text branch of ?:; Argos gives the text"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "constant-textupper('ab')",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "upper(\"ab\")",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "upper(%(q$)ab%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin leaves the column empty for a text function of constants; Argos fills it"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "id": "constant-texttext(8.5,'*1')",
+   "tool": "formula",
+   "book": "j",
+   "args": {
+    "f": "text(8.5,\"*1\")",
+    "t": 6,
+    "n": 8,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij",
+      "kl",
+      "mn",
+      "op"
+     ]
+    },
+    "fq": "text(8.5,%(q$)*1%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin leaves the column empty for a text function of constants; Argos fills it"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
       "",
       "",
       "",

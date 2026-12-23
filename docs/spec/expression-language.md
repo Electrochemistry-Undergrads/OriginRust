@@ -55,7 +55,7 @@ Arguments are numbers. Names are case-insensitive.
 | Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
 | Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last` (`sum` and `count` as Origin, see below) |
 
-Statistics take one argument that is a column, a row range, or a calculation that reads a column (`total(col(A)*2)`): `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one column argument are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
+Statistics take one argument that is a column, a row range, or a calculation that reads a column (`total(col(A)*2)`): `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one argument that has a value for every row are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
 
 | Group | Functions |
 |---|---|
@@ -78,7 +78,7 @@ time parts of a negative time are -1 from -703784 on (today 2461366 minus 703784
 day before the first date), the date window is 1757583 to 5373483, and before 1899-12-30 the time
 of day is read backwards (2415017.25 is 18:00).
 
-Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Argos's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Argos versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. Origin also accepts an expression such as `sum(col(A)*2)` (still the running sum); Argos requires a column or a column range inside `sum`.
+Measured in Origin (`tools/origin-ref`, probes `re-workspace/scratch/expr-funcs/g1e..g4`): `diff` is the forward difference with the missing value last; `date(2020,1,1)` is 2458849; `weekday` is 0 for Sunday; `time(25,0,0)` is 1.0417; `fact(1.5)` is 1, `fact(171)` and `fact(-1)` are missing, `fact(20)` is 2.43290200817664E18; `cell(1.6,1)` rounds to row 2; `distance` takes four arguments. Origin does not accept `cumsum`, `shift`, `rank` or `sem` as formula functions (the column stays empty), so those four are Argos's own and are **not checked against Origin**. `sum` and `count` follow Origin since branch `expr-funcs2` (probes `re-workspace/scratch/expr-funcs2/a1`, `a2`, `a3`, local only). With A = 3 1 4 1 5 (missing) 9 2 6: `sum(col(A))` is the running sum, `3 4 8 9 14 . 23 25 31` (it skips the missing value and leaves its own row missing), so it is the same as `cumsum`; `sum(col(A)[5:7])` is `5 . 14` in rows 1 to 3 (the running sum of the range, from row 1); `total(col(A))` is 31 (the total of the values); `count(col(A))` is 9, **counting the missing cell**, and `count(col(A)[5:7])` is 3, `count(col(A)[0:3])` is 3 (the range is clamped), `count` of an empty range is 0; a column ends at its last value (trailing missing cells are not stored), so with A = . 1 4 1 5 . 9 2 . `count(col(A)[1:20])` is 8. `mean` (3.875), `max` (9), `min` (1) skip missing values as before. Earlier Argos versions returned the total for `sum` and the number of values for `count`; the only tests that relied on that were in `crates/expr/src/tests.rs`, and the Set Values dialog's descriptions were corrected. An expression such as `sum(col(A)*2)` is the running sum of its values, in Origin and in Argos.
 
 **Masked cells (T264, measured in Origin 2016 on 2026-11-20).** A formula reads a masked cell as a
 missing value: with A = 1, 4, ..., 36 (row 3 masked) and B = 10, ..., 60 (row 5 masked later),
@@ -108,37 +108,73 @@ Argos copies all of this, using the system date (UTC) for "today". Test:
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
 
-### Measured sweep of the functions (T08, 2026-12-22)
+### Measured sweep of the functions (T08, 2026-12-22 and 2026-12-23)
 
-1704 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
-`crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare every function
-above with Origin on ordinary, edge and missing arguments. Cases that still differ are marked `known`
-in the case files with the reason. The rules the sweep found, each copied:
+2387 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+`crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
+above with Origin on ordinary, edge and missing arguments. Each is a real column formula (`csetvalue`, the
+F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
+(`col(C) = ...;`) is a different evaluator, which joins text differently. Cases that still differ are marked
+`known` in the case files with the reason. The rules the sweep found, each copied:
 
 - `==` and `!=` call two numbers equal within 2e-14 of the larger one (at 1, 90 ulp apart is equal and
-  92 is not); 0 is exact, and so are `<` and `>`.
-- `int` and `nint` stop at the 32-bit limits (2147483647 and -2147483648).
-- Sums add in row order with no compensation (`total` of 1e16, 1, 1, 1, -1e16 is 0). `sd` and `var`
-  use Welford's recurrence (`mean += d/k`, `ss += d/k*(k-1)*d`), bit for bit on held-out columns.
-- A statistic or vector function takes a calculation over columns (`diff(col(A)*2)`);
-  `count(col(A)+col(B))` is the longer column's length. `min` or `max` of one such argument is a statistic.
+  92 is not); 0 and the infinities are exact, and so are `<` and `>`.
+- `int` and `nint` stop at the 32-bit limits (2147483647 and -2147483648). `nint` adds a half to the
+  magnitude and truncates (0.49999999999999994 is 1), `round(x)` does not (0).
+- Sums add in row order with no compensation (`total` of 1e16, 1, 1, 1, -1e16 is 0). `stddev` and
+  `stddevp` use Welford's recurrence (`mean += d/k`, `ss += d/k*(k-1)*d`), bit for bit on held-out
+  columns. Origin's column formulas have no `sd` or `var` (the column is empty): Argos computes them the
+  same way, not checked against Origin.
+- A statistic takes a calculation over columns (`total(col(A)*2)`); `count(col(A)+col(B))` is the longer
+  column's length. `min` or `max` of one argument that has a value for every row (a column, or arithmetic,
+  `?:` or a function over one, such as `abs(col(A))`, but not `col(A)[1]`, `i` or `mean(col(A))`) is the
+  column's statistic.
+- `diff` of a calculation reads only the column (or `sum` or `diff`) at the far left of its arithmetic:
+  `diff(col(A)*2+col(B))` is `diff(col(A))`, while `diff(2*col(A))`, `diff(abs(col(A)))` and
+  `diff((col(A)+1)*col(B))` are empty.
 - `lookup(x, keys[, result])` compares texts without case: the key text of a number is Origin's general
-  format, `x` is a cell's text or 15 significant digits, and the result is that of the largest key not
-  above `x` (the first of equal keys). So `lookup(2.5, col(A))` is 2 for keys 1, 2, 3. A literal
-  constant `x` is compared by its source text in Origin (`1e10`, `pi`), which Argos does not copy.
+  format, `x` is a text or 15 significant digits, and the result is that of the largest key not above `x`
+  (the first of equal keys). So `lookup(2.5, col(A))` is 2 for keys 1, 2, 3. A literal constant `x` is
+  compared by its source text in Origin (`1e10`, `pi`), which Argos does not copy.
 - `sign` of a missing value is -1; `fact` of a missing value is 1 and of a negative whole part missing.
-- `date` and `time` round their arguments and take a missing one as 0; a year below 50 is 20xx and
-  from 50 to 99 is 19xx.
-- `+` of a text and a bare column appends the cell (`col(B)$+col(A)` is `ab1`); text `+` number is the
-  text, number `+` text is missing; `==` and `!=` of texts ignore case; `==` of two bare columns
-  compares numbers.
+- `date` and `time` round their arguments and take a missing one as 0. A year from 0 to 44 is 20xx and
+  from 45 to 99 is 19xx, after the rounding (44.5 is 1945). Measured on a machine dated 2026 with no
+  Windows two-digit-year setting; whether the pivot moves with the date or a setting was not measured.
+- `date` and `time` ignore a minus sign in front of a column: `time(29, -col(B), 0)` adds B minutes
+  (`0-col(B)` and `-col(B)*1` subtract them). So does a join: `col(B)$+-col(A)` adds `col(A)`.
+- A `+` with a text on the left depends on whether that text has a value in every row (it reads a column
+  as a whole: `col(B)$`, `upper(col(B))`, `text(col(A))`, `"x"+col(B)$`) or not (`"v="`, `col(B)[1]$`,
+  `col(B)[i]$`, `upper("ab")`):
+  - a text on the right is appended to either;
+  - after a text of the first kind a column read bare (also `-col(A)`, `col(A)[i+1]`) is appended as
+    its cell (`col(B)$+col(A)` is `ab1`; `--` for a missing number), `sum()` and `diff()` as their values,
+    and any other number adds nothing (`col(B)$+col(A)*1` is `ab`); parentheses on the right do not count
+    (`col(B)$+("x"+col(A))`);
+  - after a text of the second kind a number or a bare column makes the cell empty (`"v="+col(A)`,
+    `"v="+2`).
+
+  A number or a bare column before a text is empty too (`col(B)+col(B)$`). `==` and `!=` of texts ignore
+  case; `==` of two bare columns compares numbers.
 - `char` drops the fraction; a negative count of `mid` takes the rest; `upper` maps one character to
   one (the micro sign and sharp s stay); `find` and `search` round the start and give -1 below 1;
   `replace` rounds position and count and gives empty text for a count below 1 or a position outside
   the text (0 changes nothing).
-- `text` formats: `*n` shows n significant digits (digits after `*`; a trailing `*` drops zeros),
-  `.n` rounds n decimals on 15 digits half up (1.015 is 1.02), `E*n` and `S` forms as the cases record;
-  the decimals of `*n` follow the single-precision logarithm of the value.
+- `text` formats: `*n` shows n significant digits (digits after `*`; a trailing `*` drops zeros), half up
+  on the value's first 17 significant digits (4.35 is 4.3 with `*2`, 12345 is 1.235E+04 with `*4`), the
+  decimals following the single-precision logarithm of the value; `*` rounds 5 decimals the same way; `E*n`
+  divides by the power of 1000 and writes the rest as `*n`; `.n` rounds n decimals on 15 digits half up
+  (1.015 is 1.02). Not found: how Origin breaks some ties in scientific and engineering notation (15 of 143 scientific and 2 of
+  179 engineering values probed differ from the 17-digit rule; the fixtures keep 7 of them as `known`).
+
+Measured and not copied (all `known` cases):
+
+- A `?:` with a text branch gives nothing in Origin's column formulas (`col(C)>0?"y":"n"` is empty);
+  Argos gives the text. A text function of constants alone (`upper("ab")`, `text(8.5,"*1")`) leaves the
+  column empty in Origin; Argos fills it.
+- Inside a statistic Origin's `i`, also as an index, does not run over the column's rows: with any data
+  `total(col(A)*i)` is `total(col(A))` times 1, 2, 2, 2, ... by the outer row. Argos evaluates it row by
+  row.
+- `-col(A)[i]` inside `date`/`time` loses its minus in every row but the second.
 
 ### Text values and string functions
 

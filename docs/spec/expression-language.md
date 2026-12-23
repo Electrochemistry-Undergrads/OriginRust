@@ -193,7 +193,8 @@ Measured and not copied (all `known` cases):
 - A join that starts with a literal and goes on with a number or a column, inside a function argument
   (`len("v="+col(A))` is 9), gets the source text of the join in Origin; Argos gives missing.
 
-- A `?:` with a text branch gives nothing in Origin's column formulas (`col(C)>0?"y":"n"` is empty);
+- A `?:` with a text branch gives nothing in Origin's column formulas (`col(C)>0?"y":"n"` is empty), except
+  on the right of a `+` after a text (above);
   Argos gives the text. A text function of constants alone (`upper("ab")`, `text(8.5,"*1")`) leaves the
   column empty in Origin; Argos fills it.
 - Inside a statistic Origin's `i`, also as an index, does not run over the column's rows: with any data

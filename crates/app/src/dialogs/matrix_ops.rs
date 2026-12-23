@@ -4,6 +4,7 @@
 
 use crate::buttons::PushButton as _;
 use argos_core::matrix::{FlipDirection, Rotation};
+use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_image::{ImageOp, MathOp};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::{Document, WindowId};
@@ -31,6 +32,9 @@ pub enum Form {
     /// Plot > Profile (T234): a horizontal cut at row `index` or a vertical one at column `index`
     /// (1-based).
     Profile { horizontal: bool, index: usize },
+    /// Analysis > Mathematics > Special Filter (T755), into a new matrix book or, with `in_place`, over
+    /// the sheet itself.
+    SpecialFilter { filter: SpecialFilter, padding: FilterPadding, in_place: bool },
 }
 
 /// The settings of an Image menu window (T207).
@@ -108,6 +112,11 @@ pub fn subtract_image(doc: &mut Document, book: WindowId, sheet: usize, other: W
 }
 
 impl Form {
+    /// Special Filter with the settings it opens with.
+    pub fn special_filter() -> Self {
+        Form::SpecialFilter { filter: SpecialFilter::default(), padding: FilterPadding::default(), in_place: false }
+    }
+
     pub fn title(&self) -> &'static str {
         match self {
             Form::Values { .. } => "Set Matrix Values",
@@ -115,6 +124,7 @@ impl Form {
             Form::Expand { .. } => "Expand Matrix",
             Form::Shrink { .. } => "Shrink Matrix",
             Form::Profile { .. } => "Profile",
+            Form::SpecialFilter { .. } => "Special Filter",
             Form::Image(f) => match f {
                 ImageForm::Brightness(_) => "Brightness",
                 ImageForm::Contrast(_) => "Contrast",
@@ -142,6 +152,9 @@ impl Form {
             }
             Form::Expand { cols, rows } => MatrixOp::Expand { cols: *cols, rows: *rows },
             Form::Shrink { cols, rows } => MatrixOp::Shrink { cols: *cols, rows: *rows },
+            Form::SpecialFilter { filter, padding, .. } => {
+                MatrixOp::SpecialFilter { filter: *filter, padding: *padding }
+            }
             Form::Image(_) => unreachable!("an Image form runs through apply_image"),
             Form::Profile { .. } => unreachable!("a profile runs through matrix_profile"),
         }
@@ -159,6 +172,10 @@ impl Form {
                 None => Err("there is no other matrix book to subtract".to_string()),
             },
             Form::Image(f) => apply_image(doc, book, sheet, &f.op()),
+            Form::SpecialFilter { filter, padding, in_place: false } => doc
+                .edit("Special Filter", |p| p.matrix_special_filter(book, sheet, *filter, *padding))
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
             _ => apply(doc, book, sheet, &self.op()),
         }
     }
@@ -251,6 +268,34 @@ impl MatrixOpDialog {
                         ui.end_row();
                         ui.label(if *horizontal { "Row" } else { "Column" });
                         ui.add(egui::DragValue::new(index).range(1..=1_000_000));
+                        ui.end_row();
+                    }
+                    Form::SpecialFilter { filter, padding, in_place } => {
+                        ui.label("Special filter");
+                        egui::ComboBox::from_id_salt("special_filter").selected_text(filter.label()).show_ui(
+                            ui,
+                            |ui| {
+                                for f in SpecialFilter::ALL {
+                                    ui.selectable_value(filter, f, f.label());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Padding option");
+                        egui::ComboBox::from_id_salt("special_filter_padding").selected_text(padding.label()).show_ui(
+                            ui,
+                            |ui| {
+                                for p in FilterPadding::ALL {
+                                    ui.selectable_value(padding, p, p.label());
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        ui.label("Output matrix");
+                        ui.horizontal(|ui| {
+                            ui.radio_value(in_place, false, "New matrix book");
+                            ui.radio_value(in_place, true, "Input matrix");
+                        });
                         ui.end_row();
                     }
                     Form::Expand { cols, rows } | Form::Shrink { cols, rows } => {

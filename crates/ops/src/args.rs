@@ -4351,6 +4351,8 @@ pub enum MatrixAction {
     Set(SetArgs),
     /// Transpose, flip, rotate, expand or shrink a matrix.
     Transform(TransformArgs),
+    /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
+    Filter(MatrixFilterArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -4514,6 +4516,51 @@ pub struct TransformArgs {
     /// coordinate.
     #[arg(long)]
     pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SpecialFilterArg {
+    /// The mean of the 3 x 3 cells around each cell.
+    Average,
+    /// The row above minus the row below, weights 1, 1, 1.
+    HorizontalPrewitt,
+    /// The column on the left minus the column on the right, weights 1, 1, 1.
+    VerticalPrewitt,
+    /// The row above minus the row below, weights 1, 2, 1.
+    HorizontalSobel,
+    /// The column on the left minus the column on the right, weights 1, 2, 1.
+    VerticalSobel,
+}
+
+/// What stands outside the matrix where a filter reaches over its border.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterPaddingArg {
+    /// Zeros.
+    Zero,
+    /// Reflection; for these 3 x 3 filters the same numbers as repeat.
+    Map,
+    /// The border cells repeated.
+    Repeat,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter.
+    #[arg(value_enum)]
+    pub filter: SpecialFilterArg,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

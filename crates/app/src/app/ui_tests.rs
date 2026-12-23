@@ -62,6 +62,7 @@ mod legend_position;
 mod legend_title;
 mod live;
 mod lollipop;
+mod matrix_special_filter;
 mod matrix_window;
 mod multi_y;
 mod multipeak;

@@ -6,6 +6,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use argos_core::graph::{FieldPalette, FieldPlot};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
+use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::template::FieldTemplate;
 use argos_core::{Designation, Project, Window, WindowId};
@@ -19,6 +20,7 @@ pub fn matrix(a: MatrixArgs) -> Result<()> {
         MatrixAction::Convert(a) => convert(*a),
         MatrixAction::Set(a) => set(a),
         MatrixAction::Transform(a) => transform(a),
+        MatrixAction::Filter(a) => filter(a),
         MatrixAction::ToSheet(a) => to_sheet(a),
         MatrixAction::Stats(a) => stats(a),
         MatrixAction::Plot(a) => plot(*a),
@@ -210,6 +212,31 @@ fn transform(a: TransformArgs) -> Result<()> {
     };
     project.apply_matrix_op(book, sheet, &op)?;
     describe_sheet(&project, book);
+    save_project(&project, a.output.as_deref().unwrap_or(&a.project))
+}
+
+fn filter(a: MatrixFilterArgs) -> Result<()> {
+    let mut project = load_project(&a.project)?;
+    let (book, sheet) = matrix_target(&project, &a.target)?;
+    let filter = match a.filter {
+        SpecialFilterArg::Average => SpecialFilter::Average,
+        SpecialFilterArg::HorizontalPrewitt => SpecialFilter::HorizontalPrewitt,
+        SpecialFilterArg::VerticalPrewitt => SpecialFilter::VerticalPrewitt,
+        SpecialFilterArg::HorizontalSobel => SpecialFilter::HorizontalSobel,
+        SpecialFilterArg::VerticalSobel => SpecialFilter::VerticalSobel,
+    };
+    let padding = match a.padding {
+        FilterPaddingArg::Zero => FilterPadding::Zero,
+        FilterPaddingArg::Map => FilterPadding::Map,
+        FilterPaddingArg::Repeat => FilterPadding::Repeat,
+    };
+    let written = if a.in_place {
+        project.apply_matrix_op(book, sheet, &MatrixOp::SpecialFilter { filter, padding })?;
+        book
+    } else {
+        project.matrix_special_filter(book, sheet, filter, padding)?
+    };
+    describe_sheet(&project, written);
     save_project(&project, a.output.as_deref().unwrap_or(&a.project))
 }
 

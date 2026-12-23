@@ -8215,6 +8215,7 @@ impl ArgosApp {
             M::Dimensions => Some(Form::Dimensions { cols: 0, rows: 0, x: (0.0, 0.0), y: (0.0, 0.0) }),
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
+            M::SpecialFilter => Some(Form::special_filter()),
             _ => None,
         };
         if let Some(form) = form {
@@ -10357,6 +10358,12 @@ impl ArgosApp {
                         let k = (1.0 - 1.0 / factor) / 2.0;
                         let scroll = egui::vec2(w as f32 * k, h as f32 * k);
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
+                    }
+                }
+                "special-filter" => {
+                    let first_matrix = project.matrix_books().next().map(|m| m.id);
+                    if let Some(id) = first_matrix {
+                        self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
                     }
                 }
                 "merge-graphs" if first_graph.is_some() => {

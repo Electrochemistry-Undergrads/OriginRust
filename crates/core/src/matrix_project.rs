@@ -6,6 +6,7 @@ use crate::graph::FieldSource;
 use crate::ids::{ColumnId, WindowId};
 use crate::matrix::{FlipDirection, MatrixError, MatrixSheet, MatrixStats, Rotation};
 use crate::matrix_convert::{self, M2wMethod, W2mOptions};
+use crate::matrix_filter::{FilterPadding, SpecialFilter, special_filter};
 use crate::project::{Project, ProjectError, Window};
 use crate::template::FieldTemplate;
 use crate::worksheet::Workbook;
@@ -35,6 +36,11 @@ pub enum MatrixOp {
         cols: usize,
         rows: usize,
     },
+    /// Analysis > Mathematics > Special Filter, over the sheet itself (T755).
+    SpecialFilter {
+        filter: SpecialFilter,
+        padding: FilterPadding,
+    },
 }
 
 impl MatrixOp {
@@ -48,6 +54,7 @@ impl MatrixOp {
             MatrixOp::Rotate(_) => "Rotate Matrix",
             MatrixOp::Expand { .. } => "Expand Matrix",
             MatrixOp::Shrink { .. } => "Shrink Matrix",
+            MatrixOp::SpecialFilter { .. } => "Special Filter",
         }
     }
 
@@ -70,6 +77,7 @@ impl MatrixOp {
             MatrixOp::Rotate(r) => sheet.rotate90(*r),
             MatrixOp::Expand { cols, rows } => sheet.expand(*cols, *rows)?,
             MatrixOp::Shrink { cols, rows } => sheet.shrink(*cols, *rows)?,
+            MatrixOp::SpecialFilter { filter, padding } => special_filter(sheet, *filter, *padding),
         };
         out.name = sheet.name.clone();
         out.data_id = sheet.data_id;

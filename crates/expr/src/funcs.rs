@@ -3,7 +3,9 @@
 //! Everything here works on single numbers; the vector evaluator maps these over columns and the
 //! compiled evaluator calls them directly, so both modes give identical results.
 
+use crate::decimal::{ceil_to, floor_to, round_digits};
 use crate::text::StrFn;
+use crate::{convert, math_ext};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -31,6 +33,8 @@ pub(crate) enum Agg {
     Sdp,
     /// Standard error of the mean, `sd / sqrt(n)`.
     Sem,
+    /// Product of the values (Origin's `product`, T785).
+    Product,
 }
 
 /// Functions that turn a whole column into a column of the same length.
@@ -62,6 +66,8 @@ pub(crate) enum Func {
     Vec(VecFn),
     /// Elementwise function of a fixed number of numbers (`date`, `time`, `distance`).
     N(FnN, usize),
+    /// The same with the fewest and the most arguments (`gcd`, `angleint1`, T785).
+    Span(FnN, usize, usize),
     /// `now()` and `today()`.
     Clock { date_only: bool },
     /// `rnd()` (uniform) and `grnd()` (normal).
@@ -82,24 +88,28 @@ pub(crate) enum Resolved {
 
 /// Looks up a function by (case-insensitive) name and checks the argument count.
 pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
-    if name.eq_ignore_ascii_case("round") {
-        return match argc {
-            1 => Resolved::Found(Func::U(nint), "round"),
-            2 => Resolved::Found(Func::B(round_digits), "round"),
-            _ => Resolved::BadArity { name: "round", expected: "1 or 2 arguments".into() },
-        };
+    for (n, one, two) in ONE_OR_TWO {
+        if name.eq_ignore_ascii_case(n) {
+            return match argc {
+                1 => Resolved::Found(Func::U(*one), n),
+                2 => Resolved::Found(Func::B(*two), n),
+                _ => Resolved::BadArity { name: n, expected: "1 or 2 arguments".into() },
+            };
+        }
     }
-    for (n, f) in TABLE {
+    for (n, f) in TABLE.iter().chain(math_ext::TABLE).chain(convert::TABLE) {
         if name.eq_ignore_ascii_case(n) {
             let (lo, hi) = arity(*f);
             if argc < lo || argc > hi {
                 let expected = if hi == usize::MAX {
                     format!("at least {lo} argument{}", if lo == 1 { "" } else { "s" })
                 } else {
-                    match lo {
-                        0 => "no arguments".to_string(),
-                        1 => "1 argument".to_string(),
-                        k => format!("{k} arguments"),
+                    match (lo, hi - lo) {
+                        (0, 0) => "no arguments".to_string(),
+                        (1, 0) => "1 argument".to_string(),
+                        (k, 0) => format!("{k} arguments"),
+                        (k, 1) => format!("{k} or {hi} arguments"),
+                        (k, _) => format!("{k} to {hi} arguments"),
                     }
                 };
                 return Resolved::BadArity { name: n, expected };
@@ -120,11 +130,16 @@ fn arity(f: Func) -> (usize, usize) {
         Func::Vec(VecFn::Shift) => (2, 2),
         Func::Vec(_) => (1, 1),
         Func::N(_, k) => (k, k),
+        Func::Span(_, lo, hi) => (lo, hi),
         Func::Lookup => (3, 3),
         Func::Cell => (2, 2),
         Func::Str(f) => f.arity(),
     }
 }
+
+/// Functions whose second argument changes what they compute.
+static ONE_OR_TWO: &[(&str, F1, F2)] =
+    &[("round", nint, round_digits), ("ceil", f64::ceil, ceil_to), ("floor", f64::floor, floor_to)];
 
 static TABLE: &[(&str, Func)] = &[
     ("abs", Func::U(f64::abs)),
@@ -152,11 +167,7 @@ static TABLE: &[(&str, Func)] = &[
     ("radians", Func::U(f64::to_radians)),
     ("int", Func::U(f64::trunc)),
     ("nint", Func::U(nint)),
-    ("floor", Func::U(f64::floor)),
-    ("ceil", Func::U(f64::ceil)),
     ("sign", Func::U(sign)),
-    ("mod", Func::B(rem)),
-    ("rmod", Func::B(rmod)),
     ("min", Func::MinMax { max: false }),
     ("max", Func::MinMax { max: true }),
     ("pow", Func::B(pow)),
@@ -338,20 +349,6 @@ fn nint(x: f64) -> f64 {
     x.round()
 }
 
-fn round_digits(x: f64, n: f64) -> f64 {
-    if n.is_nan() {
-        return NA;
-    }
-    if !x.is_finite() {
-        return x;
-    }
-    // Infinite digit counts clamp like very large ones: +inf keeps x, -inf rounds to zero.
-    let n = n.trunc().clamp(-300.0, 300.0);
-    let scale = 10f64.powf(n);
-    let r = (x * scale).round() / scale;
-    if r.is_finite() { r } else { x }
-}
-
 fn sign(x: f64) -> f64 {
     if x.is_nan() {
         NA
@@ -367,15 +364,6 @@ fn sign(x: f64) -> f64 {
 /// Remainder with the sign of the dividend; a zero divisor gives missing.
 fn rem(a: f64, b: f64) -> f64 {
     if b == 0.0 { NA } else { a % b }
-}
-
-/// Remainder with the sign of the divisor (floored modulus); a zero divisor gives missing.
-fn rmod(a: f64, b: f64) -> f64 {
-    if b == 0.0 {
-        return NA;
-    }
-    let r = a % b;
-    if r != 0.0 && ((r < 0.0) != (b < 0.0)) { r + b } else { r }
 }
 
 /// `a` to the power `b`; zero to a negative power is a division by zero, so it is missing.
@@ -970,6 +958,7 @@ fn aggregate_raw(kind: Agg, data: &[f64]) -> f64 {
     match kind {
         Agg::Sum => sum_count(data).0,
         Agg::Rows => data.len() as f64,
+        Agg::Product => math_ext::product(data),
         Agg::Mean => {
             let (s, n) = sum_count(data);
             if n == 0 { NA } else { s / n as f64 }

@@ -659,7 +659,8 @@ pub(crate) fn rename_references(
 }
 
 /// Spreadsheet function names that differ in Argos's cell formulas (T499; `AVERAGE` T492), any case. `INT` and
-/// `MOD` are left alone: Argos has functions of those names (`int` truncates, `mod` keeps the dividend's sign).
+/// `MOD` are left alone: Argos has functions of those names (`int` truncates, `mod` takes whole numbers and keeps the
+/// dividend's sign, as in Origin; a spreadsheet's MOD is `rmod2`).
 const SPREADSHEET_NAMES: [(&str, &str); 8] = [
     ("average", "mean"),
     ("stdev", "sd"),

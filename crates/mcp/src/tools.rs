@@ -2368,6 +2368,12 @@ mod tests {
         assert_eq!(ok["rows"], 4);
         let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
         assert_eq!(r["rows"], json!([[0.0], [20.0], [40.0], [60.0]]));
+        // T785: Origin's rmod has the sign of the dividend, rmod2 that of the divisor.
+        for (formula, want) in [("rmod(-i, 3)", [-1.0, -2.0, 0.0]), ("rmod2(-i, 3)", [2.0, 1.0, 0.0])] {
+            set_column_values(&mut s.ctx(), &json!({"column": "C", "formula": formula})).unwrap();
+            let r = read_columns(&mut s.ctx(), &json!({"columns": ["C"]})).unwrap().value;
+            assert_eq!(r["rows"].as_array().unwrap()[..3], want.map(|v| json!([v])), "{formula}");
+        }
         // A bad formula for a new column leaves no column behind.
         let before = contents(&s.project, None);
         assert!(

@@ -41,6 +41,7 @@ pub mod flash_fill;
 pub mod format;
 pub mod format_clip;
 pub mod formula;
+mod formula_upgrade;
 pub mod function_graph;
 pub mod graph;
 pub mod graph_data;

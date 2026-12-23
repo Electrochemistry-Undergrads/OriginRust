@@ -29,7 +29,7 @@ Summary. One small expression language serves two jobs: worksheet column formula
 | 1 | `( )`, calls, `col(..)[..]` | |
 | 2 | `^` | right associative: `2^3^2` is 512. The exponent may carry a sign: `2^-1` is 0.5 |
 | 3 | unary `-` `+` `!` | binds looser than `^`: `-2^2` is -4 |
-| 4 | `*` `/` `%` | left associative. `%` keeps the sign of the dividend, like `mod(a,b)` |
+| 4 | `*` `/` `%` | left associative. `%` is the remainder of real numbers with the sign of the dividend, like `rmod(a,b)` |
 | 5 | `+` `-` | left associative |
 | 6 | `<` `<=` `>` `>=` `==` `!=` | give 1 or 0; same level, left associative |
 | 7 | `&&` | 1 or 0 |
@@ -47,13 +47,17 @@ Arguments are numbers. Names are case-insensitive.
 | Group | Functions |
 |---|---|
 | Powers, logs | `sqrt`, `exp`, `ln` (natural), `log` and `log10` (base 10, as in Origin), `log2`, `pow(a,b)` (same as `a^b`), `sqr` (square) |
-| Trigonometry | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y,x)`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `degrees`, `radians` (radians in and out for the trigonometric functions) |
-| Rounding, sign | `abs` (`fabs`), `int` (truncate toward zero), `nint` (nearest, halves away from zero), `round(x)` (same as `nint`), `round(x, digits)`, `floor`, `ceil`, `sign` |
-| Remainder | `mod(a,b)` (sign of `a`, like `%`), `rmod(a,b)` (sign of `b`) |
+| Trigonometry | `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y,x)`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `degrees`, `radians` (radians in and out for the trigonometric functions); T785: `cot`, `secant`, `csc`, `acot`, `asec`, `acsc`, `coth`, `sech`, `csch`, `acoth`, `asech`, `acsch`, `angle(x,y)`, `angleint1`, `angleint2` |
+| Rounding, sign | `abs` (`fabs`), `int` (truncate toward zero), `nint` (nearest, halves away from zero), `round(x)` (same as `nint`), `round(x, digits)`, `floor(x[, sig])`, `ceil(x[, sig])`, `sign`; T785: `prec(x, digits)`, `frac(x)` |
+| Remainder | whole numbers: `mod(n,m)` (sign of `n`), `mod2(n,m)` (sign of `m`); real numbers: `rmod(a,b)` (sign of `a`, like `%`), `rmod2(a,b)` (sign of `b`) (T785) |
+| Counting | `factdouble`, `combine`, `combina`, `permut`, `permutationa`, `gcd` (T785) |
+| Small arguments | `expm1(x)`, `ln1p(x)` (T785) |
+| Bits | `bitand`, `bitor`, `bitxor`, `bitlshift`, `bitrshift`; `xor(a,b)` of two truth values (T785) |
+| Number systems, units | `base`, `decimal`, `dec2bin`, `bin2dec`, `dec2hex`, `hex2dec` (`hex`), `convert(x, from, to)` (T785) |
 | Several values | `min(a,b,...)`, `max(a,b,...)`: two or more arguments, elementwise |
 | Special | `erf`, `erfc`, `gamma`, `lgamma` (log of the absolute value), `beta(a,b)`, `j0`, `j1` (Bessel, first kind), `heaviside` (1 for x >= 0 else 0) |
 | Missing, branching | `na()` (a missing value), `isna(x)` (1 or 0), `ifelse(c,a,b)` (also `if`) |
-| Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last` (`sum` and `count` as Origin, see below) |
+| Statistics of a column | `total`, `mean`, `median`, `sd` (`stddev`; sample, n-1), `var`, `count`, `min`, `max`, `first`, `last`, `product` (T785) (`sum` and `count` as Origin, see below) |
 
 Statistics take one argument that must be a column or a row range: `mean(col(A))`, `sd(col(A)[1:10])`, `max(col(B))`. `min`/`max` with exactly one column argument are statistics; with one plain number they return it. A statistic whose bounds do not depend on the row is computed once, so `col(B) - mean(col(B)[1:10])` costs one pass. Moving windows such as `mean(col(A)[i-3:i+3])` are recomputed per row (cost proportional to the window). Missing values are skipped by statistics. `stddevp` is the population standard deviation (divisor n; Origin `stddevp` agrees to 1e-12) and `sem` is `sd/sqrt(n)` (**[choice]**: Origin has no `sem` formula function).
 
@@ -63,7 +67,7 @@ Statistics take one argument that must be a column or a row range: `mean(col(A))
 | Date and time | `date(y,m,d)` (impossible date: missing), `time(h,m,s)` (fraction of a day, not wrapped), `now()`, `today()`, `year`, `month`, `day`, `weekday` (0 = Sunday) of a date number; `hour`, `minute`, `second` of its time of day (T239); all seven give -1 for a missing input or a number without a date or time (T262, below) |
 | Random | `rnd()` uniform in [0,1), `grnd()` standard normal; a new draw in every row; `Expr::eval_rows_seeded` / `compile_seeded` fix the seed for tests |
 | Lookup | `lookup(x, xcol, ycol)` first exact match of `x` in `xcol`, the value of `ycol` in the same row, else missing; `cell(r, c)` the value at 1-based row `r` and column position `c` (both rounded; outside the sheet: missing) |
-| Other | `distance(x1,y1,x2,y2)` Euclidean; `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
+| Other | `distance(x1,y1,x2,y2)` Euclidean, `distance3d`, `haversinedistance` (T785); `fact(n)` factorial of the whole part (negative, missing or above 170: missing) |
 
 `cell(r, c)` is tracked as a dependency by the worksheet (`Expr::cell_reads`): a column given as a number is a source of the formula column, and a computed column number makes every other column of the sheet a source, so Auto recalculation and the circular-chain check see it. `cumsum`, `diff`, `shift`, `rank` take a column or a row range such as `cumsum(col(A)[2:4])` (the result starts at row 1). Each result is computed once per evaluation, not once per row. `now()` and `today()` read `Host::now()`, whose default is the system clock in UTC; the worksheet host (`SheetHost` in `crates/core/src/formula.rs`) overrides it with local time, as Origin does (`crates/core/src/localtime.rs` reads the offset from the system, daylight saving included).
 
@@ -107,6 +111,71 @@ Argos copies all of this, using the system date (UTC) for "today". Test:
 `gamma`, `erf`, `erfc`, `j0`, `j1` use short in-house implementations with relative error near 1e-14 for moderate arguments (`gamma` is exact for whole numbers up to 171; gamma at 0 and negative whole numbers is missing). Checked against mpmath and scipy in T748, also next to the poles of `gamma`, for `beta` with one large argument (1e-11) and for `j0`, `j1` up to 1e15. `beta` with an argument of 0 or below is missing (Argos's choice; the formula with gamma functions has values there).
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
+
+### 3.1 Maths functions after OriginLab's function reference (T785)
+
+The rules follow OriginLab's published pages (`https://docs.originlab.com/labtalk/ref/<name>-func/`, English text, December
+2026) and every number printed there comes out, except where noted. Nothing in this section was measured in Origin. **[page]** is on the page, **[choice]**
+is Argos's.
+
+What changed for functions that Argos had:
+
+| Function | Before | Now |
+|---|---|---|
+| `mod(n,m)` | remainder of real numbers | **[page]** both arguments are whole numbers: `mod(5,-3)` 2, `mod(-5,3)` -2. **[choice]** they are cut toward zero, as `fact(1.5)` does in Origin (measured) |
+| `rmod(a,b)` | sign of `b` | **[page]** sign of `a`: `rmod(-4.5,2)` -0.5; `rmod2(-4.5,2)` 1.5 is the old one |
+| `ceil(x,sig)`, `floor(x,sig)` | one argument only | **[page]** the next multiple of `sig`; `sig` 0 gives 0; `x` above 0 with a negative `sig` is missing; both negative: away from zero for `ceil`, toward zero for `floor` (`ceil(-2.9714,-2)` -4, `floor(-2.9714,-2)` -2) |
+| `round(x,digits)` | `x * 10^digits` rounded, so `round(1.005,2)` was 1 | **[page]** Origin 9 and later round as Excel: halves away from zero in the decimal digits of `x`. `round(1.005,2)` is 1.01 |
+
+`%` is unchanged. A zero divisor is missing. `ceil`, `floor`, `round` and `prec` work on the shortest decimal that names
+the number (`ceil(1.1,0.1)` is 1.1), **[choice]** for `ceil` and `floor`. The digits `0.1 + 0.2` leaves behind stay:
+`round` corrects only the way a number is stored, not earlier rounding errors.
+
+The new functions:
+
+- `prec(x,n)`: `n` significant digits, `prec(1234567,3)` 1230000; `n` below 1 is missing **[choice]**. `frac(x)` keeps the
+  sign. `expm1(x)` is `exp(x) - 1`, `ln1p(x)` is `ln(1 + x)`, both exact for a small `x`. The page of `expm1` prints
+  0.0034559580998446 for 0.00345; the right last digits are 0.00345595809984447.
+- `factdouble(n)` to 299, `combine(n,k)`, `combina(n,k)` = C(n+k-1, k), `permut(n,k)`, `permutationa(n,k)` = n^k,
+  `gcd(a,b,...)` of two or more. **[choice]** arguments are cut toward zero; negative numbers, `k` above `n`, and results
+  past 1.8e308 are missing.
+- `cot`, `secant`, `csc` and the hyperbolic ones: radians, missing at a pole. The name is `secant` because `sec` is the
+  second in Origin. `acot` lies between 0 and pi. `acsc`, `asec` need `|x|` of 1 or more. `coth` is 1 or -1 far out, as its
+  own page says (the list of functions says missing).
+- `angle(x,y)` is 0 to 2 pi; `(0,0)` is missing **[choice]**. `angleint1(x1,y1,x2,y2[,unit[,direction]])`: `unit` 1 is
+  degrees; `direction` 0 the slope angle above -90 up to 90 degrees, 1 the direction from the first to the second point, 0 to 360.
+  `angleint2(x1..y4[,unit[,direction]])`: the angle of the second line minus that of the first. The page does not say
+  which is taken first; this order gives both numbers printed there. Two equal points are missing **[choice]**.
+- `distance3d(x1,y1,z1,x2,y2,z2)`; `haversinedistance(lon1,lat1,lon2,lat2,r[,degree])`: degrees, radians when `degree` is 0.
+- `product(col(A))` skips missing values; the order of large and small factors does not matter.
+- `bitand`, `bitor`, `bitxor`, `bitlshift`, `bitrshift` on 64-bit whole numbers. A negative shift goes the other way.
+  **[choice]** shifting a negative number and a result that does not fit are missing. `xor(a,b)` counts a missing value as
+  false, like `&&`.
+- `base(n,radix[,length])`: **[page]** a number above 2147483647 counts as 2147483647. `dec2bin(n)` from -512 to 511,
+  a negative one as 10 bits. `dec2hex(n[,places])`: a negative one as 32 bits, **[choice]** 64 when it needs them. These
+  three return text; what cannot be written is an empty text **[choice]**. `decimal(s,radix)`, `bin2dec(s)` (up to 10 digits, the
+  first of 10 is the sign), `hex2dec(s)` (with or without `0x`; `hex` is the same function): a text that is no such
+  number is missing **[choice]**. A number may stand for the text: `bin2dec(1001)`, `bin2dec(col(A))`.
+- `convert(x,from,to)`: the units of the page, -1 when a unit is unknown or the two do not match **[page]**. Metric
+  prefixes (`km`, `hPa`, `uL`) stand before metric units, binary ones (`kibyte`) before `bit` and `byte`. **[choice]** the
+  prefix of a square or cube is squared or cubed; `yr` is 365.25 days (the page's 2011 years give it), `ton` the short
+  ton, `u` CODATA 2018, `eV` 1.60217646E-19 J (from the page's example). The factors are exact fractions where the units are, so
+  `convert(1,"ft","in")` is 12.
+
+A project from before T785 is opened with `rmod` for its `mod` and `rmod2` for its `rmod` (project-file-format.md), which
+are the same functions as before. The other changes apply to old formulas when they are next calculated: `round` in values
+that end in a decimal 5. Fitting functions of the user that call `mod` or `rmod` are not renamed.
+
+Excel's MOD is read as `rmod2` (import-excel.md). A formula pasted with MOD keeps `mod`, which OriginLab's comparison page
+lists as the same name.
+
+Checked: `crates/expr/tests/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
+`tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and conversion functions the same
+number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
+
+Not measured: a fraction given to `mod`; `round` of a number one unit in the last place from a half; the result for every
+wrong argument above; Origin's setting for degrees in trigonometric functions, which Argos does not have; `@RNA` other than 1; the
+constants of the units but `eV`; which units take a prefix; `hex2dec("FFFFFFFF")`, 4294967295 here.
 
 ### Text values and string functions
 

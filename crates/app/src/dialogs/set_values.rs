@@ -34,10 +34,32 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("log", "x", "Logarithm to base 10.", "log(100)"),
             f("log2", "x", "Logarithm to base 2.", "log2(8)"),
             f("pow", "a, b", "a to the power b, the same as a^b.", "pow(2, 3)"),
-            f("mod", "a, b", "Remainder of a / b with the sign of a.", "mod(7, 3)"),
-            f("rmod", "a, b", "Remainder of a / b with the sign of b.", "rmod(-7, 3)"),
+            f("expm1", "x", "exp(x) - 1, exact also for a small x.", "expm1(0.001)"),
+            f("ln1p", "x", "ln(1 + x), exact also for a small x.", "ln1p(0.001)"),
+            f("mod", "n, m", "Remainder of whole numbers with the sign of n.", "mod(7, 3)"),
+            f("mod2", "n, m", "Remainder of whole numbers with the sign of m, as Excel's MOD.", "mod2(-7, 3)"),
+            f("rmod", "a, b", "Remainder of a / b with the sign of a.", "rmod(4.5, 2)"),
+            f("rmod2", "a, b", "Remainder of a / b with the sign of b.", "rmod2(-4.5, 2)"),
+            f("gcd", "n1, n2, ...", "Greatest common divisor of two or more whole numbers.", "gcd(48, 180)"),
             f("fact", "n", "Factorial of the whole part of n.", "fact(5)"),
+            f("factdouble", "n", "Double factorial, n (n-2) (n-4) ...; n up to 299.", "factdouble(7)"),
+            f("combine", "n, k", "Combinations: ways to choose k of n.", "combine(4, 2)"),
+            f("combina", "n, k", "Combinations of k of n with repetition.", "combina(4, 2)"),
+            f("permut", "n, k", "Permutations: ordered choices of k of n.", "permut(4, 2)"),
+            f("permutationa", "n, k", "Permutations of k of n with repetition, n^k.", "permutationa(4, 2)"),
             f("distance", "x1, y1, x2, y2", "Euclidean distance between two points.", "distance(0, 0, 3, 4)"),
+            f(
+                "distance3d",
+                "x1, y1, z1, x2, y2, z2",
+                "Euclidean distance between two points in space.",
+                "distance3d(1, 1, 1, 3, 3, 3)",
+            ),
+            f(
+                "haversinedistance",
+                "lon1, lat1, lon2, lat2, r, degree",
+                "Great-circle distance on a sphere of radius r; degree 0 reads the angles in radians.",
+                "haversinedistance(120, 30, 0, -60, 5000)",
+            ),
         ],
     ),
     (
@@ -50,12 +72,37 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("acos", "x", "Inverse cosine, result in radians.", "acos(0.5)"),
             f("atan", "x", "Inverse tangent, result in radians.", "atan(1)"),
             f("atan2", "y, x", "Angle of the point (x, y) in radians.", "atan2(1, 1)"),
+            f("cot", "x", "Cotangent, x in radians.", "cot(1)"),
+            f("secant", "x", "Secant, 1 / cos(x), x in radians.", "secant(1)"),
+            f("csc", "x", "Cosecant, 1 / sin(x), x in radians.", "csc(1)"),
+            f("acot", "x", "Inverse cotangent, from 0 to pi.", "acot(1)"),
+            f("asec", "x", "Inverse secant, from 0 to pi; |x| is 1 or more.", "asec(2)"),
+            f("acsc", "x", "Inverse cosecant, from -pi/2 to pi/2; |x| is 1 or more.", "acsc(2)"),
             f("sinh", "x", "Hyperbolic sine.", "sinh(1)"),
             f("cosh", "x", "Hyperbolic cosine.", "cosh(1)"),
             f("tanh", "x", "Hyperbolic tangent.", "tanh(1)"),
             f("asinh", "x", "Inverse hyperbolic sine.", "asinh(1)"),
             f("acosh", "x", "Inverse hyperbolic cosine.", "acosh(2)"),
             f("atanh", "x", "Inverse hyperbolic tangent.", "atanh(0.5)"),
+            f("coth", "x", "Hyperbolic cotangent.", "coth(1)"),
+            f("sech", "x", "Hyperbolic secant.", "sech(1)"),
+            f("csch", "x", "Hyperbolic cosecant.", "csch(1)"),
+            f("acoth", "x", "Inverse hyperbolic cotangent; |x| above 1.", "acoth(2)"),
+            f("asech", "x", "Inverse hyperbolic secant; x above 0 and up to 1.", "asech(0.5)"),
+            f("acsch", "x", "Inverse hyperbolic cosecant.", "acsch(1)"),
+            f("angle", "x, y", "Angle of the point (x, y) from the X axis, 0 to 2 pi.", "angle(1, 1)"),
+            f(
+                "angleint1",
+                "x1, y1, x2, y2, unit, direction",
+                "Angle between the line through two points and the X axis; unit 1 gives degrees, direction 1 a full turn.",
+                "angleint1(1, 1, 3, 3, 1)",
+            ),
+            f(
+                "angleint2",
+                "x1, y1, x2, y2, x3, y3, x4, y4, unit, direction",
+                "Angle from the line through the first two points to the line through the last two; unit 1 gives degrees.",
+                "angleint2(0, 0, 1, 0, 0, 0, 1, 1, 1)",
+            ),
             f("degrees", "x", "Radians to degrees.", "degrees(1)"),
             f("radians", "x", "Degrees to radians.", "radians(90)"),
         ],
@@ -65,9 +112,16 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
         &[
             f("int", "x", "Whole part, cutting toward zero.", "int(2.7)"),
             f("nint", "x", "Nearest whole number, halves away from zero.", "nint(2.5)"),
-            f("round", "x, digits", "Round to a number of decimal digits.", "round(2.345, 2)"),
-            f("floor", "x", "Largest whole number not above x.", "floor(2.7)"),
-            f("ceil", "x", "Smallest whole number not below x.", "ceil(2.2)"),
+            f(
+                "round",
+                "x, digits",
+                "Round to a number of decimal digits, halves away from zero as in Excel.",
+                "round(2.345, 2)",
+            ),
+            f("prec", "x, digits", "Round to a number of significant digits.", "prec(1234567, 3)"),
+            f("floor", "x, sig", "Largest multiple of sig (1 when left out) not above x.", "floor(2.7)"),
+            f("ceil", "x, sig", "Smallest multiple of sig (1 when left out) not below x.", "ceil(2.9714, 2)"),
+            f("frac", "x", "Fractional part, with the sign of x.", "frac(3.1415)"),
             f("sign", "x", "-1, 0 or 1 by the sign of x.", "sign(-3)"),
             f("heaviside", "x", "1 when x is zero or more, else 0.", "heaviside(1)"),
         ],
@@ -93,6 +147,34 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("isna", "x", "1 when x is missing, else 0.", "isna(1)"),
             f("min", "a, b, ...", "Smallest of two or more numbers.", "min(1, 2)"),
             f("max", "a, b, ...", "Largest of two or more numbers.", "max(1, 2)"),
+            f("xor", "a, b", "1 when exactly one of the two is true.", "xor(1 > 0, 7 < 2)"),
+            f("bitand", "a, b", "Bitwise AND of two whole numbers.", "bitand(1, 7)"),
+            f("bitor", "a, b", "Bitwise OR of two whole numbers.", "bitor(1, 7)"),
+            f("bitxor", "a, b", "Bitwise XOR of two whole numbers.", "bitxor(1, 7)"),
+            f("bitlshift", "n, bits", "n shifted left by a number of bits.", "bitlshift(10, 4)"),
+            f("bitrshift", "n, bits", "n shifted right by a number of bits.", "bitrshift(100, 2)"),
+        ],
+    ),
+    (
+        "Conversion",
+        &[
+            f(
+                "convert",
+                "x, from, to",
+                "x in another unit, such as \"ft\", \"kJ\", \"C\" or \"mmHg\"; -1 when the units do not match.",
+                "convert(1, \"ft\", \"m\")",
+            ),
+            f(
+                "base",
+                "n, radix, length",
+                "Whole number as text in base 2 to 36, with zeros in front up to length.",
+                "base(34, 2)$",
+            ),
+            f("decimal", "s, radix", "Number whose digits in base 2 to 36 are the text s.", "decimal(\"1F\", 16)"),
+            f("dec2bin", "n", "Binary digits of n from -512 to 511.", "dec2bin(9)$"),
+            f("bin2dec", "s", "Number of up to 10 binary digits; the first of 10 is the sign.", "bin2dec(1001)"),
+            f("dec2hex", "n, places", "Hexadecimal digits of n, with zeros in front up to places.", "dec2hex(255, 4)$"),
+            f("hex2dec", "s", "Number of hexadecimal digits, with or without 0x.", "hex2dec(\"2B\")"),
         ],
     ),
     (
@@ -101,6 +183,7 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
             f("mean", "col(A)", "Mean of a column or a row range, such as col(A)[1:10].", "mean(col(A))"),
             f("sum", "col(A)", "Running sum down the column, as in Origin (same as cumsum).", "sum(col(A))"),
             f("total", "col(A)", "Total of a column or a row range.", "total(col(A))"),
+            f("product", "col(A)", "Product of the values of a column or a row range.", "product(col(A))"),
             f("median", "col(A)", "Median of a column or a row range.", "median(col(A))"),
             f("sd", "col(A)", "Sample standard deviation (n - 1).", "sd(col(A))"),
             f("stddev", "col(A)", "Same as sd.", "stddev(col(A))"),
@@ -620,16 +703,19 @@ impl SetValuesDialog {
                         ui.separator();
                         for (g, (group, funcs)) in FUNCTIONS.iter().enumerate() {
                             ui.menu_button(*group, |ui| {
-                                for (k, func) in funcs.iter().enumerate() {
-                                    let r = ui.push_button(func.name);
-                                    if r.hovered() {
-                                        hover = Some((g, k));
+                                // The longest group is taller than a small window.
+                                egui::ScrollArea::vertical().max_height(440.0).show(ui, |ui| {
+                                    for (k, func) in funcs.iter().enumerate() {
+                                        let r = ui.push_button(func.name);
+                                        if r.hovered() {
+                                            hover = Some((g, k));
+                                        }
+                                        if r.clicked() {
+                                            picked = Some((g, k));
+                                            ui.close();
+                                        }
                                     }
-                                    if r.clicked() {
-                                        picked = Some((g, k));
-                                        ui.close();
-                                    }
-                                }
+                                });
                             });
                         }
                     });
@@ -1024,6 +1110,48 @@ mod tests {
         assert!(h.state().dialog.as_ref().unwrap().search.is_none());
         assert_eq!(h.state().dialog.as_ref().unwrap().fields.formula, "sqrt()");
         assert!(!h.state().doc.dirty);
+    }
+
+    /// T785: from the Function menu (in the group Conversion, new, and at the end of the longest group) and by search.
+    #[test]
+    fn the_new_maths_functions_are_inserted_and_applied() {
+        let mut h = search_harness();
+        let formula = |h: &Harness<'static, SearchState>| h.state().dialog.as_ref().unwrap().fields.formula.clone();
+        let values = |h: &Harness<'static, SearchState>| {
+            h.state().doc.project().numeric(h.state().target).unwrap().to_vec()
+        };
+        let from_menu = |h: &mut Harness<'static, SearchState>, group: &str, name: &str| {
+            for label in ["Function", group, name] {
+                h.get_by_label(label).click();
+                h.run_steps(8);
+            }
+        };
+        let type_text = |h: &mut Harness<'static, SearchState>, text: &str| {
+            h.event(egui::Event::Text(text.into()));
+            h.run_steps(4);
+        };
+        from_menu(&mut h, "Conversion", "convert");
+        assert_eq!(formula(&h), "convert()");
+        h.key_press(egui::Key::ArrowLeft);
+        h.run_steps(2);
+        type_text(&mut h, "col(A), \"C\", \"F\"");
+        h.get_by_label("Apply").click();
+        h.run_steps(6);
+        assert_eq!(values(&h), [33.8, 39.2, 48.2]);
+
+        h.state_mut().dialog.as_mut().unwrap().set_formula("");
+        h.run_steps(6);
+        open_search(&mut h, "sign of m");
+        assert!(h.query_by_label("mod2(n, m)").is_some());
+        h.get_by_label("Add Function").click();
+        h.run_steps(6);
+        assert_eq!(formula(&h), "mod2()");
+        h.key_press(egui::Key::ArrowLeft);
+        h.run_steps(2);
+        type_text(&mut h, "-col(A), 3");
+        h.get_by_label("Apply").click();
+        h.run_steps(6);
+        assert_eq!(values(&h), [2.0, 2.0, 0.0]);
     }
 
     #[test]

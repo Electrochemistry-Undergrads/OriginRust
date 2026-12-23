@@ -9,7 +9,7 @@ version number so later versions of the application can still read old files.
 
 | Path | Content |
 |---|---|
-| `manifest.json` | `{"format": "argos-project", "version": 1, "app": "<app version that wrote the file>"}` |
+| `manifest.json` | `{"format": "argos-project", "version": 1, "app": "<app version that wrote the file>", "functions": 1}` |
 | `project.json` | The project description: the JSON form of the `Project` type of the `argos-core` crate (windows in creation order, folder tree, next free identifier). Column *data* is not in this file. |
 | `data/<column id>.f64` | Numeric column: the values as consecutive 8-byte IEEE-754 doubles, little-endian, no header. A missing value is NaN. The number of rows is the file size divided by 8. |
 | `data/<column id>.txt.json` | Text column: a JSON array of strings, one per row. A missing value is the empty string. |
@@ -56,6 +56,15 @@ loses nothing. A project the user saved as `<name>.argos` never has the key and 
 Window As writes (`.argosbook`, `.argosgraph`): the archive of a small project that holds one window (and,
 for a graph, the workbooks it reads). Such a file is never opened as a project (it is appended; see
 `window-files.md`). A reader that does not know the key ignores it, so the format version stays 1.
+
+## Meaning of the functions (optional manifest key)
+
+`manifest.json` carries `"functions": 1` since T785, when `mod` and `rmod` took Origin's meaning
+(`expression-language.md` 3.1). In a file without the key (or with 0) `mod(` is read as `rmod(` and `rmod(` as
+`rmod2(` in the formulas of columns, Before Formula Scripts, cells, row filters, conditional formats, tick labels
+and formula axes, so that they give the results they had. This also holds for window and template files. A file with
+`"companion": true` is left as it is: its formulas come from the `.opj`. An older Argos ignores the key, so the
+format version stays 1.
 
 ## Window places (optional key of `project.json`)
 

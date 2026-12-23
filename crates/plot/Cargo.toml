@@ -32,6 +32,7 @@ color_quant = "1.1"
 
 [dev-dependencies]
 roxmltree = "0.20"
+serde_json.workspace = true
 
 [lints]
 workspace = true

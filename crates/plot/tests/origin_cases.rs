@@ -1,0 +1,32 @@
+//! Data-driven comparisons with Origin for graphs (see `tools/origin-ref/README.md`, "Data-driven comparisons"):
+//! every fixture in `tests/data/origin/` is run here. The matrix commands of a case are read by
+//! `crates/core/tests/origin_matrix/mod.rs`.
+
+#[path = "../../calc/tests/origin_common/mod.rs"]
+mod origin_common;
+#[path = "../../core/tests/origin_matrix/mod.rs"]
+mod origin_matrix;
+
+use origin_common::*;
+use origin_matrix::matrix_of;
+use serde_json::Value;
+
+/// The colour scale of the contour plot of the case's matrix: the lowest level and the width of one of the 48
+/// bands (8 major x 5 minor levels of the Contour - Color Fill template).
+fn contour_range(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let m = matrix_of(book, args)?;
+    let (lo, hi) = sheaf_plot::contour_scale_range(m.values()).ok_or("the matrix has no number")?;
+    Ok(Outputs::from([("lo".to_string(), vec![lo]), ("step".to_string(), vec![(hi - lo) / 48.0])]))
+}
+
+fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
+    match tool {
+        "contour_range" => contour_range(book, args),
+        other => Err(format!("no Sheaf side for tool {other}")),
+    }
+}
+
+#[test]
+fn every_origin_case_matches() {
+    run_fixtures(env!("CARGO_MANIFEST_DIR"), run_tool);
+}

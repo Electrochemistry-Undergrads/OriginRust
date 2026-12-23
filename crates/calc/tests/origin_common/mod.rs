@@ -127,7 +127,10 @@ pub fn check_case(
     let mut notes = Vec::new();
     let origin = &case["origin"];
     let status = origin["status"].as_str().unwrap_or("?");
-    let origin_errs = case["origin_expect"].as_str() == Some("error");
+    // `"refusal": "match"`: Origin's error status means that it refused the case, and Sheaf must refuse it as well
+    // (and must not refuse a case that Origin answers). For a sweep whose cases are chosen just either side of a limit.
+    let origin_errs = case["origin_expect"].as_str() == Some("error")
+        || (case["refusal"].as_str() == Some("match") && status == "error");
     // A case may record that Origin refuses it (`origin_expect: "error"`); then only Sheaf's `expect` is checked.
     if status != "ok" && !(origin_errs && status == "error") {
         bad.push(format!("Origin status {status}: {}", origin["messages"]));
@@ -142,6 +145,16 @@ pub fn check_case(
     };
     let tool = case["tool"].as_str().unwrap_or("");
     let got = run_tool(tool, book, &case["args"]);
+    if case["refusal"].as_str() == Some("match") {
+        match (&got, origin_errs) {
+            (Ok(_), true) => bad.push("Origin refuses this case and Sheaf answers it".into()),
+            (Err(e), false) => bad.push(format!("Origin answers this case and Sheaf refuses it: {e}")),
+            _ => {}
+        }
+        if origin_errs {
+            return (bad, known_seen, notes);
+        }
+    }
     if case["expect"].as_str() == Some("error") {
         if let Ok(out) = got {
             bad.push(format!("Sheaf was expected to refuse this case but returned {} outputs", out.len()));

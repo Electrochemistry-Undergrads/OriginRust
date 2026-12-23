@@ -16,4 +16,5 @@ bandwidths +2.4 % and +0.4 % on the test data, the matrix within 1.3 % of the pe
 ## Tests
 
 - `crates/calc/tests/origin_kde2d.rs`: the grid, Rule of Thumb exact, Bivariate within 3 %.
+- `tools/origin-ref/cases/kde2d.json` (suite `kde2d`): the same two measured matrices as recorded cases (dialog-only tool, numbers read once by hand), checked through `crates/calc/tests/origin_tools/misc.rs`.
 - `crates/calc/src/kde.rs`: `density_2d_tests`.

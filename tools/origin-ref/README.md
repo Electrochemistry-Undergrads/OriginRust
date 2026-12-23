@@ -102,6 +102,15 @@ The pieces:
   before a `%` sign (`56.31%` is 56.31), and `--` (a report cell with nothing to show) reads as missing. An
   infinite number is kept in the fixture as the string `"Infinity"` or `"-Infinity"` (JSON has no infinity) and
   compares equal to an infinite Sheaf value.
+- **tail**: LabTalk lines run after `origin` (a profile can hold the common read-back of a family of cases, e.g. the
+  matrix suite's `m2w` of the result).
+- **result_book**: `true` when the case's `origin` lines make a book of their own (for example `m2w` makes a new
+  worksheet book) and the outputs are read from it: the placeholder `{result_book}` is a book name that is unique
+  to the case (`OCR<n>`), the book is renamed to it with `win -r %H {result_book};`, and `sheet` outputs are read
+  from that book (sheet `sheet_name`, default `Sheet1`) instead of the case's own book. Origin's matrix windows
+  cannot be dumped (the dump returns only the first column), so a matrix is read back as XYZ columns through `m2w`.
+  A `sheet` output may also have `"len_of": "<output>"` (as many cells as that output has, read before it) and
+  `"trim": true` (drop the empty cells at the end).
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.
@@ -115,6 +124,9 @@ The pieces:
 - **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
   reported again if it starts to match.
 - **note**: free text kept in the fixture.
+- **recorded**: `{"source": "...", "outputs": {...}}` on a case: Origin's outputs are kept in the case file and the
+  case is not run (for a measurement no script can make, such as a tool that works only through its dialog, whose
+  numbers were read once by hand). The fixture gets status `ok` with those outputs.
 - **crate** (top level, next to `suite`): the crate whose `tests/origin_cases.rs` runs the suite, `calc` when left
   out (for example `fit`, `expr` or `plot`).
 

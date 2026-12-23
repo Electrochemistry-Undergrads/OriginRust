@@ -504,6 +504,8 @@ mod crosstab;
 mod dunnett;
 #[path = "origin_tools/distfit.rs"]
 mod distfit;
+#[path = "origin_tools/misc.rs"]
+mod misc;
 #[path = "origin_tools/multivar.rs"]
 mod multivar;
 #[path = "origin_tools/signal.rs"]
@@ -517,7 +519,7 @@ mod variance;
 
 /// The areas tried in turn when `run_tool` has no entry for a tool.
 const AREAS: &[AreaTool] =
-    &[signal::run, multivar::run, variance::run, crosstab::run, distfit::run, dunnett::run, stats_area::run, smooth_tools::run];
+    &[signal::run, multivar::run, variance::run, crosstab::run, distfit::run, dunnett::run, stats_area::run, smooth_tools::run, misc::run];
 
 fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
     match tool {

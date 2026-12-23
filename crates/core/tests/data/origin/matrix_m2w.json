@@ -1,0 +1,1473 @@
+{
+ "suite": "matrix_m2w",
+ "about": "Matrix to worksheet (m2w): direct layouts, XYZ columns with missing cells, and the coordinates written to the system parameter rows (P1, P2, ...) and to user parameter rows of the columns (T192, docs/spec/matrices.md section 5). The matrix comes from a worksheet by w2m (X in the first row, Y in the first column) and is written back by m2w; the cells of the new sheet and the label of each column in the parameter row (lab1, lab2, ...; missing where the cell is empty) are compared.",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/matrix_m2w.json. Do not edit by hand.",
+ "books": {
+  "m": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    10.5,
+    11.0,
+    12.0
+   ],
+   "C": [
+    20.25,
+    21.0,
+    22.0
+   ],
+   "D": [
+    30.0,
+    31.0,
+    32.0
+   ]
+  },
+  "mmiss": {
+   "A": [
+    null,
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    10.0,
+    11.0,
+    null,
+    13.0
+   ],
+   "C": [
+    20.0,
+    21.0,
+    22.0,
+    23.0
+   ],
+   "D": [
+    30.0,
+    null,
+    32.0,
+    33.0
+   ],
+   "E": [
+    40.0,
+    41.0,
+    42.0,
+    null
+   ]
+  },
+  "mrow": {
+   "A": [
+    null,
+    1.0,
+    2.0,
+    3.0
+   ],
+   "B": [
+    10.0,
+    11.0,
+    12.0,
+    13.0
+   ],
+   "C": [
+    20.0,
+    21.0,
+    22.0,
+    23.0
+   ],
+   "D": [
+    30.0,
+    31.0,
+    32.0,
+    null
+   ]
+  },
+  "mfrac": {
+   "A": [
+    null,
+    0.25,
+    0.75
+   ],
+   "B": [
+    1.5,
+    11.125,
+    12.5
+   ],
+   "C": [
+    2.5,
+    21.0,
+    22.0
+   ],
+   "D": [
+    3.5,
+    31.0,
+    32.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "direct-default",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct",
+    "nrows": 2,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      11.0,
+      21.0,
+      31.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-xcol-row1-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
+    "nrows": 3,
+    "ncols": 4
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "cells": [
+      null,
+      10.5,
+      20.25,
+      30.0,
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-xcol-row1-noycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=0",
+    "nrows": 3,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      10.5,
+      20.25,
+      30.0,
+      11.0,
+      21.0,
+      31.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-ycol-row1-xcol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=ycol ylabel:=row1 xcol:=1",
+    "nrows": 4,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      null,
+      1.0,
+      2.0,
+      10.5,
+      11.0,
+      12.0,
+      20.25,
+      21.0,
+      22.0,
+      30.0,
+      31.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p1-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=p1 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-P1-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=P1 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "P1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p2-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=p2 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-1-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=1 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-2-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=2 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-default-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p1-noycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=p1 ycol:=0",
+    "nrows": 2,
+    "ncols": 3,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "cells": [
+      11.0,
+      21.0,
+      31.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p1-ylabels",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=ycol ylabel:=syspara sysparam:=p1 xcol:=1",
+    "nrows": 3,
+    "ncols": 3,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "cells": [
+      10.5,
+      11.0,
+      12.0,
+      20.25,
+      21.0,
+      22.0,
+      30.0,
+      31.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p1-ylabels-noxcol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=ycol ylabel:=syspara sysparam:=p1 xcol:=0",
+    "nrows": 3,
+    "ncols": 2,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 2.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "cells": [
+      11.0,
+      12.0,
+      21.0,
+      22.0,
+      31.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "user-xpar-ycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=userpara user:=xpar ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "xpar"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "user-xpar-noycol",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=userpara user:=xpar ycol:=0",
+    "nrows": 2,
+    "ncols": 3,
+    "row": "xpar"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "cells": [
+      11.0,
+      21.0,
+      31.0,
+      12.0,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "user-ylabels",
+   "tool": "matrix_to_sheet",
+   "book": "m",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=ycol ylabel:=userpara user:=yv xcol:=1",
+    "nrows": 3,
+    "ncols": 3,
+    "row": "yv"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "cells": [
+      10.5,
+      11.0,
+      12.0,
+      20.25,
+      21.0,
+      22.0,
+      30.0,
+      31.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "sys-p1-fraction",
+   "tool": "matrix_to_sheet",
+   "book": "mfrac",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=syspara sysparam:=p1 ycol:=1",
+    "nrows": 2,
+    "ncols": 4,
+    "row": "p1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "lab1": null,
+     "lab2": null,
+     "lab3": null,
+     "lab4": null,
+     "cells": [
+      0.25,
+      11.125,
+      21.0,
+      31.0,
+      0.75,
+      12.5,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-xcol-row1-fraction",
+   "tool": "matrix_to_sheet",
+   "book": "mfrac",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
+    "nrows": 3,
+    "ncols": 4
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "cells": [
+      null,
+      1.5,
+      2.5,
+      3.5,
+      0.25,
+      11.125,
+      21.0,
+      31.0,
+      0.75,
+      12.5,
+      22.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-xconst-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=xconst trim:=0",
+    "nrows": 16,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 32.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      10.0,
+      2.0,
+      null,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      1.0,
+      21.0,
+      20.0,
+      2.0,
+      22.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      1.0,
+      null,
+      30.0,
+      2.0,
+      32.0,
+      30.0,
+      3.0,
+      33.0,
+      40.0,
+      1.0,
+      41.0,
+      40.0,
+      2.0,
+      42.0,
+      40.0,
+      3.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-yconst-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=yconst trim:=0",
+    "nrows": 16,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 32.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      20.0,
+      1.0,
+      21.0,
+      30.0,
+      1.0,
+      null,
+      40.0,
+      1.0,
+      41.0,
+      10.0,
+      2.0,
+      null,
+      20.0,
+      2.0,
+      22.0,
+      30.0,
+      2.0,
+      32.0,
+      40.0,
+      2.0,
+      42.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      3.0,
+      33.0,
+      40.0,
+      3.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-xconst-trim-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=xconst trim:=1",
+    "nrows": 13,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 9.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      1.0,
+      21.0,
+      20.0,
+      2.0,
+      22.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      2.0,
+      32.0,
+      30.0,
+      3.0,
+      33.0,
+      40.0,
+      1.0,
+      41.0,
+      40.0,
+      2.0,
+      42.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-yconst-trim-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=yconst trim:=1",
+    "nrows": 13,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 9.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      20.0,
+      1.0,
+      21.0,
+      40.0,
+      1.0,
+      41.0,
+      20.0,
+      2.0,
+      22.0,
+      30.0,
+      2.0,
+      32.0,
+      40.0,
+      2.0,
+      42.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      3.0,
+      33.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct",
+    "nrows": 4,
+    "ncols": 4
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "cells": [
+      11.0,
+      21.0,
+      null,
+      41.0,
+      null,
+      22.0,
+      32.0,
+      42.0,
+      13.0,
+      23.0,
+      33.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-xcol-ycol-mmiss",
+   "tool": "matrix_to_sheet",
+   "book": "mmiss",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
+    "nrows": 5,
+    "ncols": 5
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 5.0,
+     "nrows": 14.0,
+     "cells": [
+      null,
+      10.0,
+      20.0,
+      30.0,
+      40.0,
+      1.0,
+      11.0,
+      21.0,
+      null,
+      41.0,
+      2.0,
+      null,
+      22.0,
+      32.0,
+      42.0,
+      3.0,
+      13.0,
+      23.0,
+      33.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-xconst-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=xconst trim:=0",
+    "nrows": 9,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 32.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      10.0,
+      2.0,
+      12.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      1.0,
+      21.0,
+      20.0,
+      2.0,
+      22.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      1.0,
+      31.0,
+      30.0,
+      2.0,
+      32.0,
+      30.0,
+      3.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-yconst-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=yconst trim:=0",
+    "nrows": 9,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 32.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      20.0,
+      1.0,
+      21.0,
+      30.0,
+      1.0,
+      31.0,
+      10.0,
+      2.0,
+      12.0,
+      20.0,
+      2.0,
+      22.0,
+      30.0,
+      2.0,
+      32.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      3.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-xconst-trim-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=xconst trim:=1",
+    "nrows": 8,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      10.0,
+      2.0,
+      12.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      1.0,
+      21.0,
+      20.0,
+      2.0,
+      22.0,
+      20.0,
+      3.0,
+      23.0,
+      30.0,
+      1.0,
+      31.0,
+      30.0,
+      2.0,
+      32.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "xyz-yconst-trim-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=xyz option:=yconst trim:=1",
+    "nrows": 8,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      10.0,
+      1.0,
+      11.0,
+      20.0,
+      1.0,
+      21.0,
+      30.0,
+      1.0,
+      31.0,
+      10.0,
+      2.0,
+      12.0,
+      20.0,
+      2.0,
+      22.0,
+      30.0,
+      2.0,
+      32.0,
+      10.0,
+      3.0,
+      13.0,
+      20.0,
+      3.0,
+      23.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct",
+    "nrows": 3,
+    "ncols": 3
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 3.0,
+     "nrows": 14.0,
+     "cells": [
+      11.0,
+      21.0,
+      31.0,
+      12.0,
+      22.0,
+      32.0,
+      13.0,
+      23.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "direct-xcol-ycol-mrow",
+   "tool": "matrix_to_sheet",
+   "book": "mrow",
+   "args": {
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 trim:=0",
+    "m2w": "method:=direct xy:=xcol xlabel:=row1 ycol:=1",
+    "nrows": 4,
+    "ncols": 4
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "ncols": 4.0,
+     "nrows": 14.0,
+     "cells": [
+      null,
+      10.0,
+      20.0,
+      30.0,
+      1.0,
+      11.0,
+      21.0,
+      31.0,
+      2.0,
+      12.0,
+      22.0,
+      32.0,
+      3.0,
+      13.0,
+      23.0,
+      null
+     ]
+    }
+   }
+  }
+ ]
+}

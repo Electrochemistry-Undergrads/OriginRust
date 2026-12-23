@@ -7952,7 +7952,9 @@ plot's menu has Copy Format (no submenu) and Save Format as Theme... around Past
 - All on a Styles copy: font, size, colour, background and fill. Never the place, rotation or text.
 - Dimensions: left and top only, not width, height or font size. The place is relative to the layer
   frame (one check: pasted onto a layer of another size it kept the same fractions of the frame).
-  A column count was not set or read.
+  Left and top are kept whatever the sizes of the two legends: the 214 by 1421 source at (2559, 2270)
+  put the 1022 by 127 target at (2559, 2270), and an independent review of this task reports the same
+  in 11 further cases. A column count was not set or read.
 - Text: the text. Script: no visible change (both scripts were empty). All on an All copy: everything.
 - The page's legend translation mode is **not** carried by legend Copy Format > All: two cases
   (custom to Comments, Comments to custom) left the receiving page's mode. Page Copy Format > Legend
@@ -7978,7 +7980,13 @@ changed nothing; Line Style, Border, Fill and Fonts were not clicked.
 
 **As built.** The lists above follow the clipboard; Rotation and Script are greyed (Argos legends have
 neither). Styles, Colors, Fonts, Background, Text, Dimensions and All take the fields above;
-Dimensions also carries Argos's column count, Colors also the follow-the-plot switch. Argos text
+Dimensions also carries Argos's column count, Colors also the follow-the-plot switch. A Dimensions or
+All copy stores the drawn legend's top-left corner as fractions of the layer frame, whatever position
+the model held (centred, corner preset or automatic), so the paste keeps that corner for a legend of
+another size. One difference remains: Argos anchors the painted corner, so between a framed and an
+unframed legend the unframed one's text is not inset by the box padding (0.4 of the font size; not
+compared with Origin for unframed legends). A copy of a legend that is not drawn keeps the model's
+position. Argos text
 labels have no box, so Border and Fill change no label. The plot menu has Copy Format greyed (Argos
 has no plot format) and, with an axis or legend format, the seven entries. Each paste is one
 "Apply Theme" undo step; an entry that changes nothing adds none.

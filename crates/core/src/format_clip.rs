@@ -226,7 +226,7 @@ pub enum LegendPart {
     Fonts,
     /// The frame and the background.
     Background,
-    /// The place in the layer frame and the number of columns.
+    /// The top-left corner in the layer frame and the number of columns.
     Dimensions,
     /// The legend text.
     Text,
@@ -253,6 +253,19 @@ pub enum FormatClip {
     Graph(GraphFormat),
     Axis(AxisFormat),
     LegendStyles(LegendStyles),
+}
+
+impl FormatClip {
+    /// Gives a legend Dimensions or All copy the place where the legend is drawn: its top-left corner
+    /// in fractions of the layer frame, which is what Origin's paste keeps whatever the two legends'
+    /// sizes are (graphing 26.20). The caller lays the graph out; other formats stay as they are.
+    pub fn set_legend_place(&mut self, x: f64, y: f64) {
+        if let FormatClip::LegendStyles(l) = self
+            && let Some(d) = &mut l.dimensions
+        {
+            d.position = crate::graph::LegendPosition::ManualTopLeft { x, y };
+        }
+    }
 }
 
 /// Copy Format on a graph.

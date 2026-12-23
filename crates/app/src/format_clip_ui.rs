@@ -7,7 +7,8 @@
 
 use crate::buttons::{PushButton as _, push};
 use argos_core::format_clip::{self, AllKind, AxisPart, FormatClip, GraphPart, Group, LegendPart};
-use argos_core::{Document, WindowId};
+use argos_core::{Document, Project, WindowId};
+use argos_plot::scene::ObjectKind;
 use eframe::egui;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -149,11 +150,26 @@ pub fn copy_axis(doc: &Document, graph: WindowId, layer: usize, y: bool, part: A
 
 /// Copy Format > Dimensions or All of one legend (T179).
 pub fn copy_legend(doc: &Document, graph: WindowId, layer: usize, part: LegendPart) -> bool {
-    let Some(clip) = doc.project().graph(graph).and_then(|g| format_clip::copy_legend(g, layer, part)) else {
+    let Some(mut clip) = doc.project().graph(graph).and_then(|g| format_clip::copy_legend(g, layer, part)) else {
         return false;
     };
+    if part != LegendPart::Styles
+        && let Some((x, y)) = legend_top_left(doc.project(), graph, layer)
+    {
+        clip.set_legend_place(x, y);
+    }
     remember(clip);
     true
+}
+
+/// The top-left corner of the drawn legend of `layer` in fractions of its frame; `None` when no legend
+/// is drawn, and the copy then keeps the model's position.
+pub(crate) fn legend_top_left(project: &Project, graph: WindowId, layer: usize) -> Option<(f64, f64)> {
+    let frame = argos_plot::layout_geometry(project, graph).ok()?.get(layer)?.frame;
+    let scene = argos_plot::graph_scene(project, graph).ok()?;
+    let mut objects = scene.layers.iter().flat_map(|l| &l.objects);
+    let b = objects.find(|o| o.kind == ObjectKind::Legend && o.layer == layer)?.bounds;
+    (frame.w > 0.0 && frame.h > 0.0).then(|| ((b.x - frame.x) / frame.w, (b.y - frame.y) / frame.h))
 }
 
 /// Paste Format To onto one legend (T179).

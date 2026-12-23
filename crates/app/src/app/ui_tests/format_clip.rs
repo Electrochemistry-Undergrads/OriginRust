@@ -413,6 +413,7 @@ fn legend_copy_all_leaves_the_page_translation_mode_and_is_one_undo_step() {
     });
     settle(&mut h);
     let source = graph(&h).clone();
+    let at = legend_at(&h);
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Copy Format");
     let revision = h.state().doc.revision();
@@ -433,6 +434,7 @@ fn legend_copy_all_leaves_the_page_translation_mode_and_is_one_undo_step() {
     let before = graph(&h).clone();
     let mut expected = before.clone();
     expected.layers[0].legend = source.layers[0].legend.clone();
+    expected.layers[0].legend.position = LegendPosition::ManualTopLeft { x: at.0, y: at.1 };
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Paste Format To");
     assert!(disabled(&h, "Rotation") && disabled(&h, "Script"));
@@ -573,6 +575,7 @@ fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
         l.legend.position = LegendPosition::Manual { x: 0.25, y: 0.6 };
         l.legend.columns = 2;
     });
+    let source = legend_at(&h);
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Copy Format");
     pick(&mut h, "Dimensions");
@@ -589,9 +592,57 @@ fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
     }
     pick(&mut h, "Dimensions");
     let l = &graph(&h).layers[0].legend;
-    assert_eq!((l.position, l.columns), (LegendPosition::Manual { x: 0.25, y: 0.6 }, 2));
+    assert_eq!((l.position, l.columns), (LegendPosition::ManualTopLeft { x: source.0, y: source.1 }, 2));
     assert_eq!(l.frame, frame, "the frame is a style");
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+}
+
+/// The drawn legend's top-left corner in fractions of the layer frame.
+fn legend_at(h: &Harness<'static, ArgosApp>) -> (f64, f64) {
+    let id = *h.state().graphs.keys().next().unwrap();
+    crate::format_clip_ui::legend_top_left(h.state().doc.project(), id, 0).expect("a drawn legend")
+}
+
+#[test]
+fn a_legend_dimensions_paste_keeps_the_top_left_corner_of_a_legend_of_another_size() {
+    use argos_core::graph::LegendPosition;
+    let mut h = start(vec![data_file("fmt-legend-corner")]);
+    // A centred (dragged) place and a corner preset: neither is stored by its top-left corner.
+    for place in [LegendPosition::Manual { x: 0.3, y: 0.55 }, LegendPosition::BottomRight] {
+        for (page, label) in [(false, "Dimensions"), (true, "All Legends")] {
+            edit_layer(&mut h, |l| {
+                l.legend.position = place;
+                l.legend.frame = true;
+                l.legend.font.size_pt = 10.0;
+                l.legend.text = None;
+            });
+            let source = legend_at(&h);
+            right_click_on(&mut h, ObjectKind::Legend);
+            pick(&mut h, "Copy Format");
+            pick(&mut h, "Dimensions");
+            edit_layer(&mut h, |l| {
+                l.legend.position = LegendPosition::TopLeft;
+                l.legend.font.size_pt = 24.0;
+                l.legend.text = Some("a much longer legend entry than before".into());
+            });
+            assert_ne!(legend_at(&h), source);
+            if page {
+                right_click_page(&mut h);
+            } else {
+                right_click_on(&mut h, ObjectKind::Legend);
+            }
+            pick(&mut h, "Paste Format To");
+            if page {
+                pick(&mut h, label);
+            }
+            pick(&mut h, "Dimensions");
+            let target = legend_at(&h);
+            assert!(
+                (target.0 - source.0).abs() < 1e-6 && (target.1 - source.1).abs() < 1e-6,
+                "{place:?} through {label}: {target:?}, source {source:?}"
+            );
+        }
+    }
 }
 
 #[test]

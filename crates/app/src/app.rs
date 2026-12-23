@@ -119,6 +119,7 @@ use crate::recent::{self, Recent, RecentKind};
 use crate::theme;
 use crate::toolbar::{self, Bar, Toolbars};
 use crate::workspace::{WindowInfo, Workspace};
+use argos_core::cellformat::CellFormat;
 use argos_core::clipboard::CopyOptions;
 use eframe::egui::{self, RichText};
 
@@ -2208,6 +2209,28 @@ impl ArgosApp {
         }
     }
 
+    /// A switch of the data cell's Set Data Style menu for the selected cells, one undo step. True when it
+    /// changed the sheet.
+    fn apply_data_style(&mut self, book: WindowId, style: CellFormat) -> bool {
+        let target = match self.format_target(book) {
+            Ok(target) => target,
+            Err(e) => {
+                self.warn(e);
+                return false;
+            }
+        };
+        let before = self.doc.revision();
+        self.doc.apply("Set Data Style", |p| {
+            if let Some(b) = p.workbook_mut(book) {
+                let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
+                if let Some(ws) = b.sheets.get_mut(at) {
+                    ws.apply_cell_format(target, style);
+                }
+            }
+        });
+        self.doc.revision() != before
+    }
+
     /// Shows a message in the status bar and keeps it in the Messages Log.
     fn say(&mut self, text: impl Into<String>) {
         let text = text.into();
@@ -2735,36 +2758,22 @@ impl ArgosApp {
                     Err(e) => self.warn(format!("{}: {e}", path.display())),
                 }
             }
-            Action::SetRichText { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    argos_core::cellformat::CellFormat { rich_text: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
+            Action::SetRichText { book, on } => {
+                self.apply_data_style(book, CellFormat { rich_text: Some(on), ..Default::default() });
+            }
+            Action::SetWrapText { book, on } => {
+                // Rows keep their height, as in Origin, and a row of the usual height shows one line:
+                // say where the other lines come from.
+                if self.apply_data_style(book, CellFormat { wrap: Some(on), ..Default::default() }) && on {
+                    self.say(
+                        "Wrap Text is on; rows keep their height. Worksheet Properties > Miscellaneous > \
+                         Resize Cells to Fit Content shows every line",
+                    );
                 }
-                Err(e) => self.warn(e),
-            },
-            Action::SetFloat { book, on } => match self.format_target(book) {
-                Ok(target) => {
-                    self.doc.apply("Set Data Style", |p| {
-                        if let Some(b) = p.workbook_mut(book) {
-                            let at = b.active_sheet.min(b.sheets.len().saturating_sub(1));
-                            if let Some(ws) = b.sheets.get_mut(at) {
-                                let style =
-                                    argos_core::cellformat::CellFormat { float: Some(on), ..Default::default() };
-                                ws.apply_cell_format(target, style);
-                            }
-                        }
-                    });
-                }
-                Err(e) => self.warn(e),
-            },
+            }
+            Action::SetFloat { book, on } => {
+                self.apply_data_style(book, CellFormat { float: Some(on), ..Default::default() });
+            }
             Action::SetCellArrow { column, row, double } => {
                 let label = if double.is_some() { "Insert Arrow" } else { "Remove Arrow" };
                 self.doc.apply(label, |p| {
@@ -3890,6 +3899,8 @@ impl ArgosApp {
                     PageSwitch::AxisLayerIcons => "Show Axis Layer Icons",
                     PageSwitch::ObjectGrid => "Show Object Grid",
                     PageSwitch::LayerGrid => "Show Layer Grid",
+                    PageSwitch::SnapObjects => "Snap Objects to Grid",
+                    PageSwitch::SnapLayers => "Snap Layers to Grid",
                     PageSwitch::MasterItemsOnScreen => "Show Master Items on Screen",
                 };
                 self.doc.apply(label, |p| {
@@ -3905,6 +3916,8 @@ impl ArgosApp {
                             PageSwitch::LayerGrid => {
                                 g.page.style.grid = if on { PageGrid::Layer } else { PageGrid::Off }
                             }
+                            PageSwitch::SnapObjects => g.page.style.snap_objects = on,
+                            PageSwitch::SnapLayers => g.page.style.snap_layers = on,
                             PageSwitch::MasterItemsOnScreen => g.page.style.master_items_on_screen = on,
                         }
                     }
@@ -4009,6 +4022,9 @@ impl ArgosApp {
             Action::EditLegendText { graph, layer } => {
                 self.text_dialog = TextDialog::legend(&self.doc, graph, layer);
             }
+            Action::AddLegendTitle { graph, layer } => {
+                self.text_dialog = TextDialog::legend_title(&self.doc, graph, layer);
+            }
             Action::AddShape { graph, layer, shape } => {
                 self.doc.apply("Add drawn object", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
@@ -4084,6 +4100,18 @@ impl ArgosApp {
                     });
                 }
             }
+            Action::PlaceLayer { graph, layer, revision, frame, resize } => {
+                if self.doc.revision() == revision {
+                    let label = if resize { "Resize layer" } else { "Move layer" };
+                    let done = self.doc.edit(label, |p| match p.graph_mut(graph) {
+                        Some(g) => g.place_layer(layer, frame).map_err(|e| e.to_string()),
+                        None => Err("The graph is gone".to_string()),
+                    });
+                    if let Err(e) = done {
+                        self.warn(e);
+                    }
+                }
+            }
             Action::MoveLayerScale { graph, layer, scale, revision, position } => {
                 if self.doc.revision() == revision && position.0.is_finite() && position.1.is_finite() {
                     self.doc.apply("Move scale", |p| {
@@ -4131,10 +4159,10 @@ impl ArgosApp {
                     }
                 });
             }
-            Action::MoveLegend { graph, layer, x, y } => {
+            Action::MoveLegend { graph, layer, position } => {
                 self.doc.apply("Move legend", |p| {
                     if let Some(l) = p.graph_mut(graph).and_then(|g| g.layers.get_mut(layer)) {
-                        l.legend.position = argos_core::graph::LegendPosition::Manual { x, y };
+                        l.legend.position = position;
                     }
                 });
             }
@@ -8505,6 +8533,8 @@ impl ArgosApp {
                 .is_some_and(|g| g.page.style.active_layer_indicator),
             axis_layer_icons: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.axis_layer_icons),
             page_grid: graph.and_then(|g| project.graph(g)).map(|g| g.page.style.grid).unwrap_or_default(),
+            snap_objects: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_objects),
+            snap_layers: graph.and_then(|g| project.graph(g)).is_some_and(|g| g.page.style.snap_layers),
             master_items_on_screen: graph.and_then(|id| {
                 let g = project.graph(id)?;
                 project.master_graph_for(g).map(|_| g.page.style.master_items_on_screen)
@@ -8548,6 +8578,10 @@ impl ArgosApp {
                 project.graph(g).and_then(|gr| gr.layers.get(layer)).is_some_and(|l| {
                     argos_core::layer_scale::LayerScale::applies(l, argos_core::layer_scale::LayerScaleKind::Color)
                 })
+            }),
+            legend_layer: graph.and_then(|g| {
+                let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);
+                crate::dialogs::text_object::legend_layer(project.graph(g)?, layer)
             }),
             can_cumulate: graph.is_some_and(|g| {
                 let layer = self.graphs.get(&g).map_or(0, |s| s.active_layer);

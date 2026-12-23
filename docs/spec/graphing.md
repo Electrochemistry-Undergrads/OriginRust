@@ -7184,6 +7184,55 @@ inset had 1.5–8.5 with step 1. In the same graph, `layadd type:=righty linkto:
 layer with a straight Log10 X link and an independent Linear Y. The dialog's individual scale
 edits were covered by Argos UI tests. The Origin live readback used `layadd`.
 
+### 21.18 Moving and resizing a layer with the mouse, Snap Layers to Grid (T752, 2026-12-22, from Origin's documentation, **not measured**)
+
+**Documented.** A click inside a layer, not on a plot, selects it, and Alt+click inside it always does;
+eight green handles show around it. A drag inside the selected layer moves it, with Shift along one
+direction only. A drag of a handle resizes it, with Ctrl in proportion. A layer can be left partly in
+the grey area beside the page. A linked layer moves and resizes with its parent. With "When dragged to
+reposition, also reposition parent layer" ticked (as it was on the linked layer of 21.3) a drag of the
+linked layer takes the parent and its other linked layers along.
+[Move and arrange layers](https://docs.originlab.com/quick-help/move-arrange-layers/),
+[layer size](https://docs.originlab.com/quick-help/change-layer-size/),
+[Plot Details > Size](https://docs.originlab.com/origin-help/pd-dialog-size-tab/)
+
+**Format > Snap Layers to Grid**: a moved layer puts its top left corner on the lines of the layer grid;
+a resized one its corners.
+[Add Grid to Layer or Page](https://docs.originlab.com/origin-help/add-grid-graphlayout/)
+These pages were read through a search service, not opened.
+
+**What Argos does** (`crates/app/src/layer_drag.rs`, `Graph::place_layer`):
+
+- A click on the empty part of the active layer selects it. A click that makes another layer active does
+  only that. Alt+click selects the layer under the pointer at once, also on a plot. An unselected layer
+  is never moved. A click elsewhere, Esc, a tool, a gadget, the right-click menu or the selection of an
+  object ends the selection.
+- A drag inside the selected layer moves it, unless it begins on an object that has a drag of its own
+  (text, drawn object, legend, axis title, straight line, colour or bubble scale) or in another layer
+  lying over it. A drag of one of the eight handles comes before everything under it. A click on a handle
+  still selects the axis there. A dashed outline shows the new place, also of the linked layers. Letting
+  go stores it as one undo step, **Move layer** or **Resize layer**. Esc or a change of the project
+  during the drag cancels it.
+- Shift and Ctrl act as documented. An edge resized with Ctrl keeps the top or left edge in place. A layer
+  with Link Axis Length to Scale (18.7a) always keeps its proportions.
+- The layers linked to a layer follow it. A linked layer drawn exactly in its parent's frame (a right Y
+  or top X layer) takes the parent along. Any other linked layer (an inset, a panel) moves alone. Argos
+  has no stored switch for this yet; the box in Layer Management > Link stays grey.
+- The layer, with the layers that follow it, stays on the page, or no further outside than it was.
+  Argos draws a layer smaller when its labels do not fit on the page, so a place in the grey area
+  would not show as one. A move keeps the stored size, also when the layer is drawn smaller near the edge.
+  The least width and height are 4 % of the page.
+- Hidden layers cannot be selected. Polar, ternary, 3D and pie layers move and resize by their frame like
+  the others.
+- An edge follows its handle once the pointer has gone 3 screen points along that edge's direction, so a side
+  handle dragged up or down changes nothing. Hidden linked layers follow but do not count for the page edge.
+- Snap uses the 25 intervals of 22.13, shown or not. A move brings the top left corner to the nearest
+  lines and a resize only the dragged edges. With Ctrl the leading edge snaps and the other one follows
+  the proportions. The switch is saved with the graph in `.argos` (`PageStyle::snap_layers`, off by
+  default, not written when off) and is not written to `.opj`.
+
+Not built: arrow keys for a selected layer, several selected layers (Shift+Alt+click), Delete.
+
 ## 22. Graph view modes, Show toggles and Full Screen (T66, measured 2026-11-15, Origin 2016)
 
 Measured in OriginPro 2016 on our own synthetic data (a workbook with X = 1 to 10, Y = 2X+1 and 20-X, a Line + Symbol graph, once with an extra right-Y layer), a 1024x768 Origin window, menus and keys driven through `tools/origin-ref/origin-dialog.ps1 -NoDialog` with `-AfterFile` (`@CLICK`, `@KEY`, `@SHOT`) and `page.viewmode` read through LabTalk. Pictures and raw outputs are local (`re-workspace/scratch/t66/`). Anything not listed is **unmeasured**.
@@ -7425,6 +7474,53 @@ control with no document edits or effect on the reader's point labels
 and crosshair. This is the default Data Reader report. Configurable
 report layouts and the separate Annotation and Data Cursor tools are
 outside this slice.
+
+### 22.16 Format > Snap Objects to Grid (T750, 2026-12-22, documentation contract, not measured)
+
+Origin's help says the option, available in Format while a graph is active, snaps graph objects to the
+grid lines when they are moved or resized. The point that snaps is the object's top-left corner by
+default. The Position tab of Object Properties can choose another one. The Origin 4.0 manual adds
+that an object added to the page while the option is on is placed on the grid. The current help does
+not repeat that. Newer Origin versions also let the user set the grid spacing.
+[Origin Help, Add Grid to Layer or Page](https://docs.originlab.com/origin-help/add-grid-graphlayout/),
+[Origin 4.0 manual, Customizing a Graph](https://www.originlab.com/pdfs/11_customizegraph.pdf)
+
+In Argos the item is a ticked switch of the active graph page, off by default. It is undoable and
+saved per graph in `.argos`. Projects saved before it open with it off. It does not change the page,
+print or export. While it is on, the grid is the Object Grid of 22.12: 36 equal intervals along each
+page dimension.
+
+- **Move.** Text labels, tables, drawn objects and pictures, the legend, axis titles, colour and bubble
+  scales and trendline labels go to the grid point nearest to where they were dragged. The top-left
+  corner of the drawn bounds lands on it, also for turned text. A drawn object counts from its own
+  points, without its line width or arrow heads. Of an axis with a title on both sides, the title that
+  was grabbed lands on it.
+- **Several objects.** A Shift+click selection or a group keeps its layout. The top-left corner of the
+  box around all of them that are drawn lands on the grid.
+- **Resize.** The dragged corner or line end of a drawn object lands on the grid. The other one stays.
+  A resize that would make the object flat is refused, as without the switch.
+- The selection handles show the snapped place during the drag.
+- A press without a movement changes nothing. A drag that ends on the grid point the object is
+  already on makes no undo step.
+
+Argos's choices where the help says nothing, **not measured**: the grid need not be shown; objects use
+the Object Grid even while the Layer Grid is shown; a resize snaps the dragged corner and not the
+top-left one; both directions snap in every drag, even in a tiny one along one direction; a scale stays inside the page even where the nearest
+grid point would put it partly outside. Straight lines at an axis value do not snap: they follow the
+value. Align and Make Same Size, typed positions and drawing a new object do not snap.
+
+**`.opj`:** where Origin stores the switch is not known. Argos does not write it into the `.opj`. The
+save says so and the companion `.opj.argos` keeps it. An `.opj` read without its companion has it off.
+
+In Window View and Draft View the grid is that of the stretched page, so text and a legend put on it
+there can be a little off the grid again in Page View.
+
+A dragged legend without a frame and a fill is stored by its visible top-left corner (T750). Its layout
+box is larger than what is drawn, and storing the middle of the visible part made it jump at each drag,
+also with the switch off. A legend with a drawn box is stored by its middle as before.
+
+**Left:** another snapping corner (Argos's Object Properties has no Position tab), snapping at
+placement, an adjustable spacing.
 
 ## 23. View > Zoom All and the Tools-bar Scale In / Scale Out (T69, measured 2026-11-15, Origin 2016)
 
@@ -9172,6 +9268,33 @@ unregistered, so Origin's own templates for them were not checked.
   it last in its layer, over the labels, drawn objects and legend. Push to the back returns it to its
   place among the axes (the default). One undo step each ("Bring axis title to front", "Push axis
   title to back"). Picking still tries labels before titles.
+
+## Legend title: Add Legend Title (T751, 2026-12-22, **not measured**, Argos's design)
+
+Origin's public pages do not describe this entry, and Origin 2016 does not have it. The OriginLab forum
+([Legend title](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919)) advises a line above the entries.
+
+- **Entry:** Graph > Legend > Add Legend Title..., for the legend that lists the active layer's plots, and
+  the same entry in the legend's right-click Legend submenu. It opens the legend text editor with the line
+  `Legend Title` on top, selected. OK or Apply is one undo step ("Edit legend text") and shows a hidden
+  legend. The entry is grey when no legend lists a plot of the layer, when the layer with that legend is
+  hidden, and for a parallel plot's legend.
+- **Which legend:** the active layer's own when it is shown. Otherwise the shown legend with "Layers in this
+  frame" of a layer in the same frame, or else the first such legend, or else the layer's own hidden one.
+- **What can be a title:** the first line of the legend text when it has text and no `\l(n)` or `%(n)`
+  (`argos_plot::legend_title`). A legend with such a line gets no second: that line is selected and becomes
+  the title on OK. An empty first line becomes the title.
+- **Stored flag:** `Legend::title_row`, set only by this entry's OK or Apply and saved only when set. Text typed
+  in another way sets no flag, so older files and headings over each column draw as before. Edit Legend
+  Text, Update Legend and Copy Format > All keep the flag. Automatic text, Reconstruct Legend and an edit that
+  deletes the title line clear it.
+- **Several columns:** with the flag, a title over lines that refer to plots stands above all columns, at
+  the left, and the entries fill the columns as without it. A wider title widens the frame, not the columns.
+  Without the flag the first line takes the first place of the first column, like any entry.
+- **Update Legend** keeps the title. **Reconstruct Legend** removes it with all other custom text.
+- **Automatic text in drawn order:** the automatic text that the editor and Update Legend use lists the last plot
+  first for stacked and floating columns and horizontal bars, as the legend is drawn. A line refers to
+  plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers to plot 1.
 
 ## Aligning drawn objects and text: Object Edit toolbar Align, Make Same Width/Height (T159, 2026-11-19, from Origin's documentation, **not measured**)
 

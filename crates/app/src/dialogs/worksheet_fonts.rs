@@ -145,7 +145,10 @@ impl WorksheetFontsDialog {
             base_size: size,
             shown_size: size,
             viewport_rows: grid.map_or(1, |grid| grid.viewport_min_rows(doc.generation(), sheet)),
-            resize_cells: ResizeCells::new(grid.and_then(|grid| grid.target(worksheet))),
+            resize_cells: ResizeCells::new(
+                grid.and_then(|grid| grid.target(worksheet)),
+                grid.map(|grid| grid.drawn_widths(worksheet)).unwrap_or_default(),
+            ),
             resize_requested: false,
             category: DATA,
             fonts,

@@ -1,6 +1,6 @@
 # T70: Axis Center and Fit Page To Printer (B3, slice 2)
 
-**Status:** done 2026-11-15 (branch `b3-small`, Claude Windows, session fe4b37eb; graphing 15.7d). Left: Add Legend Title (not in Origin 2016, stays B3); the Windows printer query is not exercised by tests (they use the measured fallback).
+**Status:** done 2026-11-15 (branch `b3-small`, Claude Windows, session fe4b37eb; graphing 15.7d). Add Legend Title (not in Origin 2016) is done as [T751](T751-legend-title.md). Left: the Windows printer query is not exercised by tests (they use the measured fallback).
 **Size:** S. **Priority:** wave 4 (B3). **Spec:** graphing (axis context menu; page sizing next to
 Fit Page to Layers, 15.7d). **Inventory:** Graph axis: Center; Fit Page To Printer [Graph].
 
@@ -21,7 +21,7 @@ Fit Page to Layers, 15.7d). **Inventory:** Graph axis: Center; Fit Page To Print
 - **Legend > Add Legend Title** is not in Origin 2016's legend menu (Categorical Values..., Point by
   Point..., Data Plots, Text Color Follows Plot, Reverse Order, Show Legend for Visible Plots Only,
   Hide Legend for Fitted Curves, Reconstruct Legend, Update Legend..., Arrange in Vertical/Horizontal);
-  it belongs to a later Origin and cannot be measured here: it stays `B3`.
+  it belongs to a later Origin and cannot be measured here: built in [T751](T751-legend-title.md).
 
 ## Where
 

@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 52 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 47 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -101,12 +101,12 @@ Backlog packages: write the brief first (step 3 above).
 | [x] | [T69](T69-zoom-all-scale-tools.md) | Graph view, the rest of B1: View > Zoom All and the Tools-bar Scale In / Scale Out (measured in graphing 23) | S | 0 |
 | [ ] | [T72](T72-copy-paste-format.md) | Copy Format and Paste Format on graph, axis and legend (B2 slice 1) | M | 1 |
 | [x] | [T125](T125-drawn-shape-clipboard.md) | Drawn-shape Cut/Copy/Paste (B2 slice; done 2026-11-19, graphing 17.8) | M | 0 |
-| [ ] | B2 | Graph objects: cut/copy/paste, align, same size, group, order across object kinds, snap to grid (Copy/Paste Format is T72) | L | 3 |
+| [ ] | B2 | Graph objects: cut/copy/paste, align, same size, group, order across object kinds (Copy/Paste Format is T72; snap to grid is done as T750 and T752) | L | 1 |
 | [x] | [T67](T67-add-straight-line.md) | Add Straight Line (B3 slice 1) | M | 0 |
 | [x] | [T70](T70-axis-center-fit-page-to-printer.md) | Axis Center and Fit Page To Printer (B3 slice 2) | S | 0 |
 | [x] | [T73](T73-change-xy-ungroup.md) | Change X, Change Y, Ungroup on a plot (B3 slice 3) | S | 0 |
 | [x] | [T80](T80-color-and-bubble-scale.md) | New Color Scale, legend Add Color Scale and Add Bubble Scale (B3 slice 4) | M | 0 |
-| [ ] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title, Change X/Y, Data menu display range and markers | L | 3 |
+| [ ] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title (done, T751), Change X/Y, Data menu display range and markers | L | 0 |
 | [x] | [T71](T71-point-segments.md) | 2 and 3 Point Segment plots (B4 slice 2) | S | 0 |
 | [x] | [T75](T75-scatter-central.md) | Scatter Central (B4 slice 3) | S | 0 |
 | [x] | [T79](T79-column-scatter.md) | Column Scatter (B4 slice) | S | 0 |
@@ -142,7 +142,7 @@ Backlog packages: write the brief first (step 3 above).
 |---|---|---|---|---|
 | [x] | [T126](T126-descriptive-statistics-data-range.md) | Statistics on Columns respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
 | [x] | [T127](T127-row-statistics-data-range.md) | Statistics on Rows respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
-| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 4 |
+| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 3 |
 | [ ] | B6 | Worksheet view and sheets: header and grid toggles, row label rows, sheet-tab items, Split, objects in cells (graphs, images, sparklines, variables), Merge cells | L | 7 |
 | [x] | B7 | Worksheet tools: done (Find in Project as T95, Conditional Formatting as T120-T123, Pivot Table as T124) | M | 0 |
 | [x] | [T120](T120-conditional-heatmap.md) | Conditional Heatmap (B7 slice; done 2026-11-17) | M | 0 |
@@ -153,7 +153,7 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B5 worksheet text controls.** Origin 2016 Set Data Style has Rich Text, Wrap Text, Float
   and More... (GUI 3, measured 2026-11-16), with no Default item. More reuses Format Cells (T59);
-  the three text-control toggles remain B5 and need their own model/layout semantics. They are
+  the three text-control toggles are done as T208, T214 and T753 (print and image export left). They are
   separate from T59's manual font/colour range model and from T89's column-copy scope.
 
 - **B5.** Paste Transpose, the Copy variants, Swap Columns, the fill windows and Copy Columns to
@@ -225,7 +225,7 @@ Backlog packages: write the brief first (step 3 above).
 - **B16** needs an ADR first (which language, how it reaches the document; T18 "embedded language").
   Argos already exposes its commands through the CLI and the MCP server (ADR 0011, 0013).
 
-## Not planned (`N`, 9 items)
+## Not planned (`N`, 10 items)
 
 These stay grey until the owner asks for them: OLE and Office links (Insert New Object, Links,
 Update Client, Add Word Bookmarks to Analysis Template), Quick Help, Smart Hint Log, and the

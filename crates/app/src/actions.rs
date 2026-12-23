@@ -480,6 +480,11 @@ pub enum Action {
         book: WindowId,
         on: bool,
     },
+    /// Set Data Style > Wrap Text on or off for the selected cells of the active sheet (T753).
+    SetWrapText {
+        book: WindowId,
+        on: bool,
+    },
     /// Set Data Style > Float on or off for the selected cells of the active sheet (T214).
     SetFloat {
         book: WindowId,
@@ -1285,6 +1290,11 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
+    AddLegendTitle {
+        graph: WindowId,
+        layer: usize,
+    },
     /// Moves a label to a new anchor (fractions of the layer frame): one undo step.
     MoveLabel {
         graph: WindowId,
@@ -1363,6 +1373,14 @@ pub enum Action {
         value: f64,
     },
     /// Reposition a color or bubble scale after a pointer drag.
+    /// Moves or resizes a layer with the mouse (T752) to `frame`, in fractions of the page: one undo step.
+    PlaceLayer {
+        graph: WindowId,
+        layer: usize,
+        revision: u64,
+        frame: argos_core::graph::Frame,
+        resize: bool,
+    },
     MoveLayerScale {
         graph: WindowId,
         layer: usize,
@@ -1410,13 +1428,11 @@ pub enum Action {
         layer: usize,
         mask: bool,
     },
-    /// Moves the legend to a new centre (fractions of the layer frame): it becomes manually
-    /// placed; one undo step.
+    /// Moves the legend to a manual position: one undo step.
     MoveLegend {
         graph: WindowId,
         layer: usize,
-        x: f64,
-        y: f64,
+        position: argos_core::graph::LegendPosition,
     },
     /// An axis title dragged on the graph: `(dx, dy)` page points added to its offset (T335).
     MoveAxisTitle {
@@ -1680,5 +1696,7 @@ pub enum PageSwitch {
     AxisLayerIcons,
     ObjectGrid,
     LayerGrid,
+    SnapObjects,
+    SnapLayers,
     MasterItemsOnScreen,
 }

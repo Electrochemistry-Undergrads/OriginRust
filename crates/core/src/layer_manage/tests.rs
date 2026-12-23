@@ -506,3 +506,22 @@ fn a_reference_that_follows_a_selected_layer_is_refused() {
     g.align_layers(&[1], 2, AlignEdge::Left).unwrap();
     assert!(close(g.page_frame(1).left, g.page_frame(2).left));
 }
+
+#[test]
+fn placing_one_layer_carries_the_layers_linked_to_it_and_refuses_a_bad_frame() {
+    let mut g = Template::Line.new_graph(WindowId(1), "");
+    g.add_layer(crate::layers::NewLayerKind::Inset, 0).unwrap();
+    let inset = g.layers[1].frame;
+    let to = Frame { left: 0.2, top: 0.3, width: 0.5, height: 0.4 };
+    g.place_layer(0, to).unwrap();
+    assert_eq!((g.layers[0].frame, g.layers[1].frame), (to, inset));
+    // the inset alone: its frame is stored in its parent's
+    let at = Frame { left: 0.3, top: 0.4, width: 0.25, height: 0.2 };
+    g.place_layer(1, at).unwrap();
+    assert_frame(g.page_frame(1), 0.3, 0.4, 0.25, 0.2);
+    assert_frame(g.layers[1].frame, 0.2, 0.25, 0.5, 0.5);
+    let before = g.clone();
+    assert!(g.place_layer(0, Frame { width: 0.0, ..to }).is_err());
+    assert!(g.place_layer(2, to).is_err());
+    assert_eq!(g, before);
+}

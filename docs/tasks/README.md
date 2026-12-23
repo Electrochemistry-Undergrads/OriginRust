@@ -209,9 +209,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T200](T200-cell-sparkline.md) | Data cell Insert Sparklines... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T202](T202-cell-image.md) | Data cell Insert Images from Files... (PNG) (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured; left: other formats |
 | [T205](T205-cell-arrow.md) | Data cell Insert Arrow, row number Insert Graph... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
-| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text, Float |
+| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; left: graph Paste Link, Paste Special |
-| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export, Wrap Text |
+| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
@@ -373,13 +373,21 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
 | [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
 | [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | done 2026-12-22 (opj-format 14.5; graphing, last section) |
-| [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | paused 2026-12-22: built as T751 on `claude/admiring-cray-k6hgak`, the owner chooses |
+| [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | working 2026-12-22 (cloud session, branch `claude/admiring-cray-k6hgak`): the title is built as T751; now it stays on Reconstruct and the entries stay automatic (the owner's choice) |
 | [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
-| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | in progress 2026-12-22 (another cloud session) |
-| T758 | Circle and ellipse fits of noisy points that lie almost on a line | S | in progress 2026-12-22 (cloud session) |
-| T759 | Stability study with dates as times | S | in progress 2026-12-22 (cloud session) |
-| T760 | Fitted curve of a Box-Cox capability model with an extreme lambda | S | in progress 2026-12-22 (cloud session) |
-| T761 | Levene's test with two values per cell | S | in progress 2026-12-22 (cloud session) |
+| [T758](T758-implicit-fits-near-a-line.md) | Circle and ellipse fits of noisy points that lie almost on a line | M | done 2026-12-23, not measured (fitting 18); left: Origin's own answer to such points |
+| [T759](T759-stability-dates.md) | Stability study with dates as times: ages from each batch's first date, start and expiry dates | S | done 2026-12-23 (statistics 38) |
+| [T760](T760-boxcox-curve.md) | Exact fitted curve of every process capability model, also Box-Cox with an extreme lambda | S | done 2026-12-23, not measured (statistics 36) |
+| [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
+| [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |
+| T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch) |
+| T757 | Gadgets > Go To... (B9) | S | working 2026-12-22 (cloud session, same branch) |
+| [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
+| [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |
+| [T752](T752-layer-mouse.md) | Layers moved and resized with the mouse, Format > Snap Layers to Grid (B2 slice) | M | done 2026-12-22, not measured (graphing 21.18) |
+| [T753](T753-cell-wrap-text.md) | Set Data Style > Wrap Text for worksheet cells (B5 slice); Float now runs on over empty cells | S | done 2026-12-22, not measured (gui-look Set Data Style) |
 | [T525](T525-capability-one-sided.md) | One-sided lower confidence bounds of the capability indices | S | done 2026-11-29 (statistics 36) |
 | [T524](T524-factor-reference.md) | Chosen reference levels of text covariates (life regression, Cox) | S | done 2026-11-29 (statistics 48) |
 | [T523](T523-capability-pooled.md) | Pooled standard deviation as the within sigma of Process Capability | S | done 2026-11-29 (statistics 36) |

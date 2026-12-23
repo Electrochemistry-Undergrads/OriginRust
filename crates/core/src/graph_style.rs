@@ -484,6 +484,12 @@ pub struct PageStyle {
     /// The page's object or layer alignment grid in the graph window.
     #[serde(default, skip_serializing_if = "is_default", alias = "object_grid", deserialize_with = "read_page_grid")]
     pub grid: PageGrid,
+    /// Format > Snap Objects to Grid (T750): objects moved or resized with the mouse go to the object grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_objects: bool,
+    /// Format > Snap Layers to Grid (T752): layers moved or resized with the mouse go to the layer grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub snap_layers: bool,
     /// Include the project's Master page annotations in this page's output.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub use_master_items: bool,
@@ -536,6 +542,8 @@ impl Default for PageStyle {
             active_layer_indicator: false,
             axis_layer_icons: false,
             grid: PageGrid::Off,
+            snap_objects: false,
+            snap_layers: false,
             use_master_items: true,
             master_items_on_screen: false,
             keep_frames: false,
@@ -590,6 +598,15 @@ mod tests {
     }
 
     #[test]
+    fn a_page_saved_before_snap_objects_reads_as_off_and_off_is_not_written() {
+        let old: PageStyle = serde_json::from_str(r#"{"grid":"object"}"#).unwrap();
+        assert_eq!((old.grid, old.snap_objects), (PageGrid::Object, false));
+        assert!(!serde_json::to_string(&old).unwrap().contains("snap"));
+        let on = serde_json::to_string(&PageStyle { snap_objects: true, ..PageStyle::default() }).unwrap();
+        assert!(on.contains(r#""snap_objects":true"#), "{on}");
+    }
+
+    #[test]
     fn the_new_page_and_fill_settings_round_trip() {
         let page = PageStyle {
             border: Some(BorderStyle::solid(Color::BLACK, 0.5)),
@@ -597,6 +614,8 @@ mod tests {
             active_layer_indicator: true,
             axis_layer_icons: true,
             grid: PageGrid::Layer,
+            snap_objects: true,
+            snap_layers: true,
             use_master_items: false,
             master_items_on_screen: true,
             lock_position: LockPosition::LastPoint,

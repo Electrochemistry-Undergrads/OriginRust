@@ -48,6 +48,7 @@ const NEED_BOOK: &str = "Activate a workbook window first";
 const NO_PLOT_YET: &str = "No graph has been made from the Plot menu yet";
 pub const NO_COLOR_SCALE: &str = "New Color Scale needs a plot whose symbols take their colour from a Z column";
 pub const NO_CUMULATIVE: &str = "Cumulative needs a line, scatter or line + symbol plot in the layer";
+const NO_LEGEND: &str = "The active layer has no plots that a legend lists";
 const NEED_GRAPH: &str = "Activate a graph window first";
 const NEED_3D: &str = "The active layer is not a 3D layer";
 const NEED_GRAPH_OR_BOOK: &str = "Activate a graph or a workbook first";
@@ -215,6 +216,8 @@ pub enum Cmd {
     RemoveLinks,
     /// A data cell's Set Data Style > Rich Text: turn it on or off for the selected cells (T208).
     SetRichText(bool),
+    /// A data cell's Set Data Style > Wrap Text: turn it on or off for the selected cells (T753).
+    SetWrapText(bool),
     /// A data cell's Set Data Style > Float: turn it on or off for the selected cells (T214).
     SetFloat(bool),
     /// A data cell's Insert Arrow > Arrow / Double Arrow, or Remove Arrow with `None` (T205).
@@ -690,6 +693,10 @@ pub enum Cmd {
     ToggleMasterItemsOnScreen,
     ToggleObjectGrid,
     ToggleLayerGrid,
+    /// Format > Snap Objects to Grid (T750).
+    ToggleSnapObjects,
+    /// Format > Snap Layers to Grid (T752).
+    ToggleSnapLayers,
     ToggleLayerFrame,
     ToggleDataInfo,
     /// Data > Lock Position (T186): where the graph's analysis locks are drawn.
@@ -764,6 +771,11 @@ pub enum Cmd {
     },
     /// Selection-format editor for the existing legend content.
     EditLegendText {
+        layer: Option<usize>,
+    },
+    /// Graph > Legend > Add Legend Title... (T751); no layer is the active one, or the layer whose
+    /// legend lists its plots.
+    AddLegendTitle {
         layer: Option<usize>,
     },
     /// Edit > Copy Page: the graph as a picture on the clipboard.
@@ -997,6 +1009,9 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
+    /// The layer whose legend lists the active layer's plots (Add Legend Title, T751); `None` when there
+    /// is nothing to list.
+    pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.
     pub space3d: bool,
     /// The selected drawn shape of the active graph as (layer, shape index, shapes in that layer).
@@ -1015,6 +1030,10 @@ pub struct MenuContext<'a> {
     pub active_layer_indicator: bool,
     pub axis_layer_icons: bool,
     pub page_grid: PageGrid,
+    /// The active graph's Format > Snap Objects to Grid.
+    pub snap_objects: bool,
+    /// The active graph's Format > Snap Layers to Grid.
+    pub snap_layers: bool,
     /// Whether the active graph shows its shared annotations. None disables the command.
     pub master_items_on_screen: Option<bool>,
     /// The active Cartesian layer's plot frame. None disables the command.
@@ -2359,7 +2378,7 @@ fn graph_menu() -> Vec<Entry> {
                 item("Legend Properties...", Cmd::GraphProps(PropsTab::Legend)),
                 keyed("Reconstruct Legend", ctrl(Key::L), Cmd::ReconstructLegend),
                 item("Update Legend", Cmd::UpdateLegend),
-                grey("Add Legend Title"),
+                item("Add Legend Title...", Cmd::AddLegendTitle { layer: None }),
             ],
         ),
         item("New Table", Cmd::NewTable),
@@ -2641,8 +2660,8 @@ fn format_menu(kind: WindowKind) -> Vec<Entry> {
             item("&Layer Properties...", Cmd::GraphProps(PropsTab::Layer)),
             item("Plot P&roperties...", Cmd::GraphProps(PropsTab::Plots)),
             sep(),
-            grey("Snap Layers to Grid"),
-            grey("Snap Objects to Grid"),
+            item("Snap Layers to Grid", Cmd::ToggleSnapLayers),
+            item("Snap Objects to Grid", Cmd::ToggleSnapObjects),
             item("Fit Page To Layers...", Cmd::FitPageToLayers),
             item("Fit Page To Printer", Cmd::FitPageToPrinter),
             sep(),
@@ -2877,8 +2896,8 @@ pub fn label_cell_menu(read_only: bool) -> Vec<Entry> {
 /// The menu of a data cell; `noted` when the cell has a note (Edit/Delete Note instead of Add);
 /// `cell` is the right-clicked cell, `graph` whether it shows a graph (T194) and `sparkline` whether it
 /// draws a sparkline (T200); `image` whether it shows a picture (T202); `arrow` whether it has an arrow
-/// (T205); `rich_text` and `float` whether the cell's Set Data Style > Rich Text (T208) and Float (T214)
-/// are on.
+/// (T205); `rich_text`, `wrap` and `float` whether the cell's Set Data Style > Rich Text (T208), Wrap Text
+/// (T753) and Float (T214) are on.
 pub fn cell_menu_for(
     noted: bool,
     cell: (ColumnId, usize),
@@ -2886,7 +2905,7 @@ pub fn cell_menu_for(
     sparkline: bool,
     image: bool,
     arrow: bool,
-    (rich_text, float): (bool, bool),
+    (rich_text, wrap, float): (bool, bool, bool),
 ) -> Vec<Entry> {
     let (column, row) = cell;
     let mut v = vec![keyed("Cut", ctrl(Key::X), Cmd::Cut)];
@@ -2941,7 +2960,7 @@ pub fn cell_menu_for(
         "Set Data Style",
         vec![
             item(if rich_text { "\u{2713} Rich Text" } else { "Rich Text" }, Cmd::SetRichText(!rich_text)),
-            grey("Wrap Text"),
+            item(if wrap { "\u{2713} Wrap Text" } else { "Wrap Text" }, Cmd::SetWrapText(!wrap)),
             item(if float { "\u{2713} Float" } else { "Float" }, Cmd::SetFloat(!float)),
             item("More...", Cmd::FormatCells),
         ],
@@ -3297,7 +3316,11 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
             Cmd::GraphEdit(GraphOp::LegendTextColorFollowsPlot { layer, enabled: !follows_plot }),
         ));
     }
-    legend.push(grey("Add Legend Title"));
+    // The groups' legend of a parallel plot has no text of its own.
+    legend.push(match follows_plot {
+        Some(_) => item("Add Legend Title...", Cmd::AddLegendTitle { layer: Some(layer) }),
+        None => grey("Add Legend Title..."),
+    });
     let mut menu = vec![
         item("Edit Text...", Cmd::EditLegendText { layer: Some(layer) }),
         item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: None }),
@@ -3868,6 +3891,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::InsertCellSparkline { column, row } => Action::PickCellSparkline { column: *column, row: *row },
         Cmd::InsertCellImage { column, row } => Action::PickCellImage { column: *column, row: *row },
         Cmd::SetRichText(on) => Action::SetRichText { book: c.book.ok_or(NEED_BOOK)?, on: *on },
+        Cmd::SetWrapText(on) => Action::SetWrapText { book: c.book.ok_or(NEED_BOOK)?, on: *on },
         Cmd::SetFloat(on) => Action::SetFloat { book: c.book.ok_or(NEED_BOOK)?, on: *on },
         Cmd::SetCellArrow { column, row, double } => {
             Action::SetCellArrow { column: *column, row: *row, double: *double }
@@ -4362,6 +4386,16 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             switch: crate::actions::PageSwitch::LayerGrid,
             on: c.page_grid != PageGrid::Layer,
         },
+        Cmd::ToggleSnapLayers => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::SnapLayers,
+            on: !c.snap_layers,
+        },
+        Cmd::ToggleSnapObjects => Action::SetPageSwitch {
+            graph: c.graph.ok_or(NEED_GRAPH)?,
+            switch: crate::actions::PageSwitch::SnapObjects,
+            on: !c.snap_objects,
+        },
         Cmd::ToggleLayerFrame => Action::SetLayerFrame {
             graph: c.graph.ok_or(NEED_GRAPH)?,
             layer: c.layer,
@@ -4422,6 +4456,10 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         },
         Cmd::EditLegendText { layer } => {
             Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+        }
+        Cmd::AddLegendTitle { layer } => {
+            let graph = c.graph.ok_or(NEED_GRAPH)?;
+            Action::AddLegendTitle { graph, layer: layer.or(c.legend_layer).ok_or(NO_LEGEND)? }
         }
         Cmd::CopyPage => Action::CopyPage(c.graph.ok_or(NEED_GRAPH)?),
         Cmd::CopyGraphFormat(part) => Action::CopyGraphFormat { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
@@ -4736,6 +4774,12 @@ fn show_entries(
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerGrid)) && c.page_grid == PageGrid::Layer {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleSnapLayers)) && c.snap_layers {
+                    tick(ui, &response);
+                }
+                if matches!(it.cmd, Some(Cmd::ToggleSnapObjects)) && c.snap_objects {
                     tick(ui, &response);
                 }
                 if matches!(it.cmd, Some(Cmd::ToggleLayerFrame)) && c.show_frame == Some(true) {
@@ -5179,6 +5223,7 @@ mod tests {
             stack: None,
             can_cumulate: false,
             can_color_scale: false,
+            legend_layer: None,
             space3d: false,
             selected_shape: None,
             multi_selected: 0,
@@ -5189,6 +5234,8 @@ mod tests {
             active_layer_indicator: false,
             axis_layer_icons: false,
             page_grid: PageGrid::Off,
+            snap_objects: false,
+            snap_layers: false,
             master_items_on_screen: None,
             show_frame: None,
             show_data_info: false,

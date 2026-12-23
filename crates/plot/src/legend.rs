@@ -4,7 +4,7 @@
 use crate::data::PlotData;
 use argos_core::Project;
 use argos_core::color::Color;
-use argos_core::graph::{Dash, Graph, Layer, LineStyle};
+use argos_core::graph::{Dash, Graph, Layer, Legend, LineStyle, Plot, PlotKind};
 
 /// Substitutes plot names and metadata in plain text, as used by batch graph names.
 /// Numbered references count the graph's plots from one. `layer.plot` selects a specific layer.
@@ -61,6 +61,54 @@ pub(crate) enum Part<'a> {
 /// reference is drawn with the legend's line layout (T178).
 pub(crate) fn has_plot_refs(text: &str) -> bool {
     lines(text).iter().any(|l| parse_line(l).iter().any(|p| matches!(p, Part::Symbol(..) | Part::Name(..))))
+}
+
+/// The plot ids that a legend line refers to with `\l(n)` and `%(n)`, in order and without their options.
+pub fn legend_plot_refs(line: &str) -> Vec<&str> {
+    let id = |part| match part {
+        Part::Symbol(id, _) | Part::Name(id, _) => Some(id),
+        Part::Text(_) | Part::Wrap(_) | Part::Line(_) => None,
+    };
+    parse_line(line).into_iter().filter_map(id).collect()
+}
+
+/// The first line of a legend text as it is written, up to its line end or its `%(CRLF)`, `%(CR)` or
+/// `%(LF)`.
+pub fn legend_first_line(text: &str) -> &str {
+    let line = text.split(['\r', '\n']).next().unwrap_or_default();
+    let mut at = 0;
+    while let Some(c) = line[at..].chars().next() {
+        let rest = &line[at..];
+        let closed = |open: &str| {
+            let body = rest.strip_prefix(open)?;
+            Some(closing_parenthesis(body).map_or(rest.len(), |end| open.len() + end + 1))
+        };
+        if keyword_token(rest).is_some_and(|(value, _)| value != "\t") {
+            break;
+        }
+        at += literal_block_len(rest).or_else(|| closed("\\ww(")).or_else(|| closed("%(")).unwrap_or(c.len_utf8());
+    }
+    &line[..at]
+}
+
+/// The line of a legend text that can be its title (T751): the first, when it has text, refers to no
+/// plot and shows no sample line of its own.
+pub fn legend_title(text: &str) -> Option<&str> {
+    let line = legend_first_line(text);
+    let entry = parse_line(line).iter().any(|p| !matches!(p, Part::Text(_) | Part::Wrap(_)));
+    (!line.trim().is_empty() && separation_percent(line).is_none() && !entry).then_some(line)
+}
+
+/// The automatic text of `legend` in the order it is drawn; `first` is the first plot it lists.
+pub(crate) fn automatic_text(legend: &Legend, owner: usize, ids: &[String], first: Option<&Plot>) -> String {
+    // Piled, floating and lying bars list the last plot first (measured, spec 14.12).
+    let reversed = first.is_some_and(|p| p.kind.is_stacked_column() || p.kind.is_floating() || p.kind == PlotKind::Bar);
+    if reversed && !legend.stock_multi_y {
+        let reversed: Vec<&String> = ids.iter().rev().collect();
+        Legend::automatic_text(&reversed)
+    } else {
+        legend.default_text(owner, ids)
+    }
 }
 
 /// Takes the samples of a line out of the escapes around them, `\\b(\\l(1) %(1))` becomes `\\l(1)\\b( %(1))`: a format is
@@ -534,6 +582,27 @@ mod tests {
         assert_eq!(lines("A%(TAB)%(TAB)B%(TAB)"), ["A\t\tB\t"]);
         assert_eq!(tab_advance(24.0, 20.0), 16.0);
         assert_eq!(tab_advance(40.0, 20.0), 20.0);
+    }
+
+    #[test]
+    fn a_title_is_a_first_line_with_text_and_no_plot() {
+        assert_eq!(legend_title("Sample\n\\l(1) %(1)"), Some("Sample"));
+        assert_eq!(legend_title("Sample\r\n\\l(1)"), Some("Sample"));
+        assert_eq!(legend_title(r"\b(T / K)%(CRLF)\l(1) %(1)"), Some(r"\b(T / K)"));
+        assert_eq!(legend_title(r"\v(a%(CRLF)b)%(LF)c"), Some(r"\v(a%(CRLF)b)"), "a literal block is kept whole");
+        // Not a plot reference: `%(v/v)` stays text.
+        assert_eq!(legend_title("Water, 50 %(v/v)\n\\l(1)"), Some("Water, 50 %(v/v)"));
+        for text in
+            ["", "\n\\l(1)", "  \n\\l(1)", "%(CRLF)\\l(1)", "\\sep:50\n\\l(1)", "\\l(1) %(1)\nnote", "%(1,@LC)\n"]
+        {
+            assert_eq!(legend_title(text), None, "{text:?}");
+        }
+        assert_eq!(legend_title("\\l(O LineStyle:1) other\n\\l(1)"), None, "a sample line of its own is an entry");
+    }
+
+    #[test]
+    fn plot_refs_leave_out_options_and_other_parentheses() {
+        assert_eq!(legend_plot_refs(r"\l(1, s:5) %(2.1, @LL) 5 %(w/w) %(CRLF)"), ["1", "2.1"]);
     }
 
     #[test]

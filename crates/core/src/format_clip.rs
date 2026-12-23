@@ -211,6 +211,8 @@ struct LegendDimensions {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct LegendText {
     text: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    title_row: bool,
 }
 
 /// What a legend's Copy Format or Paste Format To chooses (T179 added Dimensions and All).
@@ -300,7 +302,8 @@ pub fn copy_legend(graph: &Graph, layer: usize, part: LegendPart) -> Option<Form
             styles: part != LegendPart::Dimensions,
             dimensions: (part != LegendPart::Styles)
                 .then_some(LegendDimensions { position: legend.position, columns: legend.columns }),
-            text: (part == LegendPart::All).then(|| LegendText { text: legend.text.clone() }),
+            text: (part == LegendPart::All)
+                .then(|| LegendText { text: legend.text.clone(), title_row: legend.title_row }),
             legend_translation: (part == LegendPart::All).then(|| graph.page.style.legend_translation.clone()),
         })
     })
@@ -570,6 +573,7 @@ pub fn paste_legend(graph: &mut Graph, layer: usize, clip: &FormatClip, part: Le
         && let Some(t) = &f.text
     {
         legend.text.clone_from(&t.text);
+        legend.title_row = t.title_row;
     }
     if part == LegendPart::All
         && let Some(translation) = &f.legend_translation
@@ -1091,6 +1095,7 @@ mod tests {
             l.position = crate::graph::LegendPosition::Manual { x: 0.3, y: 0.7 };
             l.columns = 2;
             l.text = Some("first entry".into());
+            l.title_row = true;
             l.text_color_follows_plot = true;
         }
         let paste = |part: LegendPart, with: LegendPart| {
@@ -1103,12 +1108,13 @@ mod tests {
         let d = paste(LegendPart::Dimensions, LegendPart::All);
         assert!(!d.text_color_follows_plot);
         assert_eq!((d.position, d.columns), (src.layers[0].legend.position, 2));
+        assert!(!d.title_row, "the title goes with the text");
         assert_eq!((&d.font, &d.text), (&base.font, &base.text), "a Dimensions copy holds no styles or text");
         let a = paste(LegendPart::All, LegendPart::All);
-        assert!(a.text_color_follows_plot);
+        assert!(a.text_color_follows_plot && a.title_row);
         assert_eq!((&a.font, a.columns, &a.text), (&src.layers[0].legend.font, 2, &src.layers[0].legend.text));
         let s = paste(LegendPart::All, LegendPart::Styles);
-        assert!(s.text_color_follows_plot);
+        assert!(s.text_color_follows_plot && !s.title_row);
         assert_eq!((&s.font, s.position, &s.text), (&src.layers[0].legend.font, base.position, &base.text));
         let only = paste(LegendPart::Styles, LegendPart::All);
         assert_eq!((only.columns, &only.text), (base.columns, &base.text), "a Styles copy holds only styles");

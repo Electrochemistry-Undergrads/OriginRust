@@ -1849,11 +1849,15 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, layer: usize, ids: &[String
             let mut text = legend.text.clone().unwrap_or_else(|| automatic.clone());
             let shown = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(3).desired_width(260.0));
             if shown.changed() {
-                legend.text = (text != automatic).then_some(text);
+                if text == automatic {
+                    legend.reconstruct();
+                } else {
+                    legend.text = Some(text);
+                }
             }
             ui.horizontal(|ui| {
                 if ui.add_enabled(legend.text.is_some(), push(egui::Button::new("Reconstruct"))).clicked() {
-                    legend.text = None;
+                    legend.reconstruct();
                 }
                 ui.weak("\\l(n) draws the symbol of plot n, %(n) its name");
             });

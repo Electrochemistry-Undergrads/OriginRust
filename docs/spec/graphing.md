@@ -8465,33 +8465,76 @@ layer's tick-label font), and plots the data as a line (`smith::draw_grid`, temp
 - **Axes:** they run from -1 to 1 and are not drawn.
 - **Left:** Origin's page and layer proportions, the legend at the right.
 
-## 38. 2D kernel density: Plot > Statistics > 2D Kernel Density... (T116, 2026-11-16; measured by T289, 2026-11-21)
+## 38. 2D kernel density: Plot > Statistics > 2D Kernel Density... (T116, 2026-11-16; measured by T289, 2026-11-21; settings and drawing T782, 2026-12-23)
 
-Origin 2016's item runs `plot_kde2`. T289 measured it on 20 points (scratch `re-workspace/scratch/t289`; the
-matrices are in `crates/calc/tests/fixtures/kde2d_origin.rs`).
+Three sources, kept apart below: the 32 x 32 matrices T289 **measured in Origin 2016** on 20 points
+(`crates/calc/tests/fixtures/kde2d_origin.rs`), OriginLab's **published** pages "2D Kernel Density" and "plot_kde2" with
+their two pictures, and **Argos's** own choices.
 
-- **Input:** one Y column with its X column.
-- **Origin's dialog:** Method "Bivariate Kernel Density Estimator" (default) or "Rule of Thumb"; plot type
-  Contour (default) or Image; a number of lowest-density points to display, 0 by default, with an All tick.
-- **Origin's output:** a 32 x 32 density matrix. Each axis runs from min - range / 4 to max + range / 4, both
-  ends included. The density is the Gaussian product kernel `1 / (2 pi n wx wy) * sum exp(-((x - xi) / wx)^2 / 2
-  - ((y - yi) / wy)^2 / 2)`: fitted to Origin's matrix it agrees to 5e-8 relative.
-- **Bandwidths (measured):**
-  - Rule of Thumb: `sd * n^(-1/6) / 2` per axis, with the sample SD (n - 1). Exact: 0.412003 and 0.386052
-    on the test data. Argos matches Origin's matrix to 1e-15 of its peak.
-  - Bivariate: data-driven, 0.732066 and 0.662596 on the test data. The rule is not documented. Argos uses
-    the published diffusion estimator of Botev, Grotowski and Kroese (2010), with the data scaled over the
-    grid's extent and 256 cosine terms per axis. It gives 0.7493 and 0.6653 (+2.4 % and +0.4 %), and the
-    matrix is within 1.3 % of the peak everywhere. Where the estimator finds no root, Rule of Thumb is used.
-- **Argos's density:** `argos_calc::kde::density_2d_with` (`Kde2dMethod::Bivariate` by default, or
-  `RuleOfThumb`) on Origin's grid.
-- **Drawing (Argos, not yet matched):** Argos draws the grid as cells in its shared colour map, from 0 to
-  the highest density, which is closest to Origin's Image type. Origin's default is a contour plot. Argos
-  draws all the points on top as 3 pt black dots (a second, scatter plot), where Origin's default shows 0
-  points. The axes take in the grid. No legend. The plot has no method choice yet.
-- **Argos internals:** plot kind `kde2d`, template `kde-2d`.
-- **Not measured:** Origin's contour levels and colours, its colour scale, and its picture (the dialog could
-  not be confirmed from the screenshot tool).
+- **Input:** one Y column with its X column. Missing and masked cells are left out.
+- **Grid (measured):** 32 x 32; each axis runs from min - range / 4 to max + range / 4, both ends included. The number of
+  grid points and each end of the range can be set (published). Argos takes 4 to 512 points.
+- **Density, Exact Estimation (measured):** the Gaussian product kernel `1 / (2 pi n wx wy) * sum exp(-((x - xi) / wx)^2 / 2
+  - ((y - yi) / wy)^2 / 2)`.
+- **Rule of Thumb (measured, published):** `sd * n^(-1/6) / 2` per axis, with the sample SD (n - 1).
+- **Bivariate Kernel Density Estimator, the default:** published only as "based on linear diffusion process". It is the
+  estimator of Botev, Grotowski and Kroese (2010):
+  - The points are counted in 32 x 32 equal bins over the grid's automatic extent (from its first to its last point). A
+    value on an edge belongs to the upper bin. The counts over n are cosine transformed.
+  - The diffusion time t is searched with Brent's method between 0 and 0.1, on `t - (t - t*) / t*` with `t* = (2 pi n
+    (psi02 + psi20 + 2 psi11))^(-1/3)`; the functionals come from the published plug-in chain up to order 5.
+  - `tx = (psi20^(3/4) / (4 pi n psi02^(3/4) (psi11 + sqrt(psi20 psi02))))^(1/3)`, ty with psi20 and psi02 exchanged; the
+    bandwidth is the root of the time times the extent. The first index is the order along Y.
+  - **The search stops early.** With a complete search the bandwidths are 0.9 % above Origin's on the measured data. With the
+    third time that Brent's method tries they are Origin's to 13 digits (0.732065697001639 and 0.662595787414124) and the
+    matrix is Origin's to 1e-12 of its peak. The equation is 0.37 off at the second time and 0.025 at the third, so a limit
+    anywhere between fits the measured data, and so does a tolerance of 0.01 in the time. Argos stops where the equation is
+    off by at most 0.03: of these rules it is as a rule the closest to the complete search. On generated samples (clusters,
+    evenly scattered points, skewed data) the bandwidths are 0.7 % or less off in the median, and 4 % at most from 100
+    points on. With a few tens of evenly scattered points the equation can be nearly flat: for 20 points one sample in
+    twelve is more than 4 % off, and one bandwidth can be two or three times the complete solution. Origin's bandwidths
+    can differ from Argos's by more on other data; that is not measured.
+  - Argos uses as many bins as grid points when the number of grid points is changed (not measured), and Rule of Thumb
+    where the search has no root, which happens for a handful of points.
+- **Binned Approximate Estimation (published: 2D bin counts, then a convolution by fast Fourier transform):** Argos shares
+  each point out among the four bins around it (linear binning) and does the convolution axis by axis, which gives the same
+  numbers as the transform. The bins are a sixteenth of the bandwidth apart and do not depend on the grid, whose step is often
+  several bandwidths. The result is within 0.1 % of the peak of the exact one, also for skewed data, whole numbers and a wide
+  grid range. Points outside a range that was set still count. Origin's binning rule is not published; if it counts the
+  points on the density grid itself, its binned estimate is rougher than Argos's.
+- **A density of 0 at every grid point** (a grid range far from the data, or a grid too coarse to meet a point) is refused
+  with the range of the data in the message. Where a plot comes to that later, because its data changed, it has no colours
+  and no colour scale.
+- **Points (published):** the N points of lowest density are drawn on top, 0 by default, or All. The density at the points is the
+  exact one, or read from the grid with Interpolate Density Points (Argos: bilinear, and always so for more than 10000 points).
+  Points outside a grid range that was set are not drawn and not counted. Ties go to the first row.
+- **Plot Type (published):** Contour (default) or Image.
+  - **Contour:** filled bands without lines, 40 even levels from 0 to the highest density rounded up as in section 14's
+    contour plots, from RGB 246,246,252 to 124,121,179, with a colour scale of the frame's height that has a label at every
+    fifth level. All of this is read from the published picture. The page says that the colours follow the 4th root of the
+    density, but the scale in the picture is even in the density, so Argos's contours are too.
+  - **Image:** one cell per grid point, 256 levels, coloured by the 4th root of the density as the page says. The page has no
+    picture of it.
+  - The points are 5 pt red dots; the frame is closed without ticks at the top and right (the picture).
+- **Window:** "Plotting: plot_kde2", opened by the menu item, with the fields of the published dialog: Bandwidth Method, Density
+  Method, Number of Grid Points in X/Y, Number of Points to Display with All, Interpolate Density Points, Grid Range with
+  Auto for each end, Plot Type. Density Estimation Data is a tick (off by default) that puts the matrix into a new matrix
+  book. Origin always makes that matrix; Argos's graph follows the columns itself, the matrix book is a copy that does not.
+- **Plot Details:** the plot's Density tab has the same settings and two of Argos's own, Color by the 4th root of the density
+  and Color Scale; its Symbol tab is the look of the points. While the grid range has no area the plot keeps its last
+  settings, and OK and Apply are grey.
+- **Command line and MCP:** `plot -t kde-2d` with `--kde-method`, `--kde-density`, `--kde-grid`, `--kde-points`,
+  `--kde-interpolate`, `--kde-type`, `--kde-x-min`, `--kde-x-max`, `--kde-y-min`, `--kde-y-max` and `--kde-matrix`; with
+  `--graph` they change a plot that exists. `argos export` takes them for the picture it writes, except `--kde-matrix`.
+  MCP: `kde_method` and so on.
+- **Files:** `PlotDecor::kde2d` (`Kde2dStyle`). A plot saved before T782 has none and keeps its look: cells in the shared
+  colour map with all points in a second plot. Its density is calculated anew, so it takes the corrected bandwidths. When it gets settings (Use
+  Settings on the Density tab, or a `--kde-*` option), it becomes a contour plot that shows all points itself with the
+  symbols of the second plot, and the second plot goes. Where that plot was hidden or deleted, no points are shown.
+- **Argos internals:** plot kind `kde2d`, template `kde-2d`, `argos_calc::kde2d`, `crates/plot/src/kde2d.rs`,
+  `crates/app/src/dialogs/kde2d.rs`.
+- **Not measured:** where Origin's search stops on other data and with another number of grid points; its binning in
+  the binned estimate; the colours and scale of Image; the "Displaying Data" sheet of the shown points (Argos has none).
 
 ## 39. Piper diagram: Plot > Specialized > Piper (T117, 2026-11-16; measured by T389, 2026-11-23)
 

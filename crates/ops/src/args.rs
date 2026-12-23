@@ -977,6 +977,42 @@ pub struct StyleArgs {
     /// from it), from 2 to 1000 (default 20).
     #[arg(long, value_name = "N")]
     pub hex_bins: Option<usize>,
+    /// 2D kernel density (-t kde-2d): the bandwidth method: bivariate (default, the Bivariate Kernel Density
+    /// Estimator) or thumb (Rule of Thumb).
+    #[arg(long, value_name = "METHOD")]
+    pub kde_method: Option<String>,
+    /// 2D kernel density: how the density is calculated: exact (default) or binned (faster for many points).
+    #[arg(long, value_name = "DENSITY")]
+    pub kde_density: Option<String>,
+    /// 2D kernel density: the number of grid points along X and along Y, 4 to 512 (default 32).
+    #[arg(long, value_name = "N")]
+    pub kde_grid: Option<u32>,
+    /// 2D kernel density: how many points are drawn on top: the N of lowest density (default 0), or all.
+    #[arg(long, value_name = "N|all")]
+    pub kde_points: Option<String>,
+    /// 2D kernel density: read the density that ranks the points from the grid instead of calculating it at every
+    /// point (faster for many points).
+    #[arg(long)]
+    pub kde_interpolate: bool,
+    /// 2D kernel density: contour (default) or image.
+    #[arg(long, value_name = "TYPE")]
+    pub kde_type: Option<String>,
+    /// 2D kernel density: the lowest X of the grid (default: a quarter of the data's range below the data; the same
+    /// rule for the other three).
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub kde_x_min: Option<f64>,
+    /// 2D kernel density: the highest X of the grid.
+    #[arg(long, value_name = "X", allow_hyphen_values = true)]
+    pub kde_x_max: Option<f64>,
+    /// 2D kernel density: the lowest Y of the grid.
+    #[arg(long, value_name = "Y", allow_hyphen_values = true)]
+    pub kde_y_min: Option<f64>,
+    /// 2D kernel density: the highest Y of the grid.
+    #[arg(long, value_name = "Y", allow_hyphen_values = true)]
+    pub kde_y_max: Option<f64>,
+    /// 2D kernel density: also put the density into a new matrix book of the project (kept with --save).
+    #[arg(long)]
+    pub kde_matrix: bool,
     /// Treemaps (-t treemap): the layout of every level: squarified (default), squarified-plus, split, pivot-size,
     /// pivot-middle or pivot-split-size.
     #[arg(long, value_name = "LAYOUT")]
@@ -1120,7 +1156,8 @@ pub struct PlotArgs {
     /// distinct values of the one Y column (text or numbers) as columns, most frequent first, with the cumulative
     /// percent on a right axis of 0 to 100; scatter-matrix plots every pair of the Y columns (2 to 8; -y may also
     /// name X columns) in an n x n grid of layers, column c on X and row r on Y, with the column names on the
-    /// diagonal (see the --matrix-* options).
+    /// diagonal (see the --matrix-* options); kde-2d draws the 2D kernel density of the one Y column against its X
+    /// column as filled contours with a colour scale (see the --kde-* options).
     /// A name that is none of these plots with the user template of that name (File > Save Template As in
     /// the desktop app; see --templates-dir).
     #[arg(short, long)]

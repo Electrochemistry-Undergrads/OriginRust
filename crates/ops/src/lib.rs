@@ -14,6 +14,7 @@ pub mod import;
 pub mod info;
 pub mod pick;
 pub mod plot;
+pub mod plot_kde2d;
 pub mod read;
 pub mod render;
 pub mod session;

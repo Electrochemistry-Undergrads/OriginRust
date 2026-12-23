@@ -89,6 +89,25 @@ pub struct Style {
     pub bar_overlap: Option<f64>,
     /// Hexbin plots: the number of bins along X (and, for Derive X from Y, along Y).
     pub hex_bins: Option<usize>,
+    /// 2D kernel density: the bandwidth method, bivariate (default) or thumb.
+    pub kde_method: Option<String>,
+    /// 2D kernel density: exact (default) or binned.
+    pub kde_density: Option<String>,
+    /// 2D kernel density: the grid points along each axis.
+    pub kde_grid: Option<u32>,
+    /// 2D kernel density: the number of lowest-density points drawn (default 0), or all.
+    pub kde_points: Option<String>,
+    /// 2D kernel density: rank the points by the density read from the grid.
+    pub kde_interpolate: Option<bool>,
+    /// 2D kernel density: contour (default) or image.
+    pub kde_type: Option<String>,
+    /// 2D kernel density: the grid range.
+    pub kde_x_min: Option<f64>,
+    pub kde_x_max: Option<f64>,
+    pub kde_y_min: Option<f64>,
+    pub kde_y_max: Option<f64>,
+    /// 2D kernel density: also put the density into a new matrix book.
+    pub kde_matrix: bool,
     /// Treemaps: the layout (squarified, squarified-plus, split, pivot-size, pivot-middle, pivot-split-size).
     pub treemap_layout: Option<String>,
     /// Treemaps: the order of the rectangles (categorical, alphabetical, size, or column:NAME).
@@ -250,6 +269,7 @@ impl PlotSpec {
                 bail!("a hexbin plot cannot be made in panels; leave out --panels or choose another template");
             }
         }
+        crate::plot_kde2d::validate(self)?;
         if self.template.as_deref().and_then(Template::from_name).is_some_and(|t| t.is_parallel()) {
             if !self.y2.is_empty() {
                 bail!("a parallel plot cannot have a right Y axis; leave out --y2 or choose another template");
@@ -386,7 +406,9 @@ pub fn build_graph(project: &mut Project, a: &PlotSpec, suggested: Template) -> 
 fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -> Result<WindowId> {
     a.validate()?;
     let graph = if let Some(name) = &a.graph {
-        pick_graph(project, Some(name))?
+        let graph = pick_graph(project, Some(name))?;
+        crate::plot_kde2d::restyle(project, graph, &a.style)?;
+        graph
     } else if let Some(user) = user_template_for(a)? {
         if a.panels.is_some() || a.overlay || !a.y2.is_empty() || a.group.is_some() {
             bail!(
@@ -551,6 +573,8 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
             interval_graph(project, &ys, &a.style)?
         } else if template == Template::ScatterMatrix {
             scatter_matrix_graph(project, &ys, &a.style)?
+        } else if template == Template::Kde2d {
+            crate::plot_kde2d::graph(project, &ys, &a.style)?
         } else if let Some(name) = a.group.as_deref() {
             // Plot by group (Origin's plotgroup, T224): one curve per value of the group column.
             if !a.y2.is_empty() || template == Template::DoubleY {
@@ -591,6 +615,7 @@ fn build_graph_inner(project: &mut Project, a: &PlotSpec, suggested: Template) -
         color_scale::ensure(project.graph_mut(graph).ok_or_else(|| anyhow!("graph not found"))?)?;
     }
     apply_style(project, graph, &a.style, a.panels.is_some())?;
+    crate::plot_kde2d::matrices(project, graph, &a.style)?;
     argos_plot::place_zoom_regions(project, graph);
     Ok(graph)
 }

@@ -47,6 +47,8 @@ pub enum DetailTab {
     HistogramCurve,
     /// A hexbin plot's Bins tab (graphing spec 14.24).
     HexBins,
+    /// A 2D kernel density's Density tab (graphing spec 38).
+    KernelDensity,
     /// A Parallel Plot or Parallel Index's Parallel tab (graphing spec 14.25).
     Parallel,
     /// A treemap's Layout tab (graphing spec 14.26).
@@ -105,7 +107,11 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             if plot.kind.is_vector() && plot.decor.vector.is_some() {
                 tabs.push((DetailTab::Vector, "Vector", true));
             }
-            if plot.kind.has_symbols() {
+            if plot.kind == PlotKind::Kde2d {
+                tabs.push((DetailTab::KernelDensity, "Density", true));
+            }
+            // The symbols of a 2D kernel density are its points of lowest density.
+            if plot.kind.has_symbols() || plot.kind == PlotKind::Kde2d {
                 tabs.push((DetailTab::Symbol, "Symbol", true));
             }
             if plot.kind.is_ridgeline() {
@@ -164,6 +170,7 @@ fn first_tab(tabs: &[(DetailTab, &str, bool)]) -> DetailTab {
     let preferred = [
         DetailTab::RidgeDisplay,
         DetailTab::HexBins,
+        DetailTab::KernelDensity,
         DetailTab::Parallel,
         DetailTab::TreemapLayout,
         DetailTab::SunburstGeometry,
@@ -248,6 +255,7 @@ pub fn dialog_body(
     numeric: &[ColumnId],
     add_from: &mut usize,
     spans: &[(f64, f64)],
+    kde2d_draft: &mut Option<argos_core::kde2d::Kde2dStyle>,
 ) {
     // The node may have gone (a plot was removed).
     *node = match *node {
@@ -338,6 +346,9 @@ pub fn dialog_body(
                 *tab = first_tab(&tabs);
             }
             tab_row(ui, tab, &tabs);
+            if *node != before || *tab != DetailTab::KernelDensity {
+                *kde2d_draft = None;
+            }
             ui.separator();
             egui::ScrollArea::vertical().id_salt("details_page").auto_shrink([false, false]).show(
                 ui,
@@ -406,6 +417,12 @@ pub fn dialog_body(
                     Node::Layer(l) => layer_tab(ui, *tab, graph, l, sources, add_from, spans),
                     Node::Plot(l, p) if *tab == DetailTab::Vector => {
                         vector_tab(ui, &mut graph.layers[l].plots[p], project);
+                    }
+                    Node::Plot(l, p) if *tab == DetailTab::KernelDensity => {
+                        let layer = &mut graph.layers[l];
+                        let plot = &layer.plots[p];
+                        let data = plot.x.and_then(|x| super::kde2d::Kde2dData::new(project, x, plot.y));
+                        super::kde2d::details_tab(ui, layer, p, data, kde2d_draft);
                     }
                     Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
                 },
@@ -878,6 +895,8 @@ fn plot_tab_body(
         }
         DetailTab::HistogramCurve => look::histogram_curve_tab(ui, &mut graph.layers[l].plots[p]),
         DetailTab::HexBins => hexbin_tab(ui, &mut graph.layers[l].plots[p].hexbin),
+        // Drawn by `dialog_body`, which has the project.
+        DetailTab::KernelDensity => {}
         DetailTab::Parallel => {
             let kind = graph.layers[l].plots[p].kind;
             parallel_tab(ui, &mut graph.layers[l].plots[p].parallel, kind, columns, numeric)

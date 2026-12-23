@@ -397,6 +397,7 @@ pub struct ArgosApp {
     pending_sample: Option<String>,
     /// Plot > Statistics > Scatter Matrix's options (T114).
     scatter_matrix: Option<crate::dialogs::scatter_matrix::ScatterMatrixDialog>,
+    kde2d: Option<crate::dialogs::kde2d::Kde2dDialog>,
     /// The explorer folder's Properties....
     folder_props: Option<crate::dialogs::folder_props::FolderPropsDialog>,
     /// Save Format as Theme (with the copied axis format) and the Theme Organizer (T102).
@@ -625,6 +626,7 @@ impl ArgosApp {
             sample_projects: None,
             pending_sample: None,
             scatter_matrix: None,
+            kde2d: None,
             folder_props: None,
             save_theme: None,
             theme_organizer: None,
@@ -5586,6 +5588,19 @@ impl ArgosApp {
             }
             return;
         }
+        // A 2D kernel density takes one Y column and asks for its settings first (T782).
+        if template == Template::Kde2d {
+            let ys = self.plot_y_columns(book, columns, template);
+            if ys.len() == 1 {
+                match crate::dialogs::kde2d::Kde2dDialog::new(self.doc.project(), &ys) {
+                    Ok(d) => self.kde2d = Some(d),
+                    Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+                }
+            } else {
+                self.warn("Select one numeric Y column for the 2D kernel density".to_string());
+            }
+            return;
+        }
         // A Pareto chart counts the cells of the one selected column, text or numbers (Origin's Raw Data); with
         // two columns selected, the first holds the categories and the second their counts (Binned Data, T319).
         if template == Template::Pareto {
@@ -6417,6 +6432,24 @@ impl ArgosApp {
                 self.say(format!("Plotted a scatter matrix of {} columns", columns.len()));
             }
             Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+        }
+    }
+
+    /// Plot > Statistics > 2D Kernel Density's settings (T782): OK makes the graph, one undo step.
+    fn show_kde2d(&mut self, ctx: &egui::Context) {
+        use crate::dialogs::kde2d::Kde2dOutcome;
+        let Some(d) = &mut self.kde2d else { return };
+        match d.show(ctx) {
+            Kde2dOutcome::Open => {}
+            Kde2dOutcome::Closed => self.kde2d = None,
+            Kde2dOutcome::Make => match self.doc.edit("2D Kernel Density", |p| d.make(p)) {
+                Ok(graph) => {
+                    self.kde2d = None;
+                    self.focus(graph);
+                    self.say("Plotted a 2D kernel density".to_string());
+                }
+                Err(e) => self.message = Some(("Could not make the graph".to_string(), e.to_string())),
+            },
         }
     }
 
@@ -9834,6 +9867,7 @@ impl ArgosApp {
         self.show_fit_builder(ctx);
         self.show_sample_projects(ctx);
         self.show_scatter_matrix(ctx);
+        self.show_kde2d(ctx);
         self.show_folder_props(ctx);
         self.show_graph_themes(ctx);
         if let Some(o) = &mut self.fit_organizer
@@ -10404,6 +10438,13 @@ impl ArgosApp {
                         let k = (1.0 - 1.0 / factor) / 2.0;
                         let scroll = egui::vec2(w as f32 * k, h as f32 * k);
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
+                    }
+                }
+                // kde2d:B opens the window of the 2D kernel density of the first workbook's column B.
+                "kde2d" => {
+                    let book = project.workbooks().next();
+                    if let Some(c) = book.and_then(|b| b.sheet().column_by_name(arg)) {
+                        self.kde2d = crate::dialogs::kde2d::Kde2dDialog::new(project, &[c.id]).ok();
                     }
                 }
                 "merge-graphs" if first_graph.is_some() => {

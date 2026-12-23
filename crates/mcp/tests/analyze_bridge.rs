@@ -344,6 +344,7 @@ fn power_puts_its_workbook_into_the_session_project() {
 #[test]
 fn power_curves_and_estimation_sizes_go_into_the_session_project() {
     let dir = Dir::new("power-curves");
+    std::fs::write(dir.0.join("data.csv"), csv()).unwrap();
     let mut s = server(&dir);
     let options = json!({"test": "two-variances", "sizes": [40, 50], "mean1": 0.75, "mean2": 1.0, "curve": true});
     let out = payload(&call(&mut s, "analyze", json!({"tool": "power", "options": options})));

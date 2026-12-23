@@ -35,10 +35,10 @@ System Path tab of Options. The folders for backups and unsaved projects came wi
   [FAQ on damaged files](https://docs.originlab.com/quick-help/recover-damaged-opj/) says a backup is named like
   `MyProject-1234567.opju`. Argos uses the project's own file name.
 
-Not measured: what Origin offers at the start after a crash, the name of a backup file, whether a backup of an earlier day is kept beside the newest one
-(the Open/Close page says a later save "on the same day" replaces it, the other pages speak of one file per name; Argos keeps
-one per name), and the exact texts of the menu entries (the help writes both
-"Project Backup" and "Project Backup Folder").
+Not measured: what Origin offers at the start after a crash, the name of a backup file, whether a backup of an earlier day is
+kept beside the newest one (the Open/Close page says a later save "on the same day" replaces it, the other pages speak of one
+file per name; Argos keeps one per name), and the exact texts of the menu entries (the help writes both "Project Backup" and
+"Project Backup Folder").
 
 ## 3. Settings and folders
 
@@ -212,7 +212,8 @@ default, as in Origin, and are switched in Tools > Options > Open/Close. They do
   then the backup is the only good version. The version on disk is copied beside it as `<name> (2)` (or the next free number;
   a second try with the same bytes makes no second copy). The save after that uses the plain name again.
 - The `.bak` copy of an Origin file that Argos only partly reads stays as it was: it is made once, beside the file.
-- Backups are never removed by Argos.
+- Backups are never removed by Argos. They carry no mark, so a file of the user in the backup folder is replaced as a backup of
+  that name would be. File choosers do not start there.
 
 ### 8.2 Unsaved Projects
 
@@ -266,6 +267,6 @@ without recovery. An AI assistant attached to the app (`mcp.md`) can write into 
 `crates/io/src/safety_copies/tests.rs`: the bytes and the date of a backup, replacement, one name in two folders, companions, failures,
 links, file rights, equal data in an unsaved copy, the size limit, removal and pruning with a given clock, a file of the user in
 the way of a copy, a backup that is being restored.
-`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening, a copy moved elsewhere, the exceptions of 8.2, opening a
-backup and a recovery file, restoring a damaged project, the switches in Options, a run without folders, the menu, and the
+`crates/app/src/app/ui_tests/safety_nets.rs`: "Don't save" on New, Open and Quit, saving and reopening,
+a copy moved elsewhere, the exceptions of 8.2, opening a backup and a recovery file, restoring a damaged project, the switches in Options, a run without folders, the menu, and the
 start-up clean-up (also when Argos is started with an old copy). Every test has its own folders.

@@ -136,9 +136,10 @@ fn same_bytes(a: &Path, b: &Path) -> bool {
 
 /// Before a save writes over `path`: copies the version on disk to `dir`, under the same file name, in place of an
 /// older backup of that name. The backup the project was opened from (`opened`) is not replaced: until the save has
-/// worked it may be the only good version, so the version on disk gets a numbered name beside it. For an `.opj` its companion `.opj.argos` goes along (and a companion of an older backup
-/// goes away when there is none now). Returns the backup, or `None` when there is nothing to copy: no file yet, or
-/// `path` is itself in the backup folder. A link in the backup folder is replaced, never written through.
+/// worked it may be the only good version, so the version on disk gets a numbered name beside it. For an `.opj` its
+/// companion `.opj.argos` goes along (and a companion of an older backup goes away when there is none now). Returns the
+/// backup, or `None` when there is nothing to copy: no file yet, or `path` is itself in the backup folder. A link in the
+/// backup folder is replaced, never written through.
 pub fn backup_previous(path: &Path, dir: &Path, opened: Option<&Path>) -> Result<Option<PathBuf>, IoError> {
     let companion = path
         .extension()
@@ -151,17 +152,20 @@ pub fn backup_previous(path: &Path, dir: &Path, opened: Option<&Path>) -> Result
         return Ok(None);
     }
     std::fs::create_dir_all(dir).map_err(|e| IoError::io(dir, e))?;
-    // All copies are made before the first replaces an older backup, so a full disk leaves the older backup whole.
     let plain = dir.join(path.file_name().unwrap_or_default());
     let holds = |main: &Path| {
         opened.is_some_and(|o| !is_free(o) && (same_file(o, main) || same_file(o, &save::companion_path(main))))
     };
     let main = if holds(&plain) {
-        let usable = |p: &PathBuf| (is_free(p) || same_bytes(path, p)) && is_free(&save::companion_path(p));
+        // A second try after a save that failed finds its copy there already.
+        let fits = |source: &Path, p: &Path| is_free(p) || same_bytes(source, p);
+        let usable =
+            |p: &PathBuf| fits(path, p) && fits(companion.as_deref().unwrap_or(path), &save::companion_path(p));
         numbered(&plain).find(usable).unwrap_or(plain)
     } else {
         plain
     };
+    // All copies are made before the first replaces an older backup, so a full disk leaves the older backup whole.
     let mut staged = Vec::new();
     let mut result = Ok(());
     for source in &sources {

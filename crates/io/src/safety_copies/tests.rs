@@ -277,8 +277,10 @@ fn the_backup_a_project_was_opened_from_is_not_replaced() {
         for f in ["lab (2).opj", "lab (2).opj.argos"] {
             let _ = std::fs::remove_file(backup.join(f));
         }
-        let copy = backup_previous(&opj, &backup, Some(&backup.join(opened))).unwrap();
-        assert_eq!(copy, Some(backup.join("lab (2).opj")), "{opened}");
+        for _ in 0..2 {
+            let copy = backup_previous(&opj, &backup, Some(&backup.join(opened))).unwrap();
+            assert_eq!(copy, Some(backup.join("lab (2).opj")), "{opened}");
+        }
         assert!(project_file::is_companion(&backup.join("lab (2).opj.argos")));
     }
 }

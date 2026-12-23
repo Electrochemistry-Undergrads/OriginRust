@@ -1387,6 +1387,8 @@ impl ArgosApp {
             .project()
             .workbooks()
             .filter_map(|b| b.source.as_ref())
+            // An .opj opened from the backup folder names itself as the source of its books.
+            .filter(|s| !self.in_own_folder(Path::new(&s.path)))
             .last()
             .and_then(|s| Path::new(&s.path).parent().map(Path::to_path_buf))
     }

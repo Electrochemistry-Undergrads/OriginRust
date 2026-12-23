@@ -122,6 +122,8 @@ pub enum MatrixCmd {
     ToWorksheet,
     /// Analysis > Mathematics > Inverse (T193).
     Inverse,
+    /// Analysis > Mathematics > Special Filter (T755).
+    SpecialFilter,
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
@@ -1156,7 +1158,13 @@ fn base(kind: WindowKind) -> Vec<Menu> {
             m(
                 "&Analysis",
                 vec![
-                    sub("&Mathematics", vec![item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse))]),
+                    sub(
+                        "&Mathematics",
+                        vec![
+                            item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
+                            item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
+                        ],
+                    ),
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
                     sub(
                         "Si&gnal Processing",
@@ -2065,11 +2073,12 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average Multiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                grey("Special Filter..."),
+                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
         ),

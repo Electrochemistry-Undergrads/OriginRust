@@ -258,6 +258,7 @@ that was meant to make one did not finish).
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
+| `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
 | `matrix to-sheet P [--method direct|xyz] [--layout ...] [--y-const-first] [--skip-missing] [--export FILE]` | matrix to a new worksheet |
 | `matrix stats P` | n, missing, mean, sd, min, max, sum |
 | `matrix plot INPUT -o fig.png [-t contour|contour-lines|heatmap] [--xyz X,Y,Z] [--major N --minor N --z-min --z-max] [--lines|--no-lines] [--labels] [--no-scale] [--palette ...] [--save P]` | heat map or contour plot of a matrix or of XYZ columns |
@@ -312,7 +313,8 @@ when something is left out, such as those labels.
 - **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
   (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
   random/sparse gridding methods are not built.
-- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey.
+- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey: no such entry was found in
+  Origin's documentation (T755 lists what was searched).
 
 ## 7d. Analysis > Mathematics > Inverse (T193, 2026-11-20; measured by T290, 2026-11-21)
 
@@ -561,6 +563,50 @@ to 0 is filled.
   graph of them. All of this is one undo step ("Profile"). A row or column past the edge is refused.
 - **Argos choice:** Origin's profiles are interactive (lines dragged on the graph, with live
   profile panels); Argos makes a static cut.
+
+## 7m. Analysis > Mathematics > Special Filter (T755, 2026-12-22, not measured)
+
+Origin's `specialflt2`, from the search extracts of OriginLab's pages on Special Filter, Custom Filter (`filter2`) and
+the Origin C matrix methods `ApplyFilter` and `Padding`.
+
+**Documented**
+
+- It works on a matrix. The window has an input matrix, the filter, the padding option and an output matrix.
+- The filters, 3 x 3, first row first:
+
+| Filter | Row 1 | Row 2 | Row 3 |
+|---|---|---|---|
+| Average | 1 1 1 | 1 1 1 | 1 1 1 |
+| Horizontal Prewitt | 1 1 1 | 0 0 0 | -1 -1 -1 |
+| Vertical Prewitt | 1 0 -1 | 1 0 -1 | 1 0 -1 |
+| Horizontal Sobel | 1 2 1 | 0 0 0 | -1 -2 -1 |
+| Vertical Sobel | 1 0 -1 | 2 0 -2 | 1 0 -1 |
+
+- Padding, for the cells outside the matrix: Zero, Map (reflection) or Repeat (the border cells).
+
+**Inferred** from the pages on Custom Filter, `ApplyFilter` and `Padding`; the text found on Special Filter itself
+does not say it:
+
+- The filter is centred on each cell, its elements are multiplied by the cells under them (it is not turned
+  round first), and the sum replaces the cell. The sign of the Prewitt and Sobel results depends on this.
+- Map repeats the immediate neighbours and reflects cells further in only for more than one line of padding. A
+  3 x 3 filter needs one line, so Map and Repeat give the same numbers here.
+
+**Argos's choices**
+
+- **Divisor:** the average is divided by the filter's weight, 9, at the border too. `filter2` and `ApplyFilter`
+  divide by the weight by default; the text found on `specialflt2` does not say. The Prewitt and Sobel filters
+  have weight 0 and are not divided. (Origin 2016's `imgEdge`, section 7i, does scale them, by 3 and 4.)
+- **Defaults:** Average and Zero Padding. Zero is the documented default of `filter2` and `medianflt2`; that of
+  `specialflt2` was not found.
+- **Missing cells:** a missing cell anywhere under the filter gives a missing cell, under an element of 0 too. A
+  result that is
+  not a finite number is stored as missing, as in Set Values.
+- **Output:** a new matrix book "Special Filter of MBookN" whose sheet is named after the filter, or the input
+  matrix itself. The size, ranges and labels are the input's. One undo step ("Special Filter").
+- The input is the sheet that was active when the window opened; the window names it. The item is in the matrix
+  window's Analysis > Mathematics, and in the workbook
+  and graph menus, where it is disabled because no matrix window is active.
 
 ## 8. What was not verified, and what is left
 

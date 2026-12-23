@@ -2,6 +2,8 @@
 //! Text, font and visibility edits stay in a draft until OK or Apply. A new empty label
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
+//! The controls stand in the order of Origin 2016's Object Properties dialog (graphing 7.13); those Argos has no
+//! setting for are grey.
 
 use crate::buttons::PushButton as _;
 use argos_core::graph::{Font, Graph, LegendScope, TextLabel};
@@ -39,6 +41,7 @@ pub struct TextDialog {
     size: f64,
     bold: bool,
     italic: bool,
+    underline: bool,
     rotation: f64,
     problem: Option<String>,
     /// The text box takes the keyboard when the window opens.
@@ -93,6 +96,7 @@ impl TextDialog {
             scripts: paired::Picker::default(),
             bold: font.bold,
             italic: font.italic,
+            underline: font.underline,
             font,
             text: String::new(),
             rotation: 0.0,
@@ -124,6 +128,7 @@ impl TextDialog {
             size: l.font.size_pt,
             bold: l.font.bold,
             italic: l.font.italic,
+            underline: l.font.underline,
             rotation: l.rotation_deg,
             problem: None,
             focus: true,
@@ -194,6 +199,7 @@ impl TextDialog {
         dialog.size = font.size_pt;
         dialog.bold = font.bold;
         dialog.italic = font.italic;
+        dialog.underline = font.underline;
         dialog.font = font;
         dialog.colors = palette::Picker::new(dialog.font.color);
         Some(dialog)
@@ -251,20 +257,17 @@ impl TextDialog {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                if self.object.is_some() {
-                    ui.horizontal(|ui| {
-                        if ui.checkbox(&mut self.automatic, "Automatic text").changed()
-                            && self.automatic
-                            && let Some(text) = self.automatic_text(doc)
-                        {
-                            self.text = text;
-                            self.title_row = false;
-                            self.selection = CCursorRange::one(CCursor::new(self.text.chars().count()));
-                            self.focus = true;
-                        }
-                        ui.checkbox(&mut self.visible, "Show on graph");
+                let (mut ok, mut cancel, mut apply) = (false, false, false);
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| self.settings_rows(ui));
+                    ui.add_space(8.0);
+                    ui.vertical(|ui| {
+                        ok = ui.push_button("OK").clicked();
+                        cancel = ui.push_button("Cancel").clicked();
+                        greyed_button(ui, "Set Default", "Argos keeps no default text settings from here");
+                        apply = ui.push_button("Apply").clicked();
                     });
-                }
+                });
                 let edit_id = ui.make_persistent_id("text_object_content");
                 let mut command = None;
                 let mut scripts = None;
@@ -284,28 +287,6 @@ impl TextDialog {
                     }
                 }
                 ui.horizontal(|ui| {
-                    for format in Format::ALL {
-                        let button = ui.push_button(format.icon()).on_hover_text(format.tip());
-                        button.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
-                        });
-                        if button.clicked() {
-                            command = Some(format);
-                        }
-                    }
-                    egui::containers::menu::MenuButton::new("Text color")
-                        .config(
-                            egui::containers::menu::MenuConfig::new()
-                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
-                        )
-                        .ui(ui, |ui| {
-                            if let Some(color) = self.colors.show(ui) {
-                                command = Some(Format::Color(color));
-                                ui.close();
-                            }
-                        })
-                        .0
-                        .on_hover_text("Color selected text, or insert colored text at the caret");
                     egui::containers::menu::MenuButton::new("Text font")
                         .config(
                             egui::containers::menu::MenuConfig::new()
@@ -319,6 +300,39 @@ impl TextDialog {
                         })
                         .0
                         .on_hover_text("Set the font of selected text, or insert text in that font at the caret");
+                    egui::containers::menu::MenuButton::new("Text color")
+                        .config(
+                            egui::containers::menu::MenuConfig::new()
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+                        )
+                        .ui(ui, |ui| {
+                            if let Some(color) = self.colors.show(ui) {
+                                command = Some(Format::Color(color));
+                                ui.close();
+                            }
+                        })
+                        .0
+                        .on_hover_text("Color selected text, or insert colored text at the caret");
+                    for format in Format::DIALOG {
+                        let button = ui.push_button(format.icon()).on_hover_text(format.tip());
+                        button.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
+                        });
+                        if button.clicked() {
+                            command = Some(format);
+                        }
+                    }
+                });
+                // What Origin's dialog does not have.
+                ui.horizontal(|ui| {
+                    let format = Format::Strike;
+                    let button = ui.push_button(format.icon()).on_hover_text(format.tip());
+                    button.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), format.label())
+                    });
+                    if button.clicked() {
+                        command = Some(format);
+                    }
                     let response = egui::containers::menu::MenuButton::new("Paired scripts")
                         .config(
                             egui::containers::menu::MenuConfig::new()
@@ -387,27 +401,31 @@ impl TextDialog {
                     output.response.request_focus();
                     self.focus = false;
                 }
-                ui.add_space(4.0);
-                egui::Grid::new("text_object_grid").num_columns(2).spacing([14.0, 6.0]).show(ui, |ui| {
-                    ui.label("Size");
-                    ui.add(DragValue::new(&mut self.size).range(1.0..=1000.0).speed(0.2).suffix(" pt"));
-                    ui.end_row();
-                    ui.label("Style");
-                    ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.bold, "Bold");
-                        ui.checkbox(&mut self.italic, "Italic");
-                    });
-                    ui.end_row();
-                    if self.object.is_none() {
-                        ui.label("Rotation");
-                        ui.add(DragValue::new(&mut self.rotation).range(-360.0..=360.0).speed(1.0).suffix(" \u{b0}"));
-                        ui.end_row();
-                    }
+                ui.horizontal(|ui| {
+                    ui.label("Whole text");
+                    ui.checkbox(&mut self.bold, "Bold");
+                    ui.checkbox(&mut self.italic, "Italic");
+                    ui.checkbox(&mut self.underline, "Underline");
                 });
+                if self.object.is_some() {
+                    ui.horizontal(|ui| {
+                        if ui.checkbox(&mut self.automatic, "Automatic text").changed()
+                            && self.automatic
+                            && let Some(text) = self.automatic_text(doc)
+                        {
+                            self.text = text;
+                            self.title_row = false;
+                            self.selection = CCursorRange::one(CCursor::new(self.text.chars().count()));
+                            self.focus = true;
+                        }
+                        ui.checkbox(&mut self.visible, "Show on graph");
+                    });
+                }
                 let mut preview_font = self.font.clone();
                 preview_font.size_pt = self.size;
                 preview_font.bold = self.bold;
                 preview_font.italic = self.italic;
+                preview_font.underline = self.underline;
                 if let Some(object) = self.object {
                     self.preview.show_object(
                         ui,
@@ -427,24 +445,50 @@ impl TextDialog {
                 if let Some(p) = &self.problem {
                     ui.colored_label(egui::Color32::from_rgb(170, 30, 30), p);
                 }
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    if ui.push_button("OK").clicked() {
-                        if self.is_empty() && self.is_new_label() {
-                            close = true; // an empty new label cancels
-                        } else if self.apply(doc) {
-                            close = true;
-                        }
-                    }
-                    if ui.push_button("Cancel").clicked() {
+                if ok {
+                    if self.is_empty() && self.is_new_label() {
+                        close = true; // an empty new label cancels
+                    } else if self.apply(doc) {
                         close = true;
                     }
-                    if ui.push_button("Apply").clicked() && !(self.is_empty() && self.is_new_label()) {
-                        self.apply(doc);
-                    }
-                });
+                }
+                if cancel {
+                    close = true;
+                }
+                if apply && !(self.is_empty() && self.is_new_label()) {
+                    self.apply(doc);
+                }
             });
         open && !close
+    }
+
+    /// Origin's first four rows: background and line spacing; rotation; multi line and White Out; tab and size.
+    fn settings_rows(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label("Background");
+            greyed_combo(ui, "Background", "(None)", "Argos text has no background yet");
+            ui.label("Line Spacing (%)");
+            greyed_combo(ui, "Line Spacing", "<auto>", "Argos has no line spacing setting; use \\sep:nn");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Rotate (deg.)");
+            let rotate = DragValue::new(&mut self.rotation).range(-360.0..=360.0).speed(1.0).suffix(" \u{b0}");
+            ui.add_enabled(self.object.is_none(), rotate).on_disabled_hover_text("Titles and legends do not rotate");
+            greyed_check(ui, "Use System Font");
+            greyed_check(ui, "Verbatim");
+        });
+        ui.horizontal(|ui| {
+            greyed_check(ui, "Center Multi Line");
+            greyed_check(ui, "White Out");
+        });
+        ui.horizontal(|ui| {
+            ui.label("Tab");
+            let mut tab = 8;
+            ui.add_enabled(false, DragValue::new(&mut tab)).on_disabled_hover_text("Argos has no tab width setting");
+            ui.label("Size");
+            ui.add(DragValue::new(&mut self.size).range(1.0..=1000.0).speed(0.2).suffix(" pt"));
+            greyed_check(ui, "Apply formatting to all labels in layer");
+        });
     }
 
     fn is_empty(&self) -> bool {
@@ -463,6 +507,7 @@ impl TextDialog {
         font.size_pt = self.size;
         font.bold = self.bold;
         font.italic = self.italic;
+        font.underline = self.underline;
         let (graph, layer, text, rotation) = (self.graph, self.layer, self.text.clone(), self.rotation);
         if let Some(object) = self.object {
             let (automatic, visible) = (self.automatic, self.visible);
@@ -515,4 +560,25 @@ impl TextDialog {
         }
         true
     }
+}
+
+fn greyed_button(ui: &mut egui::Ui, text: &str, why: &str) {
+    ui.add_enabled_ui(false, |ui| {
+        ui.push_button(text);
+    })
+    .response
+    .on_disabled_hover_text(why);
+}
+
+fn greyed_check(ui: &mut egui::Ui, text: &str) {
+    let mut off = false;
+    ui.add_enabled(false, egui::Checkbox::new(&mut off, text)).on_disabled_hover_text("Argos has no such text setting");
+}
+
+fn greyed_combo(ui: &mut egui::Ui, id: &str, value: &str, why: &str) {
+    ui.add_enabled_ui(false, |ui| {
+        egui::ComboBox::from_id_salt(("text_object", id)).selected_text(value).width(70.0).show_ui(ui, |_| {});
+    })
+    .response
+    .on_disabled_hover_text(why);
 }

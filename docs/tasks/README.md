@@ -379,6 +379,10 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T759](T759-stability-dates.md) | Stability study with dates as times: ages from each batch's first date, start and expiry dates | S | done 2026-12-23 (statistics 38) |
 | [T760](T760-boxcox-curve.md) | Exact fitted curve of every process capability model, also Box-Cox with an extreme lambda | S | done 2026-12-23, not measured (statistics 36) |
 | [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
+| T762 | Rounding in the F tables of the western blot fold changes and the k-means clusters | S | in progress 2026-12-23 (cloud session, `claude/admiring-keller-x39lkp`) |
+| T763 | Statistics on Columns: the quantities still missing (mode, geometric mean and SD, percentiles, ...) | M | in progress 2026-12-23 (same session) |
+| T764 | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | in progress 2026-12-23 (same session) |
+| T765 | FFT: complex input, windows in the inverse FFT, result graphs | M | in progress 2026-12-23 (same session) |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |

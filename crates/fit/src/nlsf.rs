@@ -1090,10 +1090,14 @@ fn jacobian(
         // Central differences, also across a bound: Origin differentiates the model itself, so a
         // parameter resting on its bound must not get a one-sided (less accurate) derivative.
         let mut q = p.to_vec();
-        let d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, |v| {
+        let mut at = |v: f64| -> Vec<f64> {
             q[j] = v;
             (0..n).map(|i| func.eval2(&q, xs[i], x2(i))).collect()
-        });
+        };
+        let mut d = crate::derivative::central(p[j], 6e-6 * p[j].abs().max(1e-3), &f0, &mut at);
+        // Where the model is smooth, remove the rounding noise of the short step: a bounded fit
+        // stops after the same iteration as Origin only with a derivative this exact.
+        crate::derivative::refine(p[j], &mut d, &mut at);
         for i in 0..n {
             jac[(i, k)] = sw[i] * d[i];
         }

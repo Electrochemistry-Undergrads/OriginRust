@@ -14,6 +14,8 @@
 //!
 //! Checked against numpy and scipy in `crates/calc/tests/qpcr_reference.rs` (made by `tools/qpcr-ref.py`).
 
+use crate::hypothesis::{SampleStats, mean_rounding};
+use crate::util::{largest, mean, spread};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// One group's result.
@@ -59,13 +61,6 @@ impl std::fmt::Display for QpcrError {
 }
 
 impl std::error::Error for QpcrError {}
-
-fn mean_sd(v: &[f64]) -> (f64, f64) {
-    let n = v.len() as f64;
-    let m = v.iter().sum::<f64>() / n;
-    let sd = if v.len() > 1 { (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1.0)).sqrt() } else { f64::NAN };
-    (m, sd)
-}
 
 /// The ratio at a given `ddCt` shift `d` from the group's point estimate: the target and reference differences are
 /// shifted in proportion so that, for equal factors, the ratio is `E^-(ddCt + d)`.
@@ -120,10 +115,14 @@ pub fn relative_quantification(
         let t: Vec<f64> = w.iter().map(|p| p.0).collect();
         let r: Vec<f64> = w.iter().map(|p| p.1).collect();
         let d: Vec<f64> = w.iter().map(|p| p.0 - p.1).collect();
-        (mean_sd(&t).0, mean_sd(&r).0, mean_sd(&d))
+        // The difference of two Ct carries their rounding, not that of its own size.
+        let d = SampleStats::rounded_at(&d, largest(&t).max(largest(&r)));
+        (mean(&t), mean(&r), (d.mean, d.sd))
     };
     let (ct_c, cr_c, (dm_c, ds_c)) = stats(&wells[c]);
     let nc = wells[c].len() as f64;
+    let largest_ct = wells.iter().flatten().map(|w| w.0.abs().max(w.1.abs())).fold(0.0, f64::max);
+    let rounding = mean_rounding(wells.iter().map(Vec::len).max().unwrap_or(0), largest_ct);
     Ok(names
         .iter()
         .zip(&wells)
@@ -150,6 +149,8 @@ pub fn relative_quantification(
                             2.0 * d.sf(t.abs()),
                         )
                     }
+                    // No spread in either group: groups that differ do so without error.
+                    _ if se == 0.0 && ddct.abs() > rounding => (ratio, ratio, 0.0),
                     _ => (f64::NAN, f64::NAN, f64::NAN),
                 }
             };
@@ -191,17 +192,16 @@ pub fn standard_curve(quantity: &[f64], ct: &[f64]) -> Result<StandardCurve, Qpc
         .filter(|(q, c)| q.is_finite() && **q > 0.0 && c.is_finite())
         .map(|(q, c)| (q.log10(), *c))
         .collect();
-    let n = pts.len() as f64;
-    let mx = pts.iter().map(|p| p.0).sum::<f64>() / n;
-    let my = pts.iter().map(|p| p.1).sum::<f64>() / n;
-    let sxx: f64 = pts.iter().map(|p| (p.0 - mx).powi(2)).sum();
-    let sxy: f64 = pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum();
-    let syy: f64 = pts.iter().map(|p| (p.1 - my).powi(2)).sum();
+    let (x, y): (Vec<f64>, Vec<f64>) = pts.iter().copied().unzip();
+    let (mx, my) = (mean(&x), mean(&y));
+    // Equal quantities give no slope and equal Ct one of 0, not of rounding.
+    let (sxx, syy) = (spread(&x), spread(&y));
+    let sxy: f64 = if syy > 0.0 { pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum() } else { 0.0 };
     if pts.len() < 3 || sxx <= 0.0 {
         return Err(QpcrError::NoSlope);
     }
     let slope = sxy / sxx;
-    let factor = 10f64.powf(-1.0 / slope);
+    let factor = if slope == 0.0 { f64::NAN } else { 10f64.powf(-1.0 / slope) };
     Ok(StandardCurve {
         slope,
         intercept: my - slope * mx,

@@ -36,6 +36,7 @@
 
 use crate::distfit::{Family, cdf, estimate, quantile, sf};
 use crate::qc;
+use crate::util::spread;
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 
 /// The distribution the data are taken to follow.
@@ -477,19 +478,20 @@ fn normal() -> Normal {
     Normal::new(0.0, 1.0).expect("the standard normal")
 }
 
+/// The largest value minus the smallest; 0 for values that are equal up to rounding.
+fn range(g: &[f64]) -> f64 {
+    if spread(g) <= 0.0 {
+        return 0.0;
+    }
+    let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
+    hi - lo
+}
+
 /// The within standard deviation: `R bar / d2` of complete subgroups of `n`, or the mean moving range of two
 /// over `d2(2)` for `n = 1`. `None` without a complete subgroup.
 pub fn within_sd(x: &[f64], n: usize) -> Option<f64> {
-    let ranges: Vec<f64> = if n == 1 {
-        x.windows(2).map(|w| (w[1] - w[0]).abs()).collect()
-    } else {
-        x.chunks_exact(n)
-            .map(|g| {
-                let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
-                hi - lo
-            })
-            .collect()
-    };
+    let ranges: Vec<f64> =
+        if n == 1 { x.windows(2).map(range).collect() } else { x.chunks_exact(n).map(range).collect() };
     if ranges.is_empty() {
         return None;
     }
@@ -506,8 +508,7 @@ pub fn pooled_sd(x: &[f64], m: usize) -> Option<(f64, f64)> {
     }
     let (mut ss, mut d) = (0.0, 0usize);
     for g in x.chunks(m) {
-        let mean = g.iter().sum::<f64>() / g.len() as f64;
-        ss += g.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        ss += spread(g);
         d += g.len() - 1;
     }
     if d == 0 {
@@ -529,9 +530,8 @@ pub fn ranges_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), Capabi
             continue;
         }
         let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return Err(CapabilityError::BadSubgroup(m)) };
-        let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
         let f = d2 * d2 / (d3 * d3);
-        num += f * (hi - lo) / d2;
+        num += f * range(g) / d2;
         den += f;
     }
     if den == 0.0 {
@@ -552,8 +552,7 @@ pub fn sbar_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), Capabili
         if m < 2 {
             continue;
         }
-        let mean = g.iter().sum::<f64>() / m as f64;
-        let s = (g.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (m - 1) as f64).sqrt();
+        let s = (spread(g) / (m - 1) as f64).sqrt();
         let c = c4(m as f64);
         let h = c * c / (1.0 - c * c);
         num += h * s / c;
@@ -575,8 +574,7 @@ pub fn pooled_of_groups(x: &[f64], sizes: &[usize]) -> Option<(f64, f64)> {
         if m == 0 {
             continue;
         }
-        let mean = g.iter().sum::<f64>() / m as f64;
-        ss += g.iter().map(|v| (v - mean).powi(2)).sum::<f64>();
+        ss += spread(g);
         d += m - 1;
     }
     (d > 0).then(|| {
@@ -652,7 +650,7 @@ fn normal_capability(
 ) -> Result<Capability, CapabilityError> {
     let n = x.len();
     let mean = crate::util::mean(x);
-    let sd_overall = (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt();
+    let sd_overall = (spread(x) / (n - 1) as f64).sqrt();
     if sd_overall <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }
@@ -845,7 +843,7 @@ fn capability_two_sided(
         return Err(CapabilityError::TooFewValues);
     }
     let mean = crate::util::mean(&x);
-    let sd_overall = (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt();
+    let sd_overall = (spread(&x) / (n - 1) as f64).sqrt();
     if sd_overall <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }

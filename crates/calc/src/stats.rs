@@ -1,5 +1,7 @@
 //! Descriptive statistics (Origin `stats` / `colstats`).
 
+use crate::util::{flat, spread};
+
 /// Result of [`stats`]. Quantities that need more points than available are NaN
 /// (standard deviation, variance, standard error, coefficient of variation: 2 points; skewness:
 /// 3; kurtosis: 4).
@@ -102,7 +104,7 @@ pub fn row_stats(values: &[f64]) -> RowStats {
     let nf = n as f64;
     let sum: f64 = v.iter().sum();
     let mean = crate::util::mean(&v);
-    let sd = if n > 1 { (v.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt() } else { f64::NAN };
+    let sd = if n > 1 { (spread(&v) / (nf - 1.0)).sqrt() } else { f64::NAN };
     RowStats {
         n: nf,
         mean,
@@ -173,14 +175,19 @@ fn weighted_values(data: &[f64], weights: Option<&[f64]>) -> (Vec<f64>, Option<V
     }
 }
 
-/// The weighted mean and the values minus it. The mean of the differences is taken off as well, see
+/// The values minus their mean, 0 for values that are equal up to rounding.
+fn centred(v: &[f64]) -> Vec<f64> {
+    if flat(v) { vec![0.0; v.len()] } else { crate::util::centred(v) }
+}
+
+/// The weighted mean and the values minus it, as [`centred`]. The mean of the differences is taken off as well, see
 /// [`crate::util::centred`].
 fn weighted_centred(v: &[f64], w: &[f64], total: f64) -> (f64, Vec<f64>) {
     if total <= 0.0 {
         return (f64::NAN, vec![f64::NAN; v.len()]);
     }
     let first = crate::util::mean(v);
-    if v.iter().all(|a| *a == first) {
+    if flat(v) {
         return (first, vec![0.0; v.len()]);
     }
     let mean = |v: &[f64]| v.iter().zip(w).map(|(a, w)| w * a).sum::<f64>() / total;
@@ -238,7 +245,7 @@ pub fn stats_with(data: &[f64], weights: Option<&[f64]>, divisor: VarianceDiviso
     // Adding +0.0 turns the -0.0 that an empty f64 sum gives into 0.
     let sum = v.iter().enumerate().map(|(i, a)| at(i) * a).sum::<f64>() + 0.0;
     let (mean, about) = match &w {
-        None => (crate::util::mean(&v), crate::util::centred(&v)),
+        None => (crate::util::mean(&v), centred(&v)),
         Some(w) => weighted_centred(&v, w, total),
     };
     let m2: f64 = about.iter().enumerate().map(|(i, a)| at(i) * a * a).sum();
@@ -332,7 +339,7 @@ pub fn more_stats(data: &[f64], weights: Option<&[f64]>) -> MoreStats {
     let at = |i: usize| w.as_ref().map_or(1.0, |w| w[i]);
     let total = w.as_ref().map_or(nf, |w| w.iter().sum());
     let about = match &w {
-        None => crate::util::centred(&v),
+        None => centred(&v),
         Some(w) => weighted_centred(&v, w, total).1,
     };
     let weighted = |f: &dyn Fn(usize) -> f64| (0..n).map(|i| at(i) * f(i)).sum::<f64>() + 0.0;

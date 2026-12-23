@@ -317,8 +317,7 @@ pub enum Algorithm {
 }
 
 impl Algorithm {
-    pub const ALL: [Algorithm; 3] =
-        [Algorithm::LevenbergMarquardt, Algorithm::Simplex, Algorithm::OrthogonalDistance];
+    pub const ALL: [Algorithm; 3] = [Algorithm::LevenbergMarquardt, Algorithm::Simplex, Algorithm::OrthogonalDistance];
 
     /// The name in Origin's Iteration Algorithm box.
     pub fn label(self) -> &'static str {
@@ -877,21 +876,7 @@ impl<'a> Fitter<'a> {
     /// (`None`: singular), the sum of squares `cost` and the weights `ws`.
     pub(crate) fn report(self, jac: &DMatrix<f64>, inverse: Option<DMatrix<f64>>) -> FitReport {
         let Fitter {
-            func,
-            opts,
-            n_all,
-            used,
-            xs,
-            x2s,
-            ys,
-            ws,
-            free,
-            p,
-            cost,
-            iterations,
-            converged,
-            mut warnings,
-            ..
+            func, opts, n_all, used, xs, x2s, ys, ws, free, p, cost, iterations, converged, mut warnings, ..
         } = self;
         let status = if converged { FitStatus::Converged } else { FitStatus::MaxIterations };
         let n = xs.len();

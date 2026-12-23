@@ -113,7 +113,7 @@ struct Problem<'a> {
     free: &'a [usize],
     /// Places where the curve is looked at to find the nearest point, in increasing order.
     samples: Vec<f64>,
-    /// A step in x that is short against the spacing of the points, per point.
+    /// The step tried first for the slope of the curve, per point.
     step: Vec<f64>,
     /// Below this a sum of squares is rounding.
     floor: f64,
@@ -123,18 +123,7 @@ impl<'a> Problem<'a> {
     fn new(base: &'a Fitter<'_>, sx: Vec<f64>) -> Self {
         let xs = &base.xs;
         let samples = if sx.iter().any(|s| *s > 0.0) { samples(xs, &sx) } else { Vec::new() };
-        let step = xs
-            .iter()
-            .map(|x| {
-                let i = samples.partition_point(|s| s <= x);
-                let gap = |a: usize, b: usize| match (samples.get(a), samples.get(b)) {
-                    (Some(a), Some(b)) if b > a => b - a,
-                    _ => f64::INFINITY,
-                };
-                let near = gap(i.wrapping_sub(1), i).min(gap(i.wrapping_sub(2), i.wrapping_sub(1)));
-                if near.is_finite() { near } else { 1e-3 * x.abs().max(1.0) }
-            })
-            .collect();
+        let step = steps(xs, &sx);
         let sy: Vec<f64> = base.sw.iter().map(|w| 1.0 / w).collect();
         let floor = base.ys.iter().zip(&sy).map(|(y, s)| (2.0 * f64::EPSILON * y / s).powi(2)).sum();
         Problem { func: base.func, xs, ys: &base.ys, sx, sy, free: &base.free, samples, step, floor }
@@ -148,64 +137,78 @@ impl<'a> Problem<'a> {
         let mut lambda = 1e-3;
         let mut iterations = 0;
         let mut converged = self.free.is_empty() || cost <= self.floor;
-        let (mut last_gain, mut least_gain) = (f64::INFINITY, f64::INFINITY);
-        // Iterations in a row at the end that brought the gain no nearer to 0: its own rounding.
-        let mut stuck = 0;
-        // Steps in a row that lowered the sum by no more than its rounding (parameters that replace each other).
-        let mut still = 0;
-        while !converged && iterations < opts.max_iterations {
-            iterations += 1;
-            let jac = self.jacobian(&p, &feet);
-            let e = DVector::from_iterator(feet.len(), feet.iter().map(|f| f.e));
-            let g = jac.tr_mul(&e);
-            let moving: Vec<usize> = (0..self.free.len()).filter(|&k| !self.pressed(&p, k, g[k])).collect();
-            let Some(mut system) = System::new(&jac, &moving, &e) else {
-                converged = true;
-                break;
-            };
-            // What a full step would gain if the model were linear: 0 at the minimum, in any unit.
-            let gain = system.gain;
-            if gain <= opts.tolerance.powi(2) * cost {
-                converged = true;
-                break;
-            }
-            // Near the end the sums of two steps differ by less than their rounding; the gain still tells them apart.
-            let end = gain <= 1e-9 * cost;
-            stuck = if end && gain > 0.9 * least_gain { stuck + 1 } else { 0 };
-            if stuck > 3 {
-                converged = true;
-                break;
-            }
-            if gain > 0.05 * last_gain && gain <= 1e-2 * cost {
-                // The bend of the curve, which the Jacobian leaves out, makes the steps converge slowly.
-                system = self.with_bend(&p, &feet, &moving, &g, &jac, cost).unwrap_or(system);
-            }
-            last_gain = gain;
-            least_gain = gain.min(least_gain);
-            if std::env::var("ODRDBG").is_ok() { eprintln!("{iterations} cost {cost:.15e} gain {gain:.3e} lam {lambda:.0e} p {p:?} moving {}", moving.len()); }
-            let before = cost;
-            let mut accepted = false;
-            while lambda < 1e14 {
-                let mut next = p.clone();
-                for (step, &k) in system.step(lambda).iter().zip(&moving) {
-                    let j = self.free[k];
-                    next[j] = self.clip(j, p[j] + step);
-                }
-                let trial = self.feet(&next, Some(&feet), false);
-                let c = sum(&trial);
-                let slack = if end { 1e-10 } else { 0.0 };
-                if c.is_finite() && next != p && c <= cost * (1.0 + slack) {
-                    // Another part of the curve may now lie nearer to a point.
-                    feet = self.feet(&next, Some(&trial), true);
-                    (p, cost) = (next, sum(&feet));
-                    lambda = (lambda / 10.0).max(1e-15);
-                    accepted = true;
+        loop {
+            let (mut last_gain, mut least_gain) = (f64::INFINITY, f64::INFINITY);
+            // Iterations in a row at the end that brought the gain no nearer to 0: its own rounding.
+            let mut stuck = 0;
+            // Steps in a row that lowered the sum by no more than the tolerance (a valley without an end, for parameters
+            // that replace each other).
+            let mut still = 0;
+            while !converged && iterations < opts.max_iterations {
+                iterations += 1;
+                let jac = self.jacobian(&p, &feet);
+                let e = DVector::from_iterator(feet.len(), feet.iter().map(|f| f.e));
+                let g = jac.tr_mul(&e);
+                let moving: Vec<usize> = (0..self.free.len()).filter(|&k| !self.pressed(&p, k, g[k])).collect();
+                let Some(mut system) = System::new(&jac, &moving, &e) else {
+                    converged = true;
+                    break;
+                };
+                // What a full step would gain if the model were linear: 0 at the minimum, in any unit.
+                let gain = system.gain;
+                if gain <= opts.tolerance.powi(2) * cost {
+                    converged = true;
                     break;
                 }
-                lambda *= 10.0;
+                // Near the end the sums of two steps differ by less than their rounding; the gain still tells them apart.
+                let end = gain <= 1e-9 * cost;
+                stuck = if end && gain > 0.9 * least_gain { stuck + 1 } else { 0 };
+                if stuck > 3 {
+                    converged = true;
+                    break;
+                }
+                if gain > 0.05 * last_gain && gain <= 1e-2 * cost {
+                    // The bend of the curve, which the Jacobian leaves out, makes the steps converge slowly.
+                    system = self.with_bend(&p, &feet, &moving, &g, &jac, cost).unwrap_or(system);
+                }
+                last_gain = gain;
+                least_gain = gain.min(least_gain);
+                let before = cost;
+                let mut accepted = false;
+                while lambda < 1e14 {
+                    let mut next = p.clone();
+                    for (step, &k) in system.step(lambda).iter().zip(&moving) {
+                        let j = self.free[k];
+                        next[j] = self.clip(j, p[j] + step);
+                    }
+                    let trial = self.feet(&next, Some(&feet), false);
+                    let c = sum(&trial);
+                    let slack = if end { 1e-10 } else { 0.0 };
+                    if c.is_finite() && next != p && c <= cost * (1.0 + slack) {
+                        // Far from the end another part of the curve may often lie nearer to a point.
+                        feet = if gain > 1e-3 * cost { self.feet(&next, Some(&trial), true) } else { trial };
+                        (p, cost) = (next, sum(&feet));
+                        lambda = (lambda / 10.0).max(1e-15);
+                        accepted = true;
+                        break;
+                    }
+                    lambda *= 10.0;
+                }
+                still = if before - cost <= opts.tolerance * before { still + 1 } else { 0 };
+                converged = !accepted || cost <= self.floor || still >= 10;
             }
-            still = if before - cost <= 1e-14 * before { still + 1 } else { 0 };
-            converged = !accepted || cost <= self.floor || still >= 10;
+            // On the way every nearest point was followed from the last parameters. Now look whether another part of the
+            // curve lies nearer to a point, and go on if so.
+            let last = cost;
+            feet = self.feet(&p, Some(&feet), true);
+            cost = sum(&feet);
+            if cost >= last * (1.0 - 1e-10) {
+                break;
+            }
+            converged = false;
+            if iterations >= opts.max_iterations {
+                break;
+            }
         }
         Solution { p, feet, cost, iterations, converged }
     }
@@ -239,6 +242,9 @@ impl<'a> Problem<'a> {
             for row in 0..m {
                 h[(row, col)] = (down[row] - up[row]) / (above - q[j]);
             }
+        }
+        if h.iter().any(|v| !v.is_finite()) {
+            return None;
         }
         System::from_normal(&(0.5 * (&h + h.transpose())), &DVector::from_iterator(m, moving.iter().map(|&k| g[k])))
     }
@@ -291,8 +297,11 @@ impl<'a> Problem<'a> {
             return Foot { d: 0.0, weight: 1.0 / sy, e: -point.offset(model(x)), at: x, step };
         }
         let near = from.filter(|f| point.square(f.d).is_finite());
-        if let Some(f) = near.filter(|_| !whole) {
-            return point.finish(point.settle(point.look(f.d, f.step, false), false));
+        if !whole {
+            // Without a value there the step was too long.
+            return near.map_or(Foot { d: 0.0, weight: 0.0, e: f64::INFINITY, at: x, step }, |f| {
+                point.finish(point.settle(point.look(f.d, f.step, false), false))
+            });
         }
         let f0 = model(x);
         let v0 = point.offset(f0);
@@ -406,7 +415,12 @@ impl Point<'_> {
             match (up.is_finite(), down.is_finite()) {
                 (true, false) => ((up - f0) / a, 0.0),
                 (false, true) => ((f0 - down) / b, 0.0),
-                _ => ((up - down) / (a + b), ((up - f0) / a - (f0 - down) / b) / (0.5 * (a + b))),
+                _ => {
+                    let bend = ((up - f0) / a - (f0 - down) / b) / (0.5 * (a + b));
+                    // A bend within the rounding of the values is none.
+                    let rounding = 8.0 * f64::EPSILON * f0.abs().max(up.abs()) / (a * b);
+                    ((up - down) / (a + b), if bend.abs() > rounding { bend } else { 0.0 })
+                }
             }
         };
         let shortest = 4.0 * f64::EPSILON * at.abs();
@@ -418,7 +432,7 @@ impl Point<'_> {
                 let (long, short) = (difference(h), difference(0.5 * h));
                 // Richardson's combination; what it changes measures the error of the longer step.
                 let s = short.0 + (short.0 - long.0) / 3.0;
-                let error = (short.0 - long.0).abs();
+                let error = (short.0 - long.0).abs() + 4.0 * f64::EPSILON * f0.abs() / h;
                 if s.is_finite() && error < least {
                     best = ((s, short.1), 0.5 * h);
                     least = error;
@@ -468,7 +482,8 @@ impl Point<'_> {
                 step *= 0.25;
             }
             let Some(d) = next else { break };
-            at = self.look(d, at.step, check);
+            // The check starts with twice the step it returns.
+            at = self.look(d, if check { 2.0 * at.step } else { at.step }, check);
         }
         at
     }
@@ -526,6 +541,27 @@ impl Point<'_> {
 
 fn sum(feet: &[Foot]) -> f64 {
     feet.iter().map(|f| f.e * f.e).sum()
+}
+
+/// A step in x for the slope of the curve near every point: a small part of the distance to the points around it (more of
+/// them for many points, whose neighbours may lie together by chance), and not far below the x error.
+fn steps(x: &[f64], sx: &[f64]) -> Vec<f64> {
+    let mut sorted = x.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let reach = 1 + x.len() / 50;
+    x.iter()
+        .zip(sx)
+        .map(|(x, sx)| {
+            let low = sorted.partition_point(|s| s < x);
+            let high = sorted.partition_point(|s| s <= x);
+            let left = low.checked_sub(reach).map_or(f64::INFINITY, |k| x - sorted[k]);
+            let right = sorted.get(high + reach - 1).map_or(f64::INFINITY, |s| s - x);
+            let near = left.min(right);
+            let near = if near.is_finite() { near } else { x.abs() };
+            let step = (0.01 * near).max(0.01 * sx);
+            if step > 0.0 { step } else { 1e-3 }
+        })
+        .collect()
 }
 
 /// The places of `x` themselves, points between them (more for few points) and points beyond both ends that lie wider

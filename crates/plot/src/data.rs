@@ -10,6 +10,7 @@ use argos_core::graph::{
 };
 use argos_core::{Column, Project};
 use std::borrow::Cow;
+use std::cell::Cell;
 
 /// Where the bars of one column plot stand at each X position (graphing spec 14.4), in X axis units.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -39,8 +40,9 @@ pub(crate) struct PlotData<'a> {
     /// How the X column shows its values (a date format makes a date axis).
     pub x_format: Option<NumberFormat>,
     pub y: Cow<'a, [f64]>,
-    /// Cumulative stacking: Origin's automatic range leaves out the points drawn at Y = 0.
-    pub range_skips_zero: bool,
+    /// The Y values before stacking, set for the members of a cumulative layer that has two or more: the
+    /// automatic range then takes these in beside the drawn values (see [`axis_range`]).
+    pub stacked_raw: Option<Cow<'a, [f64]>>,
     /// Rows of the Y column that are masked (none while masking is disabled): drawn in
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
     pub mask: Option<&'a std::collections::BTreeSet<usize>>,
@@ -709,6 +711,8 @@ fn column_jitter(g: usize, k: usize) -> f64 {
 pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'a> {
     let (places, members) = stack::places(project, layer);
     let mut cumulative = argos_core::stack::cumulative_add(project, layer);
+    let piled = argos_core::stack::cumulative_piles(project, layer);
+    let several_piled = piled.iter().flatten().count() > 1;
     let mut plots = Vec::new();
     let mut boxes = 0usize;
     let mut scatter_columns = 0usize;
@@ -761,7 +765,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             _ => (Cow::Borrowed(y), active_mask),
         };
         // Cumulative stacking: each row is drawn at its Y plus the Y of the plots before it.
-        let range_skips_zero = cumulative[index].is_some();
+        let stacked_raw = (several_piled && piled[index].is_some()).then(|| y_plot.clone());
         let y_plot = match cumulative[index].take() {
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
@@ -771,7 +775,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             x,
             x_format,
             y: y_plot,
-            range_skips_zero,
+            stacked_raw,
             mask,
             mask_color: project.mask_color_rgb(),
             filters: project.plot_row_filters(plot),
@@ -1358,6 +1362,11 @@ pub(crate) enum Dim {
 /// both X and Y are finite. The ends of error bars and the lower ends of floating and stacked
 /// bars count too (Origin's automatic range reaches the ends of the error bars). On a log axis
 /// only positive values count.
+///
+/// A cumulative layer of two or more plots follows Origin (graphing spec 13.15): its range takes in
+/// each plot's own Y values as well as the drawn ones, leaves out those that are exactly 0, and while
+/// the plots so far have only one value, that value counts with the range of a constant axis. A layer
+/// of one plot is ranged like any other.
 pub(crate) fn axis_range<'p, 'a: 'p>(
     pds: impl IntoIterator<Item = &'p PlotData<'a>>,
     dim: Dim,
@@ -1368,18 +1377,19 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
     range_of(&pds, dim, scale, true).or_else(|| range_of(&pds, dim, scale, false))
 }
 
-/// [`axis_range`], with or without the points that `range_skips_zero` leaves out.
+/// [`axis_range`], with or without the zeros that a cumulative layer leaves out.
 fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool) -> Option<(f64, f64)> {
-    let mut r: Option<(f64, f64)> = None;
-    let mut add = |v: f64| {
+    let r: Cell<Option<(f64, f64)>> = Cell::new(None);
+    let add = |v: f64| {
         if scale.accepts(v) {
-            r = Some(match r {
+            r.set(Some(match r.get() {
                 None => (v, v),
                 Some((lo, hi)) => (lo.min(v), hi.max(v)),
-            });
+            }));
         }
     };
     for pd in pds {
+        let before = r.get();
         if let Some(k) = &pd.kde2d {
             let (a, b) = k.extent(dim == Dim::X);
             add(a);
@@ -1402,7 +1412,7 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         if let Some(s) = &pd.stock
             && dim == Dim::Y
         {
-            s.values(pd.start, pd.end).for_each(&mut add);
+            s.values(pd.start, pd.end).for_each(add);
         }
         // Vector XYXY: the arrows' end points count for the axes too.
         if let Some(v) = &pd.vector {
@@ -1495,10 +1505,22 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         let value_dim = if transposed { Dim::X } else { Dim::Y };
         for i in pd.rows() {
             let (x, y) = (pd.x_at(i), pd.y_at(i));
-            if !(x.is_finite() && y.is_finite()) || (skip_zeros && pd.range_skips_zero && y == 0.0) {
+            if !(x.is_finite() && y.is_finite()) {
                 continue;
             }
-            add(if dim == Dim::X { x } else { y });
+            match pd.stacked_raw.as_ref().map(|raw| raw[i]) {
+                Some(raw) if skip_zeros => {
+                    if y == 0.0 && raw == 0.0 {
+                        continue;
+                    }
+                    if dim == Dim::X {
+                        add(x);
+                    } else {
+                        [y, raw].into_iter().filter(|&v| v != 0.0).for_each(add);
+                    }
+                }
+                _ => add(if dim == Dim::X { x } else { y }),
+            }
             if let Some(ends) = pd.vector.as_ref().and_then(|v| v.world_endpoints(pd, i))
                 && ends.iter().all(|(x, y)| x.is_finite() && y.is_finite())
             {
@@ -1524,8 +1546,19 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
                 add(x + above);
             }
         }
+        // While a cumulative layer has one value only, it counts with the range of a constant axis.
+        if let Some((a, b)) = before
+            && a == b
+            && r.get() != before
+            && scale == ScaleKind::Linear
+            && pd.stacked_raw.is_some()
+            && let Some((from, to, _)) = argos_core::autorange::constant_range(a)
+        {
+            add(from);
+            add(to);
+        }
     }
-    r
+    r.get()
 }
 
 /// A frame given as fractions of the page, in points.

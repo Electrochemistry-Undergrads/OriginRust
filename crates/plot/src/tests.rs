@@ -4350,7 +4350,7 @@ fn cumulative_lines_add_the_plots_before_them_row_by_row() {
 
 #[test]
 fn cumulative_piles_negative_rows_apart_from_the_rest() {
-    // Origin 2016's picture of these data draws C at -50, 50, 150, 30 and 100 (graphing 13.15).
+    // Origin's picture of these data draws C at -50, 50, 150, 30 and 100 (graphing 13.15).
     let fs: [Of; 2] = [&|x| x, &|x| x];
     let (mut p, g) = stacked(Stack::Cumulative, &fs);
     let (b, c) = (plot_column(&p, g, 0), plot_column(&p, g, 1));

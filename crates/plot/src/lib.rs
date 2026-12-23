@@ -98,6 +98,8 @@ mod axis_title_qualified_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]
+mod cumulative_range_tests;
+#[cfg(test)]
 mod dash_tests;
 #[cfg(test)]
 mod data_range_tests;

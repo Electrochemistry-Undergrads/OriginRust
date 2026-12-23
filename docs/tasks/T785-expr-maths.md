@@ -51,6 +51,8 @@ The rules and every choice of Argos's own are in `docs/spec/expression-language.
   integers and fractions, mpmath with 60 digits). A run with 17906 formulas, not kept: rounding, remainders, bits and
   number systems are the same double; the rest is within 3e-16 of its size, `factdouble`, `permut` and
   `haversinedistance` 1e-15, `combine` and `combina` 2e-15.
+- 6000 more formulas of `convert`, not kept: every metric prefix before lengths, areas, energies and bits against Python's
+  fractions, within 4.1e-16.
 - Tests of an old project file, the Excel import, a CLI filter, MCP, and the Function menu and search in the window.
 
 ## Not measured

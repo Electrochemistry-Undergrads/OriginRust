@@ -175,8 +175,8 @@ A spreadsheet's MOD becomes `rmod2`, both from an Excel file (import-excel.md) a
 is the same only for whole numbers of one sign. A formula typed in Argos keeps `mod` as typed.
 
 Checked: `crates/expr/tests/maths_functions.rs` (the printed numbers, the edges) and `maths_reference.rs` against
-`tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and conversion functions the same
-number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
+`tools/expr-maths-ref.py` (Python's decimal, fractions and mpmath): decimal, whole-number and number-system functions the
+same number, the others within 4e-16 of their size, `haversinedistance` 2e-15, large `combine` and `combina` 4e-15.
 
 Not measured: a fraction given to `mod`; `round` of a number one unit in the last place from a half; the result for every
 wrong argument above; Origin's setting for degrees in trigonometric functions, which Argos does not have; `@RNA` other than 1; the

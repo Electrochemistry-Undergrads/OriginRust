@@ -3252,3 +3252,27 @@ Not verified or not done:
   deviations; those are compared with an absolute tolerance.
 - The app window was checked with automated click tests, not looked at by the owner.
 - Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is an Argos extension); the cross tabulation is checked against scipy, not Origin.
+
+## What Origin 2016 cannot measure (checked 2026-12-23)
+
+Looked up in the X-Functions this Origin installs (589 names, Origin C folders not counted as tools): none of the
+features below has one. Do not try to measure them again here; their numbers are checked against scipy,
+statsmodels or the definition.
+
+| Feature | Sections | Note |
+| --- | --- | --- |
+| Poisson rate tests | 27 | |
+| Stem-and-leaf plot, binned scatter, Manhattan plot, time series pivot | 28, 31 to 33 | |
+| Quantile regression, change point analysis, random forest | 29, 30, 44 | |
+| Autocorrelation tool, seasonal decomposition, ADF and KPSS, exponential smoothing, ARIMA | 34, 40 to 43 | `corr1` gives a cross-correlation only |
+| Rare event charts, process capability, stability study, acceptance sampling | 35, 36, 38, 39 | |
+| Two-level factorial, mixture and split-plot designs | 45, 45a, 46 | |
+| Arbitrary censoring, life data regression, Turnbull estimate, censored distribution overview | 37, 47 to 49, 53 | `weibullfit` (right-censored Weibull fit) does exist and is not yet compared |
+| qPCR, western blot, Monte Carlo | 50, 51, 54 | |
+| FIR Filter app | analysis-tools 17.2 | `dfilter` designs IIR filters only here |
+| EC50 marks, ROUT | fitting | |
+| Independent-groups Dunnett | 15 | |
+| Custom percentiles from a script | analysis-tools 8 | the library function was measured instead |
+| ROC curve from a script | 19 | the dialog was measured |
+
+Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).

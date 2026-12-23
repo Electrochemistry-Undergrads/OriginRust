@@ -80,3 +80,16 @@ Levene's test with two values per cell ([T761](T761-levene-pairs.md)).
 ## Done when
 
 The `independent_*` tests pass, and the comparisons with Origin made earlier pass unchanged.
+
+## Compared with Origin afterwards (2026-12-23, branch `op-unmeasured`)
+
+- Measured and, where they differed, fixed: custom percentiles (`ocmath_percentiles`), the linear fit with X error
+  (errors scaled only above 1) and linear/polynomial fits without degrees of freedom, Cox regression (Origin's
+  stopping rule). Measured, agreeing: the other library options of linear and polynomial fits, `kstest` and
+  `lillietest` to n = 3000.
+- Recorded for T802: the IIR filter (band order and forward-backward ends differ).
+- What Origin 2016 cannot measure: the table at the end of `docs/spec/statistics.md`.
+- Still open: `weibullfit` against the life-data tools, STFT windows and scaling, deconvolution options, confidence
+  limits of nonlinear fits, repeated-measures Dunnett beyond the measured designs, Kendall p with listwise deletion,
+  the PCA, k-means and Distribution Fit options listed under "Not measured" in `statistics.md`, and Average Curves'
+  B-Spline and Custom X (T804).

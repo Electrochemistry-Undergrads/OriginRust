@@ -3,6 +3,7 @@
 //! The behaviour follows what Origin gave for the same formulas; the measurements are in
 //! `docs/spec/expression-language.md`, section 3.
 
+use crate::convert::{self, Conv};
 use crate::funcs::NA;
 
 /// The result of a formula in one row: a number (NaN is a missing value) or a text.
@@ -58,6 +59,8 @@ pub(crate) enum StrFn {
     /// `token(s, n)` (Argos's own, T430 Flash Fill): the n-th word of `s`, a word being a run of letters and
     /// digits; a negative n counts from the end (-1 the last); empty text when there is no such word.
     Token,
+    /// Number systems and units (`base`, `hex2dec`, `convert`, ..., T785).
+    Conv(Conv),
     /// Internal lowering of %([Book]Sheet,column,row[,format]); evaluated against the host.
     WorksheetCell,
 }
@@ -75,6 +78,7 @@ impl StrFn {
             StrFn::WorksheetCell => (2, 3),
             StrFn::NumExtract | StrFn::NumBreak => (1, 3),
             StrFn::Token => (2, 2),
+            StrFn::Conv(c) => c.arity(),
         }
     }
 }
@@ -82,17 +86,18 @@ impl StrFn {
 impl StrFn {
     /// Whether the result is a text (else a number).
     pub(crate) fn returns_text(self) -> bool {
-        !matches!(
-            self,
+        match self {
+            StrFn::Conv(c) => c.returns_text(),
             StrFn::Len
-                | StrFn::Find
-                | StrFn::Search
-                | StrFn::Compare
-                | StrFn::Exact
-                | StrFn::Value
-                | StrFn::Code
-                | StrFn::NumBreak
-        )
+            | StrFn::Find
+            | StrFn::Search
+            | StrFn::Compare
+            | StrFn::Exact
+            | StrFn::Value
+            | StrFn::Code
+            | StrFn::NumBreak => false,
+            _ => true,
+        }
     }
 
     /// Whether argument `i` is read as text (a bare column is its text) rather than as a number.
@@ -101,6 +106,7 @@ impl StrFn {
         match self {
             StrFn::Text | StrFn::Format => i > 0,
             StrFn::Char => false,
+            StrFn::Conv(c) => c.text_arg(i),
             StrFn::Left | StrFn::Right | StrFn::Mid => i == 0,
             StrFn::Replace => i == 0 || i == 3,
             StrFn::Substitute => i < 3,
@@ -194,6 +200,7 @@ fn num_break(s: &str, offset: f64, comma: bool) -> f64 {
 pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
     let flag = |v: Option<&Value>, default: bool| v.map_or(default, |v| v.number() != 0.0 && !v.number().is_nan());
     match f {
+        StrFn::Conv(c) => convert::apply(c, &args),
         StrFn::Char => {
             let n = args[0].number();
             // The documented range is 1..65535. Invalid numbers and lone surrogate code
@@ -305,7 +312,7 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
                 StrFn::NumBreak => {
                     Value::Num(num_break(&s, rest.first().map_or(1.0, Value::number), flag(rest.get(1), false)))
                 }
-                StrFn::Text | StrFn::Format | StrFn::Value | StrFn::Char | StrFn::WorksheetCell => {
+                StrFn::Text | StrFn::Format | StrFn::Value | StrFn::Char | StrFn::Conv(_) | StrFn::WorksheetCell => {
                     unreachable!("handled above or by the worksheet evaluator")
                 }
             }

@@ -238,6 +238,25 @@ fn smooth_sort_and_filter_write_what_they_say() {
     assert!(stdout.contains("kept 2 of 11 rows"), "{stdout}");
     let kept: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().skip(2).map(str::to_string).collect();
     assert_eq!(kept, ["8,2,8", "9,2,9"]);
+
+    // T785: Origin's whole-number remainder, multiples and bits in a condition.
+    let filter = |condition: &str| {
+        let (ok, _, stderr) = argos(&[
+            "analyze",
+            "filter",
+            data.to_str().unwrap(),
+            "--where",
+            condition,
+            "--export",
+            out.to_str().unwrap(),
+        ]);
+        assert!(ok, "{condition}: {stderr}");
+        let text = std::fs::read_to_string(&out).unwrap();
+        text.lines().skip(2).map(|l| l.split(',').next().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(filter("mod(col(t), 5) == 0"), ["0", "5", "10"]);
+    assert_eq!(filter("ceil(col(t), 4) == 8 && bitand(col(t), 1)"), ["5", "7"]);
+    assert_eq!(filter("convert(col(t), \"m\", \"cm\") > 850"), ["9", "10"]);
 }
 
 #[test]

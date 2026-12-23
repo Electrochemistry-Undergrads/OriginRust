@@ -850,10 +850,19 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   format 4) or, for times, a Time column (format 3); a text fill leaves Text & Numeric (format 7).
 - **Rows**: the fill writes from the first row; rows below it keep their values (1 to 3 into a column of 1
   to 8 leaves 4 to 8). Argos also drops the column's formula, since the values no longer follow it.
-- **Text items** are separated by whitespace. Paired double quotes group a value containing spaces,
-  as in `Boston "New York" Chicago`. A number item is stored as a number. Argos rejects an unmatched
-  quote and keeps the dialog open for correction. Origin documents paired quotes. Its handling of literal
-  quotes and malformed input remains unmeasured. [OriginLab's patternT reference](https://docs.originlab.com/x-function/ref/patternt/)
+- **Text items** (measured 2026-12-23 by running `patternT text:=` from LabTalk, 1025 texts in
+  `crates/core/src/fill_pattern/origin_text_items.json`; raw outputs in `re-workspace/scratch/expr/pt/`, local only):
+  blanks at the end of the text are dropped; items are split at blanks (space, tab, ideographic space; not a
+  no-break space) that are not inside quotes, where every `"` opens or closes, wherever it stands, and an open
+  one runs to the end. The quotes are removed only from an item that starts and ends with one and holds no
+  other (`"New York"`; a quoted run of blanks is the empty item); all other quotes stay (`a"b c"`, `""b`,
+  `"a""b"`, `""""`, a lone `"`). Nothing is refused. An empty item takes its row in the sequence. An item that
+  reads as a number is stored as one (`007` is 7, `"1.50"` is 1.5, `.5`, `1e3`; `-.` and `+.` are 0; `1e400` and
+  `1e-400` are missing); `inf`, `nan`, `.`, `1d3`, `$5` stay text. Every held-out random text (letters, digits,
+  quotes, blanks, punctuation) agreed once the trailing-blank and number rules were added. Not measured: text
+  typed into the window itself (LabTalk strips the quotes around an argument that starts and ends with one, so
+  every text was measured with `z ` before it), line breaks, and `%(...)` or `$(...)`, which LabTalk substitutes
+  before `patternT` sees them.
 - **Windows** (measured 2026-12-12 and captured again 2026-12-14 by opening the three X-Function windows with
   `tools/origin-ref/origin-dialog.ps1 -Command 'patternN irng:=col(3) -d;'` (also `patternD`, `patternT`) on a 5-row
   and a 20-row sheet; control lists (`*.controls.txt`) and pictures (`*.png`), local only, in

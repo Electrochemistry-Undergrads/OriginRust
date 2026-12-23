@@ -23,36 +23,24 @@ fn a_set_of_numbers_fills_the_selected_column_in_one_undo_step() {
 }
 
 #[test]
-fn text_pattern_requires_matching_quotes_and_keeps_spaces_inside_them() {
+fn text_pattern_keeps_spaces_inside_quotes_and_an_unmatched_quote_as_origin_does() {
     let mut h = start(vec![data_file("fill-text")]);
     show_window(&mut h, "Book1 - sample.csv");
     let c = column_id(&h, "C");
     let ctx = h.ctx.clone();
-    let revision = h.state().doc.revision();
     h.state_mut()
         .apply(Action::FillPattern { kind: crate::dialogs::fill_pattern::FillKind::Text, columns: vec![c] }, &ctx);
     settle(&mut h);
     h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "Text to Repeat").focus();
     settle(&mut h);
-    h.event(egui::Event::Text(r#"Boston "New York"#.into()));
-    settle(&mut h);
-    click(&mut h, "OK");
-    assert!(h.state().fill_pattern.is_some());
-    assert_eq!(h.state().doc.revision(), revision);
-    let problem = "Close the quoted text item with a double quote.";
-    assert!(h.query_by_label(problem).is_some() || h.query_by_value(problem).is_some());
-
-    h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "Text to Repeat").focus();
-    settle(&mut h);
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-    settle(&mut h);
-    h.event(egui::Event::Text(r#"Boston "New York""#.into()));
+    h.event(egui::Event::Text(r#"Boston "New York" "Los Angeles"#.into()));
     settle(&mut h);
     click(&mut h, "OK");
     assert!(h.state().fill_pattern.is_none());
     let col = project(&h).column(c).unwrap();
-    assert_eq!((col.data.text_cell(0), col.data.text_cell(1)), (Some("Boston"), Some("New York")));
-    assert_eq!(&col.numeric().unwrap()[2..], [10.5, 0.5], "the rows below keep their values");
+    let cells: Vec<_> = (0..3).map(|r| col.data.text_cell(r)).collect();
+    assert_eq!(cells, [Some("Boston"), Some("New York"), Some("\"Los Angeles")]);
+    assert_eq!(col.numeric().unwrap()[3], 0.5, "the row below keeps its value");
     assert_eq!(h.state().doc.undo_label(), Some("Fill column"));
 }
 

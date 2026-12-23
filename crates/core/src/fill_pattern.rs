@@ -176,8 +176,6 @@ pub enum FillError {
     TooMany(usize),
     #[error("give at least one text item")]
     NoItems,
-    #[error("Close the quoted text item with a double quote.")]
-    UnclosedQuote,
 }
 
 /// The run from `from` toward `to` by `inc`, `to` included when a step lands on it (to within a
@@ -197,34 +195,53 @@ pub fn number_run(from: f64, to: f64, inc: f64) -> Result<Vec<f64>, FillError> {
     Ok((0..count).map(|k| from + k as f64 * inc).collect())
 }
 
-/// The items of a text fill, separated by whitespace. Paired double quotes keep spaces inside an item.
+/// The items of a text fill, split as Origin's `patternT` splits them (measured, spec 13c): at blanks
+/// that are not between double quotes (every quote opens or closes, wherever it stands, and one left
+/// open runs to the end). The quotes go only from an item that starts and ends with one and has no
+/// other; every other quote stays in the value. Blanks at the end of the text are dropped.
 pub fn text_items(text: &str) -> Vec<String> {
-    split_text_items(text).0
-}
-
-fn split_text_items(text: &str) -> (Vec<String>, bool) {
+    // The blanks Origin splits at; a no-break space is not one.
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n' | '\u{3000}');
     let mut items = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
-    let mut started = false;
-    for c in text.chars() {
-        if c == '"' {
-            quoted = !quoted;
-            started = true;
-        } else if c.is_whitespace() && !quoted {
-            if started {
+    for c in text.trim_end_matches(blank).chars() {
+        quoted ^= c == '"';
+        if blank(c) && !quoted {
+            if !cur.is_empty() {
                 items.push(std::mem::take(&mut cur));
-                started = false;
             }
         } else {
             cur.push(c);
-            started = true;
         }
     }
-    if started {
+    if !cur.is_empty() {
         items.push(cur);
     }
-    (items, quoted)
+    for item in &mut items {
+        let inner = item.strip_prefix('"').and_then(|t| t.strip_suffix('"'));
+        if let Some(inner) = inner.filter(|t| !t.contains('"')) {
+            *item = if inner.chars().all(blank) { String::new() } else { inner.to_string() };
+        }
+    }
+    items
+}
+
+/// The number a text item is stored as, if Origin reads it as one. `inf` and `nan` are text; a number
+/// out of the range of a double is missing; a sign with a bare point (`-.`) is 0.
+fn item_number(item: &str) -> Option<f64> {
+    let t = item.trim();
+    if !t.chars().all(|c| c.is_ascii_digit() || "+-.eE".contains(c)) {
+        return None;
+    }
+    let (mantissa, exponent) = t.split_once(['e', 'E']).map_or((t, None), |(m, e)| (m, Some(e)));
+    let exponent_ok = exponent.is_none_or(|e| e.parse::<i64>().is_ok());
+    if matches!(mantissa, "-." | "+.") && exponent_ok {
+        return Some(0.0);
+    }
+    let x = t.parse::<f64>().ok()?;
+    let underflow = x == 0.0 && mantissa.contains(|c: char| matches!(c, '1'..='9'));
+    Some(if x.is_finite() && !underflow { x } else { f64::NAN })
 }
 
 /// A small splitmix64 generator for the random modes.
@@ -311,10 +328,7 @@ pub fn generate(pattern: &FillPattern, rows: usize, seed: u64) -> Result<FillVal
             Ok(FillValues::Numbers(values, Some(format)))
         }
         FillPattern::Text { text, mode, each, sequence, size } => {
-            let (items, unclosed_quote) = split_text_items(text);
-            if unclosed_quote {
-                return Err(FillError::UnclosedQuote);
-            }
+            let items = text_items(text);
             if items.is_empty() {
                 return Err(FillError::NoItems);
             }
@@ -417,9 +431,9 @@ impl Project {
                 let mut numbers = vec![f64::NAN; n.max(len)];
                 let mut texts: BTreeMap<usize, String> = BTreeMap::new();
                 for (r, t) in v.into_iter().enumerate() {
-                    match t.trim().parse::<f64>() {
-                        Ok(x) => numbers[r] = x,
-                        Err(_) => {
+                    match item_number(&t) {
+                        Some(x) => numbers[r] = x,
+                        None => {
                             texts.insert(r, t);
                         }
                     }

@@ -4,7 +4,8 @@
 unmatched quotes are reported before filling (2026-11-29). The three windows were measured in Origin and copied
 on 2026-12-12 (control order, labels, defaults, Display lists, Random mode greying and Auto, the empty-text
 rule; workbook-model.md 13c). Evidence re-captured 2026-12-14 in
-`re-workspace/scratch/t74-windows/` (control lists, pictures, `patternD.out.txt`; local only). Literal quote handling in patternT remains open (another task).
+`re-workspace/scratch/t74-windows/` (control lists, pictures, `patternD.out.txt`; local only). Literal and unmatched quotes,
+blanks and number items were measured on 2026-12-23 and copied (13c); an unmatched quote is no longer refused.
 **Size:** M. **Source:** greyed inventory package B5 (Column > Fill Column With and the column-header
 context menu: A set of Numbers..., A set of Date/Time values..., Arbitrary set of Text&Numeric values...).
 Row Numbers and the random fills are T63's, not this brief's.

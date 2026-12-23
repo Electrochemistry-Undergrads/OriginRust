@@ -16,8 +16,20 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
         "normtests" => normtests_outputs(book, args),
         "freqcounts" => freqcounts_outputs(book, args),
         "autobin" => autobin_outputs(args),
+        "percentiles" => Ok(percentile_outputs(book)),
         _ => return None,
     })
+}
+
+/// Column A's custom percentiles at the percents of column B, as the Percentiles box of Statistics on Columns.
+fn percentile_outputs(book: &Book) -> Outputs {
+    let present = |letter: &str| -> Vec<f64> {
+        book.0.get(letter).map(|c| c.iter().copied().filter(|v| !v.is_nan()).collect()).unwrap_or_default()
+    };
+    let mut data = present("A");
+    data.sort_by(f64::total_cmp);
+    let pct = present("B").iter().map(|&p| percentile_origin(&data, p)).collect();
+    Outputs::from([("pct".to_string(), pct)])
 }
 
 fn stat_fields(s: &Stats) -> [(&'static str, f64); 16] {

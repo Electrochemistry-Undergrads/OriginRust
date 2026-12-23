@@ -393,16 +393,18 @@ checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
 had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
 
-**Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
+**Percentiles (T244; rule measured 2026-12-23).** The window's Percentiles (%)
 box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
 5,97.5` and the MCP `statistics` option `percentiles` add one column per value, headed `P5`, `P97.5`, ... in
-the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
-quartile rule above applied to p = value / 100 (`argos_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
-Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
-names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offers custom percentiles only in that
-window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
-`quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
-value), so the rule for other p stays Argos's until the window is measured by hand.
+the order given, after the other quantities and before the confidence limits, in the data's unit. The rule is
+that of Origin's `ocmath_percentiles` with its interpolation method 0, "empirical distribution function with
+averaging" (`argos_calc::percentile_origin`): with `h = n * percent / 100` (computed in this order: 7 % of 100
+points is exactly 7), the mean of the sorted points `h` and `h + 1` where `h` is whole, else the point
+`ceil(h)`; 0 gives the minimum and 100 the maximum. 25, 50 and 75 give the quartiles and median measured above
+(`quantile_origin`). Case file `percentiles.json` (25 cases of 33 percents: n = 1 to 100, ties, missing values),
+exact to 1e-13. The box itself cannot be reached from a script (no `percentile` X-Function, `quantiles` takes no
+custom percents, `percentile()` and `prctile()` are not functions), so that the window uses method 0 by default
+rests on the quartiles of its report; its column names were not compared. A value outside 0 to 100 is refused.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 

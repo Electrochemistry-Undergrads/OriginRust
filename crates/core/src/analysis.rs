@@ -921,8 +921,7 @@ pub struct StatisticsSpec {
     /// Confidence level of the limits, for example 0.95.
     pub level: f64,
     /// Percentiles in percent (0 to 100), one result column each, `P5`, `P97.5`, ... in the order given,
-    /// after the other quantities (T244; Origin's quartile rule applied to any p, see
-    /// [`argos_calc::quantile_origin`]).
+    /// after the other quantities (T244; Origin's quantile rule, see [`argos_calc::percentile_origin`]).
     pub percentiles: Vec<f64>,
 }
 
@@ -2164,7 +2163,7 @@ fn statistics_table(
             let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
             sorted.sort_by(f64::total_cmp);
             for p in &spec.percentiles {
-                values.push(calc::quantile_origin(&sorted, p / 100.0));
+                values.push(calc::percentile_origin(&sorted, *p));
                 units.push(inp.units.clone());
             }
         }
@@ -5277,8 +5276,8 @@ mod tests {
         assert_eq!((row[at("P25")], row[at("P50")]), (row[at("Q1")], row[at("Median")]));
         let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
         sorted.sort_by(f64::total_cmp);
-        assert_eq!(row[at("P5")], calc::quantile_origin(&sorted, 0.05));
-        assert_eq!(row[at("P97.5")], calc::quantile_origin(&sorted, 0.975));
+        assert_eq!(row[at("P5")], calc::percentile_origin(&sorted, 5.0));
+        assert_eq!(row[at("P97.5")], calc::percentile_origin(&sorted, 97.5));
         assert!(p.analyze(&request(&[col], Tool::Statistics(bad))).is_err());
     }
 

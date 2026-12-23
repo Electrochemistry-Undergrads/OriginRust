@@ -1,6 +1,6 @@
 {
  "suite": "crosstab",
- "about": "Cross tabulation (crosstab report sheet): Fisher, Yates, odds ratio and relative risks, kappa and Bowker, Pearson and likelihood ratio, residuals. Port of origin_crosstab.rs; the tables of crosstab_origin fixtures, run again. Text levels (p, q / x, y; a, b, c) are written by pre.",
+ "about": "Cross tabulation (crosstab report sheet): Fisher, Yates, odds ratio and relative risks, kappa and Bowker, Pearson and likelihood ratio, residuals. Port of origin_crosstab.rs; the tables of crosstab_origin fixtures, run again. Text levels (p, q / x, y; a, b, c) are written by pre. The cmh_* cases are the Cochran-Mantel-Haenszel block of the report with a layer variable (2 x 2 tables in K layers): CMH statistic with continuity correction, Breslow-Day, Tarone's corrected Breslow-Day, the common odds ratio with its limits, its logarithm and the standard error of that. The levels_* cases are tables of 600, 1000 and 1001 levels against two.",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/crosstab.json. Do not edit by hand.",
  "books": {
   "t2": {
@@ -59,6 +59,20 @@
     2.0,
     2.0,
     2.0
+   ]
+  },
+  "t4": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ],
+   "D": [
+    0.0
    ]
   }
  },
@@ -3214,9 +3228,6 @@
      "rel": 1e-12
     }
    },
-   "known": {
-    "odds": "A zero in the first cell (zero_0) or the last cell (zero_3): Origin gives odds ratio 0 with limits 0 and 0 (a d = 0 or a a = 0 numerator); with an empty b or c it prints nothing, like Sheaf. Sheaf gives nothing for every empty cell."
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3375,9 +3386,6 @@
     "rr": {
      "rel": 1e-12
     }
-   },
-   "known": {
-    "odds": "A zero in the first cell (zero_0) or the last cell (zero_3): Origin gives odds ratio 0 with limits 0 and 0 (a d = 0 or a a = 0 numerator); with an empty b or c it prints nothing, like Sheaf. Sheaf gives nothing for every empty cell."
    },
    "origin": {
     "status": "ok",
@@ -3709,9 +3717,6 @@
      }
     ]
    },
-   "known": {
-    "kappa_p1": "Prob>z of a negative kappa (z -2.309): Origin gives 0.01046, the lower tail Phi(z), where Sheaf gives the upper tail 1 - Phi(z) = 0.98954; the two-sided p (twice 0.01046) agrees."
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3741,6 +3746,9775 @@
       1.0
      ]
     }
+   }
+  },
+  {
+   "id": "fisher2_2_2_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_2_2_2_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.7571428571231235,
+      0.7571428572043799
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_0_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      0
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_4_0_0_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.01428571428629468
+     ],
+     "fisher_two": [
+      0.02857142853666994
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_5_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_0_5_5_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.00396825396826021,
+      1.0
+     ],
+     "fisher_two": [
+      0.007936507936365356
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_2_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      2
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_3_2_2_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8968253945368427,
+      0.5000000012759196
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_0_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      0
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_5_0_0_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.00396825396826021
+     ],
+     "fisher_two": [
+      0.007936507936365356
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_5_4_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      5
+     ],
+     [
+      4,
+      0
+     ]
+    ],
+    "id": "fisher2_1_5_4_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.023809523809543823,
+      1.0
+     ],
+     "fisher_two": [
+      0.047619047588689956
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_4_3_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      4
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "id": "fisher2_2_4_3_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.26190476157060655,
+      0.976190476220854
+     ],
+     "fisher_two": [
+      0.5238095228119524
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_3_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_3_3_2_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.7380952387586541,
+      0.7380952362256112
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_2_1_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "id": "fisher2_4_2_1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.976190476220854,
+      0.26190476157060655
+     ],
+     "fisher_two": [
+      0.5238095228119524
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_1_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      1
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_5_1_0_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.023809523809543823
+     ],
+     "fisher_two": [
+      0.047619047588689956
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_5_3_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      5
+     ],
+     [
+      3,
+      0
+     ]
+    ],
+    "id": "fisher2_2_5_3_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.08333333333339932,
+      1.0
+     ],
+     "fisher_two": [
+      0.16666666666517127
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_4_2_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      4
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "id": "fisher2_3_4_2_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5000000000093682,
+      0.9166666666494917
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_3_1_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "id": "fisher2_4_3_1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9166666666494917,
+      0.5000000000093682
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_2_0_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      2
+     ],
+     [
+      0,
+      3
+     ]
+    ],
+    "id": "fisher2_5_2_0_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.08333333333339932
+     ],
+     "fisher_two": [
+      0.16666666666517127
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_8_8_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      0
+     ]
+    ],
+    "id": "fisher2_0_8_8_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      7.770007770007786e-05,
+      1.0
+     ],
+     "fisher_two": [
+      0.00015540015540016494
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_7_7_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      7
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "fisher2_1_7_7_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0050505050505050015,
+      0.9999222999223
+     ],
+     "fisher_two": [
+      0.0101010101010095
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_5_5_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "id": "fisher2_3_5_5_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.309634808843212,
+      0.9340326342012831
+     ],
+     "fisher_two": [
+      0.3756021746419288
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_4_4_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      4
+     ]
+    ],
+    "id": "fisher2_4_4_4_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6903651903903496,
+      0.6903651903090952
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_3_3_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      3
+     ],
+     [
+      3,
+      5
+     ]
+    ],
+    "id": "fisher2_5_3_3_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9340326342012831,
+      0.309634808843212
+     ],
+     "fisher_two": [
+      0.3756021746419288
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_1_1_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      1
+     ],
+     [
+      1,
+      7
+     ]
+    ],
+    "id": "fisher2_7_1_1_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999222999223,
+      0.0050505050505050015
+     ],
+     "fisher_two": [
+      0.0101010101010095
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_0_0_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      0
+     ],
+     [
+      0,
+      8
+     ]
+    ],
+    "id": "fisher2_8_0_0_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      7.770007770007786e-05
+     ],
+     "fisher_two": [
+      0.00015540015540016494
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_8_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      8
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_2_8_5_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.006993006993007039,
+      1.0
+     ],
+     "fisher_two": [
+      0.006993006993007089
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_7_4_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      7
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "id": "fisher2_3_7_4_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.10023310010309608,
+      0.9930069930160631
+     ],
+     "fisher_two": [
+      0.11888111875037088
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_6_3_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      6
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "id": "fisher2_4_6_3_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.4265734260201323,
+      0.8997668998969087
+     ],
+     "fisher_two": [
+      0.6083916076059013
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_5_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      5
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_5_5_2_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8181818171359599,
+      0.5734265739718499
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_4_1_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      4
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "id": "fisher2_6_4_1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9813519813527252,
+      0.1818181818109291
+     ],
+     "fisher_two": [
+      0.2820512819140202
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_3_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      3
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_7_3_0_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.018648018624195985
+     ],
+     "fisher_two": [
+      0.02564102560813286
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_10_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      10
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_0_10_10_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      5.412544112234521e-06,
+      1.0
+     ],
+     "fisher_two": [
+      5.412544112237683e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_0_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      0
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_10_0_0_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      5.412544112234521e-06
+     ],
+     "fisher_two": [
+      5.412544112237683e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_10_8_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      10
+     ],
+     [
+      8,
+      0
+     ]
+    ],
+    "id": "fisher2_2_10_8_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.00035722791140747857,
+      1.0
+     ],
+     "fisher_two": [
+      0.0007144558223586284
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_9_7_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      9
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "fisher2_3_9_7_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.009883305536314304,
+      0.9996427720890488
+     ],
+     "fisher_two": [
+      0.010240533447265499
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_8_6_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      8
+     ],
+     [
+      6,
+      2
+     ]
+    ],
+    "id": "fisher2_4_8_6_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.08490116694278134,
+      0.990116694451261
+     ],
+     "fisher_two": [
+      0.16980233377869736
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_7_5_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      7
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "id": "fisher2_5_7_5_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.32495832299469174,
+      0.9150988331640839
+     ],
+     "fisher_two": [
+      0.4098594898306078
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_6_4_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      6
+     ],
+     [
+      4,
+      4
+     ]
+    ],
+    "id": "fisher2_6_6_4_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6750416766029017,
+      0.6750416765621656
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_5_3_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      5
+     ],
+     [
+      3,
+      5
+     ]
+    ],
+    "id": "fisher2_7_5_3_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9150988331640839,
+      0.32495832299469174
+     ],
+     "fisher_two": [
+      0.4098594898306078
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_4_2_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      4
+     ],
+     [
+      2,
+      6
+     ]
+    ],
+    "id": "fisher2_8_4_2_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.990116694451261,
+      0.08490116694278134
+     ],
+     "fisher_two": [
+      0.16980233377869736
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_3_1_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      3
+     ],
+     [
+      1,
+      7
+     ]
+    ],
+    "id": "fisher2_9_3_1_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9996427720890488,
+      0.009883305536314304
+     ],
+     "fisher_two": [
+      0.010240533447265499
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_2_0_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      2
+     ],
+     [
+      0,
+      8
+     ]
+    ],
+    "id": "fisher2_10_2_0_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.00035722791140747857
+     ],
+     "fisher_two": [
+      0.0007144558223586284
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_10_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      10
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_5_10_5_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.016253869969027508,
+      1.0
+     ],
+     "fisher_two": [
+      0.03250773993774958
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_9_4_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      9
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "id": "fisher2_6_9_4_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.15170278637473858,
+      0.983746130031278
+     ],
+     "fisher_two": [
+      0.3034055725587672
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_8_3_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      8
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "id": "fisher2_7_8_3_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5000000006383551,
+      0.8482972125392613
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_7_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      7
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_8_7_2_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8482972125392613,
+      0.5000000006383551
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_6_1_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      6
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "id": "fisher2_9_6_1_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.983746130031278,
+      0.15170278637473858
+     ],
+     "fisher_two": [
+      0.3034055725587672
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_5_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      5
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_10_5_0_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.016253869969027508
+     ],
+     "fisher_two": [
+      0.03250773993774958
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_15_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      15
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_5_15_10_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      9.995002498742767e-05,
+      1.0
+     ],
+     "fisher_two": [
+      9.995002498741634e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_14_9_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      14
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "fisher2_6_14_9_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0025987006496750267,
+      0.9999000499750125
+     ],
+     "fisher_two": [
+      0.0026986506746625727
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_13_8_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      13
+     ],
+     [
+      8,
+      2
+     ]
+    ],
+    "id": "fisher2_7_13_8_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.02508745627186398,
+      0.9974012993503248
+     ],
+     "fisher_two": [
+      0.050174912511678826
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_12_7_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      12
+     ],
+     [
+      7,
+      3
+     ]
+    ],
+    "id": "fisher2_8_12_7_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.12253873047813998,
+      0.974912543760185
+     ],
+     "fisher_two": [
+      0.1476261867179549
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_11_6_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      11
+     ],
+     [
+      6,
+      4
+     ]
+    ],
+    "id": "fisher2_9_11_6_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3499250374741326,
+      0.877461269367813
+     ],
+     "fisher_two": [
+      0.6998500749548423
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_10_5_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      10
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "id": "fisher2_10_10_5_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6500749625192902,
+      0.6500749625177196
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_9_4_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      9
+     ],
+     [
+      4,
+      6
+     ]
+    ],
+    "id": "fisher2_11_9_4_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.877461269367813,
+      0.3499250374741326
+     ],
+     "fisher_two": [
+      0.6998500749548423
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_12_8_3_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      8
+     ],
+     [
+      3,
+      7
+     ]
+    ],
+    "id": "fisher2_12_8_3_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.974912543760185,
+      0.12253873047813998
+     ],
+     "fisher_two": [
+      0.1476261867179549
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_13_7_2_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      7
+     ],
+     [
+      2,
+      8
+     ]
+    ],
+    "id": "fisher2_13_7_2_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9974012993503248,
+      0.02508745627186398
+     ],
+     "fisher_two": [
+      0.050174912511678826
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_14_6_1_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      6
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "id": "fisher2_14_6_1_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999000499750125,
+      0.0025987006496750267
+     ],
+     "fisher_two": [
+      0.0026986506746625727
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_15_5_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      5
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_15_5_0_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      9.995002498742767e-05
+     ],
+     "fisher_two": [
+      9.995002498741634e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_20_20_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      20
+     ],
+     [
+      20,
+      0
+     ]
+    ],
+    "id": "fisher2_0_20_20_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      7.254444551924851e-12,
+      1.0
+     ],
+     "fisher_two": [
+      1.4508838575011396e-11
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_19_19_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      19
+     ],
+     [
+      19,
+      1
+     ]
+    ],
+    "id": "fisher2_1_19_19_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      2.9090322653218617e-09,
+      0.9999999999927456
+     ],
+     "fisher_two": [
+      5.81806458566092e-09
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_18_18_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      18
+     ],
+     [
+      18,
+      2
+     ]
+    ],
+    "id": "fisher2_2_18_18_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      2.647944805898104e-07,
+      0.9999999970909678
+     ],
+     "fisher_two": [
+      5.295889604628456e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_17_17_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      17
+     ],
+     [
+      17,
+      3
+     ]
+    ],
+    "id": "fisher2_3_17_17_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      9.692670595506738e-06,
+      0.9999997352055201
+     ],
+     "fisher_two": [
+      9.957465075371985e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_16_16_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      16
+     ],
+     [
+      16,
+      4
+     ]
+    ],
+    "id": "fisher2_4_16_16_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.000179983683385957,
+      0.9999903073293801
+     ],
+     "fisher_two": [
+      0.00035996736677901264
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_15_15_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      15
+     ],
+     [
+      15,
+      5
+     ]
+    ],
+    "id": "fisher2_5_15_15_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0019237636541857388,
+      0.999820016316607
+     ],
+     "fisher_two": [
+      0.0038475273083743433
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_14_14_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      14
+     ],
+     [
+      14,
+      6
+     ]
+    ],
+    "id": "fisher2_6_14_14_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.01282238846440478,
+      0.9980762363530659
+     ],
+     "fisher_two": [
+      0.014746152118593314
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_13_13_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      13
+     ],
+     [
+      13,
+      7
+     ]
+    ],
+    "id": "fisher2_7_13_13_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.05641688773429293,
+      0.9871776115355939
+     ],
+     "fisher_two": [
+      0.11283377547584095
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_12_12_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      12
+     ],
+     [
+      12,
+      8
+     ]
+    ],
+    "id": "fisher2_8_12_12_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.17153361236883977,
+      0.9435831122657065
+     ],
+     "fisher_two": [
+      0.3430672247449341
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_11_11_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "id": "fisher2_9_11_11_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3761855672746999,
+      0.8284663876311602
+     ],
+     "fisher_two": [
+      0.7523711345566543
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_10_10_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      10
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "id": "fisher2_10_10_10_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6238144327180456,
+      0.6238144327180452
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_9_9_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      9
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "id": "fisher2_11_9_9_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8284663876311602,
+      0.3761855672746999
+     ],
+     "fisher_two": [
+      0.7523711345566543
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_16_4_4_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      16,
+      4
+     ],
+     [
+      4,
+      16
+     ]
+    ],
+    "id": "fisher2_16_4_4_16",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999903073293801,
+      0.000179983683385957
+     ],
+     "fisher_two": [
+      0.00035996736677901264
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_17_3_3_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      17,
+      3
+     ],
+     [
+      3,
+      17
+     ]
+    ],
+    "id": "fisher2_17_3_3_17",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999997352055201,
+      9.692670595506738e-06
+     ],
+     "fisher_two": [
+      9.957465075371985e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_18_2_2_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      18,
+      2
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "id": "fisher2_18_2_2_18",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999999970909678,
+      2.647944805898104e-07
+     ],
+     "fisher_two": [
+      5.295889604628456e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_19_1_1_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      19,
+      1
+     ],
+     [
+      1,
+      19
+     ]
+    ],
+    "id": "fisher2_19_1_1_19",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999999999927456,
+      2.9090322653218617e-09
+     ],
+     "fisher_two": [
+      5.81806458566092e-09
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_20_0_0_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      20,
+      0
+     ],
+     [
+      0,
+      20
+     ]
+    ],
+    "id": "fisher2_20_0_0_20",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      7.254444551924851e-12
+     ],
+     "fisher_two": [
+      1.4508838575011396e-11
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_20_15_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      20
+     ],
+     [
+      15,
+      0
+     ]
+    ],
+    "id": "fisher2_5_20_15_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      3.8542863904346435e-07,
+      1.0
+     ],
+     "fisher_two": [
+      7.70857278009629e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_19_14_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      19
+     ],
+     [
+      14,
+      1
+     ]
+    ],
+    "id": "fisher2_6_19_14_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.9656860591231042e-05,
+      0.999999614571361
+     ],
+     "fisher_two": [
+      2.0042289230248755e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_18_13_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      18
+     ],
+     [
+      13,
+      2
+     ]
+    ],
+    "id": "fisher2_7_18_13_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.00038581406768280874,
+      0.9999803431394088
+     ],
+     "fisher_two": [
+      0.0007716281348728593
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_17_12_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      17
+     ],
+     [
+      12,
+      3
+     ]
+    ],
+    "id": "fisher2_8_17_12_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.003955846831772135,
+      0.9996141859328102
+     ],
+     "fisher_two": [
+      0.004341660898962152
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_16_11_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      16
+     ],
+     [
+      11,
+      4
+     ]
+    ],
+    "id": "fisher2_9_16_11_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.024186032528144063,
+      0.9960441531632547
+     ],
+     "fisher_two": [
+      0.048372065056760394
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_15_10_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      15
+     ],
+     [
+      10,
+      5
+     ]
+    ],
+    "id": "fisher2_10_15_10_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.09539628616373062,
+      0.9758139674713836
+     ],
+     "fisher_two": [
+      0.190792572327531
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_14_9_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      14
+     ],
+     [
+      9,
+      6
+     ]
+    ],
+    "id": "fisher2_11_14_9_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.2572377716982695,
+      0.9046037138361995
+     ],
+     "fisher_two": [
+      0.5144755433965511
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_12_13_8_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      13
+     ],
+     [
+      8,
+      7
+     ]
+    ],
+    "id": "fisher2_12_13_8_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5000000000000037,
+      0.7427622283017112
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_13_12_7_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      12
+     ],
+     [
+      7,
+      8
+     ]
+    ],
+    "id": "fisher2_13_12_7_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.7427622283017112,
+      0.5000000000000037
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_14_11_6_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      11
+     ],
+     [
+      6,
+      9
+     ]
+    ],
+    "id": "fisher2_14_11_6_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9046037138361995,
+      0.2572377716982695
+     ],
+     "fisher_two": [
+      0.5144755433965511
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_15_10_5_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      10
+     ],
+     [
+      5,
+      10
+     ]
+    ],
+    "id": "fisher2_15_10_5_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9758139674713836,
+      0.09539628616373062
+     ],
+     "fisher_two": [
+      0.190792572327531
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_16_9_4_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      16,
+      9
+     ],
+     [
+      4,
+      11
+     ]
+    ],
+    "id": "fisher2_16_9_4_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9960441531632547,
+      0.024186032528144063
+     ],
+     "fisher_two": [
+      0.048372065056760394
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_17_8_3_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      17,
+      8
+     ],
+     [
+      3,
+      12
+     ]
+    ],
+    "id": "fisher2_17_8_3_12",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9996141859328102,
+      0.003955846831772135
+     ],
+     "fisher_two": [
+      0.004341660898962152
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_18_7_2_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      18,
+      7
+     ],
+     [
+      2,
+      13
+     ]
+    ],
+    "id": "fisher2_18_7_2_13",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999803431394088,
+      0.00038581406768280874
+     ],
+     "fisher_two": [
+      0.0007716281348728593
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_19_6_1_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      19,
+      6
+     ],
+     [
+      1,
+      14
+     ]
+    ],
+    "id": "fisher2_19_6_1_14",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.999999614571361,
+      1.9656860591231042e-05
+     ],
+     "fisher_two": [
+      2.0042289230248755e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_20_5_0_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      20,
+      5
+     ],
+     [
+      0,
+      15
+     ]
+    ],
+    "id": "fisher2_20_5_0_15",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      3.8542863904346435e-07
+     ],
+     "fisher_two": [
+      7.70857278009629e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_20_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      20
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_10_20_10_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0002179598953792505,
+      1.0
+     ],
+     "fisher_two": [
+      0.00043591979075852105
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_19_9_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      19
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "fisher2_11_19_9_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.00418086708409289,
+      0.9997820401046207
+     ],
+     "fisher_two": [
+      0.004398826979472026
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_12_18_8_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      18
+     ],
+     [
+      8,
+      2
+     ]
+    ],
+    "id": "fisher2_12_18_8_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.03241658080367755,
+      0.9958191329159071
+     ],
+     "fisher_two": [
+      0.0648331615659431
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_13_17_7_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      17
+     ],
+     [
+      7,
+      3
+     ]
+    ],
+    "id": "fisher2_13_17_7_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.13667152359370044,
+      0.9675834192377346
+     ],
+     "fisher_two": [
+      0.16908810435596588
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_14_16_6_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      16
+     ],
+     [
+      6,
+      4
+     ]
+    ],
+    "id": "fisher2_14_16_6_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3582132775608201,
+      0.8633284762344858
+     ],
+     "fisher_two": [
+      0.716426555128373
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_15_15_5_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      15
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "id": "fisher2_15_15_5_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6417867224324472,
+      0.6417867224308742
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_16_14_4_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      16,
+      14
+     ],
+     [
+      4,
+      6
+     ]
+    ],
+    "id": "fisher2_16_14_4_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8633284762344858,
+      0.3582132775608201
+     ],
+     "fisher_two": [
+      0.716426555128373
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_17_13_3_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      17,
+      13
+     ],
+     [
+      3,
+      7
+     ]
+    ],
+    "id": "fisher2_17_13_3_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9675834192377346,
+      0.13667152359370044
+     ],
+     "fisher_two": [
+      0.16908810435596588
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_18_12_2_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      18,
+      12
+     ],
+     [
+      2,
+      8
+     ]
+    ],
+    "id": "fisher2_18_12_2_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9958191329159071,
+      0.03241658080367755
+     ],
+     "fisher_two": [
+      0.0648331615659431
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_19_11_1_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      19,
+      11
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "id": "fisher2_19_11_1_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9997820401046207,
+      0.00418086708409289
+     ],
+     "fisher_two": [
+      0.004398826979472026
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_20_10_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      20,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_20_10_0_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.0002179598953792505
+     ],
+     "fisher_two": [
+      0.00043591979075852105
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_25_20_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      25
+     ],
+     [
+      20,
+      0
+     ]
+    ],
+    "id": "fisher2_5_25_20_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.1273262902196546e-09,
+      1.0
+     ],
+     "fisher_two": [
+      1.127326232364112e-09
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_24_19_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      24
+     ],
+     [
+      19,
+      1
+     ]
+    ],
+    "id": "fisher2_6_24_19_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      9.507118380859396e-08,
+      0.9999999988726737
+     ],
+     "fisher_two": [
+      1.901423676287095e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_23_18_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      23
+     ],
+     [
+      18,
+      2
+     ]
+    ],
+    "id": "fisher2_7_23_18_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      3.1549568286929136e-06,
+      0.9999999049288162
+     ],
+     "fisher_two": [
+      6.309913653357313e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_22_17_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      22
+     ],
+     [
+      17,
+      3
+     ]
+    ],
+    "id": "fisher2_8_22_17_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      5.5937984131487176e-05,
+      0.9999968450431753
+     ],
+     "fisher_two": [
+      5.909294095607365e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_21_16_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      21
+     ],
+     [
+      16,
+      4
+     ]
+    ],
+    "id": "fisher2_9_21_16_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0006042949908009845,
+      0.9999440620157982
+     ],
+     "fisher_two": [
+      0.0012085899816137724
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_20_15_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      20
+     ],
+     [
+      15,
+      5
+     ]
+    ],
+    "id": "fisher2_10_20_15_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.004289254075231188,
+      0.9993957050091872
+     ],
+     "fisher_two": [
+      0.00857850815046557
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_19_14_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      19
+     ],
+     [
+      14,
+      6
+     ]
+    ],
+    "id": "fisher2_11_19_14_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.021039068095330182,
+      0.9957107459247657
+     ],
+     "fisher_two": [
+      0.042078136190661586
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_12_18_13_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      18
+     ],
+     [
+      13,
+      7
+     ]
+    ],
+    "id": "fisher2_12_18_13_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0740801458256374,
+      0.9789609319046688
+     ],
+     "fisher_two": [
+      0.14816029165127542
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_13_17_12_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      17
+     ],
+     [
+      12,
+      8
+     ]
+    ],
+    "id": "fisher2_13_17_12_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.1934225707188276,
+      0.9259198541743621
+     ],
+     "fisher_two": [
+      0.38684514143765514
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_14_16_11_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      16
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "id": "fisher2_14_16_11_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3866436395935158,
+      0.8065774292811723
+     ],
+     "fisher_two": [
+      0.7732872791870313
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_15_15_10_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      15
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "id": "fisher2_15_15_10_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6133563604064844,
+      0.6133563604064829
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_16_14_9_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      16,
+      14
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "id": "fisher2_16_14_9_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8065774292811723,
+      0.3866436395935158
+     ],
+     "fisher_two": [
+      0.7732872791870313
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_17_13_8_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      17,
+      13
+     ],
+     [
+      8,
+      12
+     ]
+    ],
+    "id": "fisher2_17_13_8_12",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9259198541743621,
+      0.1934225707188276
+     ],
+     "fisher_two": [
+      0.38684514143765514
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_18_12_7_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      18,
+      12
+     ],
+     [
+      7,
+      13
+     ]
+    ],
+    "id": "fisher2_18_12_7_13",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9789609319046688,
+      0.0740801458256374
+     ],
+     "fisher_two": [
+      0.14816029165127542
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_19_11_6_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      19,
+      11
+     ],
+     [
+      6,
+      14
+     ]
+    ],
+    "id": "fisher2_19_11_6_14",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9957107459247657,
+      0.021039068095330182
+     ],
+     "fisher_two": [
+      0.042078136190661586
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_20_10_5_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      20,
+      10
+     ],
+     [
+      5,
+      15
+     ]
+    ],
+    "id": "fisher2_20_10_5_15",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9993957050091872,
+      0.004289254075231188
+     ],
+     "fisher_two": [
+      0.00857850815046557
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_21_9_4_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      21,
+      9
+     ],
+     [
+      4,
+      16
+     ]
+    ],
+    "id": "fisher2_21_9_4_16",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999440620157982,
+      0.0006042949908009845
+     ],
+     "fisher_two": [
+      0.0012085899816137724
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_22_8_3_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      22,
+      8
+     ],
+     [
+      3,
+      17
+     ]
+    ],
+    "id": "fisher2_22_8_3_17",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999968450431753,
+      5.5937984131487176e-05
+     ],
+     "fisher_two": [
+      5.909294095607365e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_23_7_2_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      23,
+      7
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "id": "fisher2_23_7_2_18",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999999049288162,
+      3.1549568286929136e-06
+     ],
+     "fisher_two": [
+      6.309913653357313e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_24_6_1_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      24,
+      6
+     ],
+     [
+      1,
+      19
+     ]
+    ],
+    "id": "fisher2_24_6_1_19",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999999988726737,
+      9.507118380859396e-08
+     ],
+     "fisher_two": [
+      1.901423676287095e-07
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_25_5_0_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      25,
+      5
+     ],
+     [
+      0,
+      20
+     ]
+    ],
+    "id": "fisher2_25_5_0_20",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      1.1273262902196546e-09
+     ],
+     "fisher_two": [
+      1.127326232364112e-09
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_12_6_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      12
+     ],
+     [
+      6,
+      6
+     ]
+    ],
+    "id": "fisher2_0_12_6_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.006864988558352047,
+      1.0
+     ],
+     "fisher_two": [
+      0.013729977116699432
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_11_5_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      11
+     ],
+     [
+      5,
+      7
+     ]
+    ],
+    "id": "fisher2_1_11_5_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.07747629944420575,
+      0.9931350114416526
+     ],
+     "fisher_two": [
+      0.15495259888689894
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_10_4_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      10
+     ],
+     [
+      4,
+      8
+     ]
+    ],
+    "id": "fisher2_2_10_4_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.32020268060809265,
+      0.9225237005573068
+     ],
+     "fisher_two": [
+      0.6404053604045779
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_9_3_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      9
+     ],
+     [
+      3,
+      9
+     ]
+    ],
+    "id": "fisher2_3_9_3_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6797973202035148,
+      0.679797317648587
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_8_2_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      8
+     ],
+     [
+      2,
+      10
+     ]
+    ],
+    "id": "fisher2_4_8_2_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9225237005573068,
+      0.32020268060809265
+     ],
+     "fisher_two": [
+      0.6404053604045779
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_7_1_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      7
+     ],
+     [
+      1,
+      11
+     ]
+    ],
+    "id": "fisher2_5_7_1_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9931350114416526,
+      0.07747629944420575
+     ],
+     "fisher_two": [
+      0.15495259888689894
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_6_0_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      6
+     ],
+     [
+      0,
+      12
+     ]
+    ],
+    "id": "fisher2_6_6_0_12",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.006864988558352047
+     ],
+     "fisher_two": [
+      0.013729977116699432
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_9_9_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      9
+     ],
+     [
+      9,
+      0
+     ]
+    ],
+    "id": "fisher2_0_9_9_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      2.0567667626491154e-05,
+      1.0
+     ],
+     "fisher_two": [
+      4.1135335253073e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_8_8_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      8
+     ],
+     [
+      8,
+      1
+     ]
+    ],
+    "id": "fisher2_1_8_8_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0016865487453722738,
+      0.9999794323323734
+     ],
+     "fisher_two": [
+      0.0033730974907445477
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_7_7_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      7
+     ],
+     [
+      7,
+      2
+     ]
+    ],
+    "id": "fisher2_2_7_7_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.028342245989304477,
+      0.9983134512546278
+     ],
+     "fisher_two": [
+      0.0566844919061924
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_6_6_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      6
+     ],
+     [
+      6,
+      3
+     ]
+    ],
+    "id": "fisher2_3_6_6_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.17346770831860087,
+      0.9716577540831122
+     ],
+     "fisher_two": [
+      0.20180995423548875
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_5_5_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      4
+     ]
+    ],
+    "id": "fisher2_4_5_5_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5000000000211001,
+      0.8265322912032937
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_4_4_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      4
+     ],
+     [
+      4,
+      5
+     ]
+    ],
+    "id": "fisher2_5_4_4_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8265322912032937,
+      0.5000000000211001
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_3_3_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      3
+     ],
+     [
+      3,
+      6
+     ]
+    ],
+    "id": "fisher2_6_3_3_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9716577540831122,
+      0.17346770831860087
+     ],
+     "fisher_two": [
+      0.20180995423548875
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_2_2_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      2
+     ],
+     [
+      2,
+      7
+     ]
+    ],
+    "id": "fisher2_7_2_2_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9983134512546278,
+      0.028342245989304477
+     ],
+     "fisher_two": [
+      0.0566844919061924
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_1_1_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      1
+     ],
+     [
+      1,
+      8
+     ]
+    ],
+    "id": "fisher2_8_1_1_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9999794323323734,
+      0.0016865487453722738
+     ],
+     "fisher_two": [
+      0.0033730974907445477
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_0_0_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      0
+     ],
+     [
+      0,
+      9
+     ]
+    ],
+    "id": "fisher2_9_0_0_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      2.0567667626491154e-05
+     ],
+     "fisher_two": [
+      4.1135335253073e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_0_7_7_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      7
+     ],
+     [
+      7,
+      0
+     ]
+    ],
+    "id": "fisher2_0_7_7_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0002913752913752947,
+      1.0
+     ],
+     "fisher_two": [
+      0.0005827505827505908
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_1_6_6_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      6
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "id": "fisher2_1_6_6_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.014568764568763342,
+      0.9997086247086248
+     ],
+     "fisher_two": [
+      0.029137529137505336
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_5_5_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      5
+     ],
+     [
+      5,
+      2
+     ]
+    ],
+    "id": "fisher2_2_5_5_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.14306526806504624,
+      0.985431235431258
+     ],
+     "fisher_two": [
+      0.2861305357589754
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_4_4_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      3
+     ]
+    ],
+    "id": "fisher2_3_4_4_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5000000012977949,
+      0.856934729710481
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_3_3_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      3
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "id": "fisher2_4_3_3_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.856934729710481,
+      0.5000000012977949
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_1_1_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      1
+     ],
+     [
+      1,
+      6
+     ]
+    ],
+    "id": "fisher2_6_1_1_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9997086247086248,
+      0.014568764568763342
+     ],
+     "fisher_two": [
+      0.029137529137505336
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_0_0_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      0
+     ],
+     [
+      0,
+      7
+     ]
+    ],
+    "id": "fisher2_7_0_0_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.0002913752913752947
+     ],
+     "fisher_two": [
+      0.0005827505827505908
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_2_9_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      9
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_2_9_6_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0022624434389140256,
+      1.0
+     ],
+     "fisher_two": [
+      0.002262443438914019
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_3_8_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      8
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_3_8_5_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.04298642528442021,
+      0.9977375565639779
+     ],
+     "fisher_two": [
+      0.04977375560101949
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_7_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      7
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_4_7_4_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.24660633483162175,
+      0.9570135746623779
+     ],
+     "fisher_two": [
+      0.3348416289474072
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_6_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      6
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_5_6_3_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6266968335332624,
+      0.7533936632328704
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_5_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      5
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_6_5_2_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9117647058842147,
+      0.37330316741293823
+     ],
+     "fisher_two": [
+      0.6199095016242985
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_4_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      4
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_7_4_1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9932126696834008,
+      0.08823529411578956
+     ],
+     "fisher_two": [
+      0.13122171945341177
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_3_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      3
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_8_3_0_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.006787330308071326
+     ],
+     "fisher_two": [
+      0.009049773744093326
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_4_10_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      10
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_4_10_6_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.005417956656236687,
+      1.0
+     ],
+     "fisher_two": [
+      0.005417956656236678
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_9_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      9
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_5_9_5_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.07043343653240079,
+      0.9945820433436615
+     ],
+     "fisher_two": [
+      0.14086687306347767
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_8_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      8
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_6_8_4_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3142414860617276,
+      0.9295665634689232
+     ],
+     "fisher_two": [
+      0.6284829713269706
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_7_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      7
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_7_7_3_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.6857585147347569,
+      0.6857585121798162
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_6_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      6
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_8_6_2_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9295665634689232,
+      0.3142414860617276
+     ],
+     "fisher_two": [
+      0.6284829713269706
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_5_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      5
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_9_5_1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9945820433436615,
+      0.07043343653240079
+     ],
+     "fisher_two": [
+      0.14086687306347767
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_4_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      4
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_10_4_0_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.0,
+      0.005417956656236687
+     ],
+     "fisher_two": [
+      0.005417956656236678
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_5_35_25_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      35
+     ],
+     [
+      25,
+      0
+     ]
+    ],
+    "id": "fisher2_5_35_25_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      2.1867223462558826e-13,
+      1.0
+     ],
+     "fisher_two": [
+      2.1871393585115584e-13
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_6_34_24_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      34
+     ],
+     [
+      24,
+      1
+     ]
+    ],
+    "id": "fisher2_6_34_24_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      3.2108373117547493e-11,
+      0.9999999999997813
+     ],
+     "fisher_two": [
+      3.21083160059743e-11
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_7_33_23_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      33
+     ],
+     [
+      23,
+      2
+     ]
+    ],
+    "id": "fisher2_7_33_23_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.890822367436503e-09,
+      0.9999999999678916
+     ],
+     "fisher_two": [
+      2.172520829901714e-09
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_8_32_22_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      32
+     ],
+     [
+      22,
+      3
+     ]
+    ],
+    "id": "fisher2_8_32_22_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      6.067265236026503e-08,
+      0.9999999981091776
+     ],
+     "fisher_two": [
+      8.016106212149765e-08
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_9_31_21_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      31
+     ],
+     [
+      21,
+      4
+     ]
+    ],
+    "id": "fisher2_9_31_21_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.2101839960109016e-06,
+      0.9999999393273475
+     ],
+     "fisher_two": [
+      1.7866670318777977e-06
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_10_30_20_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      30
+     ],
+     [
+      20,
+      5
+     ]
+    ],
+    "id": "fisher2_10_30_20_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      1.617682168966491e-05,
+      0.999998789816004
+     ],
+     "fisher_two": [
+      2.5950857027834395e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_11_29_19_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      29
+     ],
+     [
+      19,
+      6
+     ]
+    ],
+    "id": "fisher2_11_29_19_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.0001522371643591437,
+      0.9999838231783102
+     ],
+     "fisher_two": [
+      0.0002595709508972366
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_12_28_18_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      28
+     ],
+     [
+      18,
+      7
+     ]
+    ],
+    "id": "fisher2_12_28_18_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.001044728221412859,
+      0.9998477628358595
+     ],
+     "fisher_two": [
+      0.0018622969966854974
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_13_27_17_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      27
+     ],
+     [
+      17,
+      8
+     ]
+    ],
+    "id": "fisher2_13_27_17_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.005369877191271371,
+      0.9989552717785871
+     ],
+     "fisher_two": [
+      0.009886586532870445
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_14_26_16_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      26
+     ],
+     [
+      16,
+      9
+     ]
+    ],
+    "id": "fisher2_14_26_16_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.021125777010041553,
+      0.9946301228087286
+     ],
+     "fisher_two": [
+      0.039817344320084436
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_15_25_15_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      25
+     ],
+     [
+      15,
+      10
+     ]
+    ],
+    "id": "fisher2_15_25_15_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.06482213914220773,
+      0.9788742230218482
+     ],
+     "fisher_two": [
+      0.12426642311152636
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_16_24_14_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      16,
+      24
+     ],
+     [
+      14,
+      11
+     ]
+    ],
+    "id": "fisher2_16_24_14_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.15792518352584975,
+      0.9351778608577922
+     ],
+     "fisher_two": [
+      0.30650114018855557
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_17_23_13_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      17,
+      23
+     ],
+     [
+      13,
+      12
+     ]
+    ],
+    "id": "fisher2_17_23_13_12",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.3112713742753781,
+      0.8420748164741501
+     ],
+     "fisher_two": [
+      0.6095885410629738
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_18_22_12_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      18,
+      22
+     ],
+     [
+      12,
+      13
+     ]
+    ],
+    "id": "fisher2_18_22_12_13",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.5072137291541061,
+      0.6887286256925129
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_19_21_11_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      19,
+      21
+     ],
+     [
+      11,
+      14
+     ]
+    ],
+    "id": "fisher2_19_21_11_14",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.7016828332124047,
+      0.4927862708458939
+     ],
+     "fisher_two": [
+      0.8040576451531614
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_20_20_10_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      20,
+      20
+     ],
+     [
+      10,
+      15
+     ]
+    ],
+    "id": "fisher2_20_20_10_15",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.8514240433372943,
+      0.2983171667875958
+     ],
+     "fisher_two": [
+      0.45624235034533533
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_21_19_9_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      21,
+      19
+     ],
+     [
+      9,
+      16
+     ]
+    ],
+    "id": "fisher2_21_19_9_16",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9405557160306814,
+      0.14857595666270546
+     ],
+     "fisher_two": [
+      0.21339809583680291
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_22_18_8_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      22,
+      18
+     ],
+     [
+      8,
+      17
+     ]
+    ],
+    "id": "fisher2_22_18_8_17",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.981308432689957,
+      0.05944428396931876
+     ],
+     "fisher_two": [
+      0.08057006097936037
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_23_17_7_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      23,
+      17
+     ],
+     [
+      7,
+      18
+     ]
+    ],
+    "id": "fisher2_23_17_7_18",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9954832906584009,
+      0.01869156731004285
+     ],
+     "fisher_two": [
+      0.024061444501533025
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_24_16_6_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      24,
+      16
+     ],
+     [
+      6,
+      19
+     ]
+    ],
+    "id": "fisher2_24_16_6_19",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.9991824312247273,
+      0.004516709341598891
+     ],
+     "fisher_two": [
+      0.005561437563230465
+     ]
+    }
+   }
+  },
+  {
+   "id": "fisher2_25_15_5_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      25,
+      15
+     ],
+     [
+      5,
+      20
+     ]
+    ],
+    "id": "fisher2_25_15_5_20",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "timeout",
+    "messages": [
+     "[ERR] crosstab row:=col(1) col:=col(2) freq:=col(3) fisher:=1 mosaic:=0 report:=<new name:=Rfisher2_25_15_5_20>;  The remote procedure call failed. (Exception from HRESULT: 0x800706BE)",
+     "#TIMEOUT the previous command did not return; Origin was closed"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_26_14_4_21",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      26,
+      14
+     ],
+     [
+      4,
+      21
+     ]
+    ],
+    "id": "fisher2_26_14_4_21",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_27_13_3_22",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      27,
+      13
+     ],
+     [
+      3,
+      22
+     ]
+    ],
+    "id": "fisher2_27_13_3_22",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_28_12_2_23",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      28,
+      12
+     ],
+     [
+      2,
+      23
+     ]
+    ],
+    "id": "fisher2_28_12_2_23",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_29_11_1_24",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      29,
+      11
+     ],
+     [
+      1,
+      24
+     ]
+    ],
+    "id": "fisher2_29_11_1_24",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_30_10_0_25",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      30,
+      10
+     ],
+     [
+      0,
+      25
+     ]
+    ],
+    "id": "fisher2_30_10_0_25",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_3_15_12_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      15
+     ],
+     [
+      12,
+      0
+     ]
+    ],
+    "id": "fisher2_3_15_12_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_4_14_11_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      14
+     ],
+     [
+      11,
+      1
+     ]
+    ],
+    "id": "fisher2_4_14_11_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_5_13_10_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      13
+     ],
+     [
+      10,
+      2
+     ]
+    ],
+    "id": "fisher2_5_13_10_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_12_9_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      12
+     ],
+     [
+      9,
+      3
+     ]
+    ],
+    "id": "fisher2_6_12_9_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_7_11_8_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      11
+     ],
+     [
+      8,
+      4
+     ]
+    ],
+    "id": "fisher2_7_11_8_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_8_10_7_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      10
+     ],
+     [
+      7,
+      5
+     ]
+    ],
+    "id": "fisher2_8_10_7_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_9_9_6_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      9
+     ],
+     [
+      6,
+      6
+     ]
+    ],
+    "id": "fisher2_9_9_6_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_10_8_5_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      8
+     ],
+     [
+      5,
+      7
+     ]
+    ],
+    "id": "fisher2_10_8_5_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_11_7_4_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      11,
+      7
+     ],
+     [
+      4,
+      8
+     ]
+    ],
+    "id": "fisher2_11_7_4_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_12_6_3_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      12,
+      6
+     ],
+     [
+      3,
+      9
+     ]
+    ],
+    "id": "fisher2_12_6_3_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_13_5_2_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      13,
+      5
+     ],
+     [
+      2,
+      10
+     ]
+    ],
+    "id": "fisher2_13_5_2_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_14_4_1_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      14,
+      4
+     ],
+     [
+      1,
+      11
+     ]
+    ],
+    "id": "fisher2_14_4_1_11",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_15_3_0_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      15,
+      3
+     ],
+     [
+      0,
+      12
+     ]
+    ],
+    "id": "fisher2_15_3_0_12",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_10_4_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      10
+     ],
+     [
+      4,
+      0
+     ]
+    ],
+    "id": "fisher2_6_10_4_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_7_9_3_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      9
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "id": "fisher2_7_9_3_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_8_8_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      8
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_8_8_2_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_9_7_1_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      7
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "id": "fisher2_9_7_1_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_10_6_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      6
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_10_6_0_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_3_10_7_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      10
+     ],
+     [
+      7,
+      0
+     ]
+    ],
+    "id": "fisher2_3_10_7_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_4_9_6_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      9
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "id": "fisher2_4_9_6_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_5_8_5_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      8
+     ],
+     [
+      5,
+      2
+     ]
+    ],
+    "id": "fisher2_5_8_5_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_7_4_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      7
+     ],
+     [
+      4,
+      3
+     ]
+    ],
+    "id": "fisher2_6_7_4_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_7_6_3_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      6
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "id": "fisher2_7_6_3_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_8_5_2_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      5
+     ],
+     [
+      2,
+      5
+     ]
+    ],
+    "id": "fisher2_8_5_2_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_9_4_1_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      4
+     ],
+     [
+      1,
+      6
+     ]
+    ],
+    "id": "fisher2_9_4_1_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_10_3_0_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      10,
+      3
+     ],
+     [
+      0,
+      7
+     ]
+    ],
+    "id": "fisher2_10_3_0_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_0_6_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      6
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_0_6_6_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_1_5_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      5
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_1_5_5_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_2_4_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      4
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_2_4_4_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_3_3_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      3
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_3_3_3_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_4_2_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_4_2_2_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_5_1_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_5_1_1_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_0_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      0
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_6_0_0_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_3_6_3_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      6
+     ],
+     [
+      3,
+      0
+     ]
+    ],
+    "id": "fisher2_3_6_3_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_4_5_2_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      5
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "id": "fisher2_4_5_2_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_5_4_1_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      4
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "id": "fisher2_5_4_1_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_3_0_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      3
+     ],
+     [
+      0,
+      3
+     ]
+    ],
+    "id": "fisher2_6_3_0_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_0_50_50_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      50
+     ],
+     [
+      50,
+      0
+     ]
+    ],
+    "id": "fisher2_0_50_50_0",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_1_49_49_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      1,
+      49
+     ],
+     [
+      49,
+      1
+     ]
+    ],
+    "id": "fisher2_1_49_49_1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_2_48_48_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      48
+     ],
+     [
+      48,
+      2
+     ]
+    ],
+    "id": "fisher2_2_48_48_2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_3_47_47_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      3,
+      47
+     ],
+     [
+      47,
+      3
+     ]
+    ],
+    "id": "fisher2_3_47_47_3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_4_46_46_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      46
+     ],
+     [
+      46,
+      4
+     ]
+    ],
+    "id": "fisher2_4_46_46_4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_5_45_45_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      5,
+      45
+     ],
+     [
+      45,
+      5
+     ]
+    ],
+    "id": "fisher2_5_45_45_5",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_6_44_44_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      6,
+      44
+     ],
+     [
+      44,
+      6
+     ]
+    ],
+    "id": "fisher2_6_44_44_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_7_43_43_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      7,
+      43
+     ],
+     [
+      43,
+      7
+     ]
+    ],
+    "id": "fisher2_7_43_43_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_8_42_42_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      8,
+      42
+     ],
+     [
+      42,
+      8
+     ]
+    ],
+    "id": "fisher2_8_42_42_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "fisher2_9_41_41_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      9,
+      41
+     ],
+     [
+      41,
+      9
+     ]
+    ],
+    "id": "fisher2_9_41_41_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 1e-08
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "zero_6",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_6",
+    "origin_opts": ""
+   },
+   "tol": {
+    "odds": {
+     "rel": 1e-12
+    },
+    "rr": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "zero_7",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_7",
+    "origin_opts": ""
+   },
+   "tol": {
+    "odds": {
+     "rel": 1e-12
+    },
+    "rr": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "zero_8",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      6
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_8",
+    "origin_opts": ""
+   },
+   "tol": {
+    "odds": {
+     "rel": 1e-12
+    },
+    "rr": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "zero_9",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_9",
+    "origin_opts": ""
+   },
+   "tol": {
+    "odds": {
+     "rel": 1e-12
+    },
+    "rr": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "zero_10",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_10",
+    "origin_opts": ""
+   },
+   "tol": {
+    "odds": {
+     "rel": 1e-12
+    },
+    "rr": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "kappa_neg_2",
+   "tool": "ct_kappa",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      2,
+      6
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "kappa_neg_2",
+    "origin_opts": "",
+    "shift": 0
+   },
+   "tol": {
+    "pearson": {
+     "rel": 1e-12
+    },
+    "lr": {
+     "rel": 1e-12
+    },
+    "kappa": {
+     "rel": 1e-12
+    },
+    "kappa_p1": {
+     "rel": 1e-08
+    },
+    "kappa_p2": {
+     "rel": 1e-08
+    },
+    "bowker": [
+     {
+      "rel": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "kappa_neg_3",
+   "tool": "ct_kappa",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      8
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "kappa_neg_3",
+    "origin_opts": "",
+    "shift": 0
+   },
+   "tol": {
+    "pearson": {
+     "rel": 1e-12
+    },
+    "lr": {
+     "rel": 1e-12
+    },
+    "kappa": {
+     "rel": 1e-12
+    },
+    "kappa_p1": {
+     "rel": 1e-08
+    },
+    "kappa_p2": {
+     "rel": 1e-08
+    },
+    "bowker": [
+     {
+      "rel": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "kappa_neg_3x3",
+   "tool": "ct_kappa",
+   "book": "t3",
+   "args": {
+    "table": [
+     [
+      1,
+      6,
+      5
+     ],
+     [
+      7,
+      2,
+      6
+     ],
+     [
+      5,
+      8,
+      1
+     ]
+    ],
+    "id": "kappa_neg_3x3",
+    "origin_opts": "",
+    "shift": 1
+   },
+   "tol": {
+    "pearson": {
+     "rel": 1e-12
+    },
+    "lr": {
+     "rel": 1e-12
+    },
+    "kappa": {
+     "rel": 1e-12
+    },
+    "kappa_p1": {
+     "rel": 1e-08
+    },
+    "kappa_p2": {
+     "rel": 1e-08
+    },
+    "bowker": [
+     {
+      "rel": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "kappa_zero_3x3",
+   "tool": "ct_kappa",
+   "book": "t3",
+   "args": {
+    "table": [
+     [
+      5,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5
+     ]
+    ],
+    "id": "kappa_zero_3x3",
+    "origin_opts": "",
+    "shift": 1
+   },
+   "tol": {
+    "pearson": {
+     "rel": 1e-12
+    },
+    "lr": {
+     "rel": 1e-12
+    },
+    "kappa": {
+     "rel": 1e-12
+    },
+    "kappa_p1": {
+     "rel": 1e-08
+    },
+    "kappa_p2": {
+     "rel": 1e-08
+    },
+    "bowker": [
+     {
+      "rel": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_k2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_k2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_k3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_k3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_k4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      6,
+      6,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_k4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_zero_cell",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      0,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_zero_cell",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_rabbits",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      6,
+      0,
+      5
+     ],
+     [
+      3,
+      3,
+      0,
+      6
+     ],
+     [
+      6,
+      0,
+      2,
+      4
+     ],
+     [
+      5,
+      1,
+      6,
+      0
+     ],
+     [
+      2,
+      0,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "cmh_rabbits",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_empty_col",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      5,
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_col",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_empty_row2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_empty_row1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      0,
+      3,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_full_extreme",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      2,
+      0,
+      0,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_full_extreme",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_alpha10",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.1,
+    "k": 2,
+    "id": "cmh_alpha10",
+    "origin_opts": "sig:=0.1"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_alpha01",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.01,
+    "k": 3,
+    "id": "cmh_alpha01",
+    "origin_opts": "sig:=0.01"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "cmh_one_case_layer",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_one_case_layer",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Sheaf leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "levels_600",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 600,
+    "id": "levels_600"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "levels_1000",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1000,
+    "id": "levels_1000"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "levels_1001",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1001,
+    "id": "levels_1001"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "not_run",
+    "messages": [],
+    "outputs": {}
    }
   }
  ]

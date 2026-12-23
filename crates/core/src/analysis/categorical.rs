@@ -14,7 +14,8 @@ const MISSING_LEVEL: &str = "--";
 struct Levels {
     /// Text levels match ignoring case, so the key is the lower-cased text (`--` for a blank or masked cell).
     keys: Vec<String>,
-    /// Shown spelling of each key: the first one met (Origin's choice is not measured).
+    /// Shown spelling of each key: the first one met (the level order follows it, measured; the label Origin
+    /// prints is not a cell and was not read).
     shown: Vec<String>,
     /// Position of each key (so a lookup is not a scan over the levels).
     position: HashMap<String, usize>,
@@ -33,6 +34,10 @@ impl Levels {
         let numbers: Option<Vec<f64>> = keys.iter().map(|k| k.parse::<f64>().ok().filter(|x| x.is_finite())).collect();
         if numbers.is_some() {
             keys.sort_by(|a, b| a.parse::<f64>().unwrap_or(0.0).total_cmp(&b.parse::<f64>().unwrap_or(0.0)));
+        } else {
+            // Plain character order of the spelling first met, upper case before lower case and `_` between
+            // (measured: C, D, Z, `_u`, a, b, e; "B" then "b" sorts before "a", "a" then "A" after "B").
+            keys.sort_by(|a, b| spelling[a.as_str()].cmp(spelling[b.as_str()]));
         }
         if missing {
             keys.insert(0, MISSING_LEVEL.to_string());
@@ -55,9 +60,10 @@ impl Levels {
     }
 }
 
-/// Most distinct levels one variable of a cross tabulation may have. Origin refused none up to 260 (the most
-/// it was asked); a column of identifiers would otherwise make a table with millions of cells.
-const MAX_LEVELS: usize = 1000;
+/// Most distinct levels one variable of a cross tabulation may have. Origin refused none up to 1001 (against two
+/// levels; 1500 made the session fail, which is not a limit message); a column of identifiers would otherwise make a
+/// table with millions of cells, and the cell limit below stops that.
+const MAX_LEVELS: usize = 10_000;
 /// Most cells (row levels times column levels) of the table.
 const MAX_CELLS: usize = 250_000;
 
@@ -295,9 +301,10 @@ pub(super) fn crosstab(
                         .map(str::to_string),
                 );
                 values.extend([m.odds_ratio, m.odds_ratio_limits.0, m.odds_ratio_limits.1]);
-                if let Some(bd) = &m.breslow_day {
-                    chi_rows(&mut names, &mut values, "Breslow-Day", bd);
-                }
+                values.push(m.log_odds_ratio_se);
+                names.push("MH Common Odds Ratio Ln SE".to_string());
+                chi_rows(&mut names, &mut values, "Breslow-Day", &m.breslow_day);
+                chi_rows(&mut names, &mut values, "Breslow-Day (Tarone)", &m.tarone);
                 cmh_note = Some(format!(
                     "Cochran-Mantel-Haenszel over the {} levels of {}: chi-square(1) = {}, p = {} (with continuity correction); common odds ratio {}{}.",
                     layers.keys.len(),
@@ -305,8 +312,11 @@ pub(super) fn crosstab(
                     num(m.corrected.statistic),
                     num(m.corrected.p),
                     num(m.odds_ratio),
-                    m.breslow_day
-                        .map_or(String::new(), |b| format!("; Breslow-Day test of equal odds ratios p = {}", num(b.p)))
+                    if m.breslow_day.p.is_nan() {
+                        "; no Breslow-Day test (a level has an empty margin)".to_string()
+                    } else {
+                        format!("; Breslow-Day test of equal odds ratios p = {}", num(m.breslow_day.p))
+                    }
                 ));
             } else {
                 cmh_note = Some(format!(
@@ -503,6 +513,23 @@ mod tests {
         assert!(ws.columns.iter().all(|c| c.long_name != "Expected"));
         // The second variable is text: no linear association.
         assert!(!has_statistic(&p, &r, "Linear"));
+    }
+
+    #[test]
+    fn crosstab_text_levels_follow_the_character_order_of_the_first_spelling() {
+        // Measured in Origin: C, D, Z, _u, a, b, e (not case-folded), and a level merged from "B" then "b" sorts as
+        // "B", before "a".
+        let a = text(&["b", "C", "a", "D", "Z", "e", "_u", "B", "b", "a"]);
+        let b = text(&["u"; 10]);
+        let (mut p, ids) = project(vec![a, b]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["C", "D", "Z", "_u", "a", "b", "e", "Total"]);
+        let a = text(&["B", "b", "a", "a"]);
+        let (mut p, ids) = project(vec![a, text(&["u"; 4])]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).unwrap();
+        let ws = &p.workbook(r.book).unwrap().sheets[r.new_sheet.unwrap()];
+        assert_eq!(ws.columns[0].text().unwrap(), ["B", "a", "Total"]);
     }
 
     #[test]
@@ -711,8 +738,9 @@ mod tests {
         assert!(close(value_of(&p, &r, "MH Common Odds Ratio"), 7.0, 1e-12));
         assert!(close(value_of(&p, &r, "MH Common Odds Ratio LCL"), 1.026713, 1e-6));
         assert!(close(value_of(&p, &r, "MH Common Odds Ratio UCL"), 47.725133, 1e-7));
-        assert!(close(value_of(&p, &r, "Breslow-Day Chi-Square"), 8.627331762365145, 1e-9));
-        assert_eq!(value_of(&p, &r, "Breslow-Day DF"), 2.0);
+        // Two layers have an empty margin: Origin leaves Breslow-Day empty and shows 4 degrees of freedom.
+        assert!(value_of(&p, &r, "Breslow-Day Chi-Square").is_nan());
+        assert_eq!(value_of(&p, &r, "Breslow-Day DF"), 4.0);
         assert!(r.notes.iter().any(|n| n.contains("Cochran-Mantel-Haenszel over the 5 levels")), "{:?}", r.notes);
         // The pooled table is still the plain cross tabulation of all layers: 26 without delay, 28 with, 54 rabbits.
         assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [26.0, 28.0, 54.0]);
@@ -790,7 +818,7 @@ mod tests {
         let (mut p, cols) = project(vec![ColumnData::numeric(ids), text(&few)]);
         let err = p.analyze(&request(&cols, Tool::Crosstab(CrosstabSpec::default()))).unwrap_err();
         assert!(err.to_string().contains("too many for a categorical variable"), "{err}");
-        // Exactly the limit is accepted (Origin accepted 260 levels, the most it was asked).
+        // Exactly the limit is accepted (Origin accepted 1001 levels against two, the most it was asked).
         let ids: Vec<f64> = (0..MAX_LEVELS as u32).map(f64::from).collect();
         let few: Vec<&str> = (0..MAX_LEVELS).map(|i| if i % 2 == 0 { "a" } else { "b" }).collect();
         let (mut p, cols) = project(vec![ColumnData::numeric(ids), text(&few)]);

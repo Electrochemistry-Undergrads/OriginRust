@@ -404,12 +404,14 @@ impl Crosstab {
 
 /// The Cochran-Mantel-Haenszel analysis of a 2 x 2 table in each of K layers (strata): the test of no
 /// association given the layer, the Mantel-Haenszel common odds ratio with Robins-Breslow-Greenland limits, and
-/// Breslow-Day's test that the odds ratio is the same in every layer. Textbook definitions (Agresti, Categorical
-/// Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980); checked against R's
-/// `mantelhaen.test` example and numpy, not against Origin.
+/// Breslow-Day's test (with Tarone's correction) that the odds ratio is the same in every layer. Textbook
+/// definitions (Agresti, Categorical Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980);
+/// checked against R's `mantelhaen.test` example and against Origin's report (statistics.md 15.2: the CMH
+/// statistic, the common odds ratio with its limits, `ln` of it and its standard error, Breslow-Day and
+/// Tarone's version, to 1e-12 on seven designs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cmh {
-    /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1 (R's default; `correct = TRUE`).
+    /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1 (R's default; `correct = TRUE`; the one Origin shows).
     pub corrected: ChiSquareTest,
     /// The same without the continuity correction.
     pub uncorrected: ChiSquareTest,
@@ -417,15 +419,22 @@ pub struct Cmh {
     pub odds_ratio: f64,
     /// Robins-Breslow-Greenland limits at `1 - alpha` (NaN where the estimate is 0 or infinite).
     pub odds_ratio_limits: (f64, f64),
-    /// Breslow-Day's homogeneity test over the layers whose margins are all positive, df = those layers - 1;
-    /// `None` with fewer than two such layers or no finite positive common odds ratio.
-    pub breslow_day: Option<ChiSquareTest>,
+    /// Standard error of `ln` of the common odds ratio (the square root of the Robins-Breslow-Greenland variance;
+    /// NaN where the estimate is 0 or infinite).
+    pub log_odds_ratio_se: f64,
+    /// Breslow-Day's homogeneity test, df = layers - 1. Origin leaves the statistic and p empty (NaN here, the df
+    /// stays) when any layer has an empty margin, and so does this.
+    pub breslow_day: ChiSquareTest,
+    /// Breslow-Day with Tarone's correction `X - (sum (a - A))^2 / sum Var(A)` (the second row of Origin's pair).
+    pub tarone: ChiSquareTest,
 }
 
-/// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, or
-/// when no layer of at least two cases has a variance (no information about the association).
+/// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, when
+/// there are fewer than two layers (Origin shows only the plain odds ratio then) or when no layer of at least two
+/// cases has a variance (no information about the association). A layer of one case is left out of the sums; Origin
+/// shows zeros everywhere in that situation (a known difference).
 pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
-    if strata.iter().flatten().flatten().any(|c| !c.is_finite() || *c < 0.0) {
+    if strata.len() < 2 || strata.iter().flatten().flatten().any(|c| !c.is_finite() || *c < 0.0) {
         return None;
     }
     let (mut sum_a, mut sum_e, mut sum_v) = (0.0, 0.0, 0.0);
@@ -454,33 +463,35 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let x_c = (diff - 0.5).max(0.0).powi(2) / sum_v;
     let x_u = diff * diff / sum_v;
     let odds_ratio = r / s;
-    let odds_ratio_limits = if odds_ratio > 0.0 && odds_ratio.is_finite() {
-        let var = pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s);
-        let half = z_two_sided(alpha) * var.sqrt();
-        (odds_ratio * (-half).exp(), odds_ratio * half.exp())
-    } else {
-        (f64::NAN, f64::NAN)
-    };
-    let breslow_day = (odds_ratio > 0.0 && odds_ratio.is_finite()).then(|| breslow_day(strata, odds_ratio)).flatten();
+    let usable = odds_ratio > 0.0 && odds_ratio.is_finite();
+    let se = if usable { (pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s)).sqrt() } else { f64::NAN };
+    let half = z_two_sided(alpha) * se;
+    let odds_ratio_limits = if usable { (odds_ratio * (-half).exp(), odds_ratio * half.exp()) } else { (f64::NAN, f64::NAN) };
+    let df = (strata.len() - 1) as f64;
+    let (bd, tarone) = if usable { breslow_day(strata, odds_ratio) } else { None }.unwrap_or((f64::NAN, f64::NAN));
+    let chi = |x: f64| ChiSquareTest { statistic: x, df, p: if x.is_nan() { f64::NAN } else { chi_square_sf(x, df) } };
     Some(Cmh {
         corrected: ChiSquareTest { statistic: x_c, df: 1.0, p: chi_square_sf(x_c, 1.0) },
         uncorrected: ChiSquareTest { statistic: x_u, df: 1.0, p: chi_square_sf(x_u, 1.0) },
         odds_ratio,
         odds_ratio_limits,
-        breslow_day,
+        log_odds_ratio_se: se,
+        breslow_day: chi(bd),
+        tarone: chi(tarone),
     })
 }
 
 /// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
 /// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
-/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`. Layers with an empty margin are left out.
-fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<ChiSquareTest> {
-    let (mut x, mut layers) = (0.0, 0usize);
+/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`, and Tarone's corrected statistic (that minus
+/// `(sum (a - A))^2 / sum Var(A)`). `None` when a layer has an empty margin: Origin leaves both empty then.
+fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<(f64, f64)> {
+    let (mut x, mut dev, mut vars) = (0.0, 0.0, 0.0);
     for t in strata {
         let ([a, b], [c, d]) = (t[0], t[1]);
         let (n1, n2, m1, m2) = (a + b, c + d, a + c, b + d);
         if n1 <= 0.0 || n2 <= 0.0 || m1 <= 0.0 || m2 <= 0.0 {
-            continue;
+            return None;
         }
         let (mut lo, mut hi) = ((m1 - n2).max(0.0), n1.min(m1));
         let f = |e: f64| e * (n2 - m1 + e) - psi * (n1 - e) * (m1 - e);
@@ -494,15 +505,14 @@ fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<ChiSquareTest> {
         }
         let e = 0.5 * (lo + hi);
         let var = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (m1 - e) + 1.0 / (n2 - m1 + e));
-        if var > 0.0 && var.is_finite() {
-            x += (a - e).powi(2) / var;
-            layers += 1;
+        if !(var > 0.0 && var.is_finite()) {
+            return None;
         }
+        x += (a - e).powi(2) / var;
+        dev += a - e;
+        vars += var;
     }
-    (layers >= 2).then(|| {
-        let df = (layers - 1) as f64;
-        ChiSquareTest { statistic: x, df, p: chi_square_sf(x, df) }
-    })
+    Some((x, (x - dev * dev / vars).max(0.0)))
 }
 
 #[cfg(test)]
@@ -513,8 +523,7 @@ mod tests {
     fn cmh_matches_r_mantelhaen_test_on_the_penicillin_rabbits() {
         // R's `mantelhaen.test(Rabbits)` (datasets help page): Mantel-Haenszel X-squared 3.9286, p 0.04747,
         // common odds ratio 7, 95 % limits 1.026713 and 47.725133; without the correction 5.6571 (numpy, the
-        // same formulas). Breslow-Day over the three layers with full margins: 8.627331762365145, df 2 (numpy,
-        // re-workspace/scratch/stats-origin/cmh/cmh_ref.py).
+        // same formulas). Two layers have an empty margin, so Origin (and this) leave Breslow-Day empty with df 4.
         let rabbits = [
             [[0.0, 6.0], [0.0, 5.0]],
             [[3.0, 3.0], [0.0, 6.0]],
@@ -528,11 +537,21 @@ mod tests {
         assert!((c.uncorrected.statistic - 5.6571428571428575).abs() < 1e-12);
         assert!((c.odds_ratio - 7.0).abs() < 1e-12);
         assert!((c.odds_ratio_limits.0 - 1.026713).abs() < 1e-6 && (c.odds_ratio_limits.1 - 47.725133).abs() < 1e-6);
-        let bd = c.breslow_day.unwrap();
-        assert!((bd.statistic - 8.627331762365145).abs() < 1e-9 && bd.df == 2.0);
+        assert!(c.breslow_day.statistic.is_nan() && c.breslow_day.p.is_nan() && c.breslow_day.df == 4.0);
+        assert!(c.tarone.statistic.is_nan() && c.tarone.df == 4.0);
+        // Origin's report for three full layers (12,5,7,9), (4,11,9,6), (8,3,2,10): 1.0818681253803502 (p 0.298280019179),
+        // Breslow-Day 11.723676008521945 and Tarone 11.699255455886071 (df 2), odds ratio 1.633891153747.
+        let full = [[[12.0, 5.0], [7.0, 9.0]], [[4.0, 11.0], [9.0, 6.0]], [[8.0, 3.0], [2.0, 10.0]]];
+        let c = cmh(&full, 0.05).unwrap();
+        assert!((c.corrected.statistic - 1.0818681253803502).abs() < 1e-12);
+        assert!((c.breslow_day.statistic - 11.723676008521945).abs() < 1e-10 && c.breslow_day.df == 2.0);
+        assert!((c.tarone.statistic - 11.699255455886071).abs() < 1e-10);
+        assert!((c.log_odds_ratio_se - 0.41257173005).abs() < 1e-9);
         // Negative counts or no layer with a variance: nothing to report.
         assert!(cmh(&[[[1.0, -1.0], [2.0, 3.0]]], 0.05).is_none());
-        assert!(cmh(&[[[0.0, 6.0], [0.0, 5.0]]], 0.05).is_none());
+        assert!(cmh(&[[[0.0, 6.0], [0.0, 5.0]], [[0.0, 3.0], [0.0, 2.0]]], 0.05).is_none());
+        // One layer: Origin shows the plain odds ratio only.
+        assert!(cmh(&[[[12.0, 5.0], [7.0, 9.0]]], 0.05).is_none());
     }
 
     #[test]

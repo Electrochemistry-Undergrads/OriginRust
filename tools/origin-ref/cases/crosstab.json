@@ -3149,9 +3149,6 @@
     "alpha": 0.05,
     "id": "zero_0",
     "origin_opts": ""
-   },
-   "known": {
-    "odds": "A zero in the first cell (zero_0) or the last cell (zero_3): Origin gives odds ratio 0 with limits 0 and 0 (a d = 0 or a a = 0 numerator); with an empty b or c it prints nothing, like Sheaf. Sheaf gives nothing for every empty cell."
    }
   },
   {
@@ -3266,9 +3263,6 @@
     "alpha": 0.05,
     "id": "zero_3",
     "origin_opts": ""
-   },
-   "known": {
-    "odds": "A zero in the first cell (zero_0) or the last cell (zero_3): Origin gives odds ratio 0 with limits 0 and 0 (a d = 0 or a a = 0 numerator); with an empty b or c it prints nothing, like Sheaf. Sheaf gives nothing for every empty cell."
    }
   },
   {
@@ -3510,9 +3504,7220 @@
     "id": "kappa_negative",
     "origin_opts": "",
     "shift": 0
+   }
+  },
+  {
+   "id": "fisher2_2_2_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_2_2_2",
+   "args": {
+    "table": [
+     [
+      2,
+      2
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_2_2_2_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_0_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_0_0_4",
+   "args": {
+    "table": [
+     [
+      4,
+      0
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_4_0_0_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_5_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_5_5_0",
+   "args": {
+    "table": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_0_5_5_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_2_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_2_2_3",
+   "args": {
+    "table": [
+     [
+      3,
+      2
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_3_2_2_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_0_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_0_0_5",
+   "args": {
+    "table": [
+     [
+      5,
+      0
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_5_0_0_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_5_4_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_1_5_4_0",
+   "args": {
+    "table": [
+     [
+      1,
+      5
+     ],
+     [
+      4,
+      0
+     ]
+    ],
+    "id": "fisher2_1_5_4_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_4_3_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_2_4_3_1",
+   "args": {
+    "table": [
+     [
+      2,
+      4
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "id": "fisher2_2_4_3_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_3_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_3_3_2_2",
+   "args": {
+    "table": [
+     [
+      3,
+      3
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_3_3_2_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_2_1_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_4_2_1_3",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "id": "fisher2_4_2_1_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_1_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_5_1_0_4",
+   "args": {
+    "table": [
+     [
+      5,
+      1
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_5_1_0_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_5_3_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_2_5_3_0",
+   "args": {
+    "table": [
+     [
+      2,
+      5
+     ],
+     [
+      3,
+      0
+     ]
+    ],
+    "id": "fisher2_2_5_3_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_4_2_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_3_4_2_1",
+   "args": {
+    "table": [
+     [
+      3,
+      4
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "id": "fisher2_3_4_2_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_3_1_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_4_3_1_2",
+   "args": {
+    "table": [
+     [
+      4,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "id": "fisher2_4_3_1_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_2_0_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_5_2_0_3",
+   "args": {
+    "table": [
+     [
+      5,
+      2
+     ],
+     [
+      0,
+      3
+     ]
+    ],
+    "id": "fisher2_5_2_0_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_8_8_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_8_8_0",
+   "args": {
+    "table": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      0
+     ]
+    ],
+    "id": "fisher2_0_8_8_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_7_7_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_7_7_1",
+   "args": {
+    "table": [
+     [
+      1,
+      7
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "fisher2_1_7_7_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_5_5_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_5_5_3",
+   "args": {
+    "table": [
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "id": "fisher2_3_5_5_3",
+    "origin_opts": ""
    },
    "known": {
-    "kappa_p1": "Prob>z of a negative kappa (z -2.309): Origin gives 0.01046, the lower tail Phi(z), where Sheaf gives the upper tail 1 - Phi(z) = 0.98954; the two-sided p (twice 0.01046) agrees."
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_4_4_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_4_4_4",
+   "args": {
+    "table": [
+     [
+      4,
+      4
+     ],
+     [
+      4,
+      4
+     ]
+    ],
+    "id": "fisher2_4_4_4_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_3_3_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_3_3_5",
+   "args": {
+    "table": [
+     [
+      5,
+      3
+     ],
+     [
+      3,
+      5
+     ]
+    ],
+    "id": "fisher2_5_3_3_5",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_1_1_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_7_1_1_7",
+   "args": {
+    "table": [
+     [
+      7,
+      1
+     ],
+     [
+      1,
+      7
+     ]
+    ],
+    "id": "fisher2_7_1_1_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_0_0_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_8_0_0_8",
+   "args": {
+    "table": [
+     [
+      8,
+      0
+     ],
+     [
+      0,
+      8
+     ]
+    ],
+    "id": "fisher2_8_0_0_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_8_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_2_8_5_0",
+   "args": {
+    "table": [
+     [
+      2,
+      8
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_2_8_5_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_7_4_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_3_7_4_1",
+   "args": {
+    "table": [
+     [
+      3,
+      7
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "id": "fisher2_3_7_4_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_6_3_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_4_6_3_2",
+   "args": {
+    "table": [
+     [
+      4,
+      6
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "id": "fisher2_4_6_3_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_5_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_5_5_2_3",
+   "args": {
+    "table": [
+     [
+      5,
+      5
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_5_5_2_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_4_1_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_6_4_1_4",
+   "args": {
+    "table": [
+     [
+      6,
+      4
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "id": "fisher2_6_4_1_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_3_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_7_3_0_5",
+   "args": {
+    "table": [
+     [
+      7,
+      3
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_7_3_0_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_10_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_10_10_0",
+   "args": {
+    "table": [
+     [
+      0,
+      10
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_0_10_10_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_10_0_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_10_0_0_10",
+   "args": {
+    "table": [
+     [
+      10,
+      0
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_10_0_0_10",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_2_10_8_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_2_10_8_0",
+   "args": {
+    "table": [
+     [
+      2,
+      10
+     ],
+     [
+      8,
+      0
+     ]
+    ],
+    "id": "fisher2_2_10_8_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_9_7_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_3_9_7_1",
+   "args": {
+    "table": [
+     [
+      3,
+      9
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "fisher2_3_9_7_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_8_6_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_4_8_6_2",
+   "args": {
+    "table": [
+     [
+      4,
+      8
+     ],
+     [
+      6,
+      2
+     ]
+    ],
+    "id": "fisher2_4_8_6_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_7_5_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_5_7_5_3",
+   "args": {
+    "table": [
+     [
+      5,
+      7
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "id": "fisher2_5_7_5_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_6_6_4_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_6_6_4_4",
+   "args": {
+    "table": [
+     [
+      6,
+      6
+     ],
+     [
+      4,
+      4
+     ]
+    ],
+    "id": "fisher2_6_6_4_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_5_3_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_7_5_3_5",
+   "args": {
+    "table": [
+     [
+      7,
+      5
+     ],
+     [
+      3,
+      5
+     ]
+    ],
+    "id": "fisher2_7_5_3_5",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_8_4_2_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_8_4_2_6",
+   "args": {
+    "table": [
+     [
+      8,
+      4
+     ],
+     [
+      2,
+      6
+     ]
+    ],
+    "id": "fisher2_8_4_2_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_3_1_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_9_3_1_7",
+   "args": {
+    "table": [
+     [
+      9,
+      3
+     ],
+     [
+      1,
+      7
+     ]
+    ],
+    "id": "fisher2_9_3_1_7",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_10_2_0_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_10_2_0_8",
+   "args": {
+    "table": [
+     [
+      10,
+      2
+     ],
+     [
+      0,
+      8
+     ]
+    ],
+    "id": "fisher2_10_2_0_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_10_5_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_5_10_5_0",
+   "args": {
+    "table": [
+     [
+      5,
+      10
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "id": "fisher2_5_10_5_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_9_4_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_6_9_4_1",
+   "args": {
+    "table": [
+     [
+      6,
+      9
+     ],
+     [
+      4,
+      1
+     ]
+    ],
+    "id": "fisher2_6_9_4_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_8_3_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_7_8_3_2",
+   "args": {
+    "table": [
+     [
+      7,
+      8
+     ],
+     [
+      3,
+      2
+     ]
+    ],
+    "id": "fisher2_7_8_3_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_7_2_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_8_7_2_3",
+   "args": {
+    "table": [
+     [
+      8,
+      7
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "id": "fisher2_8_7_2_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_6_1_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_9_6_1_4",
+   "args": {
+    "table": [
+     [
+      9,
+      6
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "id": "fisher2_9_6_1_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_5_0_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_10_5_0_5",
+   "args": {
+    "table": [
+     [
+      10,
+      5
+     ],
+     [
+      0,
+      5
+     ]
+    ],
+    "id": "fisher2_10_5_0_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_15_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_5_15_10_0",
+   "args": {
+    "table": [
+     [
+      5,
+      15
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_5_15_10_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_6_14_9_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_6_14_9_1",
+   "args": {
+    "table": [
+     [
+      6,
+      14
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "fisher2_6_14_9_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_13_8_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_7_13_8_2",
+   "args": {
+    "table": [
+     [
+      7,
+      13
+     ],
+     [
+      8,
+      2
+     ]
+    ],
+    "id": "fisher2_7_13_8_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_12_7_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_8_12_7_3",
+   "args": {
+    "table": [
+     [
+      8,
+      12
+     ],
+     [
+      7,
+      3
+     ]
+    ],
+    "id": "fisher2_8_12_7_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_9_11_6_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_9_11_6_4",
+   "args": {
+    "table": [
+     [
+      9,
+      11
+     ],
+     [
+      6,
+      4
+     ]
+    ],
+    "id": "fisher2_9_11_6_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_10_5_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_10_10_5_5",
+   "args": {
+    "table": [
+     [
+      10,
+      10
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "id": "fisher2_10_10_5_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_9_4_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_11_9_4_6",
+   "args": {
+    "table": [
+     [
+      11,
+      9
+     ],
+     [
+      4,
+      6
+     ]
+    ],
+    "id": "fisher2_11_9_4_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_12_8_3_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_12_8_3_7",
+   "args": {
+    "table": [
+     [
+      12,
+      8
+     ],
+     [
+      3,
+      7
+     ]
+    ],
+    "id": "fisher2_12_8_3_7",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_13_7_2_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_13_7_2_8",
+   "args": {
+    "table": [
+     [
+      13,
+      7
+     ],
+     [
+      2,
+      8
+     ]
+    ],
+    "id": "fisher2_13_7_2_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_14_6_1_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_14_6_1_9",
+   "args": {
+    "table": [
+     [
+      14,
+      6
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "id": "fisher2_14_6_1_9",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_15_5_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_15_5_0_10",
+   "args": {
+    "table": [
+     [
+      15,
+      5
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_15_5_0_10",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_0_20_20_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=20;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=20;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_20_20_0",
+   "args": {
+    "table": [
+     [
+      0,
+      20
+     ],
+     [
+      20,
+      0
+     ]
+    ],
+    "id": "fisher2_0_20_20_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_19_19_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=19;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=19;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_19_19_1",
+   "args": {
+    "table": [
+     [
+      1,
+      19
+     ],
+     [
+      19,
+      1
+     ]
+    ],
+    "id": "fisher2_1_19_19_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_18_18_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=18;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=18;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_18_18_2",
+   "args": {
+    "table": [
+     [
+      2,
+      18
+     ],
+     [
+      18,
+      2
+     ]
+    ],
+    "id": "fisher2_2_18_18_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_17_17_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=17;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=17;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_17_17_3",
+   "args": {
+    "table": [
+     [
+      3,
+      17
+     ],
+     [
+      17,
+      3
+     ]
+    ],
+    "id": "fisher2_3_17_17_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_16_16_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=16;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=16;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_16_16_4",
+   "args": {
+    "table": [
+     [
+      4,
+      16
+     ],
+     [
+      16,
+      4
+     ]
+    ],
+    "id": "fisher2_4_16_16_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_15_15_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=15;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_15_15_5",
+   "args": {
+    "table": [
+     [
+      5,
+      15
+     ],
+     [
+      15,
+      5
+     ]
+    ],
+    "id": "fisher2_5_15_15_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_14_14_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=14;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_6_14_14_6",
+   "args": {
+    "table": [
+     [
+      6,
+      14
+     ],
+     [
+      14,
+      6
+     ]
+    ],
+    "id": "fisher2_6_14_14_6",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_13_13_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=13;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_7_13_13_7",
+   "args": {
+    "table": [
+     [
+      7,
+      13
+     ],
+     [
+      13,
+      7
+     ]
+    ],
+    "id": "fisher2_7_13_13_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_12_12_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=12;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_8_12_12_8",
+   "args": {
+    "table": [
+     [
+      8,
+      12
+     ],
+     [
+      12,
+      8
+     ]
+    ],
+    "id": "fisher2_8_12_12_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_11_11_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=11;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_9_11_11_9",
+   "args": {
+    "table": [
+     [
+      9,
+      11
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "id": "fisher2_9_11_11_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_10_10_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_10_10_10_10",
+   "args": {
+    "table": [
+     [
+      10,
+      10
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "id": "fisher2_10_10_10_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_9_9_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_11_9_9_11",
+   "args": {
+    "table": [
+     [
+      11,
+      9
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "id": "fisher2_11_9_9_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_16_4_4_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=16;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=16;"
+   ],
+   "sheet_name": "Rfisher2_16_4_4_16",
+   "args": {
+    "table": [
+     [
+      16,
+      4
+     ],
+     [
+      4,
+      16
+     ]
+    ],
+    "id": "fisher2_16_4_4_16",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_17_3_3_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=17;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=17;"
+   ],
+   "sheet_name": "Rfisher2_17_3_3_17",
+   "args": {
+    "table": [
+     [
+      17,
+      3
+     ],
+     [
+      3,
+      17
+     ]
+    ],
+    "id": "fisher2_17_3_3_17",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_18_2_2_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=18;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=18;"
+   ],
+   "sheet_name": "Rfisher2_18_2_2_18",
+   "args": {
+    "table": [
+     [
+      18,
+      2
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "id": "fisher2_18_2_2_18",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_19_1_1_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=19;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=19;"
+   ],
+   "sheet_name": "Rfisher2_19_1_1_19",
+   "args": {
+    "table": [
+     [
+      19,
+      1
+     ],
+     [
+      1,
+      19
+     ]
+    ],
+    "id": "fisher2_19_1_1_19",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_20_0_0_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=20;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=20;"
+   ],
+   "sheet_name": "Rfisher2_20_0_0_20",
+   "args": {
+    "table": [
+     [
+      20,
+      0
+     ],
+     [
+      0,
+      20
+     ]
+    ],
+    "id": "fisher2_20_0_0_20",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_20_15_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=20;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=15;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_5_20_15_0",
+   "args": {
+    "table": [
+     [
+      5,
+      20
+     ],
+     [
+      15,
+      0
+     ]
+    ],
+    "id": "fisher2_5_20_15_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_19_14_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=19;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=14;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_6_19_14_1",
+   "args": {
+    "table": [
+     [
+      6,
+      19
+     ],
+     [
+      14,
+      1
+     ]
+    ],
+    "id": "fisher2_6_19_14_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_18_13_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=18;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=13;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_7_18_13_2",
+   "args": {
+    "table": [
+     [
+      7,
+      18
+     ],
+     [
+      13,
+      2
+     ]
+    ],
+    "id": "fisher2_7_18_13_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_17_12_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=17;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=12;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_8_17_12_3",
+   "args": {
+    "table": [
+     [
+      8,
+      17
+     ],
+     [
+      12,
+      3
+     ]
+    ],
+    "id": "fisher2_8_17_12_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_9_16_11_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=16;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=11;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_9_16_11_4",
+   "args": {
+    "table": [
+     [
+      9,
+      16
+     ],
+     [
+      11,
+      4
+     ]
+    ],
+    "id": "fisher2_9_16_11_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_15_10_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_10_15_10_5",
+   "args": {
+    "table": [
+     [
+      10,
+      15
+     ],
+     [
+      10,
+      5
+     ]
+    ],
+    "id": "fisher2_10_15_10_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_14_9_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_11_14_9_6",
+   "args": {
+    "table": [
+     [
+      11,
+      14
+     ],
+     [
+      9,
+      6
+     ]
+    ],
+    "id": "fisher2_11_14_9_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_12_13_8_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_12_13_8_7",
+   "args": {
+    "table": [
+     [
+      12,
+      13
+     ],
+     [
+      8,
+      7
+     ]
+    ],
+    "id": "fisher2_12_13_8_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_13_12_7_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_13_12_7_8",
+   "args": {
+    "table": [
+     [
+      13,
+      12
+     ],
+     [
+      7,
+      8
+     ]
+    ],
+    "id": "fisher2_13_12_7_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_14_11_6_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_14_11_6_9",
+   "args": {
+    "table": [
+     [
+      14,
+      11
+     ],
+     [
+      6,
+      9
+     ]
+    ],
+    "id": "fisher2_14_11_6_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_15_10_5_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_15_10_5_10",
+   "args": {
+    "table": [
+     [
+      15,
+      10
+     ],
+     [
+      5,
+      10
+     ]
+    ],
+    "id": "fisher2_15_10_5_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_16_9_4_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=16;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_16_9_4_11",
+   "args": {
+    "table": [
+     [
+      16,
+      9
+     ],
+     [
+      4,
+      11
+     ]
+    ],
+    "id": "fisher2_16_9_4_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_17_8_3_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=17;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=12;"
+   ],
+   "sheet_name": "Rfisher2_17_8_3_12",
+   "args": {
+    "table": [
+     [
+      17,
+      8
+     ],
+     [
+      3,
+      12
+     ]
+    ],
+    "id": "fisher2_17_8_3_12",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_18_7_2_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=18;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=13;"
+   ],
+   "sheet_name": "Rfisher2_18_7_2_13",
+   "args": {
+    "table": [
+     [
+      18,
+      7
+     ],
+     [
+      2,
+      13
+     ]
+    ],
+    "id": "fisher2_18_7_2_13",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_19_6_1_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=19;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=14;"
+   ],
+   "sheet_name": "Rfisher2_19_6_1_14",
+   "args": {
+    "table": [
+     [
+      19,
+      6
+     ],
+     [
+      1,
+      14
+     ]
+    ],
+    "id": "fisher2_19_6_1_14",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_20_5_0_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=20;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=15;"
+   ],
+   "sheet_name": "Rfisher2_20_5_0_15",
+   "args": {
+    "table": [
+     [
+      20,
+      5
+     ],
+     [
+      0,
+      15
+     ]
+    ],
+    "id": "fisher2_20_5_0_15",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_20_10_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=20;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_10_20_10_0",
+   "args": {
+    "table": [
+     [
+      10,
+      20
+     ],
+     [
+      10,
+      0
+     ]
+    ],
+    "id": "fisher2_10_20_10_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_19_9_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=19;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_11_19_9_1",
+   "args": {
+    "table": [
+     [
+      11,
+      19
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "fisher2_11_19_9_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_12_18_8_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=18;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_12_18_8_2",
+   "args": {
+    "table": [
+     [
+      12,
+      18
+     ],
+     [
+      8,
+      2
+     ]
+    ],
+    "id": "fisher2_12_18_8_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_13_17_7_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=17;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_13_17_7_3",
+   "args": {
+    "table": [
+     [
+      13,
+      17
+     ],
+     [
+      7,
+      3
+     ]
+    ],
+    "id": "fisher2_13_17_7_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_14_16_6_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=16;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_14_16_6_4",
+   "args": {
+    "table": [
+     [
+      14,
+      16
+     ],
+     [
+      6,
+      4
+     ]
+    ],
+    "id": "fisher2_14_16_6_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_15_15_5_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_15_15_5_5",
+   "args": {
+    "table": [
+     [
+      15,
+      15
+     ],
+     [
+      5,
+      5
+     ]
+    ],
+    "id": "fisher2_15_15_5_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_16_14_4_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=16;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_16_14_4_6",
+   "args": {
+    "table": [
+     [
+      16,
+      14
+     ],
+     [
+      4,
+      6
+     ]
+    ],
+    "id": "fisher2_16_14_4_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_17_13_3_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=17;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_17_13_3_7",
+   "args": {
+    "table": [
+     [
+      17,
+      13
+     ],
+     [
+      3,
+      7
+     ]
+    ],
+    "id": "fisher2_17_13_3_7",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_18_12_2_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=18;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_18_12_2_8",
+   "args": {
+    "table": [
+     [
+      18,
+      12
+     ],
+     [
+      2,
+      8
+     ]
+    ],
+    "id": "fisher2_18_12_2_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_19_11_1_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=19;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_19_11_1_9",
+   "args": {
+    "table": [
+     [
+      19,
+      11
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "id": "fisher2_19_11_1_9",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_20_10_0_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=20;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_20_10_0_10",
+   "args": {
+    "table": [
+     [
+      20,
+      10
+     ],
+     [
+      0,
+      10
+     ]
+    ],
+    "id": "fisher2_20_10_0_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_25_20_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=25;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=20;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_5_25_20_0",
+   "args": {
+    "table": [
+     [
+      5,
+      25
+     ],
+     [
+      20,
+      0
+     ]
+    ],
+    "id": "fisher2_5_25_20_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_24_19_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=24;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=19;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_6_24_19_1",
+   "args": {
+    "table": [
+     [
+      6,
+      24
+     ],
+     [
+      19,
+      1
+     ]
+    ],
+    "id": "fisher2_6_24_19_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_23_18_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=23;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=18;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_7_23_18_2",
+   "args": {
+    "table": [
+     [
+      7,
+      23
+     ],
+     [
+      18,
+      2
+     ]
+    ],
+    "id": "fisher2_7_23_18_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_22_17_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=22;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=17;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_8_22_17_3",
+   "args": {
+    "table": [
+     [
+      8,
+      22
+     ],
+     [
+      17,
+      3
+     ]
+    ],
+    "id": "fisher2_8_22_17_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_9_21_16_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=21;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=16;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_9_21_16_4",
+   "args": {
+    "table": [
+     [
+      9,
+      21
+     ],
+     [
+      16,
+      4
+     ]
+    ],
+    "id": "fisher2_9_21_16_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_20_15_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=20;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=15;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_10_20_15_5",
+   "args": {
+    "table": [
+     [
+      10,
+      20
+     ],
+     [
+      15,
+      5
+     ]
+    ],
+    "id": "fisher2_10_20_15_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_19_14_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=19;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=14;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_11_19_14_6",
+   "args": {
+    "table": [
+     [
+      11,
+      19
+     ],
+     [
+      14,
+      6
+     ]
+    ],
+    "id": "fisher2_11_19_14_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_12_18_13_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=18;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=13;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_12_18_13_7",
+   "args": {
+    "table": [
+     [
+      12,
+      18
+     ],
+     [
+      13,
+      7
+     ]
+    ],
+    "id": "fisher2_12_18_13_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_13_17_12_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=17;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=12;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_13_17_12_8",
+   "args": {
+    "table": [
+     [
+      13,
+      17
+     ],
+     [
+      12,
+      8
+     ]
+    ],
+    "id": "fisher2_13_17_12_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_14_16_11_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=16;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=11;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_14_16_11_9",
+   "args": {
+    "table": [
+     [
+      14,
+      16
+     ],
+     [
+      11,
+      9
+     ]
+    ],
+    "id": "fisher2_14_16_11_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_15_15_10_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_15_15_10_10",
+   "args": {
+    "table": [
+     [
+      15,
+      15
+     ],
+     [
+      10,
+      10
+     ]
+    ],
+    "id": "fisher2_15_15_10_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_16_14_9_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=16;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_16_14_9_11",
+   "args": {
+    "table": [
+     [
+      16,
+      14
+     ],
+     [
+      9,
+      11
+     ]
+    ],
+    "id": "fisher2_16_14_9_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_17_13_8_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=17;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=12;"
+   ],
+   "sheet_name": "Rfisher2_17_13_8_12",
+   "args": {
+    "table": [
+     [
+      17,
+      13
+     ],
+     [
+      8,
+      12
+     ]
+    ],
+    "id": "fisher2_17_13_8_12",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_18_12_7_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=18;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=13;"
+   ],
+   "sheet_name": "Rfisher2_18_12_7_13",
+   "args": {
+    "table": [
+     [
+      18,
+      12
+     ],
+     [
+      7,
+      13
+     ]
+    ],
+    "id": "fisher2_18_12_7_13",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_19_11_6_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=19;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=14;"
+   ],
+   "sheet_name": "Rfisher2_19_11_6_14",
+   "args": {
+    "table": [
+     [
+      19,
+      11
+     ],
+     [
+      6,
+      14
+     ]
+    ],
+    "id": "fisher2_19_11_6_14",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_20_10_5_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=20;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=15;"
+   ],
+   "sheet_name": "Rfisher2_20_10_5_15",
+   "args": {
+    "table": [
+     [
+      20,
+      10
+     ],
+     [
+      5,
+      15
+     ]
+    ],
+    "id": "fisher2_20_10_5_15",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_21_9_4_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=21;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=16;"
+   ],
+   "sheet_name": "Rfisher2_21_9_4_16",
+   "args": {
+    "table": [
+     [
+      21,
+      9
+     ],
+     [
+      4,
+      16
+     ]
+    ],
+    "id": "fisher2_21_9_4_16",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_22_8_3_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=22;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=17;"
+   ],
+   "sheet_name": "Rfisher2_22_8_3_17",
+   "args": {
+    "table": [
+     [
+      22,
+      8
+     ],
+     [
+      3,
+      17
+     ]
+    ],
+    "id": "fisher2_22_8_3_17",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_23_7_2_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=23;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=18;"
+   ],
+   "sheet_name": "Rfisher2_23_7_2_18",
+   "args": {
+    "table": [
+     [
+      23,
+      7
+     ],
+     [
+      2,
+      18
+     ]
+    ],
+    "id": "fisher2_23_7_2_18",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_24_6_1_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=24;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=19;"
+   ],
+   "sheet_name": "Rfisher2_24_6_1_19",
+   "args": {
+    "table": [
+     [
+      24,
+      6
+     ],
+     [
+      1,
+      19
+     ]
+    ],
+    "id": "fisher2_24_6_1_19",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_25_5_0_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=25;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=20;"
+   ],
+   "sheet_name": "Rfisher2_25_5_0_20",
+   "args": {
+    "table": [
+     [
+      25,
+      5
+     ],
+     [
+      0,
+      20
+     ]
+    ],
+    "id": "fisher2_25_5_0_20",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_12_6_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_0_12_6_6",
+   "args": {
+    "table": [
+     [
+      0,
+      12
+     ],
+     [
+      6,
+      6
+     ]
+    ],
+    "id": "fisher2_0_12_6_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_11_5_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_1_11_5_7",
+   "args": {
+    "table": [
+     [
+      1,
+      11
+     ],
+     [
+      5,
+      7
+     ]
+    ],
+    "id": "fisher2_1_11_5_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_10_4_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_2_10_4_8",
+   "args": {
+    "table": [
+     [
+      2,
+      10
+     ],
+     [
+      4,
+      8
+     ]
+    ],
+    "id": "fisher2_2_10_4_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_9_3_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_3_9_3_9",
+   "args": {
+    "table": [
+     [
+      3,
+      9
+     ],
+     [
+      3,
+      9
+     ]
+    ],
+    "id": "fisher2_3_9_3_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_8_2_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_4_8_2_10",
+   "args": {
+    "table": [
+     [
+      4,
+      8
+     ],
+     [
+      2,
+      10
+     ]
+    ],
+    "id": "fisher2_4_8_2_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_7_1_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_5_7_1_11",
+   "args": {
+    "table": [
+     [
+      5,
+      7
+     ],
+     [
+      1,
+      11
+     ]
+    ],
+    "id": "fisher2_5_7_1_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_6_0_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=12;"
+   ],
+   "sheet_name": "Rfisher2_6_6_0_12",
+   "args": {
+    "table": [
+     [
+      6,
+      6
+     ],
+     [
+      0,
+      12
+     ]
+    ],
+    "id": "fisher2_6_6_0_12",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_9_9_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_9_9_0",
+   "args": {
+    "table": [
+     [
+      0,
+      9
+     ],
+     [
+      9,
+      0
+     ]
+    ],
+    "id": "fisher2_0_9_9_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_8_8_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_8_8_1",
+   "args": {
+    "table": [
+     [
+      1,
+      8
+     ],
+     [
+      8,
+      1
+     ]
+    ],
+    "id": "fisher2_1_8_8_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_7_7_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_7_7_2",
+   "args": {
+    "table": [
+     [
+      2,
+      7
+     ],
+     [
+      7,
+      2
+     ]
+    ],
+    "id": "fisher2_2_7_7_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_6_6_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_6_6_3",
+   "args": {
+    "table": [
+     [
+      3,
+      6
+     ],
+     [
+      6,
+      3
+     ]
+    ],
+    "id": "fisher2_3_6_6_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_5_5_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_5_5_4",
+   "args": {
+    "table": [
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      4
+     ]
+    ],
+    "id": "fisher2_4_5_5_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_4_4_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_4_4_5",
+   "args": {
+    "table": [
+     [
+      5,
+      4
+     ],
+     [
+      4,
+      5
+     ]
+    ],
+    "id": "fisher2_5_4_4_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_3_3_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_6_3_3_6",
+   "args": {
+    "table": [
+     [
+      6,
+      3
+     ],
+     [
+      3,
+      6
+     ]
+    ],
+    "id": "fisher2_6_3_3_6",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_2_2_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_7_2_2_7",
+   "args": {
+    "table": [
+     [
+      7,
+      2
+     ],
+     [
+      2,
+      7
+     ]
+    ],
+    "id": "fisher2_7_2_2_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_1_1_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_8_1_1_8",
+   "args": {
+    "table": [
+     [
+      8,
+      1
+     ],
+     [
+      1,
+      8
+     ]
+    ],
+    "id": "fisher2_8_1_1_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_0_0_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_9_0_0_9",
+   "args": {
+    "table": [
+     [
+      9,
+      0
+     ],
+     [
+      0,
+      9
+     ]
+    ],
+    "id": "fisher2_9_0_0_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_0_7_7_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_7_7_0",
+   "args": {
+    "table": [
+     [
+      0,
+      7
+     ],
+     [
+      7,
+      0
+     ]
+    ],
+    "id": "fisher2_0_7_7_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_6_6_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_6_6_1",
+   "args": {
+    "table": [
+     [
+      1,
+      6
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "id": "fisher2_1_6_6_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_5_5_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_5_5_2",
+   "args": {
+    "table": [
+     [
+      2,
+      5
+     ],
+     [
+      5,
+      2
+     ]
+    ],
+    "id": "fisher2_2_5_5_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_4_4_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_4_4_3",
+   "args": {
+    "table": [
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      3
+     ]
+    ],
+    "id": "fisher2_3_4_4_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_3_3_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_3_3_4",
+   "args": {
+    "table": [
+     [
+      4,
+      3
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "id": "fisher2_4_3_3_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_1_1_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_6_1_1_6",
+   "args": {
+    "table": [
+     [
+      6,
+      1
+     ],
+     [
+      1,
+      6
+     ]
+    ],
+    "id": "fisher2_6_1_1_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_0_0_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_7_0_0_7",
+   "args": {
+    "table": [
+     [
+      7,
+      0
+     ],
+     [
+      0,
+      7
+     ]
+    ],
+    "id": "fisher2_7_0_0_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_9_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_2_9_6_0",
+   "args": {
+    "table": [
+     [
+      2,
+      9
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_2_9_6_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_8_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_3_8_5_1",
+   "args": {
+    "table": [
+     [
+      3,
+      8
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_3_8_5_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_7_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_4_7_4_2",
+   "args": {
+    "table": [
+     [
+      4,
+      7
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_4_7_4_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_6_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_5_6_3_3",
+   "args": {
+    "table": [
+     [
+      5,
+      6
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_5_6_3_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_5_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_6_5_2_4",
+   "args": {
+    "table": [
+     [
+      6,
+      5
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_6_5_2_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_4_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_7_4_1_5",
+   "args": {
+    "table": [
+     [
+      7,
+      4
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_7_4_1_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_3_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_8_3_0_6",
+   "args": {
+    "table": [
+     [
+      8,
+      3
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_8_3_0_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_10_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_4_10_6_0",
+   "args": {
+    "table": [
+     [
+      4,
+      10
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_4_10_6_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_5_9_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_5_9_5_1",
+   "args": {
+    "table": [
+     [
+      5,
+      9
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_5_9_5_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_8_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_6_8_4_2",
+   "args": {
+    "table": [
+     [
+      6,
+      8
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_6_8_4_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_7_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_7_7_3_3",
+   "args": {
+    "table": [
+     [
+      7,
+      7
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_7_7_3_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_6_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_8_6_2_4",
+   "args": {
+    "table": [
+     [
+      8,
+      6
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_8_6_2_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_5_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_9_5_1_5",
+   "args": {
+    "table": [
+     [
+      9,
+      5
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_9_5_1_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_4_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_10_4_0_6",
+   "args": {
+    "table": [
+     [
+      10,
+      4
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_10_4_0_6",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_5_35_25_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=35;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=25;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_5_35_25_0",
+   "args": {
+    "table": [
+     [
+      5,
+      35
+     ],
+     [
+      25,
+      0
+     ]
+    ],
+    "id": "fisher2_5_35_25_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_34_24_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=34;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=24;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_6_34_24_1",
+   "args": {
+    "table": [
+     [
+      6,
+      34
+     ],
+     [
+      24,
+      1
+     ]
+    ],
+    "id": "fisher2_6_34_24_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_33_23_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=33;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=23;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_7_33_23_2",
+   "args": {
+    "table": [
+     [
+      7,
+      33
+     ],
+     [
+      23,
+      2
+     ]
+    ],
+    "id": "fisher2_7_33_23_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_32_22_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=32;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=22;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_8_32_22_3",
+   "args": {
+    "table": [
+     [
+      8,
+      32
+     ],
+     [
+      22,
+      3
+     ]
+    ],
+    "id": "fisher2_8_32_22_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_31_21_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=31;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=21;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_9_31_21_4",
+   "args": {
+    "table": [
+     [
+      9,
+      31
+     ],
+     [
+      21,
+      4
+     ]
+    ],
+    "id": "fisher2_9_31_21_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_30_20_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=30;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=20;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_10_30_20_5",
+   "args": {
+    "table": [
+     [
+      10,
+      30
+     ],
+     [
+      20,
+      5
+     ]
+    ],
+    "id": "fisher2_10_30_20_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_29_19_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=29;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=19;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_11_29_19_6",
+   "args": {
+    "table": [
+     [
+      11,
+      29
+     ],
+     [
+      19,
+      6
+     ]
+    ],
+    "id": "fisher2_11_29_19_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_12_28_18_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=28;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=18;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_12_28_18_7",
+   "args": {
+    "table": [
+     [
+      12,
+      28
+     ],
+     [
+      18,
+      7
+     ]
+    ],
+    "id": "fisher2_12_28_18_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_13_27_17_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=27;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=17;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_13_27_17_8",
+   "args": {
+    "table": [
+     [
+      13,
+      27
+     ],
+     [
+      17,
+      8
+     ]
+    ],
+    "id": "fisher2_13_27_17_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_14_26_16_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=26;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=16;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_14_26_16_9",
+   "args": {
+    "table": [
+     [
+      14,
+      26
+     ],
+     [
+      16,
+      9
+     ]
+    ],
+    "id": "fisher2_14_26_16_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_15_25_15_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=25;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=15;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_15_25_15_10",
+   "args": {
+    "table": [
+     [
+      15,
+      25
+     ],
+     [
+      15,
+      10
+     ]
+    ],
+    "id": "fisher2_15_25_15_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_16_24_14_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=16;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=24;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=14;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_16_24_14_11",
+   "args": {
+    "table": [
+     [
+      16,
+      24
+     ],
+     [
+      14,
+      11
+     ]
+    ],
+    "id": "fisher2_16_24_14_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_17_23_13_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=17;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=23;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=13;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=12;"
+   ],
+   "sheet_name": "Rfisher2_17_23_13_12",
+   "args": {
+    "table": [
+     [
+      17,
+      23
+     ],
+     [
+      13,
+      12
+     ]
+    ],
+    "id": "fisher2_17_23_13_12",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_18_22_12_13",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=18;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=22;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=12;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=13;"
+   ],
+   "sheet_name": "Rfisher2_18_22_12_13",
+   "args": {
+    "table": [
+     [
+      18,
+      22
+     ],
+     [
+      12,
+      13
+     ]
+    ],
+    "id": "fisher2_18_22_12_13",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_19_21_11_14",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=19;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=21;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=11;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=14;"
+   ],
+   "sheet_name": "Rfisher2_19_21_11_14",
+   "args": {
+    "table": [
+     [
+      19,
+      21
+     ],
+     [
+      11,
+      14
+     ]
+    ],
+    "id": "fisher2_19_21_11_14",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_20_20_10_15",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=20;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=20;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=15;"
+   ],
+   "sheet_name": "Rfisher2_20_20_10_15",
+   "args": {
+    "table": [
+     [
+      20,
+      20
+     ],
+     [
+      10,
+      15
+     ]
+    ],
+    "id": "fisher2_20_20_10_15",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_21_19_9_16",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=21;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=19;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=16;"
+   ],
+   "sheet_name": "Rfisher2_21_19_9_16",
+   "args": {
+    "table": [
+     [
+      21,
+      19
+     ],
+     [
+      9,
+      16
+     ]
+    ],
+    "id": "fisher2_21_19_9_16",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_22_18_8_17",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=22;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=18;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=17;"
+   ],
+   "sheet_name": "Rfisher2_22_18_8_17",
+   "args": {
+    "table": [
+     [
+      22,
+      18
+     ],
+     [
+      8,
+      17
+     ]
+    ],
+    "id": "fisher2_22_18_8_17",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_23_17_7_18",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=23;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=17;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=18;"
+   ],
+   "sheet_name": "Rfisher2_23_17_7_18",
+   "args": {
+    "table": [
+     [
+      23,
+      17
+     ],
+     [
+      7,
+      18
+     ]
+    ],
+    "id": "fisher2_23_17_7_18",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_24_16_6_19",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=24;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=16;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=19;"
+   ],
+   "sheet_name": "Rfisher2_24_16_6_19",
+   "args": {
+    "table": [
+     [
+      24,
+      16
+     ],
+     [
+      6,
+      19
+     ]
+    ],
+    "id": "fisher2_24_16_6_19",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_25_15_5_20",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=25;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=20;"
+   ],
+   "sheet_name": "Rfisher2_25_15_5_20",
+   "args": {
+    "table": [
+     [
+      25,
+      15
+     ],
+     [
+      5,
+      20
+     ]
+    ],
+    "id": "fisher2_25_15_5_20",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_26_14_4_21",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=26;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=21;"
+   ],
+   "sheet_name": "Rfisher2_26_14_4_21",
+   "args": {
+    "table": [
+     [
+      26,
+      14
+     ],
+     [
+      4,
+      21
+     ]
+    ],
+    "id": "fisher2_26_14_4_21",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_27_13_3_22",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=27;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=22;"
+   ],
+   "sheet_name": "Rfisher2_27_13_3_22",
+   "args": {
+    "table": [
+     [
+      27,
+      13
+     ],
+     [
+      3,
+      22
+     ]
+    ],
+    "id": "fisher2_27_13_3_22",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_28_12_2_23",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=28;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=23;"
+   ],
+   "sheet_name": "Rfisher2_28_12_2_23",
+   "args": {
+    "table": [
+     [
+      28,
+      12
+     ],
+     [
+      2,
+      23
+     ]
+    ],
+    "id": "fisher2_28_12_2_23",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_29_11_1_24",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=29;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=24;"
+   ],
+   "sheet_name": "Rfisher2_29_11_1_24",
+   "args": {
+    "table": [
+     [
+      29,
+      11
+     ],
+     [
+      1,
+      24
+     ]
+    ],
+    "id": "fisher2_29_11_1_24",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_30_10_0_25",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=30;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=25;"
+   ],
+   "sheet_name": "Rfisher2_30_10_0_25",
+   "args": {
+    "table": [
+     [
+      30,
+      10
+     ],
+     [
+      0,
+      25
+     ]
+    ],
+    "id": "fisher2_30_10_0_25",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_15_12_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=15;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=12;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_3_15_12_0",
+   "args": {
+    "table": [
+     [
+      3,
+      15
+     ],
+     [
+      12,
+      0
+     ]
+    ],
+    "id": "fisher2_3_15_12_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_14_11_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=14;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=11;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_4_14_11_1",
+   "args": {
+    "table": [
+     [
+      4,
+      14
+     ],
+     [
+      11,
+      1
+     ]
+    ],
+    "id": "fisher2_4_14_11_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_13_10_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=13;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=10;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_5_13_10_2",
+   "args": {
+    "table": [
+     [
+      5,
+      13
+     ],
+     [
+      10,
+      2
+     ]
+    ],
+    "id": "fisher2_5_13_10_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_12_9_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=12;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=9;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_6_12_9_3",
+   "args": {
+    "table": [
+     [
+      6,
+      12
+     ],
+     [
+      9,
+      3
+     ]
+    ],
+    "id": "fisher2_6_12_9_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_7_11_8_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=11;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=8;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_7_11_8_4",
+   "args": {
+    "table": [
+     [
+      7,
+      11
+     ],
+     [
+      8,
+      4
+     ]
+    ],
+    "id": "fisher2_7_11_8_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_10_7_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_8_10_7_5",
+   "args": {
+    "table": [
+     [
+      8,
+      10
+     ],
+     [
+      7,
+      5
+     ]
+    ],
+    "id": "fisher2_8_10_7_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_9_6_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_9_9_6_6",
+   "args": {
+    "table": [
+     [
+      9,
+      9
+     ],
+     [
+      6,
+      6
+     ]
+    ],
+    "id": "fisher2_9_9_6_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_8_5_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_10_8_5_7",
+   "args": {
+    "table": [
+     [
+      10,
+      8
+     ],
+     [
+      5,
+      7
+     ]
+    ],
+    "id": "fisher2_10_8_5_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_11_7_4_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=11;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_11_7_4_8",
+   "args": {
+    "table": [
+     [
+      11,
+      7
+     ],
+     [
+      4,
+      8
+     ]
+    ],
+    "id": "fisher2_11_7_4_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_12_6_3_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=12;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_12_6_3_9",
+   "args": {
+    "table": [
+     [
+      12,
+      6
+     ],
+     [
+      3,
+      9
+     ]
+    ],
+    "id": "fisher2_12_6_3_9",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_13_5_2_10",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=13;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=10;"
+   ],
+   "sheet_name": "Rfisher2_13_5_2_10",
+   "args": {
+    "table": [
+     [
+      13,
+      5
+     ],
+     [
+      2,
+      10
+     ]
+    ],
+    "id": "fisher2_13_5_2_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_14_4_1_11",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=14;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=11;"
+   ],
+   "sheet_name": "Rfisher2_14_4_1_11",
+   "args": {
+    "table": [
+     [
+      14,
+      4
+     ],
+     [
+      1,
+      11
+     ]
+    ],
+    "id": "fisher2_14_4_1_11",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_15_3_0_12",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=15;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=12;"
+   ],
+   "sheet_name": "Rfisher2_15_3_0_12",
+   "args": {
+    "table": [
+     [
+      15,
+      3
+     ],
+     [
+      0,
+      12
+     ]
+    ],
+    "id": "fisher2_15_3_0_12",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_6_10_4_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_6_10_4_0",
+   "args": {
+    "table": [
+     [
+      6,
+      10
+     ],
+     [
+      4,
+      0
+     ]
+    ],
+    "id": "fisher2_6_10_4_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_9_3_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_7_9_3_1",
+   "args": {
+    "table": [
+     [
+      7,
+      9
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "id": "fisher2_7_9_3_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_8_8_2_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_8_8_2_2",
+   "args": {
+    "table": [
+     [
+      8,
+      8
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher2_8_8_2_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_7_1_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_9_7_1_3",
+   "args": {
+    "table": [
+     [
+      9,
+      7
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "id": "fisher2_9_7_1_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_10_6_0_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_10_6_0_4",
+   "args": {
+    "table": [
+     [
+      10,
+      6
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "id": "fisher2_10_6_0_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_10_7_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=10;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=7;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_3_10_7_0",
+   "args": {
+    "table": [
+     [
+      3,
+      10
+     ],
+     [
+      7,
+      0
+     ]
+    ],
+    "id": "fisher2_3_10_7_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_9_6_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=9;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_4_9_6_1",
+   "args": {
+    "table": [
+     [
+      4,
+      9
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "id": "fisher2_4_9_6_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_8_5_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=8;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_5_8_5_2",
+   "args": {
+    "table": [
+     [
+      5,
+      8
+     ],
+     [
+      5,
+      2
+     ]
+    ],
+    "id": "fisher2_5_8_5_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_7_4_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=7;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_6_7_4_3",
+   "args": {
+    "table": [
+     [
+      6,
+      7
+     ],
+     [
+      4,
+      3
+     ]
+    ],
+    "id": "fisher2_6_7_4_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_6_3_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_7_6_3_4",
+   "args": {
+    "table": [
+     [
+      7,
+      6
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "id": "fisher2_7_6_3_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_5_2_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_8_5_2_5",
+   "args": {
+    "table": [
+     [
+      8,
+      5
+     ],
+     [
+      2,
+      5
+     ]
+    ],
+    "id": "fisher2_8_5_2_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_4_1_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_9_4_1_6",
+   "args": {
+    "table": [
+     [
+      9,
+      4
+     ],
+     [
+      1,
+      6
+     ]
+    ],
+    "id": "fisher2_9_4_1_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_10_3_0_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=10;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_10_3_0_7",
+   "args": {
+    "table": [
+     [
+      10,
+      3
+     ],
+     [
+      0,
+      7
+     ]
+    ],
+    "id": "fisher2_10_3_0_7",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_0_6_6_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=6;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_6_6_0",
+   "args": {
+    "table": [
+     [
+      0,
+      6
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "id": "fisher2_0_6_6_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_5_5_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=5;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_5_5_1",
+   "args": {
+    "table": [
+     [
+      1,
+      5
+     ],
+     [
+      5,
+      1
+     ]
+    ],
+    "id": "fisher2_1_5_5_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_4_4_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=4;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_4_4_2",
+   "args": {
+    "table": [
+     [
+      2,
+      4
+     ],
+     [
+      4,
+      2
+     ]
+    ],
+    "id": "fisher2_2_4_4_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_3_3_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_3_3_3",
+   "args": {
+    "table": [
+     [
+      3,
+      3
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    "id": "fisher2_3_3_3_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_2_2_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=2;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_2_2_4",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      2,
+      4
+     ]
+    ],
+    "id": "fisher2_4_2_2_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_1_1_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=1;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_1_1_5",
+   "args": {
+    "table": [
+     [
+      5,
+      1
+     ],
+     [
+      1,
+      5
+     ]
+    ],
+    "id": "fisher2_5_1_1_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_0_0_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=0;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_6_0_0_6",
+   "args": {
+    "table": [
+     [
+      6,
+      0
+     ],
+     [
+      0,
+      6
+     ]
+    ],
+    "id": "fisher2_6_0_0_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_6_3_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=6;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=3;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_3_6_3_0",
+   "args": {
+    "table": [
+     [
+      3,
+      6
+     ],
+     [
+      3,
+      0
+     ]
+    ],
+    "id": "fisher2_3_6_3_0",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_4_5_2_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=5;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=2;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_4_5_2_1",
+   "args": {
+    "table": [
+     [
+      4,
+      5
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    "id": "fisher2_4_5_2_1",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_5_4_1_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=4;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=1;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_5_4_1_2",
+   "args": {
+    "table": [
+     [
+      5,
+      4
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "id": "fisher2_5_4_1_2",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_6_3_0_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=3;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=0;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_6_3_0_3",
+   "args": {
+    "table": [
+     [
+      6,
+      3
+     ],
+     [
+      0,
+      3
+     ]
+    ],
+    "id": "fisher2_6_3_0_3",
+    "origin_opts": ""
+   },
+   "known": {
+    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Sheaf includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
+   }
+  },
+  {
+   "id": "fisher2_0_50_50_0",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=0;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=50;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=50;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=0;"
+   ],
+   "sheet_name": "Rfisher2_0_50_50_0",
+   "args": {
+    "table": [
+     [
+      0,
+      50
+     ],
+     [
+      50,
+      0
+     ]
+    ],
+    "id": "fisher2_0_50_50_0",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_1_49_49_1",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=1;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=49;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=49;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=1;"
+   ],
+   "sheet_name": "Rfisher2_1_49_49_1",
+   "args": {
+    "table": [
+     [
+      1,
+      49
+     ],
+     [
+      49,
+      1
+     ]
+    ],
+    "id": "fisher2_1_49_49_1",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_2_48_48_2",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=2;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=48;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=48;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=2;"
+   ],
+   "sheet_name": "Rfisher2_2_48_48_2",
+   "args": {
+    "table": [
+     [
+      2,
+      48
+     ],
+     [
+      48,
+      2
+     ]
+    ],
+    "id": "fisher2_2_48_48_2",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_3_47_47_3",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=3;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=47;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=47;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=3;"
+   ],
+   "sheet_name": "Rfisher2_3_47_47_3",
+   "args": {
+    "table": [
+     [
+      3,
+      47
+     ],
+     [
+      47,
+      3
+     ]
+    ],
+    "id": "fisher2_3_47_47_3",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_4_46_46_4",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=4;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=46;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=46;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=4;"
+   ],
+   "sheet_name": "Rfisher2_4_46_46_4",
+   "args": {
+    "table": [
+     [
+      4,
+      46
+     ],
+     [
+      46,
+      4
+     ]
+    ],
+    "id": "fisher2_4_46_46_4",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_5_45_45_5",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=5;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=45;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=45;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=5;"
+   ],
+   "sheet_name": "Rfisher2_5_45_45_5",
+   "args": {
+    "table": [
+     [
+      5,
+      45
+     ],
+     [
+      45,
+      5
+     ]
+    ],
+    "id": "fisher2_5_45_45_5",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_6_44_44_6",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=6;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=44;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=44;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=6;"
+   ],
+   "sheet_name": "Rfisher2_6_44_44_6",
+   "args": {
+    "table": [
+     [
+      6,
+      44
+     ],
+     [
+      44,
+      6
+     ]
+    ],
+    "id": "fisher2_6_44_44_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_7_43_43_7",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=7;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=43;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=43;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=7;"
+   ],
+   "sheet_name": "Rfisher2_7_43_43_7",
+   "args": {
+    "table": [
+     [
+      7,
+      43
+     ],
+     [
+      43,
+      7
+     ]
+    ],
+    "id": "fisher2_7_43_43_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_8_42_42_8",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=8;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=42;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=42;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=8;"
+   ],
+   "sheet_name": "Rfisher2_8_42_42_8",
+   "args": {
+    "table": [
+     [
+      8,
+      42
+     ],
+     [
+      42,
+      8
+     ]
+    ],
+    "id": "fisher2_8_42_42_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "fisher2_9_41_41_9",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";col(2)[1]$=\"x\";col(3)[1]=9;",
+    "col(1)[2]$=\"p\";col(2)[2]$=\"y\";col(3)[2]=41;",
+    "col(1)[3]$=\"q\";col(2)[3]$=\"x\";col(3)[3]=41;",
+    "col(1)[4]$=\"q\";col(2)[4]$=\"y\";col(3)[4]=9;"
+   ],
+   "sheet_name": "Rfisher2_9_41_41_9",
+   "args": {
+    "table": [
+     [
+      9,
+      41
+     ],
+     [
+      41,
+      9
+     ]
+    ],
+    "id": "fisher2_9_41_41_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "zero_6",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";",
+    "col(2)[1]$=\"x\";",
+    "col(3)[1]=0;",
+    "col(1)[2]$=\"p\";",
+    "col(2)[2]$=\"y\";",
+    "col(3)[2]=5;",
+    "col(1)[3]$=\"q\";",
+    "col(2)[3]$=\"x\";",
+    "col(3)[3]=5;",
+    "col(1)[4]$=\"q\";",
+    "col(2)[4]$=\"y\";",
+    "col(3)[4]=0;"
+   ],
+   "sheet_name": "Rzero_6",
+   "args": {
+    "table": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_6",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "zero_7",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";",
+    "col(2)[1]$=\"x\";",
+    "col(3)[1]=0;",
+    "col(1)[2]$=\"p\";",
+    "col(2)[2]$=\"y\";",
+    "col(3)[2]=3;",
+    "col(1)[3]$=\"q\";",
+    "col(2)[3]$=\"x\";",
+    "col(3)[3]=0;",
+    "col(1)[4]$=\"q\";",
+    "col(2)[4]$=\"y\";",
+    "col(3)[4]=4;"
+   ],
+   "sheet_name": "Rzero_7",
+   "args": {
+    "table": [
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_7",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "zero_8",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";",
+    "col(2)[1]$=\"x\";",
+    "col(3)[1]=0;",
+    "col(1)[2]$=\"p\";",
+    "col(2)[2]$=\"y\";",
+    "col(3)[2]=6;",
+    "col(1)[3]$=\"q\";",
+    "col(2)[3]$=\"x\";",
+    "col(3)[3]=2;",
+    "col(1)[4]$=\"q\";",
+    "col(2)[4]$=\"y\";",
+    "col(3)[4]=3;"
+   ],
+   "sheet_name": "Rzero_8",
+   "args": {
+    "table": [
+     [
+      0,
+      6
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_8",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "zero_9",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";",
+    "col(2)[1]$=\"x\";",
+    "col(3)[1]=4;",
+    "col(1)[2]$=\"p\";",
+    "col(2)[2]$=\"y\";",
+    "col(3)[2]=2;",
+    "col(1)[3]$=\"q\";",
+    "col(2)[3]$=\"x\";",
+    "col(3)[3]=6;",
+    "col(1)[4]$=\"q\";",
+    "col(2)[4]$=\"y\";",
+    "col(3)[4]=0;"
+   ],
+   "sheet_name": "Rzero_9",
+   "args": {
+    "table": [
+     [
+      4,
+      2
+     ],
+     [
+      6,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_9",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "zero_10",
+   "tool": "ct_ratio",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"p\";",
+    "col(2)[1]$=\"x\";",
+    "col(3)[1]=0;",
+    "col(1)[2]$=\"p\";",
+    "col(2)[2]$=\"y\";",
+    "col(3)[2]=1;",
+    "col(1)[3]$=\"q\";",
+    "col(2)[3]$=\"x\";",
+    "col(3)[3]=1;",
+    "col(1)[4]$=\"q\";",
+    "col(2)[4]$=\"y\";",
+    "col(3)[4]=9;"
+   ],
+   "sheet_name": "Rzero_10",
+   "args": {
+    "table": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      9
+     ]
+    ],
+    "alpha": 0.05,
+    "id": "zero_10",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "kappa_neg_2",
+   "tool": "ct_kappa",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"a\";",
+    "col(2)[1]$=\"a\";",
+    "col(3)[1]=2;",
+    "col(1)[2]$=\"a\";",
+    "col(2)[2]$=\"b\";",
+    "col(3)[2]=6;",
+    "col(1)[3]$=\"b\";",
+    "col(2)[3]$=\"a\";",
+    "col(3)[3]=7;",
+    "col(1)[4]$=\"b\";",
+    "col(2)[4]$=\"b\";",
+    "col(3)[4]=1;"
+   ],
+   "sheet_name": "Rkappa_neg_2",
+   "args": {
+    "table": [
+     [
+      2,
+      6
+     ],
+     [
+      7,
+      1
+     ]
+    ],
+    "id": "kappa_neg_2",
+    "origin_opts": "",
+    "shift": 0
+   }
+  },
+  {
+   "id": "kappa_neg_3",
+   "tool": "ct_kappa",
+   "book": "t2",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"a\";",
+    "col(2)[1]$=\"a\";",
+    "col(3)[1]=0;",
+    "col(1)[2]$=\"a\";",
+    "col(2)[2]$=\"b\";",
+    "col(3)[2]=8;",
+    "col(1)[3]$=\"b\";",
+    "col(2)[3]$=\"a\";",
+    "col(3)[3]=9;",
+    "col(1)[4]$=\"b\";",
+    "col(2)[4]$=\"b\";",
+    "col(3)[4]=1;"
+   ],
+   "sheet_name": "Rkappa_neg_3",
+   "args": {
+    "table": [
+     [
+      0,
+      8
+     ],
+     [
+      9,
+      1
+     ]
+    ],
+    "id": "kappa_neg_3",
+    "origin_opts": "",
+    "shift": 0
+   }
+  },
+  {
+   "id": "kappa_neg_3x3",
+   "tool": "ct_kappa",
+   "book": "t3",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"a\";",
+    "col(2)[1]$=\"a\";",
+    "col(3)[1]=1;",
+    "col(1)[2]$=\"a\";",
+    "col(2)[2]$=\"b\";",
+    "col(3)[2]=6;",
+    "col(1)[3]$=\"a\";",
+    "col(2)[3]$=\"c\";",
+    "col(3)[3]=5;",
+    "col(1)[4]$=\"b\";",
+    "col(2)[4]$=\"a\";",
+    "col(3)[4]=7;",
+    "col(1)[5]$=\"b\";",
+    "col(2)[5]$=\"b\";",
+    "col(3)[5]=2;",
+    "col(1)[6]$=\"b\";",
+    "col(2)[6]$=\"c\";",
+    "col(3)[6]=6;",
+    "col(1)[7]$=\"c\";",
+    "col(2)[7]$=\"a\";",
+    "col(3)[7]=5;",
+    "col(1)[8]$=\"c\";",
+    "col(2)[8]$=\"b\";",
+    "col(3)[8]=8;",
+    "col(1)[9]$=\"c\";",
+    "col(2)[9]$=\"c\";",
+    "col(3)[9]=1;"
+   ],
+   "sheet_name": "Rkappa_neg_3x3",
+   "args": {
+    "table": [
+     [
+      1,
+      6,
+      5
+     ],
+     [
+      7,
+      2,
+      6
+     ],
+     [
+      5,
+      8,
+      1
+     ]
+    ],
+    "id": "kappa_neg_3x3",
+    "origin_opts": "",
+    "shift": 1
+   }
+  },
+  {
+   "id": "kappa_zero_3x3",
+   "tool": "ct_kappa",
+   "book": "t3",
+   "pre": [
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "col(1)[1]$=\"a\";",
+    "col(2)[1]$=\"a\";",
+    "col(3)[1]=5;",
+    "col(1)[2]$=\"a\";",
+    "col(2)[2]$=\"b\";",
+    "col(3)[2]=5;",
+    "col(1)[3]$=\"a\";",
+    "col(2)[3]$=\"c\";",
+    "col(3)[3]=5;",
+    "col(1)[4]$=\"b\";",
+    "col(2)[4]$=\"a\";",
+    "col(3)[4]=5;",
+    "col(1)[5]$=\"b\";",
+    "col(2)[5]$=\"b\";",
+    "col(3)[5]=5;",
+    "col(1)[6]$=\"b\";",
+    "col(2)[6]$=\"c\";",
+    "col(3)[6]=5;",
+    "col(1)[7]$=\"c\";",
+    "col(2)[7]$=\"a\";",
+    "col(3)[7]=5;",
+    "col(1)[8]$=\"c\";",
+    "col(2)[8]$=\"b\";",
+    "col(3)[8]=5;",
+    "col(1)[9]$=\"c\";",
+    "col(2)[9]$=\"c\";",
+    "col(3)[9]=5;"
+   ],
+   "sheet_name": "Rkappa_zero_3x3",
+   "args": {
+    "table": [
+     [
+      5,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5
+     ]
+    ],
+    "id": "kappa_zero_3x3",
+    "origin_opts": "",
+    "shift": 1
    }
   }
  ]

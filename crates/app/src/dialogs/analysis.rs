@@ -3617,7 +3617,7 @@ impl AnalysisDialog {
                 })
                 .response
                 .on_hover_text(
-                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (textbook formulas, not measured in Origin).",
+                    "A 2 x 2 table gets the Cochran-Mantel-Haenszel test, the common odds ratio and Breslow-Day's test                      over the levels of this column (checked against Origin).",
                 );
                 ui.weak(
                     "Each column holds the levels (text or numbers) of one variable; one row of the sheet is one case,                      or as many cases as its number in the frequency column (rounded; negative numbers are kept, as                      in Origin).",

@@ -23,6 +23,7 @@
 //!   peaks) add a new sheet with an X and a Y column per input column.
 
 use crate::column::{Column, ColumnData, Designation};
+use crate::format::NumberFormat;
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
@@ -1587,6 +1588,8 @@ pub struct ResultTable {
     /// The unit of every number, row by row. Input columns can have different units (the A and
     /// mA columns of a CH Instruments import), so one unit per table column is not enough.
     pub row_units: Vec<Vec<String>>,
+    /// The columns whose numbers are dates, with the format to show them in; most tools have none.
+    pub date_columns: Vec<(usize, NumberFormat)>,
 }
 
 impl ResultTable {
@@ -1614,6 +1617,12 @@ impl ResultTable {
     /// The unit of the number in row `row`, column `col`.
     pub fn unit(&self, row: usize, col: usize) -> &str {
         self.row_units.get(row).and_then(|u| u.get(col)).map_or("", String::as_str)
+    }
+
+    /// The text of a number that is a date (see `date_columns`); `None` for other columns and missing values.
+    pub fn date_text(&self, col: usize, value: f64) -> Option<String> {
+        let (_, format) = self.date_columns.iter().find(|(c, _)| *c == col)?;
+        value.is_finite().then(|| format.format(value))
     }
 
     /// True if the rows of column `col` do not all have the same unit.
@@ -2920,6 +2929,8 @@ impl Project {
         // T302: Interpolate too, with the even grid kept as the column's sampling interval.
         let mut at_end: Vec<(Designation, Option<crate::sampling::SamplingInterval>)> = Vec::new();
         let mut on_sheet: Vec<SheetColumn> = Vec::new();
+        // Number formats of columns of the result sheet (by position) that are not General: dates.
+        let mut sheet_formats: Vec<(usize, NumberFormat)> = Vec::new();
         // Further result sheets, each with its name prefix (the Integrate goal's three sheets, T333).
         let mut more_sheets: Vec<(&'static str, Vec<SheetColumn>)> = Vec::new();
         let mut table: Option<ResultTable> = None;
@@ -3100,7 +3111,8 @@ impl Project {
                 xy_graph = out.graph;
             }
             Tool::Stability(spec) => {
-                let out = stability::run(spec, sheet, &request.columns, request.rows)?;
+                let (out, formats) = stability::run(spec, sheet, &request.columns, request.rows)?;
+                sheet_formats = formats;
                 table = out.table;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
@@ -4610,6 +4622,9 @@ impl Project {
                 ));
                 new_columns.push(id);
                 sheet_column_ids.push(id);
+            }
+            for (i, format) in sheet_formats {
+                ws.columns[i].format = format;
             }
             sheet_name = ws.name.clone();
             ws.comparison_source = comparison_source;

@@ -1907,6 +1907,37 @@ fn stability_study_runs_from_the_command_line() {
     assert!(!ok && err.contains("specification limit"), "{err}");
 }
 
+/// T759: a time column of dates counts days from the first date and prints the start and expiry dates.
+#[test]
+fn stability_study_with_dates_from_the_command_line() {
+    let dir = scratch("stability-dates");
+    let path = dir.join("stab.csv");
+    let rows = [("01-15", 100.1), ("04-15", 99.0), ("07-14", 98.3), ("10-12", 97.2), ("12-31", 96.6)];
+    let text: String = rows.iter().map(|(d, y)| format!("2025-{d},{y}\n")).collect();
+    std::fs::write(&path, format!("date,assay\n{text}")).unwrap();
+    let export = dir.join("out.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "stability",
+        path.to_str().unwrap(),
+        "--y",
+        "date,assay",
+        "--lsl",
+        "95",
+        "--usl",
+        "105",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    // scipy: the two-sided 95 % bound meets 95 at 457.4703 days, on 2026-04-17.
+    let row = out.lines().find(|l| l.starts_with("All batches")).unwrap();
+    assert!(row.contains("457.47") && row.contains("2025") && row.contains("2026"), "{out}");
+    assert!(out.contains("Shelf life (days)") && !out.contains("24607"), "{out}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(!sheet.contains("24607"), "the sheet holds dates: {sheet}");
+}
+
 /// Process capability (spec `statistics.md` section 36, T365).
 #[test]
 fn process_capability_runs_from_the_command_line() {

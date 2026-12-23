@@ -1,6 +1,6 @@
 # T758: Circle and ellipse fits of points almost on a line
 
-**Status:** done 2026-12-22 (branch `wip/T758-implicit-near-line`).
+**Status:** done 2026-12-22.
 **Size:** M.
 
 ## Goal

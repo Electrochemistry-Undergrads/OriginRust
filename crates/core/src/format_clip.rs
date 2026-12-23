@@ -446,6 +446,48 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     true
 }
 
+/// The second level of the page menu's Paste Format To > All (measured 2026-12-13 with an axis
+/// format on the clipboard, graphing 26.20): Color, Line Style, Border, Fill and Fonts left every
+/// axis as it was, Line Width gave every axis the copied thickness, All pasted the whole axis format.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum AllKind {
+    Color,
+    LineStyle,
+    LineWidth,
+    Border,
+    Fill,
+    Fonts,
+    All,
+}
+
+impl AllKind {
+    /// Every entry in menu order.
+    pub const ALL: [AllKind; 7] =
+        [AllKind::Color, AllKind::LineStyle, AllKind::LineWidth, AllKind::Border, AllKind::Fill, AllKind::Fonts, AllKind::All];
+
+    /// The menu label.
+    pub fn label(self) -> &'static str {
+        match self {
+            AllKind::Color => "Color",
+            AllKind::LineStyle => "Line Style",
+            AllKind::LineWidth => "Line Width",
+            AllKind::Border => "Border",
+            AllKind::Fill => "Fill",
+            AllKind::Fonts => "Fonts",
+            AllKind::All => "All",
+        }
+    }
+
+    /// What an axis format pastes for this entry; `None` when Origin changed nothing.
+    pub fn axis_part(self) -> Option<AxisPart> {
+        match self {
+            AllKind::LineWidth => Some(AxisPart::Thickness),
+            AllKind::All => Some(AxisPart::All),
+            _ => None,
+        }
+    }
+}
+
 /// Which axes of a graph the page's Paste Format To reaches with an axis format (T174; Sheaf's
 /// meanings, not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

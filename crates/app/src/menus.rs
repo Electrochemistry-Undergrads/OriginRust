@@ -791,6 +791,9 @@ pub enum Cmd {
         targets: sheaf_core::format_clip::AxisTargets,
         part: sheaf_core::format_clip::AxisPart,
     },
+    /// The page's Paste Format To > All > Color, Line Style, Line Width, Border, Fill, Fonts or All
+    /// with an axis format (graphing 26.20).
+    PasteAllKind(sheaf_core::format_clip::AllKind),
     CopyLegendStyles {
         layer: usize,
     },
@@ -3421,12 +3424,26 @@ fn page_paste_format_entry() -> Entry {
                     to("Bottom Axes", AxisTargets::Bottom),
                     to("All X Axes", AxisTargets::AllX),
                     to("All Axes", AxisTargets::AllAxes),
-                    grey("All"),
+                    all_kind_menu(),
                 ],
             )
         }
         Some(ClipKind::Legend) | None => grey("Paste Format"),
     }
+}
+
+/// The page's Paste Format To > All with an axis format: Color, Line Style, Line Width, Border, Fill,
+/// Fonts | All, each pasting what Origin's item pasted (graphing 26.20).
+fn all_kind_menu() -> Entry {
+    use sheaf_core::format_clip::AllKind;
+    let mut v = Vec::new();
+    for kind in AllKind::ALL {
+        if kind == AllKind::All {
+            v.push(sep());
+        }
+        v.push(item(kind.label(), Cmd::PasteAllKind(kind)));
+    }
+    sub("All", v)
 }
 
 /// The menu of a layer icon (the numbered button at the top left of the page). `plots` names the
@@ -4436,6 +4453,15 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         {
             return Err("Copy axis dimensions first");
         }
+        Cmd::PasteAllKind(kind) => match kind.axis_part() {
+            Some(part) => Action::PasteAxesFormat {
+                graph: c.graph.ok_or(NEED_GRAPH)?,
+                targets: sheaf_core::format_clip::AxisTargets::AllAxes,
+                part,
+            },
+            // Origin's item is enabled and changes nothing for an axis format.
+            None => return Err("Nothing in the copied axis format applies here"),
+        },
         Cmd::PasteAxesFormat { targets, part } => {
             Action::PasteAxesFormat { graph: c.graph.ok_or(NEED_GRAPH)?, targets: *targets, part: *part }
         }

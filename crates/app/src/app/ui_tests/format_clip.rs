@@ -520,6 +520,41 @@ fn page_paste_format_to_all_axes_gives_every_axis_the_copied_thickness() {
 }
 
 #[test]
+fn page_paste_format_to_all_lists_the_measured_kinds_and_pastes_what_origin_pasted() {
+    let mut h = start(vec![data_file("fmt-page-all")]);
+    styled(&mut h);
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "Styles");
+    edit_layer(&mut h, |l| {
+        l.x_axis.line_width_pt = 1.0;
+        l.y_axis.line_width_pt = 1.0;
+        l.x_axis.color = Color::BLACK;
+    });
+    let before = graph(&h).layers[0].clone();
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All");
+    for label in ["Color", "Line Style", "Line Width", "Border", "Fill", "Fonts"] {
+        assert!(!disabled(&h, label), "{label} is enabled, as in Origin");
+    }
+    // Color changes nothing for an axis format (measured): no undo step either.
+    let undo = h.state().doc.undo_label().map(str::to_string);
+    pick(&mut h, "Color");
+    assert_eq!(graph(&h).layers[0].x_axis.color, before.x_axis.color);
+    assert_eq!(h.state().doc.undo_label().map(str::to_string), undo);
+    // Line Width gives every axis the copied thickness and nothing else.
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All");
+    pick(&mut h, "Line Width");
+    let l = &graph(&h).layers[0];
+    assert_eq!((l.x_axis.line_width_pt, l.y_axis.line_width_pt), (3.0, 3.0));
+    assert_eq!(l.x_axis.color, before.x_axis.color, "the colour stays");
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+}
+
+#[test]
 fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
     use sheaf_core::graph::LegendPosition;
     let mut h = start(vec![data_file("fmt-legend-dims")]);

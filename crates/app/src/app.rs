@@ -10393,6 +10393,13 @@ impl ArgosApp {
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
                     }
                 }
+                // kde2d:B opens the window of the 2D kernel density of the first workbook's column B.
+                "kde2d" => {
+                    let book = project.workbooks().next();
+                    if let Some(c) = book.and_then(|b| b.sheet().column_by_name(arg)) {
+                        self.kde2d = crate::dialogs::kde2d::Kde2dDialog::new(project, &[c.id]).ok();
+                    }
+                }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);
                     self.merge_graphs = Some(MergeGraphsDialog::new(project, &self.panels.explorer.folder, active));

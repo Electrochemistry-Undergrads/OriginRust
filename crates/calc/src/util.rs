@@ -9,6 +9,25 @@ pub(crate) fn mean(v: &[f64]) -> f64 {
     }
 }
 
+/// `v` minus its mean. The mean of the differences is taken off as well, so the result carries the rounding of the
+/// spread of `v` and not of its level: values near 1e6 have a mean with an error near 1e-10.
+pub(crate) fn centred(v: &[f64]) -> Vec<f64> {
+    let about = |v: &[f64]| -> Vec<f64> {
+        let m = mean(v);
+        v.iter().map(|x| x - m).collect()
+    };
+    about(&about(v))
+}
+
+/// The largest sum of squares that rounding alone leaves where the exact one is 0, for sums over the numbers `y` that are
+/// computed from `about`, the same numbers about a mean. The numbers themselves are rounded to about `EPSILON` times their
+/// level; the arithmetic after the mean is taken off adds a few `EPSILON` times the spread.
+pub(crate) fn rounding_ss(y: &[f64], about: &[f64]) -> f64 {
+    let level = y.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    let spread: f64 = about.iter().map(|v| v * v).sum();
+    y.len() as f64 * (2.0 * f64::EPSILON * level).powi(2) + (64.0 * f64::EPSILON).powi(2) * spread
+}
+
 /// The columns of the rows `x` about their means and over their largest distance from it, with those means and sizes. A
 /// model with a constant (or one that a shift of a covariate cannot change) is solved on these: exponentials and normal
 /// equations of a covariate far from 0, a calendar year for one, lose their digits. The size of a constant column is 0

@@ -5,6 +5,7 @@
 //! reports for "One-Way ANOVA" (see `docs/spec/statistics.md`).
 
 use crate::hypothesis::SampleStats;
+use crate::util::{centred, mean, rounding_ss};
 use statrs::distribution::{ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::gamma::ln_gamma;
 
@@ -171,8 +172,19 @@ pub fn anova_one_way(groups: &[&[f64]]) -> Result<Anova, AnovaError> {
     } else {
         stats.iter().map(|s| s.mean * s.n as f64).sum::<f64>() / n
     };
-    let ss_model: f64 = stats.iter().map(|s| s.n as f64 * (s.mean - grand_mean).powi(2)).sum();
-    let ss_error: f64 = stats.iter().filter(|s| s.n > 1).map(|s| (s.n as f64 - 1.0) * s.sd * s.sd).sum();
+    let all: Vec<f64> = groups.iter().flat_map(|g| g.iter().copied()).filter(|v| !v.is_nan()).collect();
+    // The sums of squares are those of the numbers about their mean: means near 1e12 have few digits left for them.
+    let about = centred(&all);
+    let (mut ss_model, mut ss_error, mut rest) = (0.0, 0.0, &about[..]);
+    for s in &stats {
+        let (group, after) = rest.split_at(s.n);
+        ss_model += s.n as f64 * mean(group).powi(2);
+        ss_error += centred(group).iter().map(|v| v * v).sum::<f64>();
+        rest = after;
+    }
+    let noise = rounding_ss(&all, &about);
+    let above_noise = |ss: f64| if ss <= noise { 0.0 } else { ss };
+    let (ss_model, ss_error) = (above_noise(ss_model), above_noise(ss_error));
     let (df_model, df_error) = (k - 1.0, n - k);
     let (ms_model, ms_error) = (ss_model / df_model, ss_error / df_error);
     let f = ms_model / ms_error;
@@ -225,6 +237,16 @@ impl Anova {
     }
 }
 
+/// The rounding of a difference of two of the means; a sum of `n` numbers is rounded up to `n` times.
+fn mean_noise(levels: &[(usize, f64)]) -> f64 {
+    levels.iter().fold(0.0, |m, l| f64::max(m, (8 + l.0) as f64 * f64::EPSILON * l.1.abs()))
+}
+
+/// The t statistic of a difference without error: 0 for equal means (up to rounding), infinite otherwise.
+fn exact_t(diff: f64, noise: f64) -> f64 {
+    if diff.abs() <= noise { 0.0 } else { f64::INFINITY.copysign(diff) }
+}
+
 /// All pairwise comparisons of means, the way Origin's ANOVA tools do them: `levels` holds the size and
 /// mean of each group (or factor level, or cell), `mse` and `dfe` the error mean square and its degrees of
 /// freedom from the ANOVA table. The statistic of the t-based methods keeps the sign of the difference
@@ -251,6 +273,7 @@ pub fn compare_means(
     };
     let t_crit = |a: f64| t_dist.inverse_cdf(1.0 - a / 2.0);
     let m = pairs as f64;
+    let noise = mean_noise(levels);
     // The critical values depend on the number of groups only, so they are found once.
     let q_crit = (method == MeansComparison::Tukey).then(|| qtukey(1.0 - alpha, k as f64, dfe));
     // Origin lists the pairs column by column: (1,2), (1,3), (2,3), (1,4), (2,4), (3,4), ...
@@ -259,7 +282,7 @@ pub fn compare_means(
             let ((ni, mi), (nj, mj)) = (levels[i], levels[j]);
             let diff = mj - mi;
             let se = (mse * (1.0 / ni as f64 + 1.0 / nj as f64)).sqrt();
-            let t = if se == 0.0 { if diff == 0.0 { 0.0 } else { f64::INFINITY.copysign(diff) } } else { diff / se };
+            let t = if se == 0.0 { exact_t(diff, noise) } else { diff / se };
             let p_lsd = if t.is_infinite() { 0.0 } else { 2.0 * t_dist.cdf(-t.abs()) };
             let (stat, p, half) = match method {
                 MeansComparison::HolmBonferroni | MeansComparison::HolmSidak => (t, p_lsd, f64::NAN),
@@ -326,6 +349,7 @@ pub fn compare_to_control(levels: &[(usize, f64)], control: usize, mse: f64, dfe
         return Vec::new();
     }
     let (nc, mc) = levels[control];
+    let noise = mean_noise(levels);
     let others: Vec<usize> = (0..levels.len()).filter(|&j| j != control).collect();
     let sizes: Vec<usize> = others.iter().map(|&j| levels[j].0).collect();
     let loadings = crate::dunnett::dunnett_loadings(&sizes, nc);
@@ -336,7 +360,7 @@ pub fn compare_to_control(levels: &[(usize, f64)], control: usize, mse: f64, dfe
             let (nj, mj) = levels[j];
             let diff = mj - mc;
             let se = (mse * (1.0 / nj as f64 + 1.0 / nc as f64)).sqrt();
-            let t = if se == 0.0 { if diff == 0.0 { 0.0 } else { f64::INFINITY.copysign(diff) } } else { diff / se };
+            let t = if se == 0.0 { exact_t(diff, noise) } else { diff / se };
             let p = if t.is_infinite() { 0.0 } else { crate::dunnett::dunnett_p(t, &loadings, dfe) };
             Comparison {
                 i: control,

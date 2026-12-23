@@ -628,7 +628,14 @@ pub fn defs() -> Vec<Def> {
                     ("bounds", fit_bounds),
                     ("weighting", en(&["none", "instrumental", "statistical", "direct"], "How points are weighted.")),
                     ("yerr", strs("Error or weight columns for instrumental or direct weighting.")),
-                    ("xerr", s("X error column (linearx).")),
+                    ("xerr", s("X error column (linearx, or algorithm odr).")),
+                    (
+                        "algorithm",
+                        en(
+                            &["lm", "simplex", "odr"],
+                            "Iteration algorithm of a nonlinear fit (default lm). odr fits one curve with errors in x (xerr) and y (weighting, yerr).",
+                        ),
+                    ),
                     ("confidence", n("Confidence level of parameter limits, between 0 and 1 (default 0.95).")),
                     ("bands", en(&["none", "confidence", "prediction", "both"], "Bands around the curve.")),
                     ("band_level", n("Band level in percent (default 95).")),

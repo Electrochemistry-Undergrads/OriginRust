@@ -108,9 +108,12 @@ impl Project {
                 && let Some(end) = link_end(&chars, i + 1)
             {
                 // `%(...)` is read whole (the formula language knows it); `$(...)` is its inside.
-                let src: String =
-                    if c == '%' { chars[i..end].iter().collect() } else { chars[i + 2..end - 1].iter().collect() };
-                match self.evaluate_link(&src) {
+                let value = if c == '%' {
+                    self.report_cell(&chars[i..end].iter().collect::<String>())
+                } else {
+                    self.evaluate_link(&chars[i + 2..end - 1].iter().collect::<String>())
+                };
+                match value {
                     Ok(v) => out.push_str(&v),
                     Err(e) => out.push_str(&format!("[link error: {e}]")),
                 }
@@ -121,6 +124,20 @@ impl Project {
             i += 1;
         }
         out
+    }
+
+    /// The value of a report's `%(...)` link: the text of the cell, or its number in the link's format. A number
+    /// without a format has the few digits reports always gave it.
+    fn report_cell(&self, link: &str) -> Result<String, crate::formula::FormulaError> {
+        if let Some((column, row, false)) = self.linked_cell(link)
+            && self
+                .column(column)
+                .is_some_and(|c| c.data.text_cell(row).is_none() && c.data.is_numeric() && row < c.len())
+        {
+            return self.evaluate_link(link);
+        }
+        // In quotes the formula language gives the substituted text; else it would read a number from it.
+        self.evaluate_link(&format!("\"{link}\""))
     }
 
     /// `text` as a report: its links resolved and its figure lines split out.
@@ -259,5 +276,41 @@ mod tests {
         assert!(html.contains(&format!("<img src=\"run_{graph}.png\"")));
         // Text that only looks like a link stays.
         assert_eq!(p.resolve_links("costs $5 (approx.)"), "costs $5 (approx.)");
+    }
+
+    /// A text cell is its text, and a format of the link counts; a number without one keeps its digits.
+    #[test]
+    fn a_cell_link_gives_the_cells_text_and_format() {
+        use crate::format::NumberFormat;
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let texts = ["007", "", "1e3", "Zn 5", "2.50"].map(String::from).to_vec();
+        p.add_column(b, 0, Designation::Y, ColumnData::text(texts)).unwrap();
+        let v = vec![1.0 / 3.0, 1234.5, f64::NAN, 2.0];
+        let n = p.add_column(b, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        let day = crate::datetime::parse("2026-12-23", Default::default()).unwrap().value;
+        let d = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![day])).unwrap();
+        p.column_mut(d).unwrap().format = NumberFormat::Date(Default::default());
+        let date = p.column(d).unwrap().shown_text(0);
+        assert!(date.contains("2026"), "{date}");
+        for (link, want) in [
+            ("A,1", "007"),
+            ("A,2", ""),
+            ("A,3", "1e3"),
+            ("A,4", "Zn 5"),
+            ("A,5", "2.50"),
+            ("A,9", ""),
+            ("B,9", ""),
+            ("B,1", "0.33333"),
+            ("B,2", "1234.5"),
+            ("B,3", "--"),
+            ("B,2,.3", "1234.500"),
+            ("B,4,W", "2.0"),
+            ("C,1,W", date.as_str()),
+        ] {
+            p.column_mut(n).unwrap().format = NumberFormat::Decimal(1);
+            assert_eq!(p.resolve_links(&format!("<%([Book1]Sheet1,{link})>")), format!("<{want}>"), "{link}");
+        }
+        assert!(p.resolve_links("%([Nope]Sheet1,B,2)").starts_with("[link error:"));
     }
 }

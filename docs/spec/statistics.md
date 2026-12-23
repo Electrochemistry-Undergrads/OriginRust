@@ -783,16 +783,26 @@ Statistic rows, in Origin's order:
 
 **Fisher's two-sided rule.** Origin's numbers are not exact hypergeometric sums, and its two-sided value depends on
 that: a table exactly as probable as the observed one (the mirror of equal margins) is counted in some tables and not
-in others. Argos computes the same numbers the same way (`calc` `hypergeom.rs`), found by reading Origin's numerical
-library and confirmed on all 283 measured tables (left, right and two-sided to 5e-16):
+in others (of 15 mirror tables [[a,n-a],[n-a,a]] with N from 200 to 200000, Origin's value includes the mirror in
+some and leaves it out in others). The arithmetic is that of Origin's `nag_hypergeom_dist` (g01blc of
+`ONAG9_64.dll`, read with a disassembler), checked bit for bit against that function called from Origin C on 151
+mirror tables (point, lower and upper probability):
 - The table is turned so that the count looked at, `k`, is not above its expected count (the smaller cell of one
   diagonal), with margins `l`, `m` and total `N`.
 - `ln P(X = k)` is the sum of the deviance terms `-count ln(count / expected)` of the four cells plus, for the margins,
-  the cells and `N`, the rest of `ln x!` from Stirling's series (above 2).
+  the cells and `N`, the rest of `ln x!` from Stirling's series (above 2). Each logarithm `ln(1 + x)` with `x < 1` is
+  `x R_C((1 + x/2)^2, 1 + x)`, Carlson's integral by duplication until the deviation is below 0.00123; the
+  platform's `ln_1p` differs in the last bits and picks the other side of some ties.
 - A cumulative probability is `P(X = k)` times a sum of term ratios, taken on the side away from the mean (the ratios
   are added until one is at most 1e-9) and complemented on the other side.
-- With `P_obs = P(X <= k) - P(X <= k - 1)`, go down from the top of the support to the first count whose
-  `P(X <= j) - P(X <= j - 1)` is above `P_obs`; the two-sided p is `P(X <= k) + 1 - P(X <= j)`, or 1 if there is none.
+- The opposite one-sided value is that side's cumulative probability plus `P(X = k)`.
+- Two-sided: with `P_obs = P(X <= k) - P(X <= k - 1)`, go down from the top of the support to the first count whose
+  `P(X <= j) - P(X <= j - 1)` is above `P_obs`; the p is `P(X <= k) + 1 - P(X <= j)`, or 1 if there is none.
+
+Left, right and two-sided of Argos agree with `crosstab` to 1e-15 on all Fisher tables of suite `crosstab`, among
+them 15 large mirror tables and 294 tables drawn after the rule was fixed (mirrors up to a half-total of 30000, tables
+with equal row or column totals, random tables). `ln` and `exp` are the platform's (checked on Windows only); a
+library that rounds them differently can move a mirror tie, so the tests hold these values to 1e-12.
 So the tea table 3,1,1,3 gives 18/70, not the textbook 34/70. scipy's `fisher_exact` differs from Argos only on such
 tied tables (`scipy_stats_compare.rs` skips the two-sided value there).
 
@@ -811,7 +821,7 @@ Argos writes a note and a one-row summary table (N, levels, Pearson, likelihood 
 and the four kappa/Bowker tables. Tolerances: 1e-12 relative for statistics, odds ratios, relative risks, kappa and
 Bowker; chi-square p-values 5e-6 relative (Origin's chi-square tail is noisy: Pearson p of a_num2x2 0.18883007800059
 where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of kappa_3x3_b (statistic 4, df 3) 0.26146445 against
-0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher values 1e-8 absolute, tied tables included; the footnote's K exact. The level semantics are tested in
+0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher values 1e-12 absolute, tied tables included (measured agreement 1e-15); the footnote's K exact. The level semantics are tested in
 `crates/core/src/analysis/categorical.rs`. The older agreement with scipy `chi2_contingency` and `fisher_exact` (1e-9
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
@@ -932,8 +942,11 @@ A-D p:
 - A 0 with the lognormal, gamma or Weibull: "Data must be greater than 0" (refused).
 
 A 0 among the data of an exponential fit drops its terms from A2, which can then be negative with p 1 (measured:
-`0, 0, 1, 2, 0.5` gives -3.12323). One difference is kept: for 100 values between 0.5 and 2 and one of 10000, Origin's
-Weibull report is empty, while Argos solves the likelihood equations and reports the fit (`distfit_edge/far_weib`).
+`0, 0, 1, 2, 0.5` gives -3.12323). One difference is kept, and it is not rare: Origin's Weibull report is empty for some data that Argos
+fits by solving the likelihood equations. Measured (`distfit_edge/far_weib`, `out_norm_weib`, `out_unif_weib`,
+`out_ones_weib`): 100 values between 0.5 and 2 and one of 10000; 60 normal quantiles of mean 100 and SD 1 and one value
+of 200; 30 values from 1 to 3 and one of 500; 1900 ones and 100 nines. All four have a small group far above the rest;
+which data make Origin's fit fail is not known.
 
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).

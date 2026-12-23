@@ -10,11 +10,10 @@
 //!   kappa_3x3_c: 0.3748101833534989 against 0.3748092614658085, 2.46e-6; Pearson p of the numeric 2 x 2:
 //!   0.18883007800059, where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no
 //!   tighter bound is honest.
-//! - Fisher left and right tails: 1e-8 absolute. Origin's tails are NOT exact hypergeometric sums: against the
-//!   exact values they carry a relative noise of 1e-12 to 2.5e-9 (e.g. table 3,1,1,3: left 0.98571428574962
-//!   where the exact value is 0.98571428571428), so no tighter bound is honest.
-//! - Fisher two-sided: 1e-8 absolute, every table, tables with a mirror table of equal exact probability
-//!   included (Origin counts the mirror in some and not in others; Argos computes it as Origin does).
+//! - Fisher left, right and two-sided: 1e-12 absolute. Origin's values are not exact hypergeometric sums (table
+//!   3,1,1,3: left 0.98571428574962 where the exact value is 0.98571428571428); Argos repeats Origin's arithmetic
+//!   (statistics.md 15.2) and agrees to 1e-15 on Windows, the margin being for another platform's `ln` and `exp`.
+//!   Where a mirror table of equal exact probability exists, Origin counts it in some tables and not in others.
 
 #[path = "fixtures/origin_crosstab.rs"]
 mod fixtures;
@@ -40,11 +39,11 @@ fn fisher_matches_origin() {
     assert!(FISHER.len() >= 50);
     for c in FISHER {
         let f = table(c.table).fisher().unwrap();
-        abs(c.name, "left", f.p_less, c.left, 1e-8);
-        abs(c.name, "right", f.p_greater, c.right, 1e-8);
+        abs(c.name, "left", f.p_less, c.left, 1e-12);
+        abs(c.name, "right", f.p_greater, c.right, 1e-12);
         // Tables with a mirror table exactly as probable included: Origin counts it in some and not in others, and
         // Argos follows each.
-        abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 1e-8);
+        abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 1e-12);
     }
 }
 
@@ -128,9 +127,9 @@ fn numeric_two_by_two_report_matches_origin() {
     rel("num2x2", "linear association p", l.p, NUM2X2_LINEAR_P, 5e-6);
     assert_eq!(l.df, 1.0);
     let f = t.fisher().unwrap();
-    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 1e-8);
-    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 1e-8);
-    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 1e-8);
+    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 1e-12);
+    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 1e-12);
+    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 1e-12);
     let k = t.kappa(0.05).unwrap();
     rel("num2x2", "kappa", k.value, NUM2X2_KAPPA, 1e-12);
     rel("num2x2", "kappa se", k.se, NUM2X2_KAPPA_SE, 1e-12);

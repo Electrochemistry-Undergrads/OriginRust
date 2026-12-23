@@ -3,9 +3,11 @@
 //! The one-sided probabilities are the textbook hypergeometric tails. The two-sided value is not the textbook
 //! "all tables no more probable than this one": it is decided from differences of rounded cumulative
 //! probabilities, so a table exactly as probable as the observed one (the mirror table of equal margins) is
-//! counted or left out by the last bits of the sums. Reproducing Origin's number therefore needs the same
-//! order of floating point operations: the logarithm of a point probability from deviance terms and Stirling's
-//! series, and a tail as that probability times a sum of term ratios cut at `1e-9`.
+//! counted or left out by the last bits of the sums. Those bits are Origin's: the logarithm of a point
+//! probability from deviance terms and Stirling's series, `ln(1 + x)` as `x R_C((1 + x/2)^2, 1 + x)` (Carlson),
+//! and a tail as that probability times a sum of term ratios cut at `1e-9`. They are bit for bit equal to
+//! Origin's `nag_hypergeom_dist` on the tables measured; `ln` and `exp` are the platform's, so on a platform
+//! whose library rounds differently a mirror tie can fall the other way.
 
 /// `ln x! + x - x ln x`, the part of `ln x!` left after the leading terms: Stirling's series above 2.
 fn stirling_rest(x: u64) -> f64 {
@@ -25,6 +27,31 @@ fn stirling_rest(x: u64) -> f64 {
                 + 1.0 / 12.0;
             z * series + ((std::f64::consts::PI + std::f64::consts::PI) * x).ln() * 0.5
         }
+    }
+}
+
+/// Carlson's `R_C(x, y)` for positive arguments: duplication until the deviation is below 0.00123, then the
+/// fifth-order series.
+fn carlson_rc(mut x: f64, mut y: f64) -> f64 {
+    loop {
+        let mean = (x + y + y) / 3.0;
+        let s = (y + mean) / mean - 2.0;
+        if s.abs() < 0.00123 {
+            return (s * s * ((((9.0 / 22.0 * s + 0.375) * s + 1.0 / 7.0) * s) + 0.3) + 1.0) / mean.sqrt();
+        }
+        let lambda = (x.sqrt() + x.sqrt()) * y.sqrt() + y;
+        x = (x + lambda) * 0.25;
+        y = (y + lambda) * 0.25;
+    }
+}
+
+/// `ln(1 + x)` for `x >= 0`, rounded as Origin rounds it (not `f64::ln_1p`, which differs in the last bits).
+fn ln_one_plus(x: f64) -> f64 {
+    if x >= 1.0 {
+        (x + 1.0).ln()
+    } else {
+        let half = 0.5 * x + 1.0;
+        x * carlson_rc(half * half, x + 1.0)
     }
 }
 
@@ -56,10 +83,10 @@ impl Hypergeometric {
         let restf = rest as f64;
         // Each term is `-count * ln(count / expected count)`, written as a `ln(1 + x)` with a small `x`.
         let term = |count: f64, below: f64, above: f64| {
-            if d < 0.0 { count * (-d / below).ln_1p() } else { -count * (d / above).ln_1p() }
+            if d < 0.0 { count * ln_one_plus(-d / below) } else { -count * ln_one_plus(d / above) }
         };
         let cross = |count: f64, below: f64, above: f64| {
-            if d < 0.0 { -count * (-d / below).ln_1p() } else { count * (d / above).ln_1p() }
+            if d < 0.0 { -count * ln_one_plus(-d / below) } else { count * ln_one_plus(d / above) }
         };
         let a = if k == 0 { 0.0 } else { term(kf, kf * nf, lf * mf) };
         let b = if k == l { 0.0 } else { cross(lf - kf, (nf - mf) * lf, (lf - kf) * nf) };
@@ -138,14 +165,14 @@ impl Hypergeometric {
         sum
     }
 
-    /// `(P(X <= k), P(X > k))`. The side away from the mean is summed, the other is its complement.
-    fn tails(self, k: u64) -> (f64, f64) {
+    /// `(P(X <= k), P(X > k), P(X = k))`. The side away from the mean is summed, the other is its complement.
+    fn tails(self, k: u64) -> (f64, f64, f64) {
         let Hypergeometric { n, l, m } = self;
         if l == 0 || m == 0 || l == n || m == n {
-            return (1.0, 0.0);
+            return (1.0, 0.0, 1.0);
         }
         if k < self.lowest() {
-            return (0.0, 1.0);
+            return (0.0, 1.0, 0.0);
         }
         let ln_p = self.ln_pmf(k);
         let p = if ln_p >= f64::MIN_POSITIVE.ln() { ln_p.exp() } else { 0.0 };
@@ -153,10 +180,10 @@ impl Hypergeometric {
         let split = (lf * mf / nf - 0.5) - (((nf - mf) - mf) * ((nf - lf) - lf)) / (6.0 * nf * nf);
         if (k as f64) < split {
             let lower = p * self.lower_ratio(k);
-            (lower, 1.0 - lower)
+            (lower, 1.0 - lower, p)
         } else {
             let upper = p * self.upper_ratio(k);
-            (1.0 - upper, upper)
+            (1.0 - upper, upper, p)
         }
     }
 }
@@ -174,10 +201,10 @@ pub(crate) fn fisher_exact(a: u64, b: u64, c: u64, d: u64) -> (f64, f64, f64) {
         false => (c, a, d),
     };
     let h = Hypergeometric { n: a + b + c + d, l: x + k, m: y + k };
-    let (at_most, above) = h.tails(k);
+    let (at_most, above, point) = h.tails(k);
     let below = if k > 0 { h.tails(k - 1).0 } else { 0.0 };
     let observed = at_most - below;
-    let at_least = above + observed;
+    let at_least = above + point;
     let (left, right) = if lower_side { (at_most, at_least) } else { (at_least, at_most) };
 
     // Two-sided: go down from the top of the support to the first count whose probability, as the difference

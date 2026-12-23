@@ -62,8 +62,8 @@ pub struct Fisher {
     /// Sample odds ratio `a d / (b c)`; infinite where `b c = 0` (scipy's convention; the report of the cross
     /// tabulation uses [`Crosstab::odds_ratio`], which follows Origin and is undefined for a zero cell).
     pub odds_ratio: f64,
-    /// Two-sided, as Origin computes it: the observed tail plus the other tail's tables that are less likely
-    /// than this one, where a table as likely as this one is counted or not by rounding (statistics.md 15.2).
+    /// Origin's two-sided value: the observed tail plus the other tail's tables that are less likely than this
+    /// one, where a table as likely as this one is counted or not by rounding (statistics.md 15.2).
     pub p_two_sided: f64,
     /// The first row has a smaller count in the first column (`P(X <= a)`).
     pub p_less: f64,

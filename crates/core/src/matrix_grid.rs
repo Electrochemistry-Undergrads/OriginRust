@@ -15,7 +15,8 @@ pub const TPS_DEFAULT_SIZE: usize = 35;
 /// range; the spline is `f(p) = a + b.p + sum w_i U(|p - p_i|)` with `U(r) = r^2 ln r`, and its weights solve
 /// `(K + lambda I) w + P c = z`, `P^T w = 0` (`K` the kernel matrix of the points, `P` the rows `1, x, y`).
 /// `lambda` is half the square of the mean distance between the scaled points (measured, matrices spec 5a).
-/// Points with a missing X, Y or Z are left out.
+/// A point with a missing Z counts with Z = 0 (Origin's missing number is next to 0; measured). Points with a
+/// missing X or Y are left out, which is not what Origin does (matrices spec).
 pub fn tps_to_matrix(
     x: &[f64],
     y: &[f64],
@@ -26,8 +27,8 @@ pub fn tps_to_matrix(
 ) -> Result<MatrixSheet, MatrixError> {
     let n = x.len().min(y.len()).min(z.len());
     let pts: Vec<(f64, f64, f64)> = (0..n)
-        .filter(|&i| x[i].is_finite() && y[i].is_finite() && z[i].is_finite())
-        .map(|i| (x[i], y[i], z[i]))
+        .filter(|&i| x[i].is_finite() && y[i].is_finite())
+        .map(|i| (x[i], y[i], if z[i].is_finite() { z[i] } else { 0.0 }))
         .collect();
     if pts.len() < 3 {
         return Err(MatrixError::Invalid("at least three points are needed for a thin plate spline".into()));
@@ -121,4 +122,19 @@ fn solve(a: &mut [f64], b: &mut [f64], m: usize) -> Option<Vec<f64>> {
         x[i] = (b[i] - s) / a[i * m + i];
     }
     Some(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Origin's `xyz_tps` gives the same numbers for a missing Z as for a Z of 0 (measured).
+    #[test]
+    fn a_missing_z_counts_as_zero() {
+        let (x, y) = ([0.0, 4.0, 1.0, 3.0, 9.0], [0.0, 1.0, 5.0, 4.0, 2.0]);
+        let missing = tps_to_matrix(&x, &y, &[1.0, 2.0, 3.0, 4.0, f64::NAN], 4, 3, "M").unwrap();
+        let zero = tps_to_matrix(&x, &y, &[1.0, 2.0, 3.0, 4.0, 0.0], 4, 3, "M").unwrap();
+        assert_eq!(missing.x_to, 9.0);
+        assert_eq!(missing, zero);
+    }
 }

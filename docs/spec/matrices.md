@@ -86,7 +86,7 @@ Where a new position lies exactly halfway between two old ones, rounding errors 
 for a column as `k * (1 / (N - 1))` and for a row by adding `1 / (N - 1)` up `k` times. These two expressions
 reproduce the side taken at all 48 halfway columns and all 48 halfway rows of 15 pairs of size and factor
 (candidates of the other kind reproduce 29 or fewer of the rows). The whole rule reproduces the 50 cases of
-`cases/matrix_expand.json` (16 of them made after it was found) and the 10 expand cases of
+`cases/matrix_expand.json` (24 of them, from 16 books, made after it was found) and the 8 expand cases of
 `cases/matrix_reversed.json`, to 1e-12.
 
 ## 5. Worksheet and matrix conversions (`matrix_convert.rs`)
@@ -96,16 +96,21 @@ reproduce the side taken at all 48 halfway columns and all 48 halfway rows of 15
 Origin's defaults: no coordinates (`xy` = none), trim missing rows and columns (`trim` = 1), tolerance 5 for
 even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
 
-- No coordinates: sheet column `c` becomes matrix column `c`, sheet row `r` becomes matrix row `r`; X is
-  1..cols and Y is 1..rows. A short column is padded with missing cells. With `trim`, rows and columns that
-  hold no number at all are left out; the range still runs from the coordinate of the first to the coordinate of
-  the last row (column) that is kept (a matrix of 4 rows whose third row is empty has 3 rows and Y values 1,
-  2.5, 4).
+- No coordinates (`xy` = none): sheet column `c` becomes matrix column `c`, sheet row `r` becomes matrix row
+  `r`; X is 1..cols and Y is 1..rows. A short column is padded with missing cells.
+- Rows at the end of the sheet that hold nothing in any column (coordinate columns included) are not part of the
+  data: they make no matrix rows, with `trim` or without. A row that has only its coordinate is a row.
+- With `trim`, rows and columns that hold no number at all are left out, but **the ranges come from all the
+  coordinates**, also those of the rows and columns left out (measured 2026-12-23: empty first, last, both, middle
+  and two end columns and rows; a matrix of 4 columns whose last is empty has 3 columns at X 1, 2.5, 4). The
+  evenness check and the linear fit see all coordinates too. When no cell holds a number, nothing is left out.
 - X across columns (`xy` = xcol): each data column has an X value, read from the first data row (`xlabel` =
   row1; that row is then not data) or from a label row of the column (`param`: long name, units, comments or a
   user parameter). With "first column holds Y" (`ycol`) the first column holds the Y values (its first cell, in
   the X row, is ignored); without it Y is 1..rows. The matrix X range runs from the first to the last X value
-  (reversed ranges are allowed: descending X values give a reversed range).
+  (reversed ranges are allowed: descending X values give a reversed range). With neither `xlabel` nor `ycol`
+  there are no X coordinates and the X range is 1 to 10 (that of a new matrix), whatever the labels of the
+  columns; with `ycol` and no `xlabel` the X values are 1, 2, 3, ...
 - Y across columns (`xy` = ycol): the same with the roles swapped; sheet column `k` becomes matrix row `k`, and
   the first column (`xcol`) holds the X values.
 - Even spacing: the coordinates of a matrix are always evenly spaced, so uneven coordinates are refused when they
@@ -126,7 +131,7 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
   floating point, which the rounding absorbs); 0 to 8 and 10: 79 / 80 (80). Without the rounding, 0, 1, 2, 3.1,
   the set with the short step, 0 to 5.5 and 0, 0.8, ..., 4 would be refused at tolerances Origin accepts. The same sets with `lr` = 1 have the same
   thresholds: the linear fit does not change the check. Y values in the first column follow the same rule.
-- The rest of the check (measured 2026-12-22, `cases/matrix_w2m.json`, 652 cases, the `ho-*` and `ho-m*` sets
+- The rest of the check (measured 2026-12-22, `cases/matrix_w2m.json`, 652 cases at that date, the `ho-*` and `ho-m*` sets
   drawn after the rules were found):
   - `tol` must be 0 to 100: `-0.001`, `100.0001` and `100.5` are refused whatever the coordinates.
   - When the steps add up to exactly zero (all equal, or ending where they began) every tolerance accepts:
@@ -137,9 +142,14 @@ even spacing (`tol`), no linear fit (`lr` = 0). Measured results:
     below 100 (as `0, 0, 20`), `0, 0, --` is accepted at 0 and `--, 0, 0` only at 100.
   - The range of the matrix runs from the first to the last coordinate. A missing first one gives 1, a missing
     last one 10 (the range of a new matrix): `--, 10, 20` gives 1 to 20, `0, 10, --` gives 0 to 10.
-  - With `lr` = 1 the line is fitted with missing coordinates next to 0 (all missing: 1 to 10, no fit), and a
-    single coordinate is refused.
-  - Not measured: missing coordinates together with `trim` leaving rows or columns out; text in a label row.
+  - With `lr` = 1 the line is fitted with missing coordinates next to 0 (all missing: 1 to 10, no fit). A single
+    coordinate **read from the sheet** (the label row or the first column) is refused; a matrix of one column or
+    row with no coordinates of its own (`xy` = none, or no `xlabel` and no `ycol`) is accepted.
+  - The `cases/matrix_w2m.json` sets `rg-*` hold the measurements of 2026-12-23, and `rgh0` to `rgh39` are 40
+    random cases (trim, missing coordinates, `lr`, all layouts) made after the rules were written into Argos.
+  - Not copied: with a label row and no data row under it Origin leaves its new matrix's 32 rows, Argos refuses
+    (known). Not measured: text in a label row; coordinates from a label row of the columns (`xlabel` other
+    than `row1`).
 - Linear fit (`lr`, measured T726): the first and last coordinate are placed on the least-squares line through
   all coordinates against their position: X values 0, 1, 2, 3.1 accepted with tolerance 10 give the X range
   -0.02 to 3.07 (columns at -0.02, 1.01, 2.04, 3.07), as Argos computes.
@@ -168,10 +178,24 @@ columns and is not meant to reproduce any Origin method.
 X and Y are scaled to 0..1 by their own ranges, the spline is `a + b x + c y + sum w_i r_i^2 ln r_i`, and the
 weights solve `(K + lambda I) w + P (a, b, c) = z`, `P^T w = 0`. The smoothing weight is **half the square of
 the mean distance between the scaled points**, the mean taken over all ordered pairs with each point itself
-included. It reproduces the 17 cases of `cases/matrix_grid.json` (5 to 120 points, 6 of them made after the
-rule was found) to 1.5E-7 absolute, except the set with X near 1000 (1.9E-5, listed as known). Fitting the
-weight freely to each case leaves the same residuals. Default size 35 x 35 (20 x 20 for Shepard, Renka-Cline
-and Sparse).
+included. It reproduces the cases of `cases/matrix_grid.json` (5 to 120 points) to 3E-7 absolute, except those
+listed as known. Fitting the weight freely to each case leaves the same residuals. Default size 35 x 35 (20 x 20
+for Shepard, Renka-Cline and Sparse).
+
+What is left over is rounding inside Origin that we did not identify. It is 1E-7 to 9E-7 for coordinates near
+0 (Z within +-10) and **grows with the offset of the coordinates relative to their range** when the smallest and
+largest coordinate are not whole numbers: one 9-point set with a range of 1 differs by 1.5E-7 at 0, 6.4E-5 at
+100 and 1.0E-3 at 1000, in X or in Y alike (`off0`, `off100`, `off1000`; six such sets measured, the growth is
+not monotonic in all of them). Argos gives the same Z at every offset. One set showed no growth: offsets up to
+1E6 of the coordinate whose smallest and largest value were whole numbers stayed at 1E-7. Single precision of
+the coordinates or of the range ends does not reproduce the residual.
+
+Missing values (measured 2026-12-23): a point with X and Y but no Z **counts with Z = 0** (Origin's missing
+number is next to 0), so it is part of the bounding box and of the spline; Argos does the same. Origin's Z for
+six sets with missing Z (`noz0` to `noz5`, made after the rule was found, 1 to 5 missing) is bit for bit its Z
+for the same sets with 0 written in; four of them are listed as known only for the residual above. A point with a missing X or Y is left out by Argos, but not by Origin,
+whose results for such data we did not reproduce (its bounding box is the minimum and maximum of each column on
+its own; T789).
 
 ### Matrix to worksheet (Origin's `m2w`)
 

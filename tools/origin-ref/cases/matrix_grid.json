@@ -1879,6 +1879,405 @@
     -0.077959,
     0.971444
    ]
+  },
+  "off0": {
+   "A": [
+    -3.543,
+    -0.451,
+    2.708,
+    2.055,
+    2.32,
+    -0.665,
+    3.0,
+    0.329,
+    -4.198
+   ],
+   "B": [
+    0.456,
+    0.048,
+    0.933,
+    0.947,
+    0.335,
+    0.309,
+    0.768,
+    0.204,
+    0.178
+   ],
+   "C": [
+    -6.228,
+    -3.06,
+    2.526,
+    9.266,
+    -5.783,
+    9.122,
+    1.108,
+    8.023,
+    6.36
+   ]
+  },
+  "off100": {
+   "A": [
+    -3.543,
+    -0.451,
+    2.708,
+    2.055,
+    2.32,
+    -0.665,
+    3.0,
+    0.329,
+    -4.198
+   ],
+   "B": [
+    100.456,
+    100.048,
+    100.933,
+    100.947,
+    100.335,
+    100.309,
+    100.768,
+    100.204,
+    100.178
+   ],
+   "C": [
+    -6.228,
+    -3.06,
+    2.526,
+    9.266,
+    -5.783,
+    9.122,
+    1.108,
+    8.023,
+    6.36
+   ]
+  },
+  "off1000": {
+   "A": [
+    -3.543,
+    -0.451,
+    2.708,
+    2.055,
+    2.32,
+    -0.665,
+    3.0,
+    0.329,
+    -4.198
+   ],
+   "B": [
+    1000.456,
+    1000.048,
+    1000.933,
+    1000.947,
+    1000.335,
+    1000.309,
+    1000.768,
+    1000.204,
+    1000.178
+   ],
+   "C": [
+    -6.228,
+    -3.06,
+    2.526,
+    9.266,
+    -5.783,
+    9.122,
+    1.108,
+    8.023,
+    6.36
+   ]
+  },
+  "noz0": {
+   "A": [
+    0.757,
+    6.39,
+    3.891,
+    2.143,
+    0.0,
+    4.362,
+    8.0,
+    3.036,
+    5.177
+   ],
+   "B": [
+    1.323,
+    0.283,
+    0.22,
+    4.027,
+    5.0,
+    1.814,
+    1.307,
+    0.0,
+    2.214
+   ],
+   "C": [
+    5.574,
+    5.333,
+    2.168,
+    2.618,
+    -2.233,
+    -1.97,
+    null,
+    -7.771,
+    -0.826
+   ]
+  },
+  "noz1": {
+   "A": [
+    3.68,
+    5.639,
+    7.047,
+    2.257,
+    2.336,
+    5.729,
+    0.0,
+    3.555,
+    2.384,
+    7.773,
+    5.201,
+    8.0
+   ],
+   "B": [
+    1.01,
+    2.249,
+    5.0,
+    4.706,
+    0.934,
+    1.839,
+    0.0,
+    2.711,
+    4.427,
+    2.116,
+    0.896,
+    1.57
+   ],
+   "C": [
+    null,
+    8.095,
+    6.248,
+    null,
+    -8.143,
+    4.514,
+    -0.557,
+    6.254,
+    -9.615,
+    null,
+    5.25,
+    6.512
+   ]
+  },
+  "noz2": {
+   "A": [
+    0.191,
+    7.349,
+    7.15,
+    7.901,
+    4.007,
+    0.0,
+    7.603,
+    2.213,
+    1.276,
+    0.582,
+    5.23,
+    3.072,
+    8.0,
+    2.46,
+    5.194,
+    0.583
+   ],
+   "B": [
+    4.392,
+    4.711,
+    2.507,
+    4.81,
+    2.028,
+    4.549,
+    1.125,
+    0.0,
+    2.838,
+    4.248,
+    2.781,
+    3.144,
+    1.708,
+    0.391,
+    3.425,
+    5.0
+   ],
+   "C": [
+    6.277,
+    9.293,
+    -8.687,
+    9.805,
+    5.492,
+    6.446,
+    -7.2,
+    null,
+    6.658,
+    -9.681,
+    -8.0,
+    -9.026,
+    null,
+    -4.63,
+    2.045,
+    3.338
+   ]
+  },
+  "noz3": {
+   "A": [
+    3.529,
+    0.64,
+    0.672,
+    5.331,
+    0.502,
+    5.476,
+    3.38,
+    1.447,
+    0.897,
+    2.569,
+    2.505,
+    7.417,
+    4.346,
+    8.0,
+    6.219,
+    0.0,
+    6.732,
+    5.846,
+    4.401,
+    6.656
+   ],
+   "B": [
+    2.856,
+    3.899,
+    3.381,
+    3.384,
+    0.797,
+    4.529,
+    4.781,
+    0.0,
+    3.713,
+    3.931,
+    4.485,
+    2.991,
+    0.535,
+    0.038,
+    5.0,
+    1.235,
+    2.872,
+    1.698,
+    1.248,
+    0.619
+   ],
+   "C": [
+    7.08,
+    5.85,
+    null,
+    -0.972,
+    -9.447,
+    null,
+    9.383,
+    -2.408,
+    null,
+    -4.621,
+    4.681,
+    -9.397,
+    9.817,
+    -1.942,
+    1.632,
+    -0.615,
+    null,
+    -9.683,
+    null,
+    -1.328
+   ]
+  },
+  "noz4": {
+   "A": [
+    6.16,
+    6.819,
+    0.0,
+    7.518,
+    5.211,
+    1.32,
+    7.883,
+    0.341,
+    6.493,
+    1.722,
+    8.0,
+    2.665,
+    0.539,
+    7.917
+   ],
+   "B": [
+    4.218,
+    1.376,
+    0.951,
+    5.0,
+    2.185,
+    0.0,
+    2.602,
+    3.297,
+    0.345,
+    1.474,
+    4.821,
+    3.403,
+    2.432,
+    0.274
+   ],
+   "C": [
+    null,
+    9.599,
+    7.128,
+    -4.685,
+    -2.754,
+    null,
+    null,
+    -6.776,
+    -8.855,
+    9.427,
+    null,
+    -6.208,
+    -6.875,
+    3.004
+   ]
+  },
+  "noz5": {
+   "A": [
+    5.254,
+    4.675,
+    8.0,
+    7.107,
+    5.629,
+    2.265,
+    5.738,
+    0.0,
+    6.746,
+    5.914,
+    3.582
+   ],
+   "B": [
+    5.0,
+    1.36,
+    2.653,
+    2.107,
+    3.778,
+    1.276,
+    1.478,
+    1.247,
+    0.0,
+    3.863,
+    4.139
+   ],
+   "C": [
+    -5.166,
+    -3.778,
+    -6.157,
+    2.703,
+    -1.135,
+    -4.539,
+    0.914,
+    -7.647,
+    -5.425,
+    -0.249,
+    null
+   ]
   }
  },
  "profiles": {
@@ -2818,6 +3217,231 @@
    "args": {
     "fn": "xyz_tps",
     "cols": 5,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   }
+  },
+  {
+   "id": "xyz_tps-off0",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "off0",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 9,
+    "rows": 9,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   }
+  },
+  {
+   "id": "xyz_tps-off100",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "off100",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 9,
+    "rows": 9,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin's z changes when coordinates whose ends are not whole numbers are moved away from 0 (by up to 6.4E-5 here), Argos's does not (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-off1000",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "off1000",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 9,
+    "rows": 9,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin's z changes when coordinates whose ends are not whole numbers are moved away from 0 (by up to 1.0E-3 here), Argos's does not (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-noz0",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz0",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin gives bit for bit the same Z with 0 in place of the missing values (measured), so the rule holds; what is left is the spline's unexplained rounding residual (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-noz1",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz1",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin gives bit for bit the same Z with 0 in place of the missing values (measured), so the rule holds; what is left is the spline's unexplained rounding residual (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-noz2",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz2",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin gives bit for bit the same Z with 0 in place of the missing values (measured), so the rule holds; what is left is the spline's unexplained rounding residual (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-noz3",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz3",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   },
+   "known": {
+    "z": "Origin gives bit for bit the same Z with 0 in place of the missing values (measured), so the rule holds; what is left is the spline's unexplained rounding residual (matrices spec, thin plate spline)"
+   }
+  },
+  {
+   "id": "xyz_tps-noz4",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz4",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
+    "rows": 5,
+    "xc": "A",
+    "yc": "B",
+    "zc": "C"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-07,
+     "abs": 1e-09
+    },
+    "z": {
+     "abs": 3e-07
+    }
+   }
+  },
+  {
+   "id": "xyz_tps-noz5",
+   "tool": "grid",
+   "profile": "grid_n",
+   "book": "noz5",
+   "args": {
+    "fn": "xyz_tps",
+    "cols": 6,
     "rows": 5,
     "xc": "A",
     "yc": "B",

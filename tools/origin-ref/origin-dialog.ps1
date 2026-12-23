@@ -95,6 +95,9 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class DlgOpen {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hgt, bool repaint);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -108,8 +111,16 @@ public static class DlgOpen {
     [void][DlgOpen]::ShowWindow($proc.MainWindowHandle, 1)
     [void][DlgOpen]::MoveWindow($proc.MainWindowHandle, 0, 0, $WinW, $WinH, $true)
     [void][DlgOpen]::SetWindowPos($proc.MainWindowHandle, [IntPtr]::new(-1), 0, 0, $WinW, $WinH, 0x0040)  # topmost
-    [void][DlgOpen]::SetForegroundWindow($proc.MainWindowHandle)
-    Start-Sleep -Milliseconds 1500
+    # Windows refuses the foreground to a background process: a tap of Alt lifts that. Without the
+    # foreground the clicks and keys below would go to whatever window the user has in front, so stop.
+    for ($k = 0; $k -lt 5; $k++) {
+      [DlgOpen]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [DlgOpen]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+      [void][DlgOpen]::SetForegroundWindow($proc.MainWindowHandle)
+      Start-Sleep -Milliseconds 1500
+      $fgPid = [uint32]0; [void][DlgOpen]::GetWindowThreadProcessId([DlgOpen]::GetForegroundWindow(), [ref]$fgPid)
+      if ($fgPid -eq $proc.Id) { break }
+    }
+    if ($fgPid -ne $proc.Id) { throw 'Origin could not be brought to the front; nothing was clicked.' }
   }
   if ($null -ne $helper) { [void]$helper.WaitForExit(60000) }
   Add-Type -AssemblyName System.Windows.Forms

@@ -10664,6 +10664,13 @@ impl ArgosApp {
                         w.show_page(page);
                     }
                 }
+                // power:TwoVariances and so on, by the names of the kinds.
+                "power" => {
+                    if let Ok(kind) = serde_json::from_value(arg.into()) {
+                        self.power = Some(PowerDialog::new(kind));
+                    }
+                }
+                "estimation-size" => self.estimation_size = Some(Default::default()),
                 "import-excel" => {
                     if !arg.is_empty() {
                         self.import_excel = Some(self.excel_dialog(vec![PathBuf::from(arg)]));

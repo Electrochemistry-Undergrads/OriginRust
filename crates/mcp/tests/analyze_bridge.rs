@@ -339,6 +339,23 @@ fn power_puts_its_workbook_into_the_session_project() {
     }
 }
 
+/// T770: the curves of a power analysis and Sample Size for Estimation go into the session project too; the numbers are
+/// those printed in OriginLab's tutorial "Power and Sample Size".
+#[test]
+fn power_curves_and_estimation_sizes_go_into_the_session_project() {
+    let mut s = Session::new(Policy::everywhere());
+    let options = json!({"test": "two-variances", "sizes": [40, 50], "mean1": 0.75, "mean2": 1.0, "curve": true});
+    let out = payload(&call(&mut s, "analyze", json!({"tool": "power", "options": options})));
+    let read = payload(&call(&mut s, "read_columns", json!({"book": out["book"], "sheet": "Power"})));
+    assert!((number(&read["rows"][0][1]) - 0.12877).abs() < 5.1e-6, "{read}");
+    let contents = payload(&call(&mut s, "list_contents", json!({})));
+    assert_eq!(contents["graphs"].as_array().unwrap().len(), 2, "{contents}");
+    let options = json!({"value": 200, "margins": [25]});
+    let out = payload(&call(&mut s, "analyze", json!({"tool": "estimation-size", "options": options})));
+    let read = payload(&call(&mut s, "read_columns", json!({"book": out["book"]})));
+    assert_eq!(number(&read["rows"][0][1]), 249.0, "{read}");
+}
+
 /// The MCP `analyze` tool must give the same job as the command line for the same request.
 #[test]
 fn mcp_defaults_equal_the_command_line_defaults() {

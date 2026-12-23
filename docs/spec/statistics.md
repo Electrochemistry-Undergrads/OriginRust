@@ -444,7 +444,7 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   with the alternative and a block of rows for each. Alpha and the null value stand in the notes, not in columns.
 - **Power Curve** (T770; `--curve`, the window's box; not for the ANOVA; `power_curve.rs`): the power against the
   alternative, one line per sample size of the table, with the alternatives of the table as red marks, axis 0 to 1, a
-  grid and a legend headed "Sample Size:". Horizontal axis as published: the alternative proportion or rate, the second
+  grid, a title and beside the frame a legend headed "Sample Size:". Horizontal axis as published: the alternative proportion or rate, the second
   group's proportion or rate, variance / null variance, variance 1 / variance 2, the difference of the means. The points
   are on their own sheet of the workbook. The range is Argos's rule: from the value without an effect to where the
   smallest sample has a power of 0.995 (at most three times as far as the largest sample needs), on the sides the test
@@ -484,9 +484,10 @@ equal groups):
   sqrt(l / (n T))`.
 - **Two Poisson rates** `l1`, `l2`, exposures `T1`, `T2` (`--exposure T1,T2`; one value counts for both): `lc = (T1 l1 + T2
   l2) / (T1 + T2)`, `se0 = sqrt(lc / n (1/T1 + 1/T2))`, `se1 = sqrt(l1 / (n T1) + l2 / (n T2))`.
-- Equal values give power alpha (except Levene's, above). A one-sided test is for a named side (`--side greater|less`, the window's Alternative
-  Hypothesis: Greater Than is the alternative above the null value, or the first group above the second); with `--one-sided` alone
-  it looks in the direction of the effect, as for the t tests. No sample size exists for the wrong side; that is refused.
+- Equal values give power alpha (except Levene's, above). A one-sided test is for a named side (`--side greater|less`, the
+  window's Alternative Hypothesis: Greater Than is the alternative above the null value, or the first group above the
+  second); with `--one-sided` alone it looks in the direction of the effect, as for the t tests. No sample size exists for
+  the wrong side; that is refused.
 - Sizes must be whole numbers, a size below 2 (1 for a rate) has no power, proportions lie in (0, 1), variances and rates
   above 0. Sample sizes are the smallest whole number that reaches each wanted power; a wanted power that 2 observations
   already reach has none (the note gives the power of 2). For a rate the smallest sample is 1 and may be the answer.
@@ -509,7 +510,6 @@ equal groups):
     1e-10 and statsmodels 0.15's `power_proportions_2indep` (four cases, ratios 0.5 to 2, both kinds of test) to 1e-12
     (`exact_pooled_and_unequal_proportion_powers_match_scipy_and_statsmodels`, `re-workspace/scratch/t480/power_ref.py`,
     local only).
-
 - **Not measured:** the smallest size Origin reports (2 or 1), what it does for a wanted power below the smallest sample's,
   for the wrong side and for sizes that are not whole; its own rule for the ends of the curves; whether unequal groups can
   be entered at all.

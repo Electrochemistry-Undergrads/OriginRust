@@ -39,6 +39,8 @@ pub(crate) struct PlotData<'a> {
     /// How the X column shows its values (a date format makes a date axis).
     pub x_format: Option<NumberFormat>,
     pub y: Cow<'a, [f64]>,
+    /// Cumulative stacking: Origin's automatic range leaves out the points drawn at Y = 0.
+    pub range_skips_zero: bool,
     /// Rows of the Y column that are masked (none while masking is disabled): drawn in
     /// `mask_color`, red unless Column > Mask > Change Color chose another, as Origin does.
     pub mask: Option<&'a std::collections::BTreeSet<usize>>,
@@ -759,6 +761,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             _ => (Cow::Borrowed(y), active_mask),
         };
         // Cumulative stacking: each row is drawn at its Y plus the Y of the plots before it.
+        let range_skips_zero = cumulative[index].is_some();
         let y_plot = match cumulative[index].take() {
             Some(add) => Cow::Owned(y_plot.iter().zip(&add).map(|(v, a)| v + a).collect()),
             None => y_plot,
@@ -768,6 +771,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
             x,
             x_format,
             y: y_plot,
+            range_skips_zero,
             mask,
             mask_color: project.mask_color_rgb(),
             filters: project.plot_row_filters(plot),
@@ -1359,6 +1363,13 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
     dim: Dim,
     scale: ScaleKind,
 ) -> Option<(f64, f64)> {
+    let pds: Vec<&PlotData<'a>> = pds.into_iter().collect();
+    // A cumulative layer of zeros alone still has a range.
+    range_of(&pds, dim, scale, true).or_else(|| range_of(&pds, dim, scale, false))
+}
+
+/// [`axis_range`], with or without the points that `range_skips_zero` leaves out.
+fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool) -> Option<(f64, f64)> {
     let mut r: Option<(f64, f64)> = None;
     let mut add = |v: f64| {
         if scale.accepts(v) {
@@ -1484,7 +1495,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
         let value_dim = if transposed { Dim::X } else { Dim::Y };
         for i in pd.rows() {
             let (x, y) = (pd.x_at(i), pd.y_at(i));
-            if !(x.is_finite() && y.is_finite()) {
+            if !(x.is_finite() && y.is_finite()) || (skip_zeros && pd.range_skips_zero && y == 0.0) {
                 continue;
             }
             add(if dim == Dim::X { x } else { y });

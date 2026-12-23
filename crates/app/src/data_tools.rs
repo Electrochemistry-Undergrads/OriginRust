@@ -126,9 +126,16 @@ fn moved(
     let (sx, sy) = reader::shift(project, graph, geometry, p);
     let (dx, dy) = geometry.get(p.layer)?.page_to_data(px - sx, py - sy);
     let place = reader::placement(project, graph, p.layer, p.plot);
-    // Cumulative stacking draws each row above the plots before it; take that share back too.
-    let lift = reader::cumulative_add(project, graph, p.layer, p.plot).and_then(|a| a.get(p.row).copied());
-    let (xv, yv) = (place.source_x(dx), place.source_y(dy) - lift.unwrap_or(0.0));
+    // Cumulative stacking draws each row above the plots before it; take that share back too. Which share
+    // depends on the sign of the value dropped.
+    let piles = project
+        .graph(graph)
+        .and_then(|g| g.layers.get(p.layer))
+        .and_then(|l| argos_core::stack::cumulative_piles(project, l).get_mut(p.plot)?.take())
+        .and_then(|piles| piles.get(p.row).copied());
+    let height = place.source_y(dy);
+    let yv = piles.map_or(height, |piles| argos_core::stack::cumulative_source(height, piles));
+    let xv = place.source_x(dx);
     if !yv.is_finite() || (x.is_some() && !xv.is_finite()) {
         return None;
     }

@@ -4,7 +4,10 @@
 2016 captures show right-pointing legend arrows for both kinds. Argos now draws those
 samples using the plot's arrow style. Plot Details > Vector now edits shaft color and width and
 head length, angle and Closed/Open style for both kinds. XYAM also has the position, multiplier
-and angle units. Origin's exact initial multiplier rule remains open. Formatting, strict
+and angle units. The initial multiplier now follows Origin's rule, `24 / (max + max(min, 0))`
+(graphing 30, 249 measured cases); XYXY ranges were confirmed (both ends). Open: Origin's XYAM automatic
+range reaches beyond the start points by a rule not yet known, masked rows in the multiplier, and the 3D
+vector multiplier. Formatting, strict
 workspace Clippy, Nextest (4,526 passed and
 8 skipped), doc tests, inventory and eight Python tooling tests passed.
 Desktop captures verified the default Vector tab and the Head and Open settings.

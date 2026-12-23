@@ -2888,8 +2888,21 @@ with its two shifts. The per-plot offsets of Individual stay listed under the gr
 
 Origin facts (13.1, 13.14, measured as far as listed there): the submenu has None, Cumulative, Constant, Auto
 and Individual, one of them ticked; Cumulative adds each plot's Y values point by point to those of the plots
-before it. **Not measured** (Argos's choices, labelled so): whether the menu items prompt, what Cumulative does
-with missing rows or different X, and the menu's undo text.
+before it. **Not measured** (Argos's choices, labelled so): whether the menu items prompt, and the menu's undo
+text.
+
+**Cumulative over different X, missing values and signs (measured through LabTalk/Origin C, line and line +
+symbol plots):**
+- Plots are added **row by row**, whatever their X values (shifted, unsorted or disjoint X do not matter).
+- There are **two piles**. A row with a negative Y stands on the sum of the negative values of the plots before
+  it; a row with zero or a positive Y stands on the sum of the values that are zero or more. With Y1 = 100, -100,
+  100, 0, 100 and Y2 = -50, 50, 50, 30, 0 the second curve is drawn at -50, 50, 150, 30, 100 (pictures:
+  `re-workspace/scratch/plotnum/cum_sign.png`, `cum_zero.png`).
+- A missing value adds nothing and stays a gap in its own curve. A point with a missing X is not drawn but its Y
+  still counts for the curves above.
+- The automatic range leaves out the points drawn at exactly Y = 0 (seen in every case that had one; what Origin
+  does when every point is 0 gave -1..1, Argos keeps its own range there).
+- 166 range cases are the fixture of `crates/core/tests/origin_cumulative.rs`.
 
 Argos:
 
@@ -2901,20 +2914,19 @@ Argos:
 - **No prompts.** Constant and Auto use stored values as the Stack tab does: a layer not yet in that mode starts
   at Constant step 1 or Auto gap 8 % (the tab's own start values); individual offsets stay in `plot_offsets`.
   Origin's own prompting (if any) is unmeasured.
-- **Cumulative rule** (`core/stack.rs` `cumulative_add`): the members (13.3) are summed in plot order,
-  pointwise by **row index**, whatever their X values; plot k is drawn at `Y_k[row] + sum over j<k of Y_j[row]`.
-  A previous plot adds 0 at a row where it is missing (not a finite number), outside its row range, or removed
-  by a worksheet row filter, or hidden by a mask while Hide Masked Points is on (drawing treats those points as
-  gaps, so they add nothing either), so one hole does not break the curves above it; the plot's own missing value stays a
-  gap. Hidden plots still add their share (13.3). A fitted curve following a member is moved by that member's
-  added amount at the fit's own X (linear interpolation along the leader's X, clamped at its ends).
+- **Cumulative rule** (`core/stack.rs` `cumulative_add`, Origin's as measured above): the members (13.3) are
+  summed in plot order, pointwise by **row index**, in two piles by the sign of each row's Y. A previous plot
+  also adds 0 at a row outside its row range, removed by a worksheet row filter, or hidden by a mask while Hide
+  Masked Points is on (Argos's choice, not measured). Hidden plots still add their share (13.3). A fitted curve
+  following a member is moved by that member's added amount at the fit's own X (linear interpolation along the
+  leader's X, clamped at its ends; Argos's choice).
   Applies to line, scatter and line + symbol plots; other plot types in the layer are drawn as they are and add
   nothing. Places (`places`) carry no offset in this mode (it is not a pair of offsets), so the `.opj` writer and
   Individual are unaffected: the writer warns that Cumulative was written as plain curves and the `.argos`
   companion keeps the mode.
 - **Everything follows the drawing.** The plot data (`PlotData.y`), hence automatic axis ranges, filters,
   symbols, drop lines, labels and error bars, the Data Reader and the Data menu tools (which take the added share
-   back when a point is moved) use the summed Y. The Integrate gadget's shading adds the same
+   back when a point is moved; which share depends on the sign of the value dropped) use the summed Y. The Integrate gadget's shading adds the same
    cumulative share to the source curve and its baseline at each retained row. Its zero baseline
    therefore follows the preceding curves' sum, and its source endpoint baseline bends with that
    sum. Crossings interpolate the added share along each shaded strip. Filters and masks retain
@@ -2994,8 +3006,18 @@ An exact-input export audit on 2026-12-08 confirms the remaining X interval diff
 
 The reference remains the archived 2016 image above, not a fresh Native measurement. A private
 in-memory preview with explicit intervals 2/2/0.2 demonstrates the visible correction for this
-fixture only; it does not establish a general automatic interval rule. Shared tick selection,
-stored preset axis settings and other histogram commands remain unchanged.
+fixture only.
+
+**The X increment rule (measured later, replaces the two paragraphs above for the increment).** Origin stores the
+increment when it makes a panel. With `E` = last bin end minus first bin begin: the template's 0.2 is kept when
+`6 <= E / 0.2 <= 20` (compared in floating point, no tolerance: E of -1.6..-0.4 keeps 0.2, 2.8..4.0 takes 0.5);
+otherwise the table of section 4 applies to `E` itself, unpadded (`b = 10^floor(log10(E / 1.05))`, `x = E / b`:
+`0.5 b` for `x < 2.25`, `b` for `x < 4.5`, else `2 b`). The reference gives 2 / 2 / 0.2. It reproduces 548 of 550
+single-column runs of the preset (the last 198 of 200 held out; the two misses are one data set, bins -0.05..0.4,
+where E sits on the 4.5 bound and Origin takes 0.1 instead of 0.2). Argos stores this step on each panel
+(`core::autorange::stacked_histogram_step`, test `crates/core/tests/origin_vector_hist.rs`). A rescale or a
+layer or label size change in Origin leaves the stored value alone. The single histogram (`worksheet -p 219`) is
+not this rule and was not solved; Argos keeps its own step there.
 
 
 ### 13.17 Waterfall Y:Color Mapping and Z:Color Mapping (T62 slice 3)
@@ -3013,24 +3035,33 @@ Origin: Plot > Y-offset/Waterfall has Waterfall Y:Color Mapping and Waterfall Z:
   tallest peak blue, a peak half as high green-yellow); the colour changes smoothly along the curve.
 - Z mapping gives each curve one colour by its place: B red, C yellow, D cyan, E blue.
 
-**Direction corrected 2026-12-08:** Argos's waterfall lines and auxiliary scale now use red at the low
-end and blue at the high end. Origin's oblique 3D-looking frame remains different (Argos keeps the
-flat 2D offset of 13.6). Exact intermediate colours/levels and interpolation remain open: reversing
-Argos's existing five-stop ramp does not reproduce the measured four-curve yellow/cyan palette exactly.
-The auxiliary scale below remains an Argos extension; the recorded Origin templates show no scale.
+**Levels and scale (measured later, `layer.cmap` readings and pictures).** Both mappings use **eight equal
+levels**, red (255,0,0), orange (255,132,0), yellow, yellow-green (132,255,0), green, cyan, azure (0,132,255) and
+blue, the same as colour-mapped symbols (27a). A level holds its lower bound, the last one also the top value.
+- **Z mapping:** the scale runs from 1 to the number of curves (checked with 2, 4, 11 and 30 curves: the curves of
+  each colour are exactly those of eight equal levels).
+- **Y mapping:** each straight piece has the colour of the **point it starts at** (Y = 0, 8, 8, 0, 3.9, 3.9, 1, 6
+  over 0..8 draws red, blue, blue, red, yellow-green, yellow-green, orange). The scale's ends are the smallest and
+  largest Y **rounded outwards**: `floor` and `ceil` to the largest 1-2-5 step not above `(max - min) / K`, with K
+  anywhere from 179 to 193, gives both ends in 56 of 60 random cases. The four others (-177.7749..-177.2283,
+  -0.2127..-0.1709, 0.0055..0.0309, -20.5649..-20.5096) have one end that does not fit, so the rule is **not
+  found** and Argos keeps the unrounded ends (colours differ only near a level bound).
+
+**Argos follows the measured levels and colours** (below). Origin's oblique 3D-looking frame remains different
+(Argos keeps the flat 2D offset of 13.6). The auxiliary scale below is an Argos extension; the recorded Origin
+templates show none.
 
 Argos (`Layer::waterfall_color` None/Y/Z, `Template::WaterfallY` = `waterfall-y`, `WaterfallZ` = `waterfall-z`;
 GUI Plot > Y-offset/Waterfall; CLI `argos plot -t waterfall-y|waterfall-z`): the 2D waterfall of 13.6 (placement
 unchanged), the legend hidden, and:
 
-- **Colours** use `plots::waterfall_color`: the existing five-stop ramp reversed to red, yellow, green,
-  cyan, blue. This direction applies only to waterfalls. The generic `plots::map_color` used by colour
+- **Colours** use `plots::waterfall_color`, the eight levels above. This applies only to waterfalls. The generic `plots::map_color` used by colour
   mapped symbols, parallel plots, sunbursts and their scales stays blue-low to red-high.
 - **Y mapping:** the line is built exactly as the plain line (the plot's connect mode, axis breaks, missing data
   with the page's "Connect line across Missing Data", symbol-line gaps: one code path, `draw_line`); only the
-  colouring differs. The final polyline is split into its straight pieces and each is coloured by the mean Y of its
-  two ends (read back off the page in data units, less the curve's stack offset, so it is on the source Y scale; a
-  segment colour, not a gradient inside a segment; runs of one colour are drawn as one path). One scale for the
+  colouring differs. The final polyline is split into its straight pieces and each is coloured by the Y of the
+  point it starts at (read back off the page in data units, less the curve's stack offset, so it is on the source Y
+  scale; runs of one colour are drawn as one path). One scale for the
   whole layer: the smallest and largest shown Y of all curves. Fill under the curve is not applied to the mapped
   line; symbols of line + symbol plots keep the plot colour.
 - **Z mapping:** each curve is one colour, from its Z value on a scale from the smallest to the largest Z of the
@@ -8108,7 +8139,8 @@ Measured with screenshots and LabTalk (`re-workspace/scratch/t107`, local only):
   Arrowheads Length 45, Angle 30, Closed; Magnitude Multiplier (0.16 for magnitudes 50 to 100, 9.6 for 0.5
   to 2), Magnitude in real world space off; Position Tail; Angle Units System, Convention Polar, CCW. The
   "System" unit is radians: angles 0, 45 and 90 drew arrows at 0, 58.3 and 116.6 degrees (45 and 90
-  radians). The axes span the start points only (X 0.75 to 4.25 for X 1 to 4).
+  radians). In this capture the axes spanned the start points only (X 0.75 to 4.25 for X 1 to 4); that is not
+  general (see "Ranges and multiplier" below).
 - **Vector XYXY** needs the columns designated X, Y, X, Y (otherwise "To make this plot, you need to select
   columns designated as 'XYXY'"); it draws an arrow from (X1, Y1) to (X2, Y2), and the axes take in both
   ends (X 0.8 to 2.7 and Y 0.75 to 3.25 for ends up to 2.5 and 3). Plot Details > Vector: Color Black,
@@ -8119,12 +8151,26 @@ Measured with screenshots and LabTalk (`re-workspace/scratch/t107`, local only):
 Argos (`argos_core::vector`, `argos-plot` `vector_plot.rs`): plot kinds `vector_xyam` and `vector_xyxy`
 with the extra columns and the arrow settings in `PlotDecor::vector` (saved in `.argos`). XYAM takes the
 selection's Y columns three at a time (Y, angle, magnitude), radians by default, length magnitude x
-multiplier points from the start; the multiplier is 16 points over the largest magnitude (Origin's 0.16 for
-100; Origin's rule for other data is not known: 9.6 for magnitudes up to 2 gives 19.2 points). XYXY takes the
+multiplier points from the start; the initial multiplier is Origin's (below). XYXY takes the
 Y columns two at a time with the X column of each and refuses a selection without a second X column. Both
 draw a black 0.5 pt shaft and a closed 30-degree head, 4.5 pt (XYAM) or 6.5 pt (XYXY) long (Origin's 45 and
 65 read as tenths of a point, matching the size on screen). `argos plot -t vector-xyam` / `vector-xyxy`. The
 `.opj` writer saves them as scatter plots of their start points and says so.
+
+**Ranges and multiplier (measured later, through LabTalk and Origin C format trees).**
+
+- **Initial Magnitude Multiplier of XYAM** = `24 / (max + max(min, 0))`, `max` and `min` over every finite number
+  of the magnitude column, rows without a point and rows beyond the X column included; 1 when no number is
+  positive. Page size, layer size, X and Y spans and row count do not change it. Origin keeps it as a 32-bit
+  float. 249 cases are the fixture of `crates/core/tests/origin_vector_hist.rs` (tolerance 2.4e-7 relative, the
+  float's precision). The two captures above are 24/(100 + 50) = 0.16 and 24/(2 + 0.5) = 9.6. Masked rows were
+  not measured. XYXY has no multiplier.
+- **XYXY automatic ranges** are those of a scatter plot of all start and end points together (30 of 30 random
+  cases equal in from, to and increment). Argos already counts both ends.
+- **XYAM automatic ranges** are not those of the start points: 19 of 30 random cases differ from a scatter plot
+  of the same points, always by reaching further (X 0.0015..0.51 gave -0.1..1 where the scatter plot has
+  -0.05..0.6). The arrows' page lengths seem to enter; the rule is **not known**, and Argos still uses the start
+  points.
 
 Plot Details > Vector edits the shaft Color and Width and the arrowhead Length, Angle and
 Closed/Open style for both plot kinds. XYAM also has Head, Midpoint and Tail positions,

@@ -3338,6 +3338,73 @@ fn als_baseline_goal_follows_the_background() {
     assert!(!ok && stderr.contains("asymmetric factor"), "{stderr}");
 }
 
+/// The XPS baselines, Straight Line and Min&Max of the Peak Analyzer (T781).
+#[test]
+fn xps_line_and_min_max_baselines_run_from_the_command_line() {
+    let dir = scratch("baseline-xps");
+    // A peak on its own Shirley background (0.3 of its running area) over 2, written from high to low X.
+    let (mut rows, mut below, mut last) = (Vec::new(), 0.0, 0.0);
+    for k in 0..401 {
+        let x = 280.0 + f64::from(k) * 0.05;
+        let peak = 10.0 * (-(x - 288.0) * (x - 288.0) / 0.5).exp();
+        below += 0.3 * 0.025 * (peak + last);
+        last = peak;
+        rows.push((x, peak, below));
+    }
+    let mut text = String::from("x,y\n");
+    for (x, peak, below) in rows.iter().rev() {
+        text.push_str(&format!("{x},{}\n", 2.0 + peak + below));
+    }
+    let data = dir.join("xps.csv");
+    std::fs::write(&data, text).unwrap();
+    let (path, out) = (data.to_str().unwrap(), dir.join("out.csv"));
+    let run = |more: &[&str]| {
+        let _ = std::fs::remove_file(&out);
+        let mut args = vec!["analyze", "peaks", path, "--export", out.to_str().unwrap()];
+        args.extend(more);
+        let (ok, stdout, stderr) = argos(&args);
+        let columns = std::fs::read_to_string(&out).map(|t| numeric_rows(&t)).unwrap_or_default();
+        (ok, stdout, stderr, columns)
+    };
+    // Create Baseline: from 0 at the low X end, as Origin writes it; snapped it lies under the data.
+    for (snap, add) in [("false", 0.0), ("true", 2.0)] {
+        let goal = ["--baseline-goal", "create", "--baseline", "shirley", "--xps-snap", snap];
+        let (ok, stdout, stderr, t) = run(&goal);
+        assert!(ok, "{stderr}");
+        assert!(stdout.contains("Shirley") && stdout.contains("Final Height 2 at X = 280"), "{stdout}");
+        for (row, (_, _, below)) in t.iter().zip(rows.iter().rev()) {
+            assert!((row[2] - (below + add)).abs() < 1e-6, "{row:?} {below}");
+        }
+    }
+    // The peak goals subtract the snapped baseline: the peak has its own height and area.
+    let (ok, stdout, stderr, _) = run(&["--baseline", "shirley", "--integrate", "--direction", "positive"]);
+    assert!(ok && stdout.contains("12.53"), "10 sqrt(pi / 2) = 12.533: {stdout} {stderr}");
+    let (ok, stdout, stderr, _) = run(&["--baseline", "tougaard", "--baseline-goal", "subtract"]);
+    assert!(ok && stdout.contains("Tougaard, k = "), "{stdout} {stderr}");
+    let given = ["--baseline", "tougaard", "--baseline-goal", "create", "--tougaard-parameter", "2866"];
+    let (ok, stdout, stderr, _) = run(&[&given[..], &["--xps-energies", ":282"]].concat());
+    assert!(ok && stdout.contains("k = 2866") && stdout.contains("at X = 282"), "{stdout} {stderr}");
+    // A typed line, and Min&Max.
+    let line = ["--baseline", "straight-line", "--intercept", "-1", "--slope", "0.5", "--baseline-goal", "create"];
+    let (ok, stdout, stderr, t) = run(&line);
+    assert!(ok && stdout.contains("A (Intercept) = -1, B (Slope) = 0.5"), "{stdout} {stderr}");
+    assert!(t.iter().all(|r| (r[2] - (0.5 * r[0] - 1.0)).abs() < 1e-6), "{:?}", t[0]);
+    let (ok, stdout, stderr, _) = run(&["--baseline", "min-max", "--count", "1"]);
+    assert!(ok, "{stdout} {stderr}");
+    // Refusals name the option.
+    for (args, why) in [
+        (&["--baseline", "als", "--final-height", "2"][..], "--baseline shirley"),
+        (&["--baseline", "shirley", "--tougaard-parameter", "2"], "needs --baseline tougaard"),
+        (&["--baseline", "shirley", "--xps-rows", "a:3"], "--xps-rows"),
+        (&["--baseline", "shirley", "--xps-rows", "400:"], "three points"),
+        (&["--baseline", "end-points", "--slope", "2"], "--baseline straight-line"),
+        (&["--baseline", "min-max", "--integrate"], "Min&Max"),
+    ] {
+        let (ok, _, stderr, _) = run(args);
+        assert!(!ok && stderr.contains(why), "{args:?}: {stderr}");
+    }
+}
+
 /// `analyze fsd` (T341): Fourier self-deconvolution writes the narrowed curve beside the input.
 #[test]
 fn fsd_narrows_the_bands() {

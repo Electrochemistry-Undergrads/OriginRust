@@ -2864,7 +2864,8 @@ pub enum AnalyzeTool {
         /// left out).
         #[arg(long, value_name = "ROW1:ROW2", conflicts_with = "xps_energies")]
         xps_rows: Option<String>,
-        /// Shirley and Tougaard: computation range by X values, written X1:X2 (either may be left out).
+        /// Shirley and Tougaard: computation range by X values, written X1:X2 (one left out is the
+        /// X of the first or the last row).
         #[arg(long, value_name = "X1:X2", allow_hyphen_values = true)]
         xps_energies: Option<String>,
         /// Shirley and Tougaard: the end where the baseline starts, which is the high kinetic energy

@@ -59,6 +59,8 @@ pub struct CurveSearch<'a> {
     range: DataRange,
     x: Vec<f64>,
     y: Vec<f64>,
+    /// How far from Y the curve may be at a sample beside a turning point and still touch it: the rounding of the curve.
+    touch: Vec<f64>,
     lower: Vec<f64>,
     upper: Vec<f64>,
 }
@@ -80,9 +82,14 @@ impl<'a> CurveSearch<'a> {
         x.dedup();
         // The top of a peak between two samples: without it a Y just below the top would be missed.
         let y: Vec<f64> = x.iter().map(|x| curve(*x)).collect();
+        let size = range.y.0.abs().max(range.y.1.abs());
+        let mut touch = vec![0.0; x.len()];
         let mut turns = Vec::new();
-        for i in 1..x.len().saturating_sub(1) {
-            let (a, b, c) = (y[i - 1], y[i], y[i + 1]);
+        let last = x.len() - 1;
+        for i in 0..=last {
+            // At an end the turning point can only lie in the one step beside it.
+            let (before, after) = (i.saturating_sub(1), (i + 1).min(last));
+            let (a, b, c) = (y[before], y[i], y[after]);
             let sign = if b >= a && b >= c && (b > a || b > c) {
                 1.0
             } else if b <= a && b <= c && (b < a || b < c) {
@@ -91,18 +98,27 @@ impl<'a> CurveSearch<'a> {
                 continue;
             };
             if (b - a).abs().max((b - c).abs()) > 1e-12 * b.abs().max(a.abs()).max(c.abs()) {
-                turns.push(turning_point(curve, sign, x[i - 1], x[i + 1]));
+                let top = turning_point(curve, sign, x[before], x[after]);
+                if (i == 0 || i == last) && sign * curve(top) <= sign * b {
+                    continue;
+                }
+                // The rounding is that of the largest values, but never so much that the two crossings beside a tiny
+                // peak are taken for one.
+                let height = (b - a).abs().max((b - c).abs());
+                touch[i] = (8.0 * f64::EPSILON * size).min(1e-3 * height);
+                turns.push((top, touch[i]));
             }
         }
         let (mut x, mut y) = (x, y);
         if !turns.is_empty() {
-            x.extend(turns);
-            x.sort_by(f64::total_cmp);
-            x.dedup();
+            turns.extend(x.into_iter().zip(touch));
+            turns.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
+            turns.dedup_by_key(|t| t.0);
+            (x, touch) = turns.into_iter().unzip();
             y = x.iter().map(|x| curve(*x)).collect();
         }
         let (lower, upper) = limits.map(|f| f(&x)).unwrap_or_default();
-        CurveSearch { curve, limits, range, x, y, lower, upper }
+        CurveSearch { curve, limits, range, x, y, touch, lower, upper }
     }
 
     /// The first `max` X values, from small to large, at which the curve has the value `y`. None for a `y` outside
@@ -115,24 +131,30 @@ impl<'a> CurveSearch<'a> {
         let side: Vec<f64> = self
             .y
             .iter()
-            .map(|f| {
+            .zip(&self.touch)
+            .map(|(f, touch)| {
                 let d = f - y;
-                if d.is_nan() || d.abs() > 8.0 * f64::EPSILON * y.abs() { d } else { 0.0 }
+                if d.is_nan() || d.abs() > touch.max(8.0 * f64::EPSILON * y.abs()) { d } else { 0.0 }
             })
             .collect();
         let mut i = 0;
         while i < side.len() && roots.len() < max {
             let d = side[i];
             if d == 0.0 {
-                // A stretch on which the curve equals Y has no one X; a single point is a solution.
+                // A stretch on which the curve equals Y has no one X; a single point is a solution. So is a turning
+                // point together with the samples right beside it, which differ from it by rounding only: they are
+                // much closer to each other than to the samples around them.
                 let end = (i..side.len()).find(|k| side[*k] != 0.0).unwrap_or(side.len());
-                if end == i + 1 {
+                let around = self.x[end.min(side.len() - 1)] - self.x[i.saturating_sub(1)];
+                if self.x[end - 1] - self.x[i] <= 0.1 * around {
+                    let miss = |k: &usize| (self.y[*k] - y).abs();
+                    let nearest = (i..end).min_by(|a, b| miss(a).total_cmp(&miss(b))).unwrap_or(i);
                     let (before, after) = (i.checked_sub(1).map(|k| side[k]), side.get(end).copied());
                     roots.push(match (before, after) {
                         (Some(a), Some(b)) if a * b < 0.0 => {
-                            self.bisect(y, self.x[i - 1], self.x[end], a > 0.0).unwrap_or(self.x[i])
+                            self.bisect(y, self.x[i - 1], self.x[end], a > 0.0).unwrap_or(self.x[nearest])
                         }
-                        _ => self.x[i],
+                        _ => self.x[nearest],
                     });
                 }
                 i = end;
@@ -349,6 +371,42 @@ mod tests {
         assert!(search(&step, (0.0, 10.0), (0.0, 1.0)).find(0.5, 3).is_empty());
         let touch = |x: f64| (x - 5.0) * (x - 5.0);
         assert_eq!(values(&search(&touch, (0.0, 10.0), (0.0, 25.0)).find(0.0, 3)), [5.0]);
+    }
+
+    /// The Y value of a turning point itself has one solution, wherever the turning point lies between the samples
+    /// and whatever is added to the curve.
+    #[test]
+    fn the_top_and_the_bottom_of_a_curve_are_one_solution() {
+        for (top, tolerance) in [(1.0, 1e-7), (-7.0, 1e-7), (0.0, 1e-7), (100.0, 1e-6), (1e6, 1e-4)] {
+            // On a sample, halfway between two samples, and anywhere.
+            for at in [5.0, 5.005, 4.99731, 0.004] {
+                for sign in [1.0, -1.0] {
+                    // Written as a fitted parabola is, so that the lowest value has the rounding of its terms.
+                    let (a, b) = (top + sign * at * at, -2.0 * sign * at);
+                    let f = |x: f64| a + b * x + sign * x * x;
+                    let y = (top - 30.0, top + 30.0);
+                    let got = values(&search(&f, (0.0, 10.0), y).find(top, 3));
+                    assert!(got.len() == 1 && (got[0] - at).abs() < tolerance, "{top} {at} {sign}: {got:?}");
+                    // Close to it there are two again, or none.
+                    let near = 1e-7f64.max(1e-12 * top.abs());
+                    let got = values(&search(&f, (0.0, 10.0), y).find(top + sign * near, 3));
+                    let w = near.sqrt();
+                    assert!(
+                        got.len() == 2 && (got[1] - got[0] - 2.0 * w).abs() < 0.1 * w,
+                        "{top} {at} {sign}: {got:?}"
+                    );
+                    assert!(search(&f, (0.0, 10.0), y).find(top - sign * near, 3).is_empty());
+                }
+            }
+        }
+        let peak = |x: f64| 1.0 + 5.0 * (-0.5 * ((x - 5.0) / 1.5f64).powi(2)).exp();
+        let got = values(&search(&peak, (0.0, 10.0), (1.0, 6.0)).find(6.0, 3));
+        assert!(got.len() == 1 && (got[0] - 5.0).abs() < 1e-7, "{got:?}");
+        // A tiny second peak: its two crossings are far apart although their Y is tiny beside the first peak.
+        let two = |x: f64| (-(x - 2.0).powi(2) * 20.0).exp() + 1e-17 * (-(x - 8.0).powi(2)).exp();
+        let got = values(&search(&two, (0.0, 10.0), (0.0, 1.0)).find(0.99e-17, 9));
+        let w = (-(0.99f64).ln()).sqrt();
+        assert!(got.len() == 4 && (got[2] - 8.0 + w).abs() < 1e-6 && (got[3] - 8.0 - w).abs() < 1e-6, "{got:?}");
     }
 
     #[test]

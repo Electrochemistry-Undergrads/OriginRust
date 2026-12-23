@@ -51,7 +51,8 @@ Argos's own choices, where the pages say nothing:
 - The bisection goes on until X has all its digits. An absolute 1e-8 would be useless for currents of 1e-9 A.
 - Solutions are given from the smallest X on.
 - The turning points of the curve are located and added to the steps, so a Y just below the top of a peak has its two
-  solutions. When X spans more than a factor of 100, 1000 steps of equal ratio are added.
+  solutions. The Y of the top or bottom itself has one; the curve may miss it by its rounding (8 units in the last place
+  of the largest Y of the data). When X spans more than a factor of 100, 1000 steps of equal ratio are added.
 - A stretch where the curve equals Y, a jump and a pole are not solutions.
 - The limits of X for the other curves are the ends of the stretch around `x0` on which the band holds Y. Where the band
   holds it up to the end of the data, that limit is missing. Near the top of a peak the stretch holds both solutions, and

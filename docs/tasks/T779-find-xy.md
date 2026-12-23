@@ -26,7 +26,7 @@ From OriginLab's published pages, not measured. The rules, the names and the pag
 
 ## How it was checked
 
-- `crates/fit/src/find_xy.rs`: peaks up to their top, narrow peaks, small and shifted values, six decades of X, flat
+- `crates/fit/src/find_xy.rs`: peaks up to their top, the top and the bottom themselves, narrow peaks, small and shifted values, six decades of X, flat
   stretches, poles and steps.
 - `crates/core/tests/find_xy.rs`: line, parabola and decay against numpy, statsmodels and scipy; weights and fixed
   parameters; typing, undo and saving; no degrees of freedom; constant data; a global fit.

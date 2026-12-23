@@ -142,6 +142,25 @@ fn a_parabola_has_two_solutions_with_limits_from_its_band() {
     near(&c[6], &[8.699061749700439, 6.078082666225824, NAN, NAN, NAN], 1e-9);
 }
 
+/// Exact data whose lowest or highest value is the turning point of the fitted curve: that Y has the one X value there.
+#[test]
+fn the_turning_point_of_a_fitted_curve_is_one_solution() {
+    let x: Vec<f64> = (0..11).map(f64::from).collect();
+    let turned = |f: &dyn Fn(f64) -> f64, model: FitModel, top: f64| {
+        let (mut p, y) = project(&x, &x.iter().map(|x| f(*x)).collect::<Vec<_>>());
+        let mut r = FitRequest::new(y, model);
+        r.find_x = find(&[top], 2, false);
+        let o = p.fit(&r).unwrap();
+        let (_, _, c) = sheet(&p, &o, o.find_x_sheet);
+        assert!((c[1][0] - 5.0).abs() < 1e-4 && c[2][0].is_nan(), "{top}: {c:?}");
+    };
+    for shift in [0.0, 1.0, 101.0, 1e6] {
+        turned(&|x| shift + (x - 5.0) * (x - 5.0), FitModel::Polynomial { order: 2 }, shift);
+        turned(&|x| shift - 2.0 * (x - 5.0) * (x - 5.0), FitModel::Polynomial { order: 2 }, shift);
+    }
+    turned(&|x| 1.0 + 5.0 * (-0.5 * ((x - 5.0) / 1.5).powi(2)).exp(), FitModel::BuiltIn("GaussAmp".into()), 6.0);
+}
+
 #[test]
 fn a_nonlinear_fit_is_searched_and_limited_by_its_band() {
     let formula =

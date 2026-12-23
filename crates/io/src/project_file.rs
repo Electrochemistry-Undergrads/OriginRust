@@ -1234,7 +1234,7 @@ mod tests {
         let formula = |p: &Project| p.column(y).unwrap().formula.clone().unwrap();
         let mut old = write("old.argos", br#"{"format":"argos-project","version":1}"#);
         assert_eq!(formula(&old), "rmod2(col(A), 2)");
-        old.set_column_values(y, &formula(&old), None, argos_core::RecalcMode::Auto).unwrap();
+        old.set_column_values_with(y, &formula(&old), None, argos_core::RecalcMode::Auto).unwrap();
         assert_eq!(old.numeric(y).unwrap(), [1.5, 1.5], "worked out again, the results are the same");
         let companion = write("a.opj.argos", br#"{"format":"argos-project","version":1,"companion":true}"#);
         assert_eq!(formula(&companion), "rmod(col(A), 2)");

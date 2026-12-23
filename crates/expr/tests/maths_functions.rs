@@ -152,9 +152,12 @@ fn counting_functions_give_the_printed_numbers() {
         assert_eq!(ev(src), want, "{src}");
     }
     printed("frac(3.1415)", "0.1415");
-    // The page prints 0.0034559580998446, one unit off in its last digit; 0.00345595809984447 is right (mpmath).
+    // Origin prints 0.0034559580998446 and 0.0057565053651536 (14 digits). Those are the digits of a plain exp(x) - 1;
+    // the function is meant to be accurate, and mpmath gives the numbers below, one unit away in the last printed digit.
     printed("expm1(0.00345)", "0.00345595809984447");
-    printed("expm1(0.00574)", "0.0057565053651536");
+    printed("expm1(0.00574)", "0.00575650536515366");
+    printed("exp(0.00345) - 1", "0.0034559580998446");
+    printed("exp(0.00574) - 1", "0.0057565053651536");
     // The page adds the 1 itself: this is ln(1 + x).
     printed("ln1p(1 + 10^-24)", "0.69314718055995");
     printed("ln1p(1 - 10^-10)", "0.69314718050995");

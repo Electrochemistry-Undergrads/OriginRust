@@ -241,8 +241,15 @@ fn smooth_sort_and_filter_write_what_they_say() {
 
     // T785: Origin's whole-number remainder, multiples and bits in a condition.
     let filter = |condition: &str| {
-        let (ok, _, stderr) =
-            argos(&["analyze", "filter", data.to_str().unwrap(), "--where", condition, "--export", out.to_str().unwrap()]);
+        let (ok, _, stderr) = argos(&[
+            "analyze",
+            "filter",
+            data.to_str().unwrap(),
+            "--where",
+            condition,
+            "--export",
+            out.to_str().unwrap(),
+        ]);
         assert!(ok, "{condition}: {stderr}");
         let text = std::fs::read_to_string(&out).unwrap();
         text.lines().skip(2).map(|l| l.split(',').next().unwrap().to_string()).collect::<Vec<_>>()

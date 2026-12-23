@@ -1117,9 +1117,8 @@ mod tests {
     fn the_new_maths_functions_are_inserted_and_applied() {
         let mut h = search_harness();
         let formula = |h: &Harness<'static, SearchState>| h.state().dialog.as_ref().unwrap().fields.formula.clone();
-        let values = |h: &Harness<'static, SearchState>| {
-            h.state().doc.project().numeric(h.state().target).unwrap().to_vec()
-        };
+        let values =
+            |h: &Harness<'static, SearchState>| h.state().doc.project().numeric(h.state().target).unwrap().to_vec();
         let from_menu = |h: &mut Harness<'static, SearchState>, group: &str, name: &str| {
             for label in ["Function", group, name] {
                 h.get_by_label(label).click();

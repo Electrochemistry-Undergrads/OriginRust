@@ -134,15 +134,17 @@ the number (`ceil(1.1,0.1)` is 1.1), **[choice]** for `ceil` and `floor`. The di
 The new functions:
 
 - `prec(x,n)`: `n` significant digits, `prec(1234567,3)` 1230000; `n` below 1 is missing **[choice]**. `frac(x)` keeps the
-  sign. `expm1(x)` is `exp(x) - 1`, `ln1p(x)` is `ln(1 + x)`, both exact for a small `x`. The page of `expm1` prints
-  0.0034559580998446 for 0.00345; the right last digits are 0.00345595809984447.
+  sign. `expm1(x)` is `exp(x) - 1`, `ln1p(x)` is `ln(1 + x)`, both exact for a small `x`. OriginLab prints
+  0.0034559580998446 for `expm1(0.00345)` and 0.0057565053651536 for `expm1(0.00574)`, which are the digits of a plain
+  `exp(x) - 1`; Argos gives the accurate ...84447 and ...53656 (mpmath). The page of `ln1p` says `ln(x)` in words, but its
+  numbers are `ln(1 + x)`.
 - `factdouble(n)` to 299, `combine(n,k)`, `combina(n,k)` = C(n+k-1, k), `permut(n,k)`, `permutationa(n,k)` = n^k,
   `gcd(a,b,...)` of two or more. **[choice]** arguments are cut toward zero; negative numbers, `k` above `n`, and results
   past 1.8e308 are missing.
 - `cot`, `secant`, `csc` and the hyperbolic ones: radians, missing at a pole. The name is `secant` because `sec` is the
   second in Origin. `acot` lies between 0 and pi. `acsc`, `asec` need `|x|` of 1 or more. `coth` is 1 or -1 far out, as its
   own page says (the list of functions says missing).
-- `angle(x,y)` is 0 to 2 pi; `(0,0)` is missing **[choice]**. `angleint1(x1,y1,x2,y2[,unit[,direction]])`: `unit` 1 is
+- `angle(x,y)` is 0 to 2 pi; `(0,0)` is missing **[page]**. `angleint1(x1,y1,x2,y2[,unit[,direction]])`: `unit` 1 is
   degrees; `direction` 0 the slope angle above -90 up to 90 degrees, 1 the direction from the first to the second point, 0 to 360.
   `angleint2(x1..y4[,unit[,direction]])`: the angle of the second line minus that of the first. The page does not say
   which is taken first; this order gives both numbers printed there. Two equal points are missing **[choice]**.
@@ -158,7 +160,7 @@ The new functions:
   number is missing **[choice]**. A number may stand for the text: `bin2dec(1001)`, `bin2dec(col(A))`.
 - `convert(x,from,to)`: the units of the page, -1 when a unit is unknown or the two do not match **[page]**. Metric
   prefixes (`km`, `hPa`, `uL`) stand before metric units, binary ones (`kibyte`) before `bit` and `byte`. **[choice]** the
-  prefix of a square or cube is squared or cubed; `yr` is 365.25 days (the page's 2011 years give it), `ton` the short
+  prefix of a square is squared (`km2`); `yr` is 365.25 days (the page's 2011 years give it), `ton` the short
   ton, `u` CODATA 2018, `eV` 1.60217646E-19 J (from the page's example). The factors are exact fractions where the units are, so
   `convert(1,"ft","in")` is 12.
 

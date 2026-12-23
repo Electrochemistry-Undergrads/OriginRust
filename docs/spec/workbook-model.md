@@ -1515,9 +1515,8 @@ App extensions are case-insensitive, aliases retain the requested path, and a
 missing extension still adds .png. Unknown vector formats stay unsupported.
 
 Original worksheet layout, labels/styles, file-name/folder default and overwrite
-behavior remain. The existing whole-sheet picture still includes retained source
-values outside a column's Begin/End display range; whether Origin expWks renders
-those values is unmeasured. This format slice does not change that rendering policy.
+behavior remain. (Values outside a column's Begin/End range were still drawn here until 13k.5 measured that
+Origin leaves them blank.)
 ### 13k.2 EPS and EMF worksheet export (2026-11-21)
 
 The worksheet image save dialog also offers Encapsulated PostScript and Enhanced
@@ -1536,8 +1535,7 @@ depth, quality, compression and overwrite controls are also open.
 dialog opened. The image shows the visible cells in worksheet order, including nonadjacent
 column selections, with their source formatting. Both areas support the same raster and
 vector formats. Origin documents Whole, Selection and Visible. Argos's selection layout uses
-the existing worksheet print metrics. Visible area and the effect of Origin's
-Begin/End settings remain open.
+the existing worksheet print metrics. Visible area and Begin/End were measured in 13k.5.
 [OriginLab's Export Area reference](https://docs.originlab.com/x-function/ref/details-of-treenodes-in-export-worksheet/)
 
 ### 13k.4 Sheets in Book and Overwrite Existing (T97, measured 2026-12-08, Origin 2016)
@@ -1549,12 +1547,85 @@ number to the stem (`pic.png`, `pic1.png`; a second run `pic2.png`, `pic3.png`; 
 Replace (`replace`) overwrites, so the file ends with the last sheet's picture, Skip (`skip`) keeps the first. The
 default Ask (`ask`) stops at a question. Specified (`export:=specified pages:="[Assay]Second"`) writes the named sheet.
 
-Argos: the window has Select Sheet(s) **Current Sheet** / **Sheets in Book** and, for Sheets in Book, Overwrite
-Existing **Auto Rename** (the default) / **Replace** / **Skip** (Origin's Ask is the save window's own question about
-the chosen file). Every sheet, the first too, goes by the rule
-(`dialogs::worksheet_image::write_book_images`), so a second Auto Rename run adds `pic2.png` and `pic3.png` as
-Origin's; Export Area applies to Current Sheet only (Sheets in Book writes
-whole sheets). Sheets in Folder, Project and Specified are not offered.
+Argos: these choices are part of the window of 13k.5, which replaced the first one (a save window with only
+**Current Sheet** and **Sheets in Book**). The numbering Auto Rename follows is stated there; `pic`, `pic1` above is
+the case of a name ending in no digit.
+
+### 13k.5 The window, Visible area, sheet choices, Auto Rename and Image Size (T97, measured 2026-12-22, Origin)
+
+Measured with `expWks` from LabTalk through the Origin pool, the window itself and a visible sheet window through
+`origin-dialog.ps1` (`re-workspace/scratch/t97-export`, local only). `expWks.OXF` and `OriginC/OriginLab/GraphicalExport.c`
+were read to find what to measure.
+
+**The window** (title "As Image File: expWks"), from the top: Image Type (Adobe Illustrator, Bitmap, Computer Graphics
+Metafile, AutoCAD Drawing Interchange, Enhanced MetaFile, Encapsulated Postscript, GIF, JPEG, Zsoft PC Paintbrush, PDF,
+PNG, Adobe Photoshop, Truevision Targa, Tag Image File, Windows MetaFile; factory default EPS), Select Sheet(s)
+(Current Sheet, Sheets in Book, Sheets in Folder, Sheets in Folder(Recursive), Sheets in Project, Specified),
+Worksheets (the list; editable with a browse button only for Specified), File Name(s) (`<long name>`, `<short name>`,
+`<sheet name>`, `Wks##`, `Wks<pound>#`; default `<long name>`), Path, Overwrite Existing (Auto Rename, Replace, Skip,
+Ask; default Ask), then the collapsed groups:
+
+- **Export Settings**: Clip Border Width (0, 5, 10, 15, 20; shows 5) and Export Area (Visible, Whole, Selection;
+  default **Whole**).
+- **Image Size**: Original Page Size, Clipped Page Size (both read only), Specify Size in: (inch, cm, pixel, page
+  ratio), Rescaling (Width, Height), Fit Width and Fit Height (each with Auto, ticked; the side that follows is read
+  only), Pixel Size.
+- **Image Settings**, per type: DPI Resolution (default 300), Color Depth (PNG, GIF, TIF, BMP, PCX, PSD, TGA default
+  **256 Colors**, JPG 24-bit Color; the lists are those of graph export), TIF Color Space (RGB, CMYK, YCbCr) and
+  Compression (None, PackBits, LZW; default LZW), JPG Compression (0 to 255, default 0).
+
+Keep Original Size and Use Tools Options are not in the window (`V:0` in the XF). From script, `keepsize:=0` and `1`
+gave files of the same size, and `tr.margin` 0 to 3 gave identical files.
+
+**Begin/End.** A column with data range rows 3 to 5 (`set col(B) -b 3; -e 5`) shows only those three values in the
+picture, for Whole and for Visible; the other cells are blank, as in the sheet.
+
+**Visible** is every row and column that is at least partly on screen in the sheet window, with the label rows the
+sheet shows, also when the sheet is scrolled: a window showing four columns and a sliver of a fifth, rows 1 to 11 (the
+last cut off), wrote columns 1 to 5 and rows 1 to 11; scrolled to column E and row 11 it wrote E to I and rows 11 to
+21. Three further cases, not used to find the rule, agree (2026-12-23): the window dragged larger (seven columns and a
+sliver of H, rows 1 to 22 on screen: A to H, 1 to 22), only Long Name shown (A to H, 1 to 25) and the window
+maximized (all 12 columns, rows 1 to 49). Visible with a hidden column was not measured; Selection was not measured
+again.
+
+**Hidden label rows** are not drawn, in Visible and in Whole, although they hold text: with Long Name, Units and
+Comments typed and `wks.labels(L)` the picture has the Long Name row only, with `wks.labels(LUC)` all three. A shown
+label row with no text is drawn blank by Origin (Units, Comments and F(x)= of a new book). Hidden user parameter rows
+were not measured.
+
+**Sheets in Folder** takes the books of the active Project Explorer folder, hidden windows included, without its
+subfolders; **Recursive** and **Project** add them, a folder's books before its subfolders' (order of the files
+written: root books, then Sub, then Sub/Deep). The order of sibling subfolders was not measured (Argos: by name, as
+for graphs).
+
+**File names.** `<long name>` is `[book long name, else short name]sheet`, `<short name>` `[Book1]sheet`, `<sheet name>`
+the sheet; a run of `#` is the running picture number with that many digits (`Wks##` gives `Wks01`, `#1` gives `11`),
+`<pound>` a `#`. A token inside other text was not measured.
+
+**Auto Rename** adds one to the number the name ends in, at most its last five digits, keeping their width
+(`Sheet1` to `Sheet2`, `a09` to `a10`, `v2.5` to `v2.6`, `Q199999` to `Q1100000`), and appends `1` to a name that
+ends in no digit; it goes on until a name is free (with `m.png` and `m2.png` present: `m1`, `m3`, `m4`). Trailing
+spaces are dropped first. Reproduces all 43 stems measured and the four folders with gaps.
+
+**Ask** shows "File Exists!": "Destination file already exists: <path> Would you like to replace the file? Yes: Replace
+to All  No: Auto Rename to All", once for the run.
+
+**Image Size** (default PNG of a sheet of 691 x 1863 pixels at 300 dpi; the window says 2.305 x 6.21 inch). The side
+that is not given follows the proportions and is **rounded to two decimals in the chosen unit**; page ratio scales both
+sides unrounded; the pixels are inches times DPI **cut off**. In pixels the given number is the width whatever the DPI.
+With that all 14 cases come out: 4 inch 1200 x 3234 (at 100 dpi 400 x 1078), 4 cm 472 x 1273 (600 dpi 944 x 2546),
+1000 px 1000 x 2694 (also at 100 dpi), 100 px 100 x 269, page ratio 50 % 345 x 931 (100 dpi 115 x 310), 100 % 691 x
+1863, 200 % 1383 x 3726, DPI 100 230 x 621, DPI 600 1383 x 3726. With Rescaling Width a given height is ignored.
+Rescaling **Height** was not measured (from LabTalk `tr1.height` with `tr1.rescaling:=1` closed Origin), and Argos
+takes it to mirror Width. JPG Compression 0 writes the same bytes as no setting; 100 and 255 are stronger.
+
+**Argos** (`dialogs::worksheet_image`, `argos_plot::sheet_image_bytes_with`) is that window in that order, with OK and
+Cancel. Differences and choices: AI, CGM, DXF and WMF are greyed, SVG is added; Path starts at the project's folder;
+Clip Border Width, the CMYK and YCbCr colour spaces and JPG Compression are greyed (Argos writes JPEG at quality 90);
+only Clipped Page Size is shown, and it is Argos's picture's own size (its layout is not Origin's: no border, no spare
+empty rows, a shown label row without text is left out, so sizes differ from Origin's for the same sheet); Export Area applies to Current Sheet only; the vector
+options of EPS and PDF are not offered; a given size scales vector pictures too. A typed extension of the chosen type
+is not doubled.
 
 ## 13l. Re-Import (T98, measured 2026-11-16, Origin 2016)
 

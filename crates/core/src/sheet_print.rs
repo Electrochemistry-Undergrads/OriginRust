@@ -112,12 +112,19 @@ pub fn head_name(sheet: &Worksheet, position: usize) -> String {
 pub struct SheetImageSelection {
     pub columns: HashSet<ColumnId>,
     pub rows: Range<usize>,
+    /// Only these rows of `rows` (Export Area Visible, whose frozen and scrolled rows need not be next to each other);
+    /// `None` is all of them.
+    pub only_rows: Option<BTreeSet<usize>>,
+    /// Draw the label rows above the cells, as Origin's Visible area does even when scrolled down.
+    pub label_rows: bool,
 }
 
 /// What a worksheet prints: its visible columns and the rows its filter lets show, with the label
 /// rows that have any text. Borrowed from the sheet; cell texts are made as pages are drawn.
 #[derive(Clone, Debug)]
 pub struct SheetTable<'a> {
+    /// The table is measured for a worksheet picture, not for printing.
+    picture: bool,
     sheet: &'a Worksheet,
     /// Positions in `sheet.columns` of the columns that are not hidden.
     cols: Vec<usize>,
@@ -196,14 +203,28 @@ impl<'a> SheetTable<'a> {
             .collect();
         let n = sheet.row_count();
         let rows = match selection {
-            Some(area) => (area.rows.start..area.rows.end.min(n)).filter(|&row| sheet.row_shown(row)).collect(),
+            Some(area) => (area.rows.start..area.rows.end.min(n))
+                .filter(|&row| sheet.row_shown(row) && area.only_rows.as_ref().is_none_or(|o| o.contains(&row)))
+                .collect(),
             None => sheet.shown_rows(n).unwrap_or_else(|| (0..n).collect()),
         };
         let mut labels = Vec::new();
-        if selection.is_none() {
+        if selection.is_none_or(|area| area.label_rows) {
             labels.extend([LabelRow::LongName, LabelRow::Units, LabelRow::Comments, LabelRow::Formula]);
             labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
             labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
+        }
+        // A picture leaves out the label rows the sheet hides, as Origin's `expWks` does (workbook-model 13k.5).
+        // Printing was not measured and keeps them.
+        if !heading_formats {
+            let view = &sheet.view;
+            labels.retain(|l| match l {
+                LabelRow::LongName => view.long_name,
+                LabelRow::Units => view.units,
+                LabelRow::Comments => view.comments,
+                LabelRow::Formula => view.formula,
+                LabelRow::Param(_) => true,
+            });
         }
         let formats = sheet.format_index();
         let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
@@ -243,6 +264,7 @@ impl<'a> SheetTable<'a> {
             })
             .collect();
         SheetTable {
+            picture: !heading_formats,
             sheet,
             cols,
             rows,
@@ -544,6 +566,10 @@ impl<'a> SheetTable<'a> {
             }
             for (k, &c) in cols.iter().enumerate() {
                 let column = &self.sheet.columns[self.cols[c]];
+                // A picture leaves the cells outside the column's Begin/End range blank, as Origin's expWks does.
+                if self.picture && column.data_range.is_some_and(|d| !d.contains(self.rows[r])) {
+                    continue;
+                }
                 let text = self.sheet.view.data_text(column, self.rows[r], false);
                 if text.is_empty() {
                     continue;
@@ -804,7 +830,12 @@ mod tests {
         assert_eq!(table.row_heights.height(1), 15.0);
         assert_eq!(table.row_heights.height(2), 30.0);
         assert_eq!(table.row_heights.height(3), 15.0);
-        let selection = SheetImageSelection { columns: HashSet::from([sheet.columns[0].id]), rows: 1..4 };
+        let selection = SheetImageSelection {
+            columns: HashSet::from([sheet.columns[0].id]),
+            rows: 1..4,
+            only_rows: None,
+            label_rows: false,
+        };
         let image = SheetTable::with_selected_image_metrics(&sheet, style, &|_, size| size, &selection);
         assert_eq!(image.row_heights.offset(1), 15.0);
         assert_eq!(image.row_heights.offset(2), 45.0);
@@ -825,7 +856,12 @@ mod tests {
             assert_eq!(table.row_heights.height(1), style.row_h);
             assert_eq!(table.row_heights.height(2), 30.0);
             assert_eq!(table.row_heights.height(3), style.row_h);
-            let selection = SheetImageSelection { columns: HashSet::from([sheet.columns[0].id]), rows: 1..4 };
+            let selection = SheetImageSelection {
+                columns: HashSet::from([sheet.columns[0].id]),
+                rows: 1..4,
+                only_rows: None,
+                label_rows: false,
+            };
             let image = SheetTable::with_selected_image_metrics(&sheet, style, &|_, size| size, &selection);
             assert_eq!(image.row_heights.height(1), 30.0, "selected source row2 keeps its minimum");
             assert_eq!(image.row_heights.offset(3), 2.0 * style.row_h + 30.0);

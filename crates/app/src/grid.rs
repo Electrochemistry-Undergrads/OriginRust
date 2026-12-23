@@ -123,6 +123,9 @@ pub struct BookUi {
     notes_edit: Option<(usize, String, String)>,
     /// The first visible column of the sheet shown, for the row number's Insert Graph... (T205).
     first_visible_column: Option<ColumnId>,
+    /// The sheet drawn last frame and the cells of it that were at least partly on screen (Export Worksheet as
+    /// Image's Export Area Visible).
+    on_screen: (usize, std::collections::BTreeSet<usize>, std::collections::HashSet<ColumnId>),
     /// Textures of the pictures in cells (T202), by cell, with the address of the bytes they show.
     cell_image_pictures: std::collections::HashMap<(ColumnId, usize), (usize, egui::TextureHandle)>,
     /// Pictures of the graphs shown in cells (T194): the document revision each was drawn at.
@@ -309,6 +312,15 @@ impl BookUi {
                 Some(Target { columns: all, rows: 0..rows, top_left: (0, 0) })
             }
         }
+    }
+
+    /// The rows and columns of sheet `sheet` that were at least partly on screen in the last frame, which Origin's
+    /// Export Area Visible writes (workbook-model 13k.5); `None` when that sheet was not drawn.
+    pub(crate) fn visible_cells(
+        &self,
+        sheet: usize,
+    ) -> Option<(&std::collections::BTreeSet<usize>, &std::collections::HashSet<ColumnId>)> {
+        (self.on_screen.0 == sheet && !self.on_screen.2.is_empty()).then_some((&self.on_screen.1, &self.on_screen.2))
     }
 
     /// Edit > Go to: selects one cell and scrolls it into view.
@@ -1074,6 +1086,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     }
 
     state.first_visible_column = sheet.columns.iter().find(|c| !c.hidden).map(|c| c.id);
+    state.on_screen = (sheet_index, Default::default(), Default::default());
 
     // Pictures in cells (T202): decoded once per picture.
     for ci in &sheet.cell_images {
@@ -2613,6 +2626,11 @@ fn body_cell(
     actions: &mut Vec<Action>,
 ) {
     let rect = ui.max_rect();
+    let under_frozen = !overlay && state.frozen_w > 0.0 && rect.right() <= state.frozen_clip_x;
+    if !under_frozen && ui.clip_rect().intersect(rect).is_positive() {
+        state.on_screen.1.insert(r);
+        state.on_screen.2.insert(column.id);
+    }
     let look = cell_look(state, sheet, position, column, r);
     let single = matches!(&state.sel, Sel::Cells { anchor, end } if anchor == end);
     let look_of_cell = drawn_style(sheet, column.id, r, state);

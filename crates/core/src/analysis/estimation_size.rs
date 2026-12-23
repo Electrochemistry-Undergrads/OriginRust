@@ -147,3 +147,36 @@ impl Project {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_has_the_sizes_and_their_margins() {
+        // OriginLab's tutorial "Power and Sample Size": 249.
+        let mut spec = EstimationSpec::default();
+        spec.plan.value = 200.0;
+        spec.goal = EstimationGoal::SampleSizes(vec![25.0, 50.0]);
+        let t = spec.table().unwrap();
+        assert_eq!(t[1], ("Sample Size", vec![249.0, 64.0]));
+        assert!(t[2].0 == "Actual Margin" && t[2].1.iter().zip([25.0, 50.0]).all(|(m, w)| *m <= w), "{t:?}");
+        assert_eq!(t.len(), 3);
+        // An exact interval that is longer on one side shows both margins.
+        spec.plan.parameter = EstimatedParameter::PoissonMean;
+        spec.plan.value = 4.0;
+        spec.goal = EstimationGoal::Margins(vec![10.0]);
+        let t = spec.table().unwrap();
+        assert_eq!(
+            t.iter().map(|c| c.0).collect::<Vec<_>>(),
+            ["Sample Size", "Margin of Error", "Lower Margin", "Upper Margin"]
+        );
+        assert!(t[2].1[0] < t[3].1[0] && t[1].1 == t[3].1, "{t:?}");
+        let mut p = Project::new();
+        let r = p.sample_size_estimation(&spec).unwrap();
+        assert_eq!(p.workbook(r.book).unwrap().sheets[0].columns.len(), 4);
+        assert!(r.notes[0].contains("Poisson mean 4") && r.notes[1].contains("larger"), "{:?}", r.notes);
+        spec.goal = EstimationGoal::Margins(Vec::new());
+        assert!(spec.table().is_err());
+    }
+}

@@ -59,6 +59,7 @@ pub use acf::AcfSpec;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
+pub use argos_calc::estimation_size::{EstimatedParameter, EstimationPlan, IntervalSide};
 /// What [`Tool::MixtureDesign`] makes (T386).
 pub use argos_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
 pub use argos_calc::montecarlo::{

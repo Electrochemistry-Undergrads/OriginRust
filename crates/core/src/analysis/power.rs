@@ -77,7 +77,7 @@ impl PowerKind {
     }
 
     /// Whether the test compares two groups of their own, whose second value is the alternative one.
-    fn two_groups(self) -> bool {
+    pub fn two_groups(self) -> bool {
         matches!(
             self,
             PowerKind::TwoSampleT | PowerKind::TwoProportions | PowerKind::TwoVariances | PowerKind::TwoPoissonRates
@@ -562,5 +562,177 @@ impl Project {
             ),
             notes: out.notes,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graph::PlotKind;
+
+    fn column<'a>(out: &'a PowerOutput, name: &str) -> &'a [f64] {
+        &out.columns.iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("{name}: {:?}", out.columns)).1
+    }
+
+    fn names(out: &PowerOutput) -> Vec<&str> {
+        out.columns.iter().map(|c| c.0.as_str()).collect()
+    }
+
+    fn rate(kind: PowerKind, mean1: f64, mean2: f64, goal: PowerGoal) -> PowerSpec {
+        PowerSpec { kind, mean1, mean2, goal, ..Default::default() }
+    }
+
+    #[test]
+    fn a_sample_size_table_has_the_target_the_size_and_the_actual_power() {
+        // The numbers printed in OriginLab's tutorial "Power and Sample Size".
+        let spec = PowerSpec {
+            two_sided: false,
+            side: Some(PowerSide::Greater),
+            ..rate(PowerKind::OnePoissonRate, 8.0, 5.0, PowerGoal::SampleSize(vec![0.8, 0.9, 0.95]))
+        };
+        let out = power_analysis(&spec).unwrap();
+        assert_eq!(names(&out), ["Target Power", "Sample Size", "Actual Power"]);
+        assert_eq!(column(&out, "Sample Size"), [5.0, 6.0, 8.0]);
+        for (p, want) in column(&out, "Actual Power").iter().zip([0.85799, 0.90281, 0.9554]) {
+            assert!((p - want).abs() < 5.1e-6, "{p} vs {want}");
+        }
+    }
+
+    #[test]
+    fn several_alternatives_make_a_block_of_rows_each() {
+        let sizes = PowerGoal::Power(vec![40.0, 80.0]);
+        let one = |v: f64| power_analysis(&rate(PowerKind::TwoProportions, 0.3, v, sizes.clone())).unwrap();
+        let spec =
+            PowerSpec { alternatives: vec![0.15, 0.5], ..rate(PowerKind::TwoProportions, 0.3, 0.9, sizes.clone()) };
+        let out = power_analysis(&spec).unwrap();
+        assert_eq!(names(&out), ["2nd Group Proportion", "Sample Size", "Power"]);
+        assert_eq!(column(&out, "2nd Group Proportion"), [0.15, 0.15, 0.5, 0.5]);
+        assert_eq!(column(&out, "Sample Size"), [40.0, 80.0, 40.0, 80.0]);
+        assert_eq!(column(&out, "Power"), [column(&one(0.15), "Power"), column(&one(0.5), "Power")].concat());
+        // For one sample the alternative is the first value; the t tests take a list too.
+        let t = PowerSpec { alternatives: vec![1.0, 2.0], ..rate(PowerKind::OneSampleT, 9.0, 0.0, sizes.clone()) };
+        let out = power_analysis(&t).unwrap();
+        let single = power_analysis(&rate(PowerKind::OneSampleT, 2.0, 0.0, sizes)).unwrap();
+        assert_eq!(column(&out, "Power")[2..], *column(&single, "Power"));
+        // The alternative that fails is named.
+        let bad = PowerSpec {
+            alternatives: vec![0.5, 0.3],
+            ..rate(PowerKind::TwoProportions, 0.3, 0.9, PowerGoal::SampleSize(vec![0.8]))
+        };
+        let e = power_analysis(&bad).unwrap_err().to_string();
+        assert!(e.contains("2nd Group Proportion 0.3") && e.contains("effect is zero"), "{e}");
+    }
+
+    #[test]
+    fn two_variances_have_a_block_for_each_method() {
+        let spec = rate(PowerKind::TwoVariances, 0.75, 1.0, PowerGoal::Power(vec![40.0, 50.0]));
+        let out = power_analysis(&spec).unwrap();
+        assert_eq!(names(&out), ["Sample Size", "Levene's Power", "F Test Power"]);
+        for (name, want) in [("Levene's Power", [0.12877, 0.15164]), ("F Test Power", [0.14226, 0.16783])] {
+            for (p, want) in column(&out, name).iter().zip(want) {
+                assert!((p - want).abs() < 5.1e-6, "{name}: {p} vs {want}");
+            }
+        }
+        let f = power_analysis(&PowerSpec { levene: false, ..spec.clone() }).unwrap();
+        assert_eq!(names(&f), ["Sample Size", "Power"]);
+        assert_eq!(column(&f, "Power"), column(&out, "F Test Power"));
+        assert!(power_analysis(&PowerSpec { levene: false, f_test: false, ..spec }).is_err());
+    }
+
+    #[test]
+    fn a_stored_request_from_before_keeps_its_unpooled_and_f_tests() {
+        let old = |kind: &str| {
+            let text = format!(
+                r#"{{"kind":"{kind}","goal":{{"Power":[40.0]}},"alpha":0.05,"two_sided":true,"mean1":0.6,"mean2":0.4,
+                "sd":1.0,"levels":3.0,"css":1.0}}"#
+            );
+            power_analysis(&serde_json::from_str(&text).unwrap()).unwrap()
+        };
+        let goal = PowerGoal::Power(vec![40.0]);
+        let unpooled = PowerSpec { pooled: false, ..rate(PowerKind::TwoProportions, 0.6, 0.4, goal.clone()) };
+        assert_eq!(old("TwoProportions"), power_analysis(&unpooled).unwrap());
+        let f = PowerSpec { levene: false, ..rate(PowerKind::TwoVariances, 0.6, 0.4, goal) };
+        assert_eq!(old("TwoVariances"), power_analysis(&f).unwrap());
+    }
+
+    #[test]
+    fn options_of_another_test_are_refused() {
+        let goal = || PowerGoal::Power(vec![40.0]);
+        for spec in [
+            PowerSpec { alternatives: vec![1.0], ..rate(PowerKind::Anova, 0.0, 1.0, goal()) },
+            PowerSpec { side: Some(PowerSide::Less), ..rate(PowerKind::TwoSampleT, 0.0, 1.0, goal()) },
+            PowerSpec { exposure: (2.0, 1.0), ..rate(PowerKind::TwoVariances, 2.0, 1.0, goal()) },
+            PowerSpec { exposure: (2.0, 3.0), ..rate(PowerKind::OnePoissonRate, 2.0, 1.0, goal()) },
+            PowerSpec { exposure: (0.0, 1.0), ..rate(PowerKind::OnePoissonRate, 2.0, 1.0, goal()) },
+            PowerSpec { ratio: 2.0, ..rate(PowerKind::TwoPoissonRates, 2.0, 1.0, goal()) },
+            PowerSpec { alternatives: vec![0.0], ..rate(PowerKind::OnePoissonRate, 2.0, 1.0, goal()) },
+        ] {
+            assert!(power_analysis(&spec).is_err(), "{spec:?}");
+        }
+    }
+
+    #[test]
+    fn curves_start_at_alpha_and_pass_through_the_marks() {
+        for kind in [
+            PowerKind::OneSampleT,
+            PowerKind::TwoSampleT,
+            PowerKind::PairedT,
+            PowerKind::OneProportion,
+            PowerKind::TwoProportions,
+            PowerKind::OneVariance,
+            PowerKind::TwoVariances,
+            PowerKind::OnePoissonRate,
+            PowerKind::TwoPoissonRates,
+        ] {
+            for (two_sided, a, b) in [(true, 0.3, 0.5), (false, 0.3, 0.5), (false, 0.5, 0.3)] {
+                let b = if kind == PowerKind::PairedT { 0.0 } else { b };
+                let spec = PowerSpec { two_sided, curve: true, ..rate(kind, a, b, PowerGoal::Power(vec![60.0, 20.0])) };
+                let out = power_analysis(&spec).unwrap();
+                assert_eq!(out.curves.len(), if kind == PowerKind::TwoVariances { 2 } else { 1 }, "{:?}", out.notes);
+                for c in &out.curves {
+                    let what = format!("{kind:?} {two_sided} {a} {b} {:?}", c.method);
+                    assert_eq!(c.sizes, [20.0, 60.0], "{what}");
+                    assert!(c.x.windows(2).all(|w| w[0] < w[1]), "{what}: {:?}", c.x);
+                    for line in &c.powers {
+                        // Without an effect the power is alpha. Levene's formula dips below it next to that point.
+                        assert!(line.iter().any(|p| (p - 0.05).abs() < 1e-7), "{what}: {line:?}");
+                        let low = line.iter().copied().fold(f64::INFINITY, f64::min);
+                        assert!(c.method == Some("Levene's") || (low - 0.05).abs() < 1e-3, "{what}: lowest {low}");
+                        assert!(line.iter().all(|p| (0.0..=1.0).contains(p)), "{what}");
+                    }
+                    // The marks lie inside the drawn range and on their lines (the points are close together).
+                    for (x, p) in c.marks.0.iter().zip(&c.marks.1) {
+                        assert!(c.x[0] <= *x && *x <= c.x[c.x.len() - 1], "{what}: {x}");
+                        let i = c.x.partition_point(|v| v < x).clamp(1, c.x.len() - 1);
+                        let on = |l: &Vec<f64>| {
+                            let t = (x - c.x[i - 1]) / (c.x[i] - c.x[i - 1]);
+                            (l[i - 1] + t * (l[i] - l[i - 1]) - p).abs() < 2e-3
+                        };
+                        assert!(c.powers.iter().any(on), "{what}: {x} {p}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_project_gets_a_sheet_and_a_graph_for_each_curve() {
+        let mut p = Project::new();
+        let spec =
+            PowerSpec { curve: true, ..rate(PowerKind::TwoVariances, 0.75, 1.0, PowerGoal::Power(vec![40.0, 50.0])) };
+        let r = p.power_analysis(&spec).unwrap();
+        let sheets: Vec<&str> = p.workbook(r.book).unwrap().sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(sheets, ["Power", "Levene's Power Curve", "F Test Power Curve"]);
+        assert_eq!((r.more_sheets.clone(), r.more_graphs.len()), (vec![1, 2], 1));
+        let g = p.graph(r.new_graph.unwrap()).unwrap();
+        let kinds: Vec<PlotKind> = g.layers[0].plots.iter().map(|p| p.kind).collect();
+        assert_eq!(kinds, [PlotKind::Line, PlotKind::Line, PlotKind::Scatter]);
+        // The ANOVA has none, and says so.
+        let anova = PowerSpec { kind: PowerKind::Anova, curve: true, ..Default::default() };
+        let r = p.power_analysis(&anova).unwrap();
+        assert!(r.new_graph.is_none() && r.notes.iter().any(|n| n.contains("no power curve")), "{:?}", r.notes);
+        // A project with the curves saves and opens.
+        let text = serde_json::to_string(&p).unwrap();
+        assert_eq!(serde_json::from_str::<Project>(&text).unwrap().graphs().count(), 2);
     }
 }

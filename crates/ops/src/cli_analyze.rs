@@ -7,6 +7,7 @@ use crate::args::*;
 use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::Wavelet;
 use argos_core::analysis::{self, BaselineSpec, IntegrateSpec, InterpSpec, Tool};
+use argos_core::analysis::{EstimatedParameter, EstimationPlan, IntervalSide};
 use std::path::PathBuf;
 
 pub(crate) fn tail_of(tail: TailArg) -> analysis::Tail {
@@ -1004,7 +1005,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 })),
             )
         }
-        AnalyzeTool::Power { .. } | AnalyzeTool::Acceptance { .. } => {
+        AnalyzeTool::Power { .. } | AnalyzeTool::EstimationSize { .. } | AnalyzeTool::Acceptance { .. } => {
             unreachable!("handled before the data file is read")
         }
         AnalyzeTool::Anova2 { target, raw, levels_a, levels_b, no_interaction, comparison, alpha, .. } => {
@@ -2026,23 +2027,30 @@ fn whole_sheet_only(target: &TargetArgs, tool: &str) -> Result<()> {
     }
 }
 
-/// The power tool's request (`analyze power`) and where `--export` writes the table. Needs no data.
-pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf>)> {
+/// The power tool's request (`analyze power`). Needs no data.
+pub fn power_spec(a: AnalyzeTool) -> Result<analysis::PowerSpec> {
     let AnalyzeTool::Power {
         test,
         sizes,
         powers,
         mean1,
         mean2,
+        alternatives,
         sd,
         levels,
         css,
         alpha,
         one_sided,
+        side,
         ratio,
-        pooled,
+        pooled: _,
+        unpooled,
         exact,
-        export,
+        variance_method,
+        exposure,
+        curve,
+        export: _,
+        save: _,
     } = a
     else {
         unreachable!("called for the power tool only");
@@ -2050,7 +2058,20 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
     if sizes.is_empty() == powers.is_empty() {
         bail!("give either --sizes (to find powers) or --powers (to find sample sizes)");
     }
-    let spec = analysis::PowerSpec {
+    if unpooled && test != PowerTestArg::TwoProportions {
+        bail!("--unpooled is for the two-proportion test");
+    }
+    if variance_method != VarianceMethodArg::Both && test != PowerTestArg::TwoVariances {
+        bail!("--variance-method is for the two-variance test");
+    }
+    let exposure = match exposure[..] {
+        [] => (1.0, 1.0),
+        [t] if test == PowerTestArg::TwoPoissonRates => (t, t),
+        [t] => (t, 1.0),
+        [t1, t2] => (t1, t2),
+        _ => bail!("--exposure takes one value, or two for two groups"),
+    };
+    Ok(analysis::PowerSpec {
         kind: match test {
             PowerTestArg::OneSample => analysis::PowerKind::OneSampleT,
             PowerTestArg::TwoSample => analysis::PowerKind::TwoSampleT,
@@ -2060,6 +2081,8 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
             PowerTestArg::TwoProportions => analysis::PowerKind::TwoProportions,
             PowerTestArg::OneVariance => analysis::PowerKind::OneVariance,
             PowerTestArg::TwoVariances => analysis::PowerKind::TwoVariances,
+            PowerTestArg::OnePoissonRate => analysis::PowerKind::OnePoissonRate,
+            PowerTestArg::TwoPoissonRates => analysis::PowerKind::TwoPoissonRates,
         },
         goal: if sizes.is_empty() {
             analysis::PowerGoal::SampleSize(powers)
@@ -2067,17 +2090,78 @@ pub fn power_spec(a: AnalyzeTool) -> Result<(analysis::PowerSpec, Option<PathBuf
             analysis::PowerGoal::Power(sizes)
         },
         alpha,
-        two_sided: !one_sided,
+        two_sided: !one_sided && side.is_none(),
         mean1,
         mean2,
         sd,
         levels,
         css,
         ratio,
-        pooled,
+        pooled: !unpooled,
         exact,
+        alternatives,
+        side: side.map(|s| match s {
+            PowerSideArg::Greater => analysis::PowerSide::Greater,
+            PowerSideArg::Less => analysis::PowerSide::Less,
+        }),
+        levene: variance_method != VarianceMethodArg::F,
+        f_test: variance_method != VarianceMethodArg::Levene,
+        exposure,
+        curve,
+    })
+}
+
+/// The request of `analyze estimation-size`. Needs no data.
+pub fn estimation_spec(a: AnalyzeTool) -> Result<analysis::EstimationSpec> {
+    let AnalyzeTool::EstimationSize {
+        parameter,
+        value,
+        margins,
+        sizes,
+        level,
+        interval,
+        sd_known,
+        exposure,
+        export: _,
+        save: _,
+    } = a
+    else {
+        unreachable!("called for the estimation tool only");
     };
-    Ok((spec, export))
+    if sizes.is_empty() == margins.is_empty() {
+        bail!("give either --margins (to find sample sizes) or --sizes (to find margins of error)");
+    }
+    if sd_known && parameter != EstimatedParameterArg::Mean {
+        bail!("--sd-known is for the mean");
+    }
+    if exposure != 1.0 && parameter != EstimatedParameterArg::PoissonRate {
+        bail!("--exposure is for a Poisson rate");
+    }
+    Ok(analysis::EstimationSpec {
+        plan: EstimationPlan {
+            parameter: match parameter {
+                EstimatedParameterArg::Mean => EstimatedParameter::Mean { sd_known },
+                EstimatedParameterArg::Sd => EstimatedParameter::StandardDeviation,
+                EstimatedParameterArg::Variance => EstimatedParameter::Variance,
+                EstimatedParameterArg::Proportion => EstimatedParameter::Proportion,
+                EstimatedParameterArg::PoissonRate => EstimatedParameter::PoissonRate,
+                EstimatedParameterArg::PoissonMean => EstimatedParameter::PoissonMean,
+            },
+            value,
+            level: level / 100.0,
+            side: match interval {
+                EstimationSideArg::TwoSided => IntervalSide::TwoSided,
+                EstimationSideArg::LowerBound => IntervalSide::LowerBound,
+                EstimationSideArg::UpperBound => IntervalSide::UpperBound,
+            },
+            exposure,
+        },
+        goal: if sizes.is_empty() {
+            analysis::EstimationGoal::SampleSizes(margins)
+        } else {
+            analysis::EstimationGoal::Margins(sizes)
+        },
+    })
 }
 
 /// The operator of `math` and `subtract-ref`.

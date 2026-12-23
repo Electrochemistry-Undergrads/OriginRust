@@ -359,13 +359,6 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
     Ok(run)
 }
 
-/// The power and sample size tool: it needs no data, and its table is in a new project.
-pub fn run_power(spec: &analysis::PowerSpec) -> Result<(Project, analysis::Report)> {
-    let mut project = Project::new();
-    let report = project.power_analysis(spec)?;
-    Ok((project, report))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

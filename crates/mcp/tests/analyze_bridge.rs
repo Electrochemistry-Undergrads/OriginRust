@@ -330,9 +330,9 @@ fn power_puts_its_workbook_into_the_session_project() {
             _ => panic!(),
         },
     )
-    .unwrap()
-    .0;
-    let (p, _) = argos_ops::analyze::run_power(&spec).unwrap();
+    .unwrap();
+    let mut p = argos_core::Project::new();
+    p.power_analysis(&spec).unwrap();
     let want = p.workbooks().next().unwrap().sheets[0].columns[1].numeric().unwrap().to_vec();
     for (row, w) in read["rows"].as_array().unwrap().iter().zip(want) {
         assert!(same(number(&row[1]), w));

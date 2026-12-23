@@ -194,7 +194,10 @@ pub use rmanova::{
 pub use roc::{Roc, RocError, RocOptions, RocPoint, roc};
 pub use signal::{convolve, correlate, deconvolve, hilbert};
 pub use smooth::{Boundary, LocalSpan, SmoothMethod, SmoothOptions, smooth, smooth_xy};
-pub use stats::{RowStats, Stats, mean_confidence_limits, quantile_origin, row_stats, stats};
+pub use stats::{
+    MoreStats, RowStats, Stats, VarianceDivisor, mean_confidence_limits, more_stats, quantile_origin, quantiles_with,
+    row_stats, stats, stats_with,
+};
 pub use stemleaf::{StemLeaf, StemLeafError, StemLeafOptions, StemLine, auto_leaf_unit, stem_and_leaf};
 pub use stft::{StftOptions, StftOutput, StftResult, stft};
 pub use survival::{

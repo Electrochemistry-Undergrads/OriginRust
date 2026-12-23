@@ -12,7 +12,7 @@
 //! Time 0 is the start of storage: dates must be turned into ages first (`argos_core` does it).
 //! Checked against numpy/scipy in `crates/calc/tests/stability_reference.rs` (made by `tools/stability-ref.py`).
 
-use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
+use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// Which analysis-of-covariance model the poolability tests chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,34 +200,53 @@ struct Fitted {
     p: usize,
 }
 
-fn fit(model: StabilityModel, g: usize, data: &[(usize, f64, f64)]) -> Result<Fitted, StabilityError> {
+/// `y_level` and `t_level` are the largest response and time before their means were taken off.
+fn fit(
+    model: StabilityModel,
+    g: usize,
+    data: &[(usize, f64, f64)],
+    y_level: f64,
+    t_level: f64,
+) -> Result<Fitted, StabilityError> {
     let p = row(model, g, 0, 0.0).len();
     let mut xtx = vec![vec![0.0; p]; p];
-    let mut xty = vec![0.0; p];
-    for &(b, t, y) in data {
+    for &(b, t, _) in data {
         let r = row(model, g, b, t);
         for i in 0..p {
-            xty[i] += r[i] * y;
             for j in 0..p {
                 xtx[i][j] += r[i] * r[j];
             }
         }
     }
     let inverse = invert(&xtx).ok_or(StabilityError::Singular)?;
-    let theta: Vec<f64> = (0..p).map(|i| (0..p).map(|j| inverse[i][j] * xty[j]).sum()).collect();
-    let sse = data
-        .iter()
-        .map(|&(b, t, y)| {
-            let r = row(model, g, b, t);
-            let f: f64 = r.iter().zip(&theta).map(|(a, c)| a * c).sum();
-            (y - f).powi(2)
-        })
-        .sum();
-    Ok(Fitted { theta, inverse, sse, p })
+    let residual = |theta: &[f64], b: usize, t: f64, y: f64| -> f64 {
+        y - row(model, g, b, t).iter().zip(theta).map(|(a, c)| a * c).sum::<f64>()
+    };
+    let mut theta = vec![0.0; p];
+    // Once more on what the first solution leaves, or its rounding would look like scatter.
+    for _ in 0..2 {
+        let mut xty = vec![0.0; p];
+        for &(b, t, y) in data {
+            let e = residual(&theta, b, t, y);
+            for (sum, x) in xty.iter_mut().zip(row(model, g, b, t)) {
+                *sum += x * e;
+            }
+        }
+        for (i, c) in theta.iter_mut().enumerate() {
+            *c += (0..p).map(|j| inverse[i][j] * xty[j]).sum::<f64>();
+        }
+    }
+    let sse: f64 = data.iter().map(|&(b, t, y)| residual(&theta, b, t, y).powi(2)).sum();
+    // Points on the lines but for rounding, that of the times included, have no error.
+    let slopes = if model == StabilityModel::Pooled { &theta[1..] } else { &theta[g..] };
+    let level = y_level + crate::util::largest(slopes) * t_level;
+    let noise = crate::util::rounding_at(data.len(), level, data.iter().map(|d| d.2 * d.2).sum());
+    Ok(Fitted { theta, inverse, sse: if sse <= noise { 0.0 } else { sse }, p })
 }
 
+/// The upper tail of F; 1 where neither model has an error (0/0), so that nothing speaks against the simpler one.
 fn f_sf(f: f64, d1: f64, d2: f64) -> f64 {
-    FisherSnedecor::new(d1, d2).map_or(f64::NAN, |d| d.sf(f.max(0.0)))
+    crate::anova::f_probability(f.max(0.0), d1, d2)
 }
 
 impl Stability {
@@ -287,17 +306,20 @@ pub fn stability(data: &[(usize, f64, f64)], opts: StabilityOptions) -> Result<S
     let clock = Clock::of(&data);
     let level = crate::util::mean(&data.iter().map(|d| d.2).collect::<Vec<_>>());
     let scaled: Vec<(usize, f64, f64)> = data.iter().map(|&(b, t, y)| (b, clock.at(t), y - level)).collect();
+    let y_level = data.iter().map(|d| d.2.abs()).fold(0.0, f64::max);
+    let t_level = data.iter().map(|d| d.1.abs()).fold(0.0, f64::max) / clock.unit;
+    let fit = |model: StabilityModel| fit(model, g, &scaled, y_level, t_level);
     let (model, p_slopes, p_intercepts, chosen) = if g == 1 {
-        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled, 1, &scaled)?)
+        (StabilityModel::Pooled, f64::NAN, f64::NAN, fit(StabilityModel::Pooled)?)
     } else {
-        let m1 = fit(StabilityModel::Separate, g, &scaled)?;
-        let m2 = fit(StabilityModel::CommonSlope, g, &scaled)?;
+        let m1 = fit(StabilityModel::Separate)?;
+        let m2 = fit(StabilityModel::CommonSlope)?;
         let df1 = (n - 2 * g) as f64;
         let p_slopes = f_sf(((m2.sse - m1.sse) / (gf - 1.0)) / (m1.sse / df1), gf - 1.0, df1);
         if p_slopes < opts.alpha {
             (StabilityModel::Separate, p_slopes, f64::NAN, m1)
         } else {
-            let m3 = fit(StabilityModel::Pooled, g, &scaled)?;
+            let m3 = fit(StabilityModel::Pooled)?;
             let df2 = (n - g - 1) as f64;
             let p_int = f_sf(((m3.sse - m2.sse) / (gf - 1.0)) / (m2.sse / df2), gf - 1.0, df2);
             if p_int < opts.alpha {

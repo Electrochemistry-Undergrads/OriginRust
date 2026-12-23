@@ -24,6 +24,7 @@ pub mod multi;
 pub mod multipeak;
 pub mod nlsf;
 pub mod report;
+mod rounding;
 pub mod rout;
 pub mod simsurface;
 pub mod simulate;

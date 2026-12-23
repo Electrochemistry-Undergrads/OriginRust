@@ -2495,8 +2495,12 @@ impl Project {
         let styles: Vec<Option<HistogramStyle>> = columns
             .iter()
             .map(|y| {
-                argos_calc::freq::freq_counts(&self.shown_values(*y), &opts).map(|freq| {
-                    let end = freq.rows.last().map_or(freq.bin_start + freq.bin_size, |r| r.end);
+                let values = self.shown_values(*y);
+                argos_calc::freq::freq_counts(&values, &opts).map(|freq| {
+                    // The end as Origin forms it, not start + size x bins: the X step depends on its last bit.
+                    let finite = values.iter().copied().filter(|v| !v.is_nan());
+                    let (min, max) = finite.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+                    let (_, end) = argos_calc::freq::auto_bin_range(min, max, freq.bin_size);
                     HistogramStyle {
                         bin_size: Some(freq.bin_size),
                         begin: Some(freq.bin_start),

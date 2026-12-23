@@ -3,6 +3,7 @@
 
 use argos_core::autorange::stacked_histogram_step;
 use argos_core::vector::auto_multiplier;
+use argos_core::{ColumnData, Designation, Project};
 use serde_json::Value;
 
 fn cases(text: &str) -> Vec<Value> {
@@ -35,4 +36,36 @@ fn every_measured_vector_multiplier_is_reproduced() {
         assert!((ours - origin).abs() <= 2.4e-7 * origin.abs(), "{}: {ours} vs Origin {origin}", case[0]);
     }
     assert!(all.len() > 150, "{} cases", all.len());
+}
+
+#[test]
+fn stacked_histogram_panels_take_origins_step_where_the_bins_cover_about_six_template_steps() {
+    let all = cases(include_str!("data/origin_stacked_hist_panels.json"));
+    let (mut wrong, mut compared) = (Vec::new(), 0);
+    for case in &all {
+        let values: Vec<f64> = case[1].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        let mut project = Project::new();
+        let book = project.add_workbook("panels");
+        project.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0; values.len()])).unwrap();
+        let y = project.add_column(book, 0, Designation::Y, ColumnData::numeric(values)).unwrap();
+        let graph = project.plot_stacked_histograms(&[y]).unwrap();
+        let layer = &project.graph(graph).unwrap().layers[0];
+        let hist = layer.plots[0].hist;
+        let [from, to, size, step] = [2, 3, 4, 5].map(|i| case[i].as_f64().unwrap());
+        // Cases whose automatic bins are not Origin's say nothing about the step (13.16).
+        let same = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() <= 1e-9 * size);
+        if !(same(hist.begin, from) && same(hist.end, to) && same(hist.bin_size, size)) {
+            continue;
+        }
+        compared += 1;
+        let ours = layer.x_axis.major_step.unwrap();
+        if (ours - step).abs() > 1e-9 * step {
+            wrong.push((case[0].as_str().unwrap().to_string(), ours, step));
+        }
+    }
+    // Known: Origin takes the step from the axis limits it stores, which differ from the bin ends in the last bit
+    // in these cases; how Origin rounds them is not found.
+    let known: Vec<&str> = wrong.iter().map(|w| w.0.as_str()).collect();
+    assert_eq!(known, ["s0.3n4k-6", "s0.3n4k-5", "s0.3n4k-2", "o36"], "of {} cases: {wrong:?}", all.len());
+    assert_eq!(compared, 94, "panels whose bins are Origin's");
 }

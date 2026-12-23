@@ -120,14 +120,20 @@ pub fn auto_bin_size(n: usize, min: f64, max: f64) -> f64 {
 /// First and last edge of the automatic bin range for bins of width `inc`: the data range widened to
 /// multiples of `inc`, and by one more bin where the data come within about a tenth of a bin of an edge
 /// (0.1 at the start, 0.08 at the end: the thresholds that fit Origin's answers best).
+///
+/// The floating-point form of the two edges is Origin's (graphing spec 13.16): a widened edge is the
+/// next multiple itself, and the end that is not widened is the last bin's begin plus one width, so
+/// 0..1.2 in bins of 0.2 ends at 1.2 and not at 6 x 0.2 = 1.2000000000000002.
 pub fn auto_bin_range(min: f64, max: f64, inc: f64) -> (f64, f64) {
-    let mut start = (min / inc + 1e-9).floor() * inc;
+    let first = (min / inc + 1e-9).floor();
+    let mut start = first * inc;
     if min - start < 0.1 * inc - 1e-12 * inc.abs() {
-        start -= inc;
+        start = (first - 1.0) * inc;
     }
-    let mut end = (max / inc - 1e-9).ceil() * inc;
+    let last = (max / inc - 1e-9).ceil();
+    let mut end = (last - 1.0) * inc + inc;
     if end - max < 0.08 * inc - 1e-12 * inc.abs() {
-        end += inc;
+        end = last * inc + inc;
     }
     (start, end)
 }

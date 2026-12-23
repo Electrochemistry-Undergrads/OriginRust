@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 47 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 46 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -203,7 +203,7 @@ Backlog packages: write the brief first (step 3 above).
 
 | ✓ | Package | What | Size | Greyed items |
 |---|---|---|---|---|
-| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 6 |
+| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 5 |
 
 - A `Window` is only a workbook or a graph today (`crates/core/src/project.rs`). Each new window
   kind is its own brief, with an ADR when it changes the project file.
@@ -211,8 +211,7 @@ Backlog packages: write the brief first (step 3 above).
   matrix branch (HANDOFF "In flight"). Check recent peer notes, branch/worktree and remote edits;
   apply HANDOFF's 48-hour inactivity rule before taking over. Recover/reuse its work when available.
 - Notes windows are the smallest and useful at once (also "Add Notes as Sheet" in B6).
-- Analysis > Mathematics > Special Filter and Inverse are tagged here because Origin offers them
-  for matrices as far as the documentation shows; check Origin's menu before starting.
+- Analysis > Mathematics > Inverse (T193) and Special Filter (T755) are done for matrices.
 
 ## Wave 9: last
 

@@ -71,7 +71,7 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, the
-Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T749, T754 to T756 and T818 to T820 are in work. It had no access to the board or to Origin, so everything below follows
+Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) too; T749, T754, T756 and T818 to T820 are in work. It had no access to the board or to Origin, so everything below follows
 Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
@@ -108,8 +108,8 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 47 item locations (42 menu bar, 0 toolbar, 5 context menu): 10 not planned,
-  15 scripting (`B16`), 22 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 46 item locations (41 menu bar, 0 toolbar, 5 context menu): 10 not planned,
+  15 scripting (`B16`), 21 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

@@ -12,7 +12,7 @@ Convert to Standard Font Size stays grey (`N`): Origin offers it only for graphs
 Listed at commit `23ac847` (2026-11-15, `main` after T55) in the paused cloud session;
 recounted against its package tags during recovery.
 Formatting and layer gaps were checked in source during recovery; other labels retain the
-original inventory baseline. This is not a new runtime audit. **47 greyed items: 42 in the menu bar, 0 on the toolbars, 5 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
+original inventory baseline. This is not a new runtime audit. **46 greyed items: 41 in the menu bar, 0 on the toolbars, 5 in context menus.** (On 2026-12-01 the 11 items that depend on OriginLab's websites or help were taken out of the menus, and Help > Check for Updates... now updates Argos through the installer.)
 
 ## How to read and keep this file
 
@@ -83,13 +83,13 @@ Generated from the tagged lines below by `python3 tools/greyed-count.py --write`
 | `B11` | 0 |
 | `B12` | 0 |
 | `B13` | 2 |
-| `B14` | 6 |
+| `B14` | 5 |
 | `B15` | 1 |
 | `B16` | 15 |
 | `N` | 10 |
 <!-- greyed-count:packages:end -->
 
-Briefs (`T`) hold 1 items, backlog packages (`B`) 36, not planned (`N`) 10.
+Briefs (`T`) hold 1 items, backlog packages (`B`) 35, not planned (`N`) 10.
 
 Counts are **locations**, not unique capabilities: the same command in a toolbar and a context
 menu counts twice; window qualifiers on one line do not multiply it. Retag items when ownership
@@ -124,7 +124,6 @@ changes. The baseline labels remain open until implementation or a documented re
 - `B16` Worksheet Script...
 
 ### Analysis
-- `B14` Mathematics: Special Filter...
 
 ### Image
 

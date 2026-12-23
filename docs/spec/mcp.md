@@ -756,8 +756,8 @@ per connection. They do socket work and queueing only; they never touch the proj
 5. To run, the UI thread calls `Job::execute(doc, protected)`: it changes QUEUED to RUNNING (if that fails
    the job was cancelled and is skipped), runs the call through `run_on_document` and sends the reply. A
    panic becomes a tool error. `protected` is computed for that job from the live document (the open
-   path, the Origin source, the recovered path, the recovery folder and the run folder). Each frame
-   `host::sweep` drops jobs that are no longer queued and cancels the old ones (item 6).
+   path, the Origin source, the recovered path, the folders of recovery files, backups and
+   unsaved copies, and the run folder). Each frame `host::sweep` drops jobs that are no longer queued and cancels the old ones (item 6).
 6. A job that is still QUEUED 55 seconds after it was made is cancelled by the app with the reply `the
    owner is busy or has a dialog open in Argos; the call did not run; try again`. This is the backstop for
    clients other than the proxy, whose 50 seconds come first.
@@ -831,8 +831,8 @@ Attached, `export_data`, `export_graph` (also the multi-page PDF) and the `plot`
   these names: the open project's path, its `.argos` companion and its `.bak`; the Origin file it was read
   from with its companion and `.bak`; the original path of a recovered project; the temporary names
   (`.<name>.<pid>.tmp`) of those files; any name that ends in `.opj`, `.opju`, `.argos`, `.bak` or `.lock`;
-  and anything inside the recovery folder or the run folder. Names are compared by canonical parent plus
-  file name, case-insensitively on macOS and Windows. Refused with `that name belongs to the project open
+  and anything inside the folders of recovery files, backups and unsaved copies or the run folder. Names are
+  compared by canonical parent plus file name, case-insensitively on macOS and Windows. Refused with `that name belongs to the project open
   in Argos: <path>`. The rule matters although nothing is replaced: a planted `.bak` would stop the backup
   of an Origin project (an older `.bak` is never replaced), and a file planted in the recovery folder
   would be offered back as a recovery.

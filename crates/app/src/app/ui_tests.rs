@@ -78,6 +78,7 @@ mod power;
 mod recent;
 mod recent_lists;
 mod rug;
+mod safety_nets;
 mod save_window;
 mod set_multiple;
 mod shape_clipboard;

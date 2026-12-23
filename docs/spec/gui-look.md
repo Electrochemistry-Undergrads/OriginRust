@@ -2271,12 +2271,14 @@ Origin 2016's Tools > Options... is a window with ten tabs. It could not be prob
 unregistered). Argos's Options window is the home of its own application settings and starts with two
 tabs.
 
-- **Open/Close:** "Autosave the project" and the interval in minutes (1 to 120). These are the same settings
-  as Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery
-  folder says that nothing is written.
-- **File Locations:** the folders Argos keeps its files in, read only: Settings, Recovery files, User
-  templates, Graph themes, Dialog themes and Fitting functions. "(none in this run)" means the run has no
-  such folder.
+- **Open/Close:** "Backup project before saving", "Autosave project every [12] minute(s)" (1 to 120) and "Autosave Unsaved
+  Project" (T787), in the order and with the texts and defaults of the picture in OriginLab's help
+  ([Open/Close Tab](https://docs.originlab.com/origin-help/options-dialog-openclose-tab/)). The autosave settings are the same
+  as in Tools > Autosave...; OK applies them and keeps them in the settings file. A run without a recovery folder says that
+  nothing is written. What they do: `autosave.md`.
+- **File Locations:** the folders Argos keeps its files in, read only: Settings, Autosave (the recovery
+  files), Project Backup, Unsaved Files (the names of Origin's System Path tab), User templates, Graph themes, Dialog
+  themes and Fitting functions. "(none in this run)" means the run has no such folder.
 - **Buttons:** OK; Cancel, Esc or the close box change nothing.
 - **Shortcut:** Origin's menu shows Ctrl+U beside Options. Argos does not bind it, because Ctrl+U is
   Underline in worksheets and text editors (Origin itself did not open Options with Ctrl+U in a

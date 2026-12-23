@@ -2156,6 +2156,7 @@ fn graph_context(graph_id: WindowId, layer: usize, tool: GraphTool) -> MenuConte
         user_templates: &[],
         user_book_templates: &[],
         templates: false,
+        safety_folders: false,
         recent_imports: &[],
         panels: [true; 4],
         ai_link: false,

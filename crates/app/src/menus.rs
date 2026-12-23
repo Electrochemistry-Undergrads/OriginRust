@@ -30,7 +30,7 @@ use crate::recent::{self, RecentKind};
 use argos_core::clipboard::CopyPart;
 use argos_core::data_range::RangeEnd;
 use argos_core::fill_pattern::QuickFill;
-use argos_core::format_clip::{AxisPart, GraphPart, LegendPart};
+use argos_core::format_clip::{AllKind, AxisPart, GraphPart, LegendPart};
 use argos_core::graph::{LockPosition, PageGrid, PlotKind, Stack};
 use argos_core::sheetops::{MaskOp, MoveTo};
 use argos_core::template::Template;
@@ -809,8 +809,19 @@ pub enum Cmd {
     CopyLegendStyles {
         layer: usize,
     },
-    PasteLegendStyles {
+    /// Paste Format To of a legend format onto one axis.
+    PasteLegendAxis {
         layer: usize,
+        y: bool,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All Legends.
+    PasteAllLegends(LegendPart),
+    /// A plot's Paste Format To.
+    PastePlotFormat {
+        layer: usize,
+        plot: usize,
+        kind: argos_core::format_clip::AllKind,
     },
     /// A legend's Copy Format > Dimensions or All (T179).
     CopyLegendFormat {
@@ -3117,8 +3128,15 @@ pub fn graph_plot_menu(
         sep(),
         if cols.grouped { item("Ungroup", Cmd::GraphEdit(GraphOp::Ungroup { layer, plot })) } else { grey("Ungroup") },
         sep(),
-        item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: Some(plot) }),
+        // Argos has no plot format to copy. An axis or legend format pastes onto a plot through
+        // the seven entries Origin lists there (graphing 26.20).
+        grey("Copy Format"),
     ]);
+    use crate::format_clip_ui::ClipKind;
+    if matches!(crate::format_clip_ui::kind(), Some(ClipKind::Axis | ClipKind::Legend)) {
+        v.push(sub("Paste Format To", kind_entries(|kind| Cmd::PastePlotFormat { layer, plot, kind })));
+    }
+    v.extend([sep(), item("Plot Details...", Cmd::GraphPropsAt { layer, tab: PropsTab::Plots, plot: Some(plot) })]);
     v
 }
 
@@ -3162,9 +3180,15 @@ pub fn graph_axis_menu(layer: usize, y: bool, grids: bool, page: (f64, f64)) -> 
         item("Tick Labels...", labels),
         item("Properties...", at),
     ];
-    // Paste Format To shows once an axis format is on the clipboard (Origin, spec 24).
-    if crate::format_clip_ui::kind() == Some(crate::format_clip_ui::ClipKind::Axis) {
-        menu.insert(9, axis_paste_format_menu(layer, y));
+    // Paste Format To shows for an axis or a legend format, not for a graph format (26.20).
+    use crate::format_clip_ui::ClipKind;
+    match crate::format_clip_ui::kind() {
+        Some(ClipKind::Axis) => menu.insert(9, axis_paste_format_menu(layer, y)),
+        Some(ClipKind::Legend) => {
+            let paste = kind_entries(|kind| Cmd::PasteLegendAxis { layer, y, kind });
+            menu.insert(9, sub("Paste Format To", paste));
+        }
+        _ => {}
     }
     menu
 }
@@ -3353,21 +3377,59 @@ pub fn graph_legend_menu(layer: usize, can_color: bool, can_bubble: bool, follow
             ],
         ),
     ];
-    if let Some((styles, dimensions)) = crate::format_clip_ui::legend_parts() {
-        // Each entry pastes what the copied legend format holds (T179).
-        let when = |held: bool, label: &str, cmd: Cmd| if held { item(label, cmd) } else { grey(label) };
-        menu.push(sub(
-            "Paste Format To",
-            vec![
-                when(styles, "Styles", Cmd::PasteLegendStyles { layer }),
-                when(dimensions, "Dimensions", Cmd::PasteLegendFormat { layer, part: LegendPart::Dimensions }),
-                sep(),
-                item("All", Cmd::PasteLegendFormat { layer, part: LegendPart::All }),
-            ],
-        ));
+    if let Some(copied) = crate::format_clip_ui::legend_copy() {
+        menu.push(sub("Paste Format To", legend_paste_entries(copied, |part| Cmd::PasteLegendFormat { layer, part })));
     }
     menu.push(item("Save Format as Theme...", Cmd::SaveLegendTheme { layer }));
     menu
+}
+
+/// A legend's Paste Format To: the list depends on which Copy Format made the clipboard (Origin,
+/// graphing 26.20). Argos legends have no rotation and no script, so those two stay greyed.
+fn legend_paste_entries(copied: LegendPart, make: impl Fn(LegendPart) -> Cmd) -> Vec<Entry> {
+    let paste = |label: &str, part: LegendPart| item(label, make(part));
+    let mut v = Vec::new();
+    if copied != LegendPart::Dimensions {
+        v.extend([
+            grey("Rotation"),
+            paste("Colors", LegendPart::Colors),
+            paste("Fonts", LegendPart::Fonts),
+            paste("Background", LegendPart::Background),
+        ]);
+    }
+    match copied {
+        LegendPart::Dimensions => v.push(paste("Dimensions", LegendPart::Dimensions)),
+        LegendPart::All => v.extend([
+            paste("Styles", LegendPart::Styles),
+            sep(),
+            paste("Dimensions", LegendPart::Dimensions),
+            paste("Text", LegendPart::Text),
+            sep(),
+            grey("Script"),
+        ]),
+        _ => {}
+    }
+    v.push(sep());
+    v.push(paste("All", LegendPart::All));
+    v
+}
+
+/// The list Color, Line Style, Line Width, Border, Fill, Fonts | All; a legend's Dimensions copy
+/// lists only Color | All (graphing 26.20).
+fn kind_entries(make: impl Fn(AllKind) -> Cmd) -> Vec<Entry> {
+    let kinds: &[AllKind] = if crate::format_clip_ui::legend_copy() == Some(LegendPart::Dimensions) {
+        &AllKind::COLOR_AND_ALL
+    } else {
+        &AllKind::ALL
+    };
+    let mut v = Vec::new();
+    for &kind in kinds {
+        if kind == AllKind::All {
+            v.push(sep());
+        }
+        v.push(item(kind.label(), make(kind)));
+    }
+    v
 }
 
 /// Graph > New Layer(Axes): the nine kinds and the preset facade of the `layadd` window.
@@ -3428,12 +3490,13 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
     v
 }
 
-/// Paste Format of the page menu: it acts at once for a graph format; for an axis format Origin
-/// shows Paste Format To with Bottom Axes, All X Axes, All Axes and All; the first three paste the
-/// axis groups onto those axes of every layer (T174, Argos's meanings), All stays greyed (Origin's
-/// target is unmeasured and Argos cannot tell it from All Axes); with nothing copied it is greyed.
+/// Paste Format of the page menu: it acts at once for a graph format. For an axis format Origin
+/// shows Paste Format To with Bottom Axes, All X Axes, All Axes (the axis groups onto those axes of
+/// every layer, T174) and All; for a legend format, All Legends and All (graphing 26.20). With
+/// nothing copied it is greyed.
 fn page_paste_format_entry() -> Entry {
-    use crate::format_clip_ui::{ClipKind, kind};
+    use crate::format_clip_ui::{ClipKind, kind, legend_copy};
+    let all = || sub("All", kind_entries(Cmd::PasteAllKind));
     match kind() {
         Some(ClipKind::Graph) => item("Paste Format", Cmd::PasteGraphFormat),
         Some(ClipKind::Axis) => {
@@ -3447,26 +3510,16 @@ fn page_paste_format_entry() -> Entry {
                     to("Bottom Axes", AxisTargets::Bottom),
                     to("All X Axes", AxisTargets::AllX),
                     to("All Axes", AxisTargets::AllAxes),
-                    all_kind_menu(),
+                    all(),
                 ],
             )
         }
-        Some(ClipKind::Legend) | None => grey("Paste Format"),
-    }
-}
-
-/// The page's Paste Format To > All with an axis format: Color, Line Style, Line Width, Border, Fill,
-/// Fonts | All, each pasting what Origin's item pasted (graphing 26.20).
-fn all_kind_menu() -> Entry {
-    use argos_core::format_clip::AllKind;
-    let mut v = Vec::new();
-    for kind in AllKind::ALL {
-        if kind == AllKind::All {
-            v.push(sep());
+        Some(ClipKind::Legend) => {
+            let copied = legend_copy().unwrap_or(LegendPart::All);
+            sub("Paste Format To", vec![sub("All Legends", legend_paste_entries(copied, Cmd::PasteAllLegends)), all()])
         }
-        v.push(item(kind.label(), Cmd::PasteAllKind(kind)));
+        None => grey("Paste Format"),
     }
-    sub("All", v)
 }
 
 /// The menu of a layer icon (the numbered button at the top left of the page). `plots` names the
@@ -4491,15 +4544,25 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         {
             return Err("Copy axis dimensions first");
         }
-        Cmd::PasteAllKind(kind) => match kind.axis_part() {
-            Some(part) => Action::PasteAxesFormat {
-                graph: c.graph.ok_or(NEED_GRAPH)?,
-                targets: argos_core::format_clip::AxisTargets::AllAxes,
-                part,
-            },
-            // Origin's item is enabled and changes nothing for an axis format.
-            None => return Err("Nothing in the copied axis format applies here"),
-        },
+        Cmd::PasteAllKind(kind) => {
+            let graph = c.graph.ok_or(NEED_GRAPH)?;
+            let legend = crate::format_clip_ui::kind() == Some(crate::format_clip_ui::ClipKind::Legend);
+            match kind.axis_part() {
+                Some(part) if !legend => {
+                    Action::PasteAxesFormat { graph, targets: argos_core::format_clip::AxisTargets::AllAxes, part }
+                }
+                // Also the axis format's kinds that change nothing: Origin's items are enabled, and
+                // the legend paste does nothing with an axis format.
+                _ => Action::PasteLegendOntoPage { graph, kind: *kind },
+            }
+        }
+        Cmd::PasteLegendAxis { layer, y, kind } => {
+            Action::PasteLegendAxis { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, y: *y, kind: *kind }
+        }
+        Cmd::PastePlotFormat { layer, plot, kind } => {
+            Action::PastePlotFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, plot: *plot, kind: *kind }
+        }
+        Cmd::PasteAllLegends(part) => Action::PasteAllLegends { graph: c.graph.ok_or(NEED_GRAPH)?, part: *part },
         Cmd::PasteAxesFormat { targets, part } => {
             Action::PasteAxesFormat { graph: c.graph.ok_or(NEED_GRAPH)?, targets: *targets, part: *part }
         }
@@ -4508,9 +4571,6 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::CopyLegendStyles { layer } => {
             Action::CopyLegendStyles { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
-        }
-        Cmd::PasteLegendStyles { layer } => {
-            Action::PasteLegendStyles { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer }
         }
         Cmd::CopyLegendFormat { layer, part } => {
             Action::CopyLegendFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, part: *part }

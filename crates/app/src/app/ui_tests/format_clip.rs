@@ -375,12 +375,22 @@ fn legend_menu_copies_and_pastes_styles_as_one_undo_step() {
     to.font.clone_from(&from.font);
     to.frame = from.frame;
     to.background = from.background;
-    for _ in 0..2 {
-        right_click_on(&mut h, ObjectKind::Legend);
-        pick(&mut h, "Paste Format To");
-        pick(&mut h, "Styles");
-        assert_eq!(graph(&h), &expected);
+    // A Styles copy lists Rotation, Colors, Fonts, Background | All (Origin, graphing 26.20).
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Paste Format To");
+    assert!(disabled(&h, "Rotation"), "Argos legends have no rotation");
+    for label in ["Colors", "Fonts", "Background", "All"] {
+        assert!(!disabled(&h, label), "{label}");
     }
+    for label in ["Styles", "Dimensions", "Text", "Script"] {
+        assert!(h.query_by_label(label).is_none(), "{label} is not listed");
+    }
+    pick(&mut h, "All");
+    assert_eq!(graph(&h), &expected);
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All");
+    assert_eq!(graph(&h), &expected);
     menu(&mut h, "Edit", "Undo Apply Theme");
     assert_eq!(graph(&h), &before);
     menu(&mut h, "Edit", "Redo Apply Theme");
@@ -388,7 +398,7 @@ fn legend_menu_copies_and_pastes_styles_as_one_undo_step() {
 }
 
 #[test]
-fn legend_copy_all_transfers_page_translation_in_one_undo_step() {
+fn legend_copy_all_leaves_the_page_translation_mode_and_is_one_undo_step() {
     use argos_core::graph::{Font, LegendPosition, LegendTranslation, LegendTranslationMode};
 
     let mut h = start(vec![data_file("fmt-legend-all-translation")]);
@@ -403,6 +413,7 @@ fn legend_copy_all_transfers_page_translation_in_one_undo_step() {
     });
     settle(&mut h);
     let source = graph(&h).clone();
+    let at = legend_at(&h);
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Copy Format");
     let revision = h.state().doc.revision();
@@ -423,13 +434,15 @@ fn legend_copy_all_transfers_page_translation_in_one_undo_step() {
     let before = graph(&h).clone();
     let mut expected = before.clone();
     expected.layers[0].legend = source.layers[0].legend.clone();
-    expected.page.style.legend_translation = source.page.style.legend_translation;
-    for _ in 0..2 {
-        right_click_on(&mut h, ObjectKind::Legend);
-        pick(&mut h, "Paste Format To");
-        pick(&mut h, "All");
-        assert_eq!(graph(&h), &expected);
+    expected.layers[0].legend.position = LegendPosition::ManualTopLeft { x: at.0, y: at.1 };
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Paste Format To");
+    assert!(disabled(&h, "Rotation") && disabled(&h, "Script"));
+    for label in ["Colors", "Fonts", "Background", "Styles", "Dimensions", "Text"] {
+        assert!(!disabled(&h, label), "{label}");
     }
+    pick(&mut h, "All");
+    assert_eq!(graph(&h), &expected);
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
     menu(&mut h, "Edit", "Undo Apply Theme");
     assert_eq!(graph(&h), &before);
@@ -562,6 +575,7 @@ fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
         l.legend.position = LegendPosition::Manual { x: 0.25, y: 0.6 };
         l.legend.columns = 2;
     });
+    let source = legend_at(&h);
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Copy Format");
     pick(&mut h, "Dimensions");
@@ -573,10 +587,141 @@ fn legend_copy_format_dimensions_pastes_only_the_place_and_columns() {
     let frame = graph(&h).layers[0].legend.frame;
     right_click_on(&mut h, ObjectKind::Legend);
     pick(&mut h, "Paste Format To");
-    assert!(disabled(&h, "Styles"), "a Dimensions copy holds no styles");
+    for label in ["Rotation", "Colors", "Styles"] {
+        assert!(h.query_by_label(label).is_none(), "a Dimensions copy lists Dimensions | All, not {label}");
+    }
     pick(&mut h, "Dimensions");
     let l = &graph(&h).layers[0].legend;
-    assert_eq!((l.position, l.columns), (LegendPosition::Manual { x: 0.25, y: 0.6 }, 2));
+    assert_eq!((l.position, l.columns), (LegendPosition::ManualTopLeft { x: source.0, y: source.1 }, 2));
     assert_eq!(l.frame, frame, "the frame is a style");
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+}
+
+/// The drawn legend's top-left corner in fractions of the layer frame.
+fn legend_at(h: &Harness<'static, ArgosApp>) -> (f64, f64) {
+    let id = *h.state().graphs.keys().next().unwrap();
+    crate::format_clip_ui::legend_top_left(h.state().doc.project(), id, 0).expect("a drawn legend")
+}
+
+#[test]
+fn a_legend_dimensions_paste_keeps_the_top_left_corner_of_a_legend_of_another_size() {
+    use argos_core::graph::LegendPosition;
+    let mut h = start(vec![data_file("fmt-legend-corner")]);
+    // A centred (dragged) place and a corner preset: neither is stored by its top-left corner.
+    for place in [LegendPosition::Manual { x: 0.3, y: 0.55 }, LegendPosition::BottomRight] {
+        for (page, label) in [(false, "Dimensions"), (true, "All Legends")] {
+            edit_layer(&mut h, |l| {
+                l.legend.position = place;
+                l.legend.frame = true;
+                l.legend.font.size_pt = 10.0;
+                l.legend.text = None;
+            });
+            let source = legend_at(&h);
+            right_click_on(&mut h, ObjectKind::Legend);
+            pick(&mut h, "Copy Format");
+            pick(&mut h, "Dimensions");
+            edit_layer(&mut h, |l| {
+                l.legend.position = LegendPosition::TopLeft;
+                l.legend.font.size_pt = 24.0;
+                l.legend.text = Some("a much longer legend entry than before".into());
+            });
+            assert_ne!(legend_at(&h), source);
+            if page {
+                right_click_page(&mut h);
+            } else {
+                right_click_on(&mut h, ObjectKind::Legend);
+            }
+            pick(&mut h, "Paste Format To");
+            if page {
+                pick(&mut h, label);
+            }
+            pick(&mut h, "Dimensions");
+            let target = legend_at(&h);
+            assert!(
+                (target.0 - source.0).abs() < 1e-6 && (target.1 - source.1).abs() < 1e-6,
+                "{place:?} through {label}: {target:?}, source {source:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_legend_format_gives_the_axis_menu_colour_and_fonts() {
+    use argos_core::graph::Font;
+    let mut h = start(vec![data_file("fmt-legend-axis")]);
+    edit_layer(&mut h, |l| l.legend.font = Font { color: Color::RED, ..Font::new("Times New Roman", 22.0) });
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "All");
+    let before = graph(&h).layers[0].clone();
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Paste Format To");
+    for label in ["Color", "Line Style", "Line Width", "Border", "Fill", "Fonts", "All"] {
+        assert!(!disabled(&h, label), "{label} is enabled, as in Origin");
+    }
+    assert!(h.query_by_label("Tick Direction").is_none(), "not the axis format's list");
+    pick(&mut h, "Color");
+    let l = &graph(&h).layers[0];
+    assert_eq!(
+        (l.x_axis.color, l.x_axis.tick_font.color, l.x_axis.title_font.color),
+        (Color::RED, Color::RED, Color::RED)
+    );
+    assert_eq!(l.x_axis.tick_font.size_pt, before.x_axis.tick_font.size_pt, "no fonts");
+    assert_eq!(l.y_axis, before.y_axis);
+    assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "Fonts");
+    let l = &graph(&h).layers[0];
+    assert_eq!((l.x_axis.tick_font.size_pt, l.x_axis.title_font.size_pt), (22.0, 22.0));
+    assert_eq!(l.legend, before.legend);
+}
+
+#[test]
+fn a_legend_format_gives_the_page_menu_all_legends_and_all() {
+    use argos_core::graph::Font;
+    let mut h = start(vec![data_file("fmt-legend-page")]);
+    edit_layer(&mut h, |l| l.legend.font = Font { color: Color::RED, ..Font::new("Arial", 22.0) });
+    right_click_on(&mut h, ObjectKind::Legend);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "Styles");
+    edit_layer(&mut h, |l| l.legend.font = Font { color: Color::BLUE, ..Font::new("Arial", 9.0) });
+    right_click_page(&mut h);
+    assert!(h.query_by_label("Paste Format").is_none());
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All Legends");
+    pick(&mut h, "Fonts");
+    let l = &graph(&h).layers[0];
+    assert_eq!((l.legend.font.size_pt, l.legend.font.color), (22.0, Color::BLUE));
+    assert_ne!(l.x_axis.tick_font.size_pt, 22.0, "All Legends leaves the axes");
+    right_click_page(&mut h);
+    pick(&mut h, "Paste Format To");
+    pick(&mut h, "All");
+    pick(&mut h, "Color");
+    let l = &graph(&h).layers[0];
+    assert_eq!([l.legend.font.color, l.x_axis.color, l.y_axis.color], [Color::RED; 3]);
+}
+
+#[test]
+fn a_plot_menu_pastes_the_line_width_of_a_copied_axis_format() {
+    let mut h = start(vec![data_file("fmt-plot")]);
+    right_click_on(&mut h, ObjectKind::Plot(0));
+    assert!(disabled(&h, "Copy Format"), "Argos has no plot format to copy");
+    assert!(not_toolbar(&h, "Paste Format To").is_empty(), "nothing copied");
+    key(&mut h, egui::Key::Escape);
+    edit_layer(&mut h, |l| l.x_axis.line_width_pt = 4.0);
+    right_click_on(&mut h, ObjectKind::XAxis);
+    pick(&mut h, "Copy Format");
+    pick(&mut h, "All");
+    let before = graph(&h).layers[0].plots[0].clone();
+    right_click_on(&mut h, ObjectKind::Plot(0));
+    pick(&mut h, "Paste Format To");
+    for label in ["Color", "Line Style", "Line Width", "Border", "Fill", "Fonts", "All"] {
+        assert!(!disabled(&h, label), "{label} is enabled, as in Origin");
+    }
+    pick(&mut h, "Line Width");
+    let after = &graph(&h).layers[0].plots[0];
+    assert_eq!(after.line.width_pt, 4.0);
+    assert_eq!(after.line.color, before.line.color);
     assert_eq!(h.state().doc.undo_label(), Some("Apply Theme"));
 }

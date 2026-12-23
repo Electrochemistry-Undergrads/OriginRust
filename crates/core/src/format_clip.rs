@@ -173,8 +173,9 @@ impl GraphFormat {
     }
 }
 
-/// The format of the selected legend: its styles, and with a Dimensions or All copy (T179) its place
-/// and columns, and with All its text and the page's legend translation settings.
+/// The format of the selected legend: its styles, with a Dimensions or All copy (T179) its place and
+/// columns, and with All its text. The page's legend translation mode is not part of it: Origin's All
+/// paste left the receiving page's mode as it was (graphing 26.20).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LegendStyles {
     font: Font,
@@ -193,9 +194,6 @@ pub struct LegendStyles {
     /// The legend text (All copies); `text: None` inside is the automatic text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     text: Option<LegendText>,
-    /// The page's legend translation settings (All copies).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    legend_translation: Option<crate::graph::LegendTranslation>,
 }
 
 fn held() -> bool {
@@ -215,14 +213,24 @@ struct LegendText {
     title_row: bool,
 }
 
-/// What a legend's Copy Format or Paste Format To chooses (T179 added Dimensions and All).
+/// What a legend's Copy Format (Styles, Dimensions, All) or Paste Format To chooses. What each paste
+/// entry takes was measured in Origin (graphing 26.20).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum LegendPart {
-    /// Font, plot color following, frame and background.
+    /// Copy: font, plot color following, frame and background. Paste (only after Copy All): the font
+    /// with its colour, not the frame or the background.
     Styles,
-    /// Position and number of columns.
+    /// The text colour.
+    Colors,
+    /// The font without its colour.
+    Fonts,
+    /// The frame and the background.
+    Background,
+    /// The top-left corner in the layer frame and the number of columns.
     Dimensions,
-    /// Styles, dimensions, legend text and the page's legend translation settings.
+    /// The legend text.
+    Text,
+    /// Everything the clipboard holds.
     All,
 }
 
@@ -245,6 +253,19 @@ pub enum FormatClip {
     Graph(GraphFormat),
     Axis(AxisFormat),
     LegendStyles(LegendStyles),
+}
+
+impl FormatClip {
+    /// Gives a legend Dimensions or All copy the place where the legend is drawn: its top-left corner
+    /// in fractions of the layer frame, which is what Origin's paste keeps whatever the two legends'
+    /// sizes are (graphing 26.20). The caller lays the graph out; other formats stay as they are.
+    pub fn set_legend_place(&mut self, x: f64, y: f64) {
+        if let FormatClip::LegendStyles(l) = self
+            && let Some(d) = &mut l.dimensions
+        {
+            d.position = crate::graph::LegendPosition::ManualTopLeft { x, y };
+        }
+    }
 }
 
 /// Copy Format on a graph.
@@ -304,7 +325,6 @@ pub fn copy_legend(graph: &Graph, layer: usize, part: LegendPart) -> Option<Form
                 .then_some(LegendDimensions { position: legend.position, columns: legend.columns }),
             text: (part == LegendPart::All)
                 .then(|| LegendText { text: legend.text.clone(), title_row: legend.title_row }),
-            legend_translation: (part == LegendPart::All).then(|| graph.page.style.legend_translation.clone()),
         })
     })
 }
@@ -453,9 +473,10 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
     true
 }
 
-/// The second level of the page menu's Paste Format To > All (measured 2026-12-13 with an axis
-/// format on the clipboard, graphing 26.20): Color, Line Style, Border, Fill and Fonts left every
-/// axis as it was, Line Width gave every axis the copied thickness, All pasted the whole axis format.
+/// The list Color, Line Style, Line Width, Border, Fill, Fonts | All: the page menu's Paste Format To >
+/// All, and with a legend format also the axis menu's Paste Format To (graphing 26.20). With an axis
+/// format, Color, Line Style, Border, Fill and Fonts left every axis as it was, Line Width gave every
+/// axis the copied thickness and All pasted the whole axis format.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AllKind {
     Color,
@@ -468,6 +489,9 @@ pub enum AllKind {
 }
 
 impl AllKind {
+    /// What a legend's Dimensions copy lists instead of [`AllKind::ALL`].
+    pub const COLOR_AND_ALL: [AllKind; 2] = [AllKind::Color, AllKind::All];
+
     /// Every entry in menu order.
     pub const ALL: [AllKind; 7] = [
         AllKind::Color,
@@ -591,9 +615,9 @@ fn paste_axis_group(to: &mut Axis, from: &Axis, part: AxisPart, all: bool) {
     }
 }
 
-/// Applies the stored style to the visible legend of one layer.
+/// Applies everything a legend format holds to the visible legend of one layer (a legend theme).
 pub fn paste_legend_styles(graph: &mut Graph, layer: usize, clip: &FormatClip) -> bool {
-    paste_legend(graph, layer, clip, LegendPart::Styles)
+    paste_legend(graph, layer, clip, LegendPart::All)
 }
 
 /// Paste Format To on the visible legend of a layer: the parts of `part` that the clipboard holds.
@@ -605,31 +629,130 @@ pub fn paste_legend(graph: &mut Graph, layer: usize, clip: &FormatClip, part: Le
     if !legend.visible {
         return false;
     }
-    if f.styles && part != LegendPart::Dimensions {
-        legend.font.clone_from(&f.font);
-        legend.text_color_follows_plot = f.text_color_follows_plot;
-        legend.frame = f.frame;
-        legend.frame_line = f.frame_line;
-        legend.background = f.background;
+    use LegendPart::{All, Background, Colors, Dimensions, Fonts, Styles, Text};
+    if f.styles {
+        if matches!(part, All | Styles) {
+            legend.font.clone_from(&f.font);
+            legend.text_color_follows_plot = f.text_color_follows_plot;
+        }
+        if part == Colors {
+            legend.font.color = f.font.color;
+            legend.text_color_follows_plot = f.text_color_follows_plot;
+        }
+        if part == Fonts {
+            paste_font(&mut legend.font, &f.font);
+        }
+        if matches!(part, All | Background) {
+            legend.frame = f.frame;
+            legend.frame_line = f.frame_line;
+            legend.background = f.background;
+        }
     }
-    if part != LegendPart::Styles
+    if matches!(part, All | Dimensions)
         && let Some(d) = &f.dimensions
     {
         legend.position = d.position;
         legend.columns = d.columns;
     }
-    if part == LegendPart::All
+    if matches!(part, All | Text)
         && let Some(t) = &f.text
     {
         legend.text.clone_from(&t.text);
         legend.title_row = t.title_row;
     }
-    if part == LegendPart::All
-        && let Some(translation) = &f.legend_translation
-    {
-        graph.page.style.legend_translation.clone_from(translation);
+    true
+}
+
+/// Paste Format To of a legend format onto one axis (the axis menu's Color, Line Style, Line Width,
+/// Border, Fill, Fonts and All): Color gives the line, ticks, tick labels and title the legend's text
+/// colour, Fonts gives tick labels and title its font, All does both, the others change nothing
+/// (measured, graphing 26.20). False for another clipboard type or a missing axis.
+pub fn paste_legend_onto_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, kind: AllKind) -> bool {
+    let FormatClip::LegendStyles(f) = clip else { return false };
+    let Some(l) = graph.layers.get_mut(layer) else { return false };
+    let axis = if y { &mut l.y_axis } else { &mut l.x_axis };
+    if !f.styles {
+        return true;
+    }
+    if matches!(kind, AllKind::Color | AllKind::All) {
+        axis.color = f.font.color;
+        axis.tick_color = None;
+        axis.tick_font.color = f.font.color;
+        axis.title_font.color = f.font.color;
+        axis.color_follows_plot = false;
+        axis.title_color_follows_plot = false;
+    }
+    if matches!(kind, AllKind::Fonts | AllKind::All) {
+        paste_font(&mut axis.tick_font, &f.font);
+        paste_font(&mut axis.title_font, &f.font);
     }
     true
+}
+
+/// A plot's Paste Format To > `kind` (measured on a line-and-symbol plot, graphing 26.20): with an
+/// axis format, Line Width and All give the plot line the axis' line width; with a legend format no
+/// entry changed the plot. False for a missing plot or a graph format.
+pub fn paste_onto_plot(graph: &mut Graph, layer: usize, plot: usize, clip: &FormatClip, kind: AllKind) -> bool {
+    let Some(p) = graph.layers.get_mut(layer).and_then(|l| l.plots.get_mut(plot)) else { return false };
+    match clip {
+        FormatClip::Axis(f) => {
+            if f.styles && matches!(kind, AllKind::LineWidth | AllKind::All) {
+                p.line.width_pt = f.axis.line_width_pt;
+            }
+            true
+        }
+        FormatClip::LegendStyles(_) => true,
+        FormatClip::Graph(_) => false,
+    }
+}
+
+/// The page menu's Paste Format To > All > `kind` with a legend format: both axes of every layer as
+/// [`paste_legend_onto_axis`], the text labels and legends likewise; Fill also gives legends the
+/// background, and All gives every shown legend all the clipboard holds (measured, graphing 26.20).
+pub fn paste_legend_onto_page(graph: &mut Graph, clip: &FormatClip, kind: AllKind) -> bool {
+    let FormatClip::LegendStyles(f) = clip else { return false };
+    for i in 0..graph.layers.len() {
+        for y in [false, true] {
+            paste_legend_onto_axis(graph, i, y, clip, kind);
+        }
+        if f.styles {
+            for label in &mut graph.layers[i].labels {
+                if matches!(kind, AllKind::Color | AllKind::All) {
+                    label.font.color = f.font.color;
+                }
+                if matches!(kind, AllKind::Fonts | AllKind::All) {
+                    paste_font(&mut label.font, &f.font);
+                }
+            }
+        }
+        match kind {
+            AllKind::Color => {
+                paste_legend(graph, i, clip, LegendPart::Colors);
+            }
+            AllKind::Fonts => {
+                paste_legend(graph, i, clip, LegendPart::Fonts);
+            }
+            AllKind::Fill => {
+                if f.styles && graph.layers[i].legend.visible {
+                    graph.layers[i].legend.background = f.background;
+                }
+            }
+            AllKind::All => {
+                paste_legend(graph, i, clip, LegendPart::All);
+            }
+            AllKind::LineStyle | AllKind::LineWidth | AllKind::Border => {}
+        }
+    }
+    true
+}
+
+/// The page menu's Paste Format To > All Legends: [`paste_legend`] onto the legend of every layer.
+pub fn paste_all_legends(graph: &mut Graph, clip: &FormatClip, part: LegendPart) -> bool {
+    let mut any = false;
+    for i in 0..graph.layers.len() {
+        any |= paste_legend(graph, i, clip, part);
+    }
+    any
 }
 
 #[cfg(test)]
@@ -1164,6 +1287,7 @@ mod tests {
         assert_eq!((&a.font, a.columns, &a.text), (&src.layers[0].legend.font, 2, &src.layers[0].legend.text));
         let s = paste(LegendPart::All, LegendPart::Styles);
         assert!(s.text_color_follows_plot && !s.title_row);
+        assert_eq!((s.frame, s.background), (base.frame, base.background), "Styles is not the background");
         assert_eq!((&s.font, s.position, &s.text), (&src.layers[0].legend.font, base.position, &base.text));
         let only = paste(LegendPart::Styles, LegendPart::All);
         assert_eq!((only.columns, &only.text), (base.columns, &base.text), "a Styles copy holds only styles");
@@ -1175,52 +1299,150 @@ mod tests {
         assert!(o.has_styles() && !o.has_dimensions() && !o.text_color_follows_plot);
     }
 
-    #[test]
-    fn legend_all_copies_translation_and_partial_choices_preserve_the_receivers_page() {
-        use crate::graph::{LegendTranslation, LegendTranslationMode};
-
-        let (mut source, mut target) = pair();
-        source.page.style.legend_translation =
-            LegendTranslation { mode: LegendTranslationMode::Custom, custom_format: "Curve @LL".into() };
-        target.page.style.legend_translation.mode = LegendTranslationMode::ShortName;
-        target.page.style.comments = "receiver page".into();
-
-        for (copied, pasted) in [
-            (LegendPart::All, LegendPart::All),
-            (LegendPart::All, LegendPart::Styles),
-            (LegendPart::All, LegendPart::Dimensions),
-            (LegendPart::Styles, LegendPart::All),
-            (LegendPart::Dimensions, LegendPart::All),
-        ] {
-            let clip = copy_legend(&source, 0, copied).unwrap();
-            let saved = serde_json::to_string(&clip).unwrap();
-            let restored = serde_json::from_str(&saved).unwrap();
-            let mut receiver = target.clone();
-            let mut expected_page = target.page.clone();
-            if copied == LegendPart::All && pasted == LegendPart::All {
-                expected_page.style.legend_translation.clone_from(&source.page.style.legend_translation);
-            }
-            assert!(paste_legend(&mut receiver, 0, &restored, pasted));
-            assert_eq!(receiver.page, expected_page, "{copied:?} to {pasted:?}");
-        }
+    /// A source and a target whose legends and axes differ in everything a legend paste can touch.
+    fn legend_pair() -> (Graph, Graph) {
+        let (mut src, mut dst) = pair();
+        let l = &mut src.layers[0].legend;
+        l.font.family = "Times New Roman".into();
+        l.font.size_pt = 22.0;
+        l.font.color = Color::rgb(255, 0, 0);
+        l.frame = true;
+        l.background = Some(Color::rgb(0, 0, 255));
+        l.text = Some("source".into());
+        let l = &mut dst.layers[0].legend;
+        l.font.family = "Courier New".into();
+        l.font.size_pt = 14.0;
+        l.frame = false;
+        l.background = None;
+        l.text = Some("target".into());
+        (src, dst)
     }
 
     #[test]
-    fn old_legend_all_clipboards_and_invalid_targets_preserve_page_translation() {
+    fn each_legend_paste_entry_takes_what_origin_took() {
+        let (src, dst) = legend_pair();
+        let (from, base) = (src.layers[0].legend.clone(), dst.layers[0].legend.clone());
+        let paste = |copied: LegendPart, part: LegendPart| {
+            let mut t = dst.clone();
+            assert!(paste_legend(&mut t, 0, &copy_legend(&src, 0, copied).unwrap(), part));
+            t.layers[0].legend.clone()
+        };
+        for copied in [LegendPart::Styles, LegendPart::All] {
+            let mut want = base.clone();
+            want.font.color = from.font.color;
+            assert_eq!(paste(copied, LegendPart::Colors), want);
+            let mut want = base.clone();
+            want.font = from.font.clone();
+            want.font.color = base.font.color;
+            assert_eq!(paste(copied, LegendPart::Fonts), want);
+            let mut want = base.clone();
+            (want.frame, want.frame_line, want.background) = (from.frame, from.frame_line, from.background);
+            assert_eq!(paste(copied, LegendPart::Background), want);
+        }
+        let mut want = base.clone();
+        want.text = from.text.clone();
+        assert_eq!(paste(LegendPart::All, LegendPart::Text), want);
+        let mut want = base.clone();
+        want.font = from.font.clone();
+        assert_eq!(paste(LegendPart::All, LegendPart::Styles), want);
+    }
+
+    #[test]
+    fn a_legend_format_on_an_axis_pastes_colour_and_fonts_only() {
+        let (src, dst) = legend_pair();
+        let clip = copy_legend(&src, 0, LegendPart::All).unwrap();
+        let from = &src.layers[0].legend.font;
+        for kind in AllKind::ALL {
+            let mut t = dst.clone();
+            assert!(paste_legend_onto_axis(&mut t, 0, false, &clip, kind));
+            let (axis, old) = (&t.layers[0].x_axis, &dst.layers[0].x_axis);
+            let colour = matches!(kind, AllKind::Color | AllKind::All);
+            let fonts = matches!(kind, AllKind::Fonts | AllKind::All);
+            for (new, was) in [(&axis.tick_font, &old.tick_font), (&axis.title_font, &old.title_font)] {
+                assert_eq!(new.color, if colour { from.color } else { was.color }, "{kind:?}");
+                assert_eq!(new.size_pt, if fonts { from.size_pt } else { was.size_pt }, "{kind:?}");
+            }
+            assert_eq!(axis.color, if colour { from.color } else { old.color }, "{kind:?}");
+            assert_eq!(axis.line_width_pt, old.line_width_pt);
+            assert_eq!((&t.layers[0].y_axis, &t.layers[0].legend), (&dst.layers[0].y_axis, &dst.layers[0].legend));
+        }
+        // A Dimensions copy holds no colour: nothing changes.
+        let place = copy_legend(&src, 0, LegendPart::Dimensions).unwrap();
+        let mut t = dst.clone();
+        assert!(paste_legend_onto_axis(&mut t, 0, false, &place, AllKind::All));
+        assert_eq!(t, dst);
+    }
+
+    #[test]
+    fn a_legend_format_on_the_page_reaches_axes_text_and_legends() {
+        let (src, mut dst) = legend_pair();
+        let font = dst.layers[0].legend.font.clone();
+        dst.layers[0].labels.push(crate::graph::TextLabel::new("note", 0.1, 0.1, font));
+        let clip = copy_legend(&src, 0, LegendPart::Styles).unwrap();
+        let from = src.layers[0].legend.clone();
+        let paste = |kind: AllKind| {
+            let mut t = dst.clone();
+            assert!(paste_legend_onto_page(&mut t, &clip, kind));
+            t.layers[0].clone()
+        };
+        let base = dst.layers[0].clone();
+        let c = paste(AllKind::Color);
+        assert_eq!([c.x_axis.color, c.y_axis.color, c.labels[0].font.color, c.legend.font.color], [from.font.color; 4]);
+        assert_eq!(c.legend.font.size_pt, base.legend.font.size_pt);
+        let f = paste(AllKind::Fonts);
+        assert_eq!([f.y_axis.tick_font.size_pt, f.labels[0].font.size_pt, f.legend.font.size_pt], [22.0; 3]);
+        assert_eq!(f.legend.font.color, base.legend.font.color);
+        let fill = paste(AllKind::Fill);
+        assert_eq!(fill.legend.background, from.background);
+        assert_eq!((&fill.x_axis, &fill.labels, fill.legend.frame), (&base.x_axis, &base.labels, base.legend.frame));
+        for kind in [AllKind::LineStyle, AllKind::LineWidth, AllKind::Border] {
+            assert_eq!(paste(kind), base, "{kind:?}");
+        }
+        let all = paste(AllKind::All);
+        assert_eq!((all.legend.frame, all.legend.background), (from.frame, from.background));
+        assert_eq!(all.x_axis.title_font.size_pt, 22.0);
+
+        let mut t = dst.clone();
+        assert!(paste_all_legends(&mut t, &clip, LegendPart::Fonts));
+        assert_eq!(t.layers[0].legend.font.size_pt, 22.0);
+        assert_eq!(t.layers[0].x_axis, base.x_axis);
+    }
+
+    #[test]
+    fn a_plot_takes_only_the_line_width_of_an_axis_format() {
+        let (mut src, dst) = pair();
+        src.layers[0].x_axis.line_width_pt = 4.0;
+        src.layers[0].x_axis.color = Color::rgb(0, 255, 0);
+        let axis = copy_axis(&src, 0, false, AxisPart::All).unwrap();
+        for kind in AllKind::ALL {
+            let mut t = dst.clone();
+            assert!(paste_onto_plot(&mut t, 0, 0, &axis, kind));
+            let mut want = dst.clone();
+            if matches!(kind, AllKind::LineWidth | AllKind::All) {
+                want.layers[0].plots[0].line.width_pt = 4.0;
+            }
+            assert_eq!(t, want, "{kind:?}");
+            let mut t = dst.clone();
+            assert!(paste_onto_plot(&mut t, 0, 0, &copy_legend(&src, 0, LegendPart::All).unwrap(), kind));
+            assert_eq!(t, dst, "a legend format changes no plot: {kind:?}");
+        }
+        assert!(!paste_onto_plot(&mut dst.clone(), 0, usize::MAX, &axis, AllKind::All));
+    }
+
+    #[test]
+    fn no_legend_paste_touches_the_page_or_a_hidden_legend() {
         use crate::graph::LegendTranslationMode;
 
         let (mut source, mut target) = pair();
         source.page.style.legend_translation.mode = LegendTranslationMode::LongName;
         target.page.style.legend_translation.mode = LegendTranslationMode::ShortName;
+        for copied in [LegendPart::Styles, LegendPart::Dimensions, LegendPart::All] {
+            let clip = copy_legend(&source, 0, copied).unwrap();
+            let mut receiver = target.clone();
+            assert!(paste_legend(&mut receiver, 0, &clip, LegendPart::All));
+            assert_eq!(receiver.page, target.page, "{copied:?}");
+        }
         let clip = copy_legend(&source, 0, LegendPart::All).unwrap();
-
-        let mut old = serde_json::to_value(&clip).unwrap();
-        old["LegendStyles"].as_object_mut().unwrap().remove("legend_translation");
-        let restored = serde_json::from_value(old).unwrap();
-        let mut receiver = target.clone();
-        assert!(paste_legend(&mut receiver, 0, &restored, LegendPart::All));
-        assert_eq!(receiver.page, target.page, "old All records do not hold page translation settings");
-
         for layer in [0, usize::MAX] {
             let mut receiver = target.clone();
             receiver.layers[0].legend.visible = false;

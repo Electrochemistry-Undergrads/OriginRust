@@ -1,6 +1,6 @@
 # T72: Copy Format and Paste Format on graphs (B2, slice 1)
 
-**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Open: the remaining entries tagged T72, graph/axis crossing and the native field mapping for legend format modes.
+**Status:** partly done (step 1 2026-11-16: Origin measured, spec graphing 26; step 2: core `format_clip.rs`, `format_clip_ui.rs`, menus and Apply Formats window built with the measured items enabled, see graphing 26.8). Legend Dimensions and All shipped in [T179](T179-legend-format-all.md). Live cross-instance profile refresh followed 2026-12-01 (26.19). Paste Format To of legend, axis and plot menus and the page menu was measured and matched 2026-12-23 (graphing 26.20). Open: a plot format to copy (Origin's plot Copy Format and its twelve entries), legend rotation and script, and boxes on text labels.
 **Size:** M. **Priority:** wave 4 (B2). **Spec:** graphing 26. **Inventory:** the Edit menu's Copy
 Format (nine choices) and Paste Format... [Graph]; Graph axis, legend and page > Copy Format.
 Not in this slice (stay `B2`): object cut/copy/paste, align, same size, group, order across kinds,
@@ -93,17 +93,18 @@ companion.
 
 ### Legend All and translation settings
 
-[Origin's Legends/Titles documentation](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/)
-specifies that copying all legend formatting also transfers the page's
-translation mode and custom format. Legend Copy Format > All now captures
-those settings, and legend Paste Format To > All applies them alongside the
-existing legend styles, dimensions and text. Styles and Dimensions leave the
-receiving page's translation settings alone. Older legend clipboard records
-that omit these settings also preserve the receiving page's values.
+The 2026-12-01 follow-up read the documentation as legend Copy Format > All
+carrying the page's translation mode and custom format. Measured 2026-12-23,
+Origin's legend All paste leaves the receiving page's mode as it was (two
+cases), so Argos no longer carries it (graphing 26.20).
 
-This follow-up uses the documented contract; it has no fresh Origin 2016
-All-command measurement. The first-level page Paste Format To > All and
-the native OPJ field mapping remain open.
+## Paste Format To (2026-12-23, measured)
+
+The lists and fields are in graphing 26.20: the legend's list follows which Copy
+Format made the clipboard; a legend format also pastes from the axis, plot and
+page menus; a graph format offers no Paste Format To. There is no graph-to-axis
+paste; an axis format reaches axes (and a plot's line width) only. Graph page >
+Paste Format To > All is enabled and is its own list, not All Axes.
 
 ## Live profile refresh (2026-12-01)
 

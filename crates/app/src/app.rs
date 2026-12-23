@@ -4225,8 +4225,17 @@ impl ArgosApp {
             Action::PasteLegendFormat { graph, layer, part } => {
                 crate::format_clip_ui::paste_legend(&mut self.doc, graph, layer, part);
             }
-            Action::PasteLegendStyles { graph, layer } => {
-                crate::format_clip_ui::paste_legend_styles(&mut self.doc, graph, layer);
+            Action::PasteLegendAxis { graph, layer, y, kind } => {
+                crate::format_clip_ui::paste_legend_onto_axis(&mut self.doc, graph, layer, y, kind);
+            }
+            Action::PasteLegendOntoPage { graph, kind } => {
+                crate::format_clip_ui::paste_legend_onto_page(&mut self.doc, graph, kind);
+            }
+            Action::PastePlotFormat { graph, layer, plot, kind } => {
+                crate::format_clip_ui::paste_onto_plot(&mut self.doc, graph, layer, plot, kind);
+            }
+            Action::PasteAllLegends { graph, part } => {
+                crate::format_clip_ui::paste_all_legends(&mut self.doc, graph, part);
             }
             Action::PasteFormatDialog { graph, layer } => {
                 self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph, layer));

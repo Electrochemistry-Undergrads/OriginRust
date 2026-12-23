@@ -7646,7 +7646,7 @@ Measured in OriginPro 2016 on our own synthetic data (X = 1 to 10, Y = 2X+1 and 
 - The item after Copy Format is **Paste Format** (no dots, acts at once) when the clipboard holds a graph format, and **Paste Format To** ▸ when it holds an axis format; its first level on the page menu is Bottom Axes ▸, All X Axes ▸, All Axes ▸, All ▸ (second level not opened). In the Edit menu it is always **Paste Format...** with dots (26.5).
 - **Layer area context menu** (right-click inside the layer frame, no object under the pointer) has Copy Format ▸, Paste Format and Save Format as Theme... as well, among Plot Setup... items; its Copy Format list was not opened.
 - **Axis context menu** (click the axis line first, then right-click it): Hide Axis, Hide Grids (ticked when grids are hidden), Rescale To Show All (Ctrl+R), Axis Zoom In, Axis Zoom Out, Center | **Copy Format** ▸, **Paste Format To** ▸ (only with an axis format on the clipboard), Save Format as Theme... | Scale..., Tick Labels..., Properties.... Copy Format ▸: **Styles**, **Scales**, **Dimensions** | **All**. Paste Format To ▸: **Tick Direction**, **Ticks**, **Line**, **Tick Labels**, **Title Styles**, **Colors**, **Thickness**, **Styles** | **Scales** | **Title Dimensions**, **Title Text** | **All** (the same twelve names as the Apply Formats check boxes).
-- **Legend context menu** (select the legend, right-click its frame edge; a right-click on an entry gives only Hide Data Plot and Hide Others): Plot Details..., Legend ▸, Add Color Scale, Add Bubble Scale, Cut, Copy, Delete, Bring to the front, Push to the back, Bring to front of data, Push to back of data, Programming Control..., Properties... | **Copy Format** ▸, Save Format as Theme.... Copy Format ▸: **Styles**, **Dimensions** | **All**. No Paste Format appeared with an empty or axis clipboard; what a legend format does when pasted is unmeasured.
+- **Legend context menu** (select the legend, right-click its frame edge; a right-click on an entry gives only Hide Data Plot and Hide Others): Plot Details..., Legend ▸, Add Color Scale, Add Bubble Scale, Cut, Copy, Delete, Bring to the front, Push to the back, Bring to front of data, Push to back of data, Programming Control..., Properties... | **Copy Format** ▸, Save Format as Theme.... Copy Format ▸: **Styles**, **Dimensions** | **All**. No Paste Format appeared with an empty, axis or graph clipboard; with a legend format it does (26.20).
 - **Save Format as Theme...** (B11, not this slice) lists "Formats to Save": All, Colormap, All Styles, Fonts, Colors, Symbol, Line and Fill, Dimension, Scale, Background, Text: the category names behind the Copy Format choices.
 
 ### 26.3 Graph: what each Copy Format choice copies (page menu or Edit menu to another graph's Paste Format)
@@ -7789,8 +7789,8 @@ translation mode and custom format strings under Copy Format > All.
 
 Argos's legend Copy Format > Styles captures the complete legend font, frame switch, and
 background color. Open the target legend's Paste Format To > Styles to apply those fields.
-The field mapping is Argos policy. Origin 2016's exact per-field Styles behavior remains
-unmeasured. Copy is read-only and uses the private clipboard snapshot. A changed paste
+The field mapping is Argos policy. Origin's paste entries and the fields each takes were
+measured later (26.20), which replaces that mapping. Copy is read-only and uses the private clipboard snapshot. A changed paste
 is one Apply Theme step. Repeated pastes of the same style add no history.
 
 ### 26.13 Axis Paste Format To groups (T171, 2026-11-19, not measured)
@@ -7815,7 +7815,7 @@ Formats page does not name these targets). Argos's meanings: **Bottom Axes** the
 is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
 every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
 Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
-undo step ("Apply Theme"). The first-level **All** stays grey: Argos cannot tell it apart from All Axes.
+undo step ("Apply Theme"). The first-level **All** is another list and is told apart from All Axes (26.20).
 
 ### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
 
@@ -7836,6 +7836,7 @@ legend translation settings (26.18). The legend's Paste Format To then lists
 Styles, Dimensions | All: Styles and Dimensions are grey when the copy does not
 hold them (a Dimensions copy holds no styles), and All pastes whatever the copy holds. Each paste is one
 undo step ("Apply Theme"); hidden legends are left alone. Clipboards saved before this read as Styles copies.
+The paste list and the fields are superseded by 26.20 (measured in Origin).
 
 **Origin 2016 format API (2026-11-21).** On the synthetic legend, Origin C
 `GetFormat(FPB_DIMENSION, ...)` returned the position, coordinate units, attachment
@@ -7895,15 +7896,8 @@ use its own plot data. The setting is saved in the Argos project and the
 format clipboard. Full Syntax, additional format arguments and the bare
 legacy OPJ field mapping remain open.
 
-**Legend All (2026-12-01, documented contract).** Legend **Copy Format > All**
-also captures these page settings, and legend **Paste Format To > All** applies
-them with the stored legend formatting. **Styles** and **Dimensions** retain
-the receiving page's mode and custom format, including when the clipboard
-holds All. Older legend clipboard records without the translation field also
-retain those page settings. Repeating an unchanged paste adds no undo step;
-a changed paste supports Apply Theme Undo/Redo. This implements the
-[documented Legend All contract](https://docs.originlab.com/origin-help/pd-dialog-legendtitles-tab/),
-with live Origin 2016 context-menu verification still open as noted in 26.16.
+**Legend All and the translation mode.** A 2026-12-01 reading of the documentation had legend
+**Copy Format > All** carry these page settings. Origin does not do that: 26.20.
 
 ### 26.19 Live format clipboard profile refresh (T72, 2026-12-01)
 
@@ -7927,6 +7921,75 @@ possibly newer writer's bytes as their own. `initialize(None)` remains entirely 
 Tests use independent clipboard instances and a separate thread-local writer, including an
 already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
 restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
+
+### 26.20 Paste Format To: legend, axis and plot formats (T72, T179; measured in Origin 2026-12-13 to 12-23)
+
+Method: two graphs from one sheet, the source legend and the target legend given different font,
+size, colour, background, rotation, place and text; the real menus driven by the mouse; every
+property read by LabTalk before and after. One source/target pair per entry unless a count is given.
+
+**Which list appears.** Items in these lists are enabled, including those that change nothing.
+
+| on the clipboard | legend menu | axis menu | plot menu | page menu |
+|---|---|---|---|---|
+| graph format | none | none | none | Paste Format, acts at once |
+| axis format | none | the twelve of 26.2 | C7 | Bottom Axes, All X Axes, All Axes, All ▸ C7 |
+| legend Styles copy | Rotation, Colors, Fonts, Background \| All | C7 | not read | All Legends ▸ (as the legend), All ▸ C7 |
+| legend Dimensions copy | Dimensions \| All | Color \| All | not read | All Legends ▸ Dimensions \| All, All ▸ Color \| All |
+| legend All copy | Rotation, Colors, Fonts, Background, Styles \| Dimensions, Text \| Script \| All | C7 | C7 | All Legends ▸ (as the legend), All ▸ C7 |
+| plot format | not read | Color, Line Style, Line Width, Fonts \| All | P | All Line Symbol Group Plots, All |
+
+C7 = Color, Line Style, Line Width, Border, Fill, Fonts | All. P = Symbol Size, Symbol Shape, Line
+Connect, Line Style, Line Width, Plot Colors, Transparency | Fill Area, Drop Line, Data Label,
+Fonts | All. The legend with an axis format was read in the earlier pass of 26.2. A line-and-symbol
+plot's menu has Copy Format (no submenu) and Save Format as Theme... around Paste Format To.
+
+**What a legend's entries take** (the same from a Styles and an All copy where both list them):
+
+- Rotation: the rotation (from a Styles copy it changed nothing). Colors: the text colour. Fonts: the font and size, not the colour.
+- Background: the background and fill colour.
+- Styles (All copy): font, size and colour; not the background.
+- All on a Styles copy: font, size, colour, background and fill. Never the place, rotation or text.
+- Dimensions: left and top only, not width, height or font size. The place is relative to the layer
+  frame (one check: pasted onto a layer of another size it kept the same fractions of the frame).
+  Left and top are kept whatever the sizes of the two legends: the 214 by 1421 source at (2559, 2270)
+  put the 1022 by 127 target at (2559, 2270), and an independent review of this task reports the same
+  in 11 further cases. A column count was not set or read.
+- Text: the text. Script: no visible change (both scripts were empty). All on an All copy: everything.
+- The page's legend translation mode is **not** carried by legend Copy Format > All: two cases
+  (custom to Comments, Comments to custom) left the receiving page's mode. Page Copy Format > Legend
+  Translation Mode (26.18) is the way to copy it.
+
+**A legend format on an axis** (X axis, All copy): Color gives the axis line, tick labels and title the
+legend's text colour; Fonts gives tick labels and title its font and size; All does both; Line Style,
+Line Width, Border and Fill changed nothing read. The other axis, the layer colour and the legend stay.
+
+**A legend format through the page's All ▸** (Line Style not clicked): Color and Fonts reach both axes,
+their titles, text labels and legends; Border gave a text label a box; Fill gave the label a box and
+the legend the fill colour; Line Width changed nothing. All ▸ All also gave the legend everything an
+All copy holds, rotation and place included; from a Styles copy it left place and rotation, and from
+a Dimensions copy it only moved the legend.
+
+**An axis format through the page's All ▸** (one case each): Color, Line Style, Border, Fill and Fonts
+changed none of the read properties; Line Width gave both axes the copied thickness; All pasted colour,
+tick-label size and colour, thickness and the X scale onto the axes.
+
+**On a plot** (ten plot properties read): with a legend All copy none of the seven entries changed
+anything. With an axis All copy (thickness 4) Line Width and All set the plot line to width 4, Color
+changed nothing; Line Style, Border, Fill and Fonts were not clicked.
+
+**As built.** The lists above follow the clipboard; Rotation and Script are greyed (Argos legends have
+neither). Styles, Colors, Fonts, Background, Text, Dimensions and All take the fields above;
+Dimensions also carries Argos's column count, Colors also the follow-the-plot switch. A Dimensions or
+All copy stores the drawn legend's top-left corner as fractions of the layer frame, whatever position
+the model held (centred, corner preset or automatic), so the paste keeps that corner for a legend of
+another size. One difference remains: Argos anchors the painted corner, so between a framed and an
+unframed legend the unframed one's text is not inset by the box padding (0.4 of the font size; not
+compared with Origin for unframed legends). A copy of a legend that is not drawn keeps the model's
+position. Argos text
+labels have no box, so Border and Fill change no label. The plot menu has Copy Format greyed (Argos
+has no plot format) and, with an axis or legend format, the seven entries. Each paste is one
+"Apply Theme" undo step; an entry that changes nothing adds none.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 

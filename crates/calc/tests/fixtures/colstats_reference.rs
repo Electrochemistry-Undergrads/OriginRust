@@ -3,7 +3,7 @@
 // sum of squares, mean absolute deviation, geometric mean, geometric SD, mode, sum of weights, harmonic mean, index
 // of the minimum and of the maximum, median absolute deviation, robust CV.
 #[rustfmt::skip]
-pub const CASES: &[Case] = &[
+const CASES: &[Case] = &[
     Case { name: "ordinary", data: &[2.0, 3.5, 1.0, 6.0, 4.5, 3.0, f64::NAN, 8.0, 3.5], weights: None, divisor: VarianceDivisor::Df, want: [3.9375, 31.5, 4.959821428571429, 2.2270656543019625, 0.7873866131522865, 0.7309226731298765, 0.3957907221865301, 2.5, 3.5, 5.25, 158.75, 34.71875, 1.671875, 3.350368958834508, 1.909357002878657, 3.5, 8.0, 2.740992522093814, 3.0, 8.0, 1.25, 0.5295007923234293] },
     Case { name: "ordinary", data: &[2.0, 3.5, 1.0, 6.0, 4.5, 3.0, f64::NAN, 8.0, 3.5], weights: None, divisor: VarianceDivisor::N, want: [3.9375, 31.5, 4.33984375, 2.0832291640623697, 0.7365327343370422, 0.5860419040879195, -0.47819489419689043, 2.5, 3.5, 5.25, 158.75, 34.71875, 1.671875, 3.350368958834508, 1.909357002878657, 3.5, 8.0, 2.740992522093814, 3.0, 8.0, 1.25, 0.5295007923234293] },
     Case { name: "ordinary", data: &[2.0, 3.5, 1.0, 6.0, 4.5, 3.0, f64::NAN, 8.0, 3.5], weights: None, divisor: VarianceDivisor::Wdf, want: [3.9375, 31.5, 4.959821428571429, 2.2270656543019625, 0.7873866131522865, f64::NAN, f64::NAN, 2.5, 3.5, 5.25, 158.75, 34.71875, 1.671875, 3.350368958834508, 1.909357002878657, 3.5, 8.0, 2.740992522093814, 3.0, 8.0, 1.25, 0.5295007923234293] },

@@ -110,7 +110,7 @@ print("// Fields of `want`: mean, sum, variance, SD, SEM, skewness, kurtosis, Q1
 print("// sum of squares, mean absolute deviation, geometric mean, geometric SD, mode, sum of weights, harmonic mean, index")
 print("// of the minimum and of the maximum, median absolute deviation, robust CV.")
 print("#[rustfmt::skip]")
-print("pub const CASES: &[Case] = &[")
+print("const CASES: &[Case] = &[")
 for name, data in DATA.items():
     for weighted in (False, True):
         for divisor in DIVISORS:

@@ -304,7 +304,7 @@ fn print_best_subsets(o: &argos_core::fitting::BestSubsetOutcome) {
 
 fn print_ranking(o: &argos_core::fitting::RankOutcome) {
     let head =
-        ["Rank", "Function", "Parameters", "RSS", "AICc", "AICc delta", "Weight", "BIC"].map(String::from).to_vec();
+        ["Rank", "Function", "Parameters", "RSS", "AIC", "AIC delta", "Weight", "BIC"].map(String::from).to_vec();
     let mut table = vec![head];
     for (i, r) in o.ranking.iter().enumerate() {
         table.push(vec![

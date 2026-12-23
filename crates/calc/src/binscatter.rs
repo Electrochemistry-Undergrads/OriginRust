@@ -3,6 +3,8 @@
 //! points, and each bin gives the mean, standard deviation, standard error and count of its Y values at the mean
 //! of its X values. Dense XY data then read as one point per bin.
 
+use crate::util::{flat, mean, spread};
+
 /// How X is cut into bins.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum BinRule {
@@ -68,9 +70,9 @@ fn bin_of(points: &[(f64, f64)], x_from: f64, x_to: f64) -> Bin {
     let n = points.len();
     let k = n as f64;
     let x_mean = points.iter().map(|p| p.0).sum::<f64>() / k;
-    let y_mean = points.iter().map(|p| p.1).sum::<f64>() / k;
-    let y_sd =
-        if n > 1 { (points.iter().map(|p| (p.1 - y_mean).powi(2)).sum::<f64>() / (k - 1.0)).sqrt() } else { f64::NAN };
+    let y: Vec<f64> = points.iter().map(|p| p.1).collect();
+    let y_mean = mean(&y);
+    let y_sd = if n > 1 { (spread(&y) / (k - 1.0)).sqrt() } else { f64::NAN };
     Bin { x_from, x_to, x_mean, n, y_mean, y_sd, y_se: y_sd / k.sqrt() }
 }
 
@@ -170,10 +172,9 @@ impl BinError {
 pub fn linear_fit(x: &[f64], y: &[f64]) -> (f64, f64) {
     let pts: Vec<(f64, f64)> =
         x.iter().zip(y).filter(|(a, b)| a.is_finite() && b.is_finite()).map(|(a, b)| (*a, *b)).collect();
-    let n = pts.len() as f64;
-    let (mx, my) = (pts.iter().map(|p| p.0).sum::<f64>() / n, pts.iter().map(|p| p.1).sum::<f64>() / n);
-    let sxx: f64 = pts.iter().map(|p| (p.0 - mx).powi(2)).sum();
-    let sxy: f64 = pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum();
+    let (px, py): (Vec<f64>, Vec<f64>) = pts.iter().copied().unzip();
+    let (mx, my, sxx) = (mean(&px), mean(&py), spread(&px));
+    let sxy: f64 = if flat(&py) { 0.0 } else { pts.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum() };
     if pts.len() < 2 || sxx <= 0.0 {
         return (f64::NAN, f64::NAN);
     }

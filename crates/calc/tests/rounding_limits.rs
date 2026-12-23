@@ -4,6 +4,8 @@
 
 use argos_calc::acf::autocorrelation;
 use argos_calc::anova::ptukey_upper;
+use argos_calc::arima::{ArimaOrder, Method, fit_with};
+use argos_calc::binscatter::{BinRule, binned_scatter, linear_fit};
 use argos_calc::capability::{CapModel, CapabilityError, capability, pooled_sd, within_sd};
 use argos_calc::changepoint::{ChangeKind, ChangePointError, Penalty, change_points};
 use argos_calc::correlation::{CorrKind, correlation};
@@ -14,8 +16,10 @@ use argos_calc::normality::{anderson_darling, dagostino, lilliefors, shapiro_wil
 use argos_calc::outlier::{dixon_q, grubbs};
 use argos_calc::partcorr::{PartialCorrError, partial_correlation};
 use argos_calc::qpcr::{relative_quantification, standard_curve};
+use argos_calc::quantreg::quantile_regression;
 use argos_calc::stability::{StabilityModel, StabilityOptions, stability};
 use argos_calc::stationarity::{AdfTerms, KpssNull, StationarityError, adf, kpss};
+use argos_calc::stats::{row_stats, stats};
 use argos_calc::trend::{TrendKind, fit};
 use argos_calc::western::{Western, quantify, quantify_log2};
 
@@ -259,5 +263,37 @@ fn effects_without_error() {
         let s = split_plot_effects(&x2, &y, &plots, 1).unwrap();
         assert_eq!(s.fit.effects[1].p, 0.0, "{:?}", s.fit.effects);
         assert!(s.fit.effects[0].p > 0.01 && s.fit.effects[2].p.is_nan(), "{:?}", s.fit.effects);
+    }
+}
+
+#[test]
+fn a_column_constant_but_for_rounding_in_descriptive_statistics_and_lines() {
+    for unit in UNITS {
+        let c = near_constant(unit);
+        let s = stats(&c);
+        assert!((s.sd, s.sem, s.variance) == (0.0, 0.0, 0.0) && s.skewness.is_nan() && s.kurtosis.is_nan(), "{s:?}");
+        assert_eq!(row_stats(&c).sd, 0.0);
+        let x: Vec<f64> = (0..11).map(|i| 0.7 * f64::from(i)).collect();
+        assert_eq!(linear_fit(&x, &c).1, 0.0);
+        assert_eq!(binned_scatter(&x, &c, BinRule::EqualCount(2)).unwrap()[0].y_sd, 0.0);
+        let q = quantile_regression(&[&x], &c, 0.5, true).unwrap();
+        assert!(q.se.iter().chain(&q.p_values).all(|v| v.is_nan()) && q.pseudo_r2.is_nan(), "{q:?}");
+    }
+    let s = stats(&raised(&V));
+    close(s.variance, 6.1, 1e-12, "variance");
+}
+
+#[test]
+fn arima_of_a_series_that_follows_the_model_exactly() {
+    let order = ArimaOrder { p: 1, constant: true, ..Default::default() };
+    for unit in UNITS {
+        // A constant, and one that jumps to and fro (AR 1 = -1).
+        let jumps: Vec<f64> = (0..30).map(|i| (0.1 + 0.7 * f64::from(i % 2)) * unit).collect();
+        for y in [near_constant(unit), jumps] {
+            for method in [Method::Css, Method::Ml] {
+                let Ok(a) = fit_with(&y, order, 2, method) else { continue };
+                assert!(a.sigma2 > 1e-20 * unit * unit || (a.ss == 0.0 && a.se.iter().all(|s| s.is_nan())), "{a:?}");
+            }
+        }
     }
 }

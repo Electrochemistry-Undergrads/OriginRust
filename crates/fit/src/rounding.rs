@@ -9,7 +9,8 @@
 /// `spread` is the weighted sum of squares of y about its mean.
 pub(crate) fn rounding_ss(w: &[f64], level: impl Fn(usize) -> f64, spread: f64) -> f64 {
     let points: f64 = w.iter().enumerate().map(|(i, w)| w * (2.0 * f64::EPSILON * level(i)).powi(2)).sum();
-    points + (64.0 * f64::EPSILON).powi(2) * spread
+    // The last term is for a y of zeros, where the squares of parameters near 1e-160 are lost.
+    points + (64.0 * f64::EPSILON).powi(2) * spread + f64::MIN_POSITIVE
 }
 
 /// `ss`, or 0 where it is no more than `noise`.

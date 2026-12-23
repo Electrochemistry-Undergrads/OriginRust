@@ -110,6 +110,8 @@ pub fn fit_linear_xerr(
         beta[i] = w[i] * (u * psy[i] * psy[i] + b * v * psx[i] * psx[i]);
     }
     let a = ybar - b * xbar;
+    // Once more on what this leaves: exact data then leave only the rounding of the data.
+    let a = a + (0..n).map(|i| w[i] * (py[i] - a - b * px[i])).sum::<f64>() / sw;
     let xadj: Vec<f64> = (0..n).map(|i| xbar + beta[i]).collect();
     let xadj_bar = (0..n).map(|i| w[i] * xadj[i]).sum::<f64>() / sw;
     let su: f64 = (0..n).map(|i| w[i] * (xadj[i] - xadj_bar).powi(2)).sum();

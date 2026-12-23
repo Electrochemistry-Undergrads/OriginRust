@@ -4,6 +4,7 @@
 
 use argos_fit::compare::{ModelSummary, Verdict, compare, rank};
 use argos_fit::compare_data::compare_datasets;
+use argos_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
 use argos_fit::linear::{LinearOptions, PolyOptions, fit_linear, fit_polynomial};
 use argos_fit::multi::{MultiOptions, fit_multiple};
 use argos_fit::nlsf::{FitFunction, FitOptions, fit};
@@ -84,6 +85,17 @@ fn a_constant_y_has_no_r_square_and_no_f() {
         assert!(r.stats.r_squared.is_nan() && r.stats.adj_r_squared.is_nan(), "{:?}", r.stats);
         assert_eq!(r.stats.rss, 0.0, "{}", r.model);
         assert!(r.params[1..].iter().all(|p| p.value == 0.0 && p.prob_t.is_nan()), "{:?}", r.params);
+    }
+    // Of zeros, where the search leaves parameters near 1e-160.
+    let r = fit(&func, &x, &[0.0; 12], &FitOptions::default()).unwrap();
+    assert!(r.params.iter().all(|p| p.value == 0.0 && p.prob_t.is_nan()), "{:?}", r.params);
+    let errors: Vec<f64> = (0..12).map(|i| 1.0 + 0.1 * f64::from(i % 3)).collect();
+    for unit in UNITS {
+        let y: Vec<f64> = y.iter().map(|v| 11.0 * v * unit).collect();
+        let sy: Vec<f64> = errors.iter().map(|e| e * unit).collect();
+        let r = fit_linear_xerr(&x, &y, &[0.1; 12], &sy, &XErrOptions::default()).unwrap();
+        exact(&r.params[0], false);
+        exact(&r.params[1], true);
     }
     assert!(reports[..3].iter().all(|r| r.anova.as_ref().unwrap().f_value.is_nan()));
     assert!(best_subsets(&[x, z], &y).unwrap_err().to_string().contains("does not vary"));
@@ -177,4 +189,22 @@ fn rout_does_not_judge_rounding() {
     assert!(run(&y).is_empty());
     y[4] += 5.0;
     assert_eq!(run(&y), [4]);
+}
+
+#[test]
+fn points_on_a_circle_or_ellipse_have_no_error() {
+    for unit in UNITS {
+        for (centre, half) in [([0.0, 0.0], [1.3, 1.3]), ([7.1, -0.3], [0.9, 0.9]), ([0.0, 2.0], [3.0, 1.7])] {
+            let at = |k: i32| f64::from(k) * 0.7;
+            let x: Vec<f64> = (0..11).map(|k| (centre[0] + half[0] * at(k).cos()) * unit).collect();
+            let y: Vec<f64> = (0..11).map(|k| (centre[1] + half[1] * at(k).sin()) * unit).collect();
+            let f = if half[0] == half[1] { ImplicitFunction::Circle } else { ImplicitFunction::Ellipse };
+            let r = fit_implicit(f, &x, &y, &ImplicitOptions::default()).unwrap().report;
+            assert_eq!(r.stats.rss, 0.0, "{:?}", r.params);
+            for (p, c) in r.params.iter().zip(centre.iter().chain(&half)) {
+                exact(p, *c == 0.0);
+                close(p.value, c * unit, 1e-12, &p.name);
+            }
+        }
+    }
 }

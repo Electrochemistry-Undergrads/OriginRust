@@ -1,5 +1,7 @@
 //! Descriptive statistics (Origin `stats` / `colstats`).
 
+use crate::util::spread;
+
 /// Result of [`stats`]. Quantities that need more points than available are NaN
 /// (standard deviation, variance, standard error, coefficient of variation: 2 points; skewness:
 /// 3; kurtosis: 4).
@@ -97,7 +99,7 @@ pub fn row_stats(values: &[f64]) -> RowStats {
     let nf = n as f64;
     let sum: f64 = v.iter().sum();
     let mean = crate::util::mean(&v);
-    let sd = if n > 1 { (v.iter().map(|a| (a - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt() } else { f64::NAN };
+    let sd = if n > 1 { (spread(&v) / (nf - 1.0)).sqrt() } else { f64::NAN };
     RowStats {
         n: nf,
         mean,
@@ -118,8 +120,7 @@ pub fn stats(data: &[f64]) -> Stats {
     // Adding +0.0 turns the -0.0 that an empty f64 sum gives into 0.
     let sum: f64 = v.iter().sum::<f64>() + 0.0;
     let mean = crate::util::mean(&v);
-    let m2: f64 = v.iter().map(|a| (a - mean).powi(2)).sum();
-    let variance = if n > 1 { m2 / (nf - 1.0) } else { f64::NAN };
+    let variance = if n > 1 { spread(&v) / (nf - 1.0) } else { f64::NAN };
     let sd = variance.sqrt();
     let sem = sd / nf.sqrt();
     let skewness = if n > 2 && sd > 0.0 {

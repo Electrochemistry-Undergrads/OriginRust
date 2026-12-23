@@ -1463,7 +1463,9 @@ three switches by the rules above; line breaks, "…" and the room of floating t
   "###" (`workbook-model.md` 6, since 2020b); neither the grid nor the print of
   Argos does that.
 - **Row numbers.** The column of row numbers is wider, on all pages, when the last printed row has six or more
-  digits; up to row 99,999 it is 30 pt as before.
+  digits; up to row 99,999 it is 30 pt as before. It is also wider when label rows with a longer name are
+  printed, so that "Long Name" and "Comments" are whole (they were cut to "Long" and "Comm"). A parameter's
+  name is cut at 75 pt. Argos's choice.
 - **Larger than the page.** In a column wider or a row higher than the printed area, text uses the part of the cell
   that is on the page and is marked there, a number at the right included. The rest of such a cell is not
   continued on another page. A picture has no page and shows the whole cell.

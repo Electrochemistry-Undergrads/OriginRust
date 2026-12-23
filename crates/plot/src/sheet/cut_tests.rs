@@ -103,6 +103,25 @@ fn a_number_too_long_for_a_column_of_the_default_width_is_marked() {
 }
 
 #[test]
+fn the_names_of_label_rows_are_printed_whole() {
+    let mut ws = sheet(vec![text(&["a"])]);
+    let left =
+        |ws: &Worksheet| placed(&scene(ws, 0)).iter().find(|(t, _)| t.text == "a").map(|(t, _)| t.x).expect("the cell");
+    let without = left(&ws);
+    ws.columns[0].units = "mV".into();
+    assert_eq!(left(&ws), without, "a short name fits the usual width");
+    ws.columns[0].long_name = "Potential".into();
+    ws.columns[0].comments = "first run".into();
+    ws.columns[0].params.insert("A parameter with a very long name".into(), "7".into());
+    let texts: Vec<String> = placed(&scene(&ws, 0)).into_iter().map(|(t, _)| t.text).collect();
+    for name in ["Long Name", "Units", "Comments"] {
+        assert!(texts.iter().any(|t| t == name), "{name}: {texts:?}");
+    }
+    assert!(texts.iter().any(|t| t.starts_with("A para") && t.ends_with('…')), "{texts:?}");
+    assert!(left(&ws) > without);
+}
+
+#[test]
 fn every_text_of_a_plain_sheet_is_whole_or_marked_and_stays_in_its_cell() {
     let mut ws = sheet(vec![text(&["-5 to 5"]), ColumnData::numeric(vec![-1_234_567.5])]);
     ws.columns[0].long_name = "Not calibrated".into();

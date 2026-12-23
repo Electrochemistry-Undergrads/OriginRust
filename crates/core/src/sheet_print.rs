@@ -92,6 +92,20 @@ impl LabelRow {
     }
 }
 
+/// The width of a label row's name in em, a little more than a bold sans serif needs: nothing measures text
+/// here, and a name that does not fit is cut and marked.
+fn title_em(name: &str) -> f64 {
+    name.chars()
+        .map(|c| match c {
+            'i' | 'j' | 'l' | 't' | 'f' | 'r' | 'I' | ' ' | '.' | ',' | ':' | ';' | '\'' | '|' | '(' | ')' => 0.39,
+            'm' | 'w' | 'M' | 'W' | '%' | '@' => 0.95,
+            c if c.is_uppercase() => 0.78,
+            c if cell_text::is_full_width(c) => 1.0,
+            _ => 0.62,
+        })
+        .sum()
+}
+
 /// The name in the grey row of a column head: the letter and, in brackets, the kind of data and
 /// the number of the data set it belongs to ("A(X1)", "B(Y1)", "D(X2)").
 pub fn head_name(sheet: &Worksheet, position: usize) -> String {
@@ -248,6 +262,13 @@ impl<'a> SheetTable<'a> {
                     .fold(row_header_height, f64::max)
             })
             .collect();
+        // The names of the label rows stand in the same column: "Long Name" needs more than five digits do.
+        // Long parameter names stop at 2.5 times the usual width and are cut there.
+        let size = row_header
+            .size_pt
+            .map_or(style.font_pt, |p| f64::from(crate::cellformat::clamp_cell_pt(p)) * style.font_pt / GRID_BODY_PT);
+        let needed = labels.iter().map(|l| title_em(&l.title())).fold(0.0, f64::max) * size + 2.0 * style.pad;
+        style.rownum_w = style.rownum_w.max(needed.min(2.5 * 30.0 * scale));
         SheetTable {
             sheet,
             cols,
@@ -1121,8 +1142,11 @@ mod tests {
         assert_eq!(fmt.color, Some(Color::rgb(200, 0, 0)));
         assert_eq!(*align, Align::Center);
         assert_eq!(*size, 24.0 * 8.0 / 9.0, "scaled like the printed font");
-        // The cell's centre: the row number column (30) plus two 50 pt columns plus half of the third.
-        assert_eq!(*x, 30.0 + 100.0 + 25.0);
+        // The cell's centre: the row number column, here wide enough for "Long Name", plus two 50 pt columns
+        // plus half of the third.
+        let left = t.style.rownum_w;
+        assert!((45.0..60.0).contains(&left), "{left}");
+        assert_eq!(*x, left + 100.0 + 25.0);
         let PrintOp::Text { bold, fmt, align, .. } = text_op(&ops, "t1") else { unreachable!() };
         assert!(!*bold && *fmt == TextFmt::default() && *align == Align::Left);
         let fills: Vec<_> = ops
@@ -1131,7 +1155,7 @@ mod tests {
             .collect();
         assert_eq!(fills.len(), 1, "one filled cell");
         let PrintOp::Fill { x, w, h, y, .. } = fills[0] else { unreachable!() };
-        assert_eq!((*x, *w), (130.0, 50.0));
+        assert_eq!((*x, *w), (left + 100.0, 50.0));
         assert!(*h > 24.0, "the large font grows its printed row");
         assert_eq!(*y, t.head_height() + 12.0, "the second data row");
     }

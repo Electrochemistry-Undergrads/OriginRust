@@ -29,8 +29,6 @@ cut without a mark.
 
 ## Left
 
-- The names of label rows ("Long Name", "Comments") do not fit the 30 pt column of row numbers and print as
-  "Lon…". A wider column would change every page with labels.
 - Origin documents that it rounds a number too wide for its cell and then shows "###"
   (`workbook-model.md`). Argos shows "…" on screen, in print and in pictures.
 - A row higher than the page is not continued on the next page.

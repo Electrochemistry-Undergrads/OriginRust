@@ -1986,6 +1986,40 @@ pub enum PeakBaselineKind {
     Tougaard,
 }
 
+/// The options of `analyze peaks` for the straight-line, shirley and tougaard baselines.
+#[derive(Args, Clone, Debug)]
+pub struct PeakBaselineArgs {
+    /// Straight-line baseline: A (Intercept).
+    #[arg(long, allow_negative_numbers = true)]
+    pub intercept: Option<f64>,
+    /// Straight-line baseline: B (Slope).
+    #[arg(long, allow_negative_numbers = true)]
+    pub slope: Option<f64>,
+    /// Shirley and Tougaard: Final Height, the Y value of the end where the baseline starts
+    /// (default: that data point's).
+    #[arg(long, allow_negative_numbers = true)]
+    pub final_height: Option<f64>,
+    /// Tougaard: the Adjustable Parameter, the scattering factor k, instead of the Final Height.
+    #[arg(long, allow_negative_numbers = true, conflicts_with = "final_height")]
+    pub tougaard_parameter: Option<f64>,
+    /// Shirley and Tougaard: computation range by worksheet rows, written ROW1:ROW2 (either may be
+    /// left out).
+    #[arg(long, value_name = "ROW1:ROW2", conflicts_with = "xps_energies")]
+    pub xps_rows: Option<String>,
+    /// Shirley and Tougaard: computation range by X values, written X1:X2 (one left out is the
+    /// X of the first or the last row).
+    #[arg(long, value_name = "X1:X2", allow_hyphen_values = true)]
+    pub xps_energies: Option<String>,
+    /// Shirley and Tougaard: the end where the baseline starts, which is the high kinetic energy
+    /// (low binding energy) end.
+    #[arg(long, value_enum, default_value_t = XpsStartKind::Auto)]
+    pub xps_start: XpsStartKind,
+    /// Shirley and Tougaard: add the Final Height, so that the baseline lies under the data. By
+    /// default true for the peak goals and false with --baseline-goal, as Origin writes it.
+    #[arg(long)]
+    pub xps_snap: Option<bool>,
+}
+
 /// Which end of an XPS spectrum the baseline starts from (at 0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum XpsStartKind {
@@ -2847,35 +2881,8 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
-        /// Straight-line baseline: A (Intercept).
-        #[arg(long, allow_negative_numbers = true)]
-        intercept: Option<f64>,
-        /// Straight-line baseline: B (Slope).
-        #[arg(long, allow_negative_numbers = true)]
-        slope: Option<f64>,
-        /// Shirley and Tougaard: Final Height, the Y value of the end where the baseline starts
-        /// (default: that data point's).
-        #[arg(long, allow_negative_numbers = true)]
-        final_height: Option<f64>,
-        /// Tougaard: the Adjustable Parameter, the scattering factor k, instead of the Final Height.
-        #[arg(long, allow_negative_numbers = true, conflicts_with = "final_height")]
-        tougaard_parameter: Option<f64>,
-        /// Shirley and Tougaard: computation range by worksheet rows, written ROW1:ROW2 (either may be
-        /// left out).
-        #[arg(long, value_name = "ROW1:ROW2", conflicts_with = "xps_energies")]
-        xps_rows: Option<String>,
-        /// Shirley and Tougaard: computation range by X values, written X1:X2 (one left out is the
-        /// X of the first or the last row).
-        #[arg(long, value_name = "X1:X2", allow_hyphen_values = true)]
-        xps_energies: Option<String>,
-        /// Shirley and Tougaard: the end where the baseline starts, which is the high kinetic energy
-        /// (low binding energy) end.
-        #[arg(long, value_enum, default_value_t = XpsStartKind::Auto)]
-        xps_start: XpsStartKind,
-        /// Shirley and Tougaard: add the Final Height, so that the baseline lies under the data. By
-        /// default true for the peak goals and false with --baseline-goal, as Origin writes it.
-        #[arg(long)]
-        xps_snap: Option<bool>,
+        #[command(flatten)]
+        more: Box<PeakBaselineArgs>,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
         /// or the valley to the next peak) or half-height.
         #[arg(long, value_enum)]

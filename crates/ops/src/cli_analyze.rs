@@ -679,14 +679,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             als_smoothing,
             als_iterations,
             end_points,
-            intercept,
-            slope,
-            final_height,
-            tougaard_parameter,
-            xps_rows,
-            xps_energies,
-            xps_start,
-            xps_snap,
+            more,
             limits,
             integrate,
             fit,
@@ -709,6 +702,16 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 (Some(_), None, None) => Some(PeakBaselineKind::SecondDerivative),
                 (_, b, _) => b,
             };
+            let PeakBaselineArgs {
+                intercept,
+                slope,
+                final_height,
+                tougaard_parameter,
+                xps_rows,
+                xps_energies,
+                xps_start,
+                xps_snap,
+            } = *more;
             let xps = matches!(baseline, Some(PeakBaselineKind::Shirley | PeakBaselineKind::Tougaard));
             if !xps
                 && (final_height.is_some()

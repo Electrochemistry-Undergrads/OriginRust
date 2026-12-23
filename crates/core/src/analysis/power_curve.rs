@@ -7,9 +7,11 @@
 use super::dist::{GraphPlot, Look, XyGraph};
 use super::power::{Method, PowerKind, PowerSide, PowerSpec, num};
 use crate::color::Color;
-use crate::column::{ColumnData, ColumnId, Designation};
+use crate::column::{ColumnData, Designation};
 use crate::graph::{Dash, LineStyle, PlotKind, ScaleKind, SymbolShape};
-use crate::project::{Project, WindowId, Worksheet};
+use crate::ids::{ColumnId, WindowId};
+use crate::project::Project;
+use crate::worksheet::Worksheet;
 
 /// The power curves of one method.
 #[derive(Debug, Clone, PartialEq)]

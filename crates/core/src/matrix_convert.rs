@@ -105,40 +105,62 @@ fn numbers(c: &Column) -> Vec<f64> {
     }
 }
 
+/// What the X or Y range of a new matrix runs from and to when Origin finds no coordinate for that end.
+const DEFAULT_RANGE: (f64, f64) = (1.0, 10.0);
+
+/// Origin's missing number. Its evenness check does its arithmetic with it.
+const ORIGIN_MISSING: f64 = -1.234_567_89e-300;
+
+/// The range between the coordinates of the first and last of a run, each end falling back to
+/// [`DEFAULT_RANGE`] when it is missing.
+fn range_of(first: f64, last: f64) -> (f64, f64) {
+    let or = |v: f64, d: f64| if v.is_finite() { v } else { d };
+    (or(first, DEFAULT_RANGE.0), or(last, DEFAULT_RANGE.1))
+}
+
 /// The first and last of `n` coordinates that must be evenly spaced, or the reason they are not.
+/// Origin's rules (measured, matrices spec section 5): the tolerance is 0 to 100 percent; a missing
+/// coordinate takes part in the check and the linear fit as [`ORIGIN_MISSING`] (next to 0), and a
+/// step that comes out as that number is 0; the end of the range a missing coordinate would give is 1
+/// (first) or 10 (last); coordinates whose steps add up to zero are accepted whatever they are.
 fn even_range(coords: &[f64], tolerance: f64, linear_fit: bool, what: &str) -> Result<(f64, f64), MatrixError> {
-    if coords.iter().any(|v| !v.is_finite()) {
-        return Err(MatrixError::Invalid(format!("the {what} coordinates contain a missing value or text")));
+    if !(0.0..=100.0).contains(&tolerance) {
+        return Err(MatrixError::Invalid(format!("the tolerance of {tolerance} % is not between 0 and 100")));
     }
     let n = coords.len();
+    let ends = range_of(coords[0], coords[n - 1]);
+    if linear_fit && n == 1 {
+        return Err(MatrixError::Invalid(format!("a linear fit needs more than one {what} coordinate")));
+    }
     if n == 1 {
-        return Ok((coords[0], coords[0]));
+        return Ok(ends);
     }
-    let steps: Vec<f64> = coords.windows(2).map(|w| w[1] - w[0]).collect();
+    let filled: Vec<f64> = coords.iter().map(|&v| if v.is_finite() { v } else { ORIGIN_MISSING }).collect();
+    let steps: Vec<f64> =
+        filled.windows(2).map(|w| w[1] - w[0]).map(|s| if s == ORIGIN_MISSING { 0.0 } else { s }).collect();
     let mean = steps.iter().sum::<f64>() / steps.len() as f64;
-    if mean == 0.0 {
-        return Err(MatrixError::Invalid(format!("the {what} coordinates are all equal")));
+    // Origin's measure (T726): only steps above the mean count, signed, so a short step, or the long
+    // first step of a descending run, is not a deviation. The percentage is rounded to two decimals
+    // before it is compared (Origin accepts 6.4516 % at a tolerance of 6.45 and refuses 3.2258 % at
+    // 3.225).
+    if mean != 0.0 {
+        let deviation = steps.iter().map(|s| s - mean).fold(0.0, f64::max) / mean.abs() * 100.0;
+        let deviation = (deviation * 100.0).round() / 100.0;
+        if deviation > tolerance {
+            return Err(MatrixError::Invalid(format!(
+                "the {what} coordinates are not evenly spaced (the largest step exceeds the mean step by \
+                 {deviation:.2} %, more than the tolerance of {tolerance} %)"
+            )));
+        }
     }
-    // Origin 2016's measure (T726): only steps above the mean count, signed, so a short step, or the
-    // long first step of a descending run, is not a deviation. The percentage is rounded to two
-    // decimals before it is compared (Origin accepts 6.4516 % at a tolerance of 6.45 and refuses
-    // 3.2258 % at 3.225).
-    let deviation = steps.iter().map(|s| s - mean).fold(0.0, f64::max) / mean.abs() * 100.0;
-    let deviation = (deviation * 100.0).round() / 100.0;
-    if deviation > tolerance {
-        return Err(MatrixError::Invalid(format!(
-            "the {what} coordinates are not evenly spaced (the largest step exceeds the mean step by {deviation:.2} %, \
-             more than the tolerance of {tolerance} %)"
-        )));
-    }
-    if !linear_fit {
-        return Ok((coords[0], coords[n - 1]));
+    if !linear_fit || coords.iter().all(|v| !v.is_finite()) {
+        return Ok(ends);
     }
     // Least-squares line through (k, coordinate k).
     let kmean = (n - 1) as f64 / 2.0;
-    let cmean = coords.iter().sum::<f64>() / n as f64;
+    let cmean = filled.iter().sum::<f64>() / n as f64;
     let (mut sxy, mut sxx) = (0.0, 0.0);
-    for (k, c) in coords.iter().enumerate() {
+    for (k, c) in filled.iter().enumerate() {
         sxy += (k as f64 - kmean) * (c - cmean);
         sxx += (k as f64 - kmean) * (k as f64 - kmean);
     }
@@ -255,13 +277,13 @@ pub fn worksheet_to_matrix(columns: &[&Column], opts: &W2mOptions, name: &str) -
     // When rows or columns were left out, the range runs from the first to the last that is kept.
     let (x1, x2) = if opts.trim && cols_keep.len() != mcols {
         let (a, b) = (xs[cols_keep[0]], xs[*cols_keep.last().expect("not empty")]);
-        if opts.linear_fit { (x1, x2) } else { (a, b) }
+        if opts.linear_fit { (x1, x2) } else { range_of(a, b) }
     } else {
         (x1, x2)
     };
     let (y1, y2) = if opts.trim && rows_keep.len() != mrows {
         let (a, b) = (ys[rows_keep[0]], ys[*rows_keep.last().expect("not empty")]);
-        if opts.linear_fit { (y1, y2) } else { (a, b) }
+        if opts.linear_fit { (y1, y2) } else { range_of(a, b) }
     } else {
         (y1, y2)
     };

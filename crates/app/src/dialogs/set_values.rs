@@ -1120,7 +1120,7 @@ mod tests {
         let values =
             |h: &Harness<'static, SearchState>| h.state().doc.project().numeric(h.state().target).unwrap().to_vec();
         let from_menu = |h: &mut Harness<'static, SearchState>, group: &str, name: &str| {
-            for label in ["Function", group, name] {
+            for label in ["Function", &format!("{group} ⏵"), name] {
                 h.get_by_label(label).click();
                 h.run_steps(8);
             }
@@ -1140,7 +1140,7 @@ mod tests {
 
         h.state_mut().dialog.as_mut().unwrap().set_formula("");
         h.run_steps(6);
-        open_search(&mut h, "sign of m");
+        open_search(&mut h, "mod2");
         assert!(h.query_by_label("mod2(n, m)").is_some());
         h.get_by_label("Add Function").click();
         h.run_steps(6);

@@ -1973,6 +1973,28 @@ pub enum PeakBaselineKind {
     /// Origin's End Points Weighted: lines through the data points of both end stretches that lie
     /// on their smoothed curve (--end-points, 12 % by default).
     EndPointsWeighted,
+    /// Origin's Straight Line, A + B x: --intercept and --slope, each by default the one of the line
+    /// through the first and last point.
+    StraightLine,
+    /// Origin's Min&Max, for finding peaks only: the minimum of the data for positive peaks, the
+    /// maximum for negative ones.
+    MinMax,
+    /// Origin's XPS baseline by Shirley's method (--final-height, --xps-rows or --xps-energies,
+    /// --xps-start, --xps-snap).
+    Shirley,
+    /// Origin's XPS baseline by Tougaard's method (as shirley, and --tougaard-parameter).
+    Tougaard,
+}
+
+/// Which end of an XPS spectrum the baseline starts from (at 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+pub enum XpsStartKind {
+    /// The end with the lower Y value.
+    Auto,
+    /// The low X end: X is a binding energy.
+    LowX,
+    /// The high X end: X is a kinetic energy.
+    HighX,
 }
 
 /// Origin's Peak Analyzer goals that only make the baseline (analysis-tools 11.5).
@@ -2782,7 +2804,8 @@ pub enum AnalyzeTool {
         min_width: f64,
         /// Baseline to subtract before the search: none, end-points (straight line through the
         /// first and last point), minima (the lowest point of each of --baseline-points stretches),
-        /// second-derivative (Origin's User Defined anchors), or anchors (--anchors).
+        /// second-derivative (Origin's User Defined anchors), anchors (--anchors), or one of
+        /// Origin's other modes below.
         #[arg(long, value_enum)]
         baseline: Option<PeakBaselineKind>,
         /// Number of anchor points of the minima (default 5) and second-derivative (default 8)
@@ -2816,7 +2839,7 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 0.05)]
         als_threshold: f64,
         /// ALS baseline: Smoothing Factor, the base-10 logarithm of the smoothness penalty.
-        #[arg(long, default_value_t = 5.0)]
+        #[arg(long, default_value_t = 4.0)]
         als_smoothing: f64,
         /// ALS baseline: Number of Iterations.
         #[arg(long, default_value_t = 10)]
@@ -2824,6 +2847,34 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
+        /// Straight-line baseline: A (Intercept).
+        #[arg(long, allow_negative_numbers = true)]
+        intercept: Option<f64>,
+        /// Straight-line baseline: B (Slope).
+        #[arg(long, allow_negative_numbers = true)]
+        slope: Option<f64>,
+        /// Shirley and Tougaard: Final Height, the Y value of the end where the baseline starts
+        /// (default: that data point's).
+        #[arg(long, allow_negative_numbers = true)]
+        final_height: Option<f64>,
+        /// Tougaard: the Adjustable Parameter, the scattering factor k, instead of the Final Height.
+        #[arg(long, allow_negative_numbers = true, conflicts_with = "final_height")]
+        tougaard_parameter: Option<f64>,
+        /// Shirley and Tougaard: computation range by worksheet rows, written ROW1:ROW2 (either may be
+        /// left out).
+        #[arg(long, value_name = "ROW1:ROW2", conflicts_with = "xps_energies")]
+        xps_rows: Option<String>,
+        /// Shirley and Tougaard: computation range by X values, written X1:X2 (either may be left out).
+        #[arg(long, value_name = "X1:X2", allow_hyphen_values = true)]
+        xps_energies: Option<String>,
+        /// Shirley and Tougaard: the end where the baseline starts, which is the high kinetic energy
+        /// (low binding energy) end.
+        #[arg(long, value_enum, default_value_t = XpsStartKind::Auto)]
+        xps_start: XpsStartKind,
+        /// Shirley and Tougaard: add the Final Height, so that the baseline lies under the data. By
+        /// default true for the peak goals and false with --baseline-goal, as Origin writes it.
+        #[arg(long)]
+        xps_snap: Option<bool>,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
         /// or the valley to the next peak) or half-height.
         #[arg(long, value_enum)]

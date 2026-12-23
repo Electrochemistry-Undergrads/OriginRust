@@ -19,6 +19,18 @@ pub fn parse_pair<T: std::str::FromStr>(text: &str, what: &str, example: &str) -
     parsed.ok_or_else(|| anyhow!("'{text}' is not a valid {what}; write it as FROM:TO, for example {example}"))
 }
 
+/// Reads "FROM:TO" where either number may be left out; `option` is the command-line option, for the message.
+pub fn open_pair<T: std::str::FromStr>(text: &str, option: &str, example: &str) -> Result<(Option<T>, Option<T>)> {
+    let one = |t: &str| match t.trim() {
+        "" => Some(None),
+        t => t.parse().ok().map(Some),
+    };
+    let parsed = text.split_once(':').and_then(|(a, b)| Some((one(a)?, one(b)?)));
+    parsed.ok_or_else(|| {
+        anyhow!("'{text}' is not a valid range for {option}; write it as FROM:TO, for example {example}")
+    })
+}
+
 /// The rows an analysis or fit works on, as "FROM:TO" text: worksheet rows counted from 1, or the
 /// first unbroken run of rows whose X value lies in an interval. `rows` wins over `x_range`.
 pub fn row_range(rows: Option<&str>, x_range: Option<&str>) -> Result<analysis::RowRange> {

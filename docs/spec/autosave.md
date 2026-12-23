@@ -143,7 +143,8 @@ is ended while changes are unsaved and nobody was asked (for example by the syst
 written one last time and the session is dropped without `finish`, so the next start offers them.
 
 The interval and the switch are in Tools > Autosave... and in Tools > Options > Open/Close (OK applies at once and
-writes the settings file). The command line has `--show autosave` to open that window for a screenshot. A recovered
+writes the settings file). The command line has `--show autosave`, `--show options` and
+`--show options:locations` to open these windows for a screenshot. A recovered
 project that came from an Origin `.opj` file keeps its `.bak` copy when it is saved over that file.
 
 ## 6. Tests that guard it

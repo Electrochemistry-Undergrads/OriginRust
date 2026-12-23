@@ -10413,6 +10413,13 @@ impl ArgosApp {
                     self.autosave_dialog =
                         Some(AutosaveDialog::new(self.autosave.settings, self.autosave.has_session()));
                 }
+                // Tools > Options; `options:locations` on its File Locations tab.
+                "options" => {
+                    self.apply(Action::Options, ctx);
+                    if let Some(d) = self.options.as_mut().filter(|_| arg == "locations") {
+                        d.tab = crate::dialogs::options::OptionsTab::FileLocations;
+                    }
+                }
                 "focus" => {
                     if let Some(id) = named {
                         self.focus(id);

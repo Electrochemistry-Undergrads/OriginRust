@@ -52,7 +52,7 @@ of the new project.
 
 - `crates/io/src/safety_copies/tests.rs` and `crates/app/src/app/ui_tests/safety_nets.rs`, listed in section 8.6 of the spec. No test uses
   the user's folders.
-- A picture of the Options window and one of the Help menu.
+- Pictures of both tabs of the Options window and of the Help menu, beside the picture of Open/Close in the help.
 
 ## Not measured
 

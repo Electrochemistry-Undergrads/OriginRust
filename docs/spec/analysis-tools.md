@@ -1061,21 +1061,26 @@ through the first and last point. A typed value replaces one of them and leaves 
 3.04082 and -0.04082 in the picture of the quick start page for a curve from (1, 3) to (50, 1). In Fit Peaks
 the line gives the starting values of the fit's own baseline, as before.
 
-**Min&Max**, for the goal Find Peaks only: positive peaks are searched and measured from the minimum of the data,
-negative ones from the maximum. With Direction Both, two baseline columns are written. The height filter's 20 %
+**Min&Max**, for the goals Find Peaks and Integrate Peaks: positive peaks are searched, measured and integrated
+from the minimum of the data, negative ones from the maximum. The sources differ on the goals: OriginLab's page
+says Find Peaks only, but Origin 2016 lists the mode in its Integrate goal (11.6), so Argos offers both. Its
+results there were not measured. Fit Peaks and the baseline goals refuse it. With Direction Both there are two
+levels: Find Peaks writes two baseline columns, Integrate Peaks writes "Baseline of the negative peaks of B" as
+a second X/Y pair of Plot_Data (Argos's name), and Area % is the share of the curve above, or below, the peak's
+own level. The height filter's 20 %
 is of the largest height above the level, so ripples of a flat stretch far above the minimum pass it; use a
 number of peaks or a height then.
 
 Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-height F | --tougaard-parameter K]
 [--xps-rows R1:R2 | --xps-energies X1:X2] [--xps-start auto|low-x|high-x] [--xps-snap true|false]`,
 `--baseline straight-line [--intercept A] [--slope B]`, `--baseline min-max`. The notes print `k`, the Final
-Height, where the baseline starts and Shirley's passes.
+Height, where the baseline starts, and Shirley's passes.
 
 Checked (`crates/calc/tests/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
 with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
 that is known exactly, missing rows, flat data and data without a solution.
 
-Not measured: which end Origin starts from on a kinetic energy scale, Origin's number of Shirley passes, its
+Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley passes, its
 integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with the
 Final Height.
 

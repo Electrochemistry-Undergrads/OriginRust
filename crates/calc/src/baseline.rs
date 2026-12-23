@@ -13,6 +13,8 @@ pub enum BaselineMethod {
     Constant(f64),
     /// The straight line through two points `(x, y)`.
     Line((f64, f64), (f64, f64)),
+    /// The straight line `intercept + slope x`.
+    Equation { intercept: f64, slope: f64 },
     /// A curve through anchor points, interpolated with `method` (the line or curve continues
     /// beyond the first and last anchor).
     Anchors { points: Vec<(f64, f64)>, method: InterpMethod, boundary: SplineBoundary },
@@ -177,6 +179,7 @@ fn baseline_values(x: &[f64], y: &[f64], method: &BaselineMethod) -> (Vec<f64>, 
             let slope = if x2 == x1 { 0.0 } else { (y2 - y1) / (x2 - x1) };
             x.iter().map(|xv| y1 + slope * (xv - x1)).collect()
         }
+        BaselineMethod::Equation { intercept, slope } => x.iter().map(|xv| intercept + slope * xv).collect(),
         BaselineMethod::Anchors { points, method, boundary } => {
             let ax: Vec<f64> = points.iter().map(|p| p.0).collect();
             let ay: Vec<f64> = points.iter().map(|p| p.1).collect();

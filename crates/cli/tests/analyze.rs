@@ -3371,7 +3371,7 @@ fn xps_line_and_min_max_baselines_run_from_the_command_line() {
         let goal = ["--baseline-goal", "create", "--baseline", "shirley", "--xps-snap", snap];
         let (ok, stdout, stderr, t) = run(&goal);
         assert!(ok, "{stderr}");
-        assert!(stdout.contains("Shirley") && stdout.contains("Final Height 2 at X = 280"), "{stdout}");
+        assert!(stdout.contains("Shirley, k = 0.3, ") && stdout.contains("Final Height 2 at X = 280"), "{stdout}");
         for (row, (_, _, below)) in t.iter().zip(rows.iter().rev()) {
             assert!((row[2] - (below + add)).abs() < 1e-6, "{row:?} {below}");
         }
@@ -3391,6 +3391,11 @@ fn xps_line_and_min_max_baselines_run_from_the_command_line() {
     assert!(t.iter().all(|r| (r[2] - (0.5 * r[0] - 1.0)).abs() < 1e-6), "{:?}", t[0]);
     let (ok, stdout, stderr, _) = run(&["--baseline", "min-max", "--count", "1"]);
     assert!(ok, "{stdout} {stderr}");
+    // Integrated from the minimum of the data, 2 at the low X end.
+    let (ok, stdout, stderr, _) =
+        run(&["--baseline", "min-max", "--integrate", "--count", "1", "--direction", "positive"]);
+    let (_, constant, _, _) = run(&["--baseline", "minimum", "--integrate", "--count", "1", "--direction", "positive"]);
+    assert!(ok && stdout.contains("Peak 1 of B") && stdout == constant, "{stdout} {stderr} {constant}");
     // Refusals name the option.
     for (args, why) in [
         (&["--baseline", "als", "--final-height", "2"][..], "--baseline shirley"),
@@ -3398,7 +3403,7 @@ fn xps_line_and_min_max_baselines_run_from_the_command_line() {
         (&["--baseline", "shirley", "--xps-rows", "a:3"], "--xps-rows"),
         (&["--baseline", "shirley", "--xps-rows", "400:"], "three points"),
         (&["--baseline", "end-points", "--slope", "2"], "--baseline straight-line"),
-        (&["--baseline", "min-max", "--integrate"], "Min&Max"),
+        (&["--baseline", "min-max", "--fit", "gauss"], "Min&Max"),
     ] {
         let (ok, _, stderr, _) = run(args);
         assert!(!ok && stderr.contains(why), "{args:?}: {stderr}");

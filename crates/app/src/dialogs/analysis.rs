@@ -557,7 +557,7 @@ enum ChainBaselineKind {
     None,
     /// Straight Line: A and B typed, or those of the line through the first and the last point.
     EndPoints,
-    /// Min&Max, of the goal Find Peaks (T781).
+    /// Min&Max, of the goals Find Peaks and Integrate Peaks (T781).
     MinMax,
     /// XPS: Shirley or Tougaard (T781).
     Xps,
@@ -596,6 +596,12 @@ impl ChainGoal {
             ChainGoal::Find => "Find Peaks",
             ChainGoal::Fit => "Fit Peaks",
         }
+    }
+
+    /// Whether Baseline Mode lists Min&Max: seen in Origin's Integrate goal (analysis-tools.md 11.6),
+    /// and OriginLab's help names Find Peaks.
+    fn has_min_max(self) -> bool {
+        matches!(self, ChainGoal::Integrate | ChainGoal::Find)
     }
 
     /// Origin's pages after Goal for this goal (measured, analysis-tools.md 11.1).
@@ -1910,8 +1916,7 @@ impl AnalysisDialog {
                                 // The baseline goals write an XPS baseline as Origin does, from 0.
                                 self.chain_more.snap = !baseline_goal(self.chain_goal);
                             }
-                            // Min&Max is a mode of Find Peaks only.
-                            if self.chain_goal != ChainGoal::Find && self.chain_baseline == ChainBaselineKind::MinMax {
+                            if !self.chain_goal.has_min_max() && self.chain_baseline == ChainBaselineKind::MinMax {
                                 self.chain_baseline = ChainBaselineKind::Constant;
                             }
                         }
@@ -1964,7 +1969,7 @@ impl AnalysisDialog {
                     ui.label("Baseline Mode");
                     egui::ComboBox::from_id_salt("pa_basemode").selected_text(name).width(240.0).show_ui(ui, |ui| {
                         for &(label, kind) in modes {
-                            if kind == Some(ChainBaselineKind::MinMax) && self.chain_goal != ChainGoal::Find {
+                            if kind == Some(ChainBaselineKind::MinMax) && !self.chain_goal.has_min_max() {
                                 continue;
                             }
                             match kind {

@@ -160,6 +160,21 @@ fn straight_line_has_origins_auto_values() {
     assert!(typed.iter().zip(&x).all(|(v, x)| (v - (2.0 + 0.5 * x)).abs() < 1e-12));
 }
 
+/// A slope far smaller than the intercept keeps its digits: X is a frequency in Hz.
+#[test]
+fn a_typed_line_is_exact_on_a_large_x_scale() {
+    let x: Vec<f64> = (0..101).map(|i| 5e14 + f64::from(i) * 1e12).collect();
+    let line = |x: f64| 100.0 + 1e-14 * x;
+    let y: Vec<f64> = (0..101).map(|i| line(x[i]) + 50.0 * (-((i as f64 - 50.0) / 6.0).powi(2)).exp()).collect();
+    for (intercept, slope) in [(Some(100.0), Some(1e-14)), (Some(100.0), None), (None, Some(1e-14))] {
+        let baseline = ChainBaseline::Line { intercept, slope };
+        let r = analyze_peaks(&x, &y, &ChainOptions { baseline, ..Default::default() }).unwrap();
+        assert!(r.baseline.iter().zip(&x).all(|(v, &x)| (v - line(x)).abs() < 1e-9), "{}", r.baseline[0]);
+        assert_eq!(r.peaks.len(), 1);
+        assert!((r.peaks[0].height - 50.0).abs() < 1e-9);
+    }
+}
+
 /// Min&Max: positive peaks stand on the minimum of the data, negative ones hang from the maximum.
 #[test]
 fn min_max_measures_each_direction_from_its_own_level() {
@@ -175,7 +190,12 @@ fn min_max_measures_each_direction_from_its_own_level() {
     assert_eq!(both.peaks.iter().map(|p| p.index).collect::<Vec<_>>(), [100, 280]);
     assert!((h[0] - 280.0).abs() < 1e-9 && (h[1] + 280.0).abs() < 1e-9, "{h:?}");
     assert!((both.baseline[0] + 180.0).abs() < 1e-9);
-    assert!((both.negative_baseline.unwrap()[0] - 100.0).abs() < 1e-9);
+    assert!((both.negative_baseline.as_ref().unwrap()[0] - 100.0).abs() < 1e-9);
+    // Each peak is integrated on the curve above, or below, its own level.
+    for p in &both.peaks {
+        assert_eq!(both.corrected_for(p)[p.index], p.height);
+        assert!(p.area * p.height > 0.0 && p.area_percent > 0.0, "{p:?}");
+    }
     let up = run(PeakDirection::Positive);
     assert_eq!((up.peaks.len(), up.negative_baseline), (1, None));
     assert!((run(PeakDirection::Negative).baseline[0] - 100.0).abs() < 1e-9);

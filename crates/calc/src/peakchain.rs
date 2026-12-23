@@ -120,7 +120,7 @@ pub enum ChainBaseline {
         intercept: Option<f64>,
         slope: Option<f64>,
     },
-    /// Origin's Baseline Mode "Min&Max" of the Find Peaks goal: the minimum of the data for positive
+    /// Origin's Baseline Mode "Min&Max" of the goals Find Peaks and Integrate Peaks: the minimum of the data for positive
     /// peaks and the maximum for negative ones (T781).
     MinMax,
     /// Origin's Baseline Mode "XPS": Shirley or Tougaard ([`crate::xps`], T781).
@@ -200,10 +200,22 @@ pub struct ChainResult {
     /// Min&Max in both directions: the level the negative peaks are measured from (`baseline` and
     /// `corrected` are then those of the positive peaks).
     pub negative_baseline: Option<Vec<f64>>,
+    /// The data less `negative_baseline`: the curve the negative peaks are integrated on.
+    pub negative_corrected: Option<Vec<f64>>,
     /// How an XPS baseline was made (its curve is `baseline`).
     pub xps: Option<crate::xps::XpsBaseline>,
     pub corrected: Vec<f64>,
     pub peaks: Vec<PeakInfo>,
+}
+
+impl ChainResult {
+    /// The baseline-corrected curve that `peak` was measured on.
+    pub fn corrected_for(&self, peak: &PeakInfo) -> &[f64] {
+        match &self.negative_corrected {
+            Some(c) if peak.height < 0.0 => c,
+            _ => &self.corrected,
+        }
+    }
 }
 
 /// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
@@ -385,11 +397,11 @@ fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMe
             BaselineMethod::Line((x[0], y[0]), (x[n - 1], y[n - 1]))
         }
         ChainBaseline::Line { intercept, slope } => {
-            let (a, b) = straight_line(&x[..n], &y[..n], *intercept, *slope)?;
-            if !(a.is_finite() && b.is_finite()) {
+            let (intercept, slope) = straight_line(&x[..n], &y[..n], *intercept, *slope)?;
+            if !(intercept.is_finite() && slope.is_finite()) {
                 return None;
             }
-            BaselineMethod::Line((0.0, a), (1.0, a + b))
+            BaselineMethod::Equation { intercept, slope }
         }
         // One direction only gets here (`chain` splits both); XPS has its own calculation there.
         ChainBaseline::MinMax => BaselineMethod::Constant(BaselineStat::Minimum.of(&y[..n])?),
@@ -777,7 +789,14 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
         full_b[i] = baseline[k];
         full_c[i] = corrected[k];
     }
-    Ok(ChainResult { baseline: full_b, negative_baseline: None, xps, corrected: full_c, peaks })
+    Ok(ChainResult {
+        baseline: full_b,
+        negative_baseline: None,
+        negative_corrected: None,
+        xps,
+        corrected: full_c,
+        peaks,
+    })
 }
 
 /// The chain with Min&Max: each direction is searched and measured from its own level.
@@ -795,6 +814,7 @@ fn min_max_chain(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainResul
             up.peaks.extend(down.peaks);
             up.peaks.sort_by_key(|p| p.index);
             up.negative_baseline = Some(down.baseline);
+            up.negative_corrected = Some(down.corrected);
             Ok(up)
         }
     }

@@ -16,7 +16,8 @@ Page and Quick Start):
 - Shirley and Tougaard formulas, the constant 1643, "set to 0 outside the specified range".
 - XPS page: Range Row or Energy, Row 1 and Row 2, Method Shirley first, Option, Final Height, Adjustable Parameter, each
   value with Auto.
-- Straight Line: A (Intercept) and B (Slope), Auto from the two end points. Min&Max: Find Peaks only.
+- Straight Line: A (Intercept) and B (Slope), Auto from the two end points. Min&Max: Find Peaks only,
+  says the page; but Origin 2016 was seen to list it in the Integrate goal too (`analysis-tools.md` 11.6).
 - The picture of the ALS page shows 0.001, 0.05, 4 and 10. Two other pictures show other numbers, chosen for their data.
 - The XPS picture of the quick start page shows Origin's own curves. They settle three points that the text leaves open or
   contradicts: the baseline starts at 0 at the lowest binding energy, it does not contain the Final Height, and Tougaard is
@@ -27,7 +28,7 @@ Page and Quick Start):
 - Baseline Mode XPS in all goals: Shirley and Tougaard with Origin's settings. Two settings are Argos's own: the end
   where the baseline starts, and whether the Final Height is added.
 - Straight Line has A and B with Auto. The Auto values are shown in the window for the first input column.
-- Min&Max in the goal Find Peaks; both levels are written when both directions are searched.
+- Min&Max in the goals Find Peaks and Integrate Peaks; both levels are written when both directions are searched.
 - The ALS smoothing factor starts at 4 (5 before). Saved themes keep the number they stored.
 - Fit Peaks fits the data less an XPS baseline.
 - Command line: `--baseline shirley|tougaard|straight-line|min-max` with their options. MCP has no baseline modes of the
@@ -49,6 +50,7 @@ Page and Quick Start):
 
 - Not measured: which end Origin starts from on a kinetic energy scale, how many Shirley passes it makes, its integration
   rule, its Auto value of the Adjustable Parameter, and whether its peak goals keep the Final Height in the heights.
+- Origin's areas and columns with Min&Max in the Integrate goal were not measured.
 - Min&Max finds ripples of a flat stretch between the levels, because the height filter compares with the level. Origin's
   behaviour there is not known.
 - Local Baseline (Integrate goal in Origin 2016) is not built.

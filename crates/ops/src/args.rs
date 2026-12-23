@@ -1976,8 +1976,8 @@ pub enum PeakBaselineKind {
     /// Origin's Straight Line, A + B x: --intercept and --slope, each by default the one of the line
     /// through the first and last point.
     StraightLine,
-    /// Origin's Min&Max, for finding peaks only: the minimum of the data for positive peaks, the
-    /// maximum for negative ones.
+    /// Origin's Min&Max, for finding and integrating peaks: the minimum of the data for positive
+    /// peaks, the maximum for negative ones.
     MinMax,
     /// Origin's XPS baseline by Shirley's method (--final-height, --xps-rows or --xps-energies,
     /// --xps-start, --xps-snap).

@@ -126,8 +126,8 @@ fn the_straight_line_takes_a_typed_intercept_and_slope() {
 }
 
 #[test]
-fn min_max_is_offered_by_find_peaks_only() {
-    let (mut h, _) = analyzer("pa-minmax", "Integrate Peaks");
+fn min_max_is_offered_by_find_and_integrate_peaks() {
+    let (mut h, _) = analyzer("pa-minmax", "Fit Peaks");
     h.get(By::new().role(Role::ComboBox).value("Constant")).click();
     settle(&mut h);
     assert!(has_label(&h, "XPS") && !has_label(&h, "Min&Max"));
@@ -147,4 +147,17 @@ fn min_max_is_offered_by_find_peaks_only() {
     let b = project(&h).workbooks().next().unwrap();
     let top = b.sheets[0].columns[1].numeric().unwrap().iter().copied().fold(f64::MIN, f64::max);
     assert_eq!(base[0], top, "the maximum of the data");
+}
+
+#[test]
+fn min_max_integrates_peaks_from_both_levels() {
+    let (mut h, _) = analyzer("pa-minmax-area", "Integrate Peaks");
+    combo(&mut h, "Constant", "Min&Max");
+    click(&mut h, "OK");
+    let b = project(&h).workbooks().next().unwrap();
+    let data = b.sheets[0].columns[1].numeric().unwrap();
+    let (lo, hi) = data.iter().fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+    let plot = b.sheets.iter().find(|s| s.name == "Plot_Data1").expect("Origin's sheets of this goal");
+    assert_eq!(plot.columns[1].numeric().unwrap(), [lo, lo]);
+    assert_eq!(plot.columns[3].numeric().unwrap(), [hi, hi]);
 }

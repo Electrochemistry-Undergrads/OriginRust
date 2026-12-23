@@ -6109,9 +6109,11 @@ Options... offers. Do not read Argos's layout below as Origin's.
   `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
   columns starts at the first row again, the row-number column repeated on every page. A band takes
   columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An empty sheet is one page.
+  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An
+  empty sheet is one page.
 - Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
-  behaviour is unmeasured).
+  behaviour is unmeasured). It may be wider than the table, and stands at the bottom of the page when a row is
+  higher than the page (T754).
 - Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with
   `StartPage`/`EndPage` per page inside one document; the Print dialog offers a page range (from/to)
   when there are several pages. Origin's column/row ranges and selection are not offered. Elsewhere

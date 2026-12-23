@@ -2112,12 +2112,14 @@ fn statistics_table(
     }
     spec.weights.check(inputs.len())?;
     let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
-    // How a number carries the unit of the data: not at all (the counts), always, or only when the weights have none.
+    // How a number carries the unit of the data: not at all (the counts), always, only when the weights have none, or as
+    // the SD does (see `StatQuantity::unit`).
     #[derive(Clone, Copy, PartialEq)]
     enum Carries {
         Nothing,
         Unit,
         Weights,
+        Spread,
     }
     type Pick = fn(&calc::Stats) -> f64;
     let mut picks: Vec<(String, Carries, Pick)> = Vec::new();
@@ -2129,7 +2131,7 @@ fn statistics_table(
     add(spec.n, "N", Carries::Nothing, |s| s.n as f64);
     add(spec.missing, "Missing", Carries::Nothing, |s| s.missing as f64);
     add(spec.mean, "Mean", Carries::Unit, |s| s.mean);
-    add(spec.sd, "SD", Carries::Weights, |s| s.sd);
+    add(spec.sd, "SD", Carries::Spread, |s| s.sd);
     add(spec.sem, "SEM", Carries::Weights, |s| s.sem);
     add(spec.sum, "Sum", Carries::Weights, |s| s.sum);
     add(spec.min, "Minimum", Carries::Unit, |s| s.min);
@@ -2165,11 +2167,13 @@ fn statistics_table(
         let s = calc::stats_with(data, w, spec.divisor);
         let mut values: Vec<f64> = picks.iter().map(|p| (p.2)(&s)).collect();
         let plain = weights.as_ref().is_none_or(|w| w.plain);
+        let spread = plain || matches!(spec.divisor, VarianceDivisor::Ws | VarianceDivisor::Wvr);
         let mut units: Vec<String> = picks
             .iter()
             .map(|p| match p.1 {
                 Carries::Unit => inp.units.clone(),
                 Carries::Weights if plain => inp.units.clone(),
+                Carries::Spread if spread => inp.units.clone(),
                 _ => String::new(),
             })
             .collect();
@@ -2179,7 +2183,7 @@ fn statistics_table(
                 values.push(q.value(&s, &m));
                 units.push(match (&weights, q) {
                     (Some(w), StatQuantity::SumWeights) => w.unit.clone(),
-                    _ => q.unit(&inp.units, plain),
+                    _ => q.unit(&inp.units, plain, spread),
                 });
             }
             descriptive::notes(spec, inp, start, data, notes);
@@ -2193,7 +2197,7 @@ fn statistics_table(
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
             values.extend([lcl, ucl]);
-            let unit = if plain { inp.units.clone() } else { String::new() };
+            let unit = if spread { inp.units.clone() } else { String::new() };
             units.extend([unit.clone(), unit]);
         }
         weighted.extend(weights.map(|w| w.name));
@@ -2300,7 +2304,7 @@ fn row_statistics(
             beside.push(NewColumn {
                 after: last,
                 long_name: q.header().to_string(),
-                units: q.unit(&units, true),
+                units: q.unit(&units, true, true),
                 comments: format!("across {} columns", inputs.len()),
                 data,
             });

@@ -384,8 +384,8 @@ Median: the usual one. The `stats` X-function returns mean, sd, n, min, max, sum
 numbers (checked for two columns).
 
 Argos's Statistics on Columns (`Tool::Statistics(StatisticsSpec)`, window Statistics > Descriptive
-Statistics > Statistics on Columns, `argos analyze stats [--all] [--add QUANTITIES] [--level 0.95]`) writes one row per column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median,
-Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
+Statistics > Statistics on Columns, `argos analyze stats [--all] [--add QUANTITIES] [--level 0.95]`) writes one row per
+column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median, Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
 are the lower and upper confidence limits of the mean at a chosen level (default 95 %), which are
 `mean -/+ t(1 - (1 - level)/2, n - 1) SEM`, the interval of the one-sample t-test (`ttest1` intervals were
 checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by default was not measured
@@ -444,7 +444,8 @@ missing with a negative one, and no geometric SD in either case; a row with a mi
 0 are refused with the row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
 a high level costs no digits. The unit of a square is `mA^2` or `(mA/cm2)^2`. With weights that carry a unit
 (Instrumental, Statistical, or a weight column with units) the columns whose size depends on the weights (SD, SEM, Sum,
-Variance, sums of squares, limits) show no unit.
+Variance, sums of squares, limits) show no unit; with the divisors WS and WVR the unit of the weights cancels, and SD, Variance
+and the limits keep theirs.
 
 In the window the boxes stand under Moments and Quantiles, and Computation Control has Weight Method, Weighting Range and
 Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method direct|instrumental|statistical`,

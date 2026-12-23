@@ -153,8 +153,9 @@ impl StatQuantity {
     }
 
     /// The unit of the value for data in `unit`. The quantities that carry the size of the weights have the data's unit
-    /// only for `plain` weights: none, or numbers without a unit.
-    pub(super) fn unit(self, unit: &str, plain: bool) -> String {
+    /// only for `plain` weights: none, or numbers without a unit. The variance and the SD have it for any weights when
+    /// `spread` is set: with the divisors WS and WVR the unit of the weights cancels.
+    pub(super) fn unit(self, unit: &str, plain: bool, spread: bool) -> String {
         match self {
             Self::Iqr
             | Self::MeanAbsDev
@@ -163,8 +164,9 @@ impl StatQuantity {
             | Self::HarmonicMean
             | Self::Range
             | Self::MedianAbsDev => unit.to_string(),
-            Self::SdTimes2 | Self::SdTimes3 if plain => unit.to_string(),
-            Self::Variance | Self::UncorrectedSs | Self::CorrectedSs if plain => squared(unit),
+            Self::SdTimes2 | Self::SdTimes3 if spread => unit.to_string(),
+            Self::Variance if spread => squared(unit),
+            Self::UncorrectedSs | Self::CorrectedSs if plain => squared(unit),
             _ => String::new(),
         }
     }

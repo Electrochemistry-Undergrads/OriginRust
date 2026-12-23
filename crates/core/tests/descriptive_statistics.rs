@@ -107,7 +107,7 @@ fn missing_and_masked_weights_leave_the_row_out_and_units_follow_the_weights() {
     assert!(r.notes.iter().any(|n| n.contains("A by B") && n.contains("SD / sqrt(N)")), "{:?}", r.notes);
     // Weights with a unit: the numbers of their size have neither unit.
     p.column_mut(ids[1]).unwrap().units = "g".into();
-    let t = run(&mut p, &ids[..1], spec).unwrap().table.unwrap();
+    let t = run(&mut p, &ids[..1], spec.clone()).unwrap().table.unwrap();
     let unit = |name: &str| t.unit(0, at(&t, name)).to_string();
     assert_eq!(
         (unit("Sum of Weights"), unit("Mean"), unit("Mean Absolute Deviation")),
@@ -116,6 +116,12 @@ fn missing_and_masked_weights_leave_the_row_out_and_units_follow_the_weights() {
     for sized in ["SD", "SEM", "Sum", "Variance", "SD times 2", "Corrected Sum of Squares", "Lower 95% CL of Mean"] {
         assert_eq!(unit(sized), "", "{sized}");
     }
+    // The divisor WS takes the unit of the weights out of the variance, but not out of the SEM.
+    let spec = StatisticsSpec { divisor: VarianceDivisor::Ws, ..spec };
+    let t = run(&mut p, &ids[..1], spec).unwrap().table.unwrap();
+    let unit = |name: &str| t.unit(0, at(&t, name)).to_string();
+    assert_eq!((unit("SD"), unit("Variance"), unit("Upper 95% CL of Mean")), ("V".into(), "V^2".into(), "V".into()));
+    assert_eq!((unit("SEM"), unit("Corrected Sum of Squares")), (String::new(), String::new()));
 }
 
 #[test]

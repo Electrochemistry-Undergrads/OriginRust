@@ -30,6 +30,19 @@ impl Value {
     }
 }
 
+/// The value as it is read: a text ends before its first `char(0)`.
+pub(crate) fn clip(v: Value) -> Value {
+    match v {
+        Value::Text(mut s) => {
+            if let Some(at) = s.find('\0') {
+                s.truncate(at);
+            }
+            Value::Text(s)
+        }
+        number => number,
+    }
+}
+
 /// The string functions. Arguments are texts or numbers; a number is written as text first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StrFn {
@@ -198,6 +211,11 @@ pub(crate) fn apply(f: StrFn, args: Vec<Value>) -> Value {
             // Origin drops the fraction (measured: `char(66.5)` is B). The documented range is
             // 1..65535; other numbers and lone surrogate code points give empty text.
             let n = args[0].number().trunc();
+            // `char(0)`, also of a missing value, is the character that ends a text (measured: `char(col(D))$+"x"`
+            // is empty on a row without D).
+            if n == 0.0 || n.is_nan() {
+                return Value::Text("\0".into());
+            }
             let ch = if (1.0..=65535.0).contains(&n) { char::from_u32(n as u32) } else { None };
             Value::Text(ch.map_or_else(String::new, |c| c.to_string()))
         }
@@ -462,8 +480,11 @@ pub(crate) fn format_number(x: f64, fmt: &str) -> String {
     let (neg, a) = (x < 0.0, x.abs());
     let sign = if neg { "-" } else { "" };
     let number = |s: &str| s.parse::<usize>().ok().filter(|n| (1..=15).contains(n));
+    if fmt == "E*" {
+        return engineering(neg, a, None);
+    }
     if let Some(n) = fmt.strip_prefix("E*").and_then(number) {
-        return engineering(neg, a, n);
+        return engineering(neg, a, Some(n));
     }
     // `*n` may be followed by more: a second `*` drops trailing zeros, anything else is ignored.
     let star = fmt.strip_prefix('*').map(|s| s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len())));
@@ -519,15 +540,19 @@ pub(crate) fn format_precision(x: f64, digits: usize) -> String {
     exponent.map_or_else(|| mantissa.to_string(), |e| format!("{mantissa}E{}", e.parse::<i32>().unwrap_or(0)))
 }
 
-fn engineering(neg: bool, a: f64, n: usize) -> String {
+/// `E*n`, and `E*` (`digits` is `None`): a number times a unit prefix from `a` (1e-18) to `E` (1e18), and past
+/// them times a power of 1000 written as `e-21` (measured from 1e-33 to 1e33 and at 1e-300 and 1e300).
+fn engineering(neg: bool, a: f64, digits: Option<usize>) -> String {
     let sign = if neg { "-" } else { "" };
     if a == 0.0 {
-        return format!("{:.*}", n - 1, 0.0);
+        return format!("{:.*}", digits.map_or(0, |n| n - 1), 0.0);
     }
     // The unit is chosen by the single-precision exponent, and the number before it is written as `*n`
-    // writes it (measured: `E*2` of 125 is 1.3E+02).
+    // or `*` writes it (measured: `E*2` of 125 is 1.3E+02).
     let scale = single_exp10(a).div_euclid(3) * 3;
     let prefix = match scale {
+        -18 => "a",
+        -15 => "f",
         -12 => "p",
         -9 => "n",
         -6 => "\u{b5}",
@@ -538,10 +563,14 @@ fn engineering(neg: bool, a: f64, n: usize) -> String {
         9 => "G",
         12 => "T",
         15 => "P",
-        // Past the prefixes: `1.0e-300`, `1.0e300` (measured).
-        _ => return sci_text(neg, a, n - 1, false).replace("E+", "e").replace('E', "e"),
+        18 => "E",
+        _ => &format!("e{scale}"),
     };
-    let mantissa = format_number(a / 10f64.powi(scale), &format!("*{n}"));
+    let reduced = a / 10f64.powi(scale);
+    let mantissa = match digits {
+        Some(n) => format_number(reduced, &format!("*{n}")),
+        None => format_general(reduced),
+    };
     format!("{sign}{mantissa}{prefix}")
 }
 

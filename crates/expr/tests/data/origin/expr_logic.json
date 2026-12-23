@@ -66,6 +66,11 @@
     -1000.0,
     10.0
    ]
+  },
+  "u": {
+   "A": [
+    1.0
+   ]
   }
  },
  "cases": [
@@ -4429,6 +4434,131 @@
       null,
       null,
       null
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-89",
+   "tool": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+89*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-90",
+   "tool": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+90*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-91",
+   "tool": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+91*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-92",
+   "tool": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+92*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-93",
+   "tool": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+93*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0
      ]
     }
    }

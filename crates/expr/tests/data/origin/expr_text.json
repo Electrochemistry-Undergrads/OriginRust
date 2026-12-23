@@ -49,6 +49,37 @@
    "A": [
     0.0
    ]
+  },
+  "e": {
+   "A": [
+    1e-13,
+    2.5e-13,
+    7e-17,
+    1e-18,
+    -1e-13,
+    1e-19,
+    1e-21,
+    9.999600000000001e-13,
+    1.2345e-16,
+    1.5e+18,
+    2e+21,
+    1e-33,
+    1e-300,
+    1e+300,
+    0.0001,
+    1e-05,
+    0.0,
+    1e-15,
+    1000000000000000.0,
+    100.0
+   ]
+  },
+  "d": {
+   "A": [
+    5.439757646633545,
+    2.436981508363046e-06,
+    3.141592653589745
+   ]
   }
  },
  "cases": [
@@ -16454,6 +16485,252 @@
      ]
     }
    }
+  },
+  {
+   "id": "prefix'E*'",
+   "tool": "formula",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "100f",
+      "250f",
+      "70a",
+      "1a",
+      "-100f",
+      "100e-21",
+      "1e-21",
+      "999.96f",
+      "123.45a",
+      "1.5E",
+      "2e21",
+      "1e-33",
+      "1e-300",
+      "1e300",
+      "100\u00b5",
+      "10\u00b5",
+      "0",
+      "1f",
+      "1P",
+      "100"
+     ]
+    }
+   }
+  },
+  {
+   "id": "prefix'E*1'",
+   "tool": "formula",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*1\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*1%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "1E+02f",
+      "2E+02f",
+      "7E+01a",
+      "1a",
+      "-1E+02f",
+      "1E+02e-21",
+      "1e-21",
+      "1E+03f",
+      "1E+02a",
+      "2E",
+      "2e21",
+      "1e-33",
+      "1e-300",
+      "1e300",
+      "1E+02\u00b5",
+      "1E+01\u00b5",
+      "0",
+      "1f",
+      "1P",
+      "1E+02"
+     ]
+    }
+   }
+  },
+  {
+   "id": "prefix'E*2'",
+   "tool": "formula",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*2\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*2%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "100f",
+      "2.5E+02f",
+      "70a",
+      "1.0a",
+      "-100f",
+      "100e-21",
+      "1.0e-21",
+      "1.0E+03f",
+      "1.2E+02a",
+      "1.5E",
+      "2.0e21",
+      "1.0e-33",
+      "1.0e-300",
+      "1.0e300",
+      "1.0E+02\u00b5",
+      "10\u00b5",
+      "0.0",
+      "1.0f",
+      "1.0P",
+      "100"
+     ]
+    }
+   }
+  },
+  {
+   "id": "prefix'E*3'",
+   "tool": "formula",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*3\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*3%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "100f",
+      "250f",
+      "70.0a",
+      "1.00a",
+      "-100f",
+      "100e-21",
+      "1.00e-21",
+      "1000f",
+      "123a",
+      "1.50E",
+      "2.00e21",
+      "1.00e-33",
+      "1.00e-300",
+      "1.00e300",
+      "100\u00b5",
+      "10.0\u00b5",
+      "0.00",
+      "1.00f",
+      "1.00P",
+      "100"
+     ]
+    }
+   }
+  },
+  {
+   "id": "digits14''",
+   "tool": "formula",
+   "book": "d",
+   "args": {
+    "f": "text(col(A),\"\")",
+    "t": 2,
+    "n": 3,
+    "fq": "text(col(A),%(q$)%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's rounding at this many digits is not the 17-digit rule in every case; the rule was not found (expression-language.md)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "5.4397576466336",
+      "2.4369815083631E-6",
+      "3.1415926535898"
+     ]
+    }
+   }
+  },
+  {
+   "id": "digits14'*14'",
+   "tool": "formula",
+   "book": "d",
+   "args": {
+    "f": "text(col(A),\"*14\")",
+    "t": 2,
+    "n": 3,
+    "fq": "text(col(A),%(q$)*14%(q$))",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's rounding at this many digits is not the 17-digit rule in every case; the rule was not found (expression-language.md)"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "5.4397576466336",
+      "2.4369815083631E-06",
+      "3.1415926535898"
+     ]
+    }
+   }
   }
+ ],
+ "book_notes": [
+  "book e column A row 8: sent 9.9996e-13, Origin holds 9.999600000000001e-13",
+  "book d column A row 2: sent 2.4369815083630455e-06, Origin holds 2.436981508363046e-06"
  ]
 }

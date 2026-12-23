@@ -126,6 +126,45 @@
     null,
     null
    ]
+  },
+  "k": {
+   "A": [
+    1.0,
+    2.0,
+    4.0,
+    8.0,
+    16.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    9.0,
+    -5.0,
+    3.0,
+    0.0,
+    2.0
+   ],
+   "D": [
+    23.0,
+    8.0,
+    null,
+    5.0,
+    null
+   ]
+  },
+  "s": {
+   "A": [
+    1e+16,
+    1.0,
+    1.0,
+    1.0,
+    -1e+16
+   ]
   }
  },
  "cases": [
@@ -19862,6 +19901,528 @@
       null,
       null,
       null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C)*col(A)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C)*col(A)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C)*col(A))+1)",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C)*col(A))+1)",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C)+col(A))+col(A))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C)+col(A))+col(A))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff(((col(C))))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff(((col(C))))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C))*2)",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C))*2)",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff(-(col(C)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff(-(col(C)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C))+col(A))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C))+col(A))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff(col(C)*(col(A)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff(col(C)*(col(A)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((sum(col(C))))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((sum(col(C))))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -5.0,
+      3.0,
+      0.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff(col(C)+(col(A)+1))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff(col(C)+(col(A)+1))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C))^2)",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C))^2)",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parendiff((col(C)^2))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "diff((col(C)^2))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "paren(diff(col(C)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "(diff(col(C)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -14.0,
+      8.0,
+      -3.0,
+      2.0,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "parensum((col(C)*2))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "sum((col(C)*2))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      18.0,
+      8.0,
+      14.0,
+      14.0,
+      18.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "parentotal((col(C)*2))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "total((col(C)*2))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      18.0,
+      18.0,
+      18.0,
+      18.0,
+      18.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "parenmean((col(C)+col(A)))",
+   "tool": "formula",
+   "book": "k",
+   "args": {
+    "f": "mean((col(C)+col(A)))",
+    "t": 5,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      8.0,
+      8.0,
+      8.0,
+      8.0,
+      8.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "reviewtotal-order",
+   "tool": "formula",
+   "book": "s",
+   "args": {
+    "f": "total(col(A))",
+    "t": 2,
+    "n": 5
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
      ]
     }
    }

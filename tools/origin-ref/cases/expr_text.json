@@ -49,6 +49,37 @@
    "A": [
     0
    ]
+  },
+  "e": {
+   "A": [
+    1e-13,
+    2.5e-13,
+    7e-17,
+    1e-18,
+    -1e-13,
+    1e-19,
+    1e-21,
+    9.9996e-13,
+    1.2345e-16,
+    1.5e+18,
+    2e+21,
+    1e-33,
+    1e-300,
+    1e+300,
+    0.0001,
+    1e-05,
+    0,
+    1e-15,
+    1000000000000000.0,
+    100
+   ]
+  },
+  "d": {
+   "A": [
+    5.439757646633545,
+    2.4369815083630455e-06,
+    3.141592653589745
+   ]
   }
  },
  "profiles": {
@@ -17873,6 +17904,216 @@
     "r": {
      "text": true
     }
+   }
+  },
+  {
+   "id": "prefix'E*'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 20,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "prefix'E*1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*1\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*1%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 20,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "prefix'E*2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*2\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*2%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 20,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "prefix'E*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "e",
+   "args": {
+    "f": "text(col(A),\"E*3\")",
+    "t": 2,
+    "n": 20,
+    "fq": "text(col(A),%(q$)E*3%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 20,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "digits14''",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "d",
+   "args": {
+    "f": "text(col(A),\"\")",
+    "t": 2,
+    "n": 3,
+    "fq": "text(col(A),%(q$)%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 3,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's rounding at this many digits is not the 17-digit rule in every case; the rule was not found (expression-language.md)"
+   }
+  },
+  {
+   "id": "digits14'*14'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "d",
+   "args": {
+    "f": "text(col(A),\"*14\")",
+    "t": 2,
+    "n": 3,
+    "fq": "text(col(A),%(q$)*14%(q$))",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 3,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin's rounding at this many digits is not the 17-digit rule in every case; the rule was not found (expression-language.md)"
    }
   }
  ]

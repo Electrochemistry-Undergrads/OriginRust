@@ -66,6 +66,11 @@
     -1000,
     10
    ]
+  },
+  "u": {
+   "A": [
+    1
+   ]
   }
  },
  "profiles": {
@@ -2409,6 +2414,146 @@
      "col": 2,
      "row": 0,
      "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-89",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+89*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 1
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-90",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+90*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 1
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-91",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+91*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 1
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-92",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+92*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 1
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "reviewequal-ulp-93",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "u",
+   "args": {
+    "f": "col(A)+93*2^-52==col(A)",
+    "t": 2,
+    "n": 1
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 1
     }
    },
    "tol": {

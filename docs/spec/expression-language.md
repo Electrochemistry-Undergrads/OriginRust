@@ -110,7 +110,7 @@ A time less than half a millisecond before midnight counts as 0:00 for `hour`, `
 
 ### Measured sweep of the functions (T08, 2026-12-22 and 2026-12-23)
 
-2365 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+2509 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
 `crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
 above with Origin on ordinary, edge and missing arguments. Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
@@ -118,10 +118,10 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
 `known` in the case files with the reason. The rules the sweep found, each copied:
 
 - `==` and `!=` call two numbers equal within 2e-14 of the larger one (at 1, 90 ulp apart is equal and
-  92 is not); 0 and the infinities are exact, and so are `<` and `>`.
+  92 is not; cases `equal-ulp-*`); 0 and the infinities are exact, and so are `<` and `>`.
 - `int` and `nint` stop at the 32-bit limits (2147483647 and -2147483648). `nint` adds a half to the
   magnitude and truncates (0.49999999999999994 is 1), `round(x)` does not (0).
-- Sums add in row order with no compensation (`total` of 1e16, 1, 1, 1, -1e16 is 0). `stddev` and
+- Sums add in row order with no compensation (`total` of 1e16, 1, 1, 1, -1e16 is 0; case `total-order`). `stddev` and
   `stddevp` use Welford's recurrence (`mean += d/k`, `ss += d/k*(k-1)*d`), bit for bit on held-out
   columns. Origin's column formulas have no `sd` or `var` (the column is empty): Argos computes them the
   same way, not checked against Origin.
@@ -147,26 +147,51 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
   `col(B)[i]$`, `upper("ab")`):
   - a text on the right is appended to either;
   - after a text of the first kind a column read bare (also `-col(A)`, `col(A)[i+1]`) is appended as
-    its cell (`col(B)$+col(A)` is `ab1`; `--` for a missing number), `sum()` and `diff()` as their values,
-    and any other number adds nothing (`col(B)$+col(A)*1` is `ab`); parentheses on the right do not count
-    (`col(B)$+("x"+col(A))`);
-  - after a text of the second kind a number or a bare column makes the cell empty (`"v="+col(A)`,
+    its cell (`col(B)$+col(A)` is `ab1`; `--` for a missing number), `sum()` and `diff()` as their values
+    (`--` for a missing one, nothing past the last; `diff` has one value less than its column), and any
+    other number adds nothing (`col(B)$+col(A)*1` is `ab`);
+  - `col(B)$+(y1+y2)` is `col(B)$+y1+y2` only when `y1` is a text with a value of its own (`"x"`, `"x"+"y"`,
+    `col(B)[1]$`, `upper("q")`, `text(col(C))`): `col(B)$+("x"+col(A))` is `abx1`. Otherwise the parentheses
+    are a number and add nothing: `col(B)$+(col(A)+"x")`, `col(B)$+(2+"y")`, `col(B)$+(col(A)+col(C))`,
+    `col(B)$+("x"+col(A)+"y")`;
+  - `col(B)$+(c?x:y)` adds what the chosen branch would add, and the condition is not evaluated as
+    elsewhere: a column, `sum()` or `diff()` that it reads itself is a missing value (which compares as
+    -1.23456789e-300), so `col(C)>0?col(C):col(D)` adds `col(D)` on every row and `col(C)<0?..` adds
+    `col(C)`. `i`, `col(C)[1]` and what another function reads (`abs(col(C))`, `total(col(C))`) are real.
+    This holds for text branches too: `col(B)$+(col(D)>0?"p":"n")` ends in `n`;
+  - inside a function argument or an operand of `==` or `!=`, the first row gets no column, `sum` or `diff`
+    (`upper(col(B)$+col(A))` is `AB` in row 1 and `CD2` in row 2), texts are joined as usual. Outside them,
+    also in parentheses and as part of a longer join, every row is joined;
+  - after a text of the second kind a number, a bare column or a `?:` makes the cell empty (`"v="+col(A)`,
     `"v="+2`).
 
   A number or a bare column before a text is empty too (`col(B)+col(B)$`). `==` and `!=` of texts ignore
   case; `==` of two bare columns compares numbers.
+- `char(0)`, also of a missing value, is the character that ends a text: `char(col(D))$+"x"` is empty
+  where D is missing and `"z"+char(col(D))$+col(B)$` is `z`.
+- `diff` of a calculation gives nothing when the calculation at its far left stands in parentheses:
+  `diff((col(A)*2))` and `diff((col(A)+col(B))+1)` are empty, `diff((col(A))*2)` is not.
 - `char` drops the fraction; a negative count of `mid` takes the rest; `upper` maps one character to
   one (the micro sign and sharp s stay); `find` and `search` round the start and give -1 below 1;
   `replace` rounds position and count and gives empty text for a count below 1 or a position outside
   the text (0 changes nothing).
-- `text` formats: `*n` shows n significant digits (digits after `*`; a trailing `*` drops zeros), half up
-  on the value's first 17 significant digits (4.35 is 4.3 with `*2`, 12345 is 1.235E+04 with `*4`), the
-  decimals following the single-precision logarithm of the value; `*` rounds 5 decimals the same way; `E*n`
-  divides by the power of 1000 and writes the rest as `*n`; `.n` rounds n decimals on 15 digits half up
-  (1.015 is 1.02). Not found: how Origin breaks some ties in scientific and engineering notation (15 of 143 scientific and 2 of
-  179 engineering values probed differ from the 17-digit rule; the fixtures keep 7 of them as `known`).
+- `text` formats: `*n` shows n significant digits (digits after `*`; a trailing `*` drops zeros), the
+  decimals following the single-precision logarithm of the value; `*` rounds 5 decimals the same way;
+  `.n` rounds n decimals on 15 digits half up (1.015 is 1.02). `E*n` divides by the power of 1000 and
+  writes the rest as `*n`, `E*` as `*`; the units are `a f p n µ m k M G T P E` (1e-18 to 1e18) and past them
+  `e-21`, `e21` and so on (measured from 1e-33 to 1e33 and at 1e-300 and 1e300).
+- Rounding to n digits: Argos goes half up on the value's first 17 significant digits (4.35 is 4.3 with
+  `*2`, 12345 is 1.235E+04 with `*4`). **Origin's own rule was not found.** On uniformly random values
+  (local probe, 240 per format) `*1` to `*12` and `*15` all agreed; `*13` differed in 2 of 720, `*14` in 26
+  of 480 and the default format `""` in 32 of 720, where the digits past the 14th are near 45 to 50
+  (5.439757646633545 is `5.4397576466336` in Origin and ends in 5 here). On values built to lie just
+  under a half the two differ at every length. Neither 15 or 16 digit pre-rounding, scaling in binary,
+  nor digit extraction reproduces Origin. The fixtures keep such values as `known`.
 
 Measured and not copied (all `known` cases):
+
+- A join that starts with a literal and goes on with a number or a column, inside a function argument
+  (`len("v="+col(A))` is 9), gets the source text of the join in Origin; Argos gives missing.
 
 - A `?:` with a text branch gives nothing in Origin's column formulas (`col(C)>0?"y":"n"` is empty);
   Argos gives the text. A text function of constants alone (`upper("ab")`, `text(8.5,"*1")`) leaves the

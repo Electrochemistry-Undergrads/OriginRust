@@ -89,13 +89,20 @@ pub(crate) enum UnOp {
 #[derive(Debug)]
 pub(crate) struct Node {
     pub kind: Kind,
+    /// Written in parentheses (kept for a binary operation, which `diff` then does not look into).
+    pub grouped: bool,
     depth: u32,
     pos: usize,
 }
 
 impl Clone for Node {
     fn clone(&self) -> Self {
-        crate::eval::grow_stack(|| Self { kind: self.kind.clone(), depth: self.depth, pos: self.pos })
+        crate::eval::grow_stack(|| Self {
+            kind: self.kind.clone(),
+            grouped: self.grouped,
+            depth: self.depth,
+            pos: self.pos,
+        })
     }
 }
 
@@ -173,7 +180,7 @@ impl Node {
         if child_depth >= MAX_NODE_DEPTH {
             return Err(ExprError::at(pos, "expression is too long or too deeply nested"));
         }
-        Ok(Node { kind, depth: child_depth + 1, pos })
+        Ok(Node { kind, grouped: false, depth: child_depth + 1, pos })
     }
 
     /// Visits this node and all descendants, parents first.

@@ -95,8 +95,10 @@ fn fits_match_scipy() {
             near(&what("KS p"), r.ks_p, 1.0 - kolmogorov_cdf(c.data.len(), r.ks_d), 1e-12, 1e-12);
         }
         match fam {
-            Family::Normal | Family::Lognormal => assert!((0.0..=1.0).contains(&r.ad_p), "{}", what("AD p")),
-            _ => assert!(r.ad_p.is_nan()),
+            Family::Normal | Family::Lognormal => {
+                assert!(matches!(r.ad_p, Some(GofP::Value(p)) if (0.0..=1.0).contains(&p)), "{}", what("AD p"));
+            }
+            _ => assert!(r.ad_p.is_some()),
         }
     }
 }
@@ -148,11 +150,22 @@ fn gamma_quantiles_for_a_small_shape_reach_the_lower_tail() {
 }
 
 #[test]
-fn an_exponential_fit_with_a_zero_has_an_infinite_a2() {
+fn an_exponential_fit_leaves_the_zeros_out_of_a2() {
+    // 58 numbers above 0.5 and two zeros: the sum over the 58, and the scale of the data is free.
+    let mut x: Vec<f64> = (0..58).map(|i| 0.5 - (1.0 - (i as f64 + 0.5) / 58.0).ln()).collect();
+    x.extend([0.0, 0.0]);
+    let r = dist_fit(Family::Exponential, &x).unwrap();
+    x.sort_by(|a, b| a.total_cmp(b));
+    let u: Vec<f64> = x.iter().map(|v| v / r.params[0]).collect();
+    let sum: f64 = (2..60).map(|i| (2 * i + 1) as f64 * ((-(-u[i]).exp_m1()).ln() - u[59 - i])).sum();
+    near("A2", r.ad, -60.0 - sum / 60.0, 1e-12, 1e-12);
+    let scaled = dist_fit(Family::Exponential, &x.iter().map(|v| v * 1e-9).collect::<Vec<_>>()).unwrap();
+    near("A2 of scaled data", scaled.ad, r.ad, 1e-10, 1e-10);
+    assert!(r.ad > 0.0 && r.ad_p.is_some());
+    // Nothing above 0 is left for mostly zeros: no statistic and no p, but still a fit.
     let r = dist_fit(Family::Exponential, &[0.0, 0.0, 1.0, 2.0, 0.5]).unwrap();
-    assert_eq!(r.ad, f64::INFINITY);
+    assert!(r.ad.is_nan() && r.ad_p.is_none());
     assert!(r.log_likelihood.is_finite() && r.aic.is_finite() && r.ks_d > 0.0);
-    // without a zero, A2 is finite
     assert!(dist_fit(Family::Exponential, &[0.1, 1.0, 2.0, 0.5]).unwrap().ad.is_finite());
 }
 
@@ -273,9 +286,9 @@ fn extreme_magnitudes_give_a_result_or_an_error_never_a_panic() {
             if let Ok(r) = fit_with_timeout(fam, data.clone()) {
                 assert!(r.params.iter().all(|p| p.is_finite()), "{} {data:?}: {:?}", fam.name(), r.params);
                 assert!(r.log_likelihood.is_finite() && r.ks_d.is_finite());
-                // A2 is infinite only for an exponential fit to data that contain 0 (F(0) = 0)
+                // A2 is missing only for an exponential fit to data that contain 0 (F(0) = 0)
                 let zero = fam == Family::Exponential && data.contains(&0.0);
-                assert!(r.ad.is_finite() || (zero && r.ad == f64::INFINITY), "{} {data:?}: A2 {}", fam.name(), r.ad);
+                assert!(r.ad.is_finite() || (zero && r.ad.is_nan()), "{} {data:?}: A2 {}", fam.name(), r.ad);
             }
         }
     }
@@ -301,7 +314,7 @@ fn the_anderson_darling_p_is_the_p_of_the_normality_test() {
         let x: Vec<f64> =
             if fam == Family::Lognormal { c.data.iter().map(|v| v.ln()).collect() } else { c.data.to_vec() };
         let t = anderson_darling(&x).unwrap();
-        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p, t.p, 1e-9, 1e-12);
+        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p.unwrap().parts().1, t.p, 1e-9, 1e-12);
         near(&format!("{} {} A2", c.name, fam.name()), r.ad, t.statistic, 1e-9, 1e-12);
     }
 }

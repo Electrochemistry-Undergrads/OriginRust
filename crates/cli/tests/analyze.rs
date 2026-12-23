@@ -1229,6 +1229,15 @@ fn distribution_fit_and_probability_plots_run_from_the_command_line() {
         assert!(out.contains(name), "{name}: {out}");
     }
     assert!(out.contains("DistFit1") && out.contains("lowest AIC"), "{out}");
+    assert!(out.contains("SD of Estimate"), "{out}");
+    // every test has a p-value, a bound where the table of critical values ends, and a decision
+    for text in ["K-S modified test 0.1", "(p >0.15, Can't reject Normal)", "(p >0.25, Can't reject Gamma)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    for text in ["(p >0.1, Can't reject Weibull)", "(p >=0.25, Can't reject Weibull)"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    assert!(!out.contains("(p --"), "{out}");
     let (ok, out, err) = argos(&["analyze", "distfit", file, "--y", "x", "--family", "gamma,weibull"]);
     assert!(ok, "{err}");
     assert!(out.contains("Gamma") && out.contains("Weibull") && !out.contains("Lognormal"), "{out}");

@@ -1483,9 +1483,30 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    PasteLegendStyles {
+    /// Paste Format To of a legend format onto one axis.
+    PasteLegendAxis {
         graph: WindowId,
         layer: usize,
+        y: bool,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All with a legend format; with an axis format, the kinds that
+    /// change nothing.
+    PasteLegendOntoPage {
+        graph: WindowId,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// A plot's Paste Format To.
+    PastePlotFormat {
+        graph: WindowId,
+        layer: usize,
+        plot: usize,
+        kind: argos_core::format_clip::AllKind,
+    },
+    /// The page's Paste Format To > All Legends.
+    PasteAllLegends {
+        graph: WindowId,
+        part: argos_core::format_clip::LegendPart,
     },
     /// A legend's Copy Format > Dimensions or All (T179).
     CopyLegendFormat {

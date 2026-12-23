@@ -190,66 +190,102 @@ pub struct ChainResult {
 
 /// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
 /// the 2nd Derivative method at its Auto settings ("Number of Points to Find" = `points`, 8 by
-/// default), measured in analysis-tools.md 11.5:
+/// default; analysis-tools 11.5; Origin's `ocmath_find_baseline_part_by_small_curvature` and the pick
+/// in its `auto_find_baseline_anchor_points`), by rising X:
 ///
-/// - the candidates are the rows where the second derivative (central differences; the first and
-///   last row take their neighbour's) is at most 2.6 % of its largest size, leaving out runs of a
-///   single row (such as a peak's inflection point); a curve with the same curvature everywhere
-///   has no candidates;
-/// - with C candidates and the step C / `points` (rounded down), the candidates number 0, step,
-///   2 step, ... up to `points` - 1 of them are anchors, and the last row is always one; the first
-///   row is always one too.
+/// - the data, sorted by X, is smoothed by the average of each value and up to 3 neighbours on each
+///   side (as many on one side as on the other, so fewer near the ends);
+/// - it is differentiated twice (the mean of the two neighbouring slopes; the one slope at an end);
+/// - a row is flat when that second derivative is at most 0.05 of its largest size; a candidate is a
+///   flat row whose neighbours are flat too (at an end the row itself is enough);
+/// - a parabola is fitted to the candidates, and those whose distance from it is above
+///   min + 0.8 (max - min) of the distances are dropped;
+/// - of the N candidates left, with p = min(`points`, N) and the step (N - 1) / p (rounded down, at
+///   least 1), the anchors are the candidates number 0, step, 2 step, ... (starting again at 1, 2, ...
+///   when these run out), p - 1 of them, and the last candidate;
+/// - with fewer than 3 candidates, or fewer than 2 left, the anchors are the two ends of the data.
 ///
-/// This reproduces Origin's anchors for one and for two peaks on a straight or curved baseline
-/// (401 points) exactly, except two peaks on a curved baseline, where three anchors are 1 to 4
-/// rows away (Origin found the same anchors as on the straight baseline); for much finer or coarser
-/// sampling Origin's threshold moves a little, so anchors can be a few rows away. The anchors that
-/// move lie on the flat baseline, so the baseline itself hardly changes.
+/// Where the candidates lie exactly on a parabola (noiseless straight or parabolic stretches) the
+/// distances are rounding noise and Origin drops rows that no other program can predict; Argos then
+/// drops none.
 pub fn second_derivative_anchors(x: &[f64], y: &[f64], points: usize) -> Vec<usize> {
-    let n = x.len().min(y.len());
+    second_derivative_anchors_smoothed(x, y, points, 3)
+}
+
+/// [`second_derivative_anchors`] with `half` neighbours on each side in the smoothing. The Peak
+/// Analyzer uses 3; the Quick Peaks gadget's baseline is Origin's `bl_auto_find_baseline_points`,
+/// which uses 1.
+pub fn second_derivative_anchors_smoothed(x: &[f64], y: &[f64], points: usize, half: usize) -> Vec<usize> {
+    let mut rows: Vec<usize> = (0..x.len().min(y.len())).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
+    rows.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+    let n = rows.len();
     if n < 3 {
-        return (0..n).collect();
+        return rows;
     }
-    let mut d2 = vec![f64::NAN; n];
-    for i in 1..n - 1 {
-        let (h0, h1) = (x[i] - x[i - 1], x[i + 1] - x[i]);
-        let v = 2.0 * ((y[i + 1] - y[i]) / h1 - (y[i] - y[i - 1]) / h0) / (h0 + h1);
-        d2[i] = if v.is_finite() { v } else { f64::NAN };
-    }
-    d2[0] = d2[1];
-    d2[n - 1] = d2[n - 2];
+    let xs: Vec<f64> = rows.iter().map(|&i| x[i]).collect();
+    let ys: Vec<f64> = rows.iter().map(|&i| y[i]).collect();
+    let smoothed: Vec<f64> = (0..n)
+        .map(|i| {
+            let h = half.min(i).min(n - 1 - i);
+            ys[i - h..=i + h].iter().sum::<f64>() / (2 * h + 1) as f64
+        })
+        .collect();
+    let derivative = |v: &[f64]| -> Vec<f64> {
+        let slope: Vec<f64> = (1..n).map(|i| (v[i] - v[i - 1]) / (xs[i] - xs[i - 1])).collect();
+        (0..n).map(|i| (slope[i.saturating_sub(1)] + slope[i.min(n - 2)]) / 2.0).collect()
+    };
+    let d2 = derivative(&derivative(&smoothed));
     let largest = d2.iter().filter(|v| v.is_finite()).fold(0.0_f64, |m, v| m.max(v.abs()));
-    let small: Vec<bool> = d2.iter().map(|v| v.is_finite() && v.abs() <= 0.026 * largest).collect();
-    let mut candidates = Vec::new();
-    let mut i = 0;
-    while i < n {
-        if small[i] {
-            let start = i;
-            while i < n && small[i] {
-                i += 1;
-            }
-            if i - start >= 2 {
-                candidates.extend(start..i);
-            }
-        } else {
-            i += 1;
+    let flat: Vec<bool> = d2.iter().map(|v| v.is_finite() && v.abs() <= 0.05 * largest).collect();
+    let candidates: Vec<usize> =
+        (0..n).filter(|&i| flat[i] && (i == 0 || i == n - 1 || (flat[i - 1] && flat[i + 1]))).collect();
+    let kept = near_parabola(&xs, &ys, &candidates);
+    if kept.len() < 2 {
+        return vec![rows[0], rows[n - 1]];
+    }
+    let count = kept.len();
+    let p = points.max(2).min(count);
+    let step = ((count - 1) / p).max(1);
+    let per_pass = (count - 1) / step;
+    let mut out: Vec<usize> = (0..p - 1).map(|k| rows[kept[(k % per_pass) * step + k / per_pass]]).collect();
+    out.push(rows[kept[count - 1]]);
+    out.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+    out
+}
+
+/// The `candidates` (indices into `x` and `y`) that are not among the farthest from the parabola
+/// fitted to all of them: distance at most min + 0.8 (max - min). Empty when no parabola can be
+/// fitted (fewer than 3 candidates).
+fn near_parabola(x: &[f64], y: &[f64], candidates: &[usize]) -> Vec<usize> {
+    let count = candidates.len();
+    if count < 3 {
+        return Vec::new();
+    }
+    let mean = candidates.iter().map(|&i| x[i]).sum::<f64>() / count as f64;
+    let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(u, v)| u * v).sum::<f64>();
+    // Orthogonal polynomials of degree 0, 1 and 2 over the candidates' X.
+    let t: Vec<f64> = candidates.iter().map(|&i| x[i] - mean).collect();
+    let mut basis = [vec![1.0; count], t.clone(), t.iter().map(|v| v * v).collect::<Vec<f64>>()];
+    let mut rest: Vec<f64> = candidates.iter().map(|&i| y[i]).collect();
+    for k in 0..3 {
+        for j in 0..k {
+            let size = dot(&basis[j], &basis[j]);
+            let f = if size > 0.0 { dot(&basis[k], &basis[j]) / size } else { 0.0 };
+            let lower = basis[j].clone();
+            basis[k].iter_mut().zip(lower).for_each(|(v, l)| *v -= f * l);
+        }
+        let size = dot(&basis[k], &basis[k]);
+        if size > 0.0 {
+            let f = dot(&rest, &basis[k]) / size;
+            rest.iter_mut().zip(&basis[k]).for_each(|(v, b)| *v -= f * b);
         }
     }
-    let points = points.max(2);
-    let step = candidates.len() / points;
-    let mut rows: Vec<usize> = if step == 0 {
-        candidates.clone()
-    } else {
-        (0..points - 1).map(|k| k * step).filter(|&k| k < candidates.len()).map(|k| candidates[k]).collect()
-    };
-    if rows.first() != Some(&0) {
-        rows.insert(0, 0);
-    }
-    if rows.last() != Some(&(n - 1)) {
-        rows.push(n - 1);
-    }
-    rows.dedup();
-    rows
+    let distance: Vec<f64> = rest.iter().map(|v| v.abs()).collect();
+    let low = distance.iter().copied().fold(f64::INFINITY, f64::min);
+    let high = distance.iter().copied().fold(0.0_f64, f64::max);
+    let scale = candidates.iter().map(|&i| y[i].abs()).fold(0.0_f64, f64::max);
+    let limit = if high - low <= 1e-12 * scale { high } else { 0.2 * low + 0.8 * high };
+    candidates.iter().zip(distance).filter(|(_, d)| *d <= limit).map(|(&i, _)| i).collect()
 }
 
 /// Anchors of [`ChainBaseline::AutoMinima`].
@@ -276,75 +312,102 @@ pub fn auto_minima_anchors(x: &[f64], y: &[f64], n: usize) -> Vec<(f64, f64)> {
 /// stretches (the default of `ocmath_create_baseline_end_weighted_linear`, analysis-tools 11.7).
 const EPW_SMOOTH: f64 = 0.06;
 
-/// The anchor rows of Origin 2016's End Points Weighted baseline (T328, analysis-tools 11.7; Origin
-/// computes it in `ocmath_create_baseline_end_weighted_linear`). With `n` rows, m = `end_fraction` n
-/// and P = 0.06 x 2m:
+/// The anchor rows of Origin's End Points Weighted baseline (T328, analysis-tools 11.7; Origin
+/// computes it in `ocmath_create_baseline_end_weighted_linear`). With `n` rows and m =
+/// floor(`end_fraction` n):
 ///
-/// - each row's residual is its value less the mean of the W = floor(P) (made odd) rows centred on it;
-/// - the candidates are the rows floor(P) .. floor(m) - 1 - floor(ceil(P)/2) of the start (up to
-///   floor(m) when ceil(P) <= 3) and (n-1-floor(m)) + floor(ceil(P)/2) .. n-1-(floor(P)+2) of the end;
-/// - a candidate j is kept when the residuals of rows j, j+1 and j+2 are all within the tolerance
-///   T = 0.0011 x the data range.
+/// - the two end stretches, rows 0..=m and the last m rows, are joined into one series of N rows
+///   (all rows when 2m + 1 >= n);
+/// - the series is smoothed by the adjacent average over w = floor(0.06 N) rows (made odd, rounding
+///   down);
+/// - among the rows w .. N - w - 1 whose value differs from the smoothed one by less than a tolerance
+///   T, the first row of every three consecutive ones is an anchor;
+/// - T starts at 0.1 / N times the total variation of the series (the sum of the steps between
+///   neighbours) and grows by a factor 1.1 until there are five anchors; after 500 tries the anchors
+///   are the first and the last row of the series (flat data).
 ///
-/// This reproduces Origin's rows exactly on smooth curves and with single outliers, two outliers or
-/// steps of any size, on rescaled or offset data (`tests/origin_epw.rs`), except that on some curves
-/// Origin's right stretch starts one or two rows earlier. On rippled or noisy data, where few rows
-/// pass, Origin raises the tolerance by a rule that was not found; Argos then raises T by half its
-/// start value until at least five rows are kept (all of them if there are fewer), which keeps rows of
-/// the same kind (pairs at the ripple's tops and bottoms) but not always the same ones. Flat data keep
-/// every candidate row. The rows come back sorted, each once.
+/// Fewer than five rows, or a fraction that holds no row, give none. A fraction above one half is
+/// taken as one half. Rows come back in row order.
 pub fn end_points_weighted_anchors(y: &[f64], end_fraction: f64) -> Vec<usize> {
     let n = y.len();
-    if n < 3 || end_fraction.is_nan() || end_fraction <= 0.0 {
+    if n < 5 || end_fraction.is_nan() || end_fraction <= 0.0 {
         return Vec::new();
     }
-    // Each end stretch is at most half the rows (Origin's End Points(%) box stops at 50).
-    let m = end_fraction.min(0.5) * n as f64;
-    let l = (m.floor() as usize).min(n - 1);
-    let p = EPW_SMOOTH * 2.0 * m;
-    let floor_p = p.floor() as usize;
-    let w = floor_p.max(1) | 1;
-    let h = w / 2;
-    let mut r = vec![f64::NAN; n];
-    for k in h..n.saturating_sub(h) {
-        let win = &y[k - h..=k + h];
-        r[k] = y[k] - win.iter().sum::<f64>() / w as f64;
+    let m = (end_fraction.min(0.5) * n as f64) as usize;
+    if m < 1 {
+        return Vec::new();
     }
-    let ceil_p = p.ceil() as usize;
-    let b = ceil_p / 2;
-    let start = floor_p.max(1);
-    let left_end = if ceil_p > 3 { (l + 1).saturating_sub(b + 2) } else { l };
-    let right_start = (n - 1 - l).saturating_add(b);
-    let right_end = (n - 1).saturating_sub(floor_p.saturating_add(2));
-    // The two ranges can overlap when the stretches are half the data: keep each row once, in order.
-    let rows: std::collections::BTreeSet<usize> =
-        (start..=left_end.min(n - 1)).chain(right_start..=right_end).filter(|&j| j + 2 < n).collect();
-    let q: Vec<(usize, f64)> = rows
-        .into_iter()
-        .filter(|&j| r[j..j + 3].iter().all(|v| v.is_finite()))
-        .map(|j| (j, r[j..j + 3].iter().fold(0.0_f64, |a, &v| a.max(v.abs()))))
+    let rows: Vec<usize> = if 2 * m + 1 < n { (0..=m).chain(n - m..n).collect() } else { (0..n).collect() };
+    let v: Vec<f64> = rows.iter().map(|&i| y[i]).collect();
+    let len = v.len();
+    let window = ((len as f64 * EPW_SMOOTH) as usize).max(1);
+    let half = (window - 1) / 2;
+    let distance: Vec<f64> = (0..len)
+        .map(|i| {
+            if i < half || i + half >= len {
+                return f64::INFINITY;
+            }
+            let part = &v[i - half..=i + half];
+            (v[i] - part.iter().sum::<f64>() / part.len() as f64).abs()
+        })
         .collect();
-    let finite = y.iter().copied().filter(|v| v.is_finite());
-    let range = finite.clone().fold(f64::NEG_INFINITY, f64::max) - finite.fold(f64::INFINITY, f64::min);
-    let step = 0.0011 * range;
-    // Flat data (or a range too small to scale): every candidate lies on the baseline.
-    if !step.is_finite() || step <= 0.0 || 0.5 * step <= 0.0 {
-        return q.into_iter().map(|e| e.0).collect();
+    let mut tolerance = v.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() * 0.1 / len as f64;
+    for _ in 0..500 {
+        let near: Vec<usize> = (window..len.saturating_sub(window)).filter(|&i| distance[i] < tolerance).collect();
+        let kept: Vec<usize> =
+            near.windows(3).filter(|t| t[1] == t[0] + 1 && t[2] == t[0] + 2).map(|t| rows[t[0]]).collect();
+        if kept.len() >= 5 {
+            return kept;
+        }
+        tolerance *= 1.1;
     }
-    // T = step, raised by half a step at a time until five rows pass (or all of them).
-    let k = q.len().min(5);
-    if k == 0 {
-        return Vec::new();
+    vec![rows[0], rows[len - 1]]
+}
+
+/// The points of the End Points Weighted baseline, by rising X: the data at
+/// [`end_points_weighted_anchors`] and, at an end of the data beyond the anchors, one more point
+/// when the line through the two outermost anchors leaves the trend: with s the slope of a straight
+/// line fitted to the k outermost anchors (k = 5, or 5 % of their number above 100) and t the slope
+/// of the two outermost ones, the end point lies on the slope s from the outermost anchor when
+/// 2 |t - s| / (|s| + |t|) > 0.5.
+pub fn end_points_weighted_points(x: &[f64], y: &[f64], end_fraction: f64) -> Vec<(f64, f64)> {
+    let n = x.len().min(y.len());
+    let mut p: Vec<(f64, f64)> =
+        end_points_weighted_anchors(&y[..n], end_fraction).into_iter().map(|i| (x[i], y[i])).collect();
+    p.sort_by(|a, b| a.0.total_cmp(&b.0));
+    p.dedup_by(|a, b| a.0 == b.0);
+    let count = p.len();
+    if count < 2 {
+        return p;
     }
-    let mut values: Vec<f64> = q.iter().map(|e| e.1).collect();
-    values.sort_by(f64::total_cmp);
-    let needed = values[k - 1];
-    let half = 0.5 * step;
-    let mut tol = step + ((needed - step) / half).ceil().max(0.0) * half;
-    if tol < needed {
-        tol += half;
+    let k = if count as f64 * 0.05 <= 5.0 { count.min(5) } else { (count as f64 * 0.05) as usize };
+    let slope = |part: &[(f64, f64)]| {
+        let size = part.len() as f64;
+        let mx = part.iter().map(|q| q.0).sum::<f64>() / size;
+        let my = part.iter().map(|q| q.1).sum::<f64>() / size;
+        let sxy: f64 = part.iter().map(|q| (q.0 - mx) * (q.1 - my)).sum();
+        sxy / part.iter().map(|q| (q.0 - mx).powi(2)).sum::<f64>()
+    };
+    let leaves = |trend: f64, outer: f64| {
+        let size = trend.abs() + outer.abs();
+        size != 0.0 && 2.0 * (outer - trend).abs() / size > 0.5
+    };
+    let lo = x[..n].iter().copied().fold(f64::INFINITY, f64::min);
+    let hi = x[..n].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    if lo < p[0].0 {
+        let trend = slope(&p[..k]);
+        if leaves(trend, (p[1].1 - p[0].1) / (p[1].0 - p[0].0)) {
+            p.insert(0, (lo, p[0].1 - (p[0].0 - lo) * trend));
+        }
     }
-    q.into_iter().filter(|e| e.1 <= tol).map(|e| e.0).collect()
+    let l = p.len();
+    if p[l - 1].0 < hi {
+        let trend = slope(&p[l - k..]);
+        if leaves(trend, (p[l - 1].1 - p[l - 2].1) / (p[l - 1].0 - p[l - 2].0)) {
+            p.push((hi, (hi - p[l - 1].0) * trend + p[l - 1].1));
+        }
+    }
+    p
 }
 
 fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMethod> {
@@ -375,12 +438,7 @@ fn baseline_method(x: &[f64], y: &[f64], b: &ChainBaseline) -> Option<BaselineMe
         }
         ChainBaseline::Als(o) => BaselineMethod::Als(*o),
         ChainBaseline::EndPointsWeighted { end_percent } => {
-            let mut p: Vec<(f64, f64)> = end_points_weighted_anchors(&y[..n], end_percent / 100.0)
-                .into_iter()
-                .map(|i| (x[i], y[i]))
-                .filter(|(a, b)| a.is_finite() && b.is_finite())
-                .collect();
-            p.dedup_by(|a, b| a.0 == b.0);
+            let p = end_points_weighted_points(&x[..n], &y[..n], end_percent / 100.0);
             if p.len() < 2 {
                 return None;
             }
@@ -859,8 +917,7 @@ mod tests {
         assert_eq!(second_derivative_anchors(&x, &two, 8), [0, 32, 64, 165, 197, 304, 336, 400]);
         let curved: Vec<f64> =
             x.iter().map(|&t| 0.5 + 0.003 * (t - 7.0).powi(2) + g(t, 5.0, 0.5) + 0.6 * g(t, 12.0, 0.8)).collect();
-        // Origin: [0, 32, 64, 165, 197, 304, 336, 400], the anchors of the straight baseline.
-        assert_eq!(second_derivative_anchors(&x, &curved, 8), [0, 31, 62, 164, 195, 301, 332, 400]);
+        assert_eq!(second_derivative_anchors(&x, &curved, 8), [0, 32, 64, 165, 197, 304, 336, 400]);
         // A curve with the same curvature everywhere has no candidates: only the ends.
         let bowl: Vec<f64> = x.iter().map(|&t| 0.5 + 0.003 * (t - 7.0).powi(2)).collect();
         assert_eq!(second_derivative_anchors(&x, &bowl, 8), [0, 400]);

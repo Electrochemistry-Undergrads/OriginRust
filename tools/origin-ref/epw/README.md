@@ -13,3 +13,6 @@ module `anchors(x, y, endsize, smoothwin, method)` against them; `final.py` is t
 (`calc::end_points_weighted_anchors`): 54 rows differ over the 73 cases (42 on rippled or noisy data,
 4 at the right stretch's first row, 2 with smoothing 0, 6 with the median method). `evalrule.py` reads
 `cases.json` from its own folder, so run `pack.py` there with the dumps alongside, or copy `cases.json`.
+
+Since 2026-12-23 the rule is known (analysis-tools 11.7) and `../cases/epw.json` compares whole baselines;
+`final.py` and its 54 differing rows are the earlier approximation, kept as a record.

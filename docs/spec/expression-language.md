@@ -110,7 +110,7 @@ A time less than half a millisecond before midnight counts as 0:00 for `hour`, `
 
 ### Measured sweep of the functions (T08, 2026-12-22 and 2026-12-23)
 
-2387 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+2365 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
 `crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
 above with Origin on ordinary, edge and missing arguments. Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
@@ -175,6 +175,10 @@ Measured and not copied (all `known` cases):
   `total(col(A)*i)` is `total(col(A))` times 1, 2, 2, 2, ... by the outer row. Argos evaluates it row by
   row.
 - `-col(A)[i]` inside `date`/`time` loses its minus in every row but the second.
+- In a newly started Origin `pi` in a column formula is 3.1415926535898 (14 digits); after some session state
+  that was not identified it is the full double, which Argos uses. A one-argument function given two
+  arguments, and `degrees`, `radians`, `erf`, `erfc` given none, read leftover memory. No fixture records
+  either.
 
 ### Text values and string functions
 

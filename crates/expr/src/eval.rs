@@ -604,7 +604,9 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             }
             Func::IfElse => C::Cond(b(&args[0])?, b(&args[1])?, b(&args[2])?),
             Func::Na => C::Num(NA),
-            Func::N(f, _) => C::N(f, args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?),
+            Func::N(f, _) | Func::Span(f, ..) => {
+                C::N(f, args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?)
+            }
             Func::Clock { date_only } => {
                 let now = host.now();
                 C::Num(if date_only { now.floor() } else { now })
@@ -655,6 +657,18 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
     }
 }
 
+/// Calls `f` with the values of `args`, on the stack for up to ten of them (`angleint2`).
+fn call_n<T>(f: FnN, args: &[T], value: impl Fn(&T) -> f64) -> f64 {
+    let mut buf = [0.0; 10];
+    funcs::finite(match buf.get_mut(..args.len()) {
+        Some(slots) => {
+            slots.iter_mut().zip(args).for_each(|(slot, a)| *slot = value(a));
+            f(slots)
+        }
+        None => f(&args.iter().map(value).collect::<Vec<_>>()),
+    })
+}
+
 fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
     match c {
         C::Num(v) => *v,
@@ -694,13 +708,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             let first = it.next().unwrap_or(NA);
             if *max { it.fold(first, max2) } else { it.fold(first, min2) }
         }
-        C::N(f, args) => {
-            let mut buf = [0.0; 4];
-            for (slot, a) in buf.iter_mut().zip(args) {
-                *slot = ev(host, a, row);
-            }
-            funcs::finite(f(&buf[..args.len().min(4)]))
-        }
+        C::N(f, args) => call_n(*f, args, |a| ev(host, a, row)),
         C::Rand { gauss, state } => {
             if *gauss {
                 funcs::normal(state)
@@ -948,7 +956,7 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
             }
             Func::U(f) => V::U(f, b(&args[0], false)?),
             Func::B(f) => V::B(funcs::power_for(f, host.fitting_power()), b(&args[0], false)?, b(&args[1], false)?),
-            Func::N(f, _) => V::N(f, list(args)?),
+            Func::N(f, _) | Func::Span(f, ..) => V::N(f, list(args)?),
             Func::MinMax { max } => V::MinMax(max, list(args)?),
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
             _ => return Err(ExprError::at(n.pos(), "text cannot be used in this function")),
@@ -1041,13 +1049,7 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
         }
         V::U(f, a) => Value::Num(funcs::finite(f(num(a)))),
         V::B(f, a, b) => Value::Num(funcs::finite(f(num(a), num(b)))),
-        V::N(f, args) => {
-            let mut buf = [0.0; 4];
-            for (slot, a) in buf.iter_mut().zip(args) {
-                *slot = num(a);
-            }
-            Value::Num(funcs::finite(f(&buf[..args.len().min(4)])))
-        }
+        V::N(f, args) => Value::Num(call_n(*f, args, num)),
         V::MinMax(max, args) => {
             let mut it = args.iter().map(num);
             let first = it.next().unwrap_or(NA);

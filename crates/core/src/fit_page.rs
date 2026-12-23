@@ -76,7 +76,7 @@ impl Graph {
         }
         // An invalidly linked layer stands on the page too (Graph::link_parent): move it as well.
         let invalid: Vec<usize> = (0..self.layers.len())
-            .filter(|&i| self.layers[i].link.is_some() && self.link_parent(i).is_none())
+            .filter(|&i| self.layers[i].link.is_some() && self.frame_parent(i).is_none())
             .collect();
         for i in invalid {
             let f = &mut self.layers[i].frame;

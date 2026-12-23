@@ -1655,8 +1655,9 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                         layer.link.as_mut().map_or(&mut none, |k| if axis == "X" { &mut k.x } else { &mut k.y });
                     ui.radio_value(value, ScaleLink::None, "None");
                     ui.radio_value(value, ScaleLink::Straight, "Straight (1 to 1)");
-                    let not_yet = "Not in Argos yet: the scale is a formula of the parent's";
-                    ui.add_enabled(false, egui::RadioButton::new(false, "Align")).on_disabled_hover_text(not_yet);
+                    let align = matches!(value, ScaleLink::Align { .. });
+                    ui.add_enabled(false, egui::RadioButton::new(align, "Align"))
+                        .on_disabled_hover_text("Set it in Layer Management > Link.");
                     let boxes = |ui: &mut egui::Ui, labels: &[String]| {
                         for label in labels {
                             ui.horizontal(|ui| {
@@ -1669,7 +1670,11 @@ fn link_tab(ui: &mut egui::Ui, graph: &mut Graph, l: usize) {
                             });
                         }
                     };
-                    boxes(ui, &[axis.to_string()]);
+                    if let ScaleLink::Align { at } = value {
+                        ui.label(format!("{axis} = {at}"));
+                    } else {
+                        boxes(ui, &[axis.to_string()]);
+                    }
                     let custom = matches!(value, ScaleLink::Custom { .. });
                     ui.add_enabled(false, egui::RadioButton::new(custom, "Custom"))
                         .on_disabled_hover_text("Set endpoint formulas in New Layer (Axes).");

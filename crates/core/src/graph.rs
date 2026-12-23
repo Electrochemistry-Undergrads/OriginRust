@@ -185,6 +185,13 @@ impl Graph {
         (link.parent < index && self.layers[link.parent].link.is_none()).then_some(link.parent)
     }
 
+    /// The layer whose frame layer `index` is measured in: its valid parent when the link's units
+    /// are "% of Linked Layer". In any other unit the linked layer keeps its own place on the page
+    /// (Origin: only its scales follow).
+    pub fn frame_parent(&self, index: usize) -> Option<usize> {
+        self.link_parent(index).filter(|_| self.layers[index].link_options.units == LinkUnit::LinkedLayer)
+    }
+
     /// The link of layer `index` when it is valid (see [`Graph::link_parent`]).
     pub fn valid_link(&self, index: usize) -> Option<&LayerLink> {
         self.link_parent(index)?;
@@ -211,9 +218,10 @@ impl Graph {
     /// layer. A right Y layer has the place of the layer it belongs to; a panel linked to the first
     /// panel of a stack has a place of its own (graphing spec section 15).
     pub fn place(&self, index: usize) -> Frame {
-        match self.link_parent(index) {
-            Some(_) => self.layers[index].frame,
-            None => Frame::WHOLE,
+        match (self.link_parent(index), self.frame_parent(index)) {
+            (Some(p), None) => self.layers[index].frame.relative_to(self.layers[p].frame),
+            (Some(_), Some(_)) => self.layers[index].frame,
+            (None, _) => Frame::WHOLE,
         }
     }
 
@@ -224,11 +232,19 @@ impl Graph {
     pub fn resize_page(&mut self, width_pt: f64, height_pt: f64, keep_layer_size: bool) {
         if keep_layer_size && width_pt > 0.0 && height_pt > 0.0 {
             let (kx, ky) = (self.page.width_pt / width_pt, self.page.height_pt / height_pt);
-            for layer in self.layers.iter_mut().filter(|l| l.link.is_none()) {
-                layer.frame.left *= kx;
-                layer.frame.width *= kx;
-                layer.frame.top *= ky;
-                layer.frame.height *= ky;
+            for i in 0..self.layers.len() {
+                if self.layers[i].link.is_none() {
+                    scale_frame(&mut self.layers[i].frame, kx, ky);
+                }
+            }
+        }
+        // A linked layer in an absolute unit keeps that size and place whatever the page does.
+        if width_pt > 0.0 && height_pt > 0.0 {
+            let (kx, ky) = (self.page.width_pt / width_pt, self.page.height_pt / height_pt);
+            for i in 0..self.layers.len() {
+                if self.link_parent(i).is_some() && self.layers[i].link_options.units.is_absolute() {
+                    scale_frame(&mut self.layers[i].frame, kx, ky);
+                }
             }
         }
         self.page.width_pt = width_pt;
@@ -250,19 +266,41 @@ impl Graph {
         {
             return false;
         }
-        let on_page = match self.link_parent(index) {
-            Some(p) => self.layers[index].frame.within(self.layers[p].frame),
-            None => self.layers[index].frame,
-        };
+        let on_page = self.page_frame(index);
+        let old_parent = self.layers[index].link.as_ref().map(|k| k.parent);
         let layer = &mut self.layers[index];
         let (x, y) = layer.link.take().map_or((ScaleLink::None, ScaleLink::None), |k| (k.x, k.y));
         layer.link = parent.map(|parent| LayerLink { parent, x, y });
-        let frame = match parent {
+        // Origin picks "% of Linked Layer" when the Link To layer changes, "% of Page" on unlinking.
+        if old_parent != parent {
+            layer.link_options.units = match parent {
+                Some(_) => LinkUnit::LinkedLayer,
+                None => LinkUnit::Page,
+            };
+        }
+        self.layers[index].frame = match self.frame_parent(index) {
             Some(p) => on_page.relative_to(self.layers[p].frame),
             None => on_page,
         };
-        self.layers[index].frame = frame;
         true
+    }
+
+    /// Changes the units of layer `index`'s link and the reposition-parent switch, keeping its place
+    /// on the page. An unlinked layer keeps both as they are.
+    pub fn set_link_options(&mut self, index: usize, units: LinkUnit, reposition_parent: bool) {
+        if self.link_parent(index).is_none() {
+            return;
+        }
+        let on_page = self.page_frame(index);
+        self.layers[index].link_options.units = units;
+        // Origin writes the switch only together with "% of Linked Layer".
+        if units == LinkUnit::LinkedLayer {
+            self.layers[index].link_options.reposition_parent = reposition_parent;
+        }
+        self.layers[index].frame = match self.frame_parent(index) {
+            Some(p) => on_page.relative_to(self.layers[p].frame),
+            None => on_page,
+        };
     }
 
     /// Whether another layer is linked to layer `index`.
@@ -324,6 +362,74 @@ impl Graph {
         self.same_frame(index)
             .into_iter()
             .find(|&i| self.link_parent(i).is_some() && self.layers[i].y_axis.side == AxisSide::Opposite)
+    }
+}
+
+fn scale_frame(f: &mut Frame, kx: f64, ky: f64) {
+    f.left *= kx;
+    f.width *= kx;
+    f.top *= ky;
+    f.height *= ky;
+}
+
+/// The unit a linked layer's size and position are kept in (Layer Management > Link > Units).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkUnit {
+    Page,
+    Inch,
+    Cm,
+    Mm,
+    /// A dot of the page (600 per inch).
+    Pixel,
+    Point,
+    /// Fractions of the parent's frame: the layer moves and grows with the parent.
+    #[default]
+    LinkedLayer,
+}
+
+impl LinkUnit {
+    pub const ALL: [LinkUnit; 7] = [
+        LinkUnit::Page,
+        LinkUnit::Inch,
+        LinkUnit::Cm,
+        LinkUnit::Mm,
+        LinkUnit::Pixel,
+        LinkUnit::Point,
+        LinkUnit::LinkedLayer,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LinkUnit::Page => "% of Page",
+            LinkUnit::Inch => "inch",
+            LinkUnit::Cm => "cm",
+            LinkUnit::Mm => "mm",
+            LinkUnit::Pixel => "pixel",
+            LinkUnit::Point => "point",
+            LinkUnit::LinkedLayer => "% of Linked Layer",
+        }
+    }
+
+    /// Whether the unit is a length on paper, so that a change of page size leaves it alone.
+    pub fn is_absolute(self) -> bool {
+        !matches!(self, LinkUnit::Page | LinkUnit::LinkedLayer)
+    }
+}
+
+/// How a linked layer's place follows its parent.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct LinkOptions {
+    #[serde(default)]
+    pub units: LinkUnit,
+    /// "When dragged to reposition, also reposition parent layer".
+    #[serde(default)]
+    pub reposition_parent: bool,
+}
+
+impl LinkOptions {
+    pub fn is_default(&self) -> bool {
+        *self == LinkOptions::default()
     }
 }
 
@@ -391,6 +497,9 @@ impl Frame {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Layer {
     pub frame: Frame,
+    /// Units and drag behaviour of the layer's link; meaningless without one.
+    #[serde(default, skip_serializing_if = "LinkOptions::is_default")]
+    pub link_options: LinkOptions,
     pub x_axis: Axis,
     pub y_axis: Axis,
     pub plots: Vec<Plot>,
@@ -1245,6 +1354,9 @@ pub enum ScaleLink {
     Straight,
     /// The child's own scale with endpoints computed from the parent's visible limits.
     Custom { from: String, to: String },
+    /// Origin's "Align": both scales agree at the parent's value `at` (an expression of X1, X2,
+    /// Y1 and Y2); one end of the child's range is kept and the other follows. Empty does nothing.
+    Align { at: String },
 }
 
 /// Which edge of the frame an axis is drawn on.

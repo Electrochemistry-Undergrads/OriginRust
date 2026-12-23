@@ -435,7 +435,12 @@ pub fn defs() -> Vec<Def> {
                         ),
                     ),
                     ("rearrange", b("Arrange panels on the grid. If false, keep the original frames. Default: true.")),
-                    ("add_extra_layers", b("Fill vacant grid cells with independent blank layers. Default: false.")),
+                    (
+                        "add_extra_layers",
+                        b(
+                            "Add one independent blank layer per vacant grid cell. With group_sources they stand at the default layer position, as in Origin; without it, in their cells. Default: false.",
+                        ),
+                    ),
                     (
                         "link",
                         b(

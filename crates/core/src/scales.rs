@@ -159,23 +159,102 @@ pub fn eval_tick_formula(formula: &str, x: f64) -> Option<f64> {
     argos_expr::Expr::parse(formula).ok()?.eval(&host).ok().filter(|v| v.is_finite())
 }
 
+/// A link formula evaluated against the parent's limits.
+fn eval_link(source: &str, x: (f64, f64), y: (f64, f64)) -> Option<f64> {
+    let host = argos_expr::SimpleHost::from_vars([
+        ("X1", x.0),
+        ("X2", x.1),
+        ("Y1", y.0),
+        ("Y2", y.1),
+        ("x1", x.0),
+        ("x2", x.1),
+        ("y1", y.0),
+        ("y2", y.1),
+    ]);
+    argos_expr::Expr::parse(source).ok()?.eval(&host).ok()
+}
+
+/// The number Origin's Align link compares across two scales: [`ScaleKind::forward`] in the units
+/// Origin uses (a plain reciprocal, a probit without the 5, a base-10 logit; measured).
+fn align_unit(scale: ScaleKind, v: f64) -> f64 {
+    match scale {
+        ScaleKind::Reciprocal | ScaleKind::OffsetReciprocal => -scale.forward(v),
+        ScaleKind::Probit => scale.forward(v) - 5.0,
+        ScaleKind::Logit => scale.forward(v) / std::f64::consts::LN_10,
+        _ => scale.forward(v),
+    }
+}
+
+/// The inverse of [`align_unit`].
+fn align_value(scale: ScaleKind, t: f64) -> f64 {
+    match scale {
+        ScaleKind::Reciprocal | ScaleKind::OffsetReciprocal => scale.inverse(-t),
+        ScaleKind::Probit => scale.inverse(t + 5.0),
+        ScaleKind::Logit => scale.inverse(t * std::f64::consts::LN_10),
+        _ => scale.inverse(t),
+    }
+}
+
 impl crate::graph::ScaleLink {
+    /// The parent value an Align link's expression names; `None` for another link, empty text or an
+    /// expression that gives no number.
+    pub fn align_at(&self, x: (f64, f64), y: (f64, f64)) -> Option<f64> {
+        let Self::Align { at } = self else { return None };
+        eval_link(at, x, y).filter(|v| v.is_finite())
+    }
+
+    /// The child's From and To for an Align link. `x` and `y` are the parent's limits, `parent` the
+    /// parent's scale and limits on this dimension, `child` the child's scale and its own limits.
+    ///
+    /// The value `v` of the link's expression sits a fraction `t` along the parent axis; the child's
+    /// axis must show the same scaled number at `t`. Of the two ways to do that (keep From, or keep
+    /// To) Origin takes the one with the longer child range in scaled units, From on a tie.
+    pub fn align_limits(
+        &self,
+        x: (f64, f64),
+        y: (f64, f64),
+        parent: (ScaleKind, (f64, f64)),
+        child: (ScaleKind, (f64, f64)),
+    ) -> Option<(f64, f64)> {
+        let v = self.align_at(x, y)?;
+        let (parent_scale, (pf, pt)) = parent;
+        let (scale, (from, to)) = child;
+        if matches!(parent_scale, ScaleKind::CustomFormula | ScaleKind::Discrete)
+            || matches!(scale, ScaleKind::CustomFormula | ScaleKind::Discrete)
+        {
+            return None;
+        }
+        let w = align_unit(parent_scale, v);
+        let (a, b) = (align_unit(parent_scale, pf), align_unit(parent_scale, pt));
+        let t = (w - a) / (b - a);
+        let (cf, ct) = (align_unit(scale, from), align_unit(scale, to));
+        if ![t, w, cf, ct].iter().all(|n| n.is_finite()) {
+            return None;
+        }
+        let keep_from = ((w - cf) / t).abs();
+        let keep_to = ((ct - w) / (1.0 - t)).abs();
+        let usable = |span: f64| span.is_finite() && span > 0.0;
+        // The tie tolerance only absorbs the rounding of the two quotients.
+        let take_from = match (usable(keep_from), usable(keep_to)) {
+            (true, true) => keep_from >= keep_to * (1.0 - 1e-9),
+            (true, false) => true,
+            (false, true) => false,
+            (false, false) => return None,
+        };
+        let limits = if take_from {
+            (from, align_value(scale, cf + (w - cf) / t))
+        } else {
+            (align_value(scale, (w - t * ct) / (1.0 - t)), to)
+        };
+        let span = limits.1 - limits.0;
+        (scale.accepts(limits.0) && scale.accepts(limits.1) && span.is_finite() && span != 0.0).then_some(limits)
+    }
+
     /// Evaluate the child endpoints from the parent's X and Y limits in From/To order.
     /// Returns no limits for a non-formula link or a range that cannot be drawn on the child scale.
     pub fn formula_limits(&self, x: (f64, f64), y: (f64, f64), scale: ScaleKind) -> Option<(f64, f64)> {
         let Self::Custom { from, to } = self else { return None };
-        let host = argos_expr::SimpleHost::from_vars([
-            ("X1", x.0),
-            ("X2", x.1),
-            ("Y1", y.0),
-            ("Y2", y.1),
-            ("x1", x.0),
-            ("x2", x.1),
-            ("y1", y.0),
-            ("y2", y.1),
-        ]);
-        let eval = |source| argos_expr::Expr::parse(source).ok()?.eval(&host).ok();
-        let (from, to) = (eval(from)?, eval(to)?);
+        let (from, to) = (eval_link(from, x, y)?, eval_link(to, x, y)?);
         let span = to - from;
         (scale.accepts(from) && scale.accepts(to) && span.is_finite() && span != 0.0).then_some((from, to))
     }

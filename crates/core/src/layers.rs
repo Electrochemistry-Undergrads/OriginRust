@@ -161,7 +161,7 @@ impl Graph {
     /// parent's frame. `None` for a missing layer.
     pub fn absolute_frame(&self, index: usize) -> Option<Frame> {
         let layer = self.layers.get(index)?;
-        Some(match self.link_parent(index) {
+        Some(match self.frame_parent(index) {
             Some(parent) => layer.frame.within(self.layers[parent].frame),
             None => layer.frame,
         })
@@ -233,6 +233,8 @@ impl Graph {
             };
         } else {
             layer.link = Some(LayerLink { parent: parent_index, x: xl, y: yl });
+            // Origin's new linked layers move their parent when dragged, an inset does not (measured).
+            layer.link_options.reposition_parent = !kind.is_inset();
             layer.frame = if kind.is_inset() {
                 Frame { left: 1.0 - INSET_FRAME_SCALE, top: 0.0, width: INSET_FRAME_SCALE, height: INSET_FRAME_SCALE }
             } else {
@@ -360,7 +362,7 @@ impl Graph {
             let Some(&(x, y)) = ranges.get(i) else { continue };
             for (axis, link, (from, to, step)) in [(&mut layer.x_axis, &link.x, x), (&mut layer.y_axis, &link.y, y)] {
                 match link {
-                    ScaleLink::Custom { .. } => {
+                    ScaleLink::Custom { .. } | ScaleLink::Align { .. } => {
                         axis.min = Some(from);
                         axis.max = Some(to);
                         axis.reverse = false;

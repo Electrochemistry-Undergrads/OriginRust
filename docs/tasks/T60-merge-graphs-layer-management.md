@@ -155,6 +155,15 @@ or all graphs in project order, uses the existing merge engine, and returns the 
 for export. Attached, creating the graph and optionally removing the source windows is one
 Undo step. See [MCP graph tools](../spec/mcp.md#52-graphs-and-export).
 
+**Link tab and dialog follow-up (2026-12-22, `op-t60-link`).** Align, the linked-position Units
+combo and the reposition-parent switch are built (graphing 15.7d, "The Link tab"). The interactive
+Merge Graph Windows result for Add Extra Layer(s) is now measured: the blank layers stand at the
+default layer position when each source graph is a unit, and Argos does the same (graphing 15.7c;
+this replaces the grid-cell placement described above for that case). The Common Scale controls are
+two check boxes that grey Keep Layer Aspect Ratio. Still open: the applied result of Layer
+Management's own Add Extra Layer(s) and Common Scale in Origin's window, and Origin's history
+dependence of Align after several parent changes.
+
 **Link formula editor follow-up (2026-12-01, `codex/t60-link-formula`).** The Link tab
 can create and edit Custom Formula endpoint pairs on selected layers, using the existing
 link model and renderer. Invalid expressions or child-scale domains refuse the whole Apply

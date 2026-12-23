@@ -260,7 +260,7 @@ pub fn copy_graph(graph: &Graph, part: GraphPart) -> FormatClip {
             .enumerate()
             .map(|(i, l)| LayerFormat {
                 frame: l.frame,
-                linked: graph.link_parent(i).is_some(),
+                linked: graph.frame_parent(i).is_some(),
                 x: l.x_axis.clone(),
                 y: l.y_axis.clone(),
                 background: l.background,
@@ -424,7 +424,7 @@ pub fn paste_graph(graph: &mut Graph, clip: &FormatClip, parts: &[Group]) -> boo
     {
         graph.page.style.legend_translation.clone_from(translation);
     }
-    let linked: Vec<bool> = (0..graph.layers.len()).map(|i| graph.link_parent(i).is_some()).collect();
+    let linked: Vec<bool> = (0..graph.layers.len()).map(|i| graph.frame_parent(i).is_some()).collect();
     for ((layer, from), to_linked) in graph.layers.iter_mut().zip(&f.layers).zip(linked) {
         paste_layer(layer, to_linked, from, &has);
     }

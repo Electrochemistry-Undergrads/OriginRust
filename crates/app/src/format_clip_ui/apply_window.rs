@@ -43,6 +43,12 @@ const AXIS_PARTS: [(AxisPart, &str); 11] = [
     (AxisPart::TitleText, "Title Text"),
 ];
 
+/// What the box All leaves out (`AxisPart::All` is the axis menu's All; graphing 26.20).
+const ALL_NOTE: &str = "All leaves the title text and the tick label display as they are; untick it to choose them.";
+
+/// Why Apply is grey while the active window is not a graph.
+const NO_GRAPH_NOTE: &str = "Click a graph window first: the format goes to the active graph.";
+
 /// Whether a copied axis format can paste `part`.
 fn holds(f: &AxisFormat, part: AxisPart) -> bool {
     match part {
@@ -84,8 +90,12 @@ impl Scope {
         }
     }
 
-    /// The graphs reached from the active graph.
+    /// The graphs reached from the active graph; none when that graph does not exist (its folder
+    /// would read as the root).
     fn graphs(self, project: &Project, graph: WindowId) -> Vec<WindowId> {
+        if project.graph(graph).is_none() {
+            return Vec::new();
+        }
         match self {
             Scope::Selection | Scope::ActiveGraph => vec![graph],
             Scope::Folder => {
@@ -98,7 +108,8 @@ impl Scope {
 }
 
 pub struct ApplyFormats {
-    graph: WindowId,
+    /// The graph that is the active window now, the only one the window works on.
+    graph: Option<WindowId>,
     /// The groups of the graph format on the clipboard.
     checks: Vec<(Group, bool)>,
     /// All of an axis format; the boxes below count only while it is off.
@@ -113,7 +124,7 @@ pub struct ApplyFormats {
 impl ApplyFormats {
     pub fn new(graph: WindowId) -> Self {
         let mut w = ApplyFormats {
-            graph,
+            graph: Some(graph),
             checks: Vec::new(),
             axis_all: true,
             axis_checks: [false; AXIS_PARTS.len()],
@@ -125,12 +136,10 @@ impl ApplyFormats {
         w
     }
 
-    /// Takes the active window as the window's graph when it is one (the window is modeless), and
-    /// returns the graph it works on.
-    pub fn follow(&mut self, active: Option<WindowId>, project: &Project) -> WindowId {
-        if let Some(id) = active.filter(|&id| project.graph(id).is_some()) {
-            self.graph = id;
-        }
+    /// Takes the active window as the window's graph (the window is modeless) and returns it: `None`
+    /// when no graph is active, or the graph is gone.
+    pub fn follow(&mut self, active: Option<WindowId>, project: &Project) -> Option<WindowId> {
+        self.graph = active.filter(|&id| project.graph(id).is_some());
         self.graph
     }
 
@@ -165,8 +174,12 @@ impl ApplyFormats {
         ticked.map(|((part, _), _)| *part).filter(|&part| holds(f, part)).collect()
     }
 
-    /// Whether Apply has something to paste: a format of a graph or an axis with a group ticked.
+    /// Whether Apply has something to paste and a graph to start from: a format of a graph or an axis
+    /// with a group ticked.
     fn can_apply(&self) -> bool {
+        if self.graph.is_none() {
+            return false;
+        }
         match held() {
             Some(FormatClip::Graph(_)) => self.checks.iter().any(|(_, on)| *on),
             Some(FormatClip::Axis(f)) => !self.axis_parts(&f).is_empty(),
@@ -205,6 +218,10 @@ impl ApplyFormats {
                     Some(FormatClip::Axis(f)) => {
                         ui.label("Formats to Apply");
                         ui.checkbox(&mut self.axis_all, "All");
+                        ui.scope(|ui| {
+                            ui.set_max_width(330.0);
+                            ui.weak(ALL_NOTE);
+                        });
                         ui.indent("apply_formats_axis", |ui| {
                             for ((part, label), on) in AXIS_PARTS.iter().zip(&mut self.axis_checks) {
                                 let enabled = !self.axis_all && holds(&f, *part);
@@ -225,6 +242,9 @@ impl ApplyFormats {
                     }
                 }
                 ui.add_space(6.0);
+                if self.graph.is_none() {
+                    ui.label(NO_GRAPH_NOTE);
+                }
                 ui.horizontal(|ui| {
                     let can_undo = self.applied && doc.undo_label() == Some(APPLY_UNDO);
                     if ui.add_enabled(can_undo, push(egui::Button::new("Undo Apply"))).clicked() {
@@ -265,9 +285,9 @@ impl ApplyFormats {
 
     /// Pastes the ticked groups onto everything the scope reaches as one undo step.
     fn apply(&self, doc: &mut Document, axis: Option<(usize, bool)>) -> bool {
-        let Some(clip) = held() else { return false };
+        let (Some(clip), Some(graph)) = (held(), self.graph) else { return false };
         let scope = self.scope(axis);
-        let graphs = scope.graphs(doc.project(), self.graph);
+        let graphs = scope.graphs(doc.project(), graph);
         match &clip {
             FormatClip::Graph(_) => {
                 let parts: Vec<Group> = self.checks.iter().filter(|(_, on)| *on).map(|(g, _)| *g).collect();
@@ -286,6 +306,22 @@ impl ApplyFormats {
                 })
             }
             FormatClip::LegendStyles(_) => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_scope_reaches_anything_from_a_graph_that_is_gone() {
+        let mut p = Project::new();
+        let kept = p.add_graph(argos_core::template::Template::Line);
+        let gone = WindowId(9999);
+        for scope in [Scope::Selection, Scope::ActiveGraph, Scope::Folder, Scope::Project] {
+            assert_eq!(scope.graphs(&p, kept), [kept], "{scope:?}");
+            assert!(scope.graphs(&p, gone).is_empty(), "{scope:?}");
         }
     }
 }

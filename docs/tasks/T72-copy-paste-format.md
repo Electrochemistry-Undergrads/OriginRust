@@ -129,7 +129,9 @@ the greyed-item inventory and whitespace checks pass. Full workspace validation 
 The window of an axis format now has the twelve measured check boxes and the scopes Selection, Active Graph, All Graphs in
 this Folder and All Graphs in this Project, with Apply To Bottom Axes or Left Axes; a graph format has the last three
 scopes. That settles graph/axis crossing as far as the evidence goes (graphing 26.20): an axis format goes to a graph by
-its target axes, a graph format never to one axis. Tests: `ui_tests/format_clip_apply_window.rs`.
+its target axes, a graph format never to one axis. After review (2026-12-23) the window works only on the graph that is
+active, closes with the project, says what All leaves out, and leaves the joints of touching panels alone. Tests:
+`ui_tests/format_clip_apply_window.rs` and `crates/core/src/format_clip/joints.rs`.
 
 ## Left
 

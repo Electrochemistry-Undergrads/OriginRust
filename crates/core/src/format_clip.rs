@@ -17,6 +17,8 @@
 use crate::Color;
 use crate::graph::{Axis, BackgroundStyle, Font, Frame, Graph, Layer, LineStyle, SymbolStyle, TextLabel};
 
+mod joints;
+
 /// One group of properties that a format holds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Group {
@@ -457,9 +459,10 @@ pub fn paste_axis(graph: &mut Graph, layer: usize, y: bool, clip: &FormatClip, p
 /// with an axis format (T174; Argos's meanings, not measured).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum AxisTargets {
-    /// The X axis of every layer that is drawn at the bottom (not moved to the top or hidden).
+    /// The X axis of every layer whose X axis is at the bottom (not moved to the top, not switched
+    /// off), a hidden layer's too.
     Bottom,
-    /// The Y axis of every layer that is drawn at the left (Apply Formats only).
+    /// The Y axis of every layer whose Y axis is at the left, a hidden layer's too (Apply Formats only).
     Left,
     /// The X axis of every layer.
     AllX,
@@ -468,7 +471,8 @@ pub enum AxisTargets {
 }
 
 /// Page Paste Format To: [`paste_axis`] onto every axis of `targets`. False when the clipboard holds
-/// no axis format.
+/// no axis format. Labels, titles and ticks that touching panels hide or turn inward at their joint
+/// stay so ([`joints`]).
 pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, part: AxisPart) -> bool {
     if !matches!(clip, FormatClip::Axis(_)) {
         return false;
@@ -482,7 +486,10 @@ pub fn paste_axes(graph: &mut Graph, targets: AxisTargets, clip: &FormatClip, pa
                 AxisTargets::AllAxes => true,
             };
             if take {
+                let joint = joints::Joint::of(graph, layer, y);
                 paste_axis(graph, layer, y, clip, part);
+                let l = &mut graph.layers[layer];
+                joint.keep(if y { &mut l.y_axis } else { &mut l.x_axis });
             }
         }
     }

@@ -1170,6 +1170,7 @@ impl ArgosApp {
 
     fn reset_views(&mut self) {
         self.workspace = Workspace::default();
+        self.apply_formats = None;
         self.known.clear();
         self.books.clear();
         self.graphs.clear();
@@ -9365,7 +9366,7 @@ impl ArgosApp {
         }
         if let Some(d) = &mut self.apply_formats {
             let graph = d.follow(self.active, self.doc.project());
-            let selected = self.graphs.get(&graph).and_then(|s| s.selected);
+            let selected = graph.and_then(|id| self.graphs.get(&id)).and_then(|s| s.selected);
             if !d.show(ctx, &mut self.doc, selected) {
                 self.apply_formats = None;
             }

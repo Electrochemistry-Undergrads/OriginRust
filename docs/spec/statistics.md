@@ -355,6 +355,14 @@ to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. I
 Min, Q1, Median, Q3, Max with empty long names. Argos's Statistics on Rows has Q1, Median and Q3 boxes (off by
 default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
 
+**The other row quantities** (T763, documented, not measured:
+[The Statistics on Rows Dialog Box](https://www.originlab.com/doc/Origin-Help/DescStatsRow-Dialog)): the number of missing
+values, IQR, variance, skewness, kurtosis, CV, sums of squares, mean absolute deviation, SD times 2 and 3, geometric mean and
+SD, mode, harmonic mean, index of minimum and maximum (the place among the chosen columns), range, median absolute deviation
+and robust CV are boxes in Statistics on Rows and names for `analyze rowstats --add`. They are the formulas of Statistics on
+Columns (`analysis-tools.md` section 8) without weights and with the divisor n - 1, in new columns after the others. A row
+without a number has missing values in all of them.
+
 Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu

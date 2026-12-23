@@ -384,14 +384,13 @@ Median: the usual one. The `stats` X-function returns mean, sd, n, min, max, sum
 numbers (checked for two columns).
 
 Argos's Statistics on Columns (`Tool::Statistics(StatisticsSpec)`, window Statistics > Descriptive
-Statistics > Statistics on Columns, `argos analyze stats [--all] [--add iqr,variance,skewness,kurtosis,cv,limits]
-[--level 0.95]`) writes one row per column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median,
+Statistics > Statistics on Columns, `argos analyze stats [--all] [--add QUANTITIES] [--level 0.95]`) writes one row per column. The default is N, Missing, Mean, SD, SEM, Sum, Minimum, Q1, Median,
 Q3, Maximum; the other quantities `colstats` returns (IQR, Variance, Skewness, Kurtosis, CV) are options, as
 are the lower and upper confidence limits of the mean at a chosen level (default 95 %), which are
 `mean -/+ t(1 - (1 - level)/2, n - 1) SEM`, the interval of the one-sample t-test (`ttest1` intervals were
 checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by default was not measured
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
-had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
+had. `--all` keeps its meaning (these seven); `--add every` switches on every quantity.
 
 **Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
 box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
@@ -403,6 +402,54 @@ names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offer
 window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
 `quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
 value), so the rule for other p stays Argos's until the window is measured by hand.
+
+**The other quantities, weights and the variance divisor (T763, documented, not measured:
+[The Statistics on Columns Dialog Box](https://docs.originlab.com/origin-help/descstats-dialog/)).** With `n` values
+`x`, weights `w` (1 without weights) and `W = sum w`:
+
+| Column (`--add` name) | Value | Unit |
+|---|---|---|
+| Uncorrected, Corrected Sum of Squares (`uss`, `css`) | `sum w x^2`, `sum w (x - mean)^2` | squared |
+| Mean Absolute Deviation (`meanabsdev`) | `sum w abs(x - mean) / W` | data |
+| SD times 2, SD times 3 (`sd2`, `sd3`) | `2 s`, `3 s` | data |
+| Geometric Mean (`geomean`) | `exp(mean(ln x))`, without weights | data |
+| Geometric SD (`geosd`) | `exp(sd(ln x))`, divisor n - 1, without weights | none |
+| Mode (`mode`) | the most frequent value, the smallest on a tie (so the minimum when no value repeats) | data |
+| Sum of Weights (`sumweights`) | `W` | of the weights |
+| Harmonic Mean (`harmonic`) | `W / sum(w / x)`; missing with a negative value, 0 with a value or a weight of 0 | data |
+| Index of Minimum, of Maximum (`indexmin`, `indexmax`) | position in the input data, from 1, missing values counted | none |
+| Range (`range`) | maximum - minimum | data |
+| Median Absolute Deviation (`mad`) | `median(abs(x - median))`, no factor 1.4826 | data |
+| Robust CV (`robustcv`) | `MAD / 0.67449 / median` (0.67449 = norminv(0.75)) | none |
+
+- Weight methods: Direct (`w` = the weight column), Instrumental (`1/error^2`), Statistical (`1/x`). One weight column for
+  every data column in the same order, or one for all.
+- Weighted moments: mean `sum w x / W`, sum `sum w x`, `s^2 = sum w (x - mean)^2 / d`, SE of mean `s / sqrt(W)`. The
+  confidence limits are documented with `s / sqrt(n)`, not with that standard error; Argos follows the page and a note under
+  the result says so.
+- Variance divisor `d`: DF `n - 1` (default), N `n`, WDF `W - 1`, WS `W`, WVR `W - sum w^2 / W`.
+- Skewness, kurtosis: with DF `n/((n-1)(n-2)) sum w^1.5 z^3` and `n(n+1)/((n-1)(n-2)(n-3)) sum w^2 z^4 -
+  3(n-1)^2/((n-2)(n-3))`, `z = (x - mean)/s`; with N and WVR `sum w^1.5 z^3 / d` and `sum w^2 z^4 / d - 3`; missing with
+  WDF and WS.
+- With weights the percentiles (quartiles and any p) are those of the empirical distribution function with averaging: the
+  value where the running sum of the weights passes `p W`, the mean of two neighbours where it equals `p W`.
+
+The page also gives the rule of the unweighted percentiles, "Empirical Distribution with Averaging". It is the rule
+measured above for the quartiles, and what Argos applies to any p. Until T763 a whole `n p` with a rounding error
+(100 values, P7: 7.000000000000001) lost its average.
+
+The page is silent on these; Argos's choices: the first row on a tie of the index; a geometric mean of 0 with a value of 0,
+missing with a negative one, and no geometric SD in either case; a row with a missing weight counts as missing; a weight of
+0 counts in N but not in the percentiles; a negative weight, an error of 0, and Statistical weighting of a value at or below
+0 are refused with the row; both medians of the MAD are weighted. The sums are taken about the mean of the differences, so
+a high level costs no digits. The unit of a square is `mA^2` or `(mA/cm2)^2`. With weights that carry a unit
+(Instrumental, Statistical, or a weight column with units) the columns whose size depends on the weights (SD, SEM, Sum,
+Variance, sums of squares, limits) show no unit.
+
+In the window the boxes stand under Moments and Quantiles, and Computation Control has Weight Method, Weighting Range and
+Variance Divisor of Moment. Command line: `--weights COLUMNS`, `--weight-method direct|instrumental|statistical`,
+`--divisor df|n|wdf|ws|wvr`; MCP `statistics`: `add`, `weights`, `weight_method`, `divisor`. Not done: Extreme Values, the
+other interpolation rules of the quantiles, grouping columns, Combined as Single Dataset.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 

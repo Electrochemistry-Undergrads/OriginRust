@@ -5,6 +5,7 @@ use crate::bridge::{self, Filter};
 use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::{self, BaselineSpec, InterpSpec, Tool};
 use argos_ops::analyze::{Job, OperandSpec, parse_pair};
+use argos_ops::args::WeightMethodArg;
 use serde_json::{Map, Value, json};
 
 /// One option of a tool, as `list_analysis_tools` shows it.
@@ -223,10 +224,29 @@ pub fn registry() -> Vec<ToolDesc> {
         "statistics",
         "Descriptive statistics of each column; a table.",
         vec![
-            flag("all", false, "Every quantity."),
-            maybe("add", "[string]", "Further quantities: iqr, variance, skewness, kurtosis, cv, limits."),
+            flag("all", false, "Also IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean."),
+            maybe(
+                "add",
+                "[string]",
+                "Further quantities: iqr, variance, skewness, kurtosis, cv, limits, uss, css (sums of squares), \
+                 meanabsdev, sd2, sd3, geomean, geosd, mode, sumweights, harmonic, indexmin, indexmax, range, mad \
+                 (median absolute deviation), robustcv; every for all of them.",
+            ),
             num("level", 0.95, "Confidence level of the limits of the mean."),
             maybe("percentiles", "[number]", "Percentiles in percent (0 to 100), one column each: P5, P95, ..."),
+            maybe("weights", "[string]", "Weight columns: one for every data column, or one for all of them."),
+            choice(
+                "weight_method",
+                "direct",
+                &["direct", "instrumental", "statistical"],
+                "The weight columns hold weights or errors (1/error^2); statistical: 1/value, without weight columns.",
+            ),
+            choice(
+                "divisor",
+                "df",
+                &["df", "n", "wdf", "ws", "wvr"],
+                "Variance divisor: N-1, N, sum of weights w minus 1, w, or w - (sum of squared weights)/w.",
+            ),
         ],
         None,
     );
@@ -816,19 +836,24 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 analysis::StatisticsSpec::default()
             };
             for n in o.strings("add")? {
-                match n.trim().to_ascii_lowercase().as_str() {
-                    "iqr" => spec.iqr = true,
-                    "variance" | "var" => spec.variance = true,
-                    "skewness" | "skew" => spec.skewness = true,
-                    "kurtosis" | "kurt" => spec.kurtosis = true,
-                    "cv" => spec.cv = true,
-                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
-                    other => bail!("unknown quantity {other:?}; use iqr, variance, skewness, kurtosis, cv or limits"),
-                }
+                spec.add(&n).map_err(|e| anyhow!(e))?;
             }
             spec.level = o.num("level", 0.95)?;
             spec.percentiles = o.numbers("percentiles")?;
-            Job::Tool(Tool::Statistics(spec))
+            spec.divisor = match o.pick("divisor", "df", &["df", "n", "wdf", "ws", "wvr"])?.as_str() {
+                "n" => analysis::VarianceDivisor::N,
+                "wdf" => analysis::VarianceDivisor::Wdf,
+                "ws" => analysis::VarianceDivisor::Ws,
+                "wvr" => analysis::VarianceDivisor::Wvr,
+                _ => analysis::VarianceDivisor::Df,
+            };
+            let methods = ["direct", "instrumental", "statistical"];
+            let method = match o.pick("weight_method", "direct", &methods)?.as_str() {
+                "instrumental" => WeightMethodArg::Instrumental,
+                "statistical" => WeightMethodArg::Statistical,
+                _ => WeightMethodArg::Direct,
+            };
+            Job::statistics(spec, o.strings("weights")?, method)?
         }
         "fft" => {
             let interval = o.opt_num("interval")?;

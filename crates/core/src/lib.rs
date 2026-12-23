@@ -18,6 +18,7 @@ pub mod book_template;
 pub mod browser;
 pub mod cell_formula;
 pub mod cell_links;
+pub mod cell_text;
 pub mod cellformat;
 pub mod clipboard;
 pub mod color;

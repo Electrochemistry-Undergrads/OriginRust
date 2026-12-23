@@ -8,5 +8,5 @@ label markup as styled text in the grid.
 
 ## Left
 
-- Rich text in print, image export and `.xlsx`/`.opj`.
+- Rich text in `.xlsx`/`.opj`. (Print and image export: [T754](T754-sheet-text-print-export.md).)
 - Measure Origin's rich text cells.

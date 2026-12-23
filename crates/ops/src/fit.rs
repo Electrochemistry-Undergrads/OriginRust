@@ -9,8 +9,8 @@ use crate::pick::{named_columns, pick_book, pick_sheet};
 use anyhow::{Context, Result, anyhow, bail};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::{
-    BandChoice, CompareOutcome, FitModel, FitOutcome, FitRequest, FitWeighting, MultiRegOutcome, MultiRegRequest,
-    ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
+    BandChoice, CompareOutcome, FindOptions, FitModel, FitOutcome, FitRequest, FitWeighting, MultiRegOutcome,
+    MultiRegRequest, ParamSetting, RankOutcome, SurfaceColumns, builtin_functions, surface_functions,
 };
 use argos_core::{ColumnId, Project, WindowId};
 use serde::{Deserialize, Serialize};
@@ -83,6 +83,13 @@ pub struct FitSpec {
     pub no_auto_init: bool,
     /// ROUT at this Q in percent (T535).
     pub rout: Option<f64>,
+    /// Y values to find X for on the fitted curve, and X values to find Y for (T779).
+    pub find_x: Option<Vec<f64>>,
+    pub find_y: Option<Vec<f64>>,
+    /// The number of X columns (solutions) of `find_x`.
+    pub find_x_columns: usize,
+    /// Add the 95 % confidence limits to both.
+    pub find_limits: bool,
     pub y: Vec<String>,
     pub book: Option<String>,
     pub sheet: Option<String>,
@@ -123,6 +130,10 @@ impl Default for FitSpec {
             tolerance: 1e-9,
             no_auto_init: false,
             rout: None,
+            find_x: None,
+            find_y: None,
+            find_x_columns: 1,
+            find_limits: false,
             y: Vec::new(),
             book: None,
             sheet: None,
@@ -262,6 +273,19 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
         BandKind::Prediction => BandChoice::Prediction,
         BandKind::Both => BandChoice::Both,
     };
+    if a.find_x.is_some() || a.find_y.is_some() {
+        let no_curve = [
+            (!a.regress.is_empty(), "--regress"),
+            (a.compare.is_some(), "--compare"),
+            (!a.rank.is_empty(), "--rank"),
+            (a.z.is_some(), "a surface fit (--z)"),
+        ];
+        if let Some((_, name)) = no_curve.iter().find(|(on, _)| *on) {
+            bail!("--find-x and --find-y work with a fitted curve, not with {name}");
+        }
+    } else if a.find_limits || a.find_x_columns != 1 {
+        bail!("--find-ci and --find-x-columns belong to --find-x and --find-y; add one of them");
+    }
     let model = match (&a.formula, &a.fdf) {
         (Some(f), _) => {
             FitModel::Formula { formula: f.clone(), params: a.params.iter().map(|p| p.trim().to_string()).collect() }
@@ -375,6 +399,11 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         request.covariance_matrix = a.covariance_matrix;
         request.correlation_matrix = a.correlation_matrix;
         request.x_error = x_error;
+        let find = |values: &Option<Vec<f64>>, x_columns: usize| {
+            values.clone().map(|values| FindOptions { values, x_columns, limits: a.find_limits })
+        };
+        request.find_x = find(&a.find_x, a.find_x_columns);
+        request.find_y = find(&a.find_y, 1);
         requests.push(request);
     }
     if !a.regress.is_empty() && a.best_subsets {
@@ -470,6 +499,35 @@ fn regress(project: &mut Project, a: &FitSpec, book: WindowId, sheet: usize, y: 
         request.fix_intercept = Some(v);
     }
     Ok(project.fit_multiple_regression(&request)?)
+}
+
+/// The sheets of Find X from Y and Find Y from X of a fit: name, column titles and rows, for printing and replies.
+pub fn find_tables(project: &Project, outcome: &FitOutcome) -> Vec<FoundTable> {
+    let sheets = project.workbook(outcome.book).map(|b| b.sheets.as_slice()).unwrap_or_default();
+    [outcome.find_x_sheet, outcome.find_y_sheet]
+        .into_iter()
+        .flatten()
+        .filter_map(|i| sheets.get(i))
+        .map(|s| {
+            let columns: Vec<&[f64]> = s.columns.iter().filter_map(|c| c.numeric()).collect();
+            let rows = columns.first().map_or(0, |c| c.len());
+            FoundTable {
+                sheet: s.name.clone(),
+                columns: s.columns.iter().map(|c| c.long_name.trim_start_matches("Enter ").replace(':', "")).collect(),
+                rows: (0..rows)
+                    .map(|r| columns.iter().map(|c| c.get(r).copied().unwrap_or(f64::NAN)).collect())
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// One sheet of [`find_tables`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundTable {
+    pub sheet: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<f64>>,
 }
 
 /// The graph of a fit: the one it made, or a new one showing the data and the fitted curve.

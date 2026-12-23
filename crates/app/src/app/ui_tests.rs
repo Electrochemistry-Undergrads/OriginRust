@@ -38,6 +38,7 @@ mod file_dialog;
 mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
+mod fit_find_xy;
 mod format_bar_rest;
 mod format_clip;
 mod format_clip_persistence;

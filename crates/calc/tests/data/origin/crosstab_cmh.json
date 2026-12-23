@@ -1,0 +1,1466 @@
+{
+ "suite": "crosstab_cmh",
+ "about": "Cross tabulation with a layer variable and many levels. The cmh_* cases are the Cochran-Mantel-Haenszel block of the report (2 x 2 tables in K layers, statistics.md 15.2): CMH statistic with continuity correction, Breslow-Day, Tarone's corrected Breslow-Day, the common odds ratio with its limits, its logarithm and the standard error of that. The levels_* cases are tables of 600, 1000 and 1001 levels against two (Origin has no limit up to 1001; a table of 1500 levels made the session fail).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/crosstab_cmh.json. Do not edit by hand.",
+ "books": {
+  "t2": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ]
+  },
+  "t4": {
+   "A": [
+    0.0
+   ],
+   "B": [
+    0.0
+   ],
+   "C": [
+    0.0
+   ],
+   "D": [
+    0.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "cmh_k2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_k2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.011301434550497645,
+      1.0,
+      0.9153378214622523
+     ],
+     "bd": [
+      5.805506365871755,
+      1.0,
+      0.015976050821031484
+     ],
+     "tarone": [
+      5.80534879545789,
+      1.0,
+      0.01597748246095798
+     ],
+     "or": [
+      0.933981931897151,
+      0.35949158339162995,
+      2.426544290356937
+     ],
+     "lnor": [
+      -0.0682981858042728,
+      0.4871346289045321
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_k3",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_k3",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      11.72367600852191,
+      2.0,
+      0.0028460078978133074
+     ],
+     "tarone": [
+      11.699255455886036,
+      2.0,
+      0.0028809714636540695
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_k4",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      6,
+      6,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_k4",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.812633934019571,
+      1.0,
+      0.17819258713025476
+     ],
+     "bd": [
+      11.854729321997274,
+      3.0,
+      0.007897731348301074
+     ],
+     "tarone": [
+      11.829593978570134,
+      3.0,
+      0.007990290650416676
+     ],
+     "or": [
+      1.7390946302710295,
+      0.8340785032226453,
+      3.6260976890687173
+     ],
+     "lnor": [
+      0.5533646503787012,
+      0.374900971989043
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_zero_cell",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      0,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_zero_cell",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.24947658060267258,
+      1.0,
+      0.6174439078134765
+     ],
+     "bd": [
+      19.294163774354182,
+      2.0,
+      6.461384267886228e-05
+     ],
+     "tarone": [
+      19.277356050483792,
+      2.0,
+      6.515913656979233e-05
+     ],
+     "or": [
+      1.3161955759294204,
+      0.5862486496187681,
+      2.955010293367367
+     ],
+     "lnor": [
+      0.2747454357893006,
+      0.41263855091987156
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_rabbits",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      6,
+      0,
+      5
+     ],
+     [
+      3,
+      3,
+      0,
+      6
+     ],
+     [
+      6,
+      0,
+      2,
+      4
+     ],
+     [
+      5,
+      1,
+      6,
+      0
+     ],
+     [
+      2,
+      0,
+      5,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 5,
+    "id": "cmh_rabbits",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      3.928571428571429,
+      1.0,
+      0.04747218755155258
+     ],
+     "bd": [
+      null,
+      4.0,
+      null
+     ],
+     "tarone": [
+      null,
+      4.0,
+      null
+     ],
+     "or": [
+      7.0,
+      1.0267126884616677,
+      47.72513338022257
+     ],
+     "lnor": [
+      1.9459101490553132,
+      0.9793792286287206
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_col",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      5,
+      0,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_col",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_row2",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row2",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_empty_row1",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      0,
+      0,
+      3,
+      4
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_empty_row1",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      null,
+      3.0,
+      null
+     ],
+     "tarone": [
+      null,
+      3.0,
+      null
+     ],
+     "or": [
+      1.63389115374747,
+      0.7278492320307149,
+      3.667792978012764
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_full_extreme",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      2,
+      0,
+      0,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_full_extreme",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      2.672714653214106,
+      1.0,
+      0.10208177011499897
+     ],
+     "bd": [
+      17.277758122519298,
+      3.0,
+      0.0006196029883321907
+     ],
+     "tarone": [
+      17.182535023028073,
+      3.0,
+      0.0006482022122696884
+     ],
+     "or": [
+      1.958462810388574,
+      0.9047143932869858,
+      4.239544112634032
+     ],
+     "lnor": [
+      0.672159885119652,
+      0.3940357393452381
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_alpha10",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ]
+    ],
+    "alpha": 0.1,
+    "k": 2,
+    "id": "cmh_alpha10",
+    "origin_opts": "sig:=0.1"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.011301434550497645,
+      1.0,
+      0.9153378214622523
+     ],
+     "bd": [
+      5.805506365871755,
+      1.0,
+      0.015976050821031484
+     ],
+     "tarone": [
+      5.80534879545789,
+      1.0,
+      0.01597748246095798
+     ],
+     "or": [
+      0.933981931897151,
+      0.41913452565608506,
+      2.0812464631608663
+     ],
+     "lnor": [
+      -0.0682981858042728,
+      0.4871346289045321
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_alpha01",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ]
+    ],
+    "alpha": 0.01,
+    "k": 3,
+    "id": "cmh_alpha01",
+    "origin_opts": "sig:=0.01"
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.0818681253803502,
+      1.0,
+      0.2982800191793249
+     ],
+     "bd": [
+      11.72367600852191,
+      2.0,
+      0.0028460078978133074
+     ],
+     "tarone": [
+      11.699255455886036,
+      2.0,
+      0.0028809714636540695
+     ],
+     "or": [
+      1.63389115374747,
+      0.5645366508773705,
+      4.728834342544986
+     ],
+     "lnor": [
+      0.4909643808454005,
+      0.4125717300501573
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_one_case_layer",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      12,
+      5,
+      7,
+      9
+     ],
+     [
+      4,
+      11,
+      9,
+      6
+     ],
+     [
+      8,
+      3,
+      2,
+      10
+     ],
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 4,
+    "id": "cmh_one_case_layer",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "cmh": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "bd": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "tarone": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "or": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2).",
+    "lnor": "A layer of one case: Origin shows 0 for every number of the Cochran-Mantel-Haenszel block (statistics, degrees of freedom, odds ratio, limits); Argos leaves that layer out of the sums and reports the other layers (statistics.md 15.2)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "bd": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tarone": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "or": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "lnor": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "levels_600",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 600,
+    "id": "levels_600"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "timeout",
+    "messages": [
+     "[ERR] crosstab row:=col(1) col:=col(2) mosaic:=0 report:=<new name:=Rlevels_600>;  The remote procedure call failed. (Exception from HRESULT: 0x800706BE)",
+     "#TIMEOUT the previous command did not return; Origin was closed"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "levels_1000",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1000,
+    "id": "levels_1000"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "timeout",
+    "messages": [
+     "[ERR] crosstab row:=col(1) col:=col(2) mosaic:=0 report:=<new name:=Rlevels_1000>;  The remote procedure call failed. (Exception from HRESULT: 0x800706BE)",
+     "#TIMEOUT the previous command did not return; Origin was closed"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "levels_1001",
+   "tool": "ct_levels",
+   "book": "t2",
+   "args": {
+    "levels": 1001,
+    "id": "levels_1001"
+   },
+   "tol": {
+    "pearson": [
+     {
+      "rel": 1e-09
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ]
+   },
+   "origin": {
+    "status": "timeout",
+    "messages": [
+     "[ERR] crosstab row:=col(1) col:=col(2) mosaic:=0 report:=<new name:=Rlevels_1001>;  The remote procedure call failed. (Exception from HRESULT: 0x800706BE)",
+     "#TIMEOUT the previous command did not return; Origin was closed"
+    ],
+    "outputs": {}
+   }
+  }
+ ]
+}

@@ -36,6 +36,10 @@ by themselves when it is up (`-NoPool` does not); nothing else changes for the c
   depends on a session nobody used (loaded Origin C, X-Function settings of the last use) is run with `-Fresh`.
 - `origin-cases.ps1` splits the suites into scripts of 60 cases (`-ShardSize`). A suite whose cases depend on the cases
   before them says `"one_session": true`.
+- A refused command often opens a window that waits for a click. The worker writes what it says as a `#DIALOG` line
+  (title, message), cancels it after two seconds, and the command returns `[False]`; in a case file the case becomes an
+  `error` with that message. Read it before you call something a hang or "dialog only": the usual cause is a range such
+  as `(1)` or `col(A)` while a report sheet is active. Name the sheet: `[{book}]Sheet1!(1)`.
 - A command that does not return in `-TimeoutSec` closes that worker's Origin only. In a case file it costs that case;
   the worker starts Origin again, makes the books again and goes on with the next case.
 - A worker replaces its Origin after 40 scripts and ends after 45 minutes without work.

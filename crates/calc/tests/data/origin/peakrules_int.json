@@ -23138,7 +23138,7 @@
     0.30765428551759666,
     0.3086024939712972,
     0.3024260317059735,
-    0.30402473977551703,
+    0.304024739775517,
     0.3116241405254823,
     0.29876986467821,
     0.3143635787826616,
@@ -23536,9 +23536,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.1619329325678187,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      3.6,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.4,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.933304357192192,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23556,9 +23605,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.2772622630942156,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      1.2000000000000002,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.4,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.9023098218940344,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23576,9 +23674,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.2657296900492154,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.30000000000000004,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.3,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.89869985531932,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23596,9 +23743,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.2666179233512405,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.05,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.3,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.897572937523277,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23616,9 +23812,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.272909339125076,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.325000000000001,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.8970516437704,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23636,9 +23881,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      3.2697785885089976,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.3125,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.8969183006327164,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.012500000000001,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2000905739341758,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23656,9 +23950,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.7540132165974933,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      7.5,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.5,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.6486677102948697,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23676,9 +24019,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      2.5291293351575037,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      7.550000000000001,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      19.85,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.769835205776479,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.1,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23696,9 +24088,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      2.151134898044349,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.30000000000000004,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.600000000000001,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.7084851083175554,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.05,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23716,9 +24157,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      5.4125112937529956,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      12.100000000000001,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      2.365448791223306,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.5,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23736,9 +24226,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      8.829292440515387,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      11.9,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      3.2383970259172052,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.05,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      2.00245223067928,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23756,9 +24295,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.9722082538818513,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.25,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      11.05,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      0.8129613012584933,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.2,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23776,9 +24364,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      5.872416122788986,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      14.55,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      4.078008682041178,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      10.05,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.200444598513495,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23796,9 +24433,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.477230530900034,
+      1.877991952314638,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      4.0,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2322186673581417,
+      1.6694006328968118,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.06,
+      0.74,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23816,9 +24502,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.551255582200692,
+      1.8942284597730303,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      1.1,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.1,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2301638098888787,
+      1.6648773076645416,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.06,
+      0.74,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23836,9 +24571,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5568624273683838,
+      1.8861122895982414,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.30000000000000004,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.05,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2293837269072796,
+      1.6629963905132588,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.06,
+      0.74,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23856,9 +24640,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5592743162874212,
+      1.8841238315919804,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.07500000000000001,
+      7.825,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.825,
+      16.05,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2290560575770026,
+      1.6627473462908657,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.06,
+      0.74,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23876,9 +24709,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5603405853103565,
+      1.898874982938551,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.35000000000000003,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.1,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2309482756279477,
+      1.666903238616202,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.0590550444230904,
+      0.7403532994921151,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23896,9 +24778,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5569910780787641,
+      1.8698778893519634,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.25,
+      7.75,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.75,
+      15.9,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2267777140182696,
+      1.6633857506830303,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.06226906678456,
+      0.7406602591727713,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23916,9 +24847,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5713890722233157,
+      1.9200546536192435,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.35000000000000003,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.150000000000002,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2320621439576485,
+      1.6745547801043177,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.050000000000001,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.060496030296435,
+      0.7416332487302879,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23936,9 +24916,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5753312944882072,
+      1.8973022030146227,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.15000000000000002,
+      7.7,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.7,
+      15.9,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.224665876841975,
+      1.6648940984888476,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      13.950000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.0677848229637183,
+      0.7451797911726362,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23956,9 +24985,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5869144795525252,
+      1.9419381942116862,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.65,
+      7.800000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.800000000000001,
+      16.150000000000002,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2311284401113296,
+      1.6869985282856312,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.050000000000001,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.0659795814001876,
+      0.7437664974605759,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23976,9 +25054,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.61276259931613,
+      1.937191685817553,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      0.15000000000000002,
+      7.7,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.7,
+      15.9,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2210906209504921,
+      1.661842198771316,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      13.950000000000001,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.0770696459274367,
+      0.754439302963051,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -23996,9 +25123,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.6962111819303853,
+      0.624865712024254,
+      0.5449204588124066,
+      0.6262729471845851,
+      0.08189226223609282,
+      0.03397732857080368
+     ],
+     "left_x": [
+      1.9500000000000002,
+      8.1,
+      12.8,
+      13.9,
+      14.950000000000001,
+      15.25
+     ],
+     "right_x": [
+      8.1,
+      12.8,
+      13.9,
+      14.950000000000001,
+      15.25,
+      15.4
+     ],
+     "fwhm": [
+      1.2316240033317731,
+      1.0462113443001222,
+      0.7151480403141939,
+      0.9663798799453396,
+      0.25,
+      0.10000000000000142
+     ],
+     "center_x": [
+      6.050000000000001,
+      12.75,
+      13.8,
+      14.0,
+      15.0,
+      15.350000000000001
+     ],
+     "height": [
+      1.0942640870580755,
+      0.2338384320898971,
+      0.7556141030760618,
+      0.7586497936246049,
+      0.3436616443530288,
+      0.24105323815715943
+     ]
+    }
    }
   },
   {
@@ -24016,9 +25192,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.7185473239977753,
+      0.6856006297627338,
+      0.6278868766027077,
+      0.6511210418895599,
+      0.13214106877427342,
+      0.24023507709538822
+     ],
+     "left_x": [
+      1.3,
+      7.7,
+      12.8,
+      14.0,
+      15.25,
+      15.9
+     ],
+     "right_x": [
+      7.7,
+      12.8,
+      14.0,
+      15.25,
+      15.9,
+      17.150000000000002
+     ],
+     "fwhm": [
+      1.2056709988400947,
+      1.788599299595127,
+      0.741457907830501,
+      0.8660521519300595,
+      0.6000000000000014,
+      1.200000000000001
+     ],
+     "center_x": [
+      6.0,
+      12.700000000000001,
+      13.950000000000001,
+      14.100000000000001,
+      15.3,
+      17.1
+     ],
+     "height": [
+      1.1142089377823103,
+      0.22902699434219853,
+      0.7914773501247101,
+      0.7780479655220178,
+      0.25214437785195604,
+      0.22860835831017612
+     ]
+    }
    }
   },
   {
@@ -24036,9 +25261,58 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      1.5403039297530692,
+      1.977448030057586,
+      null,
+      null,
+      null,
+      null
+     ],
+     "left_x": [
+      1.3,
+      7.5,
+      null,
+      null,
+      null,
+      null
+     ],
+     "right_x": [
+      7.5,
+      16.2,
+      null,
+      null,
+      null,
+      null
+     ],
+     "fwhm": [
+      1.2222092237655966,
+      1.6509174557177158,
+      null,
+      null,
+      null,
+      null
+     ],
+     "center_x": [
+      6.0,
+      14.0,
+      null,
+      null,
+      null,
+      null
+     ],
+     "height": [
+      1.070191927529435,
+      0.7494680297336744,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
    }
   },
   {
@@ -24056,10 +25330,62 @@
     }
    },
    "origin": {
-    "status": "not_run",
+    "status": "ok",
     "messages": [],
-    "outputs": {}
+    "outputs": {
+     "area": [
+      0.8133255507785615,
+      0.8100856432891276,
+      1.009049875676367,
+      0.12807458115876158,
+      0.09220447371141927,
+      0.6612071528324759
+     ],
+     "left_x": [
+      0.55,
+      5.9750000000000005,
+      8.075000000000001,
+      13.825000000000001,
+      14.0,
+      14.125
+     ],
+     "right_x": [
+      5.9750000000000005,
+      8.075000000000001,
+      13.825000000000001,
+      14.0,
+      14.125,
+      15.950000000000001
+     ],
+     "fwhm": [
+      0.5627002799028018,
+      0.6515619308318765,
+      0.6550492141236806,
+      0.15000000000000036,
+      0.10000000000000142,
+      0.7296314271906059
+     ],
+     "center_x": [
+      5.95,
+      6.050000000000001,
+      13.8,
+      13.975000000000001,
+      14.075000000000001,
+      14.15
+     ],
+     "height": [
+      1.067972494624391,
+      1.0700954425850755,
+      0.720120629389653,
+      0.7432282898348564,
+      0.7438134866748078,
+      0.7358296549143064
+     ]
+    }
    }
   }
+ ],
+ "book_notes": [
+  "book noise_h0.025_a0.01 column B row 423: sent 0.30402473977551703, Origin holds 0.304024739775517"
  ]
 }

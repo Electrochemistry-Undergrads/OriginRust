@@ -1,0 +1,2212 @@
+{
+ "suite": "distfit_edge",
+ "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog).",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/distfit_edge.json. Do not edit by hand.",
+ "books": {
+  "c6": {
+   "A": [
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+   ]
+  },
+  "c3": {
+   "A": [
+    2.5,
+    2.5,
+    2.5
+   ]
+  },
+  "c6z": {
+   "A": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "one": {
+   "A": [
+    4.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "c6_norm",
+   "tool": "distfit",
+   "book": "c6",
+   "args": {
+    "id": "c6_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      4.0,
+      0.0
+     ],
+     "lo": [
+      4.0,
+      null
+     ],
+     "hi": [
+      4.0,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Normal"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6_logn",
+   "tool": "distfit",
+   "book": "c6",
+   "args": {
+    "id": "c6_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      1.3862943611199,
+      0.0
+     ],
+     "lo": [
+      1.3862943611199,
+      null
+     ],
+     "hi": [
+      1.3862943611199,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Lognormal"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6_expo",
+   "tool": "distfit",
+   "book": "c6",
+   "args": {
+    "id": "c6_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Mean theta"
+     ],
+     "est": [
+      4.0
+     ],
+     "lo": [
+      1.7970427821541
+     ],
+     "hi": [
+      8.9035164654347
+     ],
+     "ks_stat": [
+      0.63212055882856
+     ],
+     "ks_p": [
+      0.007485417260614
+     ],
+     "ks_dec": [
+      "Reject Exponential"
+     ],
+     "km_stat": [
+      0.46545389216189
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      2.7520508723225
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6_gamm",
+   "tool": "distfit",
+   "book": "c6",
+   "args": {
+    "id": "c6_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Gamma"
+     ],
+     "km_stat": [
+      1.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      -6.0
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6_weib",
+   "tool": "distfit",
+   "book": "c6",
+   "args": {
+    "id": "c6_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      null
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c3_norm",
+   "tool": "distfit",
+   "book": "c3",
+   "args": {
+    "id": "c3_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      2.5,
+      0.0
+     ],
+     "lo": [
+      2.5,
+      null
+     ],
+     "hi": [
+      2.5,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Normal"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c3_logn",
+   "tool": "distfit",
+   "book": "c3",
+   "args": {
+    "id": "c3_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      0.91629073187416,
+      0.0
+     ],
+     "lo": [
+      0.91629073187416,
+      null
+     ],
+     "hi": [
+      0.91629073187416,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Lognormal"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c3_expo",
+   "tool": "distfit",
+   "book": "c3",
+   "args": {
+    "id": "c3_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Mean theta"
+     ],
+     "est": [
+      2.5
+     ],
+     "lo": [
+      0.80630354376816
+     ],
+     "hi": [
+      7.7514232056967
+     ],
+     "ks_stat": [
+      0.63212055882856
+     ],
+     "ks_p": [
+      0.10410050009461
+     ],
+     "ks_dec": [
+      "Can't reject Exponential"
+     ],
+     "km_stat": [
+      0.36787944117144
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      1.3760254361612
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c3_gamm",
+   "tool": "distfit",
+   "book": "c3",
+   "args": {
+    "id": "c3_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Gamma"
+     ],
+     "km_stat": [
+      1.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      -3.0
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c3_weib",
+   "tool": "distfit",
+   "book": "c3",
+   "args": {
+    "id": "c3_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      null
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6z_norm",
+   "tool": "distfit",
+   "book": "c6z",
+   "args": {
+    "id": "c6z_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      0.0,
+      0.0
+     ],
+     "lo": [
+      0.0,
+      null
+     ],
+     "hi": [
+      0.0,
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Normal"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6z_logn",
+   "tool": "distfit",
+   "book": "c6z",
+   "args": {
+    "id": "c6z_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] distfit irng:=(1) dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1 plot.box:=0 plot.hist:=0 plot.cdf:=0 plot.pp:=0 rt:=<new name:=DFc6z_logn>;",
+     "#DIALOG Distribution Fit : distfit | Data must be greater than 0",
+     "#NOARRAY [OC3]DFc6z_logn"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "c6z_expo",
+   "tool": "distfit",
+   "book": "c6z",
+   "args": {
+    "id": "c6z_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Mean theta"
+     ],
+     "est": [
+      0.0
+     ],
+     "lo": [
+      null
+     ],
+     "hi": [
+      null
+     ],
+     "ks_stat": [
+      0.0
+     ],
+     "ks_p": [
+      0.0
+     ],
+     "ks_dec": [
+      "Reject Exponential"
+     ],
+     "km_stat": [
+      1.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "c6z_gamm",
+   "tool": "distfit",
+   "book": "c6z",
+   "args": {
+    "id": "c6z_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] distfit irng:=(1) dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1 plot.box:=0 plot.hist:=0 plot.cdf:=0 plot.pp:=0 rt:=<new name:=DFc6z_gamm>;",
+     "#DIALOG Distribution Fit : distfit | Data must be greater than 0",
+     "#NOARRAY [OC3]DFc6z_gamm"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "c6z_weib",
+   "tool": "distfit",
+   "book": "c6z",
+   "args": {
+    "id": "c6z_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] distfit irng:=(1) dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1 plot.box:=0 plot.hist:=0 plot.cdf:=0 plot.pp:=0 rt:=<new name:=DFc6z_weib>;",
+     "#DIALOG Distribution Fit : distfit | Data must be greater than 0",
+     "#NOARRAY [OC3]DFc6z_weib"
+    ],
+    "outputs": {}
+   }
+  },
+  {
+   "id": "one_norm",
+   "tool": "distfit",
+   "book": "one",
+   "args": {
+    "id": "one_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      4.0,
+      0.0
+     ],
+     "lo": [
+      4.0,
+      null
+     ],
+     "hi": [
+      4.0,
+      null
+     ],
+     "ks_stat": [
+      null
+     ],
+     "ks_p": [
+      null
+     ],
+     "ks_dec": [
+      "--"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "one_logn",
+   "tool": "distfit",
+   "book": "one",
+   "args": {
+    "id": "one_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Location mu",
+      "Scale sigma"
+     ],
+     "est": [
+      1.3862943611199,
+      0.0
+     ],
+     "lo": [
+      1.3862943611199,
+      null
+     ],
+     "hi": [
+      1.3862943611199,
+      null
+     ],
+     "ks_stat": [
+      null
+     ],
+     "ks_p": [
+      null
+     ],
+     "ks_dec": [
+      "--"
+     ],
+     "km_stat": [
+      0.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "one_expo",
+   "tool": "distfit",
+   "book": "one",
+   "args": {
+    "id": "one_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Mean theta"
+     ],
+     "est": [
+      4.0
+     ],
+     "lo": [
+      0.56345397637287
+     ],
+     "hi": [
+      28.396285536925
+     ],
+     "ks_stat": [
+      null
+     ],
+     "ks_p": [
+      null
+     ],
+     "ks_dec": [
+      "--"
+     ],
+     "km_stat": [
+      0.36787944117144
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      0.45867514538708
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "one_gamm",
+   "tool": "distfit",
+   "book": "one",
+   "args": {
+    "id": "one_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [
+      null
+     ],
+     "ks_p": [
+      null
+     ],
+     "ks_dec": [
+      "--"
+     ],
+     "km_stat": [
+      1.0
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      -1.0
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  },
+  {
+   "id": "one_weib",
+   "tool": "distfit",
+   "book": "one",
+   "args": {
+    "id": "one_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [],
+    "kmd_fams": [],
+    "adp_fams": [],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [],
+    "r_kmd": [],
+    "r_adp": [],
+    "r_kmpe": [],
+    "r_kmde": []
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 0,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_pe": {
+     "abs": 0,
+     "text": true
+    },
+    "km_de": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin_only": [
+    "km_pe",
+    "km_de"
+   ],
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      null,
+      null
+     ],
+     "lo": [
+      null,
+      null
+     ],
+     "hi": [
+      null,
+      null
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      null
+     ],
+     "km_p": [],
+     "km_dec": [],
+     "ad_stat": [
+      null
+     ],
+     "ad_p": [],
+     "km_pe": [],
+     "km_de": []
+    }
+   }
+  }
+ ]
+}

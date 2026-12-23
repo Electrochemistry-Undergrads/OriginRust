@@ -1213,7 +1213,7 @@
    "origin": {
     "status": "error",
     "messages": [
-     "[False] lillietest irng:=col(1) stat:=c25_lf_d df:=c25_lf_df prob:=c25_lf_p;"
+     "[False] lillietest irng:=col(1) stat:=c2145_lf_d df:=c2145_lf_df prob:=c2145_lf_p;"
     ],
     "outputs": {
      "ks_d": 0.31788907839694885,
@@ -1259,7 +1259,7 @@
    "origin": {
     "status": "error",
     "messages": [
-     "[False] lillietest irng:=col(2) stat:=c26_lf_d df:=c26_lf_df prob:=c26_lf_p;"
+     "[False] lillietest irng:=col(2) stat:=c2146_lf_d df:=c2146_lf_df prob:=c2146_lf_p;"
     ],
     "outputs": {
      "ks_d": 0.33254909576904185,
@@ -1305,8 +1305,8 @@
    "origin": {
     "status": "error",
     "messages": [
-     "[False] kstest irng:=col(1) stat:=c27_ks_d df:=c27_ks_df prob:=c27_ks_p;",
-     "[False] lillietest irng:=col(1) stat:=c27_lf_d df:=c27_lf_df prob:=c27_lf_p;"
+     "[False] kstest irng:=col(1) stat:=c2147_ks_d df:=c2147_ks_df prob:=c2147_ks_p;",
+     "[False] lillietest irng:=col(1) stat:=c2147_lf_d df:=c2147_lf_df prob:=c2147_lf_p;"
     ],
     "outputs": {
      "ks_d": null,

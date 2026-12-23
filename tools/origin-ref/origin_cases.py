@@ -221,7 +221,8 @@ def gen(argv):
                 body = [render(l, c.get('args', {}), prefix, outs, rbook, book_names[c['book']]) for l in call]
                 short = book_names[c['book']]
                 lines.append(f'octag$ = "CASE {key}";')
-                lines.append(f'win -a {short};')
+                # The data sheet too: the report of the case before is the active sheet, and a range such as (1) means it.
+                lines.append(f'win -a {short}; page.active = 1;')
                 for l in c.get('pre', []):
                     lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}', short))
                 if outs:
@@ -280,7 +281,7 @@ def num(text):
 
 def problems(lines):
     return [l for l in lines if l.startswith('[False]') or l.startswith('[ERR]') or l.startswith('#ERR')
-            or l.startswith('#NOARRAY') or ' = ERR ' in l]
+            or l.startswith('#NOARRAY') or l.startswith('#DIALOG') or ' = ERR ' in l]
 
 
 def split_sections(raw_lines):

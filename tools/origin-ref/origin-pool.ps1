@@ -107,12 +107,52 @@ $infoPath = Join-Path $beat "$Id.json"
 function Set-State([string]$state) { $info.state = $state; Write-Atomic $infoPath ($info | ConvertTo-Json -Compress) }
 $script:origin = $null
 $script:used = 0
-# The watchdog closes this worker's Origin when a command has not returned in time (a dialog waits for a click).
-$watch = [hashtable]::Synchronized(@{ deadline = [DateTime]::MaxValue; pid = 0; killed = $false; stop = $false })
+Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class PoolWin {
+  delegate bool P(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  static string Text(IntPtr h) { var s = new StringBuilder(1024); GetWindowText(h, s, 1024); return s.ToString().Trim(); }
+  // The dialog that a process shows, or zero.
+  public static IntPtr Dialog(uint pid) { IntPtr found = IntPtr.Zero; EnumWindows((h, l) => { uint q; GetWindowThreadProcessId(h, out q);
+    if (q != pid || !IsWindowVisible(h)) return true; var c = new StringBuilder(64); GetClassName(h, c, 64);
+    if (c.ToString() != "#32770") return true; found = h; return false; }, IntPtr.Zero); return found; }
+  // Its title and what it says: a message box's text, or the message line of an X-Function's window (its last text).
+  public static string Says(IntPtr d) { string box = "", last = ""; EnumChildWindows(d, (h, l) => { var t = Text(h); if (t == "" || !IsWindowVisible(h)) return true;
+    var c = new StringBuilder(64); GetClassName(h, c, 64); if (c.ToString() == "Static" && t.Length > box.Length) box = t; if (c.ToString() != "Button") last = t; return true; }, IntPtr.Zero);
+    return (Text(d) + " | " + last + (box != last ? " | " + box : "")).Replace("\r", " ").Replace("\n", " "); }
+  public static void Cancel(IntPtr d) { PostMessage(d, 0x0111, (IntPtr)2, IntPtr.Zero); }
+  public static void Close(IntPtr d) { PostMessage(d, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+}
+"@
+# The watchdog. A command that is refused often opens a window that waits for a click: when this worker's Origin shows
+# a dialog and uses no processor time for 1.5 s, what the dialog says is kept (`#DIALOG` line) and it is cancelled, so
+# the command returns. A command that has not returned in time for another reason costs the Origin.
+$watch = [hashtable]::Synchronized(@{ deadline = [DateTime]::MaxValue; pid = 0; killed = $false; stop = $false; said = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
 $dog = [powershell]::Create()
 [void]$dog.AddScript({ param($w)
+        $cpu = -1.0; $still = 0; $asked = 0
         while (-not $w.stop) {
             Start-Sleep -Milliseconds 250
+            if ($w.pid) {
+                $d = [PoolWin]::Dialog([uint32]$w.pid)
+                if ($d -eq [IntPtr]::Zero) { $still = 0; $asked = 0 } else {
+                    $now = try { (Get-Process -Id $w.pid -ErrorAction Stop).TotalProcessorTime.TotalMilliseconds } catch { -1.0 }
+                    if ($now - $cpu -lt 20) { $still++ } else { $still = 0 }
+                    $cpu = $now
+                    if ($still -ge 6) {
+                        if ($asked -eq 0) { [void]$w.said.Add([PoolWin]::Says($d)) }
+                        if ($asked -lt 2) { [PoolWin]::Cancel($d) } else { [PoolWin]::Close($d) }
+                        $asked++; $still = 3
+                    }
+                }
+            }
             if ($w.pid -and [DateTime]::UtcNow -gt $w.deadline) {
                 $w.killed = $true; try { Stop-Process -Id $w.pid -Force } catch {}
                 $w.deadline = [DateTime]::MaxValue
@@ -179,6 +219,7 @@ function Invoke-Lines($job, $w) {
             }
         } else {
             try { $ok = $origin.Execute($l.Replace('%WORK%', $job.work)); $w.WriteLine("[$ok] $l") } catch { $w.WriteLine("[ERR] $l  $_") }
+            while ($watch.said.Count) { $w.WriteLine("#DIALOG $($watch.said[0])"); $watch.said.RemoveAt(0) }
         }
     }
     if ($watch.killed -and -not $skip) { $w.WriteLine('#TIMEOUT the previous command did not return; Origin was closed') }

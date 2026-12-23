@@ -1,6 +1,6 @@
 {
  "suite": "matrix_w2m",
- "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent) and the linear fit option (lr), for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The tolerances are chosen just below and just above Argos's measure of the deviation (largest difference between a step and the mean step, divided by the mean step), so that the case shows which side Origin is on; a refusal by Origin has no outputs.",
+ "about": "Worksheet to matrix (w2m): the tolerance for evenly spaced coordinates (tol, percent), the linear fit option (lr) and equal coordinates, for X coordinates in the first row and Y coordinates in the first column (T192, docs/spec/matrices.md section 5). The x-* cases choose the tolerance just below and just above the deviation (largest difference between a step and the mean step, divided by the mean step), so that each shows which side Origin is on; dn-* sweep the tolerance for coordinates whose smallest step (not the largest) deviates most. A refusal by Origin has no outputs and Argos must refuse the same cases (refusal: match).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/matrix_w2m.json. Do not edit by hand.",
  "books": {
   "x-n3-10-11": {
@@ -1765,6 +1765,265 @@
     24.0,
     34.0
    ]
+  },
+  "dn-a": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    30.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    40.0,
+    5.0,
+    15.0
+   ],
+   "G": [
+    50.0,
+    6.0,
+    16.0
+   ],
+   "H": [
+    53.0,
+    7.0,
+    17.0
+   ]
+  },
+  "dn-b": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    30.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    40.0,
+    5.0,
+    15.0
+   ],
+   "G": [
+    50.0,
+    6.0,
+    16.0
+   ],
+   "H": [
+    55.0,
+    7.0,
+    17.0
+   ]
+  },
+  "dn-c": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    30.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    35.0,
+    5.0,
+    15.0
+   ]
+  },
+  "dn-d": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    30.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    32.0,
+    5.0,
+    15.0
+   ]
+  },
+  "dn-e": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    5.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    10.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    20.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    30.0,
+    5.0,
+    15.0
+   ]
+  },
+  "dn-f": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    23.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    33.0,
+    5.0,
+    15.0
+   ],
+   "G": [
+    43.0,
+    6.0,
+    16.0
+   ],
+   "H": [
+    53.0,
+    7.0,
+    17.0
+   ]
+  },
+  "dn-g": {
+   "A": [
+    null,
+    1.0,
+    2.0
+   ],
+   "B": [
+    0.0,
+    1.0,
+    11.0
+   ],
+   "C": [
+    10.0,
+    2.0,
+    12.0
+   ],
+   "D": [
+    20.0,
+    3.0,
+    13.0
+   ],
+   "E": [
+    40.0,
+    4.0,
+    14.0
+   ],
+   "F": [
+    50.0,
+    5.0,
+    15.0
+   ],
+   "G": [
+    60.0,
+    6.0,
+    16.0
+   ]
   }
  },
  "cases": [
@@ -1788,7 +2047,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=4.619;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR1]1"
+     "#NOARRAY [OCR2986]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -1864,7 +2123,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=8.818;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR3]1"
+     "#NOARRAY [OCR2988]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -1940,7 +2199,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=16.167;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR5]1"
+     "#NOARRAY [OCR2990]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2016,7 +2275,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=22.385;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR7]1"
+     "#NOARRAY [OCR2992]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2092,7 +2351,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=32.333;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR9]1"
+     "#NOARRAY [OCR2994]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2168,7 +2427,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR11]1"
+     "#NOARRAY [OCR2996]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2244,7 +2503,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=58.2;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR13]1"
+     "#NOARRAY [OCR2998]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2320,7 +2579,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=69.286;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR15]1"
+     "#NOARRAY [OCR3000]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2396,7 +2655,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=6.258;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR17]1"
+     "#NOARRAY [OCR3002]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2478,7 +2737,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=6.258;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR19]1"
+     "#NOARRAY [OCR3004]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2560,7 +2819,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=6.258;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR21]1"
+     "#NOARRAY [OCR3006]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2642,7 +2901,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12.125;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR23]1"
+     "#NOARRAY [OCR3008]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2724,7 +2983,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12.125;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR25]1"
+     "#NOARRAY [OCR3010]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2806,7 +3065,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12.125;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR27]1"
+     "#NOARRAY [OCR3012]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2888,7 +3147,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=27.714;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR29]1"
+     "#NOARRAY [OCR3014]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -2970,7 +3229,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=27.714;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR31]1"
+     "#NOARRAY [OCR3016]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3052,7 +3311,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=27.714;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR33]1"
+     "#NOARRAY [OCR3018]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3134,7 +3393,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR35]1"
+     "#NOARRAY [OCR3020]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3216,7 +3475,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR37]1"
+     "#NOARRAY [OCR3022]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3298,7 +3557,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR39]1"
+     "#NOARRAY [OCR3024]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3380,7 +3639,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=77.6;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR41]1"
+     "#NOARRAY [OCR3026]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3462,7 +3721,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=77.6;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR43]1"
+     "#NOARRAY [OCR3028]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3544,7 +3803,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=77.6;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR45]1"
+     "#NOARRAY [OCR3030]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -3914,7 +4173,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=15.645;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR51]1"
+     "#NOARRAY [OCR3036]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4014,7 +4273,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=37.308;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR53]1"
+     "#NOARRAY [OCR3038]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4114,7 +4373,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=13.857;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR55]1"
+     "#NOARRAY [OCR3040]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4202,7 +4461,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=32.333;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR57]1"
+     "#NOARRAY [OCR3042]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4290,7 +4549,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=13.857;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR59]1"
+     "#NOARRAY [OCR3044]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4378,7 +4637,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=19.4;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR61]1"
+     "#NOARRAY [OCR3046]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4466,7 +4725,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=97;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR63]1"
+     "#NOARRAY [OCR3048]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4494,7 +4753,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=69.286;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR64]1"
+     "#NOARRAY [OCR3049]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4576,7 +4835,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=34.419;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR66]1"
+     "#NOARRAY [OCR3051]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4652,7 +4911,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=32.333;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR68]1"
+     "#NOARRAY [OCR3053]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4728,7 +4987,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=32.333;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR70]1"
+     "#NOARRAY [OCR3055]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4804,7 +5063,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=9.7;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR72]1"
+     "#NOARRAY [OCR3057]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -4886,7 +5145,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR74]1"
+     "#NOARRAY [OCR3059]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5400,7 +5659,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=19.4;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR86]1"
+     "#NOARRAY [OCR3071]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5476,7 +5735,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=9.7;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR88]1"
+     "#NOARRAY [OCR3073]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5558,7 +5817,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=32.333;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR90]1"
+     "#NOARRAY [OCR3075]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5643,7 +5902,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=27.714;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR92]1"
+     "#NOARRAY [OCR3077]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5737,7 +5996,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=13.857;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR94]1"
+     "#NOARRAY [OCR3079]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5840,7 +6099,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=48.5;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR96]1"
+     "#NOARRAY [OCR3081]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -5982,7 +6241,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=101;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR99]1"
+     "#NOARRAY [OCR3084]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6010,7 +6269,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=150;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR100]1"
+     "#NOARRAY [OCR3085]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6038,7 +6297,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=0;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR101]1"
+     "#NOARRAY [OCR3086]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6066,7 +6325,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=-1;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR102]1"
+     "#NOARRAY [OCR3087]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6142,7 +6401,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR104]1"
+     "#NOARRAY [OCR3089]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6770,7 +7029,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=50 lr:=0;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR113]1"
+     "#NOARRAY [OCR3098]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -6798,7 +7057,7 @@
     "messages": [
      "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=50 lr:=1;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR114]1"
+     "#NOARRAY [OCR3099]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -7654,7 +7913,7 @@
     "messages": [
      "[False] w2m xy:=ycol ylabel:=row1 xcol:=1 trim:=0 tol:=5 lr:=0;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR127]1"
+     "#NOARRAY [OCR3112]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -7682,7 +7941,7 @@
     "messages": [
      "[False] w2m xy:=ycol ylabel:=row1 xcol:=1 trim:=0 tol:=5 lr:=1;",
      "[False] m2w method:=xyz option:=xconst trim:=0;",
-     "#NOARRAY [OCR128]1"
+     "#NOARRAY [OCR3113]1"
     ],
     "outputs": {
      "rows": 32.0,
@@ -7842,6 +8101,5956 @@
       32.0,
       33.0,
       34.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol1",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3116]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol2",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3117]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol3",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3118]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol5",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3119]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol7",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3120]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol10",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3121]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol12",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3122]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol14",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol16",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol20",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol25",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol30",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol40",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol50",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol60",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol70",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol80",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-a-tol90",
+   "tool": "matrix",
+   "book": "dn-a",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol1",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3134]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol2",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3135]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol3",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3136]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol5",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3137]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol7",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3138]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol10",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol12",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol14",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol16",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol20",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol25",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol30",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol40",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol50",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol60",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol70",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol80",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-b-tol90",
+   "tool": "matrix",
+   "book": "dn-b",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      9.166666666666666,
+      9.166666666666666,
+      18.333333333333332,
+      18.333333333333332,
+      27.5,
+      27.5,
+      36.666666666666664,
+      36.666666666666664,
+      45.83333333333333,
+      45.83333333333333,
+      55.0,
+      55.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol1",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3152]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol2",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3153]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol3",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3154]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol5",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3155]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol7",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3156]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol10",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3157]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol12",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3158]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol14",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=14;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3159]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol16",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol20",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol25",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol30",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol40",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol50",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol60",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol70",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol80",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-c-tol90",
+   "tool": "matrix",
+   "book": "dn-c",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.75,
+      8.75,
+      17.5,
+      17.5,
+      26.25,
+      26.25,
+      35.0,
+      35.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol1",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3170]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol2",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3171]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol3",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3172]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol5",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3173]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol7",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3174]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol10",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3175]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol12",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3176]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol14",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=14;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3177]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol16",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=16;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3178]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol20",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=20;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3179]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol25",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol30",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol40",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol50",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol60",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol70",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol80",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-d-tol90",
+   "tool": "matrix",
+   "book": "dn-d",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      8.0,
+      8.0,
+      16.0,
+      16.0,
+      24.0,
+      24.0,
+      32.0,
+      32.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol1",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3188]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol2",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3189]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol3",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3190]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol5",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3191]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol7",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3192]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol10",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3193]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol12",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3194]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol14",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=14;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3195]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol16",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=16;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3196]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol20",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=20;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3197]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol25",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=25;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3198]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol30",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=30;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3199]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 6.0
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol40",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol50",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol60",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol70",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol80",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-e-tol90",
+   "tool": "matrix",
+   "book": "dn-e",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 5.0,
+     "x": [
+      0.0,
+      0.0,
+      7.5,
+      7.5,
+      15.0,
+      15.0,
+      22.5,
+      22.5,
+      30.0,
+      30.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol1",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3206]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol2",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3207]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol3",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3208]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol5",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3209]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol7",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3210]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol10",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3211]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol12",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3212]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 8.0
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol14",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol16",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol20",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol25",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol30",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol40",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol50",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol60",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol70",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol80",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-f-tol90",
+   "tool": "matrix",
+   "book": "dn-f",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 7.0,
+     "x": [
+      0.0,
+      0.0,
+      8.833333333333334,
+      8.833333333333334,
+      17.666666666666668,
+      17.666666666666668,
+      26.5,
+      26.5,
+      35.333333333333336,
+      35.333333333333336,
+      44.16666666666667,
+      44.16666666666667,
+      53.0,
+      53.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0,
+      7.0,
+      17.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol1",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=1"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=1;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3224]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol2",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=2"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=2;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3225]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol3",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=3"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=3;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3226]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol5",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=5"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=5;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3227]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol7",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=7"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=7;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3228]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol10",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=10"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=10;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3229]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol12",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=12"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=12;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3230]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol14",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=14"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=14;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3231]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol16",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=16"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=16;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3232]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol20",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=20"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=20;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3233]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol25",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=25"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=25;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3234]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol30",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=30"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=30;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3235]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol40",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=40"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=40;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3236]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol50",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=50"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=50;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3237]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol60",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=60"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "error",
+    "messages": [
+     "[False] w2m xy:=xcol xlabel:=row1 ycol:=1 tol:=60;",
+     "[False] m2w method:=xyz option:=xconst trim:=0;",
+     "#NOARRAY [OCR3238]1"
+    ],
+    "outputs": {
+     "rows": 32.0,
+     "cols": 7.0
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol70",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=70"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 6.0,
+     "x": [
+      0.0,
+      0.0,
+      12.0,
+      12.0,
+      24.0,
+      24.0,
+      36.0,
+      36.0,
+      48.0,
+      48.0,
+      60.0,
+      60.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol80",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=80"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 6.0,
+     "x": [
+      0.0,
+      0.0,
+      12.0,
+      12.0,
+      24.0,
+      24.0,
+      36.0,
+      36.0,
+      48.0,
+      48.0,
+      60.0,
+      60.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "dn-g-tol90",
+   "tool": "matrix",
+   "book": "dn-g",
+   "args": {
+    "op": "",
+    "w2m": "xy:=xcol xlabel:=row1 ycol:=1 tol:=90"
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-12,
+     "abs": 1e-12
+    }
+   },
+   "refusal": "match",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "rows": 2.0,
+     "cols": 6.0,
+     "x": [
+      0.0,
+      0.0,
+      12.0,
+      12.0,
+      24.0,
+      24.0,
+      36.0,
+      36.0,
+      48.0,
+      48.0,
+      60.0,
+      60.0
+     ],
+     "y": [
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0,
+      1.0,
+      2.0
+     ],
+     "z": [
+      1.0,
+      11.0,
+      2.0,
+      12.0,
+      3.0,
+      13.0,
+      4.0,
+      14.0,
+      5.0,
+      15.0,
+      6.0,
+      16.0
      ]
     }
    }

@@ -763,6 +763,13 @@ fn label_edges(
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind.is_hexbin()) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
     }
+    // The colour scale of a 2D kernel density beside the frame (T782).
+    if layer.display.show_data {
+        let room = crate::kde2d::scale_reserve(pds, f.w);
+        if room > 0.0 {
+            e.right = e.right.max(f.x + f.w + room);
+        }
+    }
     // The colour scale of a sunburst plot beside the frame.
     if layer.display.show_data && layer.plots.iter().any(|p| p.visible && p.kind == PlotKind::Sunburst) {
         e.right = e.right.max(f.x + f.w + crate::hexbin::scale_reserve(ya.tick_font.size_pt));
@@ -1344,6 +1351,7 @@ fn layer_scene(
     }
     if layer.display.show_data {
         crate::hexbin::draw_scale(out, layer, pds, geom, m);
+        crate::kde2d::draw_scale(out, pds, geom, &g.page, m);
         crate::sunburst::draw_scale(out, layer, pds, geom, m);
         stack::draw_scale(out, layer, pds, geom, m);
     }

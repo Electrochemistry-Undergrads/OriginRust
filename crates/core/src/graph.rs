@@ -2277,7 +2277,8 @@ pub enum PlotKind {
     /// A Piper diagram (T117): each row's cation and anion triangles' points and its diamond point, from the
     /// plot's Y column (Ca) and the columns of [`PlotDecor::piper`].
     Piper,
-    /// A 2D kernel density (T116): the bivariate density of the plot's X and Y columns as a colour map.
+    /// A 2D kernel density (T116): the bivariate density of the plot's X and Y columns as a contour or image plot
+    /// ([`PlotDecor::kde2d`]).
     Kde2d,
     /// One speed band of a wind rose (T113): wedges per direction sector, piled on the bands before it in the
     /// layer ([`PlotDecor::wind_rose`]).
@@ -2614,6 +2615,10 @@ pub struct PlotDecor {
     /// The other five columns of a Piper diagram (T117).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub piper: Option<crate::piper::PiperSpec>,
+    /// The settings of a 2D kernel density (T782). `None` in files saved before: the cells of the old colour map, with
+    /// the points in a plot of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kde2d: Option<crate::kde2d::Kde2dStyle>,
     /// Data > Mark Data Range (T118): the two marked rows, first <= last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub markers: Option<(usize, usize)>,

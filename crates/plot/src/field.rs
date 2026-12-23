@@ -480,17 +480,37 @@ pub(crate) fn draw(
     env: &Env,
 ) {
     let Some(lv) = levels(field, grid) else { return };
-    if field.fill {
-        match field.kind {
-            FieldKind::Cells => draw_cells(plots, field, grid, geom, &lv),
-            FieldKind::Contour => draw_bands(plots, field, grid, geom, &lv),
-        }
-    }
+    draw_fill(plots, field, grid, geom);
     if field.lines && field.kind == FieldKind::Contour {
         draw_lines(plots, field, grid, geom, &lv, env);
     }
     if field.scale.visible && field.fill {
         draw_scale(overlay, field, grid, geom, &lv, env);
+    }
+}
+
+/// Draws the filled cells or bands of the field.
+pub(crate) fn draw_fill(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &LayerGeometry) {
+    if field.fill
+        && let Some(lv) = levels(field, grid)
+    {
+        match field.kind {
+            FieldKind::Cells => draw_cells(out, field, grid, geom, &lv),
+            FieldKind::Contour => draw_bands(out, field, grid, geom, &lv),
+        }
+    }
+}
+
+/// Draws the colour scale of the field.
+pub(crate) fn draw_scale_of(
+    out: &mut Vec<Item>,
+    field: &FieldPlot,
+    grid: &FieldGrid,
+    geom: &LayerGeometry,
+    env: &Env,
+) {
+    if let Some(lv) = levels(field, grid) {
+        draw_scale(out, field, grid, geom, &lv, env);
     }
 }
 

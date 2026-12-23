@@ -213,6 +213,7 @@ mod wind_rose_tests;
 mod zoom_tests;
 
 pub use eps::EpsOutput;
+pub use kde2d::{EXACT_POINTS_MAX as KDE2D_EXACT_POINTS_MAX, kde2d_density, kde2d_matrix};
 pub use fonts::{FALLBACK_FAMILIES, FixedMetrics, SystemFonts, TextLineMetrics, TextMeasurer};
 pub use margin::{DEFAULT_BORDER_PT, ExportLayout, Margin, drawn_bounds};
 pub use raster::{ColorDepth, RasterOptions, TiffCompression};

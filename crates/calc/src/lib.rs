@@ -50,6 +50,7 @@ pub mod iir;
 pub mod integrate;
 pub mod interp;
 pub mod kde;
+pub mod kde2d;
 pub mod kmeans;
 pub mod levelcross;
 pub mod lifedata;

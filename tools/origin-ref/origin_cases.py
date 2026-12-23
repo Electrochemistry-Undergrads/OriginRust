@@ -15,7 +15,7 @@ The case format is documented in README.md, section "Data-driven comparisons".
 """
 import json, math, re, sys, os
 
-LITERAL_MAX = 3500  # longest list literal sent in one command; Origin fails on one of about 4000 characters
+LITERAL_MAX = 2500  # longest list literal sent in one command; Origin dropped the connection on one of 3457 characters (peakrules_int), 2106 was fine
 CHUNK = 60  # values per piece of a longer column
 MISSING = -1.23456789e-300  # what Origin returns for a missing value (NANUM)
 

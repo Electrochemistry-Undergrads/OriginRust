@@ -9,6 +9,7 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
     match tool {
         "pkfind" | "pkfind_feet" | "pkfind_probe" => Some(pkfind(book, args)),
         "peak_chain" => Some(peak_chain(book, args)),
+        "pa_int" => Some(pa_int(book, args)),
         _ => None,
     }
 }
@@ -83,5 +84,22 @@ fn peak_chain(book: &Book, args: &Value) -> Result<Outputs, String> {
         ("x0".into(), vec![p.center]),
         ("y0".into(), vec![p.height]),
         ("dx".into(), vec![p.fwhm]),
+    ]))
+}
+
+/// Origin's Peak Analyzer, goal Integrate Peaks with its defaults (Constant baseline at the minimum, automatic
+/// peak search): the first six rows of Integration_Result1 (limits, area, width, centre, height).
+fn pa_int(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
+    let o = ChainOptions { baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum), ..Default::default() };
+    let r = analyze_peaks(&x, &y, &o).map_err(|e| format!("{e:?}"))?;
+    let col = |f: &dyn Fn(&PeakInfo) -> f64| padded(r.peaks.iter().map(f).collect(), 6);
+    Ok(BTreeMap::from([
+        ("area".into(), col(&|p| p.area)),
+        ("left_x".into(), col(&|p| p.left_x)),
+        ("right_x".into(), col(&|p| p.right_x)),
+        ("fwhm".into(), col(&|p| p.fwhm)),
+        ("center_x".into(), col(&|p| p.center)),
+        ("height".into(), col(&|p| p.height)),
     ]))
 }

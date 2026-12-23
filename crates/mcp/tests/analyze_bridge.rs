@@ -343,7 +343,8 @@ fn power_puts_its_workbook_into_the_session_project() {
 /// those printed in OriginLab's tutorial "Power and Sample Size".
 #[test]
 fn power_curves_and_estimation_sizes_go_into_the_session_project() {
-    let mut s = Session::new(Policy::everywhere());
+    let dir = Dir::new("power-curves");
+    let mut s = server(&dir);
     let options = json!({"test": "two-variances", "sizes": [40, 50], "mean1": 0.75, "mean2": 1.0, "curve": true});
     let out = payload(&call(&mut s, "analyze", json!({"tool": "power", "options": options})));
     let read = payload(&call(&mut s, "read_columns", json!({"book": out["book"], "sheet": "Power"})));

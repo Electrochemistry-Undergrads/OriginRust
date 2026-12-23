@@ -175,23 +175,21 @@ fn param_text(family: Family, params: &[f64]) -> String {
     family.report_order().iter().map(|&i| format!("{} = {}", names[i], num(params[i]))).collect::<Vec<_>>().join(", ")
 }
 
-/// Origin's display of the p-value of the K-S modified test, which it only knows to lie in a range: `>0.15` and
-/// `<=0.01`.
-fn ks_modified_p_text(p: f64) -> String {
-    if p > 0.15 {
-        ">0.15".to_string()
-    } else if p <= 0.01 {
-        "<=0.01".to_string()
-    } else {
-        num(p)
+/// Origin's display of a p-value: the number, or the table bound it lies beyond (`>0.15`, `<0.005`).
+fn p_text(p: calc::GofP) -> String {
+    match p {
+        calc::GofP::Value(v) => num(v),
+        bound => format!("{}{}", bound.sign(), bound.value()),
     }
 }
 
-/// The decision column of Origin's goodness-of-fit table: the 5 % level on the p-value shown.
+/// The decision column of Origin's goodness-of-fit table: the 5 % level on the p-value or the bound shown.
 fn decision(family: Family, p: Option<f64>) -> String {
     match p {
-        Some(p) if p < 0.05 => format!("Reject {}", family.name()),
-        Some(_) => format!("Can't reject {}", family.name()),
+        Some(p) if p > 0.05 => format!("Can't reject {}", family.name()),
+        Some(_) => format!("Reject {}", family.name()),
+        // Without a p: an empty cell for the Weibull, `--` for the other families.
+        None if family == Family::Weibull => String::new(),
         None => "--".to_string(),
     }
 }
@@ -224,7 +222,7 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
             families.iter().map(|&f| (f, calc::dist_fit(f, inp.ys()))).collect();
         if fits.iter().all(|(_, r)| r.is_err()) {
             return Err(AnalysisError::BadOption(format!(
-                "no distribution can be fitted to {}: it needs at least two numbers with some spread in the chosen rows",
+                "no distribution can be fitted to {}: the chosen rows hold no numbers that the distributions take",
                 inp.name
             )));
         }
@@ -262,12 +260,11 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 None if family != Family::Weibull => rows.push(("K-S test", f64::NAN, "--".into(), "--".into())),
                 None => {}
             }
-            if let Some((d, p)) = r.ks_modified {
-                let text = p.map_or_else(|| "--".to_string(), ks_modified_p_text);
-                rows.push(("K-S modified test", d, text, decision(family, p)));
-            }
-            let ad_p = (!r.ad_p.is_nan()).then_some(r.ad_p);
-            rows.push(("A-D test", r.ad, ad_p.map_or_else(|| "--".to_string(), num), decision(family, ad_p)));
+            let shown = |p: Option<calc::GofP>| p.map_or_else(|| "--".to_string(), p_text);
+            let decided = |p: Option<calc::GofP>| decision(family, p.map(calc::GofP::value));
+            let (d, p) = r.ks_modified.map_or((f64::NAN, None), |(d, p)| (d, Some(p)));
+            rows.push(("K-S modified test", d, shown(p), decided(p)));
+            rows.push(("A-D test", r.ad, shown(r.ad_p), decided(r.ad_p)));
             for (k, (test, stat, p, dec)) in rows.iter().enumerate() {
                 g_data.push(inp.label.clone());
                 g_dist.push(if k == 0 { family.name().to_string() } else { String::new() });
@@ -302,7 +299,8 @@ fn dist_fit(spec: &DistFitSpec, inputs: &[Input<'_>]) -> Result<Output, Analysis
                 num(r.aic),
                 num(r.bic),
             ));
-            if best.is_none_or(|(a, _)| r.aic < a) {
+            // A fit of equal numbers has no likelihood.
+            if !r.aic.is_nan() && best.is_none_or(|(a, _)| r.aic < a) {
                 best = Some((r.aic, family));
             }
         }
@@ -694,7 +692,11 @@ mod tests {
         assert_eq!(tests.iter().filter(|t| *t == "K-S modified test").count(), 5);
         assert_eq!(tests.iter().filter(|t| *t == "A-D test").count(), 5);
         let decisions = texts(&p, &r, "Decision");
-        assert!(decisions.iter().all(|d| d == "--" || d.starts_with("Reject ") || d.starts_with("Can't reject ")));
+        assert!(
+            decisions
+                .iter()
+                .all(|d| d == "--" || d.is_empty() || d.starts_with("Reject ") || d.starts_with("Can't reject "))
+        );
         assert_eq!(decisions[0], "Can't reject Normal", "{decisions:?}");
         // Argos's extras: one row per family, labelled as such.
         let (ll, aic, bic) = (cell(&p, &r, "Log-likelihood"), cell(&p, &r, "AIC"), cell(&p, &r, "BIC"));
@@ -747,7 +749,7 @@ mod tests {
             panic!("the gamma cannot take a negative number")
         };
         assert!(m.contains("Gamma distribution cannot be fitted") && !m.contains("clear it"), "{m}");
-        // When no family can take the column (equal negative numbers: the exponential needs a positive mean), the message
+        // When no family can take the column (negative numbers for the lognormal and gamma), the message
         // says what the data lack.
         let mut flat = Project::new();
         let book = flat.add_workbook("flat");
@@ -755,10 +757,10 @@ mod tests {
         let e = flat.analyze(&Request {
             columns: vec![id],
             rows: RowRange::All,
-            tool: Tool::DistFit(DistFitSpec::default()),
+            tool: Tool::DistFit(DistFitSpec { families: vec![Family::Lognormal, Family::Gamma] }),
         });
         let Err(AnalysisError::BadOption(m)) = e else { panic!("{e:?}") };
-        assert!(m.contains("no distribution can be fitted") && m.contains("some spread"), "{m}");
+        assert!(m.contains("no distribution can be fitted") && m.contains("that the distributions take"), "{m}");
         let none = DistFitSpec { families: vec![] };
         assert!(p.analyze(&Request { columns: vec![ids[0]], rows: RowRange::All, tool: Tool::DistFit(none) }).is_err());
     }

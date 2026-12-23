@@ -94,10 +94,8 @@ fn fits_match_scipy() {
             near(&what("KS D"), r.ks_d, ks_at(fam, &r.params, c.data), 1e-12, 1e-12);
             near(&what("KS p"), r.ks_p, 1.0 - kolmogorov_cdf(c.data.len(), r.ks_d), 1e-12, 1e-12);
         }
-        match fam {
-            Family::Normal | Family::Lognormal => assert!((0.0..=1.0).contains(&r.ad_p), "{}", what("AD p")),
-            _ => assert!(r.ad_p.is_nan()),
-        }
+        let ad_p = r.ad_p.expect("a p with a statistic").value();
+        assert!((0.0..=1.0).contains(&ad_p), "{}", what("AD p"));
     }
 }
 
@@ -148,12 +146,12 @@ fn gamma_quantiles_for_a_small_shape_reach_the_lower_tail() {
 }
 
 #[test]
-fn an_exponential_fit_with_a_zero_has_an_infinite_a2() {
+fn an_exponential_fit_with_zeros_leaves_their_terms_out_of_a2() {
+    // Origin's number for these data (distfit_edge z2_expo): A2 is even negative, and its p is 1.
     let r = dist_fit(Family::Exponential, &[0.0, 0.0, 1.0, 2.0, 0.5]).unwrap();
-    assert_eq!(r.ad, f64::INFINITY);
+    assert!((r.ad + 3.1232329643954).abs() < 1e-12, "{}", r.ad);
+    assert_eq!(r.ad_p.map(GofP::value), Some(1.0));
     assert!(r.log_likelihood.is_finite() && r.aic.is_finite() && r.ks_d > 0.0);
-    // without a zero, A2 is finite
-    assert!(dist_fit(Family::Exponential, &[0.1, 1.0, 2.0, 0.5]).unwrap().ad.is_finite());
 }
 
 #[test]
@@ -208,12 +206,15 @@ fn a_probability_plot_without_a_shape_uses_the_fitted_one() {
 
 #[test]
 fn fits_refuse_data_the_family_cannot_take() {
-    assert!(matches!(dist_fit(Family::Normal, &[1.0]), Err(FitError::TooFew { .. })));
-    assert!(matches!(dist_fit(Family::Normal, &[2.0, 2.0, 2.0]), Err(FitError::NoSpread)));
+    assert!(matches!(dist_fit(Family::Normal, &[]), Err(FitError::TooFew { .. })));
+    assert!(matches!(dist_fit(Family::Normal, &[f64::NAN]), Err(FitError::TooFew { .. })));
     assert!(matches!(dist_fit(Family::Lognormal, &[1.0, -2.0, 3.0]), Err(FitError::NotPositive(_))));
     assert!(matches!(dist_fit(Family::Gamma, &[1.0, 0.0, 3.0]), Err(FitError::NotPositive(_))));
     assert!(dist_fit(Family::Exponential, &[0.0, 1.0, 3.0]).is_ok());
-    assert!(matches!(dist_fit(Family::Weibull, &[4.0, 4.0]), Err(FitError::NoSpread)));
+    assert!(matches!(dist_estimate(Family::Weibull, &[4.0, 4.0]), Err(FitError::NoSpread)));
+    // Equal numbers are reported, as Origin reports them.
+    assert_eq!(dist_fit(Family::Normal, &[2.0, 2.0, 2.0]).unwrap().params, [2.0, 0.0]);
+    assert!(dist_fit(Family::Weibull, &[4.0, 4.0]).unwrap().params[0].is_nan());
     // Missing values are ignored.
     let r = dist_fit(Family::Normal, &[1.0, f64::NAN, 3.0, 5.0]).unwrap();
     assert_eq!(r.n, 3);
@@ -273,9 +274,7 @@ fn extreme_magnitudes_give_a_result_or_an_error_never_a_panic() {
             if let Ok(r) = fit_with_timeout(fam, data.clone()) {
                 assert!(r.params.iter().all(|p| p.is_finite()), "{} {data:?}: {:?}", fam.name(), r.params);
                 assert!(r.log_likelihood.is_finite() && r.ks_d.is_finite());
-                // A2 is infinite only for an exponential fit to data that contain 0 (F(0) = 0)
-                let zero = fam == Family::Exponential && data.contains(&0.0);
-                assert!(r.ad.is_finite() || (zero && r.ad == f64::INFINITY), "{} {data:?}: A2 {}", fam.name(), r.ad);
+                assert!(r.ad.is_finite(), "{} {data:?}: A2 {}", fam.name(), r.ad);
             }
         }
     }
@@ -301,7 +300,7 @@ fn the_anderson_darling_p_is_the_p_of_the_normality_test() {
         let x: Vec<f64> =
             if fam == Family::Lognormal { c.data.iter().map(|v| v.ln()).collect() } else { c.data.to_vec() };
         let t = anderson_darling(&x).unwrap();
-        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p, t.p, 1e-9, 1e-12);
+        near(&format!("{} {} AD p", c.name, fam.name()), r.ad_p.unwrap().value(), t.p, 1e-9, 1e-12);
         near(&format!("{} {} A2", c.name, fam.name()), r.ad, t.statistic, 1e-9, 1e-12);
     }
 }

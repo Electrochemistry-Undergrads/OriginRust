@@ -23,7 +23,8 @@
 //! quantile pairs of [`probplot`] are those of `scipy.stats.probplot` (Filliben's estimate of the
 //! uniform order statistic medians). The rules are written down in `docs/spec/statistics.md`, section 16.
 
-use crate::normality::{ad_normal_p, kolmogorov_cdf, lilliefors_p, origin_kolmogorov_smirnov_p};
+use crate::distfit_p::{GofP, ad_p, ks_modified_p};
+use crate::normality::{kolmogorov_cdf, origin_kolmogorov_smirnov_p};
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
 
@@ -88,7 +89,7 @@ pub enum FitError {
     /// The family needs positive numbers and the data contain a number that is not.
     NotPositive(Family),
     /// All numbers are equal, or so close together that the estimate would not be a finite number (no spread
-    /// to fit).
+    /// to fit). [`fit`] reports exactly equal numbers instead, as Origin does.
     NoSpread,
     /// An estimate is not a finite number, or not above zero where it must be (numbers too large or too
     /// small for double precision).
@@ -142,11 +143,9 @@ pub struct DistFit {
     /// (shape `mean^2 / var`, scale `var / mean`, divisor `n - 1`), as measured. None for the Weibull (no such row
     /// in Origin) and for fewer than three numbers (Origin prints `--`).
     pub ks_plain: Option<(f64, f64)>,
-    /// Origin's `K-S modified test` row: the statistic `max |i / n - F(x_i)|` against the fitted distribution and, for
-    /// the normal and lognormal with five or more numbers, the Lilliefors p-value (Dallal and Wilkinson's formula;
-    /// Origin shows a table value that this approximates). No p for the other families (Origin's table is not
-    /// known).
-    pub ks_modified: Option<(f64, Option<f64>)>,
+    /// Origin's `K-S modified test` row: the statistic `max |i / n - F(x_i)|` against the fitted distribution and its
+    /// p from the table of the family ([`GofP`]). None where Origin shows no number (the Weibull of equal numbers).
+    pub ks_modified: Option<(f64, GofP)>,
     /// Log-likelihood at [`DistFit::ml_params`].
     pub log_likelihood: f64,
     /// Akaike information criterion `2k - 2 ln L`, `k` the number of fitted parameters.
@@ -160,14 +159,11 @@ pub struct DistFit {
     /// (the matrix method); above that, and for a p-value below 1e-7 from 141 numbers on, the asymptotic
     /// series is used (see `normality::kolmogorov_cdf`).
     pub ks_p: f64,
-    /// Anderson-Darling statistic `A2` against the fitted distribution. Infinite for an exponential fit to
-    /// data that contain 0, because the fitted distribution function is 0 there.
+    /// Anderson-Darling statistic `A2` against the fitted distribution; a number whose `F (1 - F)` is 0 adds
+    /// nothing to it (measured: the 0 of an exponential fit). NaN where Origin shows `--`.
     pub ad: f64,
-    /// Approximate p-value of `A2`; only for the normal and the lognormal family (the formula of D'Agostino
-    /// and Stephens for estimated mean and standard deviation; A2 is computed with the sample standard
-    /// deviation, divisor `n - 1`, as Origin does, so it equals the p-value of the Normality Test), NaN for
-    /// the others (Origin shows table bounds there that Argos does not have).
-    pub ad_p: f64,
+    /// P-value of `A2` by the family's approximation or table; None without `A2`.
+    pub ad_p: Option<GofP>,
 }
 
 /// The numbers without the missing ones.
@@ -373,31 +369,6 @@ fn std_normal() -> Normal {
     Normal::new(0.0, 1.0).expect("standard normal")
 }
 
-/// `(ln F(x), ln (1 - F(x)))` of the distribution, kept away from `ln 0`.
-fn ln_cdf_sf(family: Family, p: &[f64], x: f64) -> (f64, f64) {
-    const FLOOR: f64 = 1e-300;
-    let ln = |v: f64| v.max(FLOOR).ln();
-    match family {
-        Family::Normal | Family::Lognormal => {
-            let z = if family == Family::Normal { (x - p[0]) / p[1] } else { (x.ln() - p[0]) / p[1] };
-            let n = std_normal();
-            (ln(n.cdf(z)), ln(n.cdf(-z)))
-        }
-        Family::Exponential => {
-            let u = x / p[0];
-            (ln(-(-u).exp_m1()), -u)
-        }
-        Family::Weibull => {
-            let u = (x / p[1]).powf(p[0]);
-            (ln(-(-u).exp_m1()), -u)
-        }
-        Family::Gamma => {
-            let (c, sf) = gamma_cdf_sf(p[0], p[1], x);
-            (ln(c), ln(sf))
-        }
-    }
-}
-
 /// Distribution function of the fitted distribution.
 pub fn cdf(family: Family, params: &[f64], x: f64) -> f64 {
     // The standard normal at the standardized value; NaN (not a panic) for a SD that is not above zero.
@@ -471,9 +442,12 @@ pub fn log_likelihood(family: Family, params: &[f64], data: &[f64]) -> f64 {
 /// Fits `family` to `data` as Origin's Distribution Fit does: the maximum likelihood estimates, with the sigma of the
 /// normal and the lognormal divided by `n - 1`, and tests the fit (see [`DistFit`]).
 pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
-    let ml_params = estimate(family, data)?;
     let mut x = clean(data);
     x.sort_by(|a, b| a.total_cmp(b));
+    if let Some(flat) = fit_without_spread(family, &x) {
+        return Ok(flat);
+    }
+    let ml_params = estimate(family, data)?;
     let n = x.len();
     let nf = n as f64;
     let mut params = ml_params.clone();
@@ -489,29 +463,10 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     let ll = log_likelihood(family, &ml_params, &x);
     let k = params.len() as f64;
     let ks_d = ks_distance_to(family, &params, &x);
-    // A2 of the sorted numbers against the distribution with the given parameters.
-    let a_squared = |p: &[f64]| {
-        let mut a_sum = 0.0;
-        for i in 0..n {
-            let (ln_f, _) = ln_cdf_sf(family, p, x[i]);
-            let (_, ln_s) = ln_cdf_sf(family, p, x[n - 1 - i]);
-            a_sum += (2.0 * i as f64 + 1.0) * (ln_f + ln_s);
-        }
-        -nf - a_sum / nf
-    };
-    // F(0) = 0 under the fitted exponential, so a 0 in the data makes A2 infinite (the log floor would turn
-    // it into a large but meaningless finite number).
-    let zero_in_exponential = family == Family::Exponential && x[0] == 0.0;
-    let ad = if zero_in_exponential { f64::INFINITY } else { a_squared(&params) };
-    if !(ll.is_finite() && (ad.is_finite() || zero_in_exponential) && ks_d.is_finite()) {
+    let ad = a_squared(family, &params, &x);
+    if !(ll.is_finite() && ad.is_finite() && ks_d.is_finite()) {
         return Err(FitError::Degenerate(family));
     }
-    // The formula of D'Agostino and Stephens is for A2 computed with the sample standard deviation (divisor
-    // n - 1); the normal and lognormal parameters here use it, as Origin does (measured), so A2 is used as it is.
-    let ad_p = match family {
-        Family::Normal | Family::Lognormal => ad_normal_p(ad * (1.0 + 0.75 / nf + 2.25 / (nf * nf))),
-        _ => f64::NAN,
-    };
     let ks_p = (1.0 - kolmogorov_cdf(n, ks_d)).clamp(0.0, 1.0);
     // Origin's plain K-S row: needs three numbers; the gamma is tested against the method-of-moments gamma; no
     // row for the Weibull.
@@ -530,22 +485,9 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
             _ => Some((ks_d, origin_kolmogorov_smirnov_p(n, ks_d))),
         }
     };
-    // Origin's K-S modified statistic is `max |i / n - F(x_i)|`, the distance read at the top of each step only
-    // (measured: it equals the plain D when that is the larger side, and is smaller when the distance is at the
-    // bottom of a step). Its p is a table value with the bounds `>0.15` and `<=0.01`; Argos has the Dallal and
-    // Wilkinson approximation for the normal and lognormal only.
-    let d_mod = x
-        .iter()
-        .enumerate()
-        .map(|(i, v)| ((i as f64 + 1.0) / nf - cdf(family, &params, *v)).abs())
-        .fold(0.0_f64, f64::max);
-    let ks_modified = Some((
-        d_mod,
-        match family {
-            Family::Normal | Family::Lognormal if n >= 5 => lilliefors_p(d_mod, n),
-            _ => None,
-        },
-    ));
+    let d_mod = ks_modified_distance(family, &params, &x);
+    let ks_modified = Some((d_mod, ks_modified_p(family, n, d_mod)));
+    let ad_p = Some(ad_p(family, n, ad, params[0]));
     let limits = confidence_limits(family, &params, &x);
     Ok(DistFit {
         family,
@@ -562,6 +504,89 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
         ks_p,
         ad,
         ad_p,
+    })
+}
+
+/// Anderson-Darling's `A2` of the sorted numbers `x` against the distribution with `params`. The upper tail is
+/// `1 - F` as rounded, and a term whose `F(x_i) (1 - F(x_(n+1-i)))` is 0 (or is no number) is left out, as
+/// Origin does both (measured: a far value, where `F` rounds to 1, drops its whole term).
+fn a_squared(family: Family, params: &[f64], x: &[f64]) -> f64 {
+    let n = x.len();
+    let mut sum = 0.0;
+    for i in 0..n {
+        let (low, high) = (x[i], x[n - 1 - i]);
+        let (f, s) = (cdf(family, params, low), 1.0 - cdf(family, params, high));
+        if f * s > 0.0 {
+            sum += (2.0 * i as f64 + 1.0) * (f * s).ln();
+        }
+    }
+    -(n as f64) - sum / n as f64
+}
+
+/// The statistic of the modified K-S test, `max |i / n - F(x_i)|`: the distance read at the top of each step
+/// only (measured: it equals the plain D when that is the larger side). A `F` that is no number counts as 0.
+fn ks_modified_distance(family: Family, params: &[f64], x: &[f64]) -> f64 {
+    let nf = x.len() as f64;
+    x.iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let f = cdf(family, params, *v);
+            ((i as f64 + 1.0) / nf - if f.is_nan() { 0.0 } else { f }).abs()
+        })
+        .fold(0.0_f64, f64::max)
+}
+
+/// What Origin reports for numbers that are all equal (one number too), where there is nothing to estimate a
+/// spread from. None for numbers that differ and for data the family does not take.
+fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
+    let &first = x.first()?;
+    let n = x.len();
+    let taken = first.is_finite()
+        && match family {
+            Family::Normal => true,
+            Family::Exponential => first >= 0.0,
+            _ => first > 0.0,
+        };
+    if !taken || x.iter().any(|v| *v != first) {
+        return None;
+    }
+    let nan = f64::NAN;
+    // The plain K-S row needs three numbers, and is a distance 0 with p 0 where no distribution is left.
+    let zero_row = (n >= 3).then_some((0.0, 0.0));
+    let (params, limits, ks_plain, stat, ad) = match family {
+        Family::Normal | Family::Lognormal => {
+            let mu = if family == Family::Normal { first } else { first.ln() };
+            (vec![mu, 0.0], vec![(mu, mu), (nan, nan)], zero_row, 0.0, nan)
+        }
+        Family::Exponential if first == 0.0 => (vec![0.0], vec![(nan, nan)], zero_row, 1.0, nan),
+        Family::Exponential => {
+            let p = vec![first];
+            let d = ks_distance_to(family, &p, x);
+            let limits = confidence_limits(family, &p, x);
+            let plain = (n >= 3).then(|| (d, origin_kolmogorov_smirnov_p(n, d)));
+            let stat = ks_modified_distance(family, &p, x);
+            let ad = a_squared(family, &p, x);
+            (p, limits, plain, stat, ad)
+        }
+        // Every term of A2 is left out.
+        Family::Gamma => (vec![nan; 2], vec![(nan, nan); 2], zero_row, 1.0, -(n as f64)),
+        Family::Weibull => (vec![nan; 2], vec![(nan, nan); 2], None, nan, nan),
+    };
+    Some(DistFit {
+        family,
+        n,
+        ml_params: params.clone(),
+        limits,
+        ks_plain,
+        ks_modified: (!stat.is_nan()).then(|| (stat, ks_modified_p(family, n, stat))),
+        log_likelihood: nan,
+        aic: nan,
+        bic: nan,
+        ks_d: stat,
+        ks_p: nan,
+        ad,
+        ad_p: (!ad.is_nan()).then(|| ad_p(family, n, ad, params[0])),
+        params,
     })
 }
 

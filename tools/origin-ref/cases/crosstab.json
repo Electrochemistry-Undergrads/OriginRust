@@ -403,9 +403,6 @@
     ],
     "id": "fisher_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -443,9 +440,6 @@
     ],
     "id": "fisher_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -742,9 +736,6 @@
     ],
     "id": "fisher_9",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1115,9 +1106,6 @@
     ],
     "id": "fisher_19",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1192,9 +1180,6 @@
     ],
     "id": "fisher_21",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1306,9 +1291,6 @@
     ],
     "id": "fisher_24",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1420,9 +1402,6 @@
     ],
     "id": "fisher_27",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1460,9 +1439,6 @@
     ],
     "id": "fisher_28",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1500,9 +1476,6 @@
     ],
     "id": "fisher_29",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1540,9 +1513,6 @@
     ],
     "id": "fisher_30",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1580,9 +1550,6 @@
     ],
     "id": "fisher_31",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1657,9 +1624,6 @@
     ],
     "id": "fisher_33",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1771,9 +1735,6 @@
     ],
     "id": "fisher_36",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1848,9 +1809,6 @@
     ],
     "id": "fisher_38",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -1999,9 +1957,6 @@
     ],
     "id": "fisher_42",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -2113,9 +2068,6 @@
     ],
     "id": "fisher_45",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -2153,9 +2105,6 @@
     ],
     "id": "fisher_46",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -2193,9 +2142,6 @@
     ],
     "id": "fisher_47",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -2307,9 +2253,6 @@
     ],
     "id": "fisher_50",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out here (its value is the exact sum without the mirror) and includes it in the other 25 of the 44 tied tables, decided by numerical noise of about 1e-9 in its probabilities (no rule reproduces it, 51 tables tried); Argos always includes the tie."
    }
   },
   {
@@ -3997,9 +3940,6 @@
     ],
     "id": "fisher2_3_5_5_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4058,9 +3998,6 @@
     ],
     "id": "fisher2_5_3_3_5",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4322,9 +4259,6 @@
     ],
     "id": "fisher2_0_10_10_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4354,9 +4288,6 @@
     ],
     "id": "fisher2_10_0_0_10",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4415,9 +4346,6 @@
     ],
     "id": "fisher2_3_9_7_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4476,9 +4404,6 @@
     ],
     "id": "fisher2_5_7_5_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4537,9 +4462,6 @@
     ],
     "id": "fisher2_7_5_3_5",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4598,9 +4520,6 @@
     ],
     "id": "fisher2_9_3_1_7",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4833,9 +4752,6 @@
     ],
     "id": "fisher2_5_15_10_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4865,9 +4781,6 @@
     ],
     "id": "fisher2_6_14_9_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -4926,9 +4839,6 @@
     ],
     "id": "fisher2_8_12_7_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5045,9 +4955,6 @@
     ],
     "id": "fisher2_12_8_3_7",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5106,9 +5013,6 @@
     ],
     "id": "fisher2_14_6_1_9",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5138,9 +5042,6 @@
     ],
     "id": "fisher2_15_5_0_10",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5257,9 +5158,6 @@
     ],
     "id": "fisher2_3_17_17_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5347,9 +5245,6 @@
     ],
     "id": "fisher2_6_14_14_6",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5553,9 +5448,6 @@
     ],
     "id": "fisher2_17_3_3_17",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5701,9 +5593,6 @@
     ],
     "id": "fisher2_6_19_14_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -5762,9 +5651,6 @@
     ],
     "id": "fisher2_8_17_12_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6026,9 +5912,6 @@
     ],
     "id": "fisher2_17_8_3_12",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6087,9 +5970,6 @@
     ],
     "id": "fisher2_19_6_1_14",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6177,9 +6057,6 @@
     ],
     "id": "fisher2_11_19_9_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6238,9 +6115,6 @@
     ],
     "id": "fisher2_13_17_7_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6357,9 +6231,6 @@
     ],
     "id": "fisher2_17_13_3_7",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6418,9 +6289,6 @@
     ],
     "id": "fisher2_19_11_1_9",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6566,9 +6434,6 @@
     ],
     "id": "fisher2_8_22_17_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -6975,9 +6840,6 @@
     ],
     "id": "fisher2_22_8_3_17",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -7384,9 +7246,6 @@
     ],
     "id": "fisher2_3_6_6_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -7474,9 +7333,6 @@
     ],
     "id": "fisher2_6_3_3_6",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -7999,9 +7855,6 @@
     ],
     "id": "fisher2_4_10_6_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -8176,9 +8029,6 @@
     ],
     "id": "fisher2_10_4_0_6",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -8962,9 +8812,6 @@
     ],
     "id": "fisher2_3_15_12_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9052,9 +8899,6 @@
     ],
     "id": "fisher2_6_12_9_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9229,9 +9073,6 @@
     ],
     "id": "fisher2_12_6_3_9",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9319,9 +9160,6 @@
     ],
     "id": "fisher2_15_3_0_12",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9380,9 +9218,6 @@
     ],
     "id": "fisher2_7_9_3_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9441,9 +9276,6 @@
     ],
     "id": "fisher2_9_7_1_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9502,9 +9334,6 @@
     ],
     "id": "fisher2_3_10_7_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9708,9 +9537,6 @@
     ],
     "id": "fisher2_10_3_0_7",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9943,9 +9769,6 @@
     ],
     "id": "fisher2_3_6_3_0",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -9975,9 +9798,6 @@
     ],
     "id": "fisher2_4_5_2_1",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -10007,9 +9827,6 @@
     ],
     "id": "fisher2_5_4_1_2",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -10039,9 +9856,6 @@
     ],
     "id": "fisher2_6_3_0_3",
     "origin_opts": ""
-   },
-   "known": {
-    "fisher_two": "Two-sided p of a table with a tied mirror table: Origin leaves the mirror out (the exact sum without it); Argos includes the tie. Origin's decision follows no rule found in 294 tables (statistics.md 15.2)."
    }
   },
   {
@@ -10408,7 +10222,9 @@
     "alpha": 0.05,
     "id": "zero_7",
     "origin_opts": ""
-   }
+   },
+   "expect": "error",
+   "note": "An empty first column: Origin answers (odds ratio and first two relative risks show --, the other two relative risks are 1) and Argos refuses the table (EmptyMargin)."
   },
   {
    "id": "zero_8",

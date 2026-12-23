@@ -115,7 +115,7 @@
    "origin": "crosstab row:=col(1) col:=col(2) mosaic:=0 report:=<new name:=R{id}>;",
    "sheet": {
     "pearson": {
-     "col": 6,
+     "col": 8,
      "row": 0,
      "n": 1,
      "ncols": 3
@@ -881,6 +881,142 @@
    "args": {
     "levels": 1001,
     "id": "levels_1001"
+   }
+  },
+  {
+   "id": "cmh_small_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=5;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=5;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=5;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=5;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=3;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=7;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=3;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=7;col(4)[8]$=\"L1\";"
+   ],
+   "sheet_name": "Rcmh_small_zero",
+   "args": {
+    "strata": [
+     [
+      5,
+      5,
+      5,
+      5
+     ],
+     [
+      3,
+      7,
+      3,
+      7
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_small_zero",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_small_quarter",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=6;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=4;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=5;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=5;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=5;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=5;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=5;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=5;col(4)[8]$=\"L1\";",
+    "col(1)[9]$=\"r0\";col(2)[9]$=\"c0\";col(3)[9]=4;col(4)[9]$=\"L2\";",
+    "col(1)[10]$=\"r0\";col(2)[10]$=\"c1\";col(3)[10]=6;col(4)[10]$=\"L2\";",
+    "col(1)[11]$=\"r1\";col(2)[11]$=\"c0\";col(3)[11]=4;col(4)[11]$=\"L2\";",
+    "col(1)[12]$=\"r1\";col(2)[12]$=\"c1\";col(3)[12]=6;col(4)[12]$=\"L2\";"
+   ],
+   "sheet_name": "Rcmh_small_quarter",
+   "args": {
+    "strata": [
+     [
+      6,
+      4,
+      5,
+      5
+     ],
+     [
+      5,
+      5,
+      5,
+      5
+     ],
+     [
+      4,
+      6,
+      4,
+      6
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_small_quarter",
+    "origin_opts": ""
+   }
+  },
+  {
+   "id": "cmh_small_two",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "pre": [
+    "wks.ncols = 0;",
+    "wks.ncols = 4;",
+    "page.active = 1;",
+    "wks.col1.format=2;",
+    "wks.col2.format=2;",
+    "wks.col4.format=2;",
+    "col(1)[1]$=\"r0\";col(2)[1]$=\"c0\";col(3)[1]=3;col(4)[1]$=\"L0\";",
+    "col(1)[2]$=\"r0\";col(2)[2]$=\"c1\";col(3)[2]=1;col(4)[2]$=\"L0\";",
+    "col(1)[3]$=\"r1\";col(2)[3]$=\"c0\";col(3)[3]=2;col(4)[3]$=\"L0\";",
+    "col(1)[4]$=\"r1\";col(2)[4]$=\"c1\";col(3)[4]=2;col(4)[4]$=\"L0\";",
+    "col(1)[5]$=\"r0\";col(2)[5]$=\"c0\";col(3)[5]=1;col(4)[5]$=\"L1\";",
+    "col(1)[6]$=\"r0\";col(2)[6]$=\"c1\";col(3)[6]=3;col(4)[6]$=\"L1\";",
+    "col(1)[7]$=\"r1\";col(2)[7]$=\"c0\";col(3)[7]=2;col(4)[7]$=\"L1\";",
+    "col(1)[8]$=\"r1\";col(2)[8]$=\"c1\";col(3)[8]=2;col(4)[8]$=\"L1\";"
+   ],
+   "sheet_name": "Rcmh_small_two",
+   "args": {
+    "strata": [
+     [
+      3,
+      1,
+      2,
+      2
+     ],
+     [
+      1,
+      3,
+      2,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_small_two",
+    "origin_opts": ""
    }
   }
  ]

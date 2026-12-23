@@ -25,9 +25,23 @@ fn names(args: &Value, key: &str) -> Vec<String> {
     args[key].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default()
 }
 
+/// A p-value as the fixture holds it: the number, or the text of a table bound; NaN where there is none.
+fn shown(p: Option<GofP>) -> f64 {
+    match p {
+        None => f64::NAN,
+        Some(GofP::Value(v)) => v,
+        Some(bound) => text_code(&format!("{}{}", bound.sign(), bound.value())),
+    }
+}
+
+/// The decision cell of a row without a p: empty for the Weibull, `--` for the other families.
+fn undecided(fam: &str) -> f64 {
+    text_code(if fam == "Weibull" { "" } else { "--" })
+}
+
 /// Origin's decision text of a goodness-of-fit row at the 5 % level.
 fn decision(fam: &str, p: f64) -> f64 {
-    text_code(&if p < 0.05 { format!("Reject {fam}") } else { format!("Can't reject {fam}") })
+    text_code(&if p > 0.05 { format!("Can't reject {fam}") } else { format!("Reject {fam}") })
 }
 
 pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, String>> {
@@ -59,42 +73,24 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
             };
         }
         out.extend([("ks_stat".into(), s), ("ks_p".into(), p), ("ks_dec".into(), d)]);
-        // Modified K-S: statistic of every row; the p as the table bound where Origin prints one, else the decision.
-        let km: Vec<_> =
-            names(args, "km_fams").iter().map(|f| fit(f).map(|r| r.ks_modified)).collect::<Result<_, _>>()?;
-        out.insert("km_stat".into(), km.iter().map(|k| k.map_or(f64::NAN, |k| k.0)).collect());
-        let bound = |p: f64| {
-            text_code(if p > 0.15 {
-                ">0.15"
-            } else if p <= 0.01 {
-                "<=0.01"
-            } else {
-                "between"
-            })
-        };
-        let mut kmp = vec![];
-        for f in names(args, "kmp_fams") {
-            let p = fit(&f)?.ks_modified.and_then(|k| k.1).ok_or("no modified K-S p")?;
-            kmp.push(bound(p));
+        // Modified K-S: statistic, p (a number or a table bound) and decision.
+        let (mut s, mut p, mut d) = (vec![], vec![], vec![]);
+        for f in names(args, "km_fams") {
+            let k = fit(&f)?.ks_modified;
+            s.push(k.map_or(f64::NAN, |k| k.0));
+            p.push(shown(k.map(|k| k.1)));
+            d.push(k.map_or_else(|| undecided(&f), |k| decision(&f, k.1.value())));
         }
-        out.insert("km_p".into(), kmp);
-        let mut kmd = vec![];
-        for f in names(args, "kmd_fams") {
-            let p = fit(&f)?.ks_modified.and_then(|k| k.1).ok_or("no modified K-S p")?;
-            kmd.push(decision(&f, p));
-        }
-        out.insert("km_dec".into(), kmd);
-        // A-D: statistic of the rows with one, p of the Normal and Lognormal.
-        let mut ad = vec![];
+        out.extend([("km_stat".into(), s), ("km_p".into(), p), ("km_dec".into(), d)]);
+        // A-D: the same three.
+        let (mut s, mut p, mut d) = (vec![], vec![], vec![]);
         for f in names(args, "ad_fams") {
-            ad.push(fit(&f)?.ad);
+            let r = fit(&f)?;
+            s.push(r.ad);
+            p.push(shown(r.ad_p));
+            d.push(r.ad_p.map_or_else(|| undecided(&f), |k| decision(&f, k.value())));
         }
-        out.insert("ad_stat".into(), ad);
-        let mut adp = vec![];
-        for f in names(args, "adp_fams") {
-            adp.push(fit(&f)?.ad_p);
-        }
-        out.insert("ad_p".into(), adp);
+        out.extend([("ad_stat".into(), s), ("ad_p".into(), p), ("ad_dec".into(), d)]);
         Ok(out)
     })())
 }

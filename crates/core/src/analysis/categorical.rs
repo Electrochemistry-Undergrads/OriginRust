@@ -382,13 +382,18 @@ pub(super) fn crosstab(
             if or.is_nan() { "not defined (the cell b or c is empty, as in Origin)".to_string() } else { num(or) }
         ));
     }
+    // Origin's footnote, with its own count; where that is not the number of such cells, both are said.
     let small = t.cells_expected_below_5();
-    if small > 0 {
-        notes.push(format!(
-            "{small} of {} cells have an expected count below 5: the chi-square approximation is rough{}.",
-            nr * nc,
-            if fisher.is_some() { "; the exact test is the safer one" } else { "" }
-        ));
+    let footnote = t.small_expected_footnote_count();
+    if footnote > 0 || small > 0 {
+        let warning = format!("Warning: {footnote} cell(s) with expected count(s) less than 5.");
+        let actual = format!("{small} of {} cells have an expected count below 5", nr * nc);
+        let rough = if small > 0 && fisher.is_some() { "; the exact test is the safer one" } else { "" };
+        notes.push(match (footnote, footnote == small) {
+            (0, _) => format!("{actual}: the chi-square approximation is rough{rough}."),
+            (_, true) => warning,
+            (_, false) => format!("{warning} That is Origin's count; {actual}{rough}."),
+        });
     }
     // (A text cell that is literally "--" merges with the blanks; Origin's handling of that is unmeasured.)
     if blank_seen {
@@ -486,8 +491,8 @@ mod tests {
         assert_eq!(column(&p, &r, "Total %").numeric().unwrap(), [12.5, 37.5, 37.5, 12.5]);
         assert!((value_of(&p, &r, "Pearson Chi-Square") - 2.0).abs() < 1e-12);
         assert_eq!(value_of(&p, &r, "Pearson DF"), 1.0);
-        assert!((value_of(&p, &r, "Fisher Two-sided Prob") - 34.0 / 70.0).abs() < 1e-12);
-        assert!((value_of(&p, &r, "Fisher Left-sided Prob") - 17.0 / 70.0).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Fisher Two-sided Prob") - 18.0 / 70.0).abs() < 1e-8);
+        assert!((value_of(&p, &r, "Fisher Left-sided Prob") - 17.0 / 70.0).abs() < 1e-8);
         // Odds ratio (1 * 1) / (3 * 3) of control against treated, better against same.
         assert!((value_of(&p, &r, "Odds Ratio control|treated") - 1.0 / 9.0).abs() < 1e-12);
         assert!(value_of(&p, &r, "Relative Risk P(c1|r1)/P(c1|r2) LCL") < 1.0 / 3.0);

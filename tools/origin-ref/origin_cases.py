@@ -318,7 +318,8 @@ def sheets_in(lines):
 def read_cells(rows, spec, args, done=None):
     """`n` rows from `row` (every `row_step`-th), `ncols` columns from `col`, row-major.
     `rows` (a list expression) names the rows to read instead; `by_text` (a column) first orders the rows by the
-    text of that column; `text` keeps the cells as text (a missing cell is "")."""
+    text of that column; `text` keeps the cells as text (a missing cell is ""); `"text": "bound"` reads numbers
+    but keeps a cell that starts with > or < as text (a p-value of which only a bound is shown)."""
     col = evaluate(spec['col'], args)
     ncols = evaluate(spec.get('ncols', 1), args)
     n = len(done[spec['len_of']]) if 'len_of' in spec else evaluate(spec.get('n', 1), args)
@@ -341,7 +342,9 @@ def read_cells(rows, spec, args, done=None):
     vals = []
     for r in picked:
         for c in range(col, col + ncols):
-            vals.append(cell(r, c) if text else num(cell(r, c)))
+            shown = cell(r, c)
+            keep = text and (text != 'bound' or shown.strip().startswith(('>', '<')))
+            vals.append(shown.strip() if text == 'bound' and keep else shown if keep else num(shown))
     if spec.get('trim'):   # drop the empty cells at the end (a column whose length is not known beforehand)
         while vals and vals[-1] in (None, ''):
             vals.pop()

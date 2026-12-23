@@ -33,6 +33,130 @@
    "A": [
     4.0
    ]
+  },
+  "far": {
+   "A": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    0.5,
+    0.75,
+    10000.0
+   ]
+  },
+  "z2": {
+   "A": [
+    0.0,
+    0.0,
+    1.0,
+    2.0,
+    0.5
+   ]
+  },
+  "z4": {
+   "A": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.5,
+    3.0
+   ]
   }
  },
  "profiles": {
@@ -80,7 +204,7 @@
     "km_p": {
      "col": 27,
      "rows": "r_kmp",
-     "text": true
+     "text": "bound"
     },
     "km_dec": {
      "col": 28,
@@ -93,16 +217,12 @@
     },
     "ad_p": {
      "col": 27,
-     "rows": "r_adp"
+     "rows": "r_adp",
+     "text": "bound"
     },
-    "km_pe": {
-     "col": 27,
-     "rows": "r_kmpe",
-     "text": true
-    },
-    "km_de": {
+    "ad_dec": {
      "col": 28,
-     "rows": "r_kmde",
+     "rows": "r_ad",
      "text": true
     }
    },
@@ -120,26 +240,24 @@
      "text": true
     },
     "km_p": {
-     "abs": 0,
+     "abs": 6e-06,
+     "rel": 2e-07,
      "text": true
     },
     "km_dec": {
      "abs": 0,
      "text": true
     },
-    "km_pe": {
-     "abs": 0,
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
      "text": true
     },
-    "km_de": {
+    "ad_dec": {
      "abs": 0,
      "text": true
     }
-   },
-   "origin_only": [
-    "km_pe",
-    "km_de"
-   ]
+   }
   }
  },
  "cases": [
@@ -164,9 +282,15 @@
     "ad_fams": [
      "Normal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -178,11 +302,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -206,9 +334,15 @@
     "ad_fams": [
      "Lognormal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -220,11 +354,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -248,9 +386,15 @@
     "ad_fams": [
      "Exponential"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
     "nP": 1,
     "nG": 3,
     "r_ks": [
@@ -262,11 +406,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -290,9 +438,15 @@
     "ad_fams": [
      "Gamma"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -304,11 +458,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -330,9 +488,15 @@
     "ad_fams": [
      "Weibull"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
     "nP": 2,
     "nG": 2,
     "r_ks": [],
@@ -342,11 +506,15 @@
     "r_ad": [
      1
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
    }
   },
   {
@@ -370,9 +538,15 @@
     "ad_fams": [
      "Normal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -384,11 +558,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -412,9 +590,15 @@
     "ad_fams": [
      "Lognormal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -426,11 +610,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -454,9 +642,15 @@
     "ad_fams": [
      "Exponential"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
     "nP": 1,
     "nG": 3,
     "r_ks": [
@@ -468,11 +662,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -496,9 +694,15 @@
     "ad_fams": [
      "Gamma"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -510,11 +714,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -536,9 +744,15 @@
     "ad_fams": [
      "Weibull"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
     "nP": 2,
     "nG": 2,
     "r_ks": [],
@@ -548,11 +762,15 @@
     "r_ad": [
      1
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
    }
   },
   {
@@ -576,9 +794,15 @@
     "ad_fams": [
      "Normal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -590,11 +814,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -618,9 +846,15 @@
     "ad_fams": [
      "Lognormal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -632,12 +866,19 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
-   }
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "origin_expect": "error",
+   "expect": "error",
+   "note": "Data must be greater than 0: Origin refuses the fit (dialog) and so does Argos."
   },
   {
    "id": "c6z_expo",
@@ -660,9 +901,15 @@
     "ad_fams": [
      "Exponential"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
     "nP": 1,
     "nG": 3,
     "r_ks": [
@@ -674,11 +921,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -702,9 +953,15 @@
     "ad_fams": [
      "Gamma"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -716,12 +973,19 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
-   }
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "origin_expect": "error",
+   "expect": "error",
+   "note": "Data must be greater than 0: Origin refuses the fit (dialog) and so does Argos."
   },
   {
    "id": "c6z_weib",
@@ -742,9 +1006,15 @@
     "ad_fams": [
      "Weibull"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
     "nP": 2,
     "nG": 2,
     "r_ks": [],
@@ -754,12 +1024,19 @@
     "r_ad": [
      1
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
-   }
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "origin_expect": "error",
+   "expect": "error",
+   "note": "Data must be greater than 0: Origin refuses the fit (dialog) and so does Argos."
   },
   {
    "id": "one_norm",
@@ -782,9 +1059,15 @@
     "ad_fams": [
      "Normal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -796,11 +1079,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -824,9 +1111,15 @@
     "ad_fams": [
      "Lognormal"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -838,11 +1131,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -866,9 +1163,15 @@
     "ad_fams": [
      "Exponential"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
     "nP": 1,
     "nG": 3,
     "r_ks": [
@@ -880,11 +1183,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -908,9 +1215,15 @@
     "ad_fams": [
      "Gamma"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
     "nP": 2,
     "nG": 3,
     "r_ks": [
@@ -922,11 +1235,15 @@
     "r_ad": [
      2
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   },
   {
@@ -948,9 +1265,15 @@
     "ad_fams": [
      "Weibull"
     ],
-    "kmp_fams": [],
-    "kmd_fams": [],
-    "adp_fams": [],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
     "nP": 2,
     "nG": 2,
     "r_ks": [],
@@ -960,11 +1283,334 @@
     "r_ad": [
      1
     ],
-    "r_kmp": [],
-    "r_kmd": [],
-    "r_adp": [],
-    "r_kmpe": [],
-    "r_kmde": []
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "far_expo",
+   "tool": "distfit",
+   "book": "far",
+   "pre": [],
+   "sheet_name": "DFfar_expo",
+   "args": {
+    "id": "far_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "far_weib",
+   "tool": "distfit",
+   "book": "far",
+   "pre": [],
+   "sheet_name": "DFfar_weib",
+   "args": {
+    "id": "far_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "known": {
+    "est": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "lo": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "hi": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "km_stat": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "km_p": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "km_dec": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "ad_stat": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "ad_p": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
+    "ad_dec": "Weibull fit of 100 values between 0.5 and 2 and one of 10000: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit."
+   }
+  },
+  {
+   "id": "far_norm",
+   "tool": "distfit",
+   "book": "far",
+   "pre": [],
+   "sheet_name": "DFfar_norm",
+   "args": {
+    "id": "far_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "far_gamm",
+   "tool": "distfit",
+   "book": "far",
+   "pre": [],
+   "sheet_name": "DFfar_gamm",
+   "args": {
+    "id": "far_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "z2_expo",
+   "tool": "distfit",
+   "book": "z2",
+   "pre": [],
+   "sheet_name": "DFz2_expo",
+   "args": {
+    "id": "z2_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "z4_expo",
+   "tool": "distfit",
+   "book": "z4",
+   "pre": [],
+   "sheet_name": "DFz4_expo",
+   "args": {
+    "id": "z4_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
    }
   }
  ]

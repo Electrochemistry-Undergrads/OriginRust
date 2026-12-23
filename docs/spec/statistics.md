@@ -722,14 +722,15 @@ warning is not a cell, so labels and warnings come from (a) only.
 - A row range given to Origin as `row:=col(1)[3:10]` is ignored: c30 of (a) tabulated all 15 rows (other notations unmeasured, see 15.3). Argos ignores every row range
   (`--rows` of the CLI and MCP is accepted and ignored, with a note); the "X from ... to" range stays refused (no X
   column).
-- Text levels match ignoring case (c08: a,A,b,B gives two levels, count 6 and 4). The spelling shown for a merged
-  level is NOT measured (first occurrence and lower case coincided); Argos shows the first spelling met.
+- Text levels match ignoring case (c08: a,A,b,B gives two levels, count 6 and 4). A merged level is spelled as first
+  met (measured in the report tree: `b` then `B` shows `b`, `A` then `a` shows `A`), and Argos does the same.
 - Order: numbers from small to large, and digit-like text too (B.out.txt `digit`: "10","2","1" order 1, 2, 10); a
   column with any other text lists all levels in plain character order, and a number and the same text are one level
-  (B.out.txt `mixed`: 10, 2, 5, apple, zeta, "10" x6 + 10 x4 = 10 rows). Case in the character order is not measured:
-  Argos orders the case-merged keys.
-- Level limit: no refusal at 250 (a) and 260 levels (B.out.txt L260: Pearson 260, df 259, p 0.470835925). The limit
-  above 260 is not measured; Argos refuses more than 1000 levels per variable or 250000 cells.
+  (B.out.txt `mixed`: 10, 2, 5, apple, zeta, "10" x6 + 10 x4 = 10 rows). Merged levels are ordered by that first
+  spelling in plain character order (measured: `A`, `C`, `[`, `_z`, `b`), as Argos does.
+- Level limit: no refusal up to 1001 levels against two (Pearson, df and p of 600, 1000 and 1001 levels equal
+  Argos's; suite `crosstab_cmh`). Origin is slow there (400 levels 22 s, 600 levels 51 s), and 1500 levels made the
+  session fail without a limit message. Argos refuses more than 10000 levels per variable or too many cells.
 - One level in a variable is not refused: 1 x 2 and 1 x 1 tables give chi-square 0, df 0, p 1 and an adjusted residual
   of `--` (c11, c12 of (a)). Argos does the same (adjusted residual NaN).
 - Frequency column (Origin's `freq`; Argos: an optional third column, `--y ROW,COLUMN,FREQUENCY` or the window's
@@ -749,13 +750,17 @@ warning is not a cell, so labels and warnings come from (a) only.
   is copied (its totals contradict its cells). Argos's own choices (not measured): a masked weight counts 0, a 2 x 2
   table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
 - Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Argos: `--layer`, the last `--y` column, or
-  the window's Layer list). **Not measured in Origin**: built from the textbook definitions (Agresti, Categorical Data
+  the window's Layer list). The numbers are measured in Origin (suite `crosstab_cmh`, 2 x 2 tables in 2 to 5 layers,
+  zero cells, empty margins, alpha 0.01, 0.05 and 0.10). Two points differ from the usual textbook form, and Argos
+  follows Origin: the continuity correction is subtracted even where `|sum a - sum E(a)| < 1/2` (R leaves it out),
+  and Breslow-Day and Tarone show `--` where the common odds ratio is exactly 1 (two cases). The one known
+  difference: a layer of one case makes Origin show 0 everywhere. Built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
   column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
   left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
   with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers with full
   margins (df = those layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
-  table larger than 2 x 2 gets a note instead. Checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
+  table larger than 2 x 2 gets a note instead. Also checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
   0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
   Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
 
@@ -776,22 +781,27 @@ Statistic rows, in Origin's order:
 | Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z the tail beyond \|Z\| (also for a negative kappa: T700, [[1,6],[5,2]] gives kappa -0.5714285714285714, Z -2.1602468994692865, Prob>z 0.015376780629637304), Prob>\|z\| twice that; `sig` sets the limits' level (sig 0.1: -0.92849148756662558 .. -0.21436565529051721). Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
 | Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = `k (k - 1) / 2`, every pair counted even when empty (an empty pair adds nothing to the sum; T700: [[4,2,0],[3,5,1],[0,2,6]] gives 0.5333333333333333, df 3, p 0.91150951672251934, and [[4,0,0],[0,5,1],[0,2,6]] 0.3333333333333333, df 3), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
 
-**Fisher's two-sided rule.** Origin's tails are not exact hypergeometric sums: against the exact values they carry a
-relative noise of 1e-12 to 2.5e-9 (table 3,1,1,3: left 0.98571428574962 against 0.98571428571428), so `left + right`
-differs from `1 + P(observed)` by up to 6e-10. The two-sided value is the sum of the probabilities not larger than the
-observed one. In 44 of the 51 measured tables a second table of the same margins has an equal exact probability (a tied
-mirror); Origin includes the mirror in 25 of them (6,4,4,6; 10,2,2,10; 4,1,1,4; 2,6,6,2 ...) and leaves it out in 19
-(3,1,1,3; 7,3,3,7; 20,10,8,22; 30,20,20,30 ...), decided by the noise of its own probabilities: no pmf formula or
-tolerance reproduced all 44 decisions (best 33 to 36 of 51; `fisher_fit.py`). Argos includes tied tables
-(relative tolerance 1e-9), so for the 44 tied tables it agrees with Origin in 25 and differs by the mirror's
-probability in 19; for the other 7 it agrees (symmetric tables give 1). This stays different: the Origin rule is not
-known. The tests accept either value for a tied table and fix the count of 25 agreements.
+**Fisher's two-sided rule.** Origin's numbers are not exact hypergeometric sums, and its two-sided value depends on
+that: a table exactly as probable as the observed one (the mirror of equal margins) is counted in some tables and not
+in others. Argos computes the same numbers the same way (`calc` `hypergeom.rs`), found by reading Origin's numerical
+library and confirmed on all 283 measured tables (left, right and two-sided to 5e-16):
+- The table is turned so that the count looked at, `k`, is not above its expected count (the smaller cell of one
+  diagonal), with margins `l`, `m` and total `N`.
+- `ln P(X = k)` is the sum of the deviance terms `-count ln(count / expected)` of the four cells plus, for the margins,
+  the cells and `N`, the rest of `ln x!` from Stirling's series (above 2).
+- A cumulative probability is `P(X = k)` times a sum of term ratios, taken on the side away from the mean (the ratios
+  are added until one is at most 1e-9) and complemented on the other side.
+- With `P_obs = P(X <= k) - P(X <= k - 1)`, go down from the top of the support to the first count whose
+  `P(X <= j) - P(X <= j - 1)` is above `P_obs`; the two-sided p is `P(X <= k) + 1 - P(X <= j)`, or 1 if there is none.
+So the tea table 3,1,1,3 gives 18/70, not the textbook 34/70. scipy's `fisher_exact` differs from Argos only on such
+tied tables (`scipy_stats_compare.rs` skips the two-sided value there).
 
-**Warning about small expected counts.** Origin writes "K cell(s) with expected count(s) less than 5" with a K that is
-not the number of such cells and no rule was found (fixtures `warnK_*`: no warning for [[5,5],[5,5]], [[6,6],[6,6]],
-[[20,2],[20,2]] which has two cells of expected count 2; K = 6 for [[4,4],[4,4]], 9 for [[2,1],[1,2]], 8 for the 4 x 3
-table of K10; the margins' cells seem to count too). Not reproduced: Argos keeps its note that counts the cells whose
-expected count is below 5 and warns in some tables where Origin does not.
+**Warning about small expected counts** (measured on 40 tables, 26 of them random, and a 20 x 2 table). The footnote
+"Warning: K cell(s) with expected count(s) less than 5." does not count such cells: K is the number of rows, the
+row of totals included, whose expected count in the **first column** is below 5, times the number of columns plus 1
+(Origin tests the first column once for every column). Argos writes that footnote with Origin's K and, where it
+differs from the true number of cells, adds the true number. No footnote when K is 0; Argos still says when cells
+have an expected count below 5.
 
 The significance sentence compares the Pearson p with `alpha`, as Origin does (c13 of (a)); the text differs.
 Argos writes a note and a one-row summary table (N, levels, Pearson, likelihood ratio, Fisher), which Origin does not.
@@ -801,7 +811,7 @@ Argos writes a note and a one-row summary table (N, levels, Pearson, likelihood 
 and the four kappa/Bowker tables. Tolerances: 1e-12 relative for statistics, odds ratios, relative risks, kappa and
 Bowker; chi-square p-values 5e-6 relative (Origin's chi-square tail is noisy: Pearson p of a_num2x2 0.18883007800059
 where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of kappa_3x3_b (statistic 4, df 3) 0.26146445 against
-0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher tails and tie-free two-sided values 1e-8 absolute. The level semantics are tested in
+0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher values 1e-8 absolute, tied tables included; the footnote's K exact. The level semantics are tested in
 `crates/core/src/analysis/categorical.rs`. The older agreement with scipy `chi2_contingency` and `fisher_exact` (1e-9
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
@@ -812,24 +822,23 @@ Dunnett and the one-way means-comparison tables:
 
 - Independent one-way tables other than Tukey and Holm-Bonferroni (layout, Alpha content and statistic titles of
   Bonferroni, Dunn-Sidak, Fisher LSD, Scheffe; the Holm-Sidak title) and Origin's sub-table titles (section 15.1).
-- Dunnett (the rest of 15.1 that is not measured): unbalanced or missing cells in the repeated-measures Dunnett, an
-  alpha other than 0.05, four or more levels, large samples, and how Origin's repeated-measures Dunnett treats the sign
-  of a negative difference with control A (all measured negative differences came with control B or C and were shown
-  as absolute values, which Argos does). The independent-groups Dunnett cannot be measured: Origin has none.
+- Dunnett: the differences and standard errors of Origin's library are measured for four and five levels, unbalanced
+  groups, missing cells, every control and negative differences (17 cases, suite `dunnett`; alpha does not enter
+  them). Its statistic, p-value and limits exist only in the repeated-measures dialog and are NOT measured for those
+  designs, for an alpha other than 0.05, or for large samples. The independent-groups Dunnett table cannot be
+  measured: Origin has none.
 
 Cross tabulation:
 
-- The shown spelling of a merged level, the case order of text levels, a real column filter condition, the level limit
-  above 260, and the rule of the small-expected-count warning (above).
-- The exact tie rule of Fisher's two-sided p (above). A row range passed in another notation than
-  `row:=col(1)[3:10]` (a range variable, the dialog; Argos ignores them all), and a text `--` against a blank cell
-  (they merge here).
+- A real column filter condition, and level limits above 1001.
+- A row range passed in another notation than `row:=col(1)[3:10]` (a range variable, the dialog; Argos ignores them
+  all), and a text `--` against a blank cell (they merge here).
 - The first column's extent: Argos ends it at the last filled cell (as for discrete frequency); Origin's rule for
   trailing blanks of an imported column was not measured separately.
 - Origin's X-Function name for the cross tabulation window (the title shows the tool name alone) is `crosstab`.
 - The frequency column's rounding of a negative half (-2.5) and its masked cells; Fisher's test with a negative cell.
-- Origin's Cochran-Mantel-Haenszel report (its statistics, names and the general R x C x K case; Argos's is the
-  textbook 2 x 2 x K analysis above).
+- The names and layout of Origin's Cochran-Mantel-Haenszel report and its general R x C x K case (the numbers of the
+  2 x 2 x K case are measured, above).
 - Not built: the mosaic plot, Origin's report-tree layout (the three notes about unavailable
   tests are not written), and option switches for the tests (Argos always writes every test that applies; Origin writes
   Fisher, odds ratio, relative risk and kappa only when asked, and Bowker's test by default).
@@ -855,8 +864,7 @@ Fit, Probability Plot and Q-Q Plot (options in `dialogs/dist_options.rs`). Power
 
 ### 16.1 Distribution fit
 
-Five families, each fitted to each chosen column (missing values are ignored; at least two numbers with some
-spread). Origin fits only the two-parameter forms, the lognormal, exponential, gamma and Weibull with their threshold
+Five families, each fitted to each chosen column (missing values are ignored). Origin fits only the two-parameter forms, the lognormal, exponential, gamma and Weibull with their threshold
 fixed at 0, so they need positive numbers (the exponential accepts 0).
 
 **Refusal (measured).** When one ticked family cannot take the data (a 0 or a negative number with the lognormal,
@@ -866,12 +874,8 @@ exponential alone is accepted, a negative number with the normal alone is accept
 K-S test also opens a dialog in script mode (not reproduced: Argos has no plain K-S row for the Weibull). Argos refuses
 the whole run in the same cases, with a message that names the family and says to leave it out of the distributions to fit (the app, the
 `--family` option and the MCP tool all have such a choice); when no chosen family can take the data the message says what
-the data lack (at least two numbers with some spread). The earlier version skipped the family with a note. Data without spread are still refused ("no spread"), and so are fewer than two numbers;
-**Origin fits both** (constant data: normal `mu` = the value, `sigma` 0 with limits `--`, K-S D 0 p 0 "Reject Normal",
-A-D `--`, the gamma with every entry `--`; run `r1`, case `const`), which Argos does not do (kept, not measured
-enough to copy: the other families' rows for constant data are only partly known). The exponential with a 0 has an
-infinite A2 in Argos; Origin printed 3.29305 (case `zero_exp`; skipping the zero term gives 3.392, so the rule is
-unknown).
+the data lack (numbers the distributions take). The earlier version skipped the family with a note. Numbers that differ only by rounding are refused ("no spread"); exactly equal numbers, and a single number, are
+fitted as Origin fits them (below).
 
 **Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
 
@@ -889,13 +893,47 @@ z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits).
 the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
 
 **Goodness of fit (measured).** Per family Origin lists up to three tests; Argos lists the same rows with the decision
-column (`Reject <Family>` when the p-value shown is below 0.05, else `Can't reject <Family>`):
+column (`Can't reject <Family>` when the p-value, or the bound shown, is above 0.05, else `Reject <Family>`):
 
 | Row | Statistic | p-value |
 |---|---|---|
-| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p, not a Lilliefors p: Origin's `kstest` rule (twice the one-sided probability, at most 1; for n above 100 `2 exp(-2 (n + 2) d^2)`), section 4. Argos's `K-S test` row uses it since 2026-12-13 and reproduces the printed p to the five digits Origin shows (the `ks_p` field of the fit stays the exact distribution, section 16.3). |
-| `K-S modified test` (all five families) | `max_i abs(i/n - F(x_i))` against the ML-fitted distribution, i.e. the distance read only at the top of each step (found by fitting all 13 normal, lognormal and exponential cases; it equals the plain D when that sits at the top, and is smaller otherwise, e.g. zero_norm 0.23651 against 0.31343) | a table value, shown as `>0.15`, `<=0.01` or a number between (gamma `>0.25`, Weibull `>0.1`). Argos has the Lilliefors p of section 4 (Dallal and Wilkinson below 0.1, Origin's interpolation above it) for the normal and lognormal with five or more numbers, shown with the same bounds (`>0.15`, `<=0.01`); the measured cases agree in bound and decision; in between only the decision was compared. **No p-value (`--`, no decision) for the exponential, gamma and Weibull**: Origin's tables are not known. |
-| `A-D test` (all five) | A2 against the fitted distribution; normal and lognormal with the n - 1 SD (data A 0.09605; n would give 0.10773), exponential with the mean, gamma and Weibull with the ML parameters | normal and lognormal: the D'Agostino and Stephens formula for estimated mean and SD on `A2 (1 + 0.75/n + 2.25/n^2)` (measured: 0.99531, 0.10707, 1.02869E-13, 0.01908; the Normality Test's p). Exponential, gamma and Weibull show numbers or table bounds (`>=0.25`, `<0.01`) in Origin that Argos does not have (`--`, no decision). |
+| `K-S test` (normal, lognormal, exponential, gamma; **not** Weibull; `--` below three numbers) | the true two-sided D against the fitted distribution (normal and lognormal with the n - 1 SD); for the gamma against the **method-of-moments** gamma (shape mean^2/var, scale var/mean, var with n - 1), not the maximum likelihood one | the known-parameter p, not a Lilliefors p: Origin's `kstest` rule (twice the one-sided probability, at most 1; for n above 100 `2 exp(-2 (n + 2) d^2)`), section 4. |
+| `K-S modified test` (all five families) | `D = max_i abs(i/n - F(x_i))` against the ML-fitted distribution, the distance read only at the top of each step | a table of the scaled statistic `D*` (below), for any n |
+| `A-D test` (all five) | `A2 = -n - (1/n) sum (2i - 1) ln(F_i (1 - F_(n+1-i)))`, where a term whose product is 0 is left out (`1 - F` as rounded); normal and lognormal with the n - 1 SD, exponential with the mean, gamma and Weibull with the ML parameters | by family (below) |
+
+The p tables (`calc` `distfit_p.rs`; read from Origin's numerical library and confirmed by the sweeps). Between two
+critical values the p is interpolated linearly; below the first it is `>p`, from the last on `<=p`:
+
+| Family | `D*` | critical values of `D*` | p at each |
+|---|---|---|---|
+| Normal, lognormal | `(sqrt n - 0.01 + 0.85/sqrt n) D` | 0.775, 0.819, 0.895, 0.995, 1.035 | 0.15, 0.1, 0.05, 0.025, 0.01 |
+| Exponential | `(sqrt n + 0.26 + 0.5/sqrt n) (D - 0.2/n)` | 0.926, 0.995, 1.094, 1.184, 1.298 | 0.15, 0.1, 0.05, 0.025, 0.01 |
+| Gamma | `(sqrt n + 0.3/sqrt n) D` | 0.74, 0.78, 0.8, 0.858, 0.928, 0.99, 1.069, 1.13 | 0.25, 0.2, 0.15, 0.1, 0.05, 0.025, 0.01, 0.005 |
+| Weibull | `sqrt n D` | 1.372, 1.477, 1.557, 1.671 | 0.1, 0.05, 0.025, 0.01 |
+
+A-D p:
+- Normal and lognormal: the D'Agostino and Stephens formula on `z = A2 (1 + 0.75/n + 2.25/n^2)` (the Normality Test's
+  p); `<0.005` from `z = 153.467` (that bound is from the library only, no case reaches it).
+- Exponential, `x = A2 (1 + 0.6/n)`: 0 above 10.03; above 0.95 `exp(0.731 - 3.009x + 0.15x^2)`; above 0.51
+  `exp(0.9209 - 3.353x + 0.3x^2)`; above 0.26 `1 - exp(-6.1327 + 20.218x - 18.663x^2)`; else
+  `1 - exp(-12.2204 + 67.459x - 110.3x^2)`.
+- Gamma, `A2` itself: `>=0.25` up to the first critical value, linear between the values for p = 0.25, 0.1, 0.05,
+  0.025, 0.01, 0.005, `<0.005` above the last. By the fitted shape: `(0, 1]` 0.486, 0.657, 0.786, 0.917, 1.092, 1.227;
+  `(1, 8]` 0.473, 0.637, 0.759, 0.883, 1.048, 1.173; else 0.47, 0.631, 0.752, 0.873, 1.035, 1.159.
+- Weibull, `x = A2 (1 + 0.2/sqrt n)`: `>=0.25` below 0.474, linear through 0.474, 0.637, 0.757, 0.877, 1.038 for 0.25,
+  0.1, 0.05, 0.025, 0.01, `<0.01` above.
+
+**Equal numbers and one number (measured, suite `distfit_edge`; 6 x 4, 3 x 2.5, 6 x 0, one 4).** Origin reports them:
+- Normal and lognormal: `mu` the value (of its logarithm), limits `mu` to `mu`, sigma 0 with limits `--`; K-S D 0 p 0
+  (three numbers or more, else `--`); modified D 0; A2 `--`.
+- Exponential: fitted as usual (A2 of one number too). All zeros: theta 0, limits `--`, K-S D 0 p 0, modified D 1, A2 `--`.
+- Gamma: every parameter cell `--`, K-S D 0 p 0, modified D 1, A2 `-n`.
+- Weibull: every cell `--`, the decision cells empty.
+- A 0 with the lognormal, gamma or Weibull: "Data must be greater than 0" (refused).
+
+A 0 among the data of an exponential fit drops its terms from A2, which can then be negative with p 1 (measured:
+`0, 0, 1, 2, 0.5` gives -3.12323). One difference is kept: for 100 values between 0.5 and 2 and one of 10000, Origin's
+Weibull report is empty, while Argos solves the likelihood equations and reports the fit (`distfit_edge/far_weib`).
 
 Plain K-S needs three numbers; Origin prints `--` in the three cells for two numbers (Argos the same; the modified and
 A-D rows are computed for two numbers).
@@ -1000,10 +1038,11 @@ fixture `crates/calc/tests/fixtures/probplot_origin.rs`).
 
 ### 16.3 Checked against Origin and scipy, tolerances
 
-Against Origin (`origin_distfit.rs`): estimates, limits, K-S statistics, K-S modified statistics and A2: 6e-6 absolute
-plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); A-D p of the normal and lognormal 2e-5
-absolute plus 1e-4 relative of the p (the rounding of the printed A2); K-S plain p, see 16.1 (1e-3 in the tail, 0.12
-in the body, decision exact); K-S modified p of the normal and lognormal: bounds and decision.
+Against Origin (the suites `distfit`, `distfit_sweep`, `distfit_edge` of `origin_cases.rs`: 6e-6 absolute plus 2e-7
+relative, bounds and decisions exact; and `origin_distfit.rs`): estimates, limits, K-S statistics, K-S modified statistics and A2: 6e-6 absolute
+plus 2e-7 relative (the 5 printed decimals; as tight as the data allow); A-D and K-S modified p 2e-5
+absolute plus 1e-4 relative of the p (the rounding of the printed statistic), bounds exact; K-S plain p, see 16.1 (1e-3 in the tail, 0.12
+in the body, decision exact).
 
 Against scipy (`scipy_stats_dist.rs`): the maximum likelihood estimates (`DistFit::ml_params`), log-likelihood, AIC and BIC
 of every family, and D and A2 of the exponential, gamma and Weibull, 1e-9 relative. The normal and lognormal D and A2
@@ -1024,8 +1063,7 @@ Still unmeasured against Origin (the Distribution Fit):
 
 - The text of the refusal messages (a dialog opens in script mode, no screenshot was taken), and the default tick marks
   of the Distribution Fit window.
-- The exact K-S plain p-formula; the K-S modified and A-D p-value tables for the families without a formula (see 16.1);
-  the A-D p of the exponential, gamma and Weibull; the finite A2 of the exponential with a 0.
+- The A-D `<0.005` bound of the normal and lognormal (no case reaches it).
 - The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
   significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
   list; the dialog screenshots (titles, option labels, menu order).
@@ -1035,9 +1073,6 @@ Still unmeasured against Origin (the Distribution Fit):
   `ProbPlot1`, `QQPlot1`), and the menu order of the new entries.
 - A probability plot of several families on one graph. (The probability and Q-Q plots' scores, estimates, reference
   lines and bands are measured, 16.2a; their axis tick percentages are not.)
-
-Measured but not built (kept as listed behaviour of Origin, no Argos option yet): constant data and one number in the
-fit (Origin fits them, 16.1).
 
 ## 17 Principal component analysis (measured against Origin 2016)
 

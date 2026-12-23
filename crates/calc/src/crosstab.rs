@@ -8,7 +8,8 @@
 //! (`chi2_contingency`, `fisher_exact`) are in `tools/scipy_stats_compare.py`.
 
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
-use statrs::function::gamma::ln_gamma;
+
+use crate::hypergeom::fisher_exact;
 
 /// A table of counts with the quantities derived from it. `counts[i][j]` is the count of row level `i` and
 /// column level `j`.
@@ -61,7 +62,8 @@ pub struct Fisher {
     /// Sample odds ratio `a d / (b c)`; infinite where `b c = 0` (scipy's convention; the report of the cross
     /// tabulation uses [`Crosstab::odds_ratio`], which follows Origin and is undefined for a zero cell).
     pub odds_ratio: f64,
-    /// Two-sided: the probability of all tables (with the same margins) that are no more likely than this one.
+    /// Two-sided, as Origin computes it: the observed tail plus the other tail's tables that are less likely
+    /// than this one, where a table as likely as this one is counted or not by rounding (statistics.md 15.2).
     pub p_two_sided: f64,
     /// The first row has a smaller count in the first column (`P(X <= a)`).
     pub p_less: f64,
@@ -163,6 +165,15 @@ impl Crosstab {
     /// Cells whose expected count is below 5 (the rule of thumb for trusting the chi-square approximation).
     pub fn cells_expected_below_5(&self) -> usize {
         self.expected.iter().flatten().filter(|e| **e < 5.0).count()
+    }
+
+    /// The number Origin writes in its footnote "K cell(s) with expected count(s) less than 5". It is not the
+    /// number of such cells: Origin looks at the expected count of the first column only, once for every column
+    /// and for the totals, in every row and in the row of totals (statistics.md 15.2).
+    pub fn small_expected_footnote_count(&self) -> usize {
+        let first = self.col_totals[0] as f64;
+        let rows = self.row_totals.iter().copied().chain(std::iter::once(self.total));
+        rows.filter(|&r| r as f64 * first / (self.total as f64) < 5.0).count() * (self.cols() + 1)
     }
 
     fn df(&self) -> f64 {
@@ -385,19 +396,8 @@ impl Crosstab {
         let (a, b, c, d) = (cell(0, 0)?, cell(0, 1)?, cell(1, 0)?, cell(1, 1)?);
         let odds_ratio = if b > 0 && c > 0 { (a as f64 * d as f64) / (b as f64 * c as f64) } else { f64::INFINITY };
         // X = the count in the first cell, hypergeometric with these margins.
-        let (n, row1, col1) = (a + b + c + d, a + b, a + c);
-        let lo = col1.saturating_sub(n - row1);
-        let hi = row1.min(col1);
-        let ln_choose =
-            |n: usize, k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
-        let ln_total = ln_choose(n, col1);
-        let pmf: Vec<f64> =
-            (lo..=hi).map(|k| (ln_choose(row1, k) + ln_choose(n - row1, col1 - k) - ln_total).exp()).collect();
-        let at = |k: usize| pmf[k - lo];
-        let p_less: f64 = (lo..=a).map(at).sum::<f64>().min(1.0);
-        let p_greater: f64 = (a..=hi).map(at).sum::<f64>().min(1.0);
-        let observed = at(a);
-        let p_two_sided: f64 = pmf.iter().filter(|p| **p <= observed * (1.0 + 1e-9)).sum::<f64>().min(1.0);
+        let count = |v: usize| v as u64;
+        let (p_less, p_greater, p_two_sided) = fisher_exact(count(a), count(b), count(c), count(d));
         Some(Fisher { odds_ratio, p_two_sided, p_less, p_greater })
     }
 }
@@ -411,7 +411,8 @@ impl Crosstab {
 /// Tarone's version, to 1e-12 on seven designs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cmh {
-    /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1 (R's default; `correct = TRUE`; the one Origin shows).
+    /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1: the one Origin shows. The correction is applied even
+    /// where the difference is below 1/2 (R's `mantelhaen.test` leaves it out there).
     pub corrected: ChiSquareTest,
     /// The same without the continuity correction.
     pub uncorrected: ChiSquareTest,
@@ -460,7 +461,7 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
         return None;
     }
     let diff = (sum_a - sum_e).abs();
-    let x_c = (diff - 0.5).max(0.0).powi(2) / sum_v;
+    let x_c = (diff - 0.5).powi(2) / sum_v;
     let x_u = diff * diff / sum_v;
     let odds_ratio = r / s;
     let usable = odds_ratio > 0.0 && odds_ratio.is_finite();
@@ -469,7 +470,9 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let odds_ratio_limits =
         if usable { (odds_ratio * (-half).exp(), odds_ratio * half.exp()) } else { (f64::NAN, f64::NAN) };
     let df = (strata.len() - 1) as f64;
-    let (bd, tarone) = if usable { breslow_day(strata, odds_ratio) } else { None }.unwrap_or((f64::NAN, f64::NAN));
+    // Origin shows `--` for both where the common odds ratio is exactly 1.
+    let (bd, tarone) = if usable && odds_ratio != 1.0 { breslow_day(strata, odds_ratio) } else { None }
+        .unwrap_or((f64::NAN, f64::NAN));
     let chi = |x: f64| ChiSquareTest { statistic: x, df, p: if x.is_nan() { f64::NAN } else { chi_square_sf(x, df) } };
     Some(Cmh {
         corrected: ChiSquareTest { statistic: x_c, df: 1.0, p: chi_square_sf(x_c, 1.0) },
@@ -560,8 +563,9 @@ mod tests {
         // The tea-tasting table: 3 of 4 right each way.
         let t = Crosstab::new(vec![vec![3, 1], vec![1, 3]]).unwrap();
         let f = t.fisher().unwrap();
-        assert!((f.p_two_sided - 34.0 / 70.0).abs() < 1e-12);
-        assert!((f.p_greater - 17.0 / 70.0).abs() < 1e-12);
+        // Origin leaves the mirror table (16/70, as probable as this one) out here: 17/70 + 1/70.
+        assert!((f.p_two_sided - 18.0 / 70.0).abs() < 1e-8);
+        assert!((f.p_greater - 17.0 / 70.0).abs() < 1e-8);
         assert!((f.odds_ratio - 9.0).abs() < 1e-12);
         let p = t.pearson();
         assert!((p.statistic - 2.0).abs() < 1e-12 && p.df == 1.0);

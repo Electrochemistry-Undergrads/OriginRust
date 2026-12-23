@@ -27,6 +27,9 @@ ANOVAs of T761.
 - **Exact lines.** Slope, square and further variables with random p; constant y with R-square -3.3; models compared by F of two
   roundings; best subsets with every variable; ROUT that missed an outlier 5 units off a line.
 - **Effects, stability, partial correlation.** The same with exact effects, batches on one line and a control that gives a variable.
+- **Found when the work was resumed.** Skewness 1.32 of a column that is constant but for the last digit; quantile regression
+  (p = 8E-187) and ARIMA (z = 4E16) of such a column; a centre of exactly 0 of a circle through exact points with a random p; in the
+  Quick Fit gadget a slope and R-square of rounding for a constant.
 - **A real spread called zero.** Trendlines and fits took a spread of 1 at 1E12 for a constant.
 
 ## What it does now
@@ -36,16 +39,23 @@ ANOVAs of T761.
   western blot and k-means.
 - `crates/fit/src/rounding.rs` is the same limit for weighted fits, with the rounding of x. Linear solutions take a second pass
   over the residuals.
+- Descriptive statistics, binned scatter, quantile regression, ARIMA, circle and ellipse fits and the two gadgets follow the same rule.
+- Partial correlation eliminates the controls one after the other. One that the others give adds nothing. It was refused when the
+  numbers were exact, and used with the same result when they were rounded; now the result always comes.
 - Undefined values are empty. Notes in the western blot and k-means; errors with a reason in the tests that need a spread.
 
 ## How checked
 
-CHECKS
+ - to fill
 
 ## Left
 
-- A nonlinear curve, ARIMA, exponential smoothing, Cox and life data end their iteration before the last digits. A parameter
+- A nonlinear curve, some ARIMA models, exponential smoothing, Cox and life data end their iteration before the last digits. A parameter
   that is 0 in exact data can still have a random p there.
 - Values that should be equal but come from a longer calculation may differ by more than two units in the last place; then
   the numbers as stored decide.
+- Ranks (Wilcoxon, Mann-Whitney): differences that should be equal but differ in the last place are not tied. Coherence of a
+  constant signal at the other frequencies is a quotient of roundings.
+- On a level of 1E12 a mean is itself rounded to 1E-4: the difference of two sample means, cluster distances, Lilliefors' D, Cpk
+  and a shelf life carry that (relative 1E-5 for a spread of 5).
 - Origin's output for the undefined cases: not measured.

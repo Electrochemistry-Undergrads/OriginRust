@@ -3164,19 +3164,23 @@ units in the last place (0.3 and 0.1 + 0.2) have a spread of 0, and a spread of 
 | Case | Result |
 |---|---|
 | A column that is constant but for rounding: t-test, normality, Grubbs, Dixon, correlation, ACF, change points, capability, PCA, ADF, KPSS, distribution fit, trendline | as for a constant column (refused, or the cell is empty) |
+| The same in descriptive statistics, statistics on rows, binned scatter, the Statistics and Quick Fit gadgets | SD 0, no skewness or kurtosis; slope 0 |
+| The same as the Y of a quantile regression with an intercept | no standard errors, no pseudo R-square |
 | Paired t-test, differences equal | standard error 0 and p 0; no test if they equal the difference that is tested. The rounding is that of the two columns, not of their difference |
 | Correlation, points on a line | r exactly 1 or -1, no p; r^2 = 1 - 1e-14 has one |
-| Partial correlation | refused if the controls give a variable (x = 2z + 1); 1 or -1 without p if they leave the same of both (x = y + z) |
+| Partial correlation | refused if the controls give a variable (x = 2z + 1); a control that the others give (z3 = z1 + z2) adds nothing, but counts in the degrees of freedom as before; 1 or -1 without p if they leave the same of both (x = y + z) |
 | Two-level factorial and split-plot effects without error | p 0 for a term with an effect; effect 0 and no p for one without, so Lenth's margin does not compare rounding with itself. The subplot error is added up within the plots |
 | Stability batches on exact lines | p 0 where the lines differ, else 1 (pooled) |
 | qPCR, equal dCt in both groups | p 0 where they differ, else none. A standard curve of equal Ct has slope 0 and no efficiency |
+| ARIMA whose errors are only rounding | sum of squares and sigma^2 0, no standard errors, as for a constant series |
 | ADF on an exact trend, KPSS without residuals, change of the mean on an exact ramp | refused with the reason |
 
 `P(Q > q)` of the studentized range (Tukey) for a q above 60 used a number of panels that grew with q: 1e15 took hours. It is now
 integrated over the small scales that count, and is right for a large q with few degrees of freedom.
 
-Linear, polynomial and multiple fits: `fitting-linear.md`, "Exact data". Not covered: results of an iteration that ends before the
-last digits (nonlinear curves other than a line, ARIMA, exponential smoothing, Cox, life data).
+Linear, polynomial, multiple and circle fits: `fitting-linear.md`, "Exact data". Not covered: results of an iteration that ends
+before the last digits (nonlinear curves other than a line, some ARIMA models, exponential smoothing, Cox, life data), the
+coherence of a signal at frequencies it does not hold, and ranks: numbers that differ in the last place are not tied.
 
 Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`).
 

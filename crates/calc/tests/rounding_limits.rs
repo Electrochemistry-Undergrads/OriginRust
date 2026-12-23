@@ -26,6 +26,7 @@ use argos_calc::western::{Western, quantify, quantify_log2};
 const V: [f64; 10] = [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0];
 const W: [f64; 10] = [2.0, 7.0, 1.0, 8.0, 2.0, 8.0, 1.0, 8.0, 2.0, 8.0];
 const Z: [f64; 10] = [1.0, 2.0, 2.0, 5.0, 3.0, 7.0, 7.0, 8.0, 4.0, 6.0];
+const U: [f64; 10] = [2.0, 1.0, 5.0, 3.0, 9.0, 4.0, 8.0, 7.0, 6.0, 1.0];
 /// A high level that leaves `V`, `W` and `Z` exact.
 const LEVEL: f64 = 1e12;
 const UNITS: [f64; 4] = [1e-12, 0.1, 1.0, 1e12];
@@ -192,6 +193,13 @@ fn an_exact_line_correlates_exactly() {
         let sum: Vec<f64> = V.iter().zip(&W).map(|(v, w)| (v + 0.1 * w) * unit).collect();
         let r = partial_correlation(&[&sum, &W], &[&V], false, false).unwrap();
         assert!(r.r(0, 1) == 1.0 && r.p(0, 1).is_nan(), "{}", r.r(0, 1));
+    }
+    // A control that the others give adds nothing, whether the numbers are exact or rounded.
+    let two = partial_correlation(&[&V, &Z], &[&W, &U], false, false).unwrap().r(0, 1);
+    for by in [1.0, 0.1] {
+        let third: Vec<f64> = W.iter().zip(U).map(|(a, b)| by * a + by * b).collect();
+        let r = partial_correlation(&[&V, &Z], &[&W, &U, &third], false, false).unwrap();
+        close(r.r(0, 1), two, 1e-12, "three controls");
     }
     // Close to a line but not on it: r^2 = 1 - 1e-14 has a probability.
     let near: Vec<f64> = V.iter().zip(&W).map(|(v, w)| v + 1e-7 * w).collect();

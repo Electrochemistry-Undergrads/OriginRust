@@ -230,8 +230,12 @@ pub fn partial_correlation(
                 let c = left.swap_remove(at);
                 let pivot = r[(c, c)];
                 if pivot.abs() <= 1e-12 {
-                    // The other controls give this one but for rounding.
-                    return Err(PartialCorrError::Singular(i, j));
+                    // The other controls give this one and those left but for rounding, so they have nothing to add.
+                    // Gaps left out by pairs can give correlations no data have, where they would.
+                    if r[(c, 0)].abs().max(r[(c, 1)].abs()) > 1e-5 {
+                        return Err(PartialCorrError::Singular(i, j));
+                    }
+                    break;
                 }
                 let column = r.column(c).into_owned();
                 r -= &column * column.transpose() / pivot;

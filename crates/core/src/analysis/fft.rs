@@ -142,11 +142,22 @@ impl FftOutput {
 
 /// The imaginary part from column `id`: its values in the rows of `inp`, `n` of them. Masked and filtered cells are
 /// missing, as in the input; a missing value is refused, and so is one beyond the end of the real part.
-fn imaginary_part(p: &Project, id: ColumnId, inp: &Input, n: usize) -> Result<(String, Vec<f64>), AnalysisError> {
+fn imaginary_part(
+    p: &Project,
+    id: ColumnId,
+    inp: &Input,
+    rows: RowRange,
+    n: usize,
+) -> Result<(String, Vec<f64>), AnalysisError> {
     let (_, sheet, c) = p.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
     let name = c.short_name.clone();
     let v = sheet.values_of(c).ok_or_else(|| AnalysisError::NotNumeric(name.clone()))?;
-    let end = v.len().min(inp.last + 1);
+    // The input ends with its own column; the imaginary part may go on, which is an error unless the range ends there.
+    let end = v.len().min(match rows {
+        RowRange::All => usize::MAX,
+        RowRange::Rows(_, to) => to,
+        RowRange::XBetween(..) => inp.last + 1,
+    });
     let rows = v.get(inp.first..end).unwrap_or(&[]);
     if let Some(i) = (0..n).find(|&i| !rows.get(i).is_some_and(|x| x.is_finite())) {
         return Err(AnalysisError::BadOption(format!(
@@ -184,11 +195,16 @@ fn check_window(window: FftWindow, n: usize, name: &str) -> Result<(), AnalysisE
     Ok(())
 }
 
-pub(super) fn run_fft(spec: &FftSpec, p: &Project, inputs: &[Input]) -> Result<FftOutput, AnalysisError> {
+pub(super) fn run_fft(
+    spec: &FftSpec,
+    p: &Project,
+    rows: RowRange,
+    inputs: &[Input],
+) -> Result<FftOutput, AnalysisError> {
     let mut out = FftOutput::default();
     for inp in inputs {
         let re = signal_values(inp.ys(), &inp.short)?;
-        let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, re.len())).transpose()?;
+        let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, rows, re.len())).transpose()?;
         let mut o = spec.options;
         o.interval = interval(spec.auto_interval, o.interval, inp)?;
         check_window(o.window, re.len(), &inp.short)?;
@@ -222,14 +238,19 @@ pub(super) fn run_fft(spec: &FftSpec, p: &Project, inputs: &[Input]) -> Result<F
     Ok(out)
 }
 
-pub(super) fn run_ifft(spec: &IfftSpec, p: &Project, inputs: &[Input]) -> Result<FftOutput, AnalysisError> {
+pub(super) fn run_ifft(
+    spec: &IfftSpec,
+    p: &Project,
+    rows: RowRange,
+    inputs: &[Input],
+) -> Result<FftOutput, AnalysisError> {
     if let Some(kind) = spec.graphs.iter().find(|k| !FftGraphKind::IFFT.contains(k)) {
         return Err(AnalysisError::BadOption(format!("an inverse FFT has no {} graph", kind.label())));
     }
     let mut out = FftOutput::default();
     for inp in inputs {
         let re = signal_values(inp.ys(), &inp.short)?;
-        let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, re.len())).transpose()?;
+        let imaginary = spec.imaginary.map(|id| imaginary_part(p, id, inp, rows, re.len())).transpose()?;
         let mut o = spec.options;
         o.interval = interval(spec.auto_interval, o.interval, inp)?;
         check_window(o.window, re.len(), &inp.short)?;
@@ -289,6 +310,8 @@ impl Project {
             l.legend.visible = l.plots.len() > 1;
             if l.plots.len() > 1 {
                 l.apply_palette();
+                // The automatic names would be the comments of the columns, which are the same for both.
+                l.legend.text = Some("\\l(1) Real\n\\l(2) Imaginary".into());
                 l.y_axis.title = Some("Real, Imaginary".into());
             }
         }
@@ -428,6 +451,8 @@ mod tests {
             let input = i / 10;
             assert_eq!(g.long_name, format!("{}, FFT of {}", kind.label(), ["B", "C"][input]));
             assert_eq!(g.layers.len(), kind.panels().len());
+            let legends: Vec<bool> = g.layers.iter().map(|l| l.legend.visible).collect();
+            assert_eq!(legends, vec![kind == FftGraphKind::RealImaginary; legends.len()]);
             for (l, names) in g.layers.iter().zip(kind.panels()) {
                 let plotted: Vec<ColumnId> = l.plots.iter().map(|q| q.y).collect();
                 let want: Vec<ColumnId> = names

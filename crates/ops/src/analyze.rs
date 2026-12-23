@@ -100,9 +100,9 @@ pub enum Job {
         circular: bool,
         interval: Option<f64>,
     },
-    /// FFT; the imaginary column is looked up once the project is loaded.
+    /// FFT of a complex signal; the imaginary column is looked up once the project is loaded.
     Fft {
-        imaginary: Option<String>,
+        imaginary: String,
         spec: analysis::FftSpec,
     },
     /// Inverse FFT; the imaginary column is looked up once the project is loaded.
@@ -300,9 +300,7 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             Tool::ContinuousWavelet(analysis::CwtSpec { scales, wavelet, param })
         }
         Job::Fft { imaginary, mut spec } => {
-            if let Some(name) = imaginary {
-                spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&name))?[0]);
-            }
+            spec.imaginary = Some(named_columns(project, book, sheet, std::slice::from_ref(&imaginary))?[0]);
             Tool::Fft(spec)
         }
         Job::Ifft { imaginary, mut spec } => {
@@ -355,10 +353,8 @@ pub fn run_job_to(project: &mut Project, target: &Target, job: Job, output: &ana
             .ok_or_else(|| anyhow!("the sheet has no X, Y and Z columns; name them with --y X,Y,Z"))?
     } else if target.y.is_empty() {
         let mut found = project.default_plot_columns(book, sheet, Template::Line);
-        // The imaginary part belongs to the input; it is not a real part of its own.
-        if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. })
-        | Tool::Ifft(analysis::IfftSpec { imaginary: Some(im), .. }) = &tool
-        {
+        // The imaginary part belongs to the input; it is not a signal of its own.
+        if let Tool::Fft(analysis::FftSpec { imaginary: Some(im), .. }) = &tool {
             found.retain(|c| c != im);
         }
         found

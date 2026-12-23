@@ -456,7 +456,11 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 graphs: fft_graphs(&graphs),
                 ..Default::default()
             };
-            (target, Job::Fft { imaginary, spec })
+            let job = match imaginary {
+                Some(imaginary) => Job::Fft { imaginary, spec },
+                None => Job::Tool(Tool::Fft(spec)),
+            };
+            (target, job)
         }
         AnalyzeTool::LevelCrossing { target, level, row, min_gap, details } => {
             let index = match row {

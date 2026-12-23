@@ -1961,47 +1961,48 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
 /// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.
 #[test]
 fn a_complex_signal_goes_through_fft_and_back() {
+    let window = |h: &mut Harness<'static, ArgosApp>, name: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value("Rectangle")).click();
+        settle(h);
+        click(h, name);
+    };
     let mut h = start(vec![data_file("fft-complex")]);
     show_window(&mut h, "Book1 - sample.csv");
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
     click(&mut h, "The input is the real part; imaginary part from");
-    click(&mut h, "Amplitude and Phase");
-    h.state_mut().analysis.as_mut().unwrap().fft.options.window = FftWindow::Hamming;
+    window(&mut h, "Hamming");
+    h.get_by_label("Amplitude/Phase").scroll_to_me();
     settle(&mut h);
+    click(&mut h, "Amplitude/Phase");
     let graphs = project(&h).graphs().count();
     click(&mut h, "OK");
     assert_eq!(project(&h).graphs().count(), graphs + 1);
     let b = project(&h).workbooks().next().unwrap().clone();
-    let sheet = b.sheets.iter().find(|s| s.name.starts_with("FFT")).expect("a result sheet");
+    let at = b.sheets.iter().position(|s| s.name.starts_with("FFT")).expect("a result sheet");
+    let sheet = &b.sheets[at];
     assert_eq!(sheet.columns.len(), 8, "the imaginary part is not a signal of its own");
     assert_eq!(sheet.columns[1].comments, "FFT of B + i C");
     let n = b.sheets[0].columns[1].numeric().unwrap().len();
     assert_eq!(sheet.columns[1].numeric().unwrap().len(), n, "two-sided");
 
-    let ids: Vec<_> = sheet.columns.iter().map(|c| c.id).collect();
-    let spec = IfftSpec {
-        imaginary: Some(ids[2]),
-        options: IfftOptions { window: FftWindow::Hamming, undo_window: true, ..Default::default() },
-        auto_interval: true,
-        ..Default::default()
-    };
-    let request = Request { columns: vec![ids[1]], rows: RowRange::All, tool: Tool::Ifft(spec) };
-    let mut p = project(&h).clone();
-    let r = p.analyze(&request).unwrap();
-    for (got, want) in r.new_columns[1..3].iter().zip(&b.sheets[0].columns[1..3]) {
-        let pairs = p.numeric(*got).unwrap().iter().zip(want.numeric().unwrap()).collect::<Vec<_>>();
-        assert!(pairs.iter().all(|(a, b)| (*a - *b).abs() < 1e-9 * b.abs().max(1.0)), "{pairs:?}");
-    }
-
-    // The IFFT window: "Undo" needs a window, and one-sided is refused for a complex signal in the FFT window.
     show_window(&mut h, "Book1 - sample.csv");
+    click(&mut h, &sheet.name);
     menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
     let undo = "Undo the window of the FFT";
-    assert!(h.get_by_label(undo).accesskit_node().is_disabled());
-    h.state_mut().analysis.as_mut().unwrap().ifft.options.window = FftWindow::Welch;
+    assert!(h.get_by_label(undo).accesskit_node().is_disabled(), "there is no window to undo yet");
+    window(&mut h, "Hamming");
+    h.get_by_label(undo).scroll_to_me();
     settle(&mut h);
     click(&mut h, undo);
-    assert!(h.state().analysis.as_ref().unwrap().ifft.options.undo_window);
+    click(&mut h, "OK");
+    let p = project(&h);
+    let back =
+        p.workbooks().next().unwrap().sheets.iter().find(|s| s.name.starts_with("IFFT")).expect("a result sheet");
+    assert_eq!(back.columns[1].comments, "IFFT of B + i C, Hamming window undone");
+    for i in [1, 2] {
+        let (got, want) = (back.columns[i].numeric().unwrap(), b.sheets[0].columns[i].numeric().unwrap());
+        assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-12 * b.abs().max(1.0)), "{got:?} vs {want:?}");
+    }
 }
 
 #[test]

@@ -1454,7 +1454,8 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
   and a negative real value 180. The parts themselves are written as computed.
 - Windows, symmetric over N points (c = (N-1)/2): Welch `1 - ((n-c)/((N+1)/2))^2`, Triangular
   `1 - |n-c|/(N/2)` for an even N (measured) and `1 - |n-c|/((N+1)/2)` for an odd N (documented on
-  <https://docs.originlab.com/origin-help/fft1-algorithm/>, not measured; Argos used N/2 until T765), Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
+  <https://docs.originlab.com/origin-help/fft1-algorithm/>, not measured; Argos used N/2 until T765, also for
+  segments of an odd length in Coherence and STFT), Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
   `0.54 - 0.46 cos(...)`, Blackman `0.42 - 0.5 cos(...) + 0.08 cos(4 pi n/(N-1))`. Correction
   Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`. One point has the weight 1; two points
   under Bartlett, Hanning or Blackman both have the weight 0, and Argos refuses them.
@@ -1514,7 +1515,8 @@ test `inverse_fft_matches_origin`):
 - Undo the window of the FFT (`undo_window`) is Argos's own addition: window and correction are those of the FFT, and the
   result is divided by them. Origin's pages say that the signal comes back only when both use Rectangle and the spectrum
   is two-sided. Where the window is 0 (the ends of Bartlett, Hanning and Blackman) the FFT does not hold the value: the
-  row stays missing, and a note says which.
+  row stays missing, and a note says which. Beside such an end the window is small, and the rounding error of a row is
+  that of the FFT divided by the window (about 1e-16 of the largest value over w).
 - A normalized FFT (`X/N`) is not multiplied by N again.
 - Unwrap: a step of exactly -180 degrees gains 360 (0, 180, 0 became 0, 180, 360) but +180 is kept;
   Argos's FFT uses the same rule. A portability regression (2026-11-14) showed Linux

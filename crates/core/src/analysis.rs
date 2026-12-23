@@ -3703,7 +3703,7 @@ impl Project {
                 }
             }
             Tool::Fft(spec) => {
-                let out = fft::run_fft(spec, self, &inputs)?;
+                let out = fft::run_fft(spec, self, request.rows, &inputs)?;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 fft_graphs = out.graphs;
@@ -3943,7 +3943,7 @@ impl Project {
                 }
             }
             Tool::Ifft(spec) => {
-                let out = fft::run_ifft(spec, self, &inputs)?;
+                let out = fft::run_ifft(spec, self, request.rows, &inputs)?;
                 on_sheet = out.on_sheet;
                 notes = out.notes;
                 fft_graphs = out.graphs;

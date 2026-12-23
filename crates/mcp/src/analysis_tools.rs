@@ -913,7 +913,7 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 ..Default::default()
             };
             match o.opt_str("imaginary")? {
-                Some(name) => Job::Fft { imaginary: Some(name), spec },
+                Some(imaginary) => Job::Fft { imaginary, spec },
                 None => Job::Tool(Tool::Fft(spec)),
             }
         }

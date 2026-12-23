@@ -250,7 +250,8 @@ fn unwrap_degrees(phase: &mut [f64]) {
         } else {
             delta
         };
-        phase[i] = prev + step;
+        // Whole turns only: adding up the steps would add up their rounding errors too.
+        phase[i] = p + 360.0 * ((prev + step - p) / 360.0).round();
     }
 }
 

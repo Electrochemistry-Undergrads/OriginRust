@@ -152,10 +152,20 @@ fn an_imaginary_part_of_zeros_is_a_real_signal() {
     assert_eq!(fft_spectrum_complex(&y, Some(&[0.0; 7]), &o), fft_spectrum(&y, &o));
 }
 
+#[test]
+fn unwrapping_adds_whole_turns_only() {
+    // The phases -26.57, 0, 26.57 of a level: adding up the steps left 3.6e-15 at the level itself.
+    let o = FftOptions { two_sided: true, ..Default::default() };
+    let r = fft_spectrum(&[1.0, 3.0, -1.0, 2.0], &o);
+    assert_eq!((r.frequency[1], r.phase[1]), (0.0, 0.0));
+}
+
 /// The documented triangular window is `1 - |i - c| / ((N + 1) / 2)` for an odd N (scipy's triang).
 #[test]
 fn windows_at_the_ends() {
-    assert_eq!(fft_window(FftWindow::Triangular, 5), [1.0 / 3.0, 2.0 / 3.0, 1.0, 2.0 / 3.0, 1.0 / 3.0]);
+    for (got, thirds) in fft_window(FftWindow::Triangular, 5).iter().zip([1.0, 2.0, 3.0, 2.0, 1.0]) {
+        assert!((got - thirds / 3.0).abs() < 1e-15);
+    }
     for w in WINDOWS {
         assert_eq!(fft_window(w, 1), [1.0]);
         assert!(fft_window(w, 9).iter().all(|v| (0.0..=1.0).contains(v)), "{w:?}");

@@ -1,5 +1,5 @@
 // Printed by tools/fft-ref.py (mpmath, 40 digits); see there.
-#![allow(clippy::excessive_precision, clippy::type_complexity)]
+#![allow(clippy::approx_constant, clippy::excessive_precision, clippy::type_complexity)]
 /// Signal (real, imaginary), window, correction, science, spectrum in FFT order (real, imaginary).
 pub const FFT: &[(&[f64], &[f64], &str, &str, bool, &[f64], &[f64])] = &[
     (

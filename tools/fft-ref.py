@@ -4,7 +4,7 @@
 The transforms are the plain sums over the exact values of the doubles, so the references hold for data on a high
 level too. The windows are checked against scipy.signal.windows while the file is written.
 
-Usage: python3 tools/fft-ref.py > crates/calc/tests/fixtures/fft_reference.rs
+Usage (then cargo fmt): python3 tools/fft-ref.py > crates/calc/tests/fixtures/fft_reference.rs
 None of these numbers come from Origin.
 """
 import mpmath as mp
@@ -62,7 +62,7 @@ def fmt(v):
 
 def main():
     print("// Printed by tools/fft-ref.py (mpmath, 40 digits); see there.")
-    print("#![allow(clippy::excessive_precision, clippy::type_complexity)]")
+    print("#![allow(clippy::approx_constant, clippy::excessive_precision, clippy::type_complexity)]")
     print("/// Signal (real, imaginary), window, correction, science, spectrum in FFT order (real, imaginary).")
     print("pub const FFT: &[(&[f64], &[f64], &str, &str, bool, &[f64], &[f64])] = &[")
     cases = [(7, "Triangular", "Amplitude", False, 1.0, 0.0), (8, "Triangular", "Power", True, 1.0, 0.0),

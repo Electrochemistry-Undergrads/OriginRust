@@ -660,6 +660,15 @@ fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
 }
 
 impl Project {
+    /// The columns whose values a column's formula reads; empty without a formula that can be read.
+    pub(crate) fn formula_sources(&self, column: ColumnId) -> Vec<ColumnId> {
+        let deps = self.column(column).filter(|c| c.formula.is_some()).and_then(|c| {
+            let host = SheetHost::at(self, column)?;
+            resolve_deps(&column_expr(c).ok()?, &host, column).ok()
+        });
+        deps.map(|d| d.data).unwrap_or_default()
+    }
+
     /// The first value of formula `src` read in `column`'s sheet (cell formulas, T448).
     pub fn evaluate_in_sheet(&self, column: ColumnId, src: &str) -> Result<Value, FormulaError> {
         let expr = Expr::parse(src)?;

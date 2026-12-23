@@ -84,6 +84,7 @@ pub mod qc;
 pub mod reimport;
 pub mod report;
 pub mod reshape;
+pub mod row_moves;
 pub mod rowfilter;
 pub mod runchart;
 pub mod samples;

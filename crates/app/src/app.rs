@@ -456,6 +456,8 @@ pub struct ArgosApp {
     /// A message the user has to dismiss (title, text).
     message: Option<(String, String)>,
     status: String,
+    /// The document's revision when `status` was set.
+    status_revision: u64,
     next_token: u64,
     pending: Option<Pending>,
     pending_path: Option<PathBuf>,
@@ -659,6 +661,7 @@ impl ArgosApp {
             logged_message: None,
             message: None,
             status: "Ready".to_string(),
+            status_revision: 0,
             next_token: 1,
             pending: None,
             pending_path: None,
@@ -2240,6 +2243,7 @@ impl ArgosApp {
         let text = text.into();
         self.logs.info(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
     }
 
     /// Like [`ArgosApp::say`] for something that did not work or was left out.
@@ -2247,6 +2251,18 @@ impl ArgosApp {
         let text = text.into();
         self.logs.warn(text.clone());
         self.status = text;
+        self.status_revision = self.doc.revision();
+    }
+
+    /// Tells how many cell links ended because their source cell was deleted (T211), after what the edit itself
+    /// said.
+    fn tell_ended_links(&mut self) {
+        let ended = self.doc.take_ended_links();
+        if ended > 0 {
+            let links = format!("{ended} link(s) ended; the linked cells keep their values");
+            let said = self.status_revision == self.doc.revision() && !self.status.is_empty();
+            self.warn(if said { format!("{}; {links}", self.status) } else { links });
+        }
     }
 
     // ----- the AI link ---------------------------------------------------
@@ -11002,6 +11018,7 @@ impl eframe::App for ArgosApp {
         for action in actions {
             self.apply(action, ctx);
         }
+        self.tell_ended_links();
         self.live_step();
         self.sync_windows();
         self.autosave_step(ctx);

@@ -261,6 +261,8 @@ impl Project {
         copy.long_name = long;
         copy.filter = None;
         copy.notes.clear();
+        // The copies would name the original columns.
+        copy.cell_links.clear();
         copy.comparison_source = None;
         let mut renamed = std::collections::HashMap::new();
         for c in &mut copy.columns {

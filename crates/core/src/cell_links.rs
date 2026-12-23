@@ -6,8 +6,10 @@
 use crate::column::{Column, ColumnData};
 use crate::ids::ColumnId;
 use crate::project::{Project, Window};
+use crate::row_moves::Moves;
 use crate::worksheet::Worksheet;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// A linked cell: the cell of `column` at `row` shows the cell of `source` at `source_row`.
@@ -42,6 +44,16 @@ fn same(a: &Value, b: &Value) -> bool {
         (Value::Number(x), Value::Number(y)) => x.to_bits() == y.to_bits(),
         (a, b) => a == b,
     }
+}
+
+/// Whether an edit wrote another value into the cell `old` had at its row and `new` has at its row now. A column
+/// that only changed its type (Column Properties) has the same cells: its texts are the numbers it showed, and a
+/// text that is no number is missing.
+fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
+    if old.0.storage() == new.0.storage() {
+        return !same(&read(old.0, old.1), &read(new.0, new.1));
+    }
+    !new.0.is_blank_at(new.1) && old.0.cell_text(old.1).trim() != new.0.cell_text(new.1).trim()
 }
 
 /// Writes `value` into a cell; false when the cell's value did not change (a text that a numeric column
@@ -122,20 +134,32 @@ impl Worksheet {
 }
 
 impl Project {
+    /// Every column by its id, for the many look-ups of a project with links.
+    fn columns_by_id(&self) -> HashMap<ColumnId, &Column> {
+        self.sheets().flat_map(|s| &s.columns).map(|c| (c.id, c)).collect()
+    }
+
+    fn sheets(&self) -> impl Iterator<Item = &Worksheet> {
+        self.workbooks().flat_map(|b| &b.sheets)
+    }
+
     /// Copies every linked cell's source value into it (T211). Returns true when a cell changed. A link
     /// whose source column is gone leaves its cell as it is.
     pub fn refresh_cell_links(&mut self) -> bool {
+        if self.sheets().all(|s| s.cell_links.is_empty()) {
+            return false;
+        }
         let mut updates: Vec<(ColumnId, usize, Value)> = Vec::new();
-        for w in &self.windows {
-            let Window::Workbook(b) = w else { continue };
-            for s in &b.sheets {
-                for l in &s.cell_links {
-                    if let Some(src) = self.column(l.source) {
-                        updates.push((l.column, l.row, read(src, l.source_row)));
-                    }
+        let columns = self.columns_by_id();
+        for l in self.sheets().flat_map(|s| &s.cell_links) {
+            if let (Some(source), Some(target)) = (columns.get(&l.source), columns.get(&l.column)) {
+                let value = read(source, l.source_row);
+                if !same(&value, &read(target, l.row)) {
+                    updates.push((l.column, l.row, value));
                 }
             }
         }
+        drop(columns);
         let mut changed = false;
         for (column, row, value) in updates {
             if let Some(c) = self.column_mut(column) {
@@ -143,6 +167,56 @@ impl Project {
             }
         }
         changed
+    }
+
+    /// After an edit of `before` that moved rows by `moves`, and before the links are refreshed: every link that
+    /// was there follows its source cell to its new row. The target cells have moved with their rows already.
+    ///
+    /// A link ends when its source cell or column was deleted, and when the edit itself wrote another value into
+    /// the linked cell (typing, Fill, Replace, a formula for the column); the cell keeps its value both ways.
+    /// Returns how many ended because their source went.
+    pub(crate) fn follow_cell_links(&mut self, before: &Project, moves: &Moves) -> usize {
+        if before.sheets().all(|s| s.cell_links.is_empty()) {
+            return 0;
+        }
+        let (old, new) = (before.columns_by_id(), self.columns_by_id());
+        let links: HashMap<(ColumnId, usize), CellLink> =
+            self.sheets().flat_map(|s| &s.cell_links).map(|l| ((l.column, l.row), *l)).collect();
+        let mut ended = 0;
+        // The links that change, by their cell: the new source row, or none when the link ends.
+        let mut follow: HashMap<(ColumnId, usize), Option<usize>> = HashMap::new();
+        for l in before.sheets().flat_map(|s| &s.cell_links) {
+            let (Some(target), Some(row)) = (new.get(&l.column), moves.row(l.column, l.row)) else { continue };
+            let now = links.get(&(l.column, row));
+            if now.is_none() && old.contains_key(&l.source) && !new.contains_key(&l.source) {
+                ended += 1;
+            }
+            if now.is_none_or(|n| (n.source, n.source_row) != (l.source, l.source_row)) {
+                continue;
+            }
+            let written = old.get(&l.column).is_some_and(|c| written((c, l.row), (target, row)));
+            let source_row = moves.source_row(self, l.source, l.source_row).filter(|_| !written);
+            ended += usize::from(source_row.is_none() && !written);
+            if source_row != Some(l.source_row) {
+                follow.insert((l.column, row), source_row);
+            }
+        }
+        if !follow.is_empty() {
+            for w in &mut self.windows {
+                let Window::Workbook(b) = w else { continue };
+                for s in &mut b.sheets {
+                    s.cell_links.retain_mut(|l| match follow.get(&(l.column, l.row)) {
+                        Some(Some(row)) => {
+                            l.source_row = *row;
+                            true
+                        }
+                        Some(None) => false,
+                        None => true,
+                    });
+                }
+            }
+        }
+        ended
     }
 
     /// Drops the link of one cell (typing into a linked cell, T211).
@@ -162,6 +236,7 @@ impl Project {
 mod tests {
     use super::*;
     use crate::column::Designation;
+    use crate::history::Document;
 
     fn book() -> (Project, crate::WindowId, ColumnId, ColumnId, ColumnId) {
         let mut p = Project::new();
@@ -206,5 +281,215 @@ mod tests {
         assert!(s.cell_links.is_empty(), "a deleted source column within the sheet drops the link");
         let json = serde_json::to_string(&p.workbook(b).unwrap().sheets[0]).unwrap();
         assert!(!json.contains("cell_links"), "no links, nothing written");
+    }
+
+    /// Book1 has x 3, 1, 2 and y 30, 10, 20; Book2 has the user's own 9 to 6 and 1001 to 1004, of which the
+    /// second is linked to y's second (10).
+    struct Linked {
+        doc: Document,
+        source: crate::WindowId,
+        target: crate::WindowId,
+        x: ColumnId,
+        y: ColumnId,
+        own: ColumnId,
+        linked: ColumnId,
+    }
+
+    fn linked() -> Linked {
+        let mut p = Project::new();
+        let source = p.add_workbook("");
+        let mut add = |b, v: &[f64]| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+        let (x, y) = (add(source, &[3.0, 1.0, 2.0]), add(source, &[30.0, 10.0, 20.0]));
+        let target = p.add_workbook("");
+        let mut add = |b, v: &[f64]| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+        let (own, linked) = (add(target, &[9.0, 8.0, 7.0, 6.0]), add(target, &[1001.0, 1002.0, 1003.0, 1004.0]));
+        let mut doc = Document::new(p);
+        doc.apply("Paste Link", |p| {
+            p.workbook_mut(target).unwrap().sheets[0].set_cell_link(linked, 1, Some((y, 1)));
+        });
+        let s = Linked { doc, source, target, x, y, own, linked };
+        assert_eq!(s.numbers(linked), "1001 10 1003 1004");
+        s
+    }
+
+    impl Linked {
+        fn numbers(&self, c: ColumnId) -> String {
+            let v = self.doc.project().column(c).unwrap().numeric().unwrap();
+            v.iter().map(|x| format!("{x}")).collect::<Vec<_>>().join(" ")
+        }
+
+        fn links(&self) -> Vec<CellLink> {
+            self.doc.project().workbook(self.target).unwrap().sheets[0].cell_links.clone()
+        }
+
+        /// Undo and redo give back the project before and after the last step.
+        fn undo_and_redo(&mut self) {
+            let after = self.doc.project().clone();
+            self.doc.undo();
+            assert_eq!(self.numbers(self.linked), "1001 10 1003 1004");
+            assert_eq!((self.links()[0].row, self.links()[0].source_row), (1, 1));
+            self.doc.redo();
+            assert!(self.doc.project() == &after);
+        }
+    }
+
+    /// The linked cell moves with its row and never writes over the cells of the user.
+    #[test]
+    fn a_linked_cell_moves_with_its_row() {
+        type Edit = fn(&mut Project, &Linked2);
+        struct Linked2 {
+            book: crate::WindowId,
+            own: ColumnId,
+            linked: ColumnId,
+        }
+        let cases: [(&str, Edit, &str, Option<usize>); 9] = [
+            ("insert", |p, s| _ = p.insert_rows(s.book, 0, &[0, 1], 0, 1), "NaN 1001 10 1003 1004", Some(2)),
+            ("insert below", |p, s| _ = p.insert_rows(s.book, 0, &[0, 1], 2, 1), "1001 10 NaN 1003 1004", Some(1)),
+            ("insert elsewhere", |p, s| _ = p.insert_rows(s.book, 0, &[0], 0, 1), "1001 10 1003 1004", Some(1)),
+            ("delete above", |p, s| _ = p.delete_rows(s.book, 0, &[0, 1], 0..1), "10 1003 1004", Some(0)),
+            ("delete it", |p, s| _ = p.delete_rows(s.book, 0, &[0, 1], 1..2), "1001 1003 1004", None),
+            ("sort", |p, s| p.sort_sheet(s.book, 0, s.own, false).unwrap(), "1004 1003 10 1001", Some(2)),
+            ("sort alone", |p, s| p.sort_columns(s.book, 0, &[s.linked], true).unwrap(), "1004 1003 1001 10", Some(3)),
+            ("reverse", |p, s| _ = p.reverse_columns(&[s.linked]), "1004 1003 10 1001", Some(2)),
+            ("filter", |p, s| _ = p.filter_sheet(s.book, 0, "col(A)<9", false).unwrap(), "10 1003 1004", Some(0)),
+        ];
+        for (name, edit, want, row) in cases {
+            let mut s = linked();
+            let at = Linked2 { book: s.target, own: s.own, linked: s.linked };
+            s.doc.apply(name, |p| edit(p, &at));
+            assert_eq!(s.numbers(s.linked), want, "{name}");
+            assert_eq!(s.links().first().map(|l| l.row), row, "{name}");
+            assert_eq!(s.doc.take_ended_links(), 0, "{name}: the source is still there");
+            s.undo_and_redo();
+            // It still follows its source, and nothing else changes.
+            s.doc.apply("source", |p| p.column_mut(s.y).unwrap().set_cell_text(1, "55"));
+            let want: Vec<&str> = want.split(' ').map(|v| if v == "10" { "55" } else { v }).collect();
+            assert_eq!(s.numbers(s.linked), want.join(" "), "{name}");
+        }
+        let mut s = linked();
+        s.doc.edit("filter", |p| p.filter_sheet(s.target, 0, "col(A)<8", false)).unwrap();
+        assert_eq!((s.numbers(s.linked).as_str(), s.links().len()), ("1003 1004", 0), "filtered out with its row");
+    }
+
+    /// The source cell keeps its link when its row moves; when it goes, the link ends with its last value.
+    #[test]
+    fn a_link_follows_its_source_cell_and_ends_with_it() {
+        type Edit = fn(&mut Project, crate::WindowId, ColumnId, ColumnId);
+        let cases: [(&str, Edit, Option<usize>); 9] = [
+            ("insert", |p, b, _, _| _ = p.insert_rows(b, 0, &[0, 1], 0, 2), Some(3)),
+            ("insert elsewhere", |p, b, _, _| _ = p.insert_rows(b, 0, &[0], 0, 2), Some(1)),
+            ("delete above", |p, b, _, _| _ = p.delete_rows(b, 0, &[0, 1], 0..1), Some(0)),
+            ("delete it", |p, b, _, _| _ = p.delete_rows(b, 0, &[0, 1], 1..2), None),
+            ("sort", |p, b, x, _| p.sort_sheet(b, 0, x, false).unwrap(), Some(0)),
+            (
+                "nested sort",
+                |p, b, x, _| {
+                    let key = crate::sheetops::SortKey { column: x, descending: false };
+                    p.sort_nested(b, 0, &[key], &[]).unwrap()
+                },
+                Some(0),
+            ),
+            ("reverse", |p, _, _, y| _ = p.reverse_columns(&[y]), Some(1)),
+            ("filter", |p, b, _, _| _ = p.filter_sheet(b, 0, "col(B)<25", false).unwrap(), Some(0)),
+            ("filtered out", |p, b, _, _| _ = p.filter_sheet(b, 0, "col(B)>15", false).unwrap(), None),
+        ];
+        for (name, edit, row) in cases {
+            let mut s = linked();
+            let (b, x, y) = (s.source, s.x, s.y);
+            s.doc.apply(name, |p| edit(p, b, x, y));
+            assert_eq!(s.numbers(s.linked), "1001 10 1003 1004", "{name}");
+            assert_eq!(s.links().first().map(|l| l.source_row), row, "{name}");
+            assert_eq!(s.doc.take_ended_links(), usize::from(row.is_none()), "{name}");
+            s.undo_and_redo();
+        }
+        // A deleted source column is told in the same way.
+        let mut s = linked();
+        let y = s.y;
+        s.doc.apply("Delete columns", |p| {
+            for w in &mut p.windows {
+                let Window::Workbook(b) = w else { continue };
+                b.sheets[0].columns.retain(|c| c.id != y);
+                b.sheets[0].remap_note_columns(&|c| (c != y).then_some(c));
+            }
+        });
+        assert_eq!((s.numbers(s.linked).as_str(), s.links().len()), ("1001 10 1003 1004", 0));
+        assert_eq!(s.doc.take_ended_links(), 1);
+        assert_eq!(s.doc.take_ended_links(), 0, "told once");
+        s.undo_and_redo();
+    }
+
+    /// The source is a mirror and a calculated column: they have no rows of their own that move.
+    #[test]
+    fn a_link_to_a_mirror_or_a_calculated_column_follows_what_it_shows() {
+        let mut s = linked();
+        let (b, k, x, y, linked) = (s.source, s.target, s.x, s.y, s.linked);
+        let (mirror, calculated) = s.doc.apply("more", |p| {
+            let at = p.mirror_sheet(b, 0).unwrap();
+            let mirror = p.workbook(b).unwrap().sheets[at].columns[1].id;
+            let d = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+            let c = p.column_mut(d).unwrap();
+            c.formula = Some("col(B)*2".into());
+            c.recalc = crate::column::RecalcMode::Auto;
+            p.recalculate(d).unwrap();
+            (mirror, d)
+        });
+        s.doc.apply("links", |p| {
+            let sheet = &mut p.workbook_mut(k).unwrap().sheets[0];
+            sheet.set_cell_link(linked, 0, Some((mirror, 1)));
+            sheet.set_cell_link(linked, 2, Some((calculated, 1)));
+        });
+        assert_eq!(s.numbers(linked), "10 10 20 1004");
+        s.doc.apply("insert", |p| p.insert_rows(b, 0, &[0, 1, 2], 0, 1));
+        assert_eq!(s.numbers(linked), "10 10 20 1004", "row inserted");
+        s.doc.edit("sort", |p| p.sort_sheet(b, 0, x, true)).unwrap();
+        assert_eq!(s.numbers(linked), "10 10 20 1004", "sorted");
+        let row = s.doc.project().column(y).unwrap().numeric().unwrap().iter().position(|v| *v == 10.0).unwrap();
+        s.doc.apply("delete", |p| p.delete_rows(b, 0, &[0, 1, 2], row..row + 1));
+        assert_eq!(s.numbers(linked), "10 10 20 1004", "its row deleted");
+        assert_eq!((s.links().len(), s.doc.take_ended_links()), (0, 3));
+    }
+
+    /// What the user writes into a linked cell stays, however it is written.
+    #[test]
+    fn writing_into_a_linked_cell_ends_its_link() {
+        type Edit = fn(&mut Project, crate::WindowId, ColumnId);
+        let cases: [(&str, Edit, &str); 5] = [
+            ("paste", |p, b, _| _ = p.paste_text(b, 0, 1, 0, "5\n6").unwrap(), "5 6 1003 1004"),
+            ("paste its value", |p, b, _| _ = p.paste_text(b, 0, 1, 1, "10").unwrap(), "1001 10 1003 1004"),
+            ("clear", |p, b, _| _ = p.workbook_mut(b).unwrap().sheets[0].clear_cells(&[1], 1..2), "1001 NaN 1003 1004"),
+            ("clear sheet", |p, b, _| _ = p.clear_sheet(b, 0), ""),
+            (
+                "fill",
+                |p, _, c| {
+                    for r in 0..3 {
+                        p.column_mut(c).unwrap().set_cell_text(r, "7");
+                    }
+                },
+                "7 7 7 1004",
+            ),
+        ];
+        for (name, edit, want) in cases {
+            let mut s = linked();
+            let (k, c, y) = (s.target, s.linked, s.y);
+            s.doc.apply(name, |p| edit(p, k, c));
+            assert_eq!((s.numbers(c).as_str(), s.links().len()), (want, 0), "{name}");
+            s.undo_and_redo();
+            s.doc.apply("source", |p| p.column_mut(y).unwrap().set_cell_text(1, "55"));
+            assert_eq!(s.numbers(c), want, "{name}: no longer linked");
+        }
+        // Another type or format for the column writes nothing.
+        let mut s = linked();
+        let (c, y) = (s.linked, s.y);
+        s.doc.apply("type", |p| p.column_mut(c).unwrap().convert_storage(crate::column::Storage::Text));
+        assert_eq!(s.links().len(), 1);
+        s.doc.apply("source", |p| p.column_mut(y).unwrap().set_cell_text(1, "55"));
+        assert_eq!(s.doc.project().column(c).unwrap().cell_text(1), "55");
+        // A copy of the sheet without data does not write into the original.
+        let mut s = linked();
+        let (k, c, y) = (s.target, s.linked, s.y);
+        s.doc.edit("copy", |p| p.duplicate_sheet_without_data(k, 0)).unwrap();
+        s.doc.apply("unlink", |p| p.workbook_mut(k).unwrap().sheets[0].remove_cell_links(&[c], None));
+        s.doc.apply("source", |p| p.column_mut(y).unwrap().set_cell_text(1, "55"));
+        assert_eq!(s.numbers(c), "1001 10 1003 1004");
     }
 }

@@ -26,6 +26,8 @@ pub struct Document {
     /// Counts the times [`Document::replace`] ran, so a holder can tell that the whole project was
     /// swapped for another one.
     generation: u64,
+    /// See [`Document::take_ended_links`].
+    ended_links: usize,
 }
 
 #[derive(Debug)]
@@ -58,6 +60,7 @@ impl Document {
             next_state: 1,
             saved_state: Some(0),
             generation: 0,
+            ended_links: 0,
         }
     }
 
@@ -122,7 +125,10 @@ impl Document {
         token: u64,
         change: impl FnOnce(&mut Project) -> Result<T, E>,
     ) -> Result<T, E> {
+        // Rows moved outside an edit are not this edit's.
+        self.project.take_row_moves();
         let before = self.project.clone();
+        let mut ended_links = 0;
         // A panic in the change or in the recalculation that follows puts the project back and goes on
         // unwinding: no half-made change stays, and no undo step or dirty flag is left out of step with it.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -134,6 +140,9 @@ impl Document {
                 // recalculation changed a source.
                 // Mirrors (T615) follow renames and new columns of their sources.
                 self.project.sync_mirrors();
+                // Links stay with their source cells when rows move.
+                let moves = self.project.take_row_moves();
+                ended_links = self.project.follow_cell_links(&before, &moves);
                 self.project.refresh_cell_links();
                 // Cell formulas (T448) follow their cells in the same step.
                 self.project.refresh_cell_formulas();
@@ -170,6 +179,7 @@ impl Document {
                         }
                     }
                     self.redo.clear();
+                    self.ended_links += ended_links;
                     self.state = self.next_state;
                     self.next_state = self.next_state.checked_add(1).expect("document state counter exhausted");
                     self.dirty = self.saved_state != Some(self.state);
@@ -182,6 +192,12 @@ impl Document {
                 Err(e)
             }
         }
+    }
+
+    /// How many cell links (T211) ended since the last call because their source cell was deleted, for the
+    /// status line.
+    pub fn take_ended_links(&mut self) -> usize {
+        std::mem::take(&mut self.ended_links)
     }
 
     /// Like [`Document::edit`] for changes that cannot fail.

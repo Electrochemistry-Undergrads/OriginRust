@@ -1362,7 +1362,19 @@ value. Cells past the sheet's last column and cells of formula columns are left 
 how many). Remove Links (Edit menu, data cell, column header) drops the links of the selected cells and
 keeps their values; typing into a linked cell replaces its value and ends its link. A linked cell shows a
 small blue corner at its bottom left. Links follow their columns through re-ids and go with a deleted
-column; a sheet copied on its own (Duplicate) loses them. They are saved in `.argos` (the sheet's
+column; a sheet copied on its own (Duplicate) loses them.
+
+**Rows that move** (2026-12-23, Argos's choice, not measured). Inserting, deleting, sorting, reversing and
+filtering rows in place moves a linked cell together with its link, as it moves notes and cell formulas; the
+link of a deleted or filtered-out row goes. The link also stays with its source cell when the source's rows
+move, whatever sheet they are on. A source in a calculated column or a mirror has no rows of its own: it
+follows the columns its formula reads when they all moved in the same way, else it keeps its row number. When
+the source cell or column is deleted, the link ends, the linked cell keeps its last value, and the status line
+says "n link(s) ended". Whatever writes into a linked cell ends its link and stays: typing, Paste, Cut,
+Clear, Fill, Replace, Clear Worksheet. A new type or format of the column is no writing. All of it is one undo
+step with the edit. Links in older files open unchanged.
+
+They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
 linked to the cells (T756, graphing.md 17.11b).
 

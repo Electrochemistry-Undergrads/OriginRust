@@ -1,4 +1,4 @@
-//! Fill Color and Line Color on the selected graph object (graphing 7.13: the object kinds Origin 2016 lets
+//! Fill Color and Line Color on the selected graph object (graphing 7.13: the object kinds Origin lets
 //! each button act on). Kept apart from `text_format` so shared font and worksheet dispatch stay untouched.
 //! Text objects take no Fill here yet (a label or title has no background in Argos), and there is no layer selection.
 //! The palettes are Argos's choice.

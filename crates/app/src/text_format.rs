@@ -223,7 +223,7 @@ pub fn apply(doc: &mut Document, request: Request, ctx: &eframe::egui::Context) 
 mod tests {
     use super::step_size;
 
-    /// Every size measured in Origin 2016 (graphing 7.13): (size, after increase, after decrease).
+    /// Every size measured in Origin (graphing 7.13): (size, after increase, after decrease).
     #[test]
     fn font_size_steps_as_measured_in_origin() {
         let measured: &[(f64, f64, f64)] = &[

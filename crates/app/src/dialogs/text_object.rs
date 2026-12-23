@@ -2,7 +2,7 @@
 //! Text, font and visibility edits stay in a draft until OK or Apply. A new empty label
 //! adds nothing; Cancel discards the unapplied draft. Each changed apply is one undo step.
 //! Preview uses the published graph renderer, including raw metadata and legend notation.
-//! The controls stand in the order of Origin 2016's Object Properties dialog (graphing 7.13); those Argos has no
+//! The controls stand in the order of Origin's Object Properties dialog (graphing 7.13); those Argos has no
 //! setting for are grey.
 
 use crate::buttons::PushButton as _;

@@ -2103,7 +2103,7 @@ and remaining palette/native measurements stay open.
 
 ### 7.13 Format toolbar states, Fill and Line, size steps and the properties dialog (T58 step 4)
 
-Measured in Origin 2016 (2026-12-23; raw screenshots, control dumps and LabTalk reads in the local
+Measured in Origin (2026-12-23; raw screenshots, control dumps and LabTalk reads in the local
 `re-workspace/scratch/t58-toolbar/`). Where this section and 7.4 or 7.5 disagree, this one holds.
 
 **A selected object (not being typed in).**
@@ -2154,14 +2154,23 @@ layer; OK, Cancel and Set Default in a right column; then the font box, the "A" 
 N B I U x2 x-sub Greek; the raw text box; a large preview. There is no Apply button, whole-object
 Bold or Italic, or strikethrough.
 
-**The dialog's buttons act on the raw text.** A style button (B I U x2 subscript Greek) does nothing
-when the selection is exactly a group of that code; otherwise it wraps the selection and selects the
-new group (`\i(\b(abc))`; the inside of `\b(abc)` plus B gives `\b(\b(abc))`; a mixed selection
-gives `\b(\b(abc) def)`). With a caret it inserts an empty group with the caret inside. N removes
-one level when the selection is exactly a group (measured on b, i, u, +, -, g, c, p and f) and does
-nothing on a group's inside, a partly selected group, a caret or a mixed selection. The font box
-wraps a selection in
-`\f:Name(...)`; the size box always changes the object's size.
+**The dialog's buttons act on the raw text**, and look only at the two ends of the selection (measured
+2026-12-23; `dlg_steps*/` in the scratch folder).
+
+- A style button (B I U x2 subscript Greek) does nothing when the selection starts with that button's
+  code and ends with `)`, even when the `)` closes a later group: `\i(a)\i(b)` + I and `\b(a) x \b(c)`
+  + B are unchanged. The code is case-sensitive (`\B(abc)` + B gives `\b(\B(abc))`). Otherwise the
+  selection is wrapped as it is and the new group selected (`\i(\b(abc))`; the inside of `\b(abc)` plus
+  B gives `\b(\b(abc))`; `a) b` gives `\b(a) b)`; `\b(abc def` gives `\b(\b(abc def)`). With a caret it
+  inserts an empty group with the caret inside.
+- N: when the selection starts with a backslash, ends with `)` and contains `(`, everything through
+  the first `(` goes, and the last `)`. What follows the backslash does not matter (b, i, u, s, +, -,
+  g, c, c4, p, p120, f:Name, =, ab, x, l, L, v, q, ad, foo, 123, nothing, `\b\i(`, `\b x(`), and the two
+  need not belong together: `\i(a)\i(b)` gives `a)\i(b`, `\b(a) \i(c)` gives `a) \i(c`, `\=(a,b)` gives
+  `a,b`, `\l(1)` gives `1`. Anything else is unchanged: a group's inside, a partly selected group, a
+  caret, `(abc)`, `f(abc)`, `%(1,@WS)`, `\b(abc def`, `\n a)`.
+
+The font box wraps a selection in `\f:Name(...)`; the size box always changes the object's size.
 
 **What Argos does.** The toolbar greys B, I, U, superscript and subscript on graph objects
 (worksheet cells keep theirs). Greek sets the Symbol font, whose Latin letters draw as Greek. A+ and
@@ -2170,7 +2179,11 @@ straight lines, legend frames (kept at 0.75 pt when new, visible once the legend
 line, scatter and line + symbol plots outside a plot group, and the X and Y axes with their tick
 labels. Argos has no text background, layer selection or separate tick-label selection, so those
 stay grey. It has no in-place editing; its Text window follows the dialog's button rules and order,
-with the settings it lacks grey. Argos extras kept: strikethrough, Paired scripts, whole-text Bold,
+with the settings it lacks grey. Its style buttons differ from Origin in two cases, to keep the
+rendered text: an unmatched parenthesis in the selection is written as `\x(0028)` or `\x(0029)`
+(`a) b` + B gives `\b(a\x(0029) b)`), and a selection with an unclosed code (`\b(abc def`) or one
+that wrapping would render as other text is left unchanged. In a legend's text, N and the style
+buttons keep the `\l(n)` symbols and row ends outside what they act on. Argos extras kept: strikethrough, Paired scripts, whole-text Bold,
 Italic and Underline, Automatic text, Show on graph and Apply.
 
 ## 8. 2D plot types as Origin groups them [F:User:Template.ini; F:*.otp names]

@@ -53,7 +53,7 @@ impl Format {
 
     pub fn tip(self) -> &'static str {
         match self {
-            Self::Normal => "Normal: remove the code of the selected group",
+            Self::Normal => "Normal: remove the outer code of the selection",
             Self::Bold => "Bold (Ctrl+B)",
             Self::Italic => "Italic (Ctrl+I)",
             Self::Underline => "Underline (Ctrl+U)",
@@ -199,9 +199,9 @@ fn group_body(chars: &[char], start: usize, end: usize) -> Option<usize> {
     prefix_end(chars, start).filter(|&body| body < end && closing(chars, body) == Some(end - 1))
 }
 
-/// Whether a family switch can wrap the selection without changing what else the text says. A family switch may
+/// Whether a group can wrap the selection without changing what else the text says. A family switch may
 /// intentionally start or end Symbol Greek mapping (graphing 7.6), so a neutral style stands in for it here.
-fn wraps_cleanly(chars: &[char], start: usize, end: usize) -> bool {
+pub(super) fn wraps_cleanly(chars: &[char], start: usize, end: usize) -> bool {
     let Some(body) = safe_body(&chars[start..end]) else { return false };
     let mut candidate: Vec<char> = chars.to_vec();
     candidate.splice(start..end, format!(r"\u({body})").chars());
@@ -209,9 +209,19 @@ fn wraps_cleanly(chars: &[char], start: usize, end: usize) -> bool {
     text(&candidate) == text(chars)
 }
 
-/// One button of the text window, as Origin 2016's Object Properties dialog does it (graphing 7.13): a style button
-/// wraps the selected characters in its code and selects the new group, and does nothing when the selection is
-/// already such a group; Normal removes the code of a selected group and does nothing otherwise.
+/// What Origin's N takes off the selected characters (graphing 7.13): the selection must start with a backslash and
+/// end with `)`; everything through the first `(` goes, and that last `)`, whether or not the two belong together.
+fn normal_body(selected: &[char]) -> Option<&[char]> {
+    if selected.first() != Some(&'\\') || selected.last() != Some(&')') {
+        return None;
+    }
+    let open = selected.iter().position(|c| *c == '(')?;
+    selected.get(open + 1..selected.len() - 1)
+}
+
+/// One button of the text window, as Origin's Object Properties dialog does it (graphing 7.13): a style button
+/// wraps the selected characters in its code and selects the new group, and does nothing when the selection starts
+/// with that code and ends with `)`, even one closing a later group. Normal is [`normal_body`].
 /// Color and font replace the colour or font the selection already has.
 pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> CCursorRange {
     let original = text.clone();
@@ -228,10 +238,10 @@ pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> 
     let selected_len;
     let selected_start;
     if format == Format::Normal {
-        let Some(body) = group_body(&chars, start, end) else {
+        let Some(body) = normal_body(&chars[start..end]) else {
             return cursor;
         };
-        replacement = chars[body..end - 1].iter().collect::<String>();
+        replacement = body.iter().collect::<String>();
         selected_len = replacement.chars().count();
         selected_start = start;
     } else if matches!(format, Format::Color(_) | Format::Family(_)) {
@@ -259,7 +269,7 @@ pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> 
         selected_start = start + format.prefix().chars().count();
     } else {
         let prefix: Vec<char> = format.prefix().chars().collect();
-        if chars[start..end].starts_with(&prefix) && group_body(&chars, start, end).is_some() {
+        if chars[start..end].starts_with(&prefix) && chars[start..end].ends_with(&[')']) {
             return cursor;
         }
         let Some(body) = safe_body(&chars[start..end]) else { return cursor };
@@ -438,10 +448,10 @@ mod tests {
         (out, selected)
     }
 
-    /// The cases measured in Origin 2016's Object Properties dialog (graphing 7.13).
+    /// The cases measured in Origin's Object Properties dialog (graphing 7.13).
     #[test]
     fn buttons_act_as_origins_properties_dialog() {
-        use Format::{Bold, Greek, Italic, Normal, Subscript, Superscript};
+        use Format::{Bold, Greek, Italic, Normal, Subscript, Superscript, Underline};
         let cases: &[(&str, usize, usize, Format, &str, &str)] = &[
             ("abc def", 0, 3, Bold, r"\b(abc) def", r"\b(abc)"),
             (r"\b(abc) def", 0, 7, Bold, r"\b(abc) def", r"\b(abc)"),
@@ -467,6 +477,35 @@ mod tests {
             (r"\b(abc) def", 0, 11, Bold, r"\b(\b(abc) def)", r"\b(\b(abc) def)"),
             ("a(b) c", 0, 6, Bold, r"\b(a(b) c)", r"\b(a(b) c)"),
             ("abc def", 3, 3, Bold, r"abc\b() def", ""),
+            // A style button does nothing on anything that starts with its code and ends with `)`.
+            (r"\i(a)\i(b) def", 0, 10, Italic, r"\i(a)\i(b) def", r"\i(a)\i(b)"),
+            (r"\b(a) x \b(c)", 0, 13, Bold, r"\b(a) x \b(c)", r"\b(a) x \b(c)"),
+            (r"\g(a) \g(b) z", 0, 11, Greek, r"\g(a) \g(b) z", r"\g(a) \g(b)"),
+            (r"\+(a)b(c) z", 0, 9, Superscript, r"\+(a)b(c) z", r"\+(a)b(c)"),
+            (r"\-(a) \i(b) z", 0, 11, Subscript, r"\-(a) \i(b) z", r"\-(a) \i(b)"),
+            (r"\u(a) b) z", 0, 8, Underline, r"\u(a) b) z", r"\u(a) b)"),
+            // N takes off the leading code and the last `)`, whatever they are.
+            (r"\i(a)\i(b) def", 0, 10, Normal, r"a)\i(b def", r"a)\i(b"),
+            (r"\b(a) \i(c)", 0, 11, Normal, r"a) \i(c", r"a) \i(c"),
+            (r"\=(a,b) def", 0, 7, Normal, "a,b def", "a,b"),
+            (r"\ab(abc) def", 0, 8, Normal, "abc def", "abc"),
+            (r"\x(0041) def", 0, 8, Normal, "0041 def", "0041"),
+            (r"\l(1) abc", 0, 5, Normal, "1 abc", "1"),
+            (r"\v(abc) def", 0, 7, Normal, "abc def", "abc"),
+            (r"\q(abc) def", 0, 7, Normal, "abc def", "abc"),
+            (r"\foo(abc) def", 0, 9, Normal, "abc def", "abc"),
+            (r"\(abc) def", 0, 6, Normal, "abc def", "abc"),
+            (r"\b x(abc) def", 0, 9, Normal, "abc def", "abc"),
+            (r"\b\i(abc) def", 0, 9, Normal, "abc def", "abc"),
+            (r"\b(abc)) def", 0, 8, Normal, "abc) def", "abc)"),
+            (r"\a) b(c)", 0, 8, Normal, "c", "c"),
+            (r"\q w(x) y(t) z", 0, 12, Normal, "x) y(t z", "x) y(t"),
+            (r"\b() z", 0, 4, Normal, " z", ""),
+            (r"\n a) z", 0, 5, Normal, r"\n a) z", r"\n a)"),
+            (r"\b(abc def", 0, 10, Normal, r"\b(abc def", r"\b(abc def"),
+            ("(abc) def", 0, 5, Normal, "(abc) def", "(abc)"),
+            ("f(abc) def", 0, 6, Normal, "f(abc) def", "f(abc)"),
+            ("%(1,@WS) def", 0, 8, Normal, "%(1,@WS) def", "%(1,@WS)"),
         ];
         for &(text, from, to, format, expected, selected) in cases {
             assert_eq!(

@@ -153,7 +153,7 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
 /// exponential tail of length `t0`, plus an offset. For a tail short against the width the formula multiplies a huge
 /// exponential by a tail of the error function that is rounded to 0; there the two are combined in the scaled
 /// function `exp(y^2) erfc(y) = w(i y)`.
-fn gauss_mod(x: f64, y0: f64, area: f64, xc: f64, w: f64, t0: f64) -> f64 {
+pub(crate) fn gauss_mod(x: f64, y0: f64, area: f64, xc: f64, w: f64, t0: f64) -> f64 {
     let u = (x - xc) / w;
     let z = (u - w / t0) / std::f64::consts::SQRT_2;
     let shape = if z < 0.0 && t0 > 0.0 && w > 0.0 {

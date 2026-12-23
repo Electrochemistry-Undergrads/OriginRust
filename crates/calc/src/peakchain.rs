@@ -74,13 +74,19 @@ impl Default for FindOptions {
 }
 
 /// Where a peak starts and ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub enum LimitMode {
     /// Where the corrected curve reaches zero (the baseline) or the valley to the next peak.
     #[default]
     Baseline,
     /// Where the curve falls to half the peak height (area of the upper half only).
     HalfHeight,
+    /// Origin's Fix Width For All Peaks (T800): from the centre less `left` to the centre plus `right`
+    /// (X units, whichever way X runs), cut at the ends of the data. Windows may overlap.
+    Fixed { left: f64, right: f64 },
+    /// Origin's Width by Anchor Points (T800): from the nearest anchor point of a User Defined baseline on
+    /// the left of the centre to the nearest one on its right, or to the end of the data where there is none.
+    AnchorPoints,
 }
 
 /// How the baseline is made.
@@ -172,8 +178,15 @@ pub struct PeakInfo {
     pub area: f64,
     /// Share of the sum of all areas, in percent.
     pub area_percent: f64,
-    /// Full width at half height, interpolated, within the limits.
+    /// Full width at half height, interpolated, within the limits (with [`LimitMode::Fixed`] and
+    /// [`LimitMode::AnchorPoints`] between the valleys to the neighbours instead).
     pub fwhm: f64,
+    /// The part of [`PeakInfo::fwhm`] below the centre and the part above it (in X, whichever way it runs).
+    pub left_half: f64,
+    pub right_half: f64,
+    /// The centre of gravity of the integrated stretch, `int x F / int F`; missing when the area is
+    /// nothing but the rounding of parts that cancel.
+    pub centroid: f64,
     pub left_x: f64,
     pub right_x: f64,
     /// 0-based index of the first and last data point inside the limits.
@@ -187,6 +200,9 @@ pub struct ChainResult {
     pub baseline: Vec<f64>,
     pub corrected: Vec<f64>,
     pub peaks: Vec<PeakInfo>,
+    /// The area under the whole curve, from the baseline or from Y = 0 as the peaks' areas (Origin's
+    /// Curve Area); positive for a positive curve whichever way X runs.
+    pub curve_area: f64,
 }
 
 /// The rows Origin's Peak Analyzer takes as baseline anchor points with its User Defined mode and
@@ -505,10 +521,45 @@ fn positive_peaks(x: &[f64], c: &[f64], opts: &FindOptions) -> Vec<usize> {
 }
 
 /// Integrates each peak of the corrected curve `c` between its limits. `peaks` are 0-based
-/// indices in ascending order; the sign of each peak follows `c`.
+/// indices in ascending order; the sign of each peak follows `c`. [`LimitMode::AnchorPoints`] has no
+/// anchors here and takes the whole curve; [`analyze_peaks`] passes them.
 pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -> Vec<PeakInfo> {
+    integrate(x, c, None, peaks, mode, &[]).0
+}
+
+/// One end of an integration window in row order: the last row inside it, its X, and the value of the
+/// corrected curve there.
+struct Limit {
+    row: usize,
+    x: f64,
+    y: f64,
+}
+
+/// `v` at the window end `l`, which lies between row `l.row` and the row `outside` it.
+fn at_limit(x: &[f64], v: &[f64], l: &Limit, outside: Option<usize>) -> f64 {
+    match outside {
+        Some(o) if x[o] != x[l.row] && l.x != x[l.row] => {
+            v[l.row] + (l.x - x[l.row]) * (v[o] - v[l.row]) / (x[o] - x[l.row])
+        }
+        _ => v[l.row],
+    }
+}
+
+/// [`integrate_peaks`] with the area and centroid of the curve `from` (the data, for Integrate From Y=0)
+/// instead of the corrected curve, and the X of the anchor points for [`LimitMode::AnchorPoints`]; also
+/// the area of the whole curve.
+fn integrate(
+    x: &[f64],
+    c: &[f64],
+    from: Option<&[f64]>,
+    peaks: &[usize],
+    mode: LimitMode,
+    anchors: &[f64],
+) -> (Vec<PeakInfo>, f64) {
     let n = x.len().min(c.len());
     let mut out: Vec<PeakInfo> = Vec::with_capacity(peaks.len());
+    let falling = n > 0 && x[n - 1] < x[0];
+    let g = from.unwrap_or(c);
     // Valley between neighbours of the same sign: the point closest to the baseline.
     let valley = |a: usize, b: usize| -> usize {
         let sign = if c[a] >= 0.0 { 1.0 } else { -1.0 };
@@ -525,78 +576,103 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
             continue;
         }
         let sign = if c[p] >= 0.0 { 1.0 } else { -1.0 };
-        let level = match mode {
-            LimitMode::Baseline => 0.0,
-            LimitMode::HalfHeight => c[p] / 2.0,
-        };
         let lo_bound = if k > 0 { valley(peaks[k - 1], p) } else { 0 };
         let hi_bound = if k + 1 < peaks.len() { valley(p, peaks[k + 1]) } else { n - 1 };
-        // Left limit: walk out until the curve is at or below the level.
-        let (mut li, mut lx, mut ly) = (p, x[p], c[p]);
-        let mut j = p;
-        while j > lo_bound {
-            if sign * (c[j - 1] - level) <= 0.0 {
-                let (ya, yb) = (c[j - 1], c[j]);
-                lx = if yb == ya { x[j] } else { x[j - 1] + (level - ya) * (x[j] - x[j - 1]) / (yb - ya) };
-                ly = level;
-                li = j;
-                break;
+        // Walk out from the peak until the curve is at or below the level, at most to the valley.
+        let walk = |level: f64| -> (Limit, Limit) {
+            let mut l = Limit { row: p, x: x[p], y: c[p] };
+            let mut j = p;
+            while j > lo_bound {
+                if sign * (c[j - 1] - level) <= 0.0 {
+                    let (ya, yb) = (c[j - 1], c[j]);
+                    let lx = if yb == ya { x[j] } else { x[j - 1] + (level - ya) * (x[j] - x[j - 1]) / (yb - ya) };
+                    l = Limit { row: j, x: lx, y: level };
+                    break;
+                }
+                j -= 1;
+                l = Limit { row: j, x: x[j], y: c[j] };
             }
-            j -= 1;
-            li = j;
-            lx = x[j];
-            ly = c[j];
-        }
-        let (mut ri, mut rx, mut ry) = (p, x[p], c[p]);
-        let mut j = p;
-        while j < hi_bound {
-            if sign * (c[j + 1] - level) <= 0.0 {
-                let (ya, yb) = (c[j], c[j + 1]);
-                rx = if yb == ya { x[j] } else { x[j] + (level - ya) * (x[j + 1] - x[j]) / (yb - ya) };
-                ry = level;
-                ri = j;
-                break;
+            let mut r = Limit { row: p, x: x[p], y: c[p] };
+            let mut j = p;
+            while j < hi_bound {
+                if sign * (c[j + 1] - level) <= 0.0 {
+                    let (ya, yb) = (c[j], c[j + 1]);
+                    let rx = if yb == ya { x[j] } else { x[j] + (level - ya) * (x[j + 1] - x[j]) / (yb - ya) };
+                    r = Limit { row: j, x: rx, y: level };
+                    break;
+                }
+                j += 1;
+                r = Limit { row: j, x: x[j], y: c[j] };
             }
-            j += 1;
-            ri = j;
-            rx = x[j];
-            ry = c[j];
-        }
-        // Area: trapezoids over the limit points and the data points between them.
-        let mut area = 0.0;
+            (l, r)
+        };
+        // The window from X `below` to X `above`, cut at the ends of the data.
+        let window = |below: f64, above: f64| -> (Limit, Limit) {
+            let (first, last) = if falling { (above, below) } else { (below, above) };
+            let inside = |v: f64, end: f64| if falling { v <= end } else { v >= end };
+            let mut row = p;
+            while row > 0 && inside(x[row - 1], first) {
+                row -= 1;
+            }
+            let mut l = Limit { row, x: if row == 0 { x[0] } else { first }, y: 0.0 };
+            l.y = at_limit(x, c, &l, row.checked_sub(1));
+            let inside = |v: f64, end: f64| if falling { v >= end } else { v <= end };
+            let mut row = p;
+            while row + 1 < n && inside(x[row + 1], last) {
+                row += 1;
+            }
+            let mut r = Limit { row, x: if row + 1 == n { x[n - 1] } else { last }, y: 0.0 };
+            r.y = at_limit(x, c, &r, (row + 1 < n).then_some(row + 1));
+            (l, r)
+        };
+        let (left, right) = match mode {
+            LimitMode::Baseline => walk(0.0),
+            LimitMode::HalfHeight => walk(c[p] / 2.0),
+            LimitMode::Fixed { left, right } => window(x[p] - left, x[p] + right),
+            LimitMode::AnchorPoints => window(
+                anchors.iter().copied().filter(|&a| a < x[p]).fold(f64::NEG_INFINITY, f64::max),
+                anchors.iter().copied().filter(|&a| a > x[p]).fold(f64::INFINITY, f64::min),
+            ),
+        };
+        let (li, lx, ri, rx) = (left.row, left.x, right.row, right.x);
+        // The integrated stretch: the two limits and the rows between them.
+        let (ly, ry) = match from {
+            None => (left.y, right.y),
+            Some(g) => {
+                (at_limit(x, g, &left, li.checked_sub(1)), at_limit(x, g, &right, (ri + 1 < n).then_some(ri + 1)))
+            }
+        };
+        // Area: trapezoids. The moment about the centre is exact for the same straight pieces.
+        let (mut area, mut moment, mut size) = (0.0, 0.0, 0.0);
+        let mut piece = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            area += (x1 - x0) * (y0 + y1) / 2.0;
+            let (u0, u1) = (x0 - x[p], x1 - x[p]);
+            moment += (x1 - x0) * ((2.0 * u0 + u1) * y0 + (u0 + 2.0 * u1) * y1) / 6.0;
+            size += (x1 - x0).abs() * (y0.abs() + y1.abs()) / 2.0;
+        };
         let (mut px, mut py) = (lx, ly);
         for i in li..=ri {
-            if x[i] == px && i == li && ly == c[i] {
+            if x[i] == px && i == li && ly == g[i] {
                 continue;
             }
-            area += (x[i] - px) * (py + c[i]) / 2.0;
+            piece(px, py, x[i], g[i]);
             px = x[i];
-            py = c[i];
+            py = g[i];
         }
-        area += (rx - px) * (py + ry) / 2.0;
-        if x[n - 1] < x[0] {
+        piece(px, py, rx, ry);
+        let centroid = if area.abs() > 1e-12 * size { x[p] + moment / area } else { f64::NAN };
+        if falling {
             area = -area;
         }
-        // Width at half height inside the limits.
-        let half = c[p] / 2.0;
-        let mut wl = lx;
-        let mut i = p;
-        while i > li {
-            if sign * (c[i - 1] - half) <= 0.0 {
-                wl = x[i - 1] + (half - c[i - 1]) * (x[i] - x[i - 1]) / (c[i] - c[i - 1]);
-                break;
+        // Width at half height inside the limits (a window given by its width can end above half height:
+        // there the search goes on to the valley).
+        let (wl, wr) = match mode {
+            LimitMode::Baseline | LimitMode::HalfHeight => half_height(x, c, p, (li, lx), (ri, rx)),
+            LimitMode::Fixed { .. } | LimitMode::AnchorPoints => {
+                half_height(x, c, p, (lo_bound, x[lo_bound]), (hi_bound, x[hi_bound]))
             }
-            i -= 1;
-        }
-        let mut wr = rx;
-        let mut i = p;
-        while i < ri {
-            if sign * (c[i + 1] - half) <= 0.0 {
-                wr = x[i] + (half - c[i]) * (x[i + 1] - x[i]) / (c[i + 1] - c[i]);
-                break;
-            }
-            i += 1;
-        }
+        };
+        let (below, above) = if falling { (wr, wl) } else { (wl, wr) };
         out.push(PeakInfo {
             index: p,
             center: x[p],
@@ -604,6 +680,9 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
             area,
             area_percent: 0.0,
             fwhm: (wr - wl).abs(),
+            left_half: (x[p] - below).abs(),
+            right_half: (above - x[p]).abs(),
+            centroid,
             left_x: lx,
             right_x: rx,
             left_index: li,
@@ -615,14 +694,43 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
     // peaks.
     let mut total = 0.0;
     for i in 1..n {
-        if x[i].is_finite() && x[i - 1].is_finite() && c[i].is_finite() && c[i - 1].is_finite() {
-            total += (x[i] - x[i - 1]) * (c[i] + c[i - 1]) / 2.0;
+        if x[i].is_finite() && x[i - 1].is_finite() && g[i].is_finite() && g[i - 1].is_finite() {
+            total += (x[i] - x[i - 1]) * (g[i] + g[i - 1]) / 2.0;
         }
+    }
+    if falling {
+        total = -total;
     }
     for p in out.iter_mut() {
         p.area_percent = if total != 0.0 { 100.0 * p.area / total } else { f64::NAN };
     }
-    out
+    (out, total)
+}
+
+/// Where the curve `c` crosses half the height of the peak at row `p`, towards the first and the last
+/// row, at most to the limits `(row, X)` given.
+fn half_height(x: &[f64], c: &[f64], p: usize, first: (usize, f64), last: (usize, f64)) -> (f64, f64) {
+    let sign = if c[p] >= 0.0 { 1.0 } else { -1.0 };
+    let half = c[p] / 2.0;
+    let mut wl = first.1;
+    let mut i = p;
+    while i > first.0 {
+        if sign * (c[i - 1] - half) <= 0.0 {
+            wl = x[i - 1] + (half - c[i - 1]) * (x[i] - x[i - 1]) / (c[i] - c[i - 1]);
+            break;
+        }
+        i -= 1;
+    }
+    let mut wr = last.1;
+    let mut i = p;
+    while i < last.0 {
+        if sign * (c[i + 1] - half) <= 0.0 {
+            wr = x[i] + (half - c[i]) * (x[i + 1] - x[i]) / (c[i + 1] - c[i]);
+            break;
+        }
+        i += 1;
+    }
+    (wl, wr)
 }
 
 /// The fixed text of an FSD refusal (the error type is `Copy`).
@@ -649,6 +757,8 @@ pub enum ChainError {
     UnsortedX,
     /// The Fourier self-deconvolution of the search cannot run (uneven X, missing values, settings).
     Fsd(&'static str),
+    /// The integration window cannot be made (a width that is not a positive number, no anchor points).
+    Limits(&'static str),
 }
 
 /// Runs the chain on `y(x)`. Rows where X or Y is missing are left out of the calculation
@@ -656,7 +766,7 @@ pub enum ChainError {
 /// rows, as the multi-peak fit also skips them); the indices in the result are row indices of
 /// the input. The areas are positive for a positive peak whichever way X runs.
 pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainResult, ChainError> {
-    chain(x, y, opts, None)
+    chain(x, y, opts, None, false)
 }
 
 /// [`analyze_peaks`] with the peaks given by their X instead of searched (Origin's Multiple Peak
@@ -664,10 +774,39 @@ pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainR
 /// centres on one point give one peak), the search, its filter and the width filter are skipped,
 /// and heights, widths and limits are measured above the lowest point of the corrected curve.
 pub fn analyze_peaks_at(x: &[f64], y: &[f64], opts: &ChainOptions, centers: &[f64]) -> Result<ChainResult, ChainError> {
-    chain(x, y, opts, Some(centers))
+    chain(x, y, opts, Some(centers), false)
 }
 
-fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> Result<ChainResult, ChainError> {
+/// [`analyze_peaks`] (or, with `centers`, [`analyze_peaks_at`]) with the areas and centroids taken from
+/// Y = 0 instead of the baseline (Origin's Integrate From Y=0). Heights, widths and limits still come
+/// from the corrected curve.
+pub fn analyze_peaks_from_zero(
+    x: &[f64],
+    y: &[f64],
+    opts: &ChainOptions,
+    centers: Option<&[f64]>,
+) -> Result<ChainResult, ChainError> {
+    chain(x, y, opts, centers, true)
+}
+
+/// The anchor points Width by Anchor Points uses: those of Origin's User Defined baseline modes.
+fn user_anchors(baseline: &ChainBaseline, method: &BaselineMethod) -> Option<Vec<f64>> {
+    match (baseline, method) {
+        (
+            ChainBaseline::Anchors(..) | ChainBaseline::SecondDerivative { .. } | ChainBaseline::AutoMinima(_),
+            BaselineMethod::Anchors { points, .. },
+        ) => Some(points.iter().map(|p| p.0).collect()),
+        _ => None,
+    }
+}
+
+fn chain(
+    x: &[f64],
+    y: &[f64],
+    opts: &ChainOptions,
+    centers: Option<&[f64]>,
+    from_zero: bool,
+) -> Result<ChainResult, ChainError> {
     let len = x.len().min(y.len());
     let rows: Vec<usize> = (0..len).filter(|&i| x[i].is_finite() && y[i].is_finite()).collect();
     if rows.len() < 2 {
@@ -681,14 +820,28 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
         return Err(ChainError::UnsortedX);
     }
     let method = baseline_method(&xv, &yv, &opts.baseline).ok_or(ChainError::NoBaseline)?;
+    let anchors = match opts.limits {
+        LimitMode::Fixed { left, right }
+            if !(left.is_finite() && right.is_finite() && left >= 0.0 && right >= 0.0 && left + right > 0.0) =>
+        {
+            return Err(ChainError::Limits(
+                "the half widths of the integration window must be 0 or more, and not both 0",
+            ));
+        }
+        LimitMode::AnchorPoints => user_anchors(&opts.baseline, &method).ok_or(ChainError::Limits(
+            "Width by Anchor Points needs a User Defined baseline (one made from anchor points)",
+        ))?,
+        _ => Vec::new(),
+    };
     let (corrected, baseline) = subtract_baseline(&xv, &yv, &method);
+    let integrand = from_zero.then_some(&yv[..]);
     if let Some(f) = &opts.find.fsd
         && centers.is_none()
         && let Err(e) = crate::fsd::fourier_self_deconvolution(&xv, &corrected, f)
     {
         return Err(ChainError::Fsd(fsd_reason(&e)));
     }
-    let mut peaks = match centers {
+    let (mut peaks, curve_area) = match centers {
         Some(centers) => {
             let nearest = |c: f64| {
                 (0..xv.len())
@@ -700,16 +853,17 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
             idx.dedup();
             let floor = corrected.iter().copied().fold(f64::INFINITY, f64::min);
             let lifted: Vec<f64> = corrected.iter().map(|v| v - floor).collect();
-            integrate_peaks(&xv, &lifted, &idx, opts.limits)
+            integrate(&xv, &lifted, integrand, &idx, opts.limits, &anchors)
         }
         None => {
             let idx = find_peak_indices(&xv, &corrected, &opts.find);
-            let peaks = integrate_peaks(&xv, &corrected, &idx, opts.limits);
-            if opts.find.min_fwhm > 0.0 && peaks.iter().any(|p| p.fwhm < opts.find.min_fwhm) {
-                let idx: Vec<usize> = peaks.iter().filter(|p| p.fwhm >= opts.find.min_fwhm).map(|p| p.index).collect();
-                integrate_peaks(&xv, &corrected, &idx, opts.limits)
+            let found = integrate(&xv, &corrected, integrand, &idx, opts.limits, &anchors);
+            if opts.find.min_fwhm > 0.0 && found.0.iter().any(|p| p.fwhm < opts.find.min_fwhm) {
+                let idx: Vec<usize> =
+                    found.0.iter().filter(|p| p.fwhm >= opts.find.min_fwhm).map(|p| p.index).collect();
+                integrate(&xv, &corrected, integrand, &idx, opts.limits, &anchors)
             } else {
-                peaks
+                found
             }
         }
     };
@@ -724,7 +878,7 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
         full_b[i] = baseline[k];
         full_c[i] = corrected[k];
     }
-    Ok(ChainResult { baseline: full_b, corrected: full_c, peaks })
+    Ok(ChainResult { baseline: full_b, corrected: full_c, peaks, curve_area })
 }
 
 #[cfg(test)]

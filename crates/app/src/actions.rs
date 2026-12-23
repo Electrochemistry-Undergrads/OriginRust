@@ -661,10 +661,12 @@ pub enum Action {
     ImportWizard,
     /// Edit > Go to... (Ctrl+G) in a workbook.
     GoToCell(WindowId),
-    /// Statistics > Power and Sample Size > a test.
     /// Statistics > Acceptance Sampling...: its window (T369).
     AcceptanceSampling,
+    /// Statistics > Power and Sample Size > a test.
     Power(argos_core::analysis::PowerKind),
+    /// Statistics > Power and Sample Size > Sample Size for Estimation... (T770).
+    EstimationSize,
     /// Edit > Find in Sheets... in this workbook.
     FindInSheets(WindowId),
     /// Edit > Replace... in this workbook.

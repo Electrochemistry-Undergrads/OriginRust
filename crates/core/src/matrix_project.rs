@@ -125,6 +125,19 @@ impl Project {
         columns: Option<&[ColumnId]>,
         opts: &W2mOptions,
     ) -> Result<WindowId, ProjectError> {
+        let (cols, long) = self.columns_to_convert(book, sheet, columns)?;
+        let m = matrix_convert::worksheet_to_matrix(&cols, opts, "MSheet1")?;
+        Ok(self.adopt_matrix_book(&long, vec![m]))
+    }
+
+    /// The columns a conversion to a matrix reads (every column of the sheet with no `columns`), and the long
+    /// name of their workbook.
+    pub(crate) fn columns_to_convert(
+        &self,
+        book: WindowId,
+        sheet: usize,
+        columns: Option<&[ColumnId]>,
+    ) -> Result<(Vec<&crate::column::Column>, String), ProjectError> {
         let wb = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let ws = wb.sheets.get(sheet).ok_or(ProjectError::NoSuchLayer(sheet))?;
         let cols: Vec<&crate::column::Column> = match columns {
@@ -133,9 +146,7 @@ impl Project {
                 ids.iter().map(|id| ws.column(*id).ok_or(ProjectError::NoSuchColumn(*id))).collect::<Result<_, _>>()?
             }
         };
-        let m = matrix_convert::worksheet_to_matrix(&cols, opts, "MSheet1")?;
-        let long = wb.long_name.clone();
-        Ok(self.adopt_matrix_book(&long, vec![m]))
+        Ok((cols, wb.long_name.clone()))
     }
 
     /// Converts XYZ columns on a regular grid to a new matrix book and returns its id.

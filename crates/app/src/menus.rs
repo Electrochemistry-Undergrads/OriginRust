@@ -299,6 +299,8 @@ pub enum Cmd {
     ConvertToMatrix {
         xyz: bool,
     },
+    /// Worksheet > Convert to Matrix > Expand...: its window, for the selected columns or the sheet (T818).
+    ExpandToMatrix,
     /// Plot > Contour/Heat Map > Color Fill, B/W Lines + Labels, Heat Map: of the active matrix, or of
     /// three selected worksheet columns X, Y and Z (T192).
     PlotField(argos_core::template::FieldTemplate),
@@ -2036,7 +2038,7 @@ fn worksheet_menu() -> Vec<Entry> {
             vec![
                 item("Direct", Cmd::ConvertToMatrix { xyz: false }),
                 item("XYZ Gridding", Cmd::ConvertToMatrix { xyz: true }),
-                grey("Extract"),
+                item("Expand...", Cmd::ExpandToMatrix),
             ],
         ),
         sep(),
@@ -3790,6 +3792,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             }
             Action::ConvertToMatrix { book, columns: c.selected.to_vec(), xyz: *xyz }
         }
+        Cmd::ExpandToMatrix => Action::ExpandToMatrix { book: c.book.ok_or(NEED_BOOK)?, columns: c.selected.to_vec() },
         Cmd::Image(cmd) => match (c.kind, c.active) {
             (WindowKind::Matrix, Some(id)) => Action::ImageCmd { id, cmd: *cmd },
             _ => return Err("Activate a matrix window first"),

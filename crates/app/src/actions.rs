@@ -438,6 +438,12 @@ pub enum Action {
         columns: Vec<argos_core::ColumnId>,
         xyz: bool,
     },
+    /// Worksheet > Convert to Matrix > Expand...: opens its window for `columns` (all of the active sheet when
+    /// empty), T818.
+    ExpandToMatrix {
+        book: WindowId,
+        columns: Vec<argos_core::ColumnId>,
+    },
     /// An Image menu command on the active sheet of matrix book `id` (T207).
     ImageCmd {
         id: WindowId,

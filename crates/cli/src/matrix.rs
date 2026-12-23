@@ -6,6 +6,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use argos_core::graph::{FieldPalette, FieldPlot};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
+use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
 use argos_core::matrix_filter::{FilterPadding, SpecialFilter};
 use argos_core::matrix_project::MatrixOp;
 use argos_core::template::FieldTemplate;
@@ -159,7 +160,20 @@ fn convert(a: ConvertArgs) -> Result<()> {
         project.xyz_to_matrix(cols[0], cols[1], cols[2])?
     } else {
         let ids = if a.columns.is_empty() { None } else { Some(named_columns(&project, book, sheet, &a.columns)?) };
-        project.worksheet_to_matrix(book, sheet, ids.as_deref(), &w2m_options(&a)?)?
+        if let Some(factor) = &a.expand {
+            let order = match a.order {
+                ExpandOrderArg::Rows => ExpandOrder::Rows,
+                ExpandOrderArg::Columns => ExpandOrder::Columns,
+            };
+            let opts = ExpandOptions { factor: parse_factor(factor).context("--expand")?, order, trim: !a.no_trim };
+            let (id, report) = project.worksheet_expand_to_matrix(book, sheet, ids.as_deref(), &opts)?;
+            for note in report.notes() {
+                eprintln!("note: {note}");
+            }
+            id
+        } else {
+            project.worksheet_to_matrix(book, sheet, ids.as_deref(), &w2m_options(&a)?)?
+        }
     };
     describe_sheet(&project, id);
     save_project(&project, &a.output)

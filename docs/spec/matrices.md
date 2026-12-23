@@ -256,6 +256,7 @@ that was meant to make one did not finish).
 |---|---|
 | `matrix new -o P --cols N --rows N --x-range=A:B --y-range=A:B --formula F` | adds a matrix to project P (made if needed) |
 | `matrix convert INPUT -o P [--xyz] [--columns A,B,C] [--layout none|x-across|y-across] [--labels none|row1|param:L] [--coords-in-first-column] [--tolerance 5] [--linear-fit] [--no-trim]` | worksheet or XYZ columns of a data file or project to a matrix |
+| `matrix convert INPUT -o P --expand N [--order rows|columns] [--columns A,B,C] [--no-trim]` | Convert to Matrix > Expand (section 7n): every N worksheet rows (columns) make one matrix row (column) |
 | `matrix set P [--formula F] [--cols N --rows N --x-range --y-range]` | Set Values and Set Dimensions |
 | `matrix transform P transpose|flip-horizontal|flip-vertical|rotate-cw|rotate-ccw|rotate-180|expand|shrink [--cols f --rows f] [--coordinates]` | structure operations |
 | `matrix filter P average|horizontal-prewitt|vertical-prewitt|horizontal-sobel|vertical-sobel [--padding zero|map|repeat] [--in-place]` | Special Filter (section 7m), into a new matrix window or over the values |
@@ -313,8 +314,10 @@ when something is left out, such as those labels.
 - **XYZ Gridding** takes exactly three selected columns as X, Y and Z on a regular grid
   (`xyz_regular`, section 5). Scattered points are refused with the core's message. Origin's
   random/sparse gridding methods are not built.
-- Each conversion is one undo step ("Convert to Matrix"). Extract stays grey: no such entry was found in
-  Origin's documentation (T755 lists what was searched).
+- **Expand...** joins every few worksheet rows or columns into one matrix row or column (section 7n). It opens a
+  small window. Until 2026-12-23 Argos had a grey entry "Extract" here. That was a misreading: the owner looked
+  at Origin's menu on 2026-12-23, and the entry is called "Expand".
+- Each conversion is one undo step ("Convert to Matrix").
 
 ## 7d. Analysis > Mathematics > Inverse (T193, 2026-11-20; measured by T290, 2026-11-21)
 
@@ -600,6 +603,59 @@ the Origin C matrix methods `ApplyFilter` and `Padding`.
   matrix itself. The size, ranges and labels are the input's. One undo step ("Special Filter").
 - The input is the active sheet. The item is in the matrix window's Analysis > Mathematics, and in the workbook
   and graph menus, where it is disabled because no matrix window is active.
+
+## 7n. Worksheet > Convert to Matrix > Expand (T818, 2026-12-23, not measured)
+
+Origin's `wexpand2m`. The only thing seen in Origin is the name of the menu entry (the owner's look at the menu,
+2026-12-23). The rest comes from search extracts of OriginLab's pages, which could not be opened themselves, or is
+Argos's choice. `argos_core::matrix_expand`; the window is `dialogs/expand_to_matrix.rs`.
+
+**Documented** (X-Function reference `wexpand2m`; Origin Help "Expanding Columns During Conversion"; User Guide,
+matrix chapter)
+
+- Purpose: a matrix that was stored in a text file with fewer columns than it has, because a line could not be long
+  enough. Example of the help page: a matrix of 24 columns in a file of 8 columns needs 3 file rows for each matrix
+  row, so the number is 3.
+- `expand`, "Expand for Every Row/Col", default 1: how many worksheet rows (columns) make one matrix row (column). It
+  is not a scale factor.
+- `order`, "Orientation": Row (default) or Column.
+- The first group fills the first matrix row (column), the next group the next one, until every row (column) is used.
+- The input is a worksheet, the output a new matrix.
+
+**Inferred from the purpose:** inside a group the pieces are joined end to end. No page found says it in words.
+
+| Orientation | Size, for `n` rows and `w` columns and the number `f` | Worksheet cell (row `r`, column `c`, from 0) goes to matrix cell |
+|---|---|---|
+| Row | ceil(n / f) rows x (w * f) columns | row r / f, column (r mod f) * w + c |
+| Column | (n * f) rows x ceil(w / f) columns | row (c mod f) * n + r, column c / f |
+
+**Argos's choices**
+
+- **Input:** the selected columns, or the whole active sheet when none is selected, as Direct. The columns are
+  joined in the order of the sheet, whatever the order they were clicked in; the window lists them. On the command
+  line `--columns` gives the order.
+- **Incomplete last group:** it is kept and the rest of it is empty (missing). Nothing is dropped.
+- **Short columns** are filled with missing cells to the length of the longest one before anything is joined, and
+  empty worksheet rows and columns count, so every number keeps its place in the group.
+- **Text** is a missing value, a Text column whole, even where its text looks like a number, as in Direct.
+- **Empty matrix rows and columns** are then left out and the ranges run from the first to the last one kept, as
+  Direct does (measured for `w2m` only). X and Y count from 1. With the number 1 both orientations give what Direct
+  gives. `--no-trim` keeps them.
+- **The user is told** (status bar and log; `note:` lines on the command line) of an incomplete last group, of text
+  that became missing, and of rows or columns that were left out, with a word when others moved because of it.
+- **Refused:** a number that is not whole or is below 1, a sheet without rows or numbers, and a result over
+  200 000 000 cells, counted before the empty ones are left out and before any memory is taken. The window shows the
+  size, or the reason, while the number is typed.
+- The Z labels, the names of the new book and sheet and the place of the entry in the submenu are as for Direct.
+  Origin's Recalculate (one search summary names it) is not there.
+
+**Reference:** `tools/matrix-expand-ref.py`, written from the rules above and not from Argos's code, with 29 cases in
+`crates/core/tests/data/matrix_expand.json` (24 results, compared bit for bit, and 5 refusals). It shows that Argos
+follows these rules, not that Origin does.
+
+**To measure in Origin:** a sheet of 5 rows x 3 columns with 1 to 15, read left to right, number 2, both
+orientations (the joining order, the incomplete group, whether empty cells are trimmed); then the same with one
+short column and one text cell.
 
 ## 8. What was not verified, and what is left
 

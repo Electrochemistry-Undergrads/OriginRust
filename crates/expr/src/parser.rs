@@ -8,7 +8,8 @@
 //! additive := multiplicative ( ('+'|'-') multiplicative )*
 //! multiplicative := unary ( ('*'|'/'|'%') unary )*
 //! unary    := ('-'|'+'|'!') unary | power
-//! power    := postfix ( '^' unary )?          -- right associative, exponent may be signed
+//! power    := postfix ( '^' signed )*          -- left associative as Origin, exponent may be signed
+//! signed   := ('-'|'+'|'!') signed | postfix
 //! postfix  := primary ( '[' ternary ( ':' ternary )? ']' )? '$'?
 //!             -- subscripts only on columns; '$' on a column/cell or text-returning function
 //! primary  := number | "text" | name | name '(' args ')' | col-reference | '(' ternary ')'
@@ -181,16 +182,32 @@ impl Parser {
         Node::new(Kind::Unary(op, Box::new(operand?)), pos)
     }
 
+    /// `2^3^2` is 64: Origin's `^` groups from the left (measured).
     fn power(&mut self) -> Result<Node, ExprError> {
-        let base = self.postfix()?;
-        if matches!(self.peek_tok(), Tok::Caret) {
+        let mut base = self.postfix()?;
+        while matches!(self.peek_tok(), Tok::Caret) {
             let pos = self.advance().pos;
-            self.enter()?;
-            let exp = self.unary();
-            self.leave();
-            return Node::new(Kind::Binary(BinOp::Pow, Box::new(base), Box::new(exp?)), pos);
+            let exp = self.exponent()?;
+            base = Node::new(Kind::Binary(BinOp::Pow, Box::new(base), Box::new(exp)), pos)?;
         }
         Ok(base)
+    }
+
+    fn exponent(&mut self) -> Result<Node, ExprError> {
+        let op = match self.peek_tok() {
+            Tok::Minus => Some(UnOp::Neg),
+            Tok::Plus => Some(UnOp::Plus),
+            Tok::Not => Some(UnOp::Not),
+            _ => None,
+        };
+        let Some(op) = op else {
+            return self.postfix();
+        };
+        let pos = self.advance().pos;
+        self.enter()?;
+        let operand = self.exponent();
+        self.leave();
+        Node::new(Kind::Unary(op, Box::new(operand?)), pos)
     }
 
     fn postfix(&mut self) -> Result<Node, ExprError> {
@@ -413,16 +430,21 @@ impl Parser {
         }
         match resolve(&name, args.len()) {
             Resolved::Found(mut func, canonical) => {
-                let is_col = |n: &Node| matches!(n.kind, Kind::Col { .. } | Kind::Range { .. });
-                // `min(col(A))` and `max(col(A))` are column statistics, not the identity.
+                // `min(col(A))`, and `min(col(A)*2)`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func
                     && args.len() == 1
-                    && is_col(&args[0])
+                    && reads_whole_column(&args[0])
                 {
                     func = Func::Agg(if max { Agg::Max } else { Agg::Min });
                 }
                 // A bare name may be a named range (T400); the host says so when the formula is bound.
-                let is_col_or_name = |n: &Node| is_col(n) || matches!(n.kind, Kind::Var { .. });
+                // Or a calculation that reads a column, as in `total(col(A)*2)`.
+                let reads_col = |n: &Node| {
+                    let mut found = false;
+                    n.walk(&mut |m| found |= matches!(m.kind, Kind::Col { .. }));
+                    found
+                };
+                let is_col_or_name = |n: &Node| reads_col(n) || matches!(n.kind, Kind::Var { .. });
                 if matches!(func, Func::Agg(_)) && !args.first().is_some_and(is_col_or_name) {
                     return Err(ExprError::at(
                         pos,
@@ -443,7 +465,7 @@ impl Parser {
                     if !plain(&args[1]) {
                         return Err(needs_col("second"));
                     }
-                    if !plain(&args[2]) {
+                    if args.get(2).is_some_and(|n| !plain(n)) {
                         return Err(needs_col("third"));
                     }
                 }
@@ -494,5 +516,15 @@ impl Parser {
         };
         self.expect(Tok::RParen, "after the column name")?;
         Node::new(Kind::Col { r, pos }, pos)
+    }
+}
+
+/// Whether an expression reads a column as a whole: `col(A)*2`, but not the cell `col(A)[1]`.
+fn reads_whole_column(n: &Node) -> bool {
+    match &n.kind {
+        Kind::Col { .. } | Kind::Range { .. } => true,
+        Kind::Unary(_, a) => reads_whole_column(a),
+        Kind::Binary(_, a, b) => reads_whole_column(a) || reads_whole_column(b),
+        _ => false,
     }
 }

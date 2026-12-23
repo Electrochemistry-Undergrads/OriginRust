@@ -1,0 +1,8053 @@
+{
+ "suite": "expr_trig",
+ "crate": "expr",
+ "about": "trigonometric and hyperbolic functions",
+ "books": {
+  "v": {
+   "A": [
+    0,
+    1,
+    -1,
+    0.5,
+    -0.5,
+    1.5,
+    -1.5,
+    2.5,
+    -2.5,
+    null,
+    3,
+    -3,
+    100,
+    -100,
+    1e-10,
+    -1e-10,
+    1.5707963267948966,
+    3.141592653589793,
+    -3.141592653589793,
+    0.9999999999999999,
+    1.0000000000000002,
+    10,
+    709,
+    710,
+    -746,
+    1000000000000000.0,
+    -1000000000000000.0,
+    123456.789,
+    2
+   ],
+   "B": [
+    2,
+    -2,
+    0,
+    3,
+    -3,
+    0.5,
+    -0.5,
+    null,
+    1,
+    2,
+    -1,
+    2,
+    0.3,
+    7,
+    -7,
+    1e-10,
+    2,
+    -0.0,
+    4,
+    1,
+    1,
+    null,
+    2,
+    2,
+    0,
+    3,
+    7,
+    -1000,
+    10
+   ]
+  }
+ },
+ "profiles": {
+  "formula": {
+   "tool": "formula",
+   "origin": "csetvalue col:=col({t}) formula:=\"{f}\";"
+  },
+  "quoted": {
+   "tool": "formula",
+   "origin": "col({t}) = {f};"
+  }
+ },
+ "cases": [
+  {
+   "id": "sin",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sin-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sin(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cos-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cos(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tan-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tan(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asin-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asin(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acos-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acos(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "sinh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "sinh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "cosh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "cosh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "tanh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "tanh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "asinh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "asinh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "asinh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
+   }
+  },
+  {
+   "id": "acosh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "acosh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "acosh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atanh-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atanh(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "degrees-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "degrees-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "degrees(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "radians",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(-1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-0.5",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(0.5)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians--2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(-2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-pi",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(pi)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-pi/2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(pi/2)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-1e-20",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1e-20)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-1e22",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1e22)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians--1000",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(-1000)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-0.999999999",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(0.999999999)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "radians-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians()",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "radians-arity2",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "radians(1,2)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "atan2-ab",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(col(A), col(B))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-ba",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(col(B), col(A))",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(0, 0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-0-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(0, 1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-0--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(0, -1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(0, 1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-0-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(0, 1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1, 0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1, 1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1, -1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1, 1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1, 1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2--1-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(-1, 0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2--1-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(-1, 1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2--1--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(-1, -1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2--1-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(-1, 1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2--1-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(-1, 1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1/0-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1/0, 0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1/0-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1/0, 1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1/0--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1/0, -1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1/0-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1/0, 1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1/0-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1/0, 1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1e300-0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1e300, 0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1e300-1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1e300, 1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1e300--1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1e300, -1)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1e300-1/0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1e300, 1/0)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-1e300-1e300",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1e300, 1e300)",
+    "t": 3,
+    "n": 29
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "atan2-arity1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  },
+  {
+   "id": "atan2-arity3",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "atan2(1,2,3)",
+    "t": 3,
+    "n": 29,
+    "refuse_ok": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 29
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 4e-16,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   }
+  }
+ ]
+}

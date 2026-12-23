@@ -1,0 +1,2281 @@
+{
+ "suite": "expr_text",
+ "crate": "expr",
+ "about": "numbers written as text by text() and format()",
+ "books": {
+  "v": {
+   "A": [
+    0,
+    1,
+    -1,
+    0.5,
+    2.5,
+    -2.5,
+    3.14159265358979,
+    1234.5678,
+    12.3456789,
+    0.00123456789,
+    123456.789,
+    0.000123456,
+    12345,
+    1234567,
+    100000.5,
+    1000000,
+    1000000000.0,
+    1000000000000000.0,
+    1e-05,
+    -0.5,
+    100,
+    999.5,
+    -42,
+    null,
+    1e-300,
+    1e+300,
+    0.001,
+    0.0001,
+    123456789012,
+    1234567.5,
+    9.999995e-05,
+    9.999995,
+    99999.995,
+    999999.5,
+    9999999,
+    1.005,
+    -1234.5678,
+    0.0005
+   ]
+  }
+ },
+ "profiles": {
+  "formula": {
+   "tool": "formula",
+   "origin": "csetvalue col:=col({t}) formula:=\"{f}\";"
+  },
+  "quoted": {
+   "tool": "formula",
+   "origin": "col({t}) = {f};"
+  }
+ },
+ "cases": [
+  {
+   "id": "text-none",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "text(col(A))$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-''",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*4'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*4\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*6'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*6\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*10'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*10\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*15'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*15\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'*16'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*16\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'*0'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*0\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'.0'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".0\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".5\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.10'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".10\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.15'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".15\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin writes 17 significant digits and zeros for .15; Argos does not"
+   }
+  },
+  {
+   "id": "text-'E*1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"E*1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'E*2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"E*2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'E*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"E*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'E*5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"E*5\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'S*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"S*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'D*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"D*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'*3*'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*3*\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'S.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"S.2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'E.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"E.2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'##'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"##\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'#.##'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"#.##\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'0.00'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"0.00\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'%'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"%\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'abc'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"abc\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "text-'*3x'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \"*3x\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-'.'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "text(col(A), \".\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "text(1/0)$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "text-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "text()$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "refusal": "match"
+  },
+  {
+   "id": "format-none",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "format(col(A))$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-''",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*4'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*4\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*6'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*6\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*10'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*10\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*15'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*15\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'*16'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*16\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'*0'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*0\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'.0'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".0\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".5\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.10'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".10\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.15'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".15\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin writes 17 significant digits and zeros for .15; Argos does not"
+   }
+  },
+  {
+   "id": "format-'E*1'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"E*1\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'E*2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"E*2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'E*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"E*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'E*5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"E*5\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'S*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"S*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'D*3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"D*3\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'*3*'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*3*\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'S.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"S.2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'E.2'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"E.2\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'##'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"##\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'#.##'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"#.##\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'0.00'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"0.00\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'%'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"%\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'abc'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"abc\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "a custom display format or an invalid code; custom formats are T810's"
+   }
+  },
+  {
+   "id": "format-'*3x'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \"*3x\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-'.'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "v",
+   "args": {
+    "f": "format(col(A), \".\")$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-na",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "format(1/0)$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "format-arity0",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "v",
+   "args": {
+    "f": "format()$",
+    "t": 2,
+    "n": 38,
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 38,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "refusal": "match"
+  }
+ ]
+}

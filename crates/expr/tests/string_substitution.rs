@@ -3,7 +3,7 @@ use argos_expr::{ColumnLabel, ColumnRef, Expr, Host, SimpleHost, Value};
 #[test]
 fn substitution_preserves_literals_unicode_quoted_arguments_and_parentheses_in_strings() {
     for (source, expected) in [
-        (r#""before %(upper("µ")) %(text(2.5,".2")) after""#, "before Μ 2.50 after"),
+        (r#""before %(upper("µ")) %(text(2.5,".2")) after""#, "before µ 2.50 after"),
         (r#""left %("a)b(c") right""#, "left a)b(c right"),
         (r#""a%%(col(A)[L]$)""#, "a%(col(A)[L]$)"),
     ] {

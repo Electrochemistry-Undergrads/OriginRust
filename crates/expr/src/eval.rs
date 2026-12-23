@@ -268,6 +268,8 @@ impl Host for SimpleHost<'_> {
 enum Col<'h> {
     Slice(&'h [f64]),
     Cell(ColumnRef),
+    /// The values of a calculation over columns, such as the `col(A)*2` of `total(col(A)*2)`.
+    Owned(Vec<f64>),
 }
 
 impl Col<'_> {
@@ -275,6 +277,7 @@ impl Col<'_> {
     fn get(&self, host: &dyn Host, row: usize) -> f64 {
         match self {
             Col::Slice(s) => s.get(row).copied().unwrap_or(NA),
+            Col::Owned(v) => v.get(row).copied().unwrap_or(NA),
             Col::Cell(r) => host.cell(r, row).unwrap_or(NA),
         }
     }
@@ -284,6 +287,10 @@ impl Col<'_> {
     /// The length up to the last value that is not missing: Origin does not store trailing
     /// missing cells, so they are not rows.
     fn used_len(&self, host: &dyn Host) -> usize {
+        // A calculation has one value per row it ran over, missing or not.
+        if let Col::Owned(v) = self {
+            return v.len();
+        }
         let mut n = self.len(host);
         while n > 0 && self.get(host, n - 1).is_nan() {
             n -= 1;
@@ -294,6 +301,7 @@ impl Col<'_> {
     fn len(&self, host: &dyn Host) -> usize {
         match self {
             Col::Slice(s) => s.len(),
+            Col::Owned(v) => v.len(),
             Col::Cell(r) => host.column_len(r),
         }
     }
@@ -305,6 +313,7 @@ impl Col<'_> {
         }
         match self {
             Col::Slice(s) => s[lo - 1..hi].to_vec(),
+            Col::Owned(v) => v[lo - 1..hi].to_vec(),
             Col::Cell(r) => (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect(),
         }
     }
@@ -346,7 +355,9 @@ enum C<'h> {
         gauss: bool,
         state: Cell<u64>,
     },
-    Lookup(Box<C<'h>>, Col<'h>, Col<'h>),
+    /// `lookup(x, ref, result)`: the ref cells as lower-case text with their row, sorted.
+    /// The column `x` reads bare when it holds text, whose cells are then compared as they are.
+    Lookup(Box<C<'h>>, Option<ColumnRef>, Vec<(String, usize)>, Col<'h>),
     CellAt(Box<C<'h>>, Box<C<'h>>),
 }
 
@@ -495,8 +506,55 @@ fn build_column_arg<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Resu
             };
             Ok((col, Some((Box::new(C::Num(first as f64)), Box::new(C::Num(last as f64))))))
         }
-        _ => Ok((build_col(host, n)?, None)),
+        Kind::Col { .. } => Ok((build_col(host, n)?, None)),
+        // A calculation over whole columns, such as `total(col(A)*2)`: evaluated once, row by row,
+        // over the longest column it reads (measured: `count(col(A)+col(B))` of 5 and 3 rows is 5).
+        _ => match whole_column_rows(host, n) {
+            Some(rows) => {
+                let c = build(host, seeds, n)?;
+                let values = (0..rows).map(|row| ev(host, &c, row)).collect();
+                Ok((Col::Owned(values), None))
+            }
+            None => Err(ExprError::at(
+                n.pos(),
+                "a statistic needs a column such as col(A), or a calculation over whole columns",
+            )),
+        },
     }
+}
+
+/// The number of rows of the longest column that an expression reads as a whole, or `None` when it
+/// reads none. A cell such as `col(A)[2]` and the argument of an inner statistic are single values.
+fn whole_column_rows(host: &dyn Host, n: &Node) -> Option<usize> {
+    grow_stack(|| match &n.kind {
+        Kind::Col { r, .. } => {
+            let len = host.column_data(r).map_or_else(|| host.column_len(r), <[f64]>::len);
+            host.has_column(r).then_some(len)
+        }
+        Kind::Unary(_, a) => whole_column_rows(host, a),
+        Kind::Binary(_, a, b) => whole_column_rows(host, a).max(whole_column_rows(host, b)),
+        Kind::Cond(a, b, c) => {
+            whole_column_rows(host, a).max(whole_column_rows(host, b)).max(whole_column_rows(host, c))
+        }
+        Kind::Call { func: Func::Agg(_) | Func::Lookup | Func::Cell, .. } => None,
+        Kind::Call { args, .. } => args.iter().filter_map(|a| whole_column_rows(host, a)).max(),
+        _ => None,
+    })
+}
+
+/// The cells of `lookup`'s reference column as the lower-case texts it compares, sorted by text and
+/// then row.
+fn lookup_keys(host: &dyn Host, n: &Node) -> Result<Vec<(String, usize)>, ExprError> {
+    let col = build_col(host, n)?;
+    let (r, _) = cell_ref(host, n)?;
+    let mut keys: Vec<(String, usize)> = (0..col.len(host))
+        .map(|row| {
+            let text = host.text_cell(&r, row).unwrap_or_else(|| text::format_general(col.get(host, row)));
+            (text.to_lowercase(), row)
+        })
+        .collect();
+    keys.sort_unstable();
+    Ok(keys)
 }
 
 fn build_col<'h>(host: &'h dyn Host, n: &Node) -> Result<Col<'h>, ExprError> {
@@ -610,7 +668,15 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
                 C::Num(if date_only { now.floor() } else { now })
             }
             Func::Rand { gauss } => C::Rand { gauss, state: Cell::new(funcs::next_u64(seeds)) },
-            Func::Lookup => C::Lookup(b(&args[0])?, build_col(host, &args[1])?, build_col(host, &args[2])?),
+            Func::Lookup => {
+                let refs = lookup_keys(host, &args[1])?;
+                let result = build_col(host, args.get(2).unwrap_or(&args[1]))?;
+                let texts = match &args[0].kind {
+                    Kind::Col { r, .. } if host.column_has_text(r) => Some(r.clone()),
+                    _ => None,
+                };
+                C::Lookup(b(&args[0])?, texts, refs, result)
+            }
             Func::Cell => C::CellAt(b(&args[0])?, b(&args[1])?),
             Func::Str(_) => {
                 return Err(ExprError::at(n.pos(), "text functions are not available here (only in a column formula)"));
@@ -708,13 +774,18 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
                 funcs::uniform(state)
             }
         }
-        C::Lookup(x, vx, vy) => {
-            let x = ev(host, x, row);
-            if x.is_nan() {
+        C::Lookup(x, texts, refs, result) => {
+            // Origin compares texts (measured): the row of the largest ref text not above the text
+            // of `x`, the first of equal ones. The ref cells are short (`1E10`), `x` is written in
+            // full (`10000000000`); a missing value is `--`.
+            let text = texts.as_ref().and_then(|r| host.text_cell(r, row));
+            let x = text.unwrap_or_else(|| text::format_precision(ev(host, x, row), 14)).to_lowercase();
+            let at = refs.partition_point(|(key, _)| *key <= x);
+            let Some((best, _)) = at.checked_sub(1).map(|k| &refs[k]) else {
                 return NA;
-            }
-            // First exact match wins; no match gives missing.
-            (0..vx.len(host)).find(|&k| vx.get(host, k) == x).map_or(NA, |k| vy.get(host, k))
+            };
+            let first = refs.partition_point(|(key, _)| key < best);
+            result.get(host, refs[first].1)
         }
         C::CellAt(r, c) => {
             let (r, c) = (ev(host, r, row).round(), ev(host, c, row).round());
@@ -774,6 +845,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             }
             match col {
                 Col::Slice(s) => funcs::aggregate(*kind, &s[lo - 1..hi]),
+                Col::Owned(v) => funcs::aggregate(*kind, &v[lo - 1..hi]),
                 Col::Cell(r) => {
                     let v: Vec<f64> = (lo - 1..hi).map(|k| host.cell(r, k).unwrap_or(NA)).collect();
                     funcs::aggregate(*kind, &v)
@@ -919,7 +991,22 @@ fn build_v_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, free: bool
         }
         Kind::Binary(op, x, y) => {
             let joined = matches!(op, BinOp::Add | BinOp::Eq | BinOp::Ne) && (is_str(x) || is_str(y));
-            V::Bin(*op, b(x, joined)?, b(y, joined)?)
+            // Two bare columns are compared as numbers, where a text cell is missing (measured:
+            // `col(B)==col(C)` of the texts x and y is 1).
+            let bare = |n: &Node| matches!(n.kind, Kind::Col { .. } | Kind::Index { .. });
+            if matches!(op, BinOp::Eq | BinOp::Ne) && bare(x) && bare(y) {
+                return build(host, seeds, n).map(V::Num);
+            }
+            // A bare column after a text is joined as its text (measured: `col(B)$+col(A)` is `ab1`,
+            // and `cd--` for a missing number), while a calculated number adds nothing.
+            let right = match &y.kind {
+                Kind::Col { .. } if *op == BinOp::Add && is_str(x) => {
+                    let (r, _) = cell_ref(host, y)?;
+                    Box::new(V::TextOf(r, None))
+                }
+                _ => b(y, joined)?,
+            };
+            V::Bin(*op, b(x, joined)?, right)
         }
         Kind::Cond(c, x, y) => V::Cond(b(c, false)?, b(x, free)?, b(y, free)?),
         Kind::Call { func, args } => match *func {
@@ -1068,13 +1155,16 @@ fn bin_value(op: BinOp, a: Value, b: Value, query: bool) -> Value {
             None => apply_bin(op, x, y),
         }),
         (a, b) => match op {
+            // The left operand decides (measured): a text plus a number is the text, a number plus
+            // a text is missing.
             BinOp::Add => match (a, b) {
                 (Value::Text(x), Value::Text(y)) => Value::Text(x + &y),
-                (Value::Text(x), _) | (_, Value::Text(x)) => Value::Text(x),
+                (Value::Text(x), _) => Value::Text(x),
                 _ => Value::Num(NA),
             },
+            // Origin's `==` of texts ignores the case (measured: `col(B)$=="Ab"` is 1 for `ab`).
             BinOp::Eq | BinOp::Ne => {
-                let same = matches!((&a, &b), (Value::Text(x), Value::Text(y)) if x == y);
+                let same = matches!((&a, &b), (Value::Text(x), Value::Text(y)) if x.to_lowercase() == y.to_lowercase());
                 Value::Num(f64::from(same == (op == BinOp::Eq)))
             }
             BinOp::And | BinOp::Or => Value::Num(apply_bin(op, a.number(), b.number())),

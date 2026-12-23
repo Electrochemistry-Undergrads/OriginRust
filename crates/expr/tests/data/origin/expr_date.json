@@ -1,0 +1,4495 @@
+{
+ "suite": "expr_date",
+ "about": "date and time functions",
+ "note": "Made by tools/origin-ref/origin_cases.py from cases/expr_date.json. Do not edit by hand.",
+ "books": {
+  "v": {
+   "A": [
+    2458849.0,
+    2458849.75,
+    2458849.999999999,
+    2440587.5,
+    2415018.5,
+    2415017.25,
+    1757583.0,
+    1757582.0,
+    5373483.0,
+    5373484.0,
+    null,
+    0.0,
+    0.5,
+    -0.25,
+    1.0,
+    100000.0,
+    2460000.123456789,
+    2451604.0,
+    2451605.0
+   ]
+  }
+ },
+ "cases": [
+  {
+   "id": "year",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "year(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2020.0,
+      2020.0,
+      2020.0,
+      1970.0,
+      1899.0,
+      1899.0,
+      99.0,
+      -1.0,
+      9999.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      2023.0,
+      2000.0,
+      2000.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "year-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "year(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "year-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "year()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "year-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "year(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "month",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "month(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      12.0,
+      12.0,
+      12.0,
+      -1.0,
+      12.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      2.0,
+      3.0,
+      3.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "month-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "month(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "month-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "month()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "month-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "month(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "day",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "day(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      30.0,
+      29.0,
+      31.0,
+      -1.0,
+      31.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      25.0,
+      1.0,
+      2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "day-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "day(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "day-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "day()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "day-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "day(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      30.0,
+      29.0,
+      31.0,
+      -1.0,
+      31.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      25.0,
+      1.0,
+      2.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "weekday",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "weekday(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      3.0,
+      3.0,
+      3.0,
+      4.0,
+      6.0,
+      5.0,
+      4.0,
+      -1.0,
+      5.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      6.0,
+      3.0,
+      4.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "weekday-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "weekday(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "weekday-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "weekday()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "weekday-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "weekday(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      4.0,
+      4.0,
+      4.0,
+      5.0,
+      7.0,
+      6.0,
+      5.0,
+      -1.0,
+      6.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      7.0,
+      4.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "hour",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "hour(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      18.0,
+      0.0,
+      12.0,
+      12.0,
+      18.0,
+      0.0,
+      -1.0,
+      0.0,
+      -1.0,
+      -1.0,
+      0.0,
+      12.0,
+      18.0,
+      -1.0,
+      -1.0,
+      2.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "hour-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "hour(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "hour-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "hour()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "hour-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "hour(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "minute",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "minute(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      -1.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      -1.0,
+      57.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "minute-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "minute(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "minute-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "minute()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "minute-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "minute(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "second",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "second(col(A))",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      -1.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      -1.0,
+      46.667,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "second-na",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "second(1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0,
+      -1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "second-arity0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "second()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "second-arity2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "second(col(A),1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      -1.0,
+      -1.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      -1.0,
+      46.667,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-2-29",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,2,29)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0,
+      2458908.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2021-2-29",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2021,2,29)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2000-2-29",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2000,2,29)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0,
+      2451603.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-1900-2-29",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1900,2,29)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-13-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,13,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-0-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,0,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1-32",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,32)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020--1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,-1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1--1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,-1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704,
+      2451323.4653704
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020.7-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020.7,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0,
+      2459215.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1.7-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1.7,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0,
+      2458880.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1-1.7",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,1.7)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0,
+      2458850.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-2020-1.2-1.2",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1.2,1.2)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-100-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(100,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0,
+      1757584.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-99-12-31",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(99,12,31)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0,
+      2451543.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-99-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(99,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0,
+      2451179.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-20-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(20,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0,
+      2458849.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-0-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(0,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date--1-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(-1,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-9999-12-31",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(9999,12,31)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0,
+      5373483.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-10000-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(10000,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-1582-10-10",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1582,10,10)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0,
+      2299155.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-1752-9-10",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1752,9,10)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0,
+      2361217.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-1899-12-30",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1899,12,30)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0,
+      2415018.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-1-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0,
+      2451910.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-50-6-15",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(50,6,15)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0,
+      2433447.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-29-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(29,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0,
+      2462137.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-30-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(30,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0,
+      2462502.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-69-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(69,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0,
+      2440222.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date-70-1-1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(70,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0,
+      2440587.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(1/0,1,1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(1/0,1,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0,
+      2451544.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(2020,1/0,1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1/0,1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(2020,1,1/0)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(2020,1,i)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,i)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458850.0,
+      2458851.0,
+      2458852.0,
+      2458853.0,
+      2458854.0,
+      2458855.0,
+      2458856.0,
+      2458857.0,
+      2458858.0,
+      2458859.0,
+      2458860.0,
+      2458861.0,
+      2458862.0,
+      2458863.0,
+      2458864.0,
+      2458865.0,
+      2458866.0,
+      2458867.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(2019+i,2,28)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2019+i,2,28)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458907.0,
+      2459273.0,
+      2459638.0,
+      2460003.0,
+      2460368.0,
+      2460734.0,
+      2461099.0,
+      2461464.0,
+      2461829.0,
+      2462195.0,
+      2462560.0,
+      2462925.0,
+      2463290.0,
+      2463656.0,
+      2464021.0,
+      2464386.0,
+      2464751.0,
+      2465117.0,
+      2465482.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "date(2020,i,31)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,i,31)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458879.0,
+      2451323.4653704,
+      2458939.0,
+      2451323.4653704,
+      2459000.0,
+      2451323.4653704,
+      2459061.0,
+      2459092.0,
+      2451323.4653704,
+      2459153.0,
+      2451323.4653704,
+      2459214.0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-12-34-56",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(12,34,56)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593,
+      0.5242592592592593
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-23-59-59",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(23,59,59)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926,
+      0.999988425925926
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-24-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(24,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-25-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(25,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667,
+      1.0416666666666667
+     ]
+    }
+   }
+  },
+  {
+   "id": "time--1-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(-1,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664,
+      -0.041666666666666664
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0--1-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,-1,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445,
+      -0.0006944444444444445
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-0--1",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,0,-1)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05,
+      -1.1574074074074073e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-60-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,60,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-0-60",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,0,60)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445,
+      0.0006944444444444445
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-1.5-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(1.5,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333,
+      0.08333333333333333
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-1.5-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,1.5,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889,
+      0.001388888888888889
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-0-0-1.5",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,0,1.5)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05,
+      1.736111111111111e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-100-0-0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(100,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667,
+      4.166666666666667
+     ]
+    }
+   }
+  },
+  {
+   "id": "time-12-0-56.789",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(12,0,56.789)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926,
+      0.5006572800925926
+     ]
+    }
+   }
+  },
+  {
+   "id": "time(1/0,0,0)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(1/0,0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "time(0,1/0,0)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,1/0,0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "time(0,0,1/0)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(0,0,1/0)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305,
+      -1.4288980208333332e-305
+     ]
+    }
+   }
+  },
+  {
+   "id": "time(i,i,i)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(i,i,i)",
+    "t": 2,
+    "n": 19
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.04237268518518518,
+      0.08474537037037036,
+      0.12711805555555555,
+      0.16949074074074072,
+      0.2118634259259259,
+      0.2542361111111111,
+      0.2966087962962963,
+      0.33898148148148144,
+      0.38135416666666666,
+      0.4237268518518518,
+      0.466099537037037,
+      0.5084722222222222,
+      0.5508449074074073,
+      0.5932175925925925,
+      0.6355902777777778,
+      0.6779629629629629,
+      0.7203356481481481,
+      0.7627083333333333,
+      0.8050810185185184
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-date()",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-date(2020)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-date(2020,1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-date(2020,1,1,1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,1,1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-date(2020,1,1,1,1,1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "date(2020,1,1,1,1,1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-time()",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time()",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-time(1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-time(1,2)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(1,2)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664,
+      0.041666666666666664
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-time(1,2,3,4)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "time(1,2,3,4)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555,
+      0.043055555555555555
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-now(1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "now(1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "arity-today(1)",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "today(1)",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin does not check the number of arguments; Argos refuses the formula"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "year(today())-year(now())",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "year(today())-year(now())",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "today()-int(now())",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "today()-int(now())",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "today()-int(today())",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "today()-int(today())",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "rnd()<1&&rnd()>=0",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "rnd()<1 && rnd()>=0",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "isna(grnd())",
+   "tool": "formula",
+   "book": "v",
+   "args": {
+    "f": "isna(grnd())",
+    "t": 2,
+    "n": 19,
+    "refuse_ok": true
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ ]
+}

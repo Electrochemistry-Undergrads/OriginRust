@@ -34,7 +34,9 @@ fn precedence_and_associativity() {
     assert_eq!(ev("(1+2)*3"), 9.0);
     assert_eq!(ev("10-4-3"), 3.0);
     assert_eq!(ev("100/10/5"), 2.0);
-    assert_eq!(ev("2^3^2"), 512.0);
+    // Origin: `^` groups from the left.
+    assert_eq!(ev("2^3^2"), 64.0);
+    assert_eq!(ev("2^-2^2"), 0.0625);
     assert_eq!(ev("-2^2"), -4.0);
     assert_eq!(ev("(-2)^2"), 4.0);
     assert_eq!(ev("2^-1"), 0.5);
@@ -627,7 +629,10 @@ fn rank_orders_ascending() {
 #[test]
 fn vector_functions_need_a_column() {
     assert!(Expr::parse("cumsum(3)").is_err());
-    assert!(Expr::parse("diff(col(A)+1)").is_err());
+    // Origin takes a calculation over a column too, as in `diff(col(A)*2)`.
+    same(&rows("diff(col(A)*2)")[..4], &[-4.0, 6.0, -6.0, 8.0]);
+    same(&[rows("total(col(A)*2)")[0], rows("count(col(A)+col(A))")[0]], &[62.0, 9.0]);
+    assert!(Expr::parse("total(col(A)[1]*2)").unwrap().eval_rows(&SimpleHost::new().short("A", &PROBE), 1).is_err());
     assert!(Expr::parse("shift(col(A))").is_err());
     assert!(Expr::parse("lookup(1, 2, col(A))").is_err());
 }
@@ -635,12 +640,14 @@ fn vector_functions_need_a_column() {
 #[test]
 fn fact_truncates_and_overflows_to_missing() {
     // Origin: fact(1.5)=1, fact(0.5)=1, fact(2.5)=2, fact(4.5)=24, fact(0)=1, fact(-1) missing,
+    // fact of a missing value = 1, fact(-0.5) = 1,
     // fact(20) = 2.43290200817664E18, fact(170) = 7.257415615308004E306, fact(171) missing.
-    same(&rows("fact(col(A)/2)"), &[1.0, 1.0, 2.0, 1.0, 2.0, NAN, 24.0, 1.0, 6.0]);
+    same(&rows("fact(col(A)/2)"), &[1.0, 1.0, 2.0, 1.0, 2.0, 1.0, 24.0, 1.0, 6.0]);
     same(&[ev("fact(0)"), ev("fact(20)"), ev("fact(170)")], &[1.0, 2.432_902_008_176_64e18, 7.257_415_615_308_004e306]);
     assert!(ev("fact(-1)").is_nan());
     assert!(ev("fact(171)").is_nan());
-    assert!(ev("fact(na())").is_nan());
+    assert_eq!(ev("fact(na())"), 1.0);
+    assert_eq!(ev("fact(-0.5)"), 1.0);
 }
 
 #[test]
@@ -761,15 +768,20 @@ fn random_numbers_are_seeded_and_distributed() {
 
 #[test]
 fn lookup_cell_and_distance() {
-    // Origin: lookup(4,A,A) = 4, lookup(9,A,A*10) = 90 (exact match only, 2.5 and 0 give missing).
+    // Origin compares the texts of the values: the row of the largest ref text not above x's.
     let b: Vec<f64> = PROBE.iter().map(|v| v * 10.0).collect();
     let host = SimpleHost::new().short("A", &PROBE).short("B", &b).column(ColumnRef::Index(1), &PROBE);
     let run = |s: &str| Expr::parse(s).unwrap().eval(&host).unwrap();
     assert_eq!(run("lookup(9,col(A),col(B))"), 90.0);
     assert_eq!(run("lookup(1,col(A),col(B))"), 10.0);
-    assert!(run("lookup(2.5,col(A),col(B))").is_nan());
+    // A = 3,1,4,1,5,missing,9,2,6: the largest text not above "2.5" is "2"; missing finds the missing row.
+    assert_eq!(run("lookup(2.5,col(A),col(B))"), 20.0);
+    assert_eq!(run("lookup(2.5,col(A))"), 2.0);
+    // "10" sorts between "1" and "2".
+    assert_eq!(run("lookup(10,col(A),col(B))"), 10.0);
     assert!(run("lookup(0,col(A),col(B))").is_nan());
     assert!(run("lookup(na(),col(A),col(B))").is_nan());
+    assert!(run("lookup(-5,col(A),col(B))").is_nan());
     // Origin: cell(2,1) = 1, cell(1,1) = 3, cell(1.6,1) = 1 (rounds to row 2), cell(6,1), cell(10,1),
     // cell(0,1) and cell(1,0) all missing.
     assert_eq!(run("cell(2,1)"), 1.0);
@@ -941,12 +953,12 @@ fn substitute_uses_origins_replacement_then_search_argument_order() {
 
 #[test]
 fn substitute_handles_empty_search_and_invalid_occurrences_without_changing_text() {
-    // Guard cases not specified by Origin's documentation: Argos leaves the text unchanged.
+    // Cases that change nothing: a negative occurrence (measured), an empty search (Argos).
     for src in [
         r#"substitute("raw","clean","")$"#,
         r#"substitute("raw","clean","raw",-1)$"#,
+        // 1.5 rounds to the second occurrence, which "raw" does not have.
         r#"substitute("raw","clean","raw",1.5)$"#,
-        r#"substitute("raw","clean","raw",na())$"#,
         // An infinite cell (column I; formulas themselves no longer make infinity, T685).
         r#"substitute("raw","clean","raw",col(I))$"#,
         r#"substitute("raw","clean","raw",1e100)$"#,
@@ -1015,7 +1027,9 @@ fn char_and_code_follow_documented_codes_and_empty_text_rule() {
 #[test]
 fn char_rejects_invalid_codes_without_invalid_unicode_or_panics() {
     let host = SimpleHost::new().short("I", &[f64::INFINITY]);
-    for n in ["0", "-1", "65536", "55296", "57343", "65.5", "na()", "col(I)"] {
+    // Origin drops the fraction.
+    assert_eq!(Expr::parse("char(66.5)$").unwrap().eval_values(&host, 1).unwrap(), [Value::Text("B".into())]);
+    for n in ["0", "-1", "65536", "55296", "57343", "na()", "col(I)"] {
         let src = format!("char({n})$");
         assert_eq!(Expr::parse(&src).unwrap().eval_values(&host, 1).unwrap(), [Value::Text(String::new())], "{src}");
     }
@@ -1140,7 +1154,7 @@ fn column_label_rows_are_scalar_text_or_numeric_values() {
         ("col(A)[O]$", "i*2"),
         ("wcol(1)[L]$", "Current µA"),
         (r#"col("Current µA")[L]$"#, "Current µA"),
-        ("upper(col(A)[L]$)$", "CURRENT ΜA"),
+        ("upper(col(A)[L]$)$", "CURRENT µA"),
     ] {
         let e = Expr::parse(src).unwrap();
         assert_eq!(e.eval_values(&LabelHost, 3).unwrap(), vec![Value::Text(expected.into()); 3], "{src}");

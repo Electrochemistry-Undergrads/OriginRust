@@ -1305,3 +1305,12 @@ pub const LARGE_F: &[(f64, f64, &[(f64, f64)])] = &[
         ],
     ),
 ];
+// One-way ANOVA of large samples (anova_powers_of_large_samples_match_mpmath): size, groups, sum of squares, alpha, power.
+// 3000, 5, 2e-3, 0.01, 0.24567575230803
+// 4000, 5, 2e-3, 0.01, 0.36580650203346
+// 1000000, 2, 1e-5, 0.05, 0.88537884671557
+// 500000000, 4, 3e-8, 0.05, 0.91701563778656
+// The smallest sizes of 3 groups with power 0.8 at 0.05: sum of squares, size.
+// 1e-3, 9636
+// 1e-5, 963470
+// 1e-7, 96346890

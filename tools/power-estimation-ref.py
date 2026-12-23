@@ -1,6 +1,7 @@
 """Prints crates/calc/tests/fixtures/power_estimation_reference.rs: power and sample size of the pooled two-proportion
 test, Levene's test of two variances and the Poisson rate tests, and the margins of error and sample sizes for
-estimation, from scipy, for `argos_calc::rate_power_with` and `argos_calc::estimation_size` (T770).
+estimation, from scipy, for `argos_calc::rate_power_with` and `argos_calc::estimation_size` (T770); as comments, powers of
+large one-way ANOVAs from mpmath.
 
 The formulas are written out from OriginLab's published algorithm pages (power) and from the exact intervals
 (estimation). The two-sample Poisson powers without a second exposure are also checked here against statsmodels. Sample
@@ -10,6 +11,7 @@ Usage: python3 tools/power-estimation-ref.py > crates/calc/tests/fixtures/power_
 """
 import math
 
+import mpmath
 from scipy import stats
 from statsmodels.stats.rates import power_poisson_diff_2indep
 
@@ -196,3 +198,27 @@ for r, ratio in ((1.0012, 1.0), (1.004, 0.3), (0.998, 0.5)):
                      for n in (10_000, 1_000_000, 3_000_000, 10_000_000))
     print(f"    ({f(r)}, {f(ratio)}, &[{rows}]),")
 print("];")
+
+
+def anova(n, levels, css, alpha):
+    """Power of the one-way ANOVA for a standard deviation of 1, with 30 digits."""
+    d1, d2, h = mpmath.mpf(levels - 1), mpmath.mpf(levels) * (n - 1), mpmath.mpf(n) * mpmath.mpf(css) / 2
+
+    def above(j, x):
+        return 1 - mpmath.betainc(d1 / 2 + j, d2 / 2, 0, x, regularized=True)
+
+    f0 = stats.f.isf(float(alpha), levels - 1, float(d2))
+    x0 = d1 * f0 / (d1 * f0 + d2)
+    point = mpmath.findroot(lambda x: above(0, x) - mpmath.mpf(alpha), (x0, x0 * (1 + mpmath.mpf(10) ** -6)))
+    return sum(mpmath.exp(-h) * h**j / mpmath.factorial(j) * above(j, point) for j in range(80))
+
+
+mpmath.mp.dps = 30
+print("// One-way ANOVA of large samples (anova_powers_of_large_samples_match_mpmath): size, groups, sum of squares, alpha, power.")
+for n, levels, css, alpha in (
+    (3000, 5, "2e-3", "0.01"), (4000, 5, "2e-3", "0.01"), (10**6, 2, "1e-5", "0.05"), (5 * 10**8, 4, "3e-8", "0.05"),
+):
+    print(f"// {n}, {levels}, {css}, {alpha}, {mpmath.nstr(anova(n, levels, css, alpha), 14)}")
+print("// The smallest sizes of 3 groups with power 0.8 at 0.05: sum of squares, size.")
+for css in ("1e-3", "1e-5", "1e-7"):
+    print(f"// {css}, {halve(lambda n: n > 1 and anova(n, 3, css, '0.05') >= 0.8, int(20 / float(css)))}")

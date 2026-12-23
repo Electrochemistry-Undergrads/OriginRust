@@ -437,7 +437,9 @@ both tails, significance levels from 1e-8 to 0.5, effects from 0.007 to 4 standa
   `Project::power_analysis` (new workbook) and `analysis::power_analysis`; `argos analyze power --test
   one-sample|two-sample|paired|anova --sizes ... | --powers ...` (no data file; `--export`, `--save`); Statistics > Power
   and Sample Size > the four tests (a small window; the report layout of Origin's tool is not copied). Above 10 000
-  degrees of freedom the Student quantile is a series around the normal one (T770; the library's loses its digits there).
+  degrees of freedom the Student quantile is a series around the normal one, and the ANOVA takes its F point and beta function
+  from `argos_calc::tails` (T770, checked against mpmath; the library's lose their digits there, and the ANOVA search did not
+  end for a sum of squares of 1e-7). A search ends at 1e9 observations with a message that says so.
 - **The table** (T770, all tests; the columns follow the result sheets pictured in OriginLab's tutorial): Sample Size and
   Power, or Target Power, Sample Size and Actual Power (the power of the size found). Several alternative values
   (`--alternatives`, the window's "Alternative ...(s)" or "2nd Group ...(s)" field; not for the ANOVA) give a first column

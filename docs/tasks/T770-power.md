@@ -44,7 +44,9 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
 - Statistics > Power and Sample Size, `argos analyze power`, `argos analyze estimation-size`, and both as MCP `analyze` tools.
   The command line has `--save` for the project with the curves.
 - The powers of the t tests and the ANOVA were measured and did not change below 10 000 degrees of freedom. Above that the Student
-  quantile is right now: the library's gave 1.83 for 1.96 at 1e7 and did not end at 1e8.
+  quantile is right now: the library's gave 1.83 for 1.96 at 1e7 and did not end at 1e8. The ANOVA too: for a sum of squares of
+  1e-5 its size is 963 470 (before: 963 162), and for 1e-7 the search ends. A t test whose effect is too small for 1e9
+  observations says that, no longer "the effect is zero".
 
 ## How it was checked
 
@@ -52,7 +54,10 @@ From OriginLab's published help (the newest Origin). Nothing here was run in Ori
   (exact), margins (1e-9); large samples, refusals, small second groups. Reference: `tools/power-estimation-ref.py`.
 - `crates/core/src/analysis/power.rs`: columns, alternatives, stored requests, options of another test, the curves of all tests.
 - Large samples against scipy: Poisson margins for expected counts up to 1e15, proportion bounds of 50 to 55 % and F test
-  powers for 1e7 observations. The library's distributions gave wrong margins and powers there, or did not end.
+  powers for 1e7 observations; ANOVA powers and sizes up to 5e8 per group against mpmath. The library's distributions gave
+  wrong margins and powers there, or did not end.
+- 688 random runs of `argos analyze` (margins of samples up to 1e7, F test powers) against scipy: no difference but two, where
+  mpmath shows that scipy is off (points of 1e-6 at 9e6 and 1.6e9 degrees of freedom).
 - Command line, MCP and window tests (`crates/app/src/app/ui_tests/power.rs`).
 - The curves were compared by eye with the pictures of the tutorial.
 

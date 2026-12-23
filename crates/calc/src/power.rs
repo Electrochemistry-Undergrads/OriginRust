@@ -37,7 +37,7 @@
 //! one-sided test; without it the test looks in the direction of the effect.
 
 use crate::hypothesis::Tail;
-use crate::tails::f_beyond;
+use crate::tails::{beta_cdf, beta_point, f_beyond};
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::beta::beta_reg;
 use statrs::function::gamma::ln_gamma;
@@ -93,12 +93,16 @@ impl std::fmt::Display for PowerError {
     }
 }
 
+/// Degrees of freedom above which the library's Student and F distributions are not used: their points lose digits and then
+/// are not found at all.
+const LARGE_DF: f64 = 1e4;
+
 /// The point of Student's t distribution with `share` (at most 0.5) above it.
 ///
 /// Above 10 000 degrees of freedom it is the Cornish-Fisher expansion around the normal point (Abramowitz & Stegun
 /// 26.7.5): there the library's inverse loses digits (1.83 for 1.96 at 1e7) and does not end at 1e8.
 pub(crate) fn t_upper_point(share: f64, df: f64) -> Option<f64> {
-    if df <= 1e4 {
+    if df <= LARGE_DF {
         return StudentsT::new(0.0, 1.0, df).ok().map(|d| -d.inverse_cdf(share));
     }
     if !df.is_finite() {
@@ -192,9 +196,11 @@ pub fn pnf(f: f64, df1: f64, df2: f64, ncp: f64) -> f64 {
     }
     let x = df1 * f / (df1 * f + df2);
     let half = ncp / 2.0;
+    // The library's beta function loses digits for large samples.
+    let beta = |a: f64, b: f64| if df2 > LARGE_DF { beta_cdf(a, b, x) } else { beta_reg(a, b, x) };
     // Start at the mode of the Poisson weights and sum outwards.
     let mode = half.floor();
-    let term = |j: f64| (j * half.ln() - half - ln_gamma(j + 1.0)).exp() * beta_reg(df1 / 2.0 + j, df2 / 2.0, x);
+    let term = |j: f64| (j * half.ln() - half - ln_gamma(j + 1.0)).exp() * beta(df1 / 2.0 + j, df2 / 2.0);
     let mut sum = term(mode);
     let mut j = mode + 1.0;
     while j < mode + 100_000.0 {
@@ -232,7 +238,7 @@ pub fn t_power(test: PowerTest, n: f64, effect: f64, sd: f64, alpha: f64, two_si
     };
     let tail = if two_sided { alpha / 2.0 } else { alpha };
     let point = |share: f64| -> Result<f64, PowerError> {
-        if df > 1e4 {
+        if df > LARGE_DF {
             return t_upper_point(share, df).ok_or(PowerError::BadInput);
         }
         Ok(StudentsT::new(0.0, 1.0, df).map_err(|_| PowerError::BadInput)?.inverse_cdf(1.0 - share))
@@ -258,7 +264,12 @@ pub fn anova_power(n: f64, levels: f64, css: f64, sd: f64, alpha: f64) -> Result
         return Err(PowerError::BadInput);
     }
     let (df1, df2) = (levels - 1.0, levels * (n - 1.0));
-    let fc = FisherSnedecor::new(df1, df2).map_err(|_| PowerError::BadInput)?.inverse_cdf(1.0 - alpha);
+    let fc = if df2 > LARGE_DF {
+        let x = beta_point(df1 / 2.0, df2 / 2.0, 1.0 - alpha);
+        df2 * x / (df1 * (1.0 - x))
+    } else {
+        FisherSnedecor::new(df1, df2).map_err(|_| PowerError::BadInput)?.inverse_cdf(1.0 - alpha)
+    };
     Ok(1.0 - pnf(fc, df1, df2, n * css / (sd * sd)))
 }
 
@@ -344,10 +355,10 @@ fn smallest_size(target: f64, power_at: &dyn Fn(f64) -> f64) -> Result<f64, Powe
     // Powers rise with the sample size: double until the target is reached, then bisect on whole numbers.
     let mut hi = 4.0;
     while power_at(hi) < target {
-        hi *= 2.0;
-        if hi > MAX_SIZE {
-            return Err(PowerError::NoEffect);
+        if hi >= MAX_SIZE {
+            return Err(PowerError::TooLarge { limit: MAX_SIZE });
         }
+        hi = (hi * 2.0).min(MAX_SIZE);
     }
     let mut lo = hi / 2.0;
     if lo < 2.0 {

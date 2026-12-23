@@ -250,6 +250,26 @@ fn estimation_refuses_what_it_cannot_plan() {
     }
 }
 
+/// Reference: mpmath, `tools/power-estimation-ref.py`. The library's F point is a little off at a million values and is not
+/// found at a hundred million.
+#[test]
+fn anova_powers_of_large_samples_match_mpmath() {
+    for (n, levels, css, alpha, want) in [
+        (3000.0, 5.0, 2e-3, 0.01, 0.24567575230803),
+        (4000.0, 5.0, 2e-3, 0.01, 0.36580650203346),
+        (1e6, 2.0, 1e-5, 0.05, 0.88537884671557),
+        (5e8, 4.0, 3e-8, 0.05, 0.91701563778656),
+    ] {
+        let p = argos_calc::anova_power(n, levels, css, 1.0, alpha).unwrap();
+        assert!((p - want).abs() < 1e-10, "{n} {levels}: {p} vs {want}");
+    }
+    for (css, want) in [(1e-3, 9636.0), (1e-5, 963_470.0), (1e-7, 96_346_890.0)] {
+        assert_eq!(argos_calc::anova_sample_sizes(&[0.8], 3.0, css, 1.0, 0.05).unwrap().sizes, [want]);
+    }
+    let none = argos_calc::anova_sample_sizes(&[0.8], 3.0, 1e-9, 1.0, 0.05);
+    assert_eq!(none, Err(PowerError::TooLarge { limit: 1e9 }));
+}
+
 #[test]
 fn large_samples_keep_their_digits() {
     // The library's Student quantile is 1.83 at 1e7 degrees of freedom and does not end at 1e8; scipy 1.95996....
@@ -259,6 +279,9 @@ fn large_samples_keep_their_digits() {
         argos_calc::t_sample_sizes(argos_calc::PowerTest::OneSample, &[0.8], 2e-4, 1.0, 0.05, true).unwrap().sizes[0];
     // The normal power (scipy) reaches 0.8 at 196221512.7; the t test needs about z^2 / 2 = 1.9 more.
     assert_eq!(n, 196_221_515.0);
+    // A tiny difference is not "no difference": the search says that it ends.
+    let none = argos_calc::t_sample_sizes(argos_calc::PowerTest::OneSample, &[0.8], 1e-5, 1.0, 0.05, true);
+    assert_eq!(none, Err(PowerError::TooLarge { limit: 1e9 }));
     let o = RateOptions { levene: true, ..Default::default() };
     let p = rate_power_with(RateTest::TwoVariances, 5e8, 1.0, 1.0, 0.05, true, o).unwrap();
     assert!((p - 0.05).abs() < 1e-8, "{p}");

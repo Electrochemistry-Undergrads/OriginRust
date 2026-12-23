@@ -192,6 +192,11 @@ fn the_chain_takes_the_xps_baseline() {
     assert_eq!(r.xps.as_ref().unwrap().start_x, fx::X[0]);
     let text = serde_json::to_string(&chain).unwrap();
     assert_eq!(serde_json::from_str::<ChainOptions>(&text).unwrap(), chain);
+    // Settings saved before the new modes keep their own numbers.
+    let old = r#"{"Als":{"asymmetric":0.001,"threshold":0.05,"smoothing":5.0,"iterations":10}}"#;
+    let ChainBaseline::Als(als) = serde_json::from_str(old).unwrap() else { panic!("ALS") };
+    assert_eq!((als.smoothing, AlsOptions::default().smoothing), (5.0, 4.0));
+    assert_eq!(serde_json::from_str::<ChainBaseline>("\"EndPoints\"").unwrap(), ChainBaseline::EndPoints);
     chain.baseline = ChainBaseline::Xps(XpsOptions { range: XpsRange::Rows(Some(90), None), ..o });
     assert!(matches!(analyze_peaks(fx::X, fx::Y, &chain), Err(ChainError::Xps(w)) if w.contains("three points")));
 }

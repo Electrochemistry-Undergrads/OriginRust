@@ -19,6 +19,8 @@ fn spectrum() -> (String, Vec<f64>) {
 }
 
 fn combo(h: &mut Harness<'static, ArgosApp>, shown: &str, entry: &str) {
+    h.get(By::new().role(Role::ComboBox).value(shown)).scroll_to_me();
+    settle(h);
     h.get(By::new().role(Role::ComboBox).value(shown)).click();
     settle(h);
     h.get_all_by_label(entry).last().unwrap().click();
@@ -27,6 +29,8 @@ fn combo(h: &mut Harness<'static, ArgosApp>, shown: &str, entry: &str) {
 
 /// Unticks the `n`th Auto box of the page and types `value` in the box that appears.
 fn type_value(h: &mut Harness<'static, ArgosApp>, n: usize, value: &str) {
+    h.get_all(By::new().role(Role::CheckBox).label("Auto")).nth(n).unwrap().scroll_to_me();
+    settle(h);
     h.get_all(By::new().role(Role::CheckBox).label("Auto")).nth(n).unwrap().click();
     settle(h);
     h.query_all_by_role(Role::SpinButton).last().expect("the number box").click();
@@ -74,14 +78,18 @@ fn an_xps_baseline_is_created_from_its_controls() {
     combo(&mut h, "Shirley", "Tougaard");
     combo(&mut h, "Final Height", "Adjustable Parameter");
     type_value(&mut h, 2, "2866");
-    click(&mut h, "Baseline under the data (add the Final Height)");
+    let snap = "Baseline under the data (add the Final Height)";
+    h.get_by_label(snap).scroll_to_me();
+    settle(&mut h);
+    click(&mut h, snap);
     combo(&mut h, "the lower end", "low X (binding energy)");
     click(&mut h, "OK");
-    let (_, base) = last_column(&h);
-    let (x, y) = {
+    let (x, y, base) = {
         let b = project(&h).workbooks().next().unwrap();
         let c = |i: usize| b.sheets[0].columns[i].numeric().unwrap().to_vec();
-        (c(0), c(1))
+        // The newest baseline goes next to the data.
+        assert_eq!(b.sheets[0].columns[2].long_name, "Baseline_Data Y2");
+        (c(0), c(1), c(2))
     };
     let o = argos_calc::xps::XpsOptions {
         method: argos_calc::xps::XpsMethod::TougaardParameter { parameter: Some(2866.0) },
@@ -136,5 +144,7 @@ fn min_max_is_offered_by_find_peaks_only() {
     click(&mut h, "OK");
     let (name, base) = last_column(&h);
     assert_eq!(name, "Baseline of y (negative peaks)");
-    assert!((base[0] - 12.0).abs() < 1.0, "the maximum of the data: {}", base[0]);
+    let b = project(&h).workbooks().next().unwrap();
+    let top = b.sheets[0].columns[1].numeric().unwrap().iter().copied().fold(f64::MIN, f64::max);
+    assert_eq!(base[0], top, "the maximum of the data");
 }

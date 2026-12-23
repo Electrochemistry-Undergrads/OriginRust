@@ -1038,9 +1038,9 @@ What the pictures add to the text (the XPS picture of the quick start page, digi
 - The page writes the integral up to the highest energy, but in both pictures the baseline starts at the
   lowest X. Those X values are binding energies; the highest kinetic energy is the lowest binding energy.
 - Tougaard is one pass from `B = 0`. The page prints a recurrence; one pass follows Origin's curve with a
-  mean error of 7 on a curve that rises to 700, the size of the reading error. A baseline solved for itself, or
-  one made without subtracting `F`, is off by more than 100. Taken literally, each further pass would add
-  `I_end - F` once more at the far end.
+  root mean square difference of 7 on a curve that rises to 707, the size of the reading error. A baseline
+  made without subtracting `F` is off by 121, and one with `I - F - B` in the integral by 389. Taken literally,
+  each further pass would add `I_end - F` once more at the far end.
 - Shirley, repeated until it settles, follows Origin's curve within 2 % of its height, the accuracy of reading
   about 90 points off the picture. How many passes Origin makes cannot be told from it.
 

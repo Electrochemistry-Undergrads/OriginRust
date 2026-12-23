@@ -16,6 +16,7 @@ use crate::bands::Bands;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::find_xy::{Line, SimpleLine};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
+use crate::residuals::{FitPoints, leverages};
 use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
 
@@ -224,6 +225,15 @@ impl FittedCurve {
         self.basis.eval(x)
     }
 
+    /// The points of the fit with their leverages, for [`crate::residuals`]; `weights` holds NaN where a point was
+    /// left out.
+    pub fn points(&self, xs: &[f64], weights: Vec<f64>) -> FitPoints {
+        let rows: Vec<Vec<f64>> = xs.iter().map(|&x| self.basis.gradient(x)).collect();
+        let free = rows.first().map_or(0, Vec::len);
+        let columns: Vec<Vec<f64>> = (0..free).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
+        FitPoints { leverage: leverages(&columns, &weights), weights, free }
+    }
+
     /// Confidence and prediction bands of the fitted line or polynomial at the given x values,
     /// at confidence `level` (0.95 for 95 %). See [`crate::bands`] for the formulas. The bands
     /// always use the covariance scaled by the reduced chi-square, whatever the option for the
@@ -277,16 +287,8 @@ impl Basis {
     /// `g' C g` for the gradient `g` of the curve value with respect to the solved coefficients and
     /// their covariance `C` before any scaling by the reduced chi-square.
     fn gradient_variance(&self, x: f64) -> f64 {
-        let (g, cov): (Vec<f64>, &Vec<f64>) = match self {
-            Basis::Centred { centre, spread, c, cov } => {
-                let u = (x - centre) / spread;
-                (std::iter::successors(Some(1.0), |p| Some(p * u)).take(c.len()).collect(), cov)
-            }
-            Basis::Scaled { scale, free, cov, .. } => {
-                let t = x / scale;
-                (free.iter().map(|&k| t.powi(k as i32)).collect(), cov)
-            }
-        };
+        let (Basis::Centred { cov, .. } | Basis::Scaled { cov, .. }) = self;
+        let g = self.gradient(x);
         let m = g.len();
         let mut v = 0.0;
         for i in 0..m {
@@ -295,6 +297,20 @@ impl Basis {
             }
         }
         v
+    }
+
+    /// The derivatives of the curve value with respect to the solved coefficients.
+    fn gradient(&self, x: f64) -> Vec<f64> {
+        match self {
+            Basis::Centred { centre, spread, c, .. } => {
+                let u = (x - centre) / spread;
+                std::iter::successors(Some(1.0), |p| Some(p * u)).take(c.len()).collect()
+            }
+            Basis::Scaled { scale, free, .. } => {
+                let t = x / scale;
+                free.iter().map(|&k| t.powi(k as i32)).collect()
+            }
+        }
     }
 
     fn eval(&self, x: f64) -> f64 {

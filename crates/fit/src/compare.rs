@@ -1,12 +1,13 @@
-//! Comparing fitted models of one dataset: the corrected Akaike information criterion, the Bayesian
+//! Comparing fitted models of one dataset: the Akaike information criterion, the Bayesian
 //! information criterion and the F-test, as Origin's Compare Models report gives them
 //! (`docs/spec/fitting.md`, section 11).
 //!
 //! Each model is summarised by its residual sum of squares, the number of points and the number of
 //! free parameters. With `k' = k + 1` (the error variance counts as a parameter):
 //!
-//! - AICc = `n ln(rss/n) + 2k' + 2k'(k'+1)/(n-k'-1)`, Akaike weight `exp(-d/2) / sum exp(-d_i/2)`
-//!   with `d` the AICc minus the smaller one;
+//! - AIC = `n ln(rss/n) + 2k'`, with the small-sample term `2k'(k'+1)/(n-k'-1)` added when `n/k' < 40`, as
+//!   OriginLab's page "Algorithm (Comparing Fitting Functions)" gives it; Akaike weight
+//!   `exp(-d/2) / sum exp(-d_i/2)` with `d` the AIC minus the smaller one;
 //! - BIC = `n ln(rss/n) + k' ln n`, and the BIC minus the smaller BIC;
 //! - F-test: the model with more degrees of freedom is the null model;
 //!   `F = |(rss0 - rss1) / df1| / (rss1 / df2)` with `df1` the difference of the degrees of freedom
@@ -84,11 +85,16 @@ pub const F_TEST_ALPHA: f64 = 0.05;
 /// BIC differences up to this size are called inconclusive.
 pub const BIC_THRESHOLD: f64 = 2.0;
 
-/// AICc of one model; NaN when `n - k' - 1` is not positive or the residual sum of squares is not.
-pub fn aicc(m: &ModelSummary) -> f64 {
+/// From this many points per parameter on, the AIC goes without its small-sample term.
+const LARGE_SAMPLE: f64 = 40.0;
+
+/// AIC of one model, with the small-sample term below 40 points per parameter (the error variance counts as one); NaN
+/// when `n - k' - 1` is not positive or the residual sum of squares is not.
+pub fn aic(m: &ModelSummary) -> f64 {
     let (n, k) = (m.n as f64, m.params as f64 + 1.0);
     if m.rss > 0.0 && n - k - 1.0 > 0.0 {
-        n * (m.rss / n).ln() + 2.0 * k + 2.0 * k * (k + 1.0) / (n - k - 1.0)
+        let small = if n / k >= LARGE_SAMPLE { 0.0 } else { 2.0 * k * (k + 1.0) / (n - k - 1.0) };
+        n * (m.rss / n).ln() + 2.0 * k + small
     } else {
         f64::NAN
     }
@@ -109,7 +115,7 @@ pub fn compare(a: &ModelSummary, b: &ModelSummary) -> Comparison {
             a.n, b.n
         ));
     }
-    let aic = [aicc(a), aicc(b)];
+    let aic = [aic(a), aic(b)];
     let bic_v = [bic(a), bic(b)];
     if aic.iter().any(|v| v.is_nan()) {
         warnings.push("AIC is undefined for a model with too few points or a zero residual sum of squares".into());
@@ -177,10 +183,10 @@ pub struct Ranked {
     pub bic_delta: f64,
 }
 
-/// Ranks models by AICc (smallest first; models whose AICc is undefined go last, in input order)
+/// Ranks models by AIC (smallest first; models whose AIC is undefined go last, in input order)
 /// and gives each the Akaike weight and the BIC difference to the best BIC.
 pub fn rank(models: &[ModelSummary]) -> Vec<Ranked> {
-    let aic: Vec<f64> = models.iter().map(aicc).collect();
+    let aic: Vec<f64> = models.iter().map(aic).collect();
     let bics: Vec<f64> = models.iter().map(bic).collect();
     let best_aic = aic.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min);
     let best_bic = bics.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min);
@@ -221,6 +227,16 @@ mod tests {
         assert_eq!(r[0].aic_delta, 0.0);
         let s: f64 = r.iter().map(|x| x.aic_weight).sum();
         assert!((s - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_small_sample_term_ends_at_forty_points_per_parameter() {
+        // Five counted parameters: the term is there at 199 points and gone from 200 on.
+        let plain = |n: usize| n as f64 * (0.5 / n as f64).ln() + 10.0;
+        let extra = |n: usize| aic(&m("a", 0.5, n, 4)) - plain(n);
+        assert!((extra(199) - 60.0 / 193.0).abs() < 1e-9);
+        assert_eq!(extra(200), 0.0);
+        assert_eq!(extra(1000), 0.0);
     }
 
     #[test]

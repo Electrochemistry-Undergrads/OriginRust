@@ -16,6 +16,7 @@ pub mod compare_data;
 mod derivative;
 pub mod dist;
 pub mod fdf;
+pub mod find_xy;
 pub mod global;
 pub mod implicit;
 pub mod library;

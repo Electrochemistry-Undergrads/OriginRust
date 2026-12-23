@@ -355,6 +355,7 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
  "weighting": "none|instrumental|statistical|direct", "yerr": ["string"], "xerr": "string?",
  "confidence": 0.95, "bands": "none|confidence|prediction|both", "band_level": 95,
  "max_iterations": 400, "tolerance": 1e-9, "scale_errors": true,
+ "find_x": [0.5], "find_y": [2.5], "find_x_columns": 1, "find_limits": false,
  "compare_with": "model?", "rank": ["model"], "global": {"share": ["param"]}, "regress": ["x columns"],
  "plot": "Path?", "options": {}}
 ```
@@ -362,14 +363,17 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
 One mode at a time: a plain fit (one per Y column), `compare_with`, `rank`, `global` or `regress`.
 Checks as in the CLI: confidence in (0,1), band level in (0,100), iterations at least 1, tolerance
 above 0, `yerr` only with instrumental or direct weighting, one `yerr` column for all Y columns or one
-each. `plot` renders the first fit as an image at that path. Result for a fit:
+each. `plot` renders the first fit as an image at that path. `find_x` (Y values) and `find_y` (X values) make the
+sheets of Find X from Y and Find Y from X ([fitting-find-xy.md](fitting-find-xy.md)); `found` in the reply holds them. Result
+for a fit:
 
 ```json
 {"outcomes":[{"model":"","equation":"","book":"","sheet":"","param_sheet":"","curve_sheet":"",
   "fitted_column":"","residual_column":"",
   "parameters":[{"name":"","value":0,"stderr":0,"t":0,"prob":0,"lcl":0,"ucl":0,"fixed":false}],
   "statistics":{"n":0,"dof":0,"rss":0,"reduced_chi2":0,"r2":0,"adj_r2":0,"pearson_r":0,"iterations":0},
-  "anova":{}, "derived":[{"name":"FWHM","value":1.2}], "warnings":[], "message":""}],
+  "anova":{}, "found":[{"sheet":"FitLinearFindXfromY1","columns":["Y values","X Value"],"rows":[[0.5,4.9]]}],
+  "derived":[{"name":"FWHM","value":1.2}], "warnings":[], "message":""}],
  "image":null}
 ```
 

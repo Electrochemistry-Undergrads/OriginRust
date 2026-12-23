@@ -298,6 +298,26 @@ fn the_fit_tool_adds_the_covariance_and_correlation_matrices_on_request() {
 }
 
 #[test]
+fn the_fit_tool_finds_x_from_y_and_y_from_x() {
+    let d = Dirs::new("findxy");
+    write_csv(&d, "a.csv");
+    let mut s = Server::new(d.roots());
+    ok(&headless(&mut s, "import_files", json!({"files": ["a.csv"]})));
+    let fit =
+        ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_y": [2.5], "find_limits": true})));
+    let found = &fit["outcomes"][0]["found"][0];
+    assert_eq!(found["sheet"], "FitLinearFindYfromX1");
+    let y = found["rows"][0][1].as_f64().unwrap();
+    // The Y found gives the X back.
+    let fit = ok(&headless(&mut s, "fit", json!({"model": "linear", "y": ["B"], "find_x": [y]})));
+    let found = &fit["outcomes"][0]["found"][0];
+    assert!((found["rows"][0][1].as_f64().unwrap() - 2.5).abs() < 1e-9, "{found}");
+    // The same through the options of the command line.
+    let fit = ok(&headless(&mut s, "fit", json!({"options": {"y": ["B"], "find_x": [y], "find_ci": true}})));
+    assert_eq!(fit["outcomes"][0]["found"][0]["columns"].as_array().unwrap().len(), 4);
+}
+
+#[test]
 fn results_name_the_book_and_the_sheet() {
     let d = Dirs::new("names");
     write_csv(&d, "a.csv");

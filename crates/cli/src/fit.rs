@@ -132,6 +132,20 @@ fn print_outcome(o: &FitOutcome) {
     println!("{}", o.message);
 }
 
+/// The values of Find X from Y and Find Y from X.
+fn print_found(project: &Project, o: &FitOutcome) {
+    for t in argos_ops::fit::find_tables(project, o) {
+        println!("\nSheet {}:", t.sheet);
+        let cell = |v: &f64| if v.is_nan() { "--".to_string() } else { short_number(*v) };
+        let short = |c: &String| {
+            c.replace("95% Lower Confidence Limit of", "LCL 95%").replace("95% Upper Confidence Limit of", "UCL 95%")
+        };
+        let mut rows: Vec<Vec<String>> = vec![t.columns.iter().map(short).collect()];
+        rows.extend(t.rows.iter().map(|r| r.iter().map(cell).collect()));
+        print_columns(&rows);
+    }
+}
+
 pub fn fit(a: FitArgs) -> Result<()> {
     if a.list {
         list_functions();
@@ -170,6 +184,7 @@ pub fn fit(a: FitArgs) -> Result<()> {
                     );
                 }
                 print_outcome(outcome);
+                print_found(&project, outcome);
             }
         }
     }

@@ -6,6 +6,7 @@ use crate::fonts::{SystemFonts, TextMeasurer};
 use crate::scene::{Anchor, Item, LayerScene, Scene, Stroke, TextItem};
 use crate::{PlotError, Raster, Rect, emf, multipage, raster, svg};
 use argos_core::Color;
+use argos_core::cell_text::CUT;
 use argos_core::graph::Font;
 use argos_core::page_setup::PageSetup;
 use argos_core::sheet_print::{Align, PrintOp, PrintStyle, SheetImageSelection, SheetTable, print_area};
@@ -14,6 +15,8 @@ use argos_core::worksheet::Worksheet;
 mod cell_text;
 #[cfg(test)]
 mod cell_text_tests;
+#[cfg(test)]
+mod cut_tests;
 mod image_formats;
 pub use image_formats::{sheet_image_bytes, sheet_selection_image_bytes};
 
@@ -26,14 +29,23 @@ pub struct SheetPages {
     pub count: usize,
 }
 
+/// `text` when it is not wider than `max_w`, otherwise as much of it as fits together with the "…" that marks
+/// the cut. Never a part without the mark: "1.23456E-1" of "1.23456E-10" is another number. The mark
+/// alone can be wider than `max_w`.
 fn cut(text: &str, max_w: f64, font: &Font, size: f64, m: &dyn TextMeasurer) -> String {
     if m.width(text, font, size) <= max_w {
         return text.to_string();
     }
+    // Blanks at the end that do not fit are no loss.
+    let text = text.trim_end();
+    if m.width(text, font, size) <= max_w {
+        return text.to_string();
+    }
+    let max_w = max_w - m.width(CUT, font, size);
     // The width grows with the prefix, so the longest fitting prefix is found by bisection
     // (a long cell must not cost a measurement per character).
     let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).skip(1).chain(std::iter::once(text.len())).collect();
-    let (mut lo, mut hi) = (0usize, ends.len()); // chars kept: lo fits, hi is the whole text
+    let (mut lo, mut hi) = (0usize, ends.len()); // chars kept: lo fits (0 always counts), hi is the whole text
     while lo < hi {
         let mid = (lo + hi).div_ceil(2);
         if m.width(&text[..ends[mid - 1]], font, size) <= max_w {
@@ -42,7 +54,8 @@ fn cut(text: &str, max_w: f64, font: &Font, size: f64, m: &dyn TextMeasurer) -> 
             hi = mid - 1;
         }
     }
-    if lo == 0 { String::new() } else { text[..ends[lo - 1]].to_string() }
+    let kept = if lo == 0 { "" } else { &text[..ends[lo - 1]] };
+    format!("{kept}{CUT}")
 }
 
 /// The scene of `ops` on a page `w` x `h` points with the content moved by `(dx, dy)`.
@@ -64,7 +77,7 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                 crate::scene::line_to(&mut d, x2 + dx, y2 + dy);
                 items.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(*color, *width)) });
             }
-            PrintOp::Text { x, y, max_w, text, align, bold, size, fmt } => {
+            PrintOp::Text { x, y, max_w, pad, text, align, bold, size, fmt } => {
                 let family = fmt.family.as_deref().unwrap_or(FAMILY);
                 let color = fmt.color.unwrap_or(Color::BLACK);
                 let font = Font {
@@ -84,6 +97,7 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     Align::Center => Anchor::Middle,
                     Align::Right => Anchor::End,
                 };
+                let mut drawn = Vec::with_capacity(1);
                 if fmt.underline {
                     // A line under the text, a little below its baseline.
                     let w = m.width(&text, &font, *size);
@@ -96,9 +110,10 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     let mut d = String::new();
                     crate::scene::move_to(&mut d, x0 + dx, ly);
                     crate::scene::line_to(&mut d, x0 + w + dx, ly);
-                    items.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, thick)) });
+                    drawn.push(Item::Path { d, fill: None, stroke: Some(Stroke::solid(color, thick)) });
                 }
-                items.push(Item::Text(TextItem {
+                let too_narrow = text == CUT && m.width(&text, &font, *size) > *max_w;
+                drawn.push(Item::Text(TextItem {
                     x: x + dx,
                     y: y + dy,
                     text,
@@ -110,6 +125,18 @@ fn scene_of(ops: &[PrintOp], size: (f64, f64), offset: (f64, f64), m: &dyn TextM
                     anchor,
                     rotate_ccw: 0.0,
                 }));
+                if too_narrow {
+                    // Not even the mark fits: as much of it as the cell takes.
+                    let left = match align {
+                        Align::Left => x - pad,
+                        Align::Center => x - max_w / 2.0 - pad,
+                        Align::Right => x - max_w - pad,
+                    };
+                    let w = (max_w + 2.0 * pad).max(0.0);
+                    clipped.push(layer(Rect { x: left + dx, y: y + dy - size, w, h: 1.5 * size }, drawn));
+                } else {
+                    items.extend(drawn);
+                }
             }
             PrintOp::CellText { x, y, w, h, pad, text, align, bold, size, fmt, rich, wrap } => {
                 let cell = cell_text::Cell {
@@ -206,7 +233,9 @@ pub fn render_sheet_emf_pages(sheet: &Worksheet, setup: &PageSetup) -> Result<Ve
     let pages = table.pages(area.0, area.1);
     Ok(pages
         .iter()
-        .map(|p| emf::write_emf(&scene_of(&table.draw_page(p, pages.len()), area, (0.0, 0.0), fonts), 1.0, fonts))
+        .map(|p| {
+            emf::write_emf(&scene_of(&table.draw_page_on(p, pages.len(), area), area, (0.0, 0.0), fonts), 1.0, fonts)
+        })
         .collect())
 }
 
@@ -220,7 +249,8 @@ fn paper_svgs<'a>(
     let n = pages.len();
     let (pw, ph) = setup.paper_pt(0.0, 1.0);
     pages.into_iter().map(move |p| {
-        let scene = scene_of(&table.draw_page(&p, n), (pw, ph), (setup.margins.left, setup.margins.top), fonts);
+        let scene =
+            scene_of(&table.draw_page_on(&p, n, area), (pw, ph), (setup.margins.left, setup.margins.top), fonts);
         Ok(svg::write_svg(&scene))
     })
 }
@@ -245,7 +275,7 @@ pub fn render_sheet_raster(
     let table = sheet_table(sheet);
     let pages = table.pages(area.0, area.1);
     let slot = pages.get(page).ok_or_else(|| PlotError::Size(format!("the sheet has no page {}", page + 1)))?;
-    let scene = scene_of(&table.draw_page(slot, pages.len()), area, (0.0, 0.0), fonts);
+    let scene = scene_of(&table.draw_page_on(slot, pages.len(), area), area, (0.0, 0.0), fonts);
     raster::rasterise(&svg::write_svg(&scene), pixels_per_point, fonts)
 }
 
@@ -306,9 +336,9 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
             }
             // Row numbers and label row titles stand left of the first column; the head names on its row.
             PrintOp::Text { x, y, .. } if x <= dx || y <= dy => {}
-            PrintOp::Text { x, y, max_w, text, align, bold, size, fmt } => {
+            PrintOp::Text { x, y, max_w, pad, text, align, bold, size, fmt } => {
                 h = h.max(y - dy + size * 0.4);
-                ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, text, align, bold, size, fmt });
+                ops.push(PrintOp::Text { x: x - dx, y: y - dy, max_w, pad, text, align, bold, size, fmt });
             }
             // The picture holds the whole cell, so that none of its lines is lost at the lower edge.
             PrintOp::CellText { x, y, w, h: ch, pad, text, align, bold, size, fmt, rich, wrap } => {
@@ -439,7 +469,7 @@ mod tests {
     }
 
     #[test]
-    fn cut_keeps_the_longest_prefix_that_fits() {
+    fn cut_keeps_the_longest_prefix_that_fits_with_its_mark() {
         let f = Font {
             family: FAMILY.into(),
             size_pt: 10.0,
@@ -450,11 +480,12 @@ mod tests {
         };
         let m = crate::fonts::FixedMetrics; // 5.5 pt per char
         assert_eq!(cut("abc", 100.0, &f, 10.0, &m), "abc");
-        assert_eq!(cut("abcdefghij", 16.6, &f, 10.0, &m), "abc");
-        assert_eq!(cut("abcdefghij", 5.0, &f, 10.0, &m), "");
-        assert_eq!(cut("aébcd", 16.5, &f, 10.0, &m), "aéb");
+        assert_eq!(cut("abcdefghij", 16.6, &f, 10.0, &m), "ab…");
+        assert_eq!(cut("abcdefghij", 5.0, &f, 10.0, &m), "…", "the mark alone, not a bare part");
+        assert_eq!(cut("aébcd", 16.6, &f, 10.0, &m), "aé…");
+        assert_eq!(cut("abc   ", 16.6, &f, 10.0, &m), "abc", "blanks are no loss");
         let long = "x".repeat(2_000_000);
-        assert_eq!(cut(&long, 55.0, &f, 10.0, &m).len(), 10);
+        assert_eq!(cut(&long, 55.1, &f, 10.0, &m), format!("{}…", "x".repeat(9)));
     }
 
     /// 130 rows, three columns, labels on two of them: 3 pages on Letter portrait.
@@ -610,7 +641,7 @@ mod tests {
         let m = crate::fonts::FixedMetrics;
         let font = Font::new("Arial", 8.0);
         // 0.55 * 8 = 4.4 pt a character: 20 pt hold four.
-        assert_eq!(cut("abcdefgh", 20.0, &font, 8.0, &m), "abcd");
+        assert_eq!(cut("abcdefgh", 20.0, &font, 8.0, &m), "abc…");
         assert_eq!(cut("ab", 20.0, &font, 8.0, &m), "ab");
     }
 }

@@ -6100,16 +6100,16 @@ Options... offers. Do not read Argos's layout below as Origin's.
   own, so a filtered sheet shows its gaps in the numbering. Cell texts are the column's display
   format as the grid shows it (`Column::shown_text`: General shows up to 5 decimals, date/time and
   other formats as set); numbers are right-aligned, text left-aligned. Text longer than its cell is
-  cut (not wrapped), unless its cell has a Set Data Style switch on (`gui-look.md`, T754). Grid lines,
+  cut (not wrapped, unless Set Data Style says so) and ends in "…" (`gui-look.md`, T754). Grid lines,
   a grey head and row-number column, the label rows pale yellow as on screen.
 - Measures (points): font 8, row 12, column width = characters x 50/8 (the sheet's own column width
-  in characters, 8 by default), row-number column 30, footer line 16. On screen rows are 16 px and 8
+  in characters, 8 by default), row-number column 30 (more from row 100,000 on), footer line 16. On screen rows are 16 px and 8
   characters 67 px; the print values are Argos's choice, not measured.
 - Page breaking (`paginate`, pure and tested): rows go down first, each page takes
   `floor((area height - footer - head) / row height)` rows (at least one); then the next band of
   columns starts at the first row again, the row-number column repeated on every page. A band takes
   columns while they fit the area width (at least one, so a column wider than the page gets a page
-  of its own and its text is cut). Page order is down, then across. An empty sheet is one page.
+  of its own and its text is cut at the page's edge, with "…"). Page order is down, then across. An empty sheet is one page.
 - Page numbers: "Page n of m" at the bottom left under each page's table (Argos's choice; Origin's
   behaviour is unmeasured).
 - Output: Windows plays one enhanced metafile per page (`render_sheet_emf_pages`) with

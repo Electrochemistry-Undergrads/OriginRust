@@ -450,3 +450,17 @@ fn frozen_panes_wrap_text_too() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].0.len() > 1);
 }
+
+/// Print and pictures follow this (T754), so that a cut number never reads as another one.
+#[test]
+fn a_number_too_wide_for_its_cell_ends_in_the_mark() {
+    let (mut h, _) = start_wrap("cell-wrap-wide-number", None);
+    edit_sheet(&mut h, |s| {
+        s.columns[2].data = ColumnData::numeric(vec![-1.234_56e-10, 123_456.789_01, 3.0]);
+        s.columns[2].width = Some(7);
+    });
+    for start in ["-1.2", "12345"] {
+        let shown = lines(&h, start);
+        assert!(shown.len() == 1 && shown[0].ends_with('…'), "{shown:?}");
+    }
+}

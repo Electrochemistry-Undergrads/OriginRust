@@ -8,7 +8,7 @@ use crate::markup::{self, Run};
 use crate::scene::{Anchor, Item, Stroke, TextItem, line_to, move_to};
 use crate::text::{ASCENT, DESCENT};
 use argos_core::Color;
-use argos_core::cell_text::{is_full_width, whole_lines, wrap};
+use argos_core::cell_text::{whole_lines, wrap};
 use argos_core::graph::Font;
 use argos_core::sheet_print::{Align, TextFmt};
 use std::collections::HashMap;
@@ -44,11 +44,13 @@ struct Styled {
     high: f64,
 }
 
-/// A line: its runs (index and text) and how far it reaches above and below its baseline.
+/// A line: its runs (index and text), how far it reaches above and below its baseline, and how far its
+/// letters reach above it (a line on the baseline has some space above them).
 struct Line {
     parts: Vec<(usize, String)>,
     up: f64,
     down: f64,
+    ink: f64,
 }
 
 /// The drawn text of a cell, and whether it is larger than its box, so that it must be clipped to it.
@@ -58,9 +60,7 @@ pub(super) fn place(cell: &Cell<'_>, m: &dyn TextMeasurer, line_em: LineEm<'_>) 
     let mut advance = |k: usize, c: char| {
         *advances.entry((k, c)).or_insert_with(|| {
             let s: &Styled = &runs[k];
-            let measured = m.width(c.encode_utf8(&mut [0; 4]), &s.font, s.size);
-            // The font may lack the character, which then comes from a font of its script.
-            if is_full_width(c) { measured.max(s.size) } else { measured }
+            m.width(c.encode_utf8(&mut [0; 4]), &s.font, s.size)
         })
     };
     let mut text = String::new();
@@ -93,11 +93,21 @@ pub(super) fn place(cell: &Cell<'_>, m: &dyn TextMeasurer, line_em: LineEm<'_>) 
     });
 
     let high: f64 = lines.iter().map(|l| l.up + l.down).sum();
-    let mut outside = high > cell.h + 0.1;
+    // Up to 1 pt too high, as a fraction is in a row of the usual height: it stands out into the blank of the
+    // next row, and clipping it would cut its letters.
+    let near = high <= cell.h + 1.0;
+    let mut outside = !near;
     // Centred in height, on the baseline of an unformatted cell in the same row when it is one line. Text
     // higher than the cell starts at its top edge when it wraps.
     let middle = (cell.h - high) / 2.0;
-    let mut y = cell.y + if cell.wrap { middle.max(0.0) } else { middle } - 0.5;
+    let mut y = if cell.wrap { middle.max(0.0) } else { middle } - 0.5;
+    if (near || cell.wrap)
+        && let Some(first) = lines.first()
+    {
+        // Letters begin no higher than the cell does.
+        y = y.max(first.ink - first.up);
+    }
+    y += cell.y;
     let mut items = Vec::new();
     for line in &lines {
         let widths: Vec<f64> = line.parts.iter().map(|(k, t)| t.chars().map(|c| advance(*k, c)).sum()).collect();
@@ -220,10 +230,11 @@ fn lines(shown: Vec<(usize, String)>, runs: &[Styled], align: Align) -> Vec<Line
                 parts.remove(0);
             }
             // A run on the baseline takes a whole line's height, a raised or lowered one only its letters'.
-            let (mut up, mut down) = (0.0_f64, 0.0_f64);
+            let (mut up, mut down, mut ink) = (0.0_f64, 0.0_f64, 0.0_f64);
             let mut on_baseline = false;
             for (k, _) in &parts {
                 let s = &runs[*k];
+                ink = ink.max(s.run.rise * s.font.size_pt + ASCENT * s.size);
                 if s.run.rise == 0.0 {
                     on_baseline = true;
                     up = up.max((s.high + 0.7 * s.size) / 2.0);
@@ -239,7 +250,7 @@ fn lines(shown: Vec<(usize, String)>, runs: &[Styled], align: Align) -> Vec<Line
                 up = up.max((s.high + 0.7 * s.size) / 2.0);
                 down = down.max((s.high - 0.7 * s.size) / 2.0);
             }
-            Line { parts, up, down }
+            Line { parts, up, down, ink }
         })
         .collect()
 }

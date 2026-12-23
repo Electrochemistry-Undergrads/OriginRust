@@ -1311,7 +1311,8 @@ Argos saves the two bulk sizes and applies them to the grid, printed
 pages, and worksheet images. Column Properties can set a width for an
 individual column after the bulk edit. The grid keeps rows at least one
 pixel tall and columns at least eight pixels wide. Printed pages and
-images suppress text too tall for a fixed data row.
+images suppress text too tall for a fixed data row, except in cells with
+a Set Data Style switch on, which clip it as the grid does (T754).
 
 **Worksheet Properties Gap From Top (T59).** At the tested Origin 2016
 display scale, gaps of 1, 3, 20 and 40 points moved the grid by 2, 5,
@@ -1453,9 +1454,19 @@ three switches by the rules above; line breaks, "…" and the room of floating t
 - **Row height.** A printed row is as high as before: 12 pt, more for larger type in Format Cells, or 0.75 pt for
   each pixel of a height set for the row, which Resize Cells to Fit Content does. Neither the switches nor
   `\pN()` markup make it higher. The text shows as many whole lines as that takes, centred in height, and at
-  least one; type larger than the row is clipped to the cell, as in the grid.
-- **What does not show is marked** with "…" in every cell with one of the switches on, a number too. Cells with
-  none are drawn as before, that is, cut without a mark.
+  least one; type larger than the row is clipped to the cell, as in the grid. A fraction (`\fr()`) is up to 1 pt
+  higher than a row of the usual height; it starts at the cell's top edge and is not clipped.
+- **What does not show is marked** with "…", in cells with and without a switch and in column heads, labels, the
+  names of the label rows and row numbers. A number of a column of the usual width is cut like that, too:
+  1.23456E-10 never prints as "1.23456E-1". Where not even the mark fits it is clipped to its cell. The grid
+  marks numbers in the same way. Origin documents another way for numbers in the worksheet: rounded for display, then
+  "###" (`workbook-model.md` 6, since 2020b); neither the grid nor the print of
+  Argos does that.
+- **Row numbers.** The column of row numbers is wider, on all pages, when the last printed row has six or more
+  digits; up to row 99,999 it is 30 pt as before.
+- **Larger than the page.** In a column wider or a row higher than the printed area, text uses the part of the cell
+  that is on the page and is marked there, a number at the right included. The rest of such a cell is not
+  continued on another page. A picture has no page and shows the whole cell.
 - **Float** runs over the empty, unfilled cells to the right that stand on the same page or in the same picture
   (in a picture of selected columns the next selected one is the neighbour). Selected blocks, the cell
   editor and the window's edge play no part.

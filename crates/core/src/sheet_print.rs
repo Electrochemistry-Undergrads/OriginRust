@@ -206,6 +206,11 @@ impl<'a> SheetTable<'a> {
             labels.extend(sheet.parameter_names().into_iter().map(LabelRow::Param));
             labels.retain(|l| cols.iter().any(|&c| !l.text(&sheet.columns[c]).is_empty()));
         }
+        // The column of row numbers has room for five digits; more take as much again each.
+        let digits = rows.last().map_or(1, |r| (r + 1).ilog10() + 1);
+        if digits > 5 {
+            style.rownum_w += (style.rownum_w - 2.0 * style.pad) * f64::from(digits - 5) / 5.0;
+        }
         let formats = sheet.format_index();
         let cond = (!sheet.cond_formats.is_empty()).then(|| crate::condformat::evaluate(sheet, &sheet.cond_formats));
         let height = |st: ResolvedStyle<'_>| {
@@ -279,6 +284,7 @@ impl<'a> SheetTable<'a> {
             x,
             y,
             max_w: cw - 2.0 * s.pad,
+            pad: s.pad,
             text,
             align,
             bold: st.bold,
@@ -410,8 +416,16 @@ impl<'a> SheetTable<'a> {
         (self.pages(area.0, area.1), area)
     }
 
-    /// The drawing instructions of one page; `of` is the number of pages for the page number.
+    /// The drawing instructions of one page; `of` is the number of pages for the page number. Nothing limits
+    /// a column or a row larger than the page: see [`Self::draw_page_on`] for paper.
     pub fn draw_page(&self, slot: &PageSlot, of: usize) -> Vec<PrintOp> {
+        self.draw_page_on(slot, of, (f64::INFINITY, f64::INFINITY))
+    }
+
+    /// [`Self::draw_page`] for a printed area of `area_w` x `area_h` points. The text of a column wider or a
+    /// row higher than that uses the part of its cell that is on the page, so that it is marked where it
+    /// ends and not lost over the edge.
+    pub fn draw_page_on(&self, slot: &PageSlot, of: usize, (area_w, area_h): (f64, f64)) -> Vec<PrintOp> {
         let s = &self.style;
         let widths = self.column_widths();
         let head_h = self.head_height();
@@ -427,6 +441,11 @@ impl<'a> SheetTable<'a> {
         let column_header_height = self.column_header_height;
         let label_top = |i: usize| column_header_height + self.label_heights[..i].iter().sum::<f64>();
         let height = row_top(slot.rows.end);
+        // The part of an extent from `start` that lies before `end`. The exact extent when all of it does, or
+        // when none does: such a page has no room for its cells at all.
+        let within = |start: f64, extent: f64, end: f64| {
+            if start + extent > end + 1e-6 && end > start { end - start } else { extent }
+        };
         // Fills first so the grid is drawn over them.
         ops.push(PrintOp::Fill {
             x: 0.0,
@@ -493,7 +512,7 @@ impl<'a> SheetTable<'a> {
         let row_header_size = cell_size(&self.row_header);
         // Head: names, then the label rows.
         for (k, &c) in cols.iter().enumerate() {
-            let (cx, cw) = (xs[k], widths[c]);
+            let (cx, cw) = (xs[k], within(xs[k], widths[c], area_w));
             let pos = self.cols[c];
             ops.push(self.cell_text(
                 cx,
@@ -534,7 +553,7 @@ impl<'a> SheetTable<'a> {
             || self.sheet.view.fitted_cells.row_height().is_some();
         for &r in &rows {
             let top = row_top(r);
-            let height = self.row_heights.height(r);
+            let height = within(top, self.row_heights.height(r), area_h - s.footer_h);
             let fixed = fixed_height || self.sheet.row_sizes.height(self.rows[r]).is_some();
             let fits = |size: f64| !fixed || height >= size;
             if fits(row_header_size) {
@@ -555,13 +574,11 @@ impl<'a> SheetTable<'a> {
                 }
                 let numeric = !matches!(column.data, crate::column::ColumnData::Text(_))
                     && column.data.text_cell(self.rows[r]).is_none();
-                let (cx, cw) = (xs[k], widths[c]);
+                let (cx, cw) = (xs[k], within(xs[k], widths[c], area_w));
                 let default = if numeric { Align::Right } else { Align::Left };
                 let st = self.cell_style(column, self.rows[r]);
                 let size = cell_size(&st);
-                if !fits(size) {
-                    continue;
-                }
+                // Text with a switch on is clipped to its cell when its type is higher than the row.
                 if st.rich_text || st.wrap || st.float {
                     ops.push(PrintOp::CellText {
                         x: cx,
@@ -577,7 +594,7 @@ impl<'a> SheetTable<'a> {
                         rich: st.rich_text,
                         wrap: cell_text::wraps(&st, column, self.rows[r]),
                     });
-                } else {
+                } else if fits(size) {
                     ops.push(self.cell_text(cx, cw, base(top, height, size), text, default, &st));
                 }
             }
@@ -585,8 +602,9 @@ impl<'a> SheetTable<'a> {
         if s.footer_h > 0.0 {
             ops.push(PrintOp::Text {
                 x: 0.0,
-                y: height + s.footer_h * 0.75,
-                max_w: width,
+                y: height.min((area_h - s.footer_h).max(head_h)) + s.footer_h * 0.75,
+                max_w: if area_w.is_finite() { width.max(area_w) } else { width },
+                pad: 0.0,
                 text: format!("Page {} of {of}", slot.number),
                 align: Align::Left,
                 bold: false,
@@ -641,11 +659,14 @@ pub enum PrintOp {
         width: f64,
         color: Color,
     },
-    /// Text at its baseline `y`; cut (not wrapped) to `max_w` points when drawn.
+    /// Text at its baseline `y`, in one line. Where it is wider than `max_w` points it is cut and ends in "…"
+    /// when drawn.
     Text {
         x: f64,
         y: f64,
         max_w: f64,
+        /// Space beside the text to the edges of its cell.
+        pad: f64,
         text: String,
         align: Align,
         bold: bool,

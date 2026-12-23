@@ -45,7 +45,7 @@ fn format(ws: &mut Worksheet, column: u64, style: CellFormat) {
 fn page(ws: &Worksheet, area: (f64, f64), page: usize) -> Scene {
     let table = SheetTable::new(ws, PrintStyle::default());
     let pages = table.pages(area.0, area.1);
-    scene_of(&table.draw_page(&pages[page], pages.len()), area, (0.0, 0.0), &FixedMetrics)
+    scene_of(&table.draw_page_on(&pages[page], pages.len(), area), area, (0.0, 0.0), &FixedMetrics)
 }
 
 /// The cell's texts: what is drawn below the column heads, without the row number and the page number.
@@ -111,8 +111,8 @@ fn a_mark_wider_than_the_cell_is_clipped_to_it() {
     let mut ws = sheet("-5 to 5", wrap_on(), None);
     ws.columns[0].width = Some(1);
     let scene = page(&ws, (468.0, 648.0), 0);
-    assert_eq!(scene.layers.len(), 2);
-    let clip = scene.layers[1].clip;
+    assert_eq!(scene.layers.len(), 3, "the head of the column and the cell");
+    let clip = scene.layers[2].clip;
     assert_eq!((clip.x, clip.y, clip.h), (30.0, 12.0, 12.0));
     assert!(clip.w < 10.0);
 }
@@ -207,9 +207,12 @@ fn floating_text_ends_in_the_mark_at_the_edge_of_the_page() {
 
 #[test]
 fn text_of_other_scripts_is_measured_by_its_own_width() {
-    // Full-width characters are 8 pt wide, whatever the font says that lacks them: five to a line.
-    let lines = printed(&sheet("测量温度与时间的关系", wrap_on(), Some(80)));
-    assert_eq!(strings(&lines), ["测量温度与", "时间的关系"]);
+    // Full-width characters are 8 pt wide, in a font that lacks them too: five to a line.
+    let ws = sheet("测量温度与时间的关系", wrap_on(), Some(80));
+    let table = SheetTable::new(&ws, PrintStyle::default());
+    let slot = &table.pages(468.0, 648.0)[0];
+    let scene = scene_of(&table.draw_page(slot, 1), (468.0, 648.0), (0.0, 0.0), SystemFonts::shared());
+    assert_eq!(strings(&body(&scene)), ["测量温度与", "时间的关系"]);
 }
 
 #[test]

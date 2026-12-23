@@ -57,6 +57,12 @@ Window As writes (`.argosbook`, `.argosgraph`): the archive of a small project t
 for a graph, the workbooks it reads). Such a file is never opened as a project (it is appended; see
 `window-files.md`). A reader that does not know the key ignores it, so the format version stays 1.
 
+## Copies of unsaved projects (optional manifest key)
+
+`manifest.json` may carry `"unsaved": "<path>"`. Argos sets it on the copy of a project the user did not save
+(`autosave.md`, section 8.2). The value is the file the project belongs to, empty for a project without one. Only a file with
+this key is removed as an unsaved copy. A reader that does not know the key ignores it, so the format version stays 1.
+
 ## Window places (optional key of `project.json`)
 
 `project.json` may carry `window_places`: a list, bottom of the stacking order first, of

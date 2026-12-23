@@ -93,18 +93,19 @@ fn without_xdg_variables_the_home_folder_is_used_and_without_home_there_is_no_fo
 }
 
 #[test]
-fn settings_default_to_on_every_ten_minutes() {
+fn settings_default_to_on_every_twelve_minutes() {
     let s = AutosaveSettings::default();
     assert!(s.enabled);
-    assert_eq!(s.minutes, 10);
-    assert_eq!(s.interval(), Duration::from_secs(600));
+    assert_eq!(s.minutes, 12);
+    assert_eq!(s.interval(), Duration::from_secs(720));
+    assert!(s.backup && s.unsaved);
 }
 
 #[test]
 fn settings_round_trip_and_create_the_folder() {
     let dir = scratch("settings");
     let path = dir.join("nested").join("autosave.json");
-    let s = AutosaveSettings { enabled: false, minutes: 25 };
+    let s = AutosaveSettings { enabled: false, minutes: 25, backup: false, unsaved: false };
     s.save(&path).unwrap();
     assert_eq!(AutosaveSettings::load(&path), s);
     // No temporary file stays behind.
@@ -127,9 +128,15 @@ fn a_settings_file_with_one_key_keeps_the_default_of_the_other() {
     let dir = scratch("settings-partial");
     let path = dir.join("a.json");
     std::fs::write(&path, br#"{"enabled": false}"#).unwrap();
-    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: false, minutes: 10 });
+    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: false, ..Default::default() });
     std::fs::write(&path, br#"{"minutes": 3}"#).unwrap();
-    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: true, minutes: 3 });
+    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { minutes: 3, ..Default::default() });
+    // A file written before the other two switches existed keeps its interval, and they are on.
+    std::fs::write(&path, br#"{"enabled": true, "minutes": 10}"#).unwrap();
+    assert_eq!(
+        AutosaveSettings::load(&path),
+        AutosaveSettings { enabled: true, minutes: 10, backup: true, unsaved: true }
+    );
 }
 
 #[test]
@@ -140,9 +147,9 @@ fn the_interval_is_kept_between_one_and_120_minutes() {
     assert_eq!(AutosaveSettings::load(&path).minutes, 1);
     std::fs::write(&path, br#"{"enabled": true, "minutes": 100000}"#).unwrap();
     assert_eq!(AutosaveSettings::load(&path).minutes, 120);
-    AutosaveSettings { enabled: true, minutes: 500 }.save(&path).unwrap();
+    AutosaveSettings { minutes: 500, ..Default::default() }.save(&path).unwrap();
     assert_eq!(AutosaveSettings::load(&path).minutes, 120);
-    assert_eq!(AutosaveSettings { enabled: true, minutes: 0 }.interval(), Duration::from_secs(60));
+    assert_eq!(AutosaveSettings { minutes: 0, ..Default::default() }.interval(), Duration::from_secs(60));
 }
 
 #[test]

@@ -46,6 +46,7 @@ pub mod pzfx;
 pub mod recent;
 pub mod recovery;
 pub mod rpc3;
+pub mod safety_copies;
 pub mod sas;
 pub mod sav;
 pub mod save;

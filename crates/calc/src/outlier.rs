@@ -2,6 +2,7 @@
 //!
 //! The rules follow what Origin reports for `grubbs` and `qtest` (see `docs/spec/statistics.md`, section 10).
 
+use crate::util::{flat, mean, spread};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// Which end of the data the suspect value is at.
@@ -84,8 +85,9 @@ pub fn grubbs(data: &[f64], alpha: f64) -> Result<Grubbs, OutlierError> {
         return Err(OutlierError::TooFew { needed: 3, have: n });
     }
     let nf = n as f64;
-    let mean = valid.iter().map(|(_, v)| v).sum::<f64>() / nf;
-    let sd = (valid.iter().map(|(_, v)| (v - mean).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt();
+    let numbers: Vec<f64> = valid.iter().map(|(_, v)| *v).collect();
+    let mean = mean(&numbers);
+    let sd = (spread(&numbers) / (nf - 1.0)).sqrt();
     if sd == 0.0 || !sd.is_finite() {
         return Err(OutlierError::AllEqual);
     }
@@ -159,7 +161,7 @@ pub fn dixon_q(data: &[f64], alpha: f64) -> Result<DixonQ, OutlierError> {
     valid.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
     let (lo, hi) = (valid[0], valid[n - 1]);
     let range = hi.1 - lo.1;
-    if range == 0.0 {
+    if flat(&valid.iter().map(|(_, v)| *v).collect::<Vec<_>>()) {
         return Err(OutlierError::AllEqual);
     }
     let q_low = (valid[1].1 - lo.1) / range;

@@ -18,6 +18,7 @@ use std::sync::Arc;
 use crate::dist::f_upper_p;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, Model, ParamSpec};
 use crate::report::{FitError, FitReport, Parameter, Statistics, Weighting};
+use crate::rounding::{above, mean_and_spread, rounding_ss};
 
 /// One dataset of a global fit.
 #[derive(Debug, Clone, PartialEq)]
@@ -293,10 +294,10 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         let range = start[d]..start[d + 1];
         let idx: Vec<usize> = range.clone().filter(|&k| combined.fitted[k].is_finite()).collect();
         let n_d = idx.len();
-        let sw: f64 = idx.iter().map(|&k| stack_w[k]).sum();
-        let ybar = if sw > 0.0 { idx.iter().map(|&k| stack_w[k] * stack_y[k]).sum::<f64>() / sw } else { f64::NAN };
-        let tss: f64 = idx.iter().map(|&k| stack_w[k] * (stack_y[k] - ybar).powi(2)).sum();
+        let (y_d, w_d): (Vec<f64>, Vec<f64>) = idx.iter().map(|&k| (stack_y[k], stack_w[k])).unzip();
+        let (_, tss) = mean_and_spread(&y_d, &w_d);
         let rss: f64 = idx.iter().map(|&k| stack_w[k] * combined.residuals[k].powi(2)).sum();
+        let rss = above(rss, rounding_ss(&w_d, |i| y_d[i], tss));
         tss_sum += tss;
         n_sum += n_d;
         let params: Vec<Parameter> = (0..np)

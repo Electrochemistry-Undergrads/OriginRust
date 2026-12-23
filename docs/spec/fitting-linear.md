@@ -88,8 +88,12 @@ Let `n` be the number of usable points, `p` the number of free parameters, `w_i`
   the same fit (0.7857 for the noisy line), which can be computed from the covariance matrix if a
   later screen wants it.
 - **Exact data.** On a perfect line Origin returns standard errors of exactly 0, `r` = 1 and a
-  fit status of "Succeeded(101)". We return errors of the order of 1e-16 (the residual sum of
-  squares is rounding noise); the test accepts 1e-12 absolute.
+  fit status of "Succeeded(101)". So do we since T762: a residual sum of squares counts as 0 up to
+  `sum w (2 eps L)^2 + (64 eps)^2 TSS`, with `L` the size of y plus what the rounding of x moves the curve
+  by. A coefficient that is then no more than rounding is 0 and has no t and p; the others have p = 0, and F
+  is infinite with p = 0. This holds for the line, the polynomials, the multiple regression, the line with X
+  errors, the best subsets and a nonlinear fit that reaches the last digits (in practice a line). What Origin
+  prints for t, p and F was not recorded.
 - **No degrees of freedom** (as many parameters as points). Origin returns zero errors and blank
   probabilities (`nlfit`, status 102) or leaves the errors unset (`fitlr`, `fitpoly`). We return
   NaN for errors, t, probability and confidence limits, NaN for adjusted R-square and a warning.

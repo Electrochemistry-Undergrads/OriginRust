@@ -12,6 +12,7 @@
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
+use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct XErrOptions {
@@ -117,11 +118,15 @@ pub fn fit_linear_xerr(
     let cov_ab = -xadj_bar * var_b;
 
     let s: f64 = (0..n).map(|i| w[i] * (py[i] - a - b * px[i]).powi(2)).sum();
+    let (_, tss) = mean_and_spread(&py, &w);
+    // Points on the line but for the rounding of x and y have no error, and coefficients that are only rounding are 0.
+    let noise = rounding_ss(&w, |i| py[i].abs() + (b * px[i]).abs(), tss);
+    let s = above(s, noise);
+    let (a, b) = if s == 0.0 { (coefficient(a, noise, var_a), coefficient(b, noise, var_b)) } else { (a, b) };
     let dof = n - 2;
     let reduced = if dof > 0 { s / dof as f64 } else { f64::NAN };
     let scale = if opts.scale_errors && dof > 0 { reduced } else { 1.0 };
     let (se_a, se_b) = ((var_a * scale).sqrt(), (var_b * scale).sqrt());
-    let tss: f64 = (0..n).map(|i| w[i] * (py[i] - ybar).powi(2)).sum();
     let r2 = if tss > 0.0 { 1.0 - s / tss } else { f64::NAN };
     let adj = if dof > 0 && tss > 0.0 { 1.0 - reduced / (tss / (n - 1) as f64) } else { f64::NAN };
     let tcrit = if dof > 0 { t_critical(opts.confidence_level, dof) } else { f64::NAN };
@@ -150,7 +155,7 @@ pub fn fit_linear_xerr(
         warnings.push("there are no degrees of freedom left; standard errors and probabilities are not defined".into());
     }
     let anova = (dof > 0).then(|| {
-        let model_ss = tss - s;
+        let model_ss = (tss - s).max(0.0);
         let f = model_ss / (s / dof as f64);
         Anova {
             model_df: 1,

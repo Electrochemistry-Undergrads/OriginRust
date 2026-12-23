@@ -147,6 +147,13 @@ pub(super) fn run(
         num(w.anova.f),
         num(w.anova.p)
     ));
+    if w.anova.df_between > 0.0 && !w.anova.f.is_finite() {
+        notes.push(
+            "The lanes of a group do not differ, so there is no error: groups that differ have a probability of 0, and \
+             F is not defined if none do."
+                .to_string(),
+        );
+    }
     // T620: Tukey-Kramer comparisons of every pair.
     for pair in &w.pairs {
         notes.push(format!(
@@ -309,5 +316,33 @@ mod tests {
         assert_eq!(cols[3], ("Lane index".to_string(), "Lane fold change".to_string()));
         let bad = WesternSpec { control: "x".into(), ..Default::default() };
         assert!(p.analyze(&Request { columns: vec![g, t, l], rows: RowRange::All, tool: Tool::Western(bad) }).is_err());
+    }
+    /// T762: lanes whose ratios agree within each group leave no error, and the sheet and the notes say so.
+    #[test]
+    fn lanes_that_agree_within_their_groups() {
+        let mut p = Project::new("t");
+        let book = p.add_workbook("blot");
+        let groups = ["c", "a", "h"].map(|g| [g.to_string(), g.to_string(), g.to_string()]).concat();
+        let loading: Vec<f64> = (0..9).map(|i| 1.3 + 0.7 * f64::from(i)).collect();
+        let bands = |ratio: [f64; 3]| loading.iter().enumerate().map(|(i, l)| ratio[i / 3] * l).collect::<Vec<f64>>();
+        let mut column = |data| p.add_column(book, 0, Designation::Y, data).unwrap();
+        let g = column(ColumnData::text(groups));
+        let (t, same) =
+            (column(ColumnData::numeric(bands([0.6, 0.9, 0.6]))), column(ColumnData::numeric(bands([0.3; 3]))));
+        let l = column(ColumnData::numeric(loading.clone()));
+        let mut run = |target| {
+            let tool = Tool::Western(WesternSpec::default());
+            p.analyze(&Request { columns: vec![g, target, l], rows: RowRange::All, tool }).unwrap()
+        };
+        let out = run(t);
+        let rows = &out.table.as_ref().unwrap().rows;
+        // Welch and Dunnett of a and h against c.
+        assert_eq!((rows[1].1[8], rows[1].1[9], rows[2].1[9]), (0.0, 0.0, 1.0));
+        assert!(rows[2].1[8].is_nan() && rows.iter().all(|r| r.1[2] == 0.0), "{rows:?}");
+        assert!(out.notes.iter().any(|n| n.contains("F(2, 6) = inf, Prob 0;")), "{:?}", out.notes);
+        assert!(out.notes.iter().any(|n| n.starts_with("The lanes of a group do not differ")), "{:?}", out.notes);
+        let out = run(same);
+        assert!(out.notes.iter().any(|n| n.contains("F(2, 6) = --, Prob --;")), "{:?}", out.notes);
+        assert!(out.notes.iter().any(|n| n.starts_with("The lanes of a group do not differ")), "{:?}", out.notes);
     }
 }

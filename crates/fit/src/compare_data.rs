@@ -91,12 +91,15 @@ pub fn compare_datasets(a: &FitReport, b: &FitReport, shared: &FitReport) -> Res
         .zip(&b.params)
         .map(|(x, y)| {
             let se = x.std_error.hypot(y.std_error);
-            let t = (x.value - y.value) / se;
+            let difference = x.value - y.value;
+            // Two fits without error: values that differ by rounding are equal.
+            let equal = se == 0.0 && difference.abs() <= 1e-12 * x.value.abs().max(y.value.abs());
+            let t = if equal { f64::NAN } else { difference / se };
             ParamDifference {
                 name: x.name.clone(),
                 value: [x.value, y.value],
                 std_error: [x.std_error, y.std_error],
-                difference: x.value - y.value,
+                difference,
                 t,
                 prob: t_two_sided_p(t, df2),
             }

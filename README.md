@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/sheaf.png" width="128" height="128" alt="Sheaf bronze S logo">
+  <img src="docs/brand/sheaf.png" width="128" height="128" alt="Argos bronze S logo">
 </p>
 
 <h1 align="center">Argos</h1>
@@ -34,9 +34,8 @@
 
 ## Current status
 
-**Argos** (formerly Sheaf) is the app in this repository; the repository is still named **OriginRust**.
-The existing bronze S logo is retained for now. The desktop app, CLI, MCP server and installer use the
-Argos name.
+**Argos** is the scientific data analysis and graphing app in this repository, **OriginRust**.
+It includes a native desktop app, CLI, MCP server and installer.
 
 Argos is in early development, with working workbook, graphing, analysis and fitting workflows.
 The [feature parity audit](docs/spec/feature-parity.md), rechecked against the code on 2026-12-23,
@@ -52,11 +51,6 @@ interactive app check or new comparisons with Origin.
   consoles and COM automation remain incomplete or missing. See the
   [parity table](docs/spec/feature-parity.md) for specific limits and the
   [task index](docs/tasks/README.md) for implementation status.
-
-> [!IMPORTANT]
-> The rename does not include migration: old `.sheaf` projects and `.opj.sheaf` companions are not
-> read, and settings, templates and recovery files in old Sheaf folders are not loaded. Updating an
-> installed Sheaf copy adds Argos beside it; it does not remove the old programs or menu entries.
 
 ## Features
 
@@ -354,7 +348,7 @@ Argos is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
 Copyright (c) 2026 Argos contributors. Project notices are in [NOTICE](NOTICE).
 
 Third-party dependencies and their bundled fonts retain their own licenses and notices; see
-[ATTRIBUTION.md](ATTRIBUTION.md). The retained bronze S logo was created by the project owner.
+[ATTRIBUTION.md](ATTRIBUTION.md). The bronze S logo was created by the project owner.
 
 <sub>Origin and OriginPro are products of OriginLab; these names describe compatible workflows and file formats.
 Argos is an independent project and is not affiliated with, sponsored by, or endorsed by OriginLab.</sub>

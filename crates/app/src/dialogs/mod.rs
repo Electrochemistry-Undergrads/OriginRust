@@ -26,6 +26,7 @@ pub mod data_set;
 pub mod details_look;
 pub mod dist_options;
 pub mod error_bars;
+pub mod estimation_size;
 pub mod export;
 pub mod export_excel;
 pub mod export_sheet;

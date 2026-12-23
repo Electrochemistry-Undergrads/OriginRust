@@ -59,6 +59,7 @@ pub use acf::AcfSpec;
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
+pub use argos_calc::estimation_size::{EstimatedParameter, EstimationPlan, IntervalSide};
 /// What [`Tool::MixtureDesign`] makes (T386).
 pub use argos_calc::mixture::{MixtureKind, MixtureOptions as MixtureDesignSpec};
 pub use argos_calc::montecarlo::{
@@ -80,6 +81,7 @@ pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
+pub use estimation_size::{EstimationGoal, EstimationSpec};
 pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
@@ -2652,6 +2654,7 @@ mod curves;
 mod decompose;
 mod dist;
 mod doe;
+mod estimation_size;
 mod expsmooth;
 mod filters;
 mod forest;
@@ -2662,6 +2665,7 @@ mod montecarlo;
 mod multivariate;
 mod partcorr;
 mod power;
+mod power_curve;
 mod qpcr;
 mod quantreg;
 mod rarechart;
@@ -2685,7 +2689,8 @@ pub use argos_calc::{
 pub use manip::{
     MedianFilterSpec, ReduceDupSpec, Shift, SubtractLineSpec, TranslateAxis, TranslateSpec, dup_method_name,
 };
-pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSpec, power_analysis};
+pub use power::{PowerGoal, PowerKind, PowerOutput, PowerSide, PowerSpec, power_analysis};
+pub use power_curve::PowerCurve;
 
 impl Project {
     /// A new graph with a column plot of each (bin centre, count) pair of columns.

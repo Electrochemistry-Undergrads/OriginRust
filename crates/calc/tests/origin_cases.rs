@@ -382,6 +382,7 @@ fn power_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
         PowerError::NoEffect => -187.0,
         PowerError::BelowLowest { .. } => -186.0,
         PowerError::BadPower => -204.0,
+        PowerError::WrongSide | PowerError::TooLarge { .. } => unreachable!("not for the t tests and the ANOVA"),
     };
     let rc_only = |e: PowerError| BTreeMap::from([("rc".into(), vec![code(&e)])]);
     if args["mode"].as_u64() == Some(0) {

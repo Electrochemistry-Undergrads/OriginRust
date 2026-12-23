@@ -1502,8 +1502,53 @@ pub enum PowerTestArg {
     TwoProportions,
     /// One variance (--mean1) against a hypothesized one (--mean2), chi-square.
     OneVariance,
-    /// Two variances (--mean1, --mean2), F.
+    /// Two variances (--mean1, --mean2), Levene and F (--variance-method).
     TwoVariances,
+    /// One Poisson rate (--mean1) against a hypothesized one (--mean2), normal approximation.
+    OnePoissonRate,
+    /// Two Poisson rates (--mean1, --mean2), normal approximation.
+    TwoPoissonRates,
+}
+
+/// The side of a one-sided power (`analyze power --side`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum PowerSideArg {
+    /// The alternative value (one sample) or the first group's (two samples) is the larger one.
+    Greater,
+    Less,
+}
+
+/// The tests of two variances (`analyze power --variance-method`).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum VarianceMethodArg {
+    Both,
+    Levene,
+    F,
+}
+
+/// The parameter of `analyze estimation-size`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum EstimatedParameterArg {
+    /// Mean of a normal population; --value is the standard deviation.
+    Mean,
+    /// Standard deviation of a normal population.
+    Sd,
+    /// Variance of a normal population.
+    Variance,
+    /// Proportion (binomial).
+    Proportion,
+    /// Poisson rate, with --exposure.
+    PoissonRate,
+    /// Poisson mean.
+    PoissonMean,
+}
+
+/// The confidence interval of `analyze estimation-size`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum EstimationSideArg {
+    TwoSided,
+    LowerBound,
+    UpperBound,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
@@ -2964,8 +3009,8 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         plot: ComparisonPlotArgs,
     },
-    /// Power or sample size of a t test, the one-way ANOVA, or a proportion or variance test (Origin's Power and Sample
-    /// Size tools). Needs no data file: give --sizes to get the power of those sample sizes, or --powers to get the smallest sample
+    /// Power or sample size of a t test, the one-way ANOVA, or a proportion, variance or Poisson rate test (Origin's Power
+    /// and Sample Size tools). Needs no data file: give --sizes to get the power of those sample sizes, or --powers to get the smallest sample
     /// sizes (per group for two samples and the ANOVA) that reach those powers.
     Power {
         #[arg(long, value_enum, default_value_t = PowerTestArg::TwoSample)]
@@ -2977,12 +3022,15 @@ pub enum AnalyzeTool {
         #[arg(long, value_delimiter = ',')]
         powers: Vec<f64>,
         /// t tests: the mean (first group), or the mean of the sample; with --mean2 the hypothesized or second
-        /// mean (paired: the mean difference with --mean2 0). Proportion and variance tests: the proportion or
-        /// variance, with --mean2 the hypothesized or second one.
+        /// mean (paired: the mean difference with --mean2 0). Proportion, variance and rate tests: the proportion,
+        /// variance or rate, with --mean2 the hypothesized or second one.
         #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
         mean1: f64,
         #[arg(long, default_value_t = 1.0, allow_negative_numbers = true)]
         mean2: f64,
+        /// Several alternative values, comma-separated, in place of --mean1 (one sample) or --mean2 (two groups).
+        #[arg(long, value_delimiter = ',', allow_negative_numbers = true)]
+        alternatives: Vec<f64>,
         /// Standard deviation (pooled; of the differences when paired; the root of the error mean square for the ANOVA).
         #[arg(long, default_value_t = 1.0)]
         sd: f64,
@@ -2995,21 +3043,72 @@ pub enum AnalyzeTool {
         /// Significance level.
         #[arg(long, default_value_t = 0.05)]
         alpha: f64,
-        /// One-sided (upper) test instead of two-sided.
+        /// One-sided test, in the direction of the difference, instead of two-sided.
         #[arg(long)]
         one_sided: bool,
+        /// Proportion, variance and rate tests: a one-sided test for this side.
+        #[arg(long, value_enum)]
+        side: Option<PowerSideArg>,
         /// Two-proportion and two-variance tests: the second group's size over the first's.
         #[arg(long, default_value_t = 1.0)]
         ratio: f64,
-        /// Two-proportion test: the pooled z test.
+        /// Two-proportion test: the pooled z test. It is the default.
         #[arg(long)]
         pooled: bool,
+        /// Two-proportion test: the unpooled z test.
+        #[arg(long, conflicts_with = "pooled")]
+        unpooled: bool,
         /// One-proportion test: the exact binomial test.
         #[arg(long)]
         exact: bool,
+        /// Two-variance test: Levene's test, the F test or both.
+        #[arg(long, value_enum, default_value_t = VarianceMethodArg::Both)]
+        variance_method: VarianceMethodArg,
+        /// Poisson rate tests: the exposure of one observation; two values, comma-separated, for two groups.
+        #[arg(long, value_delimiter = ',')]
+        exposure: Vec<f64>,
+        /// Also draw the power curve: the power against the alternative value, one line per sample size.
+        #[arg(long)]
+        curve: bool,
         /// Write the table to this file (CSV or text, by extension).
         #[arg(long)]
         export: Option<std::path::PathBuf>,
+        /// Save the project (the table and the power curves) to this file.
+        #[arg(long)]
+        save: Option<std::path::PathBuf>,
+    },
+    /// Sample size for estimation (Origin's Sample Size for Estimation): the smallest sample whose confidence interval has
+    /// a margin of error of --margins, or the margins of error of --sizes. Needs no data file.
+    EstimationSize {
+        #[arg(long, value_enum, default_value_t = EstimatedParameterArg::Mean)]
+        parameter: EstimatedParameterArg,
+        /// The value expected: the standard deviation (also for the mean), variance, proportion, rate or mean.
+        #[arg(long)]
+        value: f64,
+        /// Wanted margins of error to find sample sizes for, comma-separated.
+        #[arg(long, value_delimiter = ',', conflicts_with = "sizes")]
+        margins: Vec<f64>,
+        /// Sample sizes to find the margin of error of, comma-separated.
+        #[arg(long, value_delimiter = ',')]
+        sizes: Vec<f64>,
+        /// Confidence level in percent.
+        #[arg(long, default_value_t = 95.0)]
+        level: f64,
+        /// A two-sided interval, or a lower or upper bound only.
+        #[arg(long, value_enum, default_value_t = EstimationSideArg::TwoSided)]
+        interval: EstimationSideArg,
+        /// Mean: the population standard deviation is known (normal instead of Student quantiles).
+        #[arg(long)]
+        sd_known: bool,
+        /// Poisson rate: the exposure of one observation.
+        #[arg(long, default_value_t = 1.0)]
+        exposure: f64,
+        /// Write the table to this file (CSV or text, by extension).
+        #[arg(long)]
+        export: Option<std::path::PathBuf>,
+        /// Save the project to this file.
+        #[arg(long)]
+        save: Option<std::path::PathBuf>,
     },
     /// Acceptance sampling by attributes (T369): the single sampling plan with the smallest sample that
     /// meets both risks at the AQL and LTPD, or a plan given with --n and --c, with its OC curve; with --lot

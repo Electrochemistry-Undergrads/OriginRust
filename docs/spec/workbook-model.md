@@ -830,7 +830,8 @@ Basic worksheet toolbar/font/row-growth behaviour was measured in Origin 2016 on
 Column > Fill Column With (and the column header's Fill Column with) > A set of Numbers..., A set of
 Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Functions `patternN`,
 `patternD`, `patternT`. Measured by running them from LabTalk (`tools/origin-ref/run-labtalk-lines.ps1`,
-`re-workspace/scratch/t74/f1` and `f2`, local only) and copied in `sheaf_core::fill_pattern`
+`re-workspace/scratch/t74/f1` and `f2`, local only; the patternD cases below were run again on 2026-12-14,
+`re-workspace/scratch/t74-windows/patternD.out.txt`) and copied in `sheaf_core::fill_pattern`
 (tests `crates/core/src/fill_pattern/tests.rs` hold the measured cases):
 
 - **Run**: from `from` toward `to` by `inc`, `to` included when a step lands on it (1 to 10 by 3 is 1, 4,
@@ -839,7 +840,7 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
 - **Repeat mode**: each value `onerepeat` times in a row, the run `seqrepeat` times (1 to 3, 2 and 3 gives
   1, 1, 2, 2, 3, 3 three times, 18 rows); the set size is not used.
 - **Random mode**: `size` values drawn from the run with replacement (1 to 4, size 7 gave 4 3 3 1 2 2 1).
-  Random dates have no size: they fill as many rows as the sheet has (9 there).
+  Random dates without a size fill as many rows as the sheet has (9 there); the window always gives a size (Auto).
 - **Dates and times**: the unit is a fixed length: a week is 7 days, a **month 31 days** (Jan 31 by one
   month: Jan 31, Mar 3, Apr 3, May 4, Jun 4) and a **year 365 days** (2024-01-01 plus a year is
   2024-12-31); seconds, minutes and hours as fractions of a day. The column becomes a Date column (Origin
@@ -850,11 +851,52 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   as in `Boston "New York" Chicago`. A number item is stored as a number. Sheaf rejects an unmatched
   quote and keeps the dialog open for correction. Origin documents paired quotes. Its handling of literal
   quotes and malformed input remains unmeasured. [OriginLab's patternT reference](https://docs.originlab.com/x-function/ref/patternt/)
-- **Window** (Sheaf's layout, Origin's window not opened): From, To, Increment (with the unit list for dates;
-  Date or Time), Mode Repeat or Random, the repeat counts or the set size. Defaults as the X-Functions: 1 to
-  10 by 1, each once, the run once, a set of 10; dates from today for ten days by a day; times 00:00 to
-  12:00 by an hour. OK fills every selected column, one undo step ("Fill column"); a refused fill (no
-  value, no text item) keeps the window open with the reason.
+- **Windows** (measured 2026-12-12 and captured again 2026-12-14 by opening the three X-Function windows with
+  `tools/origin-ref/origin-dialog.ps1 -Command 'patternN irng:=col(3) -d;'` (also `patternD`, `patternT`) on a 5-row
+  and a 20-row sheet; control lists (`*.controls.txt`) and pictures (`*.png`), local only, in
+  `re-workspace/scratch/t74-windows/`: `n1` (Numbers: `first`, `n2` repeats 2 and 3, `n3` Random, `n4` Auto
+  unticked and 7 typed), `n5-20rows`, `d1` (Date), `d2-time` (Time, and `d4` Random on Time), `d5-daterandom`,
+  `d6-time-display` (Time with another Display), `t1` (Text: `first` empty, `t2` with `a b "c d"`);
+  the ComboBox lines of the lists hold every Display and unit item). What a list does not show, the greyed state, is
+  read from the picture (`n1/n3.png`). The Display lists, From/To and Totals that depend on the date and time of day
+  are given below as they were on 2026-12-14, 04:15.
+  All three are X-Function windows titled "<description>: <function>" (`A set of Numbers: patternN`, `A set of
+  Date/Time Values: patternD`, `Arbitrary set of Text&Numeric Values: patternT`), with the Dialog Theme row, the
+  Description row (`Set column value for the selected column with numeric patterned data`, `... with date/time
+  patterned data`, `... with arbitrary strings patterned data`), a bordered group of rows (bold label left,
+  box at x 214 of the group), and OK and Cancel at the bottom right. The rows, top to bottom:
+  - Numbers: From 1, To 10, Increment 1, Mode (Repeat ticked, Random), Repeat Times for Each Value 1, Repeat
+    Times for The Sequence 1, Total Number of Whole Set.
+  - Date/Time: Format (Date ticked, Time), Display (a list), From, To, Increment 1, Increment Unit (Second,
+    Minute, Hour selected, Day, Week, Month, Year), then Mode, the two repeat counts and the Total as above.
+    Date format: Display has 22 items (today's date as `12/14/2026`, the long date, `Dec 14`, `12/14`, `14`,
+    `Mon` (the weekday), `M`, `2026`, `26`, the date with `HH:mm` and `HH:mm:ss`, `yyMMdd`, `yyMMdd HH:mm`, `yyMMdd HH:mm:ss`,
+    `yyMMdd HHmm`, `yyMMdd HHmmss`, `Dec`, `D`, `Q4`, two Global Custom items (a date with dashes and a time of day)
+    and Custom Display); From is today and To ten days later (12/14/2026 and 12/24/2026, shown in the Display;
+    date boxes with a drop-down and a spin button), Total 241 (ten days by the Hour unit, both ends counted). Time format: Display has 18 items (`HH:mm` selected, `HH`, `HH:mm:ss`, `HH:mm:ss.##`,
+    `hh pm`, `hh:mm pm`, `mm:ss`, `mm:ss.##`, `HHmm`, `HHmmss`, `HH:mm:ss.###`, `DDD`, `DDD:HH`, `DDD:HH:mm`,
+    `DDD:HH:mm:ss`, `DDD:HH:mm:ss.##`, `DDD:HH:mm:ss.######`, Custom Display); From and To are plain boxes
+    reading `00:00` and the time of day of the moment the window opened (`04:15`; with `HH:mm:ss.##` picked
+    in a later run: `00:00:00.00` and `04:35:43.83`), Total 5 (hours 0 to 4 by the Hour unit). Choosing Time
+    shows its list with `HH:mm` selected. The Time window is 3 px taller than the Date one (406 px against
+    403 px, `d2-time` and `d1`); the Random state of both is in `d2-time/d4` and `d5-daterandom/d5`.
+  - Text: Text to Repeat (a multi-line box 93 px high, where an edit box is 18 px), the blue hint `Use whitespace as
+    separator, eg. Boston "New York" Chicago` under it, Mode, the two repeat counts and the Total (10 while the
+    box is empty). While the box is empty a red line at the bottom reads `Text to Repeat can not be empty.` and
+    OK is greyed; typing removes it (`a b "c d"` gave Total 3 = the three items).
+  - The Total Number of Whole Set is a blue read-only number in Repeat mode: items of the run times the two
+    repeat counts (10 values, 2 and 3: 60, `n1/n2`; a three-item text: 3, `t1/t2`). **Random** mode greys (does not hide) both
+    repeat counts and turns the Total into a box with an **Auto** check box to its right, ticked: Auto shows the
+    number of rows of the sheet (a 5-row sheet showed 5 in `n1/n3`, a 20-row sheet showed 20 in `n5-20rows/n5`, for an empty target column);
+    unticked, the box is typed in (7 was taken, `n1/n4`). The window is wider by the Auto box (406 px
+    against 371 px for Numbers, `n1/n3` and `n1/first`). Dates and text
+    take the same Mode, repeat counts and Total as numbers (patternD does repeat each value and the run: dates
+    1 to 3 with 2 and 2 wrote 12 rows; a random set of size 4 wrote 4 values; a time fill 0 to 0.1 by an hour
+  with each value twice wrote 0, 0, 1/24, 1/24, 2/24, 2/24; raw output
+  `re-workspace/scratch/t74-windows/patternD.out.txt`, script `patternD.lines.txt`).
+  Sheaf's own choices, not Origin measurements: OK fills every selected column in one undo step ("Fill column"),
+  and a refused fill (no text item, unmatched quote) keeps the window open with the reason. Not measured: the Custom Display and Global Custom items (Sheaf
+  greys them, it has no user formats), and the date boxes' spin-button steps.
 - **Row Numbers, Uniform Random Numbers, Normal Random Numbers** (T63 group H, 2026-11-19, documented; row counts
   measured in Origin 2016 on 2026-12-02, `re-workspace/scratch/t63-fill`, local only). They have no window: they
   fill every selected column at once, one undo step ("Fill column"), from the Column menu or the column header's

@@ -48,7 +48,18 @@ fn random_numbers_draw_size_values_from_the_run_with_replacement() {
 }
 
 fn dates(unit: DateUnit, from: f64, to: f64, inc: f64) -> Vec<f64> {
-    let p = FillPattern::Dates { time: false, from, to, inc, unit, mode: FillMode::Repeat };
+    let p = FillPattern::Dates {
+        time: false,
+        from,
+        to,
+        inc,
+        unit,
+        mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
+    };
     numbers(&p)
 }
 
@@ -84,6 +95,10 @@ fn dates_step_by_fixed_lengths_as_origin() {
         inc: 90.0,
         unit: DateUnit::Minute,
         mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     match generate(&p, 0, 1).unwrap() {
         FillValues::Numbers(v, f) => {
@@ -107,6 +122,10 @@ fn random_dates_fill_as_many_rows_as_the_sheet_has() {
         inc: 1.0,
         unit: DateUnit::Day,
         mode: FillMode::Random,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     match generate(&p, 9, 3).unwrap() {
         FillValues::Numbers(v, _) => {
@@ -162,6 +181,10 @@ fn a_fill_writes_from_the_first_row_and_keeps_the_rows_below() {
         inc: 1.0,
         unit: DateUnit::Day,
         mode: FillMode::Repeat,
+        each: 1,
+        sequence: 1,
+        size: 0,
+        format: None,
     };
     p.fill_pattern(d, &dp, 1).unwrap();
     assert!(matches!(p.column(d).unwrap().format, NumberFormat::Date(_)));
@@ -208,4 +231,46 @@ fn quick_fills_cover_every_row_of_the_sheet() {
     let big = QuickFill::Uniform.values(20_000, 12);
     let mean = big.iter().sum::<f64>() / big.len() as f64;
     assert!((mean - 0.5).abs() < 0.01, "mean {mean}");
+}
+
+#[test]
+fn dates_repeat_and_draw_a_set_of_the_asked_size_as_origin() {
+    // Origin (patternD, run 2026-12-14, re-workspace/scratch/t74-windows/patternD.out.txt): 2026-01-01 to 01-03 by a
+    // day with each value twice and the run twice wrote 12 rows (1 1 2 2 3 3, again); a random set of size 4
+    // wrote 4 rows; a time fill 0 to 0.1 by an hour with each value twice wrote 0 0 1/24 1/24 2/24 2/24.
+    let date = |mode, each, sequence, size| FillPattern::Dates {
+        time: false,
+        from: 2461041.0,
+        to: 2461043.0,
+        inc: 1.0,
+        unit: DateUnit::Day,
+        mode,
+        each,
+        sequence,
+        size,
+        format: None,
+    };
+    assert_eq!(
+        numbers(&date(FillMode::Repeat, 2, 2, 0)),
+        [
+            2461041.0, 2461041.0, 2461042.0, 2461042.0, 2461043.0, 2461043.0, 2461041.0, 2461041.0, 2461042.0,
+            2461042.0, 2461043.0, 2461043.0
+        ]
+    );
+    assert_eq!(numbers(&date(FillMode::Random, 1, 1, 4)).len(), 4);
+    let time = FillPattern::Dates {
+        time: true,
+        from: 0.0,
+        to: 0.1,
+        inc: 1.0,
+        unit: DateUnit::Hour,
+        mode: FillMode::Repeat,
+        each: 2,
+        sequence: 1,
+        size: 0,
+        format: None,
+    };
+    let v = numbers(&time);
+    assert_eq!(v.len(), 6);
+    assert!((v[2] - 1.0 / 24.0).abs() < 1e-12 && (v[5] - 2.0 / 24.0).abs() < 1e-12, "{v:?}");
 }

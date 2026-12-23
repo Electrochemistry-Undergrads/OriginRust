@@ -4366,7 +4366,11 @@ impl SheafApp {
             }
             Action::PlotUserTemplate { book, columns, name } => self.plot_user_template(book, columns, &name),
             Action::FillPattern { kind, columns } => {
-                self.fill_pattern = Some(crate::dialogs::fill_pattern::FillPatternDialog::new(kind, columns));
+                let rows = columns
+                    .first()
+                    .and_then(|c| self.doc.project().locate(*c))
+                    .map_or(0, |(_, sheet, _)| sheet.row_count());
+                self.fill_pattern = Some(crate::dialogs::fill_pattern::FillPatternDialog::new(kind, columns, rows));
             }
             Action::CopyShape { graph, layer, shape, cut } => {
                 let copied = self.doc.project().graph(graph).is_some_and(|g| crate::shape_clip::copy(g, layer, shape));

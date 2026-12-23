@@ -1,11 +1,14 @@
 //! Column > Fill Column With > A set of Numbers..., A set of Date/Time values... and Arbitrary set of
-//! Text&Numeric values... (T74): one window with the fields of Origin's `patternN`, `patternD` and
-//! `patternT`. The fill itself is `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`,
-//! "Fill Column With patterns".
+//! Text&Numeric values... (T74): one window with the controls of Origin's `patternN`, `patternD` and
+//! `patternT`, in Origin's order with its labels and defaults (measured 2026-12-12). The fill itself is
+//! `Project::fill_pattern`; rules in `docs/spec/workbook-model.md`, "Fill Column With patterns".
 
-use eframe::egui::{self, DragValue, RichText};
+use super::frame::{description_row, dialog_theme_row};
+use eframe::egui::{self, Color32, RichText};
 use sheaf_core::ColumnId;
+use sheaf_core::datetime::{self, DatePattern, TimePattern};
 use sheaf_core::fill_pattern::{DateUnit, FillMode, FillPattern};
+use sheaf_core::format::NumberFormat;
 
 /// Which of the three items opened the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,11 +19,21 @@ pub enum FillKind {
 }
 
 impl FillKind {
+    /// The window's title, as Origin's X-Function windows are named: "<description>: <function>".
     pub fn title(self) -> &'static str {
         match self {
-            FillKind::Numbers => "Fill Worksheet with a set of Numbers",
-            FillKind::Dates => "Fill Worksheet with a set of Date/Time values",
-            FillKind::Text => "Fill Worksheet with Arbitrary set of Text&Numeric values",
+            FillKind::Numbers => "A set of Numbers: patternN",
+            FillKind::Dates => "A set of Date/Time Values: patternD",
+            FillKind::Text => "Arbitrary set of Text&Numeric Values: patternT",
+        }
+    }
+
+    /// The Description row.
+    fn description(self) -> &'static str {
+        match self {
+            FillKind::Numbers => "Set column value for the selected column with numeric patterned data",
+            FillKind::Dates => "Set column value for the selected column with date/time patterned data",
+            FillKind::Text => "Set column value for the selected column with arbitrary strings patterned data",
         }
     }
 }
@@ -31,87 +44,275 @@ pub enum FillOutcome {
     Fill(Vec<ColumnId>, FillPattern),
 }
 
-/// Today's date as a date number (days, Origin's system), from the system clock (UTC).
-fn today() -> f64 {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    (secs / 86_400) as f64 + sheaf_core::datetime::UNIX_EPOCH_VALUE
+/// The fixed hint under the text box of the text window.
+const TEXT_HINT: &str = r#"Use whitespace as separator, eg. Boston "New York" Chicago"#;
+
+/// What the Total Number of Whole Set shows for an empty text box (Origin's default of the set size).
+const EMPTY_TEXT_TOTAL: usize = 10;
+
+/// One item of the Display list: its label and the column format it stands for (None where Sheaf
+/// has no such format: the greyed items).
+struct Display {
+    label: String,
+    format: Option<NumberFormat>,
+}
+
+/// Today's date as a date number (days, Origin's system) and now as a fraction of a day, both in
+/// local time, from the system clock.
+fn now() -> f64 {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    (secs + sheaf_core::localtime::local_utc_offset_seconds() as f64) / 86_400.0 + datetime::UNIX_EPOCH_VALUE
+}
+
+/// The Display list of a date fill: Origin's 22 items, in its order. Items that show today's date
+/// carry today's date as Origin does.
+fn date_displays(today: f64) -> Vec<Display> {
+    use DatePattern as D;
+    use TimePattern as T;
+    let date = |p: D| datetime::format_date(today, p);
+    let item = |label: String, format: Option<NumberFormat>| Display { label, format };
+    let mdy = date(D::Mdy);
+    let dt = |d: D, t: T| Some(NumberFormat::DateTime(d, t));
+    vec![
+        item(mdy.clone(), Some(NumberFormat::Date(D::Mdy))),
+        item(date(D::LongDate), Some(NumberFormat::Date(D::LongDate))),
+        item(date(D::MonthDay), Some(NumberFormat::Date(D::MonthDay))),
+        item(date(D::MonthDayNum), Some(NumberFormat::Date(D::MonthDayNum))),
+        item(date(D::DayOnly), Some(NumberFormat::Date(D::DayOnly))),
+        item(date(D::WeekdayShort), Some(NumberFormat::Date(D::WeekdayShort))),
+        item(date(D::WeekdayLetter), Some(NumberFormat::Date(D::WeekdayLetter))),
+        item(date(D::YearOnly), Some(NumberFormat::Date(D::YearOnly))),
+        item(date(D::Year2), Some(NumberFormat::Date(D::Year2))),
+        item(format!("{mdy} HH:mm"), dt(D::Mdy, T::Hm)),
+        item(format!("{mdy} HH:mm:ss"), dt(D::Mdy, T::Hms)),
+        item("yyMMdd".into(), Some(NumberFormat::Date(D::Yymmdd))),
+        item("yyMMdd HH:mm".into(), dt(D::Yymmdd, T::Hm)),
+        item("yyMMdd HH:mm:ss".into(), dt(D::Yymmdd, T::Hms)),
+        item("yyMMdd HHmm".into(), dt(D::Yymmdd, T::Hhmm)),
+        item("yyMMdd HHmmss".into(), dt(D::Yymmdd, T::Hhmmss)),
+        item(date(D::MonthShort), Some(NumberFormat::Date(D::MonthShort))),
+        item(date(D::MonthLetter), Some(NumberFormat::Date(D::MonthLetter))),
+        item(date(D::Quarter), Some(NumberFormat::Date(D::Quarter))),
+        // The user's custom formats of Origin's Options: Sheaf has none.
+        item(format!("{} (Global Custom1)", date(D::DmyDash)), None),
+        item("hh:mm:ss.#### (Global Custom2)".into(), None),
+        item("Custom Display".into(), None),
+    ]
+}
+
+/// The Display list of a time fill: Origin's 18 items.
+fn time_displays() -> Vec<Display> {
+    use TimePattern as T;
+    let item = |label: &str, p: Option<T>| Display { label: label.into(), format: p.map(NumberFormat::Time) };
+    vec![
+        item("HH:mm", Some(T::Hm)),
+        item("HH", Some(T::H)),
+        item("HH:mm:ss", Some(T::Hms)),
+        item("HH:mm:ss.##", Some(T::HmsCs)),
+        item("hh pm", Some(T::H12)),
+        item("hh:mm pm", Some(T::Hm12)),
+        item("mm:ss", Some(T::Ms)),
+        item("mm:ss.##", Some(T::MsCs)),
+        item("HHmm", Some(T::Hhmm)),
+        item("HHmmss", Some(T::Hhmmss)),
+        item("HH:mm:ss.###", Some(T::HmsMs)),
+        item("DDD", Some(T::ElapsedD)),
+        item("DDD:HH", Some(T::ElapsedDh)),
+        item("DDD:HH:mm", Some(T::ElapsedDhm)),
+        item("DDD:HH:mm:ss", Some(T::ElapsedDhms)),
+        item("DDD:HH:mm:ss.##", Some(T::ElapsedDhmsCs)),
+        item("DDD:HH:mm:ss.######", Some(T::ElapsedDhmsMicro)),
+        item("Custom Display", None),
+    ]
+}
+
+/// A row of the window: the label in bold and an edit box, greyed with the label when `enabled` is off.
+fn edit_row(ui: &mut egui::Ui, label: &str, value: &mut String, enabled: bool) {
+    let label = ui.add_enabled(enabled, egui::Label::new(RichText::new(label).strong()));
+    ui.add_enabled(enabled, egui::TextEdit::singleline(value).desired_width(120.0)).labelled_by(label.id);
+    ui.end_row();
+}
+
+/// Reads a whole number of 1 or more.
+fn count(text: &str) -> Option<usize> {
+    text.trim().parse::<usize>().ok().filter(|n| *n >= 1)
 }
 
 pub struct FillPatternDialog {
     pub kind: FillKind,
     columns: Vec<ColumnId>,
-    from: f64,
-    to: f64,
-    inc: f64,
+    /// The row count of the first column's sheet: what Auto gives a random set.
+    rows: usize,
+    from: String,
+    to: String,
+    inc: String,
     random: bool,
-    each: usize,
-    sequence: usize,
-    size: usize,
+    each: String,
+    sequence: String,
+    /// The Total Number of Whole Set typed when Auto is off (random mode).
+    size: String,
+    auto: bool,
     // Dates and times.
     time: bool,
-    date_from: String,
-    date_to: String,
     unit: DateUnit,
+    /// The chosen Display item (an index into the date or time list).
+    display: usize,
     // Text.
     text: String,
     problem: Option<String>,
 }
 
 impl FillPatternDialog {
-    /// A window for `columns` with Origin's defaults: 1 to 10 by 1, each value and the run once, a
-    /// random set of 10; dates from today for ten days by 1 day; times 00:00 to 12:00 by 1 hour.
-    pub fn new(kind: FillKind, columns: Vec<ColumnId>) -> Self {
-        let d = today();
-        let fmt = |v: f64| sheaf_core::datetime::format_date(v, sheaf_core::datetime::DatePattern::Iso);
-        FillPatternDialog {
+    /// A window for `columns` (`rows` is the sheet's row count) with Origin's defaults: numbers 1 to
+    /// 10 by 1; dates from today for ten days and times from 00:00 to now, both by 1 hour; each value
+    /// and the run once, a random set the size of the sheet (Auto).
+    pub fn new(kind: FillKind, columns: Vec<ColumnId>, rows: usize) -> Self {
+        let mut d = FillPatternDialog {
             kind,
             columns,
-            from: 1.0,
-            to: 10.0,
-            inc: 1.0,
+            rows,
+            from: "1".into(),
+            to: "10".into(),
+            inc: "1".into(),
             random: false,
-            each: 1,
-            sequence: 1,
-            size: 10,
+            each: "1".into(),
+            sequence: "1".into(),
+            size: "10".into(),
+            auto: true,
             time: false,
-            date_from: fmt(d),
-            date_to: fmt(d + 9.0),
-            unit: DateUnit::Day,
+            unit: DateUnit::Hour,
+            display: 0,
             text: String::new(),
             problem: None,
+        };
+        if kind == FillKind::Dates {
+            d.reset_range();
+        }
+        d
+    }
+
+    fn displays(&self) -> Vec<Display> {
+        if self.time { time_displays() } else { date_displays(now().floor()) }
+    }
+
+    /// The Display item's column format.
+    fn format(&self) -> Option<NumberFormat> {
+        self.displays().into_iter().nth(self.display).and_then(|d| d.format)
+    }
+
+    /// The From and To texts in the chosen Display: dates from today for ten days, times from 00:00 to now.
+    fn reset_range(&mut self) {
+        let today = now().floor();
+        let (from, to) = if self.time { (0.0, now() - today) } else { (today, today + 10.0) };
+        self.set_range(from, to);
+    }
+
+    fn set_range(&mut self, from: f64, to: f64) {
+        let format = self.format().unwrap_or(if self.time {
+            NumberFormat::Time(TimePattern::Hm)
+        } else {
+            NumberFormat::Date(DatePattern::Mdy)
+        });
+        self.from = format.format(from);
+        self.to = format.format(to);
+    }
+
+    /// Re-shows From and To in a newly chosen Display.
+    fn change_display(&mut self, display: usize) {
+        let read = |t: &str, time: bool| {
+            datetime::parse(t.trim(), Default::default()).map(|p| if time { p.value.fract() } else { p.value })
+        };
+        let (from, to) = (read(&self.from, self.time), read(&self.to, self.time));
+        self.display = display;
+        if let (Some(from), Some(to)) = (from, to) {
+            self.set_range(from, to);
+        }
+    }
+
+    fn read_date(&self, text: &str) -> Result<f64, String> {
+        datetime::parse(text.trim(), Default::default())
+            .map(|p| if self.time { p.value.fract() } else { p.value })
+            .ok_or_else(|| format!("'{text}' is not a {}", if self.time { "time" } else { "date" }))
+    }
+
+    fn read_number(text: &str, what: &str) -> Result<f64, String> {
+        text.trim().parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| format!("{what} must be a number"))
+    }
+
+    /// The size of a random set: the sheet's row count under Auto, else what was typed.
+    fn random_size(&self) -> Result<usize, String> {
+        if self.auto {
+            Ok(self.rows.max(1))
+        } else {
+            count(&self.size).ok_or_else(|| "Total Number of Whole Set must be a whole number of 1 or more".into())
         }
     }
 
     /// The fill the window asks for, or why it cannot be made.
     pub fn pattern(&self) -> Result<FillPattern, String> {
         let mode = if self.random { FillMode::Random } else { FillMode::Repeat };
+        let each = count(&self.each).ok_or("Repeat Times for Each Value must be a whole number of 1 or more")?;
+        let sequence =
+            count(&self.sequence).ok_or("Repeat Times for The Sequence must be a whole number of 1 or more")?;
+        let size = if self.random { self.random_size()? } else { self.size.trim().parse().unwrap_or(10) };
         Ok(match self.kind {
             FillKind::Numbers => FillPattern::Numbers {
-                from: self.from,
-                to: self.to,
-                inc: self.inc,
+                from: Self::read_number(&self.from, "From")?,
+                to: Self::read_number(&self.to, "To")?,
+                inc: Self::read_number(&self.inc, "Increment")?,
                 mode,
-                each: self.each,
-                sequence: self.sequence,
-                size: self.size,
+                each,
+                sequence,
+                size,
             },
-            FillKind::Dates => {
-                let read = |t: &str| -> Result<f64, String> {
-                    let p = sheaf_core::datetime::parse(t.trim(), Default::default())
-                        .ok_or_else(|| format!("'{t}' is not a date or time"))?;
-                    Ok(p.value)
-                };
-                let (from, to) = (read(&self.date_from)?, read(&self.date_to)?);
-                FillPattern::Dates { time: self.time, from, to, inc: self.inc, unit: self.unit, mode }
+            FillKind::Dates => FillPattern::Dates {
+                time: self.time,
+                from: self.read_date(&self.from)?,
+                to: self.read_date(&self.to)?,
+                inc: Self::read_number(&self.inc, "Increment")?,
+                unit: self.unit,
+                mode,
+                each,
+                sequence,
+                size,
+                format: self.format(),
+            },
+            FillKind::Text => {
+                if self.text.trim().is_empty() {
+                    return Err("Text to Repeat can not be empty.".into());
+                }
+                FillPattern::Text { text: self.text.clone(), mode, each, sequence, size }
             }
-            FillKind::Text => FillPattern::Text {
-                text: self.text.clone(),
-                mode,
-                each: self.each,
-                sequence: self.sequence,
-                size: self.size,
-            },
         })
+    }
+
+    /// The Total Number of Whole Set in Repeat mode: the values of the run times both repeat counts.
+    fn repeat_total(&self) -> usize {
+        let run = match self.kind {
+            FillKind::Numbers => {
+                let (from, to, inc) = (self.from.trim().parse(), self.to.trim().parse(), self.inc.trim().parse());
+                match (from, to, inc) {
+                    (Ok(f), Ok(t), Ok(i)) => sheaf_core::fill_pattern::number_run(f, t, i).map_or(0, |r| r.len()),
+                    _ => 0,
+                }
+            }
+            FillKind::Dates => {
+                match (self.read_date(&self.from), self.read_date(&self.to), self.inc.trim().parse::<f64>()) {
+                    (Ok(f), Ok(t), Ok(i)) => {
+                        sheaf_core::fill_pattern::number_run(f, t, i * self.unit.days()).map_or(0, |r| r.len())
+                    }
+                    _ => 0,
+                }
+            }
+            FillKind::Text => {
+                let items = sheaf_core::fill_pattern::text_items(&self.text).len();
+                if items == 0 {
+                    return EMPTY_TEXT_TOTAL;
+                }
+                items
+            }
+        };
+        run * count(&self.each).unwrap_or(1) * count(&self.sequence).unwrap_or(1)
     }
 
     pub fn set_problem(&mut self, p: String) {
@@ -127,98 +328,50 @@ impl FillPatternDialog {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
-                egui::Grid::new("fill_pattern_grid").num_columns(2).show(ui, |ui| {
+                dialog_theme_row(ui);
+                description_row(ui, self.kind.description());
+                ui.separator();
+                egui::Grid::new("fill_pattern_grid").num_columns(2).spacing([14.0, 6.0]).show(ui, |ui| {
                     match self.kind {
-                        FillKind::Numbers => {
-                            ui.label("From");
-                            ui.add(DragValue::new(&mut self.from).speed(0.1));
-                            ui.end_row();
-                            ui.label("To");
-                            ui.add(DragValue::new(&mut self.to).speed(0.1));
-                            ui.end_row();
-                            ui.label("Increment");
-                            ui.add(DragValue::new(&mut self.inc).speed(0.1));
-                            ui.end_row();
-                        }
-                        FillKind::Dates => {
-                            ui.label("Format");
-                            ui.horizontal(|ui| {
-                                if ui.radio(!self.time, "Date").clicked() && self.time {
-                                    self.time = false;
-                                    let d = today();
-                                    let fmt = |v| {
-                                        sheaf_core::datetime::format_date(v, sheaf_core::datetime::DatePattern::Iso)
-                                    };
-                                    (self.date_from, self.date_to, self.unit) = (fmt(d), fmt(d + 9.0), DateUnit::Day);
-                                }
-                                if ui.radio(self.time, "Time").clicked() && !self.time {
-                                    self.time = true;
-                                    (self.date_from, self.date_to, self.unit) =
-                                        ("00:00".to_string(), "12:00".to_string(), DateUnit::Hour);
-                                }
-                            });
-                            ui.end_row();
-                            ui.label("From");
-                            ui.add(egui::TextEdit::singleline(&mut self.date_from).desired_width(140.0));
-                            ui.end_row();
-                            ui.label("To");
-                            ui.add(egui::TextEdit::singleline(&mut self.date_to).desired_width(140.0));
-                            ui.end_row();
-                            ui.label("Increment");
-                            ui.horizontal(|ui| {
-                                ui.add(DragValue::new(&mut self.inc).speed(0.1));
-                                egui::ComboBox::from_id_salt("fill_unit").selected_text(self.unit.name()).show_ui(
-                                    ui,
-                                    |ui| {
-                                        for u in DateUnit::ALL {
-                                            ui.selectable_value(&mut self.unit, u, u.name());
-                                        }
-                                    },
-                                );
-                            });
-                            ui.end_row();
-                        }
-                        FillKind::Text => {
-                            let label = ui.label("Text to Repeat");
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.text)
-                                    .desired_width(260.0)
-                                    .hint_text(r#"Boston "New York" Chicago"#),
-                            )
-                            .labelled_by(label.id);
-                            ui.end_row();
-                        }
+                        FillKind::Numbers => self.number_rows(ui),
+                        FillKind::Dates => self.date_rows(ui),
+                        FillKind::Text => self.text_rows(ui),
                     }
-                    ui.label("Mode");
+                    ui.strong("Mode");
                     ui.horizontal(|ui| {
                         ui.radio_value(&mut self.random, false, "Repeat");
                         ui.radio_value(&mut self.random, true, "Random");
                     });
                     ui.end_row();
-                    if self.kind != FillKind::Dates {
-                        if self.random {
-                            ui.label("Total Number of Whole Set");
-                            ui.add(DragValue::new(&mut self.size).range(1..=10_000_000));
-                            ui.end_row();
+                    // Random mode greys the two repeat counts and shows the set size, with Auto.
+                    edit_row(ui, "Repeat Times for Each Value", &mut self.each, !self.random);
+                    edit_row(ui, "Repeat Times for The Sequence", &mut self.sequence, !self.random);
+                    let total_label = ui.strong("Total Number of Whole Set");
+                    ui.horizontal(|ui| {
+                        let blue = Color32::from_rgb(0, 0, 230);
+                        if !self.random {
+                            ui.label(RichText::new(self.repeat_total().to_string()).color(blue));
                         } else {
-                            ui.label("Repeat Times for Each Value");
-                            ui.add(DragValue::new(&mut self.each).range(1..=1_000_000));
-                            ui.end_row();
-                            ui.label("Repeat Times for The Sequence");
-                            ui.add(DragValue::new(&mut self.sequence).range(1..=1_000_000));
-                            ui.end_row();
+                            if self.auto {
+                                ui.label(RichText::new(self.rows.to_string()).color(blue));
+                            } else {
+                                ui.add(egui::TextEdit::singleline(&mut self.size).desired_width(120.0))
+                                    .labelled_by(total_label.id);
+                            }
+                            ui.checkbox(&mut self.auto, "Auto");
                         }
-                    } else if self.random {
-                        ui.label("");
-                        ui.weak("Random dates fill as many rows as the sheet has.");
-                        ui.end_row();
-                    }
+                    });
+                    ui.end_row();
                 });
-                if let Some(p) = &self.problem {
-                    ui.label(RichText::new(p).color(egui::Color32::from_rgb(190, 30, 30)));
+                let empty_text = self.kind == FillKind::Text && self.text.trim().is_empty();
+                ui.separator();
+                if empty_text {
+                    ui.label(RichText::new("Text to Repeat can not be empty.").strong().color(Color32::RED));
+                } else if let Some(p) = &self.problem {
+                    ui.label(RichText::new(p).color(Color32::from_rgb(190, 30, 30)));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("OK").clicked() {
+                    if ui.add_enabled(!empty_text, egui::Button::new("OK")).clicked() {
                         match self.pattern() {
                             Ok(p) => outcome = FillOutcome::Fill(self.columns.clone(), p),
                             Err(e) => self.problem = Some(e),
@@ -233,5 +386,64 @@ impl FillPatternDialog {
                 }
             });
         if !open { FillOutcome::Closed } else { outcome }
+    }
+
+    /// From, To and Increment.
+    fn number_rows(&mut self, ui: &mut egui::Ui) {
+        edit_row(ui, "From", &mut self.from, true);
+        edit_row(ui, "To", &mut self.to, true);
+        edit_row(ui, "Increment", &mut self.inc, true);
+    }
+
+    /// Format, Display, From, To, Increment and Increment Unit.
+    fn date_rows(&mut self, ui: &mut egui::Ui) {
+        ui.strong("Format");
+        ui.horizontal(|ui| {
+            let was = self.time;
+            ui.radio_value(&mut self.time, false, "Date");
+            ui.radio_value(&mut self.time, true, "Time");
+            if self.time != was {
+                // Origin starts each format over: the first Display item, the default range.
+                self.display = 0;
+                self.reset_range();
+            }
+        });
+        ui.end_row();
+        ui.strong("Display");
+        let displays = self.displays();
+        let shown = displays.get(self.display).map_or(String::new(), |d| d.label.clone());
+        let mut picked = None;
+        egui::ComboBox::from_id_salt("fill_display").width(180.0).selected_text(shown).show_ui(ui, |ui| {
+            for (i, d) in displays.iter().enumerate() {
+                let item = egui::Button::selectable(self.display == i, &d.label);
+                if ui.add_enabled(d.format.is_some(), item).clicked() {
+                    picked = Some(i);
+                }
+            }
+        });
+        if let Some(i) = picked {
+            self.change_display(i);
+        }
+        ui.end_row();
+        edit_row(ui, "From", &mut self.from, true);
+        edit_row(ui, "To", &mut self.to, true);
+        edit_row(ui, "Increment", &mut self.inc, true);
+        ui.strong("Increment Unit");
+        egui::ComboBox::from_id_salt("fill_unit").selected_text(self.unit.name()).show_ui(ui, |ui| {
+            for u in DateUnit::ALL {
+                ui.selectable_value(&mut self.unit, u, u.name());
+            }
+        });
+        ui.end_row();
+    }
+
+    /// The text box, as a labelled multi-line edit, with Origin's hint under it.
+    fn text_rows(&mut self, ui: &mut egui::Ui) {
+        let label = ui.strong("Text to Repeat");
+        ui.add(egui::TextEdit::multiline(&mut self.text).desired_rows(5).desired_width(210.0)).labelled_by(label.id);
+        ui.end_row();
+        ui.label("");
+        ui.label(RichText::new(TEXT_HINT).strong().color(Color32::from_rgb(0, 0, 230)));
+        ui.end_row();
     }
 }

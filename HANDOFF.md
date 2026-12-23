@@ -75,6 +75,10 @@ the rest of T72 are in work. It had no access to the board or to Origin, so ever
 Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
+- **For other sessions (2026-12-23).** This session also takes T818 (Convert to Matrix > Expand), T819 (row height with the
+  mouse) and T820 (Insert Variables). Draft plans for T813, T814 and T816 were written before those claims were seen; they
+  are in [docs/tasks/drafts](docs/tasks/drafts) for their owners. T754 and T756 change `grid.rs`, `menus.rs` and `app.rs`
+  and T72 changes the Apply Formats window: they are still being tested or reviewed and are to be merged before other work on those files.
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
 - **Add Legend Title (T751).** A stored flag (`Legend::title_row`) puts the title above all columns, so existing

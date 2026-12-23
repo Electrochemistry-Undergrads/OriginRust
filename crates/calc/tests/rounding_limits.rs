@@ -4,7 +4,7 @@
 
 use argos_calc::acf::autocorrelation;
 use argos_calc::anova::ptukey_upper;
-use argos_calc::capability::{CapModel, capability, pooled_sd, within_sd};
+use argos_calc::capability::{CapModel, CapabilityError, capability, pooled_sd, within_sd};
 use argos_calc::changepoint::{ChangeKind, ChangePointError, Penalty, change_points};
 use argos_calc::correlation::{CorrKind, correlation};
 use argos_calc::doe::{effects, split_plot_effects};
@@ -142,16 +142,16 @@ fn a_column_constant_but_for_rounding_has_no_spread() {
         assert_eq!(ttest_one(&c, 0.3 * unit, Tail::Two, 0.05), None);
         assert!(grubbs(&c, 0.05).is_err() && dixon_q(&c[..8], 0.05).is_err());
         assert!(shapiro_wilk(&c).is_none() && lilliefors(&c).is_none() && anderson_darling(&c).is_none());
-        assert!(dagostino(&c).p.is_nan());
+        assert!(dagostino(&c).omnibus.is_none());
         assert!(correlation(&c[..10], &W, CorrKind::Pearson).r.is_nan());
         assert!(autocorrelation(&c, 3).is_err());
-        for kind in [ChangeKind::Mean, ChangeKind::MeanVar] {
+        for kind in [ChangeKind::Mean, ChangeKind::MeanVariance] {
             let r = change_points(&c, kind, Penalty::Bic, 2);
             assert!(matches!(r, Err(ChangePointError::ConstantSeries)), "{r:?}");
         }
         assert_eq!((within_sd(&c, 2), pooled_sd(&c, 4).map(|p| p.0)), (Some(0.0), Some(0.0)));
-        let k = capability(&c, Some(0.0), Some(unit), 1, CapModel::Normal).unwrap();
-        assert!(!k.cp.is_finite(), "{}", k.cp);
+        let k = capability(&c, Some(0.0), Some(unit), 1, CapModel::Normal);
+        assert!(matches!(k, Err(CapabilityError::NoSpread)), "{k:?}");
         assert!(adf(&c, AdfTerms::Constant, None).is_err() && kpss(&c, KpssNull::Level, None).is_err());
         let line = fit(TrendKind::Linear, &V, &c[..10]).unwrap();
         assert_eq!((line.r2, line.coeffs[1]), (None, 0.0));
@@ -171,7 +171,8 @@ fn a_small_spread_on_a_high_level_is_no_rounding() {
     close(p.p(0, 1), 0.807834557013493, 1e-9, "p of partial r");
     close(autocorrelation(&v, 1).unwrap()[0].acf, -0.14408014571948996, 1e-12, "ACF");
     let line = fit(TrendKind::Linear, &W, &v).unwrap();
-    close(line.r2.unwrap(), 0.01100880295746709, 1e-9, "R2");
+    // From fitted values near 1e12, which are rounded to 1e-4.
+    close(line.r2.unwrap(), 0.01100880295746709, 1e-7, "R2");
     close(line.coeffs[1], 0.07849133537206972, 1e-9, "slope");
 }
 

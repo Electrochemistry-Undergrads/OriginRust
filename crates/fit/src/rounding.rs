@@ -22,9 +22,11 @@ pub(crate) fn mean_and_spread(y: &[f64], w: &[f64]) -> (f64, f64) {
     let sum: f64 = w.iter().sum();
     let about = |m: f64| y.iter().zip(w).map(|(y, w)| w * (y - m)).sum::<f64>() / sum;
     let mean = about(0.0);
-    // Once more, because the mean of values with a large offset is itself rounded.
+    // Once more, because the mean of values with a large offset is itself rounded. What a number of that size cannot hold
+    // of it is `rest`.
     let mean = mean + about(mean);
-    let ss: f64 = y.iter().zip(w).map(|(y, w)| w * (y - mean).powi(2)).sum();
+    let rest = about(mean);
+    let ss: f64 = y.iter().zip(w).map(|(y, w)| w * (y - mean - rest).powi(2)).sum();
     (mean, above(ss, rounding_ss(w, |i| y[i], 0.0)))
 }
 

@@ -2,7 +2,7 @@
 //!
 //! The rules follow what Origin reports for `grubbs` and `qtest` (see `docs/spec/statistics.md`, section 10).
 
-use crate::util::{flat, mean, spread};
+use crate::util::{centred, flat, spread};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// Which end of the data the suspect value is at.
@@ -86,18 +86,19 @@ pub fn grubbs(data: &[f64], alpha: f64) -> Result<Grubbs, OutlierError> {
     }
     let nf = n as f64;
     let numbers: Vec<f64> = valid.iter().map(|(_, v)| *v).collect();
-    let mean = mean(&numbers);
     let sd = (spread(&numbers) / (nf - 1.0)).sqrt();
     if sd == 0.0 || !sd.is_finite() {
         return Err(OutlierError::AllEqual);
     }
-    let mut best = valid[0];
-    for &(i, v) in &valid {
-        if (v - mean).abs() > (best.1 - mean).abs() {
-            best = (i, v);
+    let about = centred(&numbers);
+    let mut farthest = 0;
+    for (i, d) in about.iter().enumerate() {
+        if d.abs() > about[farthest].abs() {
+            farthest = i;
         }
     }
-    let g = (best.1 - mean).abs() / sd;
+    let best = valid[farthest];
+    let g = about[farthest].abs() / sd;
     let t_crit = StudentsT::new(0.0, 1.0, nf - 2.0).expect("t").inverse_cdf(1.0 - alpha / (2.0 * nf));
     let critical = (nf - 1.0) / nf.sqrt() * (t_crit * t_crit / (nf - 2.0 + t_crit * t_crit)).sqrt();
     let denom = (nf - 1.0).powi(2) - nf * g * g;
@@ -111,7 +112,7 @@ pub fn grubbs(data: &[f64], alpha: f64) -> Result<Grubbs, OutlierError> {
         n,
         value: best.1,
         index: best.0 + 1,
-        side: if best.1 > mean { OutlierSide::Highest } else { OutlierSide::Lowest },
+        side: if about[farthest] > 0.0 { OutlierSide::Highest } else { OutlierSide::Lowest },
         g,
         critical,
         p,

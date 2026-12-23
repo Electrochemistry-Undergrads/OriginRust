@@ -221,14 +221,22 @@ pub fn partial_correlation(
             if df < 0.0 || (df == 0.0 && k == 1) {
                 return Err(too_few);
             }
-            let Some(inv) = r.view((2, 2), (k, k)).into_owned().try_inverse() else {
-                return Err(PartialCorrError::Singular(i, j));
-            };
-            // The covariance of what the controls leave of the two columns.
-            let left = |a: usize, b: usize| -> f64 {
-                r[(a, b)] - (r.view((a, 2), (1, k)) * &inv * r.view((2, b), (k, 1)))[(0, 0)]
-            };
-            let (vx, vy, cov) = (left(0, 0), left(1, 1), left(0, 1));
+            // What each control leaves of the others and of the two columns, the least dependent control first.
+            let mut left: Vec<usize> = (2..size).collect();
+            while let Some(at) = (0..left.len()).max_by(|&a, &b| {
+                let pivot = |at: usize| r[(left[at], left[at])].abs();
+                pivot(a).total_cmp(&pivot(b))
+            }) {
+                let c = left.swap_remove(at);
+                let pivot = r[(c, c)];
+                if pivot.abs() <= 1e-12 {
+                    // The other controls give this one but for rounding.
+                    return Err(PartialCorrError::Singular(i, j));
+                }
+                let column = r.column(c).into_owned();
+                r -= &column * column.transpose() / pivot;
+            }
+            let (vx, vy, cov) = (r[(0, 0)], r[(1, 1)], r[(0, 1)]);
             if vx.abs() <= 1e-12 || vy.abs() <= 1e-12 {
                 // The controls give the column but for rounding (x = 2z + 1).
                 return Err(PartialCorrError::Singular(i, j));

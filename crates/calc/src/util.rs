@@ -38,9 +38,12 @@ pub(crate) fn largest(v: &[f64]) -> f64 {
     v.iter().fold(0.0_f64, |m, x| m.max(x.abs()))
 }
 
-/// Whether numbers rounded at `level` are equal but for that rounding.
+/// Whether numbers rounded at `level` are equal but for that rounding; false when one is missing or infinite.
 pub(crate) fn flat_at(v: &[f64], level: f64) -> bool {
     let about = centred(v);
+    if about.iter().any(|x| !x.is_finite()) {
+        return false;
+    }
     let size = largest(&about);
     // Over their size, so that neither 1e200 nor 1e-200 leaves the range of the squares.
     let ss: f64 = about.iter().map(|x| (x / size).powi(2)).sum();

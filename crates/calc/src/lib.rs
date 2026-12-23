@@ -36,6 +36,7 @@ pub mod distfit;
 pub mod doe;
 pub mod dunnett;
 pub mod envelope;
+pub mod estimation_size;
 pub mod expsmooth;
 pub mod fft;
 pub mod fft2;

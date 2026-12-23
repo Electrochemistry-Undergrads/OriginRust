@@ -5,11 +5,13 @@
 //! of observations (per group) whose power reaches the wanted power. The rules and the numbers Origin gave are
 //! in `docs/spec/statistics.md` section 12.
 //!
-//! **Proportions and variances** (T415; Argos's own, not measured in Origin): the tests Argos runs in section 21.
+//! **Proportions, variances and Poisson rates** (T415, T770; not measured in Origin, but the formulas are those of
+//! OriginLab's published pages and give the numbers printed there): the tests Argos runs in section 21.
 //! One proportion, the normal-approximation z test with the standard error at the hypothesized proportion: two-sided
 //! power `Phi((|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q)) + Phi((-|p - p0| sqrt n - z sqrt(p0 q0)) / sqrt(p q))`
 //! with `z` the `1 - alpha/2` normal point, one-sided only the first term with `z` at `1 - alpha`. Two proportions of
-//! `n` each, the unpooled z test: the same with `sqrt(p1 q1 + p2 q2)` in both places. One variance, the chi-square
+//! `n` each: the pooled z test below, or as an option the unpooled one, the same with `sqrt(p1 q1 + p2 q2)` in both
+//! places. One variance, the chi-square
 //! test with `n - 1` df: under the alternative `(n - 1) s^2 / sigma0^2` is `r` times a chi-square, `r = sigma^2 /
 //! sigma0^2`, so the power is `F(c_lo / r) + 1 - F(c_hi / r)` at the test's critical points. Two variances of `n`
 //! each, the F test with `(n - 1, n - 1)` df and `r = sigma1^2 / sigma2^2`, the same way. One-sided tests look in
@@ -24,7 +26,17 @@
 //! within a relative 1e-7; one-sided, the tail in the direction of the effect) has the power `sum_x P(x | n, p)` over
 //! the counts it rejects at `alpha` (p-value at most `alpha`); it is not monotone in `n`, so its sample size is the
 //! first `n` from 2 whose power reaches the target (scipy's `binomtest` rule).
+//!
+//! **T770**: the pooled two-proportion test is the default. Levene's test of two variances
+//! ([`RateOptions::levene`]): with `rho = sigma1 / sigma2` (the ratio of the standard deviations; `a` and `b` are the
+//! variances), `theta = sqrt((rho^2 + n1/n2) / (rho^2 n1/n2 + 1))`, `s = (rho - 1) / (sqrt(pi/2 - 1) sqrt(rho^2/n1 +
+//! 1/n2))` and `t` the point of Student's distribution with `n1 + n2 - 2` df, the power is `Phi(s - t/theta)
+//! [+ Phi(-s - t/theta)]`. One Poisson rate `l` against `l0` with exposure `T`: the z test with `se0 = sqrt(l0/(n T))`
+//! and `se1 = sqrt(l/(n T))`; two rates with exposures `T1` and `T2`: `se0 = sqrt(lc/n (1/T1 + 1/T2))` with `lc =
+//! (T1 l1 + T2 l2)/(T1 + T2)` and `se1 = sqrt(l1/(n T1) + l2/(n T2))`. [`RateOptions::tail`] names the side of a
+//! one-sided test; without it the test looks in the direction of the effect.
 
+use crate::hypothesis::Tail;
 use statrs::distribution::{ChiSquared, ContinuousCDF, FisherSnedecor, Normal, StudentsT};
 use statrs::function::beta::beta_reg;
 use statrs::function::gamma::ln_gamma;
@@ -51,6 +63,10 @@ pub enum PowerError {
     BelowLowest { lowest: f64 },
     /// The wanted power is outside (0, 1).
     BadPower,
+    /// A one-sided test for the other side of the hypothesized value: its power never exceeds alpha.
+    WrongSide,
+    /// The wanted power needs a larger sample than the search goes to.
+    TooLarge { limit: f64 },
 }
 
 impl std::fmt::Display for PowerError {
@@ -64,8 +80,36 @@ impl std::fmt::Display for PowerError {
                 write!(f, "the wanted power is not above the power of the smallest sample ({lowest})")
             }
             PowerError::BadPower => write!(f, "the wanted power must lie between 0 and 1"),
+            PowerError::WrongSide => write!(
+                f,
+                "the one-sided test looks for a difference in the other direction, so no sample size reaches the \
+                 wanted power"
+            ),
+            PowerError::TooLarge { limit } => {
+                write!(f, "this needs a sample of more than {limit:.0} observations, the largest Argos computes")
+            }
         }
     }
+}
+
+/// The point of Student's t distribution with `share` (at most 0.5) above it.
+///
+/// Above 10 000 degrees of freedom it is the Cornish-Fisher expansion around the normal point (Abramowitz & Stegun
+/// 26.7.5): there the library's inverse loses digits (1.83 for 1.96 at 1e7) and does not end at 1e8.
+pub(crate) fn t_upper_point(share: f64, df: f64) -> Option<f64> {
+    if df <= 1e4 {
+        return StudentsT::new(0.0, 1.0, df).ok().map(|d| -d.inverse_cdf(share));
+    }
+    if !df.is_finite() {
+        return None;
+    }
+    let z = -Normal::new(0.0, 1.0).expect("standard normal").inverse_cdf(share);
+    let q = z * z;
+    let g1 = z * (q + 1.0) / 4.0;
+    let g2 = z * ((5.0 * q + 16.0) * q + 3.0) / 96.0;
+    let g3 = z * (((3.0 * q + 19.0) * q + 17.0) * q - 15.0) / 384.0;
+    let g4 = z * ((((79.0 * q + 776.0) * q + 1482.0) * q - 1920.0) * q - 945.0) / 92160.0;
+    Some(z + (g1 + (g2 + (g3 + g4 / df) / df) / df) / df)
 }
 
 /// Distribution function of the noncentral t distribution (Lenth's algorithm AS 243).
@@ -185,14 +229,15 @@ pub fn t_power(test: PowerTest, n: f64, effect: f64, sd: f64, alpha: f64, two_si
         PowerTest::OneSample | PowerTest::Paired => (n - 1.0, effect / sd * n.sqrt()),
         PowerTest::TwoSample => (2.0 * n - 2.0, effect / sd * (n / 2.0).sqrt()),
     };
-    let dist = StudentsT::new(0.0, 1.0, df).map_err(|_| PowerError::BadInput)?;
-    Ok(if two_sided {
-        let tc = dist.inverse_cdf(1.0 - alpha / 2.0);
-        (1.0 - pnt(tc, df, ncp)) + pnt(-tc, df, ncp)
-    } else {
-        let tc = dist.inverse_cdf(1.0 - alpha);
-        1.0 - pnt(tc, df, ncp)
-    })
+    let tail = if two_sided { alpha / 2.0 } else { alpha };
+    let point = |share: f64| -> Result<f64, PowerError> {
+        if df > 1e4 {
+            return t_upper_point(share, df).ok_or(PowerError::BadInput);
+        }
+        Ok(StudentsT::new(0.0, 1.0, df).map_err(|_| PowerError::BadInput)?.inverse_cdf(1.0 - share))
+    };
+    let tc = point(tail)?;
+    Ok(if two_sided { (1.0 - pnt(tc, df, ncp)) + pnt(-tc, df, ncp) } else { 1.0 - pnt(tc, df, ncp) })
 }
 
 /// Power of the one-way ANOVA F test with `n` observations in each of `levels` groups; `css` is the corrected
@@ -321,6 +366,31 @@ fn smallest_size(target: f64, power_at: &dyn Fn(f64) -> f64) -> Result<f64, Powe
     Ok(hi)
 }
 
+/// The smallest whole number from `first` to `limit` whose power reaches `target`; the caller has checked that `first` itself
+/// does not.
+fn smallest_size_from(first: f64, limit: f64, target: f64, power_at: &dyn Fn(f64) -> f64) -> Result<f64, PowerError> {
+    let (mut lo, mut hi) = (first, first);
+    loop {
+        if hi >= limit {
+            return Err(PowerError::TooLarge { limit });
+        }
+        lo = lo.max(hi);
+        hi = (hi * 2.0).min(limit);
+        if power_at(hi) >= target {
+            break;
+        }
+    }
+    while hi - lo > 1.0 {
+        let mid = ((lo + hi) / 2.0).floor();
+        if power_at(mid) >= target {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    Ok(hi)
+}
+
 fn check_powers(powers: &[f64]) -> Result<(), PowerError> {
     if powers.is_empty() || powers.iter().any(|p| p.is_nan() || *p <= 0.0 || *p >= 1.0) {
         return Err(PowerError::BadPower);
@@ -388,24 +458,34 @@ pub fn anova_sample_sizes(
     Ok(out)
 }
 
-/// A test on proportions or variances (T415).
+/// A test on proportions, variances (T415) or Poisson rates (T770).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateTest {
     /// One proportion `a` against the hypothesized `b` (normal approximation).
     OneProportion,
-    /// Two proportions `a` and `b` with `n` each (unpooled normal approximation).
+    /// Two proportions `a` and `b` with `n` each (normal approximation).
     TwoProportions,
     /// One variance `a` against the hypothesized `b` (chi-square).
     OneVariance,
-    /// Two variances `a` and `b` with `n` each (F).
+    /// Two variances `a` and `b` with `n` each (F or Levene).
     TwoVariances,
+    /// One Poisson rate `a` against the hypothesized `b` (normal approximation).
+    OnePoissonRate,
+    /// Two Poisson rates `a` and `b` with `n` each (normal approximation).
+    TwoPoissonRates,
 }
 
 impl RateTest {
+    /// The smallest sample (per group) the test has a power for: 1 for a Poisson rate, whose exposure carries the
+    /// information, and 2 for the others.
+    pub fn smallest(self) -> f64 {
+        if matches!(self, RateTest::OnePoissonRate | RateTest::TwoPoissonRates) { 1.0 } else { 2.0 }
+    }
+
     fn check(self, a: f64, b: f64, alpha: f64) -> Result<(), PowerError> {
         let ok = match self {
             RateTest::OneProportion | RateTest::TwoProportions => a > 0.0 && a < 1.0 && b > 0.0 && b < 1.0,
-            RateTest::OneVariance | RateTest::TwoVariances => a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite(),
+            _ => a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite(),
         };
         if !ok || !(alpha > 0.0 && alpha < 1.0) {
             return Err(PowerError::BadInput);
@@ -414,35 +494,69 @@ impl RateTest {
     }
 }
 
-/// Variants of the proportion and variance tests (T500; see the module notes).
+/// Variants of the proportion, variance and rate tests (T500, T770; see the module notes). Each belongs to some tests
+/// only and is ignored by the others.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RateOptions {
-    /// The second group's size over the first's (two-sample tests); 1 for equal groups.
+    /// The second group's size over the first's (two proportions, two variances); 1 for equal groups.
     pub ratio: f64,
-    /// The pooled two-proportion z test.
+    /// The pooled two-proportion z test (the default, as in OriginLab's published formula).
     pub pooled: bool,
     /// The exact binomial test of one proportion.
     pub exact: bool,
+    /// Levene's test of two variances instead of the F test.
+    pub levene: bool,
+    /// The side of a one-sided test ([`Tail::Upper`]: the first value is larger); `None` is the direction of the effect.
+    pub tail: Option<Tail>,
+    /// Poisson rates: the exposure of one observation of each group (the second for two rates only).
+    pub exposure: (f64, f64),
 }
 
 impl Default for RateOptions {
     fn default() -> Self {
-        RateOptions { ratio: 1.0, pooled: false, exact: false }
+        RateOptions { ratio: 1.0, pooled: true, exact: false, levene: false, tail: None, exposure: (1.0, 1.0) }
     }
+}
+
+impl RateOptions {
+    /// The tail the test looks in, for the effect `a` against `b`.
+    fn side(&self, a: f64, b: f64, two_sided: bool) -> Tail {
+        if two_sided { Tail::Two } else { self.tail.unwrap_or(if a >= b { Tail::Upper } else { Tail::Lower }) }
+    }
+
+    fn valid(&self, test: RateTest) -> bool {
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        positive(self.ratio)
+            && match test {
+                RateTest::OnePoissonRate => positive(self.exposure.0),
+                RateTest::TwoPoissonRates => positive(self.exposure.0) && positive(self.exposure.1),
+                _ => true,
+            }
+    }
+}
+
+/// The largest sample a power is computed for: the library's F distribution loses its digits above that.
+fn largest_size(test: RateTest, o: RateOptions) -> f64 {
+    if test == RateTest::TwoVariances && !o.levene { 1e7 / o.ratio.max(1.0) } else { MAX_SIZE }
+}
+
+/// Whether the second group's size follows from [`RateOptions::ratio`].
+fn has_ratio(test: RateTest) -> bool {
+    matches!(test, RateTest::TwoProportions | RateTest::TwoVariances)
 }
 
 /// Largest sample the exact one-proportion power is computed for, and searched up to.
 pub const MAX_EXACT_POWER_SIZE: f64 = 20_000.0;
 
 /// The power of the exact binomial test of `p0` with `n` trials when the proportion is `p` (T500).
-fn exact_binomial_power(n: usize, p: f64, p0: f64, alpha: f64, two_sided: bool) -> f64 {
+fn exact_binomial_power(n: usize, p: f64, p0: f64, alpha: f64, tail: Tail) -> f64 {
     let ln_choose = |k: usize| ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0);
     let pmf = |q: f64| -> Vec<f64> {
         let (lq, lr) = (q.ln(), (1.0 - q).ln());
         (0..=n).map(|k| (ln_choose(k) + k as f64 * lq + (n - k) as f64 * lr).exp()).collect()
     };
     let (null, alt) = (pmf(p0), pmf(p));
-    let rejects: Vec<bool> = if two_sided {
+    let rejects: Vec<bool> = if tail == Tail::Two {
         let mut sorted = null.clone();
         sorted.sort_by(f64::total_cmp);
         let mut cum = Vec::with_capacity(sorted.len());
@@ -457,7 +571,7 @@ fn exact_binomial_power(n: usize, p: f64, p0: f64, alpha: f64, two_sided: bool) 
                 j > 0 && cum[j - 1].min(1.0) <= alpha
             })
             .collect()
-    } else if p > p0 {
+    } else if tail == Tail::Upper {
         // Upper tail: P(X >= x).
         let mut out = vec![false; n + 1];
         let mut s = 0.0;
@@ -483,6 +597,33 @@ fn beyond<D: ContinuousCDF<f64, f64>>(d: &D, tail: f64, r: f64) -> (f64, f64) {
     (d.cdf(d.inverse_cdf(tail) / r), d.sf(d.inverse_cdf(1.0 - tail) / r))
 }
 
+/// The power of a z test: the difference `d` of the compared values, its standard errors under the null and the
+/// alternative, and the normal point `z` (positive).
+fn z_power(d: f64, se0: f64, se1: f64, z: f64, tail: Tail) -> f64 {
+    let norm = Normal::new(0.0, 1.0).expect("standard normal");
+    let (upper, lower) = (|| norm.cdf((d - z * se0) / se1), || norm.cdf((-d - z * se0) / se1));
+    match tail {
+        Tail::Two => upper() + lower(),
+        Tail::Upper => upper(),
+        Tail::Lower => lower(),
+    }
+}
+
+/// The power of Levene's test of two variances with the ratio `r` (T770, see the module notes); `share` is the part of
+/// alpha in a tail.
+fn levene_power(n1: f64, n2: f64, r: f64, share: f64, tail: Tail) -> Result<f64, PowerError> {
+    let norm = Normal::new(0.0, 1.0).expect("standard normal");
+    let t = t_upper_point(share, n1 + n2 - 2.0).ok_or(PowerError::BadInput)?;
+    let limit = t / ((r + n1 / n2) / (r * n1 / n2 + 1.0)).sqrt();
+    let shift = (r.sqrt() - 1.0) / ((std::f64::consts::FRAC_PI_2 - 1.0) * (r / n1 + 1.0 / n2)).sqrt();
+    let (upper, lower) = (|| norm.cdf(shift - limit), || norm.cdf(-shift - limit));
+    Ok(match tail {
+        Tail::Two => upper() + lower(),
+        Tail::Upper => upper(),
+        Tail::Lower => lower(),
+    })
+}
+
 /// The power of a proportion or variance test with `n` observations (per group), `n` at least 2.
 pub fn rate_power(test: RateTest, n: f64, a: f64, b: f64, alpha: f64, two_sided: bool) -> Result<f64, PowerError> {
     rate_power_with(test, n, a, b, alpha, two_sided, RateOptions::default())
@@ -499,61 +640,69 @@ pub fn rate_power_with(
     o: RateOptions,
 ) -> Result<f64, PowerError> {
     test.check(a, b, alpha)?;
-    if n.is_nan() || n < 2.0 || !(o.ratio.is_finite() && o.ratio > 0.0) {
+    if n.is_nan() || n < test.smallest() || !o.valid(test) {
         return Err(PowerError::BadInput);
+    }
+    if n > largest_size(test, o) {
+        return Err(PowerError::TooLarge { limit: largest_size(test, o) });
     }
     let n2 = n * o.ratio;
-    if matches!(test, RateTest::TwoProportions | RateTest::TwoVariances) && n2 < 2.0 {
+    if has_ratio(test) && n2 < 2.0 {
         return Err(PowerError::BadInput);
     }
-    let tail = if two_sided { alpha / 2.0 } else { alpha };
+    let side = o.side(a, b, two_sided);
+    let share = if two_sided { alpha / 2.0 } else { alpha };
+    let z = || -Normal::new(0.0, 1.0).expect("standard normal").inverse_cdf(share);
     match test {
         RateTest::OneProportion if o.exact => {
             if n > MAX_EXACT_POWER_SIZE || n.fract() != 0.0 {
                 return Err(PowerError::BadInput);
             }
-            Ok(exact_binomial_power(n as usize, a, b, alpha, two_sided))
+            Ok(exact_binomial_power(n as usize, a, b, alpha, side))
         }
-        RateTest::OneProportion | RateTest::TwoProportions => {
-            let norm = Normal::new(0.0, 1.0).expect("standard normal");
-            let z = norm.inverse_cdf(1.0 - tail);
-            // The standard errors of the difference under the null and the alternative.
-            let (se0, se1) = if test == RateTest::OneProportion {
-                ((b * (1.0 - b) / n).sqrt(), (a * (1.0 - a) / n).sqrt())
+        RateTest::OneProportion => {
+            let (se0, se1) = ((b * (1.0 - b) / n).sqrt(), (a * (1.0 - a) / n).sqrt());
+            Ok(z_power(a - b, se0, se1, z(), side))
+        }
+        RateTest::TwoProportions => {
+            let se1 = (a * (1.0 - a) / n + b * (1.0 - b) / n2).sqrt();
+            let se0 = if o.pooled {
+                let pbar = (n * a + n2 * b) / (n + n2);
+                (pbar * (1.0 - pbar) * (1.0 / n + 1.0 / n2)).sqrt()
             } else {
-                let se1 = (a * (1.0 - a) / n + b * (1.0 - b) / n2).sqrt();
-                let se0 = if o.pooled {
-                    let pbar = (n * a + n2 * b) / (n + n2);
-                    (pbar * (1.0 - pbar) * (1.0 / n + 1.0 / n2)).sqrt()
-                } else {
-                    se1
-                };
-                (se0, se1)
+                se1
             };
-            let d = (a - b).abs();
-            let upper = norm.cdf((d - z * se0) / se1);
-            Ok(if two_sided { upper + norm.cdf((-d - z * se0) / se1) } else { upper })
+            Ok(z_power(a - b, se0, se1, z(), side))
         }
+        RateTest::OnePoissonRate => {
+            let units = n * o.exposure.0;
+            Ok(z_power(a - b, (b / units).sqrt(), (a / units).sqrt(), z(), side))
+        }
+        RateTest::TwoPoissonRates => {
+            let (t1, t2) = o.exposure;
+            let common = (t1 * a + t2 * b) / (t1 + t2);
+            let se0 = (common / n * (1.0 / t1 + 1.0 / t2)).sqrt();
+            Ok(z_power(a - b, se0, (a / (n * t1) + b / (n * t2)).sqrt(), z(), side))
+        }
+        RateTest::TwoVariances if o.levene => levene_power(n, n2, a / b, share, side),
         RateTest::OneVariance | RateTest::TwoVariances => {
             let r = a / b;
             let (below, above) = if test == RateTest::OneVariance {
-                beyond(&ChiSquared::new(n - 1.0).map_err(|_| PowerError::BadInput)?, tail, r)
+                beyond(&ChiSquared::new(n - 1.0).map_err(|_| PowerError::BadInput)?, share, r)
             } else {
-                beyond(&FisherSnedecor::new(n - 1.0, n2 - 1.0).map_err(|_| PowerError::BadInput)?, tail, r)
+                beyond(&FisherSnedecor::new(n - 1.0, n2 - 1.0).map_err(|_| PowerError::BadInput)?, share, r)
             };
-            Ok(if two_sided {
-                below + above
-            } else if r >= 1.0 {
-                above
-            } else {
-                below
+            Ok(match side {
+                Tail::Two => below + above,
+                Tail::Upper => above,
+                Tail::Lower => below,
             })
         }
     }
 }
 
-/// Powers of a proportion or variance test for a list of sample sizes (per group for two samples): whole numbers;
-/// a size below 2 gets no power (NaN), as for the t tests.
+/// Powers of a proportion, variance or rate test for a list of sample sizes (per group for two samples): whole numbers;
+/// a size below the test's smallest one ([`RateTest::smallest`]) gets no power (NaN), as for the t tests.
 pub fn rate_powers(
     test: RateTest,
     sizes: &[f64],
@@ -579,11 +728,13 @@ pub fn rate_powers_with(
         return Err(PowerError::BadInput);
     }
     test.check(a, b, alpha)?;
-    let two = matches!(test, RateTest::TwoProportions | RateTest::TwoVariances);
+    if !o.valid(test) {
+        return Err(PowerError::BadInput);
+    }
     sizes
         .iter()
         .map(|&n| {
-            if n < 2.0 || (two && n * o.ratio < 2.0) {
+            if n < test.smallest() || (has_ratio(test) && n * o.ratio < 2.0) {
                 Ok(f64::NAN)
             } else {
                 rate_power_with(test, n, a, b, alpha, two_sided, o)
@@ -592,8 +743,9 @@ pub fn rate_powers_with(
         .collect()
 }
 
-/// Smallest sample sizes (per group) of a proportion or variance test that reach each wanted power; a wanted power
-/// that two observations already reach gets no size (NaN), and the power of two observations is given.
+/// Smallest sample sizes (per group) of a proportion, variance or rate test that reach each wanted power; a wanted
+/// power that two observations already reach gets no size (NaN; for a Poisson rate it gets 1, the published rule), and
+/// the power of the smallest sample is given.
 pub fn rate_sample_sizes(
     test: RateTest,
     powers: &[f64],
@@ -620,12 +772,20 @@ pub fn rate_sample_sizes_with(
     if a == b {
         return Err(PowerError::NoEffect);
     }
-    if !(o.ratio.is_finite() && o.ratio > 0.0) {
+    if !o.valid(test) {
         return Err(PowerError::BadInput);
     }
     check_powers(powers)?;
-    let two = matches!(test, RateTest::TwoProportions | RateTest::TwoVariances);
-    let first = if two { (2.0 / o.ratio).ceil().max(2.0) } else { 2.0 };
+    let side = o.side(a, b, two_sided);
+    if (side == Tail::Upper && a < b) || (side == Tail::Lower && a > b) {
+        return Err(PowerError::WrongSide);
+    }
+    let first = if has_ratio(test) {
+        let n = (2.0 / o.ratio).ceil().max(2.0);
+        if n * o.ratio < 2.0 { n + 1.0 } else { n }
+    } else {
+        test.smallest()
+    };
     let power_at = |n: f64| rate_power_with(test, n, a, b, alpha, two_sided, o).unwrap_or(f64::NAN);
     let lowest = power_at(first);
     if test == RateTest::OneProportion && o.exact {
@@ -642,7 +802,7 @@ pub fn rate_sample_sizes_with(
                 n += 1.0;
             }
             if n > MAX_EXACT_POWER_SIZE {
-                return Err(PowerError::NoEffect);
+                return Err(PowerError::TooLarge { limit: MAX_EXACT_POWER_SIZE });
             }
             out.sizes.push(n);
             out.below_lowest.push(false);
@@ -652,10 +812,12 @@ pub fn rate_sample_sizes_with(
     let mut out = SampleSizes { sizes: Vec::new(), below_lowest: Vec::new(), lowest: Some(lowest) };
     for &target in powers {
         if target <= lowest {
-            out.sizes.push(f64::NAN);
-            out.below_lowest.push(true);
+            // One observation of a Poisson rate is a sample like any other: it is the size asked for.
+            let one = first == 1.0;
+            out.sizes.push(if one { 1.0 } else { f64::NAN });
+            out.below_lowest.push(!one);
         } else {
-            out.sizes.push(smallest_size(target, &power_at)?);
+            out.sizes.push(smallest_size_from(first, largest_size(test, o), target, &power_at)?);
             out.below_lowest.push(false);
         }
     }
@@ -689,7 +851,7 @@ mod tests {
             (0.3, 0.45, 80.0, 0.5, false, 0.49181339901936466),
             (0.55, 0.4, 100.0, 1.5, false, 0.7554877374735751),
         ] {
-            let o = RateOptions { ratio, pooled: true, exact: false };
+            let o = RateOptions { ratio, pooled: true, ..Default::default() };
             let got = rate_power_with(RateTest::TwoProportions, n1, p1, p2, 0.05, two, o).unwrap();
             assert!((got - want).abs() < 1e-12, "{p1} {p2} {n1} {ratio}: {got} vs {want}");
         }
@@ -709,11 +871,11 @@ mod tests {
             0.4,
             0.05,
             true,
-            RateOptions { ratio: 2.0, pooled: true, exact: false },
+            RateOptions { ratio: 2.0, pooled: true, ..Default::default() },
         )
         .unwrap();
         let n = s.sizes[0];
-        let o = RateOptions { ratio: 2.0, pooled: true, exact: false };
+        let o = RateOptions { ratio: 2.0, pooled: true, ..Default::default() };
         assert!(rate_power_with(RateTest::TwoProportions, n, 0.6, 0.4, 0.05, true, o).unwrap() >= 0.8);
         assert!(rate_power_with(RateTest::TwoProportions, n - 1.0, 0.6, 0.4, 0.05, true, o).unwrap() < 0.8);
     }

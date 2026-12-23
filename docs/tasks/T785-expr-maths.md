@@ -37,7 +37,7 @@ missing cells, and so on.
   with all units of its page.
 - They work wherever a formula does: Set Column Values, cell formulas, row filters, conditional formats, function graphs,
   matrices, user fitting functions, the command line and MCP. The Function menu and Search Functions of Set Values list
-  them, with a new group Conversion. A long group of that menu scrolls.
+  them, with a new group Conversion. A long group of that menu scrolls (looked at in the running window).
 - Excel's MOD is read as `rmod2`.
 - A project file from before this task opens with `rmod` for its `mod` and `rmod2` for its `rmod`, so it keeps its results
   (`crates/core/src/formula_upgrade.rs`, the key `functions` in `manifest.json`).

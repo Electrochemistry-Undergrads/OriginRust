@@ -7681,7 +7681,7 @@ Pasted into an untouched graph of the same data and read back (changed propertie
 ### 26.7 What Argos takes from this (T72)
 
 - The format clipboard has a type: Page, Axis or Legend; the paste command offered follows the type (Paste Format for a page format, Paste Format To for an axis format; Edit > Paste Format... opens Apply Formats).
-- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone; the target layer is the active one; say so in the item's status.
+- Build the measured lists as they are (26.2) and the property groups of 26.3 and 26.4; undo text "Apply Theme". Choices that were not measured (Symbol, Line and Fill, Text, Page Background, Legend Translation Mode, legend paste, mismatched plots and layers) are Argos's own: plot formats go to plots by index with surplus plots left alone, and layers to layers by index (26.8); an axis format goes to the chosen axis, or to the axes that the page menu (26.14) or Apply To (26.20) names, in every layer; say so in the item's status.
 
 ### 26.8 As built (T72 step 2)
 
@@ -7810,12 +7810,13 @@ paste is one undo step ("Apply Theme", as the other pastes). Title Dimensions fo
 ### 26.14 Page Paste Format To with an axis format (T174, 2026-11-19, not measured)
 
 With an axis format copied, the page's right-click menu shows Paste Format To ▸ Bottom Axes ▸, All X Axes
-▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened, and OriginLab's Copying and Pasting
-Formats page does not name these targets). Argos's meanings: **Bottom Axes** the X axis of every layer that
-is drawn at the bottom (not moved to the top, not hidden); **All X Axes** every layer's X axis; **All Axes**
-every layer's X and Y axes. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
+▸, All Axes ▸, All ▸ (26.2; Origin's second level was not opened). Argos's meanings: **Bottom Axes** the X
+axis of every layer whose X axis is at the bottom (not moved to the top, not switched off); **All X Axes** every
+layer's X axis; **All Axes** every layer's X and Y axes. A layer that is hidden as a whole is changed too. Joints of
+touching panels are kept as in 26.20. Each opens the axis groups of 26.13 (Tick Direction ... Styles, Scales, Title
 Text, All, with Title Dimensions added in 26.17), pasted onto each of those axes as on one axis; the whole paste is one
-undo step ("Apply Theme"). The first-level **All** stays grey: Argos cannot tell it apart from All Axes.
+undo step ("Apply Theme"). The first-level **All** stays grey: it reaches more than All Axes, but what it gives to
+which objects is not recorded (26.21).
 
 ### 26.15 Copy Format: Symbol, Line and Fill, Text and Page Background (T176, 2026-11-19, not measured)
 
@@ -7927,6 +7928,81 @@ possibly newer writer's bytes as their own. `initialize(None)` remains entirely 
 Tests use independent clipboard instances and a separate thread-local writer, including an
 already-open Apply Formats window. Partial-axis groups, target style preservation, one Undo,
 restored SVG, unchanged profile bytes, invalid-file recovery and equal-metadata updates are covered.
+
+### 26.20 Apply Formats: check boxes, Apply Scope, and graph and axis formats crossing (T72, 2026-12-22)
+
+**Measured before (26.2, 26.5):** for an axis format the window lists All (ticked, the others greyed meanwhile), Line,
+Colors, Scales, Tick Direction, Tick Labels, Thickness, Title Dimensions, Ticks, Title Styles, Styles and Title Text; the
+scope is "Selection" with an axis selected and "Active Graph" with the page active, "and then" Apply To, with "Bottom
+Axes". Argos reads this as Apply To belonging to Active Graph; whether Origin also shows it for Selection is not recorded.
+
+**Documented** (OriginLab's
+[Copying and Pasting Formats](https://docs.originlab.com/origin-help/copypaste-format/) and its blog on
+[consistent axes](https://blog.originlab.com/make-graphs-consistent-axis), read as search excerpts on 2026-12-22): one
+unticks All and ticks the wanted groups; Apply Scope also offers All Graphs in this Folder and All Graphs in this
+Project; Apply To also offers Left Axes; an axis format is pasted onto a graph by a right-click with no axis selected
+and a choice of the target axes.
+
+**In Argos** the window for an axis format has these twelve boxes in this order, a group greyed when the copy does not
+hold it (26.13), and nothing ticked at first once All is off (choice). Apply is grey while there is nothing to paste. The
+scope starts as measured and follows the selection until one is chosen. Selection pastes onto the selected axis. The other
+scopes paste onto the Bottom Axes (26.14) or the Left Axes (the Y axis of every layer whose Y axis is at the left, not
+moved to the right or switched off) of each graph they reach, in hidden layers too. Before this change Active Graph reached the active layer only. A graph format has the same scopes
+without Selection. However many graphs are reached, a paste is one Apply Theme undo step that holds the graphs that
+change, and none when nothing changes. The open window works on the
+graph that is active at the time. While the active window is not a graph, or that graph has been deleted, Apply is grey
+for every scope and the window says so; File > New and opening a project close it.
+
+**All** is Argos's choice here, not measured: it pastes what the axis menu's All pastes (styles, scale and title
+offsets), which is less than ticking all eleven groups. The title's text and whether it is shown (Title Text), and the tick
+labels' display (Tick Labels: shown or hidden, angle, number format, prefix, suffix, minor labels, end label), stay as they
+are. All is ticked at first, and with a folder or project scope it would otherwise give every graph the same title. The
+window says so under the box. The measurement of 26.4 lists the line colour, the tick label size and colour and the
+scale, and no title text; it does not say that the text was looked at.
+
+**Touching panels** (Argos's choice, not measured). The scopes other than Selection, and the page menu's targets, leave
+the joints of panels as the layout made them (15.4 steps 5 and 6, and merged graphs). Where another layer's frame
+touches the side an axis is drawn on, tick labels and a title that are hidden stay hidden; ticks that point in take the
+pasted direction turned in; ticks that are off stay off. A last tick label left out for the next panel stays out. Panels
+count as touching when they share the edge in full. The other parts paste there as well. An axis chosen itself, by
+Selection or its own menu, takes the format as it is.
+
+**Crossing.** An axis format reaches a graph through Paste Format To (26.14) and these scopes. A graph format never goes
+to a single axis: the axis menu shows Paste Format To only with an axis format on the clipboard (measured, 26.2), and
+the window offers no Selection for a graph format.
+
+**Not measured:** whether "this Folder" takes subfolders (Argos: no); the complete lists of Apply Scope and Apply To
+(Argos offers only the names seen or documented; a post on OriginLab's forum, seen by the reviewer as a search excerpt and not
+found again in a second search, also names a scope "Specify Graphs", which Argos does not have); the scope Origin starts with for a graph format while an axis is
+selected; whether Active Graph's Bottom Axes covers every layer (OriginLab says so of the page menu's All Line Plots,
+which it uses to reach all layers). Not built: holding Shift on a Paste Format To entry, which OriginLab says opens this
+window; the window's Theme File, Save and pencil parts.
+
+### 26.21 The page's Paste Format To > All stays grey (T72, 2026-12-22)
+
+What is known about the first-level **All** of 26.2:
+
+- It is not another name for All Axes. OriginLab's
+  [FAQ-713](https://docs.originlab.com/quick-help/set-same-size-label/) gives all labels of a graph, in every layer, one
+  font size: set it on any label, use that label's Copy Format (Style or Font), then right-click outside every layer and
+  choose Paste Format To > All > Font. With a tick label or an axis title copied, the
+  [linked-axis tutorial](https://docs.originlab.com/tutorials/multilayer-linkaxes/) uses other first-level entries, All Axis
+  Tick Labels and All Axis Titles, each with Font below it. So All is the widest target, every object of the page that can
+  take the group, and its second level depends on what was copied.
+- That recipe starts from a copied label. Argos's clipboard has no label format, and "Font" is not one of the twelve axis
+  groups of 26.2.
+
+For an **axis** format the second level and the objects reached are not known: text labels and legends may take the
+fonts and colours of the axis (and from its tick labels or from its title, which can differ), or nothing. A graph format
+does not show the submenu at all (26.2). Argos therefore leaves the entry grey.
+
+**To measure in Origin:** a graph with two layers, both with bottom and left axes, axis titles, a legend, a free text
+label, a line object and a plot, each with its own font size and colour. In a second graph, give the X axis a line colour, a
+tick label size and colour, a title size and colour and a thickness that all differ; Copy Format > All on that axis.
+On the first graph's page margin open Paste Format To > All and write down its second level. Then, from a fresh copy of
+the graph each time, choose each entry and read back every object's font size, colour and line width, both layers'
+scales and the title texts; do the same with All Axes and compare. Repeat Font (or its counterpart) after copying from
+a tick label and from the text label.
 
 ## 27. Colour scales and bubble scales: Graph > New Color Scale, legend Add Color Scale / Add Bubble Scale (T80)
 
@@ -9182,6 +9258,22 @@ standard deviation, sum of Z and FWHM, updated as the region moves. Argos's firs
   base plane. Volume and FWHM then use the height above that plane; N, Mean, SD, Min, Max and Sum stay
   statistics of Z. Too few boundary cells for a plane (or all on one line) leave the zero base.
 - **Not done:** free-hand regions. [Origin 2D Integration Gadget](https://www.originlab.com/doc/Origin-Help/surface-integ-gadget)
+
+## Go To in the Gadgets menu: Gadgets > Go To... (T757, 2026-12-22, **not measured**; stays grey)
+
+The entry came into Argos's menu from the list of functions in Origin's Data Exploration folder (ui-command-map A5), which
+fills the Gadgets menu; that list is not a transcript of the menu. The only "Go to" function in the folder is `dlgRowColGoto`
+(xfunction-index), the worksheet's row and column dialog.
+OriginLab [describes it](https://www.originlab.com/doc/X-Function/ref/dlgRowColGoto) as scrolling a worksheet to a row or
+column, opened by Edit > Go to or Ctrl+G; Argos has it there (gui-look, "Go To"). OriginLab's
+[list of gadgets](https://www.originlab.com/doc/User-Guide/Gadgets) has none named Go To, and no search of its site found one
+(search excerpts, 2026-12-22). The nearest documented thing on a graph is the
+[Vertical Cursor](https://docs.originlab.com/origin-help/gadget-verticalcursor/)'s Move Cursor to X, which is part of that
+gadget; Argos's X box does it.
+
+So there is no documented behaviour to build. **To measure:** open the Gadgets menu of a graph in full (last item: the
+chevron) and see whether Go To... is in it. If it is not, the entry should go from Argos's menu. If it is, note whether it is
+greyed, and what it opens with a line graph active: the worksheet dialog, for the plot's sheet, or something else.
 
 ## Step and spline line plots: Plot > Line > Horizontal Step, Vertical Step, Spline Connected (T63 groups A and B, 2026-11-19, **not measured**)
 

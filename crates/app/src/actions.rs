@@ -1502,7 +1502,6 @@ pub enum Action {
     /// Edit > Paste Format...: the Apply Formats window.
     PasteFormatDialog {
         graph: WindowId,
-        layer: usize,
     },
     /// Gadgets > Integrate on a graph.
     StartIntegrate {

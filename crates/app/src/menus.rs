@@ -2456,6 +2456,8 @@ fn gadgets_menu() -> Vec<Entry> {
     v.push(item("2D Integrate...", Cmd::Integrate2dGadget));
     v.push(sep());
     v.push(item("Vertical Cursor...", Cmd::VerticalCursorGadget));
+    // No documented gadget has this name; the one "Go to" function Origin ships in this menu's folder
+    // is the worksheet's (T757, graphing "Go To in the Gadgets menu").
     v.extend(greys(&["Go To..."]));
     v
 }
@@ -3427,8 +3429,9 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
 
 /// Paste Format of the page menu: it acts at once for a graph format; for an axis format Origin
 /// shows Paste Format To with Bottom Axes, All X Axes, All Axes and All; the first three paste the
-/// axis groups onto those axes of every layer (T174, Argos's meanings), All stays greyed (Origin's
-/// target is unmeasured and Argos cannot tell it from All Axes); with nothing copied it is greyed.
+/// axis groups onto those axes of every layer (T174, Argos's meanings). All stays greyed: OriginLab
+/// documents it as reaching every label of the page, not only the axes, but which objects take what of
+/// an axis format is unmeasured (graphing 26.21). With nothing copied the entry is greyed.
 fn page_paste_format_entry() -> Entry {
     use crate::format_clip_ui::{ClipKind, kind};
     match kind() {
@@ -4492,7 +4495,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::PasteLegendFormat { layer, part } => {
             Action::PasteLegendFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, part: *part }
         }
-        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
+        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntegrateGadget => Action::StartIntegrate { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::RiseTimeGadget => Action::StartRiseTime { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntersectGadget => Action::StartIntersect { graph: c.graph.ok_or(NEED_GRAPH)? },

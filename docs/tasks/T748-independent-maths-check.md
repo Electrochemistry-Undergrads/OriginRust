@@ -74,8 +74,6 @@ A fit that ends with R-Square below 0 now gives a warning.
 - Automatic starting values in other units or far from zero: [T749](T749-start-values-any-unit.md).
 - The fitted curve drawn for a Box-Cox model with lambda of -3 or below and values far from 1: the indices are right, the
   curve loses digits.
-- Circle and ellipse fits of noisy points that lie almost on a line stop before the least-squares minimum, with only the
-  dependency warning.
 - A stability study with dates for times and both limits stops with "already beyond a limit at time 0": time 0 is the day
   0 of the dates. Times since the first sample work.
 - Three-way ANOVA: Levene's test with two values per cell has a denominator of 0 (rounding noise decides).

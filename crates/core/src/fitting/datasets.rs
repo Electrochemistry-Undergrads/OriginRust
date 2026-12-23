@@ -5,7 +5,9 @@
 use argos_fit::compare_data::{ALPHA, DatasetComparison, compare_datasets};
 use argos_fit::implicit::{ImplicitFunction, ImplicitOptions, fit_implicit};
 
-use super::{FitData, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows};
+use super::{
+    FitData, FitReport, FitRequest, FitRequestError, Project, run_engine, sheet_column, stats_rows, status_text,
+};
 use crate::analysis::{AnalysisError, RowRange, column_label, free_sheet_name, resolve_rows};
 use crate::column::{Column, ColumnData, Designation};
 use crate::ids::{ColumnId, WindowId};
@@ -236,7 +238,9 @@ impl Project {
             "",
             ColumnData::text(rows.iter().map(|r| r.2.clone()).collect()),
         );
-        let curve: Vec<(f64, f64)> = function.curve(&values, 360);
+        // Without a best circle or ellipse there is no curve to draw.
+        let fitted = values.iter().all(|v| v.is_finite());
+        let curve: Vec<(f64, f64)> = if fitted { function.curve(&values, 360) } else { Vec::new() };
         sheet_column(
             self,
             &mut curve_ws,
@@ -264,7 +268,11 @@ impl Project {
         let message = format!(
             "{} fit of {source_label} against {x_label}: {}; residual sum of squares {:.6}; report in sheet {param_name}",
             report.model,
-            report.params.iter().map(|q| format!("{} = {:.6}", q.name, q.value)).collect::<Vec<_>>().join(", "),
+            if fitted {
+                report.params.iter().map(|q| format!("{} = {:.6}", q.name, q.value)).collect::<Vec<_>>().join(", ")
+            } else {
+                status_text(&report.status)
+            },
             report.stats.rss,
         );
         Ok(ImplicitOutcome {

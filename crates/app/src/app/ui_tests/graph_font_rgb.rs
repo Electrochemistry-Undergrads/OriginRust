@@ -207,8 +207,13 @@ fn rgb_requests_reject_stale_selection_revision_and_replaced_projects() {
 #[test]
 fn custom_rgb_keeps_styles_raw_text_svg_and_project_companion_roundtrips() {
     let mut h = start_graph("graph-font-rgb-save");
-    click(&mut h, "Format toolbar: Bold");
-    click(&mut h, "Format toolbar: Italic");
+    let id = graph(&h).id;
+    h.state_mut().doc.apply("Seed bold italic", |p| {
+        let font = &mut p.graph_mut(id).unwrap().layers[0].legend.font;
+        font.bold = true;
+        font.italic = true;
+    });
+    settle(&mut h);
     let before = graph(&h).layers[0].legend.clone();
     rgb(&mut h, ["17", "131", "213"]);
     let expected = graph(&h).layers[0].legend.clone();

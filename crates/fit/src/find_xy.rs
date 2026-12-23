@@ -269,7 +269,8 @@ impl Line {
         let size = range.y.0.abs().max(range.y.1.abs());
         let change = self.slope.abs() * (range.x.1 - range.x.0);
         // A horizontal line: its slope is the rounding of the sums.
-        if !y.is_finite() || !(change > 32.0 * f64::EPSILON * size) {
+        let rises = change > 32.0 * f64::EPSILON * size;
+        if !y.is_finite() || !rises {
             return Found::MISSING;
         }
         let x = self.x_ref + (y - self.y_ref) / self.slope;

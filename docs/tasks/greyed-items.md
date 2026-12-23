@@ -135,7 +135,7 @@ changes. The baseline labels remain open until implementation or a documented re
 ### Data
 
 ### Gadgets
-- `B9` Go To...
+- `B9` Go To... (no documentation found, may not be in Origin's menu: T757)
 
 ### Tools
 - `B13` System Variables...
@@ -163,6 +163,6 @@ changes. The baseline labels remain open until implementation or a documented re
 - `B6` Worksheet data cell: Insert Variables...
 - `B6` Worksheet corner: Parameters · Filter
 - `B16` Graph legend: Programming Control...
-- `T72` Graph page > Paste Format To: All
+- `T72` Graph page > Paste Format To: All (needs a measurement in Origin, graphing 26.21)
 
 No greyed item was found in the label-cell menu or the Integrate gadget menu.

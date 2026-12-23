@@ -373,7 +373,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T742](T742-edit-imported-fdf.md) | Fitting Function Organizer: edit imported `.FDF` definitions in place (T105 leftover) | S | done 2026-12-22 (fitting.md "Fitting Function Organizer") |
 | [T745](T745-button-colours.md) | Button colours "Clear Sight", chosen by the owner: tool buttons and push buttons only | S | done 2026-12-22 (ADR 0007 point 7) |
 | [T746](T746-imported-graph-parts.md) | Imported graphs, second round: fill to the next plot, parts of box charts, curve over a histogram | M | done 2026-12-22 (opj-format 14.5; graphing, last section) |
-| [T747](T747-legend-title.md) | Legend > Add Legend Title (B3) | S | working 2026-12-22 (cloud session, branch `claude/admiring-cray-k6hgak`): the title is built as T751; now it stays on Reconstruct and the entries stay automatic (the owner's choice) |
+| [T747](T747-legend-title.md) | Legend title apart from the entries: automatic legends stay automatic, Update and Reconstruct Legend keep it, Title boxes in the legend editor and Plot Details | S | done 2026-12-23, not measured (graphing "Legend title") |
 | [T748](T748-independent-maths-check.md) | Check the maths without Origin where it was never measured (scipy, statsmodels, mpmath, NIST, by hand) and fix what is wrong | M | done 2026-12-22; left: the same tools in Origin itself, for its conventions, and T749 |
 | [T758](T758-implicit-fits-near-a-line.md) | Circle and ellipse fits of noisy points that lie almost on a line | M | done 2026-12-23, not measured (fitting 18); left: Origin's own answer to such points |
 | [T759](T759-stability-dates.md) | Stability study with dates as times: ages from each batch's first date, start and expiry dates | S | done 2026-12-23 (statistics 38) |
@@ -383,7 +383,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T755 | Worksheet > Convert to Matrix > Extract and Analysis > Mathematics > Special Filter (B14) | M | working 2026-12-22 (cloud session, same branch) |
 | T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch); the owner saw Paste Special in the Edit menu of an Origin worksheet (2026-12-23), what its window shows is not known yet |
-| T757 | Gadgets > Go To... (B9) | S | working 2026-12-22 (cloud session, same branch) |
+| [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |
 | T818 | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | working 2026-12-23 (cloud session, `claude/admiring-cray-k6hgak`) |
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
 | T820 | Worksheet cell menu > Insert Variables... as fixed text (B6) ([draft](drafts/insert-variables.md)) | S | claimed 2026-12-23 (same session) |
@@ -468,7 +468,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T352](T352-piecewise-peak-fitting.md) | Piecewise peak fitting: the Peak Analyzer per X region (own baseline, peaks, fit), window and CLI | S | done 2026-11-21 (Argos's own) |
 | [T68](T68-drop-line-and-column-label.md) | 4 (B4 slice 1), P1 | S | Done 2026-11-15 (graphing 18.12): Vertical Drop Line and Column + Label as Origin's DROPLINE and ColumnLabel; left: the rest of B4 |
 | [T69](T69-zoom-all-scale-tools.md) | 4 (B1), P1 | S | Done 2026-11-15: View > Zoom All (zoom to all objects, not a presentation), Tools-bar Scale In / Scale Out (measured in graphing 23); left: Ctrl+drag "Enlarged" graph, double-click restore, combo percentage, drawing objects outside the page |
-| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats, private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Argos field mappings and the remaining choices. |
+| [T72](T72-copy-paste-format.md) | 4 (B2 slice 1), P1 | M | Partly done: graph and axis formats, legend Styles/Dimensions/All (T179, graphing 26.16), Legend Translation Mode (graphing 26.18), Apply Formats with the measured axis groups and Selection/Graph/Folder/Project scopes (graphing 26.20, 2026-12-23), private clipboard restart persistence and live profile refresh (graphing 26.19). The spec records measured behavior, Argos field mappings and the remaining choices. Left, both needing Origin: page Paste Format To > All (26.21) and the .opj field of the legend translation mode. |
 
 ## Index
 

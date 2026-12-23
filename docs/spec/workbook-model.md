@@ -850,19 +850,26 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   format 4) or, for times, a Time column (format 3); a text fill leaves Text & Numeric (format 7).
 - **Rows**: the fill writes from the first row; rows below it keep their values (1 to 3 into a column of 1
   to 8 leaves 4 to 8). Argos also drops the column's formula, since the values no longer follow it.
-- **Text items** (measured 2026-12-23 by running `patternT text:=` from LabTalk, 1025 texts in
-  `crates/core/src/fill_pattern/origin_text_items.json`; raw outputs in `re-workspace/scratch/expr/pt/`, local only):
-  blanks at the end of the text are dropped; items are split at blanks (space, tab, ideographic space; not a
-  no-break space) that are not inside quotes, where every `"` opens or closes, wherever it stands, and an open
-  one runs to the end. The quotes are removed only from an item that starts and ends with one and holds no
-  other (`"New York"`; a quoted run of blanks is the empty item); all other quotes stay (`a"b c"`, `""b`,
-  `"a""b"`, `""""`, a lone `"`). Nothing is refused. An empty item takes its row in the sequence. An item that
-  reads as a number is stored as one (`007` is 7, `"1.50"` is 1.5, `.5`, `1e3`; `-.` and `+.` are 0; `1e400` and
-  `1e-400` are missing); `inf`, `nan`, `.`, `1d3`, `$5` stay text. Every held-out random text (letters, digits,
-  quotes, blanks, punctuation) agreed once the trailing-blank and number rules were added. Not measured: text
-  typed into the window itself (LabTalk strips the quotes around an argument that starts and ends with one, so
-  every text was measured with `z ` before it), line breaks, and `%(...)` or `$(...)`, which LabTalk substitutes
-  before `patternT` sees them.
+- **Text items** (measured 2026-12-23 by running `patternT text:=` from LabTalk; 4892 texts in
+  `crates/core/src/fill_pattern/origin_text_items.json`; raw outputs in `re-workspace/scratch/expr/pt/` and
+  `expr/br/`, local only): blanks at the end of the text are dropped and an ideographic space becomes a space; items
+  are split at blanks (space, tab; not a no-break space) that are neither inside quotes nor inside brackets. Every `"`
+  opens or closes, wherever it stands. A `(`, `[` or `{` outside quotes and brackets opens a group; inside it only
+  brackets of that same kind (outside quotes) are counted, so `([)` is closed and `(]` is not. An open quote or group
+  runs to the end (`(b c d`); a stray closer is an ordinary character. So `a (b c) d`, `[a b]`, `((a b) c)` and
+  `New York (NY state)`'s `(NY state)` are each one item. The quotes are removed only from an item that starts and
+  ends with one, holds no other, and leaves no group open (`"New York"`; `"(a"` keeps them); all other quotes stay
+  (`a"b c"`, `""b`, `"a""b"`, `""""`, a lone `"`). From such a quoted item a bracket pair around the whole value goes
+  too, again and again (`"((a))"` and `"{(a)}"` are `a`, `"( a )"` is ` a `), with the blanks around the pair; a pair
+  stays when what it holds leaves a group open or has a closer of the pair's own kind (`(a)(b)`, `()()`, `(x))`,
+  `([)]` stay; `(]a)` is `]a`). Unquoted brackets stay (`(5)` is text). A quoted run of blanks, `"()"` and `"[ ]"`
+  are the empty item. Nothing is refused. An empty item takes its row in the sequence. An item that reads as a number
+  is stored as one (`007` is 7, `"1.50"` is 1.5, `"(1e3)"` is 1000, `.5`, `1e3`; `-.` and `+.` are 0; `1e400` and
+  `1e-400` are missing); `inf`, `nan`, `.`, `1d3`, `$5` stay text. 2500 random texts with brackets, quotes and blanks
+  made after the rule was fixed all agree. Not measured: text typed into the window itself (LabTalk strips the quotes
+  around an argument that starts and ends with one, so every text was measured with `z ` before it), line breaks, a
+  tab inside a group (the dump splits its columns at tabs), and `%(...)` or `$(...)`, which LabTalk substitutes before
+  `patternT` sees them.
 - **Windows** (measured 2026-12-12 and captured again 2026-12-14 by opening the three X-Function windows with
   `tools/origin-ref/origin-dialog.ps1 -Command 'patternN irng:=col(3) -d;'` (also `patternD`, `patternT`) on a 5-row
   and a 20-row sheet; control lists (`*.controls.txt`) and pictures (`*.png`), local only, in

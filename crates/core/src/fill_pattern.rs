@@ -196,18 +196,23 @@ pub fn number_run(from: f64, to: f64, inc: f64) -> Result<Vec<f64>, FillError> {
 }
 
 /// The items of a text fill, split as Origin's `patternT` splits them (measured, spec 13c): at blanks
-/// that are not between double quotes (every quote opens or closes, wherever it stands, and one left
-/// open runs to the end). The quotes go only from an item that starts and ends with one and has no
-/// other; every other quote stays in the value. Blanks at the end of the text are dropped.
+/// that are neither between double quotes nor inside brackets. Every quote opens or closes, wherever it
+/// stands. A `(`, `[` or `{` outside quotes and brackets opens a group, in which only brackets of the
+/// same kind outside quotes are counted; an unclosed quote or group runs to the end. Blanks at the end
+/// of the text are dropped, and an ideographic space is a space.
 pub fn text_items(text: &str) -> Vec<String> {
-    // The blanks Origin splits at; a no-break space is not one.
-    let blank = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n' | '\u{3000}');
+    let text = text.replace('\u{3000}', " ");
     let mut items = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;
+    let mut group = Group::default();
     for c in text.trim_end_matches(blank).chars() {
-        quoted ^= c == '"';
-        if blank(c) && !quoted {
+        if c == '"' {
+            quoted = !quoted;
+        } else if !quoted {
+            group.read(c);
+        }
+        if blank(c) && !quoted && group.depth == 0 {
             if !cur.is_empty() {
                 items.push(std::mem::take(&mut cur));
             }
@@ -219,12 +224,89 @@ pub fn text_items(text: &str) -> Vec<String> {
         items.push(cur);
     }
     for item in &mut items {
-        let inner = item.strip_prefix('"').and_then(|t| t.strip_suffix('"'));
-        if let Some(inner) = inner.filter(|t| !t.contains('"')) {
-            *item = if inner.chars().all(blank) { String::new() } else { inner.to_string() };
+        if let Some(value) = unquoted(item) {
+            *item = value.to_string();
         }
     }
     items
+}
+
+/// The blanks Origin splits a text fill at; a no-break space is not one.
+fn blank(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+/// The bracket group being read: its two characters and how deep it is nested in its own kind.
+#[derive(Default)]
+struct Group {
+    open: char,
+    close: char,
+    depth: usize,
+}
+
+impl Group {
+    fn read(&mut self, c: char) {
+        if self.depth == 0 {
+            if let Some(close) = closer(c) {
+                *self = Group { open: c, close, depth: 1 };
+            }
+        } else if c == self.open {
+            self.depth += 1;
+        } else if c == self.close {
+            self.depth -= 1;
+        }
+    }
+}
+
+fn closer(c: char) -> Option<char> {
+    match c {
+        '(' => Some(')'),
+        '[' => Some(']'),
+        '{' => Some('}'),
+        _ => None,
+    }
+}
+
+/// The value of an item that starts and ends with a quote and has no other, unless it leaves a group
+/// open: without the quotes, and without the bracket pairs around the whole of it (`"((a))"` is `a`).
+fn unquoted(item: &str) -> Option<&str> {
+    let mut value = item.strip_prefix('"')?.strip_suffix('"')?;
+    let mut group = Group::default();
+    value.chars().for_each(|c| group.read(c));
+    if value.contains('"') || group.depth != 0 {
+        return None;
+    }
+    loop {
+        let trimmed = value.trim_matches(blank);
+        if trimmed.is_empty() {
+            return Some("");
+        }
+        if !trimmed.starts_with(['(', '[', '{']) {
+            return Some(value);
+        }
+        // The blanks around a bracket go even when the pair stays.
+        value = trimmed;
+        match inside_pair(trimmed) {
+            Some(inside) => value = inside,
+            None => return Some(value),
+        }
+    }
+}
+
+/// What a text that starts with a bracket and ends with its partner holds, if that pair encloses it:
+/// the inside leaves no group open and has no closer of the outer kind of its own, as `a)(b` has.
+fn inside_pair(text: &str) -> Option<&str> {
+    let mut chars = text.chars();
+    let close = closer(chars.next()?)?;
+    let inside = chars.as_str().strip_suffix(close)?;
+    let mut group = Group::default();
+    for c in inside.chars() {
+        if group.depth == 0 && c == close {
+            return None;
+        }
+        group.read(c);
+    }
+    (group.depth == 0).then_some(inside)
 }
 
 /// The number a text item is stored as, if Origin reads it as one. `inf` and `nan` are text; a number

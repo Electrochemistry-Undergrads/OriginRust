@@ -44667,7 +44667,7 @@
     }
    },
    "known": {
-    "anchor_x": "A straight line: every row is a candidate and lies exactly on the fitted parabola, so Origin drops rows by rounding noise; Argos drops none (analysis-tools 11.5).",
+    "anchor_x": "A straight line: every row is a candidate and lies exactly on the fitted parabola, so Origin drops rows by rounding noise; Argos drops none (analysis-tools 11.5). All 8 anchors differ; X in Argos: 1.2, 1.4, 8, 8.2, 8.4, 8.6, 8.8, 9.4; in Origin: 1, 2.6, 4.2, 5.8, 8, 10.2, 11.8, 19.",
     "anchor_y": "A straight line: every row is a candidate and lies exactly on the fitted parabola, so Origin drops rows by rounding noise; Argos drops none (analysis-tools 11.5)."
    },
    "origin": {

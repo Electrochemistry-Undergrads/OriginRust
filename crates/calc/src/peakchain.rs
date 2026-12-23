@@ -171,8 +171,12 @@ pub struct PeakInfo {
     pub area: f64,
     /// Share of the sum of all areas, in percent.
     pub area_percent: f64,
-    /// Full width at half height, interpolated, within the limits.
+    /// Full width at half height, interpolated. With Origin's markers it is the number Origin
+    /// reports, which on flat or tied data can be no width at all (analysis-tools 11.8).
     pub fwhm: f64,
+    /// Argos's own width at half height, walked out from the peak point and never beyond the
+    /// limits. For what needs a real width: the minimum width filter and the start of a fit.
+    pub width: f64,
     pub left_x: f64,
     pub right_x: f64,
     /// 0-based index of the first and last data point inside the limits.
@@ -207,7 +211,8 @@ pub struct ChainResult {
 ///
 /// Where the candidates lie exactly on a parabola (noiseless straight or parabolic stretches) the
 /// distances are rounding noise and Origin drops rows that no other program can predict; Argos then
-/// drops none.
+/// drops none. With exactly 3 candidates this holds on any data, noisy too, since a parabola goes
+/// through 3 points: Origin may keep only 2 of them where Argos keeps all 3 (analysis-tools 11.5).
 pub fn second_derivative_anchors(x: &[f64], y: &[f64], points: usize) -> Vec<usize> {
     second_derivative_anchors_smoothed(x, y, points, 3)
 }
@@ -633,6 +638,71 @@ pub fn base_markers(x: &[f64], c: &[f64], peaks: &[usize], height: f64) -> Vec<(
     out
 }
 
+/// The FWHM Origin reports for a peak between its base markers, rows `a..=b` of the corrected curve
+/// (`ocmath_integrate`, searching from the peak; analysis-tools 11.8), in rising X order.
+///
+/// The width is that of the point of largest size between the markers, which need not be the point the
+/// peak finder chose. From it the half-height crossing is walked for towards each marker. A side of
+/// smaller X without one ends at its marker. The side of larger X stops one row short of its marker
+/// and ends there when nothing crossed; and when the largest point is that marker's own row there is
+/// no crossing to look for, Origin takes 0 for it, and the "width" is the size of the other X.
+fn marker_width(x: &[f64], c: &[f64], a: usize, b: usize, falling: bool) -> f64 {
+    let at = |k: usize| if falling { b - k } else { a + k };
+    let last = b - a;
+    let (mut hi, mut lo) = (0, 0);
+    for k in 1..=last {
+        if c[at(k)] > c[at(hi)] {
+            hi = k;
+        }
+        if c[at(k)] < c[at(lo)] {
+            lo = k;
+        }
+    }
+    let p = if c[at(hi)].abs() >= c[at(lo)].abs() { hi } else { lo };
+    let sign = if c[at(p)] >= 0.0 { 1.0 } else { -1.0 };
+    let half = c[at(p)] / 2.0;
+    // Where the curve passes the half height between the positions `i` and `i + 1`.
+    let cross = |i: usize| {
+        let (ya, yb) = (c[at(i)], c[at(i + 1)]);
+        let (xa, xb) = (x[at(i)], x[at(i + 1)]);
+        if yb == ya { xb } else { xa + (half - ya) * (xb - xa) / (yb - ya) }
+    };
+    let left = (0..p).rev().find(|&i| sign * (c[at(i)] - half) <= 0.0).map_or(x[at(0)], cross);
+    let right = if p == last {
+        0.0
+    } else {
+        let short = last - 1;
+        (p..short).find(|&i| sign * (c[at(i + 1)] - half) <= 0.0).map_or(x[at(short)], cross)
+    };
+    (right - left).abs()
+}
+
+/// The width at half height walking out from the peak row `p` within the rows `li..=ri`; a side on
+/// which the curve does not fall to half ends at its limit (`lx`, `rx`, in row order).
+fn walk_width(x: &[f64], c: &[f64], (p, li, ri): (usize, usize, usize), (lx, rx): (f64, f64)) -> f64 {
+    let sign = if c[p] >= 0.0 { 1.0 } else { -1.0 };
+    let half = c[p] / 2.0;
+    let mut wl = lx;
+    let mut i = p;
+    while i > li {
+        if sign * (c[i - 1] - half) <= 0.0 {
+            wl = x[i - 1] + (half - c[i - 1]) * (x[i] - x[i - 1]) / (c[i] - c[i - 1]);
+            break;
+        }
+        i -= 1;
+    }
+    let mut wr = rx;
+    let mut i = p;
+    while i < ri {
+        if sign * (c[i + 1] - half) <= 0.0 {
+            wr = x[i] + (half - c[i]) * (x[i + 1] - x[i]) / (c[i + 1] - c[i]);
+            break;
+        }
+        i += 1;
+    }
+    (wr - wl).abs()
+}
+
 /// Integrates each peak of the corrected curve `c` between its limits. `peaks` are 0-based
 /// indices in ascending order; the sign of each peak follows `c`.
 pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -> Vec<PeakInfo> {
@@ -716,42 +786,20 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
         if falling {
             area = -area;
         }
-        // Width at half height inside the limits. A side on which the curve does not fall to half
-        // ends at the limit. With Origin's markers the limit of larger X is left out: the walk and
-        // the width end one row short of it (measured, analysis-tools 11.8).
-        let half = c[p] / 2.0;
-        let one_short = mode == LimitMode::Baseline;
-        let (first, mut wl) = match one_short && falling && li < p {
-            true => (li + 1, x[li + 1]),
-            false => (li, lx),
+        let width = walk_width(x, c, (p, li, ri), (lx, rx));
+        let fwhm = match mode {
+            // Origin's width is that of the stretch between the markers (analysis-tools 11.8).
+            LimitMode::Baseline => marker_width(x, c, li, ri, falling),
+            LimitMode::HalfHeight => width,
         };
-        let mut i = p;
-        while i > first {
-            if sign * (c[i - 1] - half) <= 0.0 {
-                wl = x[i - 1] + (half - c[i - 1]) * (x[i] - x[i - 1]) / (c[i] - c[i - 1]);
-                break;
-            }
-            i -= 1;
-        }
-        let (last, mut wr) = match one_short && !falling && ri > p {
-            true => (ri - 1, x[ri - 1]),
-            false => (ri, rx),
-        };
-        let mut i = p;
-        while i < last {
-            if sign * (c[i + 1] - half) <= 0.0 {
-                wr = x[i] + (half - c[i]) * (x[i + 1] - x[i]) / (c[i + 1] - c[i]);
-                break;
-            }
-            i += 1;
-        }
         out.push(PeakInfo {
             index: p,
             center: x[p],
             height: c[p],
             area,
             area_percent: 0.0,
-            fwhm: (wr - wl).abs(),
+            fwhm,
+            width,
             // Beginning X and Ending X: the smaller and the larger one, whichever way the rows run.
             left_x: if falling { rx } else { lx },
             right_x: if falling { lx } else { rx },
@@ -858,8 +906,8 @@ fn chain(x: &[f64], y: &[f64], opts: &ChainOptions, centers: Option<&[f64]>) -> 
         None => {
             let idx = find_peak_indices(&xv, &corrected, &opts.find);
             let peaks = integrate_peaks(&xv, &corrected, &idx, opts.limits);
-            if opts.find.min_fwhm > 0.0 && peaks.iter().any(|p| p.fwhm < opts.find.min_fwhm) {
-                let idx: Vec<usize> = peaks.iter().filter(|p| p.fwhm >= opts.find.min_fwhm).map(|p| p.index).collect();
+            if opts.find.min_fwhm > 0.0 && peaks.iter().any(|p| p.width < opts.find.min_fwhm) {
+                let idx: Vec<usize> = peaks.iter().filter(|p| p.width >= opts.find.min_fwhm).map(|p| p.index).collect();
                 integrate_peaks(&xv, &corrected, &idx, opts.limits)
             } else {
                 peaks
@@ -951,6 +999,15 @@ mod tests {
         assert!((r.peaks[0].fwhm - 0.4 * 2.354_820).abs() < 2e-3);
         // Area % is of the whole corrected curve (Origin's AreaIntgP); here the peaks hold almost all of it.
         assert!((r.peaks[0].area_percent + r.peaks[1].area_percent - 100.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn origins_width_of_a_peak_topping_on_its_larger_limit_is_no_width() {
+        let x = [10.0, 11.0, 12.0, 13.0];
+        let c = [0.0, 1.0, 2.0, 3.0];
+        // No crossing of larger X is looked for, so the number is the other crossing's X.
+        assert_eq!(marker_width(&x, &c, 0, 3, false), 11.5);
+        assert_eq!(walk_width(&x, &c, (3, 0, 3), (10.0, 13.0)), 1.5);
     }
 
     #[test]

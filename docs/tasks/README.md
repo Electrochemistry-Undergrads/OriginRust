@@ -460,7 +460,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T327](T327-windrose-binned.md) | Measure Wind Rose - Binned Data against Origin (22.5 degree wedges, colours, no window) | S | done 2026-11-21 (graphing 36) |
 | [T328](T328-epw-measure.md) | Measure Peak Analyzer End Points Weighted (anchor rule) | S | done 2026-12-23: whole rule found and built (analysis-tools 11.7), suite `epw` |
 | [T331](T331-fit-auto-init.md) | Nonlinear fit: Auto Parameter Initialization on and off (window tick, `fit --no-auto-init`) | S | done 2026-11-21 |
-| [T333](T333-peak-results-measure.md) | Measure Peak Analyzer Integrate Peaks output sheets and limits | S | sheets built 2026-12-15; Origin's limits (noise-level marker) and FWHM built 2026-12-23 (analysis-tools 11.8); left: peak search on noisy data |
+| [T333](T333-peak-results-measure.md) | Measure Peak Analyzer Integrate Peaks output sheets and limits | S | sheets built 2026-12-15; Origin's limits (noise-level marker) and FWHM built 2026-12-23 (analysis-tools 11.8); left: peak search on noisy, flat or tied tops |
 | [T338](T338-formula-shorthand.md) | Bare column names, A1 and x/y in Set Column Values measured (none in Origin 2016); the error points to col(A) | S | done 2026-11-21, measured |
 | [T341](T341-fourier-self-deconvolution.md) | Fourier Self-Deconvolution (Kauppinen): narrower bands to separate overlapping peaks (window, CLI) | M | done 2026-11-21 (Argos's own) |
 | [T344](T344-fsd-peak-search.md) | Peak Analyzer Find Peaks on the Fourier self-deconvolved curve (hidden peaks), window and CLI | S | done 2026-11-21 (Argos's own) |

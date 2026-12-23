@@ -2558,7 +2558,8 @@ fn run_peak_chain(
                 .iter()
                 .map(|p| argos_fit::multipeak::PeakStart {
                     center: p.center,
-                    fwhm: if p.fwhm > 0.0 { p.fwhm } else { span / 20.0 },
+                    // (Not Origin's FWHM, which on flat data can be no width: analysis-tools 11.8.)
+                    fwhm: if p.width > 0.0 { p.width } else { span / 20.0 },
                     height: ys[p.index] - (y0 + m * p.center),
                 })
                 .collect();
@@ -6474,7 +6475,8 @@ mod tests {
 
     /// T333: the Integrate goal on the data Origin 2016 was measured on (analysis-tools 11.8,
     /// `re-workspace/scratch/baseline-als/i4.out`): the sheets' names, columns, comments and the
-    /// numbers that do not depend on the outer limits (Argos's limits still walk to the baseline).
+    /// numbers that hold for any placing of the outer limits (the limits themselves are checked against
+    /// Origin by suite `peakrules_int`, analysis-tools 11.8).
     #[test]
     fn the_integrate_goal_writes_origins_three_sheets() {
         let mut p = Project::new();

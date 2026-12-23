@@ -568,8 +568,8 @@ Steps, in order:
    points where the curve falls to half the peak height, not beyond the valley.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
-   of the area of the whole corrected curve), FWHM (interpolated half-height crossings inside the
-   limits, 11.8), left and right limit (the smaller and the larger X; peaks are listed by rising X). A negative peak has negative height and area.
+   of the area of the whole corrected curve), FWHM (interpolated half-height crossings between the
+   limits, Origin's rule, 11.8), left and right limit (the smaller and the larger X; peaks are listed by rising X). A negative peak has negative height and area.
    Data rules (own, not compared with Origin): rows where X or Y is missing are skipped in every step
    (the baseline and corrected curve are missing there, an area is the integral over the valid rows,
    and the end-points line goes through the first and last valid rows), so the integration columns and
@@ -676,8 +676,8 @@ Minimum by default, Maximum, Mean, Median or Custom; User Defined with Argos's a
 Line through the end points; the other modes greyed), Baseline Treatment (greyed: the baseline is always
 measured from, never subtracted from the data), Find Peaks, Integrate Peaks and Fit Peaks; OK is Finish.
 Center, Row, Height and FWHM match Origin to 1e-9 on the data above, Area % follows Origin's definition,
-and the limit between two peaks (the valley, 6.8) matches; the outer limits do not (Argos integrates to
-where the corrected curve meets the baseline or the end of the data: 0 and 20 here, Origin 0.3 and 14.15).
+and the limit between two peaks (the valley, 6.8) matched. The outer limits did not then (Origin 0.3 and
+14.15); they follow Origin's markers since 2026-12-23 (11.8; this data set was not measured again).
 
 ### 11.2 Voigt peaks (measured 2026-11-15)
 
@@ -823,7 +823,9 @@ equal Origin's to 1e-9 (the first peak lies before the first anchor: the first s
 
 Difference kept (known in `peakanchors/line`): where the candidates lie exactly on a parabola
 (noiseless line or parabola stretches) Origin's distances are rounding noise and the rows it drops are
-arbitrary; Argos drops none. Rows with no number are left out (not measured in Origin, nor are repeated
+arbitrary; Argos drops none. The same happens on any data, noisy too, when there are exactly 3
+candidates: a parabola goes through 3 points exactly. Measured on 83 rows, X step 0.31, negative noisy
+peaks, candidates at X 6.51, 8.68 and 8.99: Origin gives 2 anchors (8.68, 8.99), Argos 3. Rows with no number are left out (not measured in Origin, nor are repeated
 X values).
 
 Argos (`argos_calc::second_derivative_anchors`, `ChainBaseline::SecondDerivative`, `Tool::PeakBaseline`):
@@ -954,9 +956,11 @@ rows of the first rounds.
 
 Differences, Argos's own: at End Points 50 % (2m+1 >= n) Origin's function copies only the first n
 bytes of the data into its joined series (so it gives other rows than the rule);
-Argos takes all rows once. For falling X Origin's end-point step works on the anchors in row order and
-extrapolates nonsense before sorting them; Argos sorts by X first (how the Peak Analyzer passes falling
-data was not measured). Uneven X: Argos evaluates the lines at the data's own X, Origin at its uniform
+Argos takes all rows once. For falling X the anchors are taken on the rows as given (the library's
+anchors, and Argos's), so the same data give other anchors, and another baseline, rising and falling.
+Only the end-point step differs: Origin's function works on the anchors in row order and extrapolates
+nonsense before sorting them; Argos sorts the anchor points by X before it. How the Peak Analyzer
+passes falling data was not measured. Uneven X: Argos evaluates the lines at the data's own X, Origin at its uniform
 grid. Savitzky-Golay and median smoothing are not offered.
 
 Argos (`calc::end_points_weighted_anchors`, `ChainBaseline::EndPointsWeighted`; Peak Analyzer Baseline
@@ -992,9 +996,16 @@ Next to Find Peaks, Finish.
     |y| < height. The walk stops at the neighbouring peak's row or the end of the data; if no row was
     below the height, the marker is the row of least |y| between that stop and the peak (the first of
     equal ones). There is no local-minimum rule.
-  - FWHM: the half-height crossings walking out from the peak inside the markers; a side that does not
-    fall to half ends at the marker, except that the larger-X marker's row is left out (the walk and
-    the width end one row before it).
+  - FWHM (`ocmath_integrate` on the rows from one marker to the other): the point is the one of largest
+    size between the markers (the first in rising X of equal ones), which on a flat or tied top need not
+    be the centre the peak search reports. From it the crossing of half its height is walked for towards
+    each marker (a value equal to half counts). Towards smaller X a side without one ends at the marker.
+    Towards larger X the marker's row is left out: the walk and a side without a crossing end one row
+    before it. When the largest point is the larger-X marker's own row, there is no crossing on that
+    side, Origin takes 0 for it, and the reported "width" is the size of the other crossing's X (a peak
+    at 50.53 .. 53.01 gives FWHM 50.53). Argos reports the same number, and uses its own walk from the
+    peak point (never beyond the limits) where a real width is needed: the minimum width filter and the
+    start of a fit.
   - Beginning X is the smaller, Ending X the larger limit, and the peaks are listed by rising X, also
     for falling X.
   - How it was found and checked: the two functions read in `ocMath9_64.dll` (Ghidra), a
@@ -1002,10 +1013,15 @@ Next to Find Peaks, Finish.
     heights), then the Peak Analyzer itself on 136 data sets (27 sweeps of step, slope, width and
     noise; 48 generated sets; 60 more measured after the rules were fixed, with other sizes, X and Y
     scales; the rippled curve of `origin_peakchain`, T336: limits 0.65 .. 5.55 .. 9.7 .. 9.8 ..
-    11.85). Every limit, area and FWHM agrees (relative 1e-6).
-- Open: the automatic peak search on noisy data. In 6 of the 136 sets Origin reports a different, higher
-  top of one noisy cluster than Argos's local maximum with 2 points a side (same number of peaks, same
-  limits); marked known in the case file.
+    11.85). After that the FWHM rule above was fitted and checked on rounded values (flat and tied
+    rows): 40 sets (`quant00`..`quant39`) and two more on which the first rule had failed
+    (`rev_round_n401`, `rev_round_n650`). Every limit, area and FWHM of the 178 sets agrees (relative
+    1e-6). The data files are read with `float_roundtrip`: one ulp on a value at exactly half a height
+    moves a crossing.
+- Open: the automatic peak search on noisy, flat or tied tops. In 18 of the 178 sets Origin reports
+  another point of a top than Argos's local maximum with 2 points a side (same number of peaks, same
+  limits, areas and widths): a higher one of a noisy cluster, or another of the same height; each is
+  listed with its numbers as known in the case file.
 - Argos writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
   `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
   Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an

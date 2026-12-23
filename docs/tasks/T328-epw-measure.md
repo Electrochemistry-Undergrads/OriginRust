@@ -9,5 +9,7 @@ default 12) draws straight lines through data points of the two end stretches.
 
 ## Left
 
-- Nothing of the anchor rule. Not measured: what the Peak Analyzer passes to the function for falling X
-  (the function alone extrapolates nonsense there; Argos sorts by X).
+- Nothing of the anchor rule. Anchors are taken on the rows as given, so rising and falling order of the
+  same data give different baselines; only the anchor points are sorted by X before the end-point step
+  (the library's function does that step in row order and extrapolates nonsense there). Not measured:
+  what the Peak Analyzer passes to the function for falling X.

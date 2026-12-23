@@ -2764,8 +2764,8 @@ pub enum AnalyzeTool {
         /// End Points Weighted baseline: End Points(%), the share of the rows at each end.
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
-        /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak) or half-height.
+        /// Where a peak starts and ends: baseline (Origin's base markers: the first point below 0.8 x
+        /// the noise level, else the point nearest the baseline before the next peak) or half-height.
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.

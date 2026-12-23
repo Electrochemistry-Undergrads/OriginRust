@@ -15,7 +15,9 @@
 //! underlined, and Alt plus the letter of a top-level menu opens that menu. Letters inside the
 //! open menus are not handled (egui has no way to pick an item by letter).
 
-use crate::actions::{Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SheetOp, ViewOp};
+use crate::actions::{
+    Action, CellOp, CopyKind, DataTool, GraphOp, GraphTool, ImportPick, MarkerOp, SafetyFolder, SheetOp, ViewOp,
+};
 use crate::app::APP_NAME;
 use crate::dialogs::analysis::AnalysisKind;
 use crate::dialogs::fill_pattern::FillKind;
@@ -652,6 +654,8 @@ pub enum Cmd {
     NewTable,
     /// File > Open Sample Projects, Help > Open Sample Projects > Sample Projects (T133).
     SampleProjects,
+    /// Help > Open Folder: the folder in the system's file manager (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: update now through the installer (`update_check.rs`).
     CheckForUpdates,
     /// The Data menu's display range and data markers (T118).
@@ -984,6 +988,8 @@ pub struct MenuContext<'a> {
     /// The saved user workbook templates (File > New > From Template, T160).
     pub user_book_templates: &'a [String],
     pub templates: bool,
+    /// This run keeps recovery files, backups and unsaved copies (Help > Open Folder).
+    pub safety_folders: bool,
     /// Which side panels are shown, in the order of `PanelId::ALL` (the ticks of the View menu).
     pub panels: [bool; 4],
     /// The AI link is on (the tick of Tools > AI Assistants (MCP)).
@@ -2767,6 +2773,14 @@ fn window_menu(kind: WindowKind) -> Vec<Entry> {
 fn help_menu() -> Vec<Entry> {
     vec![
         sub("Open Sample Projects", vec![item("Sample Projects", Cmd::SampleProjects)]),
+        sub(
+            "Open Folder",
+            vec![
+                item("Autosave", Cmd::OpenSafetyFolder(SafetyFolder::Autosave)),
+                item("Project Backup", Cmd::OpenSafetyFolder(SafetyFolder::Backup)),
+                item("Unsaved Projects", Cmd::OpenSafetyFolder(SafetyFolder::Unsaved)),
+            ],
+        ),
         sep(),
         item("Check for &Updates...", Cmd::CheckForUpdates),
         item(&format!("&About {APP_NAME}..."), Cmd::About),
@@ -4321,6 +4335,12 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::Options => Action::Options,
         Cmd::NewTable => Action::NewTable { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::SampleProjects => Action::SampleProjects,
+        Cmd::OpenSafetyFolder(which) => {
+            if !c.safety_folders {
+                return Err("This run keeps no recovery files");
+            }
+            Action::OpenSafetyFolder(*which)
+        }
         Cmd::CheckForUpdates => Action::CheckForUpdates,
         Cmd::DataMarkers(op) => Action::GraphEdit {
             graph: c.graph.ok_or(NEED_GRAPH)?,
@@ -5043,7 +5063,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(labels, ["Open Sample Projects", "Check for Updates...", "About Argos..."]);
+        assert_eq!(labels, ["Open Sample Projects", "Open Folder", "Check for Updates...", "About Argos..."]);
         let update = entries.iter().find_map(|e| match e {
             Entry::Item(i) if plain(&i.label) == "Check for Updates..." => Some(i),
             _ => None,
@@ -5218,6 +5238,7 @@ mod tests {
             user_templates: &[],
             user_book_templates: &[],
             templates: false,
+            safety_folders: false,
             panels: [true; 4],
             ai_link: false,
             layer: 0,

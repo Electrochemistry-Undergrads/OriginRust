@@ -139,6 +139,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod no_data;
+mod safety_nets;
 
 pub const APP_NAME: &str = "Argos";
 
@@ -155,6 +156,8 @@ pub struct Startup {
     /// The folder of the recovery files. `None` runs without recovery: nothing is scanned, written or
     /// removed (the tests, `--no-recovery`).
     pub recovery_dir: Option<PathBuf>,
+    /// The folders of the project backups and the unsaved copies (T787); `None` keeps neither.
+    pub copy_dirs: Option<argos_io::safety_copies::Folders>,
     /// Where the autosave switch and interval are kept; `None` keeps the defaults and writes nothing.
     pub settings_path: Option<PathBuf>,
     /// The file of the recent projects and imports (`recent.json`); `None` keeps no lists and writes
@@ -480,6 +483,11 @@ pub struct ArgosApp {
     recovery_offer: Option<RecoveryOffer>,
     /// The file the recovered project belonged to: suggested by Save, since the project has no name.
     recovered_from: Option<PathBuf>,
+    /// The unsaved copy the open project was read from (T787).
+    unsaved_source: Option<safety_nets::UnsavedSource>,
+    /// The folders Help > Open Folder showed.
+    #[cfg(test)]
+    shown_folders: Vec<PathBuf>,
     /// The endpoint of `argos-mcp --attach`, when Tools > AI Assistants (MCP) is ticked.
     live: Live,
     /// The recent projects and imports (File > Recent Projects, File > Import > Recent Imports).
@@ -679,6 +687,9 @@ impl ArgosApp {
             table_editor: None,
             recovery_offer: None,
             recovered_from: None,
+            unsaved_source: None,
+            #[cfg(test)]
+            shown_folders: Vec::new(),
             live: Live::new(cc.egui_ctx.clone(), startup_dirs),
             recent: Recent::new(recent_path),
             switcher: None,
@@ -704,7 +715,7 @@ impl ArgosApp {
         let mut session = None;
         let mut orphans = Vec::new();
         if let Some(dir) = self.startup.recovery_dir.clone() {
-            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now());
+            let dropped = recovery::prune(&dir, recovery::MAX_AGE, std::time::SystemTime::now(), &self.startup.paths);
             if dropped > 0 {
                 self.logs.info(format!("Dropped {dropped} recovery file(s) older than 30 days"));
             }
@@ -715,6 +726,7 @@ impl ArgosApp {
             }
         }
         self.autosave = Autosave::new(session, settings, settings_path);
+        self.prune_safety_copies();
         if !orphans.is_empty() {
             self.say(format!("Found {} project(s) from an earlier run that was not closed normally", orphans.len()));
             self.recovery_offer = Some(RecoveryOffer::new(orphans));
@@ -737,11 +749,7 @@ impl ArgosApp {
         self.doc.replace(project);
         self.doc.mark_unsaved();
         self.reset_views();
-        self.path = None;
-        // A project that came from an Origin file keeps its `.bak` copy when it is saved over it.
-        self.foreign_source =
-            original.clone().filter(|p| p.exists() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("opj")));
-        self.recovered_from = original;
+        self.belongs_to(original);
         let copy = self.autosave.write_now(self.doc.project(), self.recovered_from.as_deref(), self.doc.revision());
         let name = crate::dialogs::recovery::name(&newest);
         match copy.and_then(|()| recovery::discard(&newest).map_err(|e| e.to_string())) {
@@ -1094,7 +1102,6 @@ impl ArgosApp {
                 {
                     self.jump_now = Some(spec);
                 }
-                self.note_project(&path);
                 self.doc.replace(opened.project);
                 self.reset_views();
                 self.recovered_from = None;
@@ -1106,7 +1113,9 @@ impl ArgosApp {
                         "Imported {}; use Save Project As to keep changes as an Origin project",
                         path.display()
                     ));
-                    self.import_folder = path.parent().map(Path::to_path_buf);
+                    if !self.in_own_folder(&path) {
+                        self.import_folder = path.parent().map(Path::to_path_buf);
+                    }
                     self.path = None;
                 } else if opened.companion_used {
                     self.say(format!("Opened the companion of {} (graphs included)", path.display()));
@@ -1114,6 +1123,9 @@ impl ArgosApp {
                 } else {
                     self.say(format!("Opened {}", path.display()));
                     self.path = opened.save_path;
+                }
+                if !self.opened_safety_copy(&path) {
+                    self.note_project(&path);
                 }
                 if !opened.warnings.is_empty() {
                     self.message = Some((
@@ -1289,6 +1301,7 @@ impl ArgosApp {
                 }
             }
         }
+        self.backup_before_saving(&path);
         // Where the windows are goes into the project file too (view state: no undo step).
         let places = self.workspace.places();
         if self.doc.project().window_places != places {
@@ -1310,6 +1323,7 @@ impl ArgosApp {
                 } else if let Some(companion) = &outcome.companion {
                     self.note_project(companion);
                 }
+                self.drop_unsaved_copy(&path);
                 self.path = Some(path);
                 self.recovered_from = None;
                 if let Some(text) = outcome.details() {
@@ -1367,7 +1381,8 @@ impl ArgosApp {
         if let Some(p) = &self.path {
             return p.parent().map(Path::to_path_buf);
         }
-        if let Some(dir) = self.recovered_from.as_ref().and_then(|p| p.parent()).filter(|d| d.is_dir()) {
+        let recovered = self.recovered_from.as_ref().filter(|p| !self.in_own_folder(p));
+        if let Some(dir) = recovered.and_then(|p| p.parent()).filter(|d| d.is_dir()) {
             return Some(dir.to_path_buf());
         }
         if self.import_folder.is_some() {
@@ -1377,6 +1392,8 @@ impl ArgosApp {
             .project()
             .workbooks()
             .filter_map(|b| b.source.as_ref())
+            // An .opj opened from the backup folder names itself as the source of its books.
+            .filter(|s| !self.in_own_folder(Path::new(&s.path)))
             .last()
             .and_then(|s| Path::new(&s.path).parent().map(Path::to_path_buf))
     }
@@ -2287,8 +2304,9 @@ impl ArgosApp {
             recovered_from: self.recovered_from.clone(),
         };
         let now = std::time::Instant::now();
-        let recovery = self.startup.recovery_dir.as_deref();
-        for note in self.live.step(&mut self.doc, blocked, &files, recovery, now, &app_context) {
+        let copies = self.startup.copy_dirs.iter().flat_map(|d| [d.backup.clone(), d.unsaved.clone()]);
+        let closed: Vec<PathBuf> = self.startup.recovery_dir.iter().cloned().chain(copies).collect();
+        for note in self.live.step(&mut self.doc, blocked, &files, &closed, now, &app_context) {
             match note {
                 Note::Info(t) => self.say(t),
                 Note::Warn(t) => self.warn(t),
@@ -4780,13 +4798,16 @@ impl ArgosApp {
                     self.update_check = Some(crate::update_check::start());
                 }
             }
+            Action::OpenSafetyFolder(which) => self.open_safety_folder(which),
             Action::Toolbars => self.toolbars.dialog = true,
             Action::Options => {
                 let s = &self.startup;
                 let settings_dir = s.settings_path.as_ref().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
                 let locations = vec![
                     ("Settings", settings_dir),
-                    ("Recovery files", s.recovery_dir.clone()),
+                    ("Autosave", s.recovery_dir.clone()),
+                    ("Project Backup", s.copy_dirs.as_ref().map(|d| d.backup.clone())),
+                    ("Unsaved Files", s.copy_dirs.as_ref().map(|d| d.unsaved.clone())),
                     ("User templates", s.templates_dir.clone()),
                     ("Graph themes", s.graph_themes_dir.clone()),
                     ("Dialog themes", s.themes_dir.clone()),
@@ -4795,6 +4816,7 @@ impl ArgosApp {
                 self.options = Some(crate::dialogs::options::OptionsDialog::new(
                     self.autosave.settings,
                     self.autosave.has_session(),
+                    self.startup.copy_dirs.is_some(),
                     locations,
                 ));
             }
@@ -4844,6 +4866,7 @@ impl ArgosApp {
                 self.doc.replace(Project::new());
                 self.path = None;
                 self.recovered_from = None;
+                self.foreign_source = None;
                 self.reset_views();
                 self.say("New project".to_string());
             }
@@ -4863,6 +4886,7 @@ impl ArgosApp {
                         self.doc.replace(project);
                         self.path = None;
                         self.recovered_from = None;
+                        self.foreign_source = None;
                         self.reset_views();
                         self.say(format!("Opened the sample project {name}"));
                     }
@@ -8536,6 +8560,7 @@ impl ArgosApp {
             user_templates: &self.user_templates,
             user_book_templates: &self.user_book_templates,
             templates: self.startup.templates_dir.is_some(),
+            safety_folders: self.startup.recovery_dir.is_some() && self.startup.copy_dirs.is_some(),
             panels: self.panels.shown_flags(),
             ai_link: self.live.active(),
             layer,
@@ -10344,6 +10369,7 @@ impl ArgosApp {
                 }
                 Some(1) => {
                     self.pending = None;
+                    self.keep_unsaved_copy(pending);
                     self.do_pending(pending, ctx);
                 }
                 Some(_) => {
@@ -10448,6 +10474,13 @@ impl ArgosApp {
                 "autosave" => {
                     self.autosave_dialog =
                         Some(AutosaveDialog::new(self.autosave.settings, self.autosave.has_session()));
+                }
+                // Tools > Options; `options:locations` on its File Locations tab.
+                "options" => {
+                    self.apply(Action::Options, ctx);
+                    if let Some(d) = self.options.as_mut().filter(|_| arg == "locations") {
+                        d.tab = crate::dialogs::options::OptionsTab::FileLocations;
+                    }
                 }
                 "focus" => {
                     if let Some(id) = named {

@@ -15,6 +15,17 @@ use argos_core::template::Template;
 use argos_core::{ColumnId, Designation, WindowId};
 use std::path::PathBuf;
 
+/// The folders of Help > Open Folder (T787): where Argos keeps copies of projects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SafetyFolder {
+    /// The recovery files of the autosave.
+    Autosave,
+    /// The previous versions of saved projects.
+    Backup,
+    /// Projects whose changes were not saved.
+    Unsaved,
+}
+
 /// How Copy writes the cells (the Copy submenu of the Edit menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyKind {
@@ -1240,6 +1251,8 @@ pub enum Action {
     },
     /// File > Open Sample Projects (T133): the list of samples.
     SampleProjects,
+    /// Help > Open Folder (T787).
+    OpenSafetyFolder(SafetyFolder),
     /// Help > Check for Updates...: ask the installer to update now.
     CheckForUpdates,
     /// Open a sample project by name (it replaces the project, after asking about unsaved changes).

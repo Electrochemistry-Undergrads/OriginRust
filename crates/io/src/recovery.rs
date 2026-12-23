@@ -14,7 +14,7 @@
 //! The rules are in `docs/spec/autosave.md`.
 
 use crate::error::IoError;
-use crate::{project_file, save};
+use crate::{project_file, safety_copies, save};
 use argos_core::Project;
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions, TryLockError};
@@ -28,8 +28,8 @@ pub const MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 pub const MIN_MINUTES: u32 = 1;
 /// The longest autosave interval a setting can have, in minutes.
 pub const MAX_MINUTES: u32 = 120;
-/// The autosave interval when nothing is set, in minutes (Argos's choice).
-pub const DEFAULT_MINUTES: u32 = 10;
+/// The autosave interval when nothing is set, in minutes (Origin's documented default).
+pub const DEFAULT_MINUTES: u32 = 12;
 
 /// Which family of operating systems decides where the folders are.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -130,7 +130,7 @@ pub fn run_dir_candidates() -> Vec<PathBuf> {
     run_dir_candidates_for(Platform::current(), &|n| std::env::var_os(n))
 }
 
-/// The autosave switch and interval the user chose.
+/// The autosave switch and interval the user chose, and the two other safety nets (`crate::safety_copies`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AutosaveSettings {
@@ -138,11 +138,15 @@ pub struct AutosaveSettings {
     pub enabled: bool,
     /// Minutes between two autosaves, 1 to 120.
     pub minutes: u32,
+    /// Whether a save first copies the version on disk to the backup folder.
+    pub backup: bool,
+    /// Whether a project whose changes the user does not save is written to the unsaved folder.
+    pub unsaved: bool,
 }
 
 impl Default for AutosaveSettings {
     fn default() -> Self {
-        AutosaveSettings { enabled: true, minutes: DEFAULT_MINUTES }
+        AutosaveSettings { enabled: true, minutes: DEFAULT_MINUTES, backup: true, unsaved: true }
     }
 }
 
@@ -225,7 +229,7 @@ fn lock_probe(lock: &Path) -> Probe {
 }
 
 /// Removes a regular file; a missing file is fine, a link or folder is left alone.
-fn remove_regular(path: &Path) -> Result<(), IoError> {
+pub(crate) fn remove_regular(path: &Path) -> Result<(), IoError> {
     match std::fs::symlink_metadata(path) {
         Ok(m) if m.is_file() => std::fs::remove_file(path).or_else(|e| match e.kind() {
             std::io::ErrorKind::NotFound => Ok(()),
@@ -424,6 +428,18 @@ pub fn list_orphans(dir: &Path) -> Vec<Recovery> {
     found
 }
 
+/// True when `path` is named as a session names its project file and is a regular file. The caller checks the folder.
+/// A user's own `thesis.argos` in the recovery folder is not one.
+pub fn is_recovery_file(path: &Path) -> bool {
+    let id = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".argos"));
+    id.is_some_and(valid_id) && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
+}
+
+/// The file the project in the recovery file `project` belongs to, when its sidecar names one.
+pub fn original_of(project: &Path) -> Option<PathBuf> {
+    read_sidecar(&project.with_extension("json"))?.original_path()
+}
+
 /// Removes a recovery's project file, sidecar and lock file. Fails, and removes nothing, when an
 /// instance holds the lock.
 pub fn discard(recovery: &Recovery) -> Result<(), IoError> {
@@ -450,10 +466,13 @@ pub fn load(recovery: &Recovery) -> Result<Project, IoError> {
 
 /// Discards every recovery of a gone instance whose project file is older than `max_age` at `now`,
 /// and returns how many. Files of running instances are never touched. Leftovers without a project
-/// file (a lock, a sidecar or a temporary file) older than `max_age` are removed too.
-pub fn prune(dir: &Path, max_age: Duration, now: SystemTime) -> usize {
+/// file (a lock, a sidecar or a temporary file) older than `max_age` are removed too. The recovery files `keep` stay:
+/// they are about to be opened.
+pub fn prune(dir: &Path, max_age: Duration, now: SystemTime, keep: &[PathBuf]) -> usize {
     let too_old = |t: SystemTime| now.duration_since(t).is_ok_and(|age| age > max_age);
-    let dropped = list_orphans(dir).iter().filter(|r| too_old(r.modified) && discard(r).is_ok()).count();
+    let wanted = |r: &Recovery| keep.iter().any(|k| safety_copies::same_file(k, &r.project));
+    let old = list_orphans(dir).into_iter().filter(|r| too_old(r.modified) && !wanted(r));
+    let dropped = old.filter(|r| discard(r).is_ok()).count();
     let Ok(entries) = std::fs::read_dir(dir) else { return dropped };
     for entry in entries.flatten() {
         let path = entry.path();

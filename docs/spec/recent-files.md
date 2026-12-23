@@ -66,7 +66,7 @@ Until then every number and wording below is Argos's own choice.
 | Books, graphs | T54: File > Recent Books and Recent Graphs list the window files (`.argosbook`, `.argosgraph`, `window-files.md`) that were saved with Save Window As or opened; same length (15), order, canonical form and rules as the projects (Argos's choices, not measured: whether Origin lists files that were saved) |
 | Exports | Recent Exports lists the files successful exports wrote (T78, `recent-lists.md` 3) |
 | Import again | with the default settings of the file's type, as if the file had been dropped on the window |
-| What is listed | a project file opened or saved (Open, Save, Save As, command line, drag and drop, the list itself), and a data file imported (menu, drag and drop, command line); not recovered projects, not the autosave files, not templates |
+| What is listed | a project file opened or saved (Open, Save, Save As, command line, drag and drop, the list itself), and a data file imported (menu, drag and drop, command line); not recovered projects, not the autosave files, backups and unsaved copies, not templates |
 | Batch import | the files are pushed one after the other in import order, so the last one imported is first |
 | Long file name | a file name that does not fit in 80 characters even with every middle folder dropped is shown alone; the tooltip shows the whole path |
 | Where | not in the project file |

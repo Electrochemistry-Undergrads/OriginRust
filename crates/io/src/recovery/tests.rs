@@ -93,18 +93,19 @@ fn without_xdg_variables_the_home_folder_is_used_and_without_home_there_is_no_fo
 }
 
 #[test]
-fn settings_default_to_on_every_ten_minutes() {
+fn settings_default_to_on_every_twelve_minutes() {
     let s = AutosaveSettings::default();
     assert!(s.enabled);
-    assert_eq!(s.minutes, 10);
-    assert_eq!(s.interval(), Duration::from_secs(600));
+    assert_eq!(s.minutes, 12);
+    assert_eq!(s.interval(), Duration::from_secs(720));
+    assert!(s.backup && s.unsaved);
 }
 
 #[test]
 fn settings_round_trip_and_create_the_folder() {
     let dir = scratch("settings");
     let path = dir.join("nested").join("autosave.json");
-    let s = AutosaveSettings { enabled: false, minutes: 25 };
+    let s = AutosaveSettings { enabled: false, minutes: 25, backup: false, unsaved: false };
     s.save(&path).unwrap();
     assert_eq!(AutosaveSettings::load(&path), s);
     // No temporary file stays behind.
@@ -127,9 +128,15 @@ fn a_settings_file_with_one_key_keeps_the_default_of_the_other() {
     let dir = scratch("settings-partial");
     let path = dir.join("a.json");
     std::fs::write(&path, br#"{"enabled": false}"#).unwrap();
-    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: false, minutes: 10 });
+    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: false, ..Default::default() });
     std::fs::write(&path, br#"{"minutes": 3}"#).unwrap();
-    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { enabled: true, minutes: 3 });
+    assert_eq!(AutosaveSettings::load(&path), AutosaveSettings { minutes: 3, ..Default::default() });
+    // A file written before the other two switches existed keeps its interval, and they are on.
+    std::fs::write(&path, br#"{"enabled": true, "minutes": 10}"#).unwrap();
+    assert_eq!(
+        AutosaveSettings::load(&path),
+        AutosaveSettings { enabled: true, minutes: 10, backup: true, unsaved: true }
+    );
 }
 
 #[test]
@@ -140,9 +147,9 @@ fn the_interval_is_kept_between_one_and_120_minutes() {
     assert_eq!(AutosaveSettings::load(&path).minutes, 1);
     std::fs::write(&path, br#"{"enabled": true, "minutes": 100000}"#).unwrap();
     assert_eq!(AutosaveSettings::load(&path).minutes, 120);
-    AutosaveSettings { enabled: true, minutes: 500 }.save(&path).unwrap();
+    AutosaveSettings { minutes: 500, ..Default::default() }.save(&path).unwrap();
     assert_eq!(AutosaveSettings::load(&path).minutes, 120);
-    assert_eq!(AutosaveSettings { enabled: true, minutes: 0 }.interval(), Duration::from_secs(60));
+    assert_eq!(AutosaveSettings { minutes: 0, ..Default::default() }.interval(), Duration::from_secs(60));
 }
 
 #[test]
@@ -202,7 +209,7 @@ fn two_live_sessions_in_one_folder_do_not_see_each_other() {
     b.save(&project(&[2.0]), None).unwrap();
     assert!(list_orphans(&dir).is_empty());
     // Neither can be discarded or pruned while it lives.
-    assert_eq!(prune(&dir, Duration::ZERO, SystemTime::now() + Duration::from_secs(3600)), 0);
+    assert_eq!(prune(&dir, Duration::ZERO, SystemTime::now() + Duration::from_secs(3600), &[]), 0);
     assert!(a.project_path().exists() && b.project_path().exists());
 }
 
@@ -407,12 +414,42 @@ fn prune_drops_old_orphans_and_keeps_young_and_live_ones() {
     set_mtime(&dir.join(format!("{old}.argos")), now - 31 * day);
     set_mtime(&dir.join(format!("{young}.argos")), now - 29 * day);
     set_mtime(&live.project_path(), now - 40 * day);
-    assert_eq!(prune(&dir, MAX_AGE, now), 1);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 1);
     let ids: Vec<String> = list_orphans(&dir).into_iter().map(|r| r.id).collect();
     assert_eq!(ids, vec![young]);
     assert!(live.project_path().exists());
     assert!(!dir.join(format!("{old}.json")).exists());
     assert!(!dir.join(format!("{old}.lock")).exists());
+}
+
+#[test]
+fn prune_spares_the_recovery_that_is_about_to_be_opened() {
+    let dir = scratch("prune-keep");
+    let now = SystemTime::now();
+    let original = dir.join("lab.argos");
+    let wanted = crashed(&dir, &project(&[1.0]), Some(&original));
+    let other = crashed(&dir, &project(&[2.0]), None);
+    let file = |id: &str| dir.join(format!("{id}.argos"));
+    for id in [&wanted, &other] {
+        set_mtime(&file(id), now - Duration::from_secs(31 * 24 * 3600));
+    }
+    // Named in another way, as on a command line.
+    let named = dir.join(".").join(format!("{wanted}.argos"));
+    assert_eq!(prune(&dir, MAX_AGE, now, &[named]), 1);
+    assert!(file(&wanted).exists() && !file(&other).exists());
+    assert_eq!(original_of(&file(&wanted)), Some(original));
+    assert_eq!(original_of(&file(&other)), None);
+}
+
+#[test]
+fn only_a_file_named_as_a_session_names_it_is_a_recovery_file() {
+    let dir = scratch("is-recovery");
+    let id = crashed(&dir, &project(&[1.0]), None);
+    assert!(is_recovery_file(&dir.join(format!("{id}.argos"))));
+    assert!(!is_recovery_file(&dir.join(format!("{id}.json"))));
+    std::fs::write(dir.join("thesis.argos"), "x").unwrap();
+    assert!(!is_recovery_file(&dir.join("thesis.argos")));
+    assert!(!is_recovery_file(&dir.join("1-2-3.argos")), "not there");
 }
 
 #[test]
@@ -432,7 +469,7 @@ fn prune_removes_old_leftovers_but_not_young_ones_or_a_live_lock() {
     for f in [&stale_lock, &stale_json, &stale_tmp, &unrelated, &live.lock_path()] {
         set_mtime(f, now - 60 * day);
     }
-    assert_eq!(prune(&dir, MAX_AGE, now), 0);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 0);
     assert!(!stale_lock.exists() && !stale_json.exists() && !stale_tmp.exists());
     assert!(young_lock.exists() && unrelated.exists() && live.lock_path().exists());
 }
@@ -458,7 +495,7 @@ fn files_that_are_not_ours_are_never_listed_or_pruned() {
         set_mtime(&dir.join(name), now - 60 * day);
     }
     assert!(list_orphans(&dir).is_empty());
-    assert_eq!(prune(&dir, MAX_AGE, now), 0);
+    assert_eq!(prune(&dir, MAX_AGE, now, &[]), 0);
     for name in names {
         assert!(dir.join(name).exists(), "{name} is the user's and must stay");
     }
@@ -466,7 +503,7 @@ fn files_that_are_not_ours_are_never_listed_or_pruned() {
 
 #[test]
 fn prune_in_a_missing_folder_does_nothing() {
-    assert_eq!(prune(&scratch("prune-none").join("missing"), MAX_AGE, SystemTime::now()), 0);
+    assert_eq!(prune(&scratch("prune-none").join("missing"), MAX_AGE, SystemTime::now(), &[]), 0);
 }
 
 #[test]

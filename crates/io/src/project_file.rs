@@ -37,6 +37,10 @@ struct Manifest {
     /// Set on a user graph template (File > Save Template As): `graph`. See `crate::user_templates`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     template: Option<String>,
+    /// Set on the copy of a project the user did not save: the file it belongs to, empty for none. See
+    /// `crate::safety_copies`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unsaved: Option<String>,
     /// Which meaning the functions of the formulas have: 1 since `mod` and `rmod` are Origin's (T785), 0 before.
     #[serde(default)]
     functions: u32,
@@ -52,6 +56,7 @@ enum Marker<'a> {
     Companion,
     Window(&'a str),
     Template(&'a str),
+    Unsaved(&'a str),
 }
 
 /// What a reader wants a file to be; anything else is refused before data is read.
@@ -127,6 +132,26 @@ pub(crate) fn template_marker(path: &Path) -> Option<String> {
     argos_manifest(path)?.template
 }
 
+/// The `unsaved` marker of the manifest of `path` (the file the project belongs to, empty for none): `None` for every
+/// file that is not an unsaved copy.
+pub(crate) fn unsaved_marker(path: &Path) -> Option<String> {
+    argos_manifest(path)?.unsaved
+}
+
+/// A project whose data is more than this many times the limit of [`save_unsaved`] is not compressed to find out how
+/// large its file would be: that takes long, and numbers seldom shrink that much.
+const UNSAVED_RAW_FACTOR: u64 = 10;
+
+/// Writes an unsaved copy of a project that belongs to the file `original` (empty for none), when the file is smaller
+/// than `limit` bytes. Returns false, and leaves `path` as it was, when it is not.
+pub(crate) fn save_unsaved(project: &Project, path: &Path, original: &str, limit: u64) -> Result<bool, IoError> {
+    let raw: usize = data_members(project).iter().map(DataMember::size).sum();
+    if raw as u64 > limit.saturating_mul(UNSAVED_RAW_FACTOR) {
+        return Ok(false);
+    }
+    save_checked(project, path, Marker::Unsaved(original), |size| size < limit)
+}
+
 /// True when `path` is a project file that Argos wrote as a companion of an `.opj`. False for any
 /// other file, including one that cannot be read.
 pub fn is_companion(path: &Path) -> bool {
@@ -137,12 +162,27 @@ pub fn is_companion(path: &Path) -> bool {
 }
 
 fn save_marked(project: &Project, path: &Path, marker: Marker<'_>) -> Result<(), IoError> {
+    save_checked(project, path, marker, |_| true).map(|_| ())
+}
+
+/// Writes the archive to a temporary file and, when `keep` accepts its size, renames it over `path`.
+fn save_checked(
+    project: &Project,
+    path: &Path,
+    marker: Marker<'_>,
+    keep: impl Fn(u64) -> bool,
+) -> Result<bool, IoError> {
     let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "project".to_string());
     let tmp: PathBuf = parent.join(format!(".{name}.{}.tmp", std::process::id()));
-    let result = write_archive(project, path, &tmp, marker)
-        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| IoError::io(path, e)));
-    if result.is_err() {
+    let result = write_archive(project, path, &tmp, marker).and_then(|()| {
+        let size = std::fs::metadata(&tmp).map_err(|e| IoError::io(&tmp, e))?.len();
+        if !keep(size) {
+            return Ok(false);
+        }
+        std::fs::rename(&tmp, path).map(|()| true).map_err(|e| IoError::io(path, e))
+    });
+    if !matches!(result, Ok(true)) {
         let _ = std::fs::remove_file(&tmp);
     }
     result
@@ -199,6 +239,10 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
             Marker::Template(t) => Some(t.to_string()),
             _ => None,
         },
+        unsaved: match marker {
+            Marker::Unsaved(original) => Some(original.to_string()),
+            _ => None,
+        },
         functions: FUNCTIONS,
     };
     put(&mut zip, MANIFEST, &serde_json::to_vec_pretty(&manifest).map_err(|e| json_err(MANIFEST, e))?)?;
@@ -208,25 +252,7 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
     // the time of a save (T426), so large projects compress them on several threads, each into an
     // archive in memory, and copy the compressed members into the file in the same order: the
     // file is the same as one written member by member.
-    let mut jobs: Vec<DataMember<'_>> = Vec::new();
-    for w in &project.windows {
-        if let Window::Matrix(book) = w {
-            jobs.extend(book.sheets.iter().map(DataMember::Matrix));
-        }
-        if let Window::Workbook(book) = w {
-            // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
-            let skip = book.skip_saving_data && book.source.is_some();
-            // A live mirror whose source is in this file (T639) is written empty too: its values are stored once,
-            // in the source, and reading the file fills the mirror again.
-            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(|c| {
-                if skip || project.mirror_source(c.id).is_some() {
-                    DataMember::Skipped(c)
-                } else {
-                    DataMember::Column(c)
-                }
-            }));
-        }
-    }
+    let jobs = data_members(project);
     let total: usize = jobs.iter().map(DataMember::size).sum();
     let threads = if total < PARALLEL_FROM {
         1
@@ -270,6 +296,30 @@ fn write_archive(project: &Project, path: &Path, tmp: &Path, marker: Marker<'_>)
     out.flush().map_err(io_err)?;
     let file = out.into_inner().map_err(|e| IoError::io(path, e.into_error()))?;
     file.sync_all().map_err(io_err)
+}
+
+/// The data members of `project`, in the order of the windows and their columns.
+fn data_members(project: &Project) -> Vec<DataMember<'_>> {
+    let mut jobs: Vec<DataMember<'_>> = Vec::new();
+    for w in &project.windows {
+        if let Window::Matrix(book) = w {
+            jobs.extend(book.sheets.iter().map(DataMember::Matrix));
+        }
+        if let Window::Workbook(book) = w {
+            // A book that keeps its data out of the file (T534) writes empty columns; opening reads its source.
+            let skip = book.skip_saving_data && book.source.is_some();
+            // A live mirror whose source is in this file (T639) is written empty too: its values are stored once,
+            // in the source, and reading the file fills the mirror again.
+            jobs.extend(book.sheets.iter().flat_map(|s| &s.columns).map(|c| {
+                if skip || project.mirror_source(c.id).is_some() {
+                    DataMember::Skipped(c)
+                } else {
+                    DataMember::Column(c)
+                }
+            }));
+        }
+    }
+    jobs
 }
 
 /// Below this many bytes of data a project is compressed on one thread (threads cost more than they

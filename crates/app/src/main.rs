@@ -10,7 +10,8 @@
 //!
 //! The project is autosaved to a recovery folder of Argos's own while it has unsaved changes, and the
 //! next start offers it back after a crash (`docs/spec/autosave.md`). `--recovery-dir DIR` uses another
-//! folder and `--no-recovery` turns recovery off for the run (no folder is read or written).
+//! folder and `--no-recovery` turns recovery off for the run (no folder is read or written). The backups of saved
+//! projects and the copies of unsaved ones are in folders beside it (inside `DIR`), and `--no-recovery` keeps neither.
 //!
 //! `--mcp` turns on the AI link at start, as Tools > AI Assistants (MCP) does: an assistant started
 //! with `argos-mcp --attach` can then work on the open project (`docs/spec/mcp.md` section 11). The
@@ -76,6 +77,7 @@ mod worksheet_format;
 mod worksheet_layout;
 mod workspace;
 
+use argos_io::safety_copies;
 use std::path::PathBuf;
 
 /// Argos's icon (the owner's S logo in paper white on a rust tile, made by `tools/make-icon.py`). eframe shows it on the
@@ -91,6 +93,7 @@ fn main() -> eframe::Result {
     file_dialog::watch_log();
     let mut startup = app::Startup {
         recovery_dir: argos_io::recovery::default_dir(),
+        copy_dirs: safety_copies::default_folders(),
         settings_path: argos_io::recovery::default_settings_path(),
         recent_path: argos_io::recent::default_path(),
         format_clipboard_path: format_clip_ui::default_path(),
@@ -109,8 +112,14 @@ fn main() -> eframe::Result {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--recovery-dir" => startup.recovery_dir = args.next().map(PathBuf::from),
-            "--no-recovery" => startup.recovery_dir = None,
+            "--recovery-dir" => {
+                startup.recovery_dir = args.next().map(PathBuf::from);
+                startup.copy_dirs = startup.recovery_dir.as_deref().map(safety_copies::Folders::inside);
+            }
+            "--no-recovery" => {
+                startup.recovery_dir = None;
+                startup.copy_dirs = None;
+            }
             "--screenshot" => startup.screenshot = args.next().map(PathBuf::from),
             "--show" => startup.show.extend(args.next()),
             "--themes-dir" => startup.themes_dir = args.next().map(PathBuf::from),

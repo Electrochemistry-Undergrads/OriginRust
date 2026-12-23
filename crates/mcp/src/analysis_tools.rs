@@ -234,6 +234,11 @@ pub fn registry() -> Vec<ToolDesc> {
         "fft",
         "Fast Fourier transform of each curve into a new sheet.",
         vec![
+            maybe(
+                "imaginary",
+                "string",
+                "Column with the imaginary part of the signal; the spectrum is then two-sided.",
+            ),
             maybe("interval", "number", "Sampling interval (default: from X)."),
             choice(
                 "window",
@@ -244,12 +249,19 @@ pub fn registry() -> Vec<ToolDesc> {
             choice("correction", "amplitude", &["none", "amplitude", "power"], "Window correction."),
             flag("normalize", false, "Divide by N."),
             flag("two_sided", false, "All N frequencies."),
+            flag("one_sided", false, "Insist on 0 to the Nyquist frequency; refused for a complex signal."),
             flag("shift", true, "Two-sided: negative frequencies first."),
             flag("unwrap", true, "Unwrap the phase."),
             flag("science", false, "Positive exponent sign."),
             choice("power", "msa", &["msa", "ssa", "tisa"], "Power spectrum normalization."),
+            maybe(
+                "graphs",
+                "[string]",
+                "Result graphs: amplitude_phase, power_phase, real_imaginary, real, imaginary, magnitude, amplitude, \
+                 phase, power, db.",
+            ),
         ],
-        None,
+        Some("imaginary"),
     );
     add("hilbert", "Hilbert transform of each curve.", Vec::new(), None);
     add(
@@ -869,7 +881,41 @@ pub fn build(name: &str, options: &Map<String, Value>) -> Result<Job> {
                 science: o.flag("science", false)?,
                 power,
             };
-            Job::Tool(Tool::Fft(analysis::FftSpec { options, auto_interval: interval.is_none() }))
+            let mut graphs = Vec::new();
+            for name in o.strings("graphs")? {
+                use analysis::FftGraphKind as K;
+                graphs.push(match name.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                    "amplitude_phase" => K::AmplitudePhase,
+                    "power_phase" => K::PowerPhase,
+                    "real_imaginary" => K::RealImaginary,
+                    "real" => K::Real,
+                    "imaginary" => K::Imaginary,
+                    "magnitude" => K::Magnitude,
+                    "amplitude" => K::Amplitude,
+                    "phase" => K::Phase,
+                    "power" => K::Power,
+                    "db" => K::Db,
+                    other => bail!(
+                        "unknown graph {other:?}; use amplitude_phase, power_phase, real_imaginary, real, imaginary, \
+                         magnitude, amplitude, phase, power or db"
+                    ),
+                });
+            }
+            let one_sided = o.flag("one_sided", false)?;
+            if one_sided && options.two_sided {
+                bail!("a spectrum is one_sided or two_sided, not both");
+            }
+            let spec = analysis::FftSpec {
+                options,
+                auto_interval: interval.is_none(),
+                one_sided,
+                graphs,
+                ..Default::default()
+            };
+            match o.opt_str("imaginary")? {
+                Some(name) => Job::Fft { imaginary: Some(name), spec },
+                None => Job::Tool(Tool::Fft(spec)),
+            }
         }
         "hilbert" => Job::Tool(Tool::Hilbert),
         "envelope" => {

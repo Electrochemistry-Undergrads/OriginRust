@@ -1449,10 +1449,15 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 - SSA is MSA times N, TISA is SSA times the interval. dB is `20 log10(amplitude)`.
 - Phase in degrees from atan2, unwrapped in row order (after the shift): a step of more than 180
   degrees is corrected by multiples of 360, so 0 can become 360 in a shifted two-sided result.
+  Argos (T765, not measured): a real or imaginary part below 16 double precision steps of the largest
+  `|X|` is rounding noise and counts as 0 here, so a frequency that is not in the signal has the phase 0
+  and a negative real value 180. The parts themselves are written as computed.
 - Windows, symmetric over N points (c = (N-1)/2): Welch `1 - ((n-c)/((N+1)/2))^2`, Triangular
-  `1 - |n-c|/(N/2)`, Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
+  `1 - |n-c|/(N/2)` for an even N (measured) and `1 - |n-c|/((N+1)/2)` for an odd N (documented on
+  <https://docs.originlab.com/origin-help/fft1-algorithm/>, not measured; Argos used N/2 until T765), Bartlett `1 - |n-c|/c`, Hanning `0.5 - 0.5 cos(2 pi n/(N-1))`, Hamming
   `0.54 - 0.46 cos(...)`, Blackman `0.42 - 0.5 cos(...) + 0.08 cos(4 pi n/(N-1))`. Correction
-  Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`.
+  Amplitude multiplies by `N / sum w`, Power by `sqrt(N / sum w^2)`. One point has the weight 1; two points
+  under Bartlett, Hanning or Blackman both have the weight 0, and Argos refuses them.
 - `<Auto>` interval: called from LabTalk with a column (`col(B)`, a range `[Book]Sheet!B`) Origin
   used 1 although the sheet has an X column with step 0.5; an XY range `(1,2)` is read as real and
   imaginary parts, not as X and Y. Argos's Auto takes the mean X step of the input's X column (1
@@ -1461,10 +1466,29 @@ Observed (Origin, `re-workspace/scratch/fft/f1..f4.out.txt`, 5, 7, 8 and 9 point
 Argos: `argos_calc::fft_spectrum`, `Tool::Fft(FftSpec)`; a new sheet `FFT<n>` with the eight columns
 per input (Amplitude in the input's unit, Phase in degrees). Trailing missing values are dropped, a
 missing value inside is refused, as Origin 2016's `fft1` refuses it (no output; T673, 2026-12-08). Command line:
-`argos analyze fft FILE --y B [--interval D]
-[--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided] [--no-shift]
-[--no-unwrap] [--science] [--power msa|ssa|tisa]`. Not built: complex input, IFFT, 2D FFT, the
-graphs Origin makes with the result.
+`argos analyze fft FILE --y B [--imaginary C] [--interval D]
+[--window ...] [--correction none|amplitude|power] [--normalize] [--two-sided|--one-sided] [--no-shift]
+[--no-unwrap] [--science] [--power msa|ssa|tisa] [--graphs KINDS]`. The 2D FFT is in matrices.md 7e.
+
+**Complex signals** (T765; documented on <https://docs.originlab.com/origin-help/fft1-dialog/> and
+<https://docs.originlab.com/x-function/ref/fft1/>, not measured): the input may be two columns, the real and the
+imaginary part. The spectrum type `<auto>` is one-sided for a real and two-sided for a complex signal, and an imaginary
+part of zeros makes a real signal. Argos: `FftSpec::imaginary`, a second column for all inputs, read row by row.
+
+- One-sided for a complex signal is refused: its negative frequencies are not the mirror image of the positive ones. The
+  pages do not say what Origin gives.
+- Every row of the signal needs both parts. A row where one of them is missing or masked is refused with its number.
+- `X_k` is the DFT of `a + i b`; Science uses `e^(+2 pi i k n / N)`. For a complex signal that is not the conjugate.
+
+**Result graphs** (T765; documented on the same page, not measured): Origin's flags are Real, Imaginary, Amplitude and
+Phase, Real and Imaginary, Magnitude, Amplitude, Phase, Power, dB and Power and Phase, most of them on, all on one graph
+sheet of the result book. Argos makes a graph window for each kind that is asked for (`FftSpec::graphs`), none by default:
+black lines against the frequency, the two-part kinds in two stacked panels, Real and Imaginary in one panel with a legend.
+
+An FFT or IFFT can be recalculated (Recalculate Auto or Manual): the result follows both parts, the graphs are not made
+again and show the new values.
+
+Not built: the Gaussian and Kaiser windows of later versions of Origin, and the complex column of the result sheet.
 
 ### 15.1 IFFT (`ifft1`)
 
@@ -1481,7 +1505,17 @@ test `inverse_fft_matches_origin`):
 - Shift on (the default) treats the input as shifted the way FFT writes it and puts it back in FFT
   order first; on an unshifted spectrum this gives a rotated (complex) result, as Origin's does.
 - Only the real part given: the imaginary part is 0.
-- The default window gave the same numbers as Rectangle; windows are not offered in Argos's IFFT.
+- The default window gave the same numbers as Rectangle, which is also the default in Argos. (The reference page lists
+  Hamming.)
+- Window and correction (T765; documented on <https://docs.originlab.com/origin-help/ifft1-dialog/>, not measured): the
+  rows of the spectrum are multiplied by the window before the transform. The pages do not say whether Origin does so
+  before or after it undoes the shift; Argos takes the rows as they are given, so the window peaks at the zero frequency
+  of a shifted spectrum.
+- Undo the window of the FFT (`undo_window`) is Argos's own addition: window and correction are those of the FFT, and the
+  result is divided by them. Origin's pages say that the signal comes back only when both use Rectangle and the spectrum
+  is two-sided. Where the window is 0 (the ends of Bartlett, Hanning and Blackman) the FFT does not hold the value: the
+  row stays missing, and a note says which.
+- A normalized FFT (`X/N`) is not multiplied by N again.
 - Unwrap: a step of exactly -180 degrees gains 360 (0, 180, 0 became 0, 180, 360) but +180 is kept;
   Argos's FFT uses the same rule. A portability regression (2026-11-14) showed Linux
   returning -179.99999999999997 for a half-turn. The shared unwrap routine reduces steps
@@ -1494,7 +1528,8 @@ Argos: `argos_calc::ifft_spectrum`, `Tool::Ifft(IfftSpec)`; the input columns ar
 imaginary part a chosen column read row by row (the window suggests the column right after the
 input, as in an FFT result sheet). Auto takes the X step of the input (the frequency step of an FFT
 result). Command line: `argos analyze ifft FILE --y Real [--imaginary Imag] [--interval D]
-[--no-shift] [--no-unwrap] [--science]`.
+[--no-shift] [--no-unwrap] [--science] [--window ...] [--correction ...] [--undo-window] [--graphs KINDS]`, with the kinds
+amplitude-phase (Origin's default), real, imaginary, amplitude and phase. Missing values are refused as in the FFT.
 
 ### 15.2 FFT Filters (`fft_filters`)
 

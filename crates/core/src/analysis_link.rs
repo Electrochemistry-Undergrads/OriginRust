@@ -7,7 +7,7 @@
 //! results are replaced in place, so graphs and formulas that refer to the result columns keep working.
 //! Smooth, Integrate, Find Peaks, Average Multiple Curves, Intersect, Polygon Area, the data
 //! manipulation tools (T23), Simulate Curve (T47, which follows the column its X values come from) and
-//! the IIR and FIR filters (T55) can be linked; the other tools run once.
+//! the IIR and FIR filters (T55), FFT and IFFT (T765) can be linked; the other tools run once.
 
 use std::collections::HashSet;
 
@@ -15,8 +15,9 @@ use argos_calc::{FirSpec, IirSpec, PeakOptions, ReduceOptions, SmoothOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{
-    AnalysisError, AverageSpec, FsdOptions, IntegrateSpec, IntersectSpec, MedianFilterSpec, OutputTarget,
-    ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SubtractLineSpec, Tool, TranslateSpec,
+    AnalysisError, AverageSpec, FftSpec, FsdOptions, IfftSpec, IntegrateSpec, IntersectSpec, MedianFilterSpec,
+    OutputTarget, ReduceDupSpec, Report, Request, RowRange, SimulateCurveSpec, SimulateX, SubtractLineSpec, Tool,
+    TranslateSpec,
 };
 use crate::column::{AnalysisMark, FormulaState, RecalcMode};
 use crate::{ColumnId, Project};
@@ -39,6 +40,8 @@ pub enum LinkTool {
     SimulateCurve(SimulateCurveSpec),
     IirFilter(IirSpec),
     FirFilter(FirSpec),
+    Fft(FftSpec),
+    Ifft(IfftSpec),
 }
 
 impl LinkTool {
@@ -56,10 +59,12 @@ impl LinkTool {
             Tool::Translate(s) => Some(LinkTool::Translate(*s)),
             Tool::MedianFilter(s) => Some(LinkTool::MedianFilter(*s)),
             Tool::Fsd(s) => Some(LinkTool::Fsd(*s)),
-            // The graph of the first run stays; a repeated run does not draw another.
+            // The graphs of the first run stay; a repeated run does not draw others (FFT and IFFT the same).
             Tool::SimulateCurve(s) => Some(LinkTool::SimulateCurve(SimulateCurveSpec { plot: false, ..s.clone() })),
             Tool::IirFilter(s) => Some(LinkTool::IirFilter(*s)),
             Tool::FirFilter(s) => Some(LinkTool::FirFilter(*s)),
+            Tool::Fft(s) => Some(LinkTool::Fft(FftSpec { graphs: Vec::new(), ..s.clone() })),
+            Tool::Ifft(s) => Some(LinkTool::Ifft(IfftSpec { graphs: Vec::new(), ..s.clone() })),
             _ => None,
         }
     }
@@ -81,6 +86,17 @@ impl LinkTool {
             LinkTool::SimulateCurve(s) => Tool::SimulateCurve(s.clone()),
             LinkTool::IirFilter(s) => Tool::IirFilter(*s),
             LinkTool::FirFilter(s) => Tool::FirFilter(*s),
+            LinkTool::Fft(s) => Tool::Fft(s.clone()),
+            LinkTool::Ifft(s) => Tool::Ifft(s.clone()),
+        }
+    }
+
+    /// The column that the options name, beside the input columns of the link.
+    pub(crate) fn column_mut(&mut self) -> Option<&mut ColumnId> {
+        match self {
+            LinkTool::Fft(FftSpec { imaginary, .. }) | LinkTool::Ifft(IfftSpec { imaginary, .. }) => imaginary.as_mut(),
+            LinkTool::SimulateCurve(SimulateCurveSpec { x: SimulateX::OfColumn(x), .. }) => Some(x),
+            _ => None,
         }
     }
 }
@@ -101,6 +117,13 @@ pub struct AnalysisLink {
 impl AnalysisLink {
     pub fn request(&self) -> Request {
         Request { columns: self.columns.clone(), rows: self.rows, tool: self.tool.tool() }
+    }
+
+    /// Every column the run reads itself: the inputs and the one its options name.
+    pub fn sources(&self) -> Vec<ColumnId> {
+        let mut out = self.columns.clone();
+        out.extend(self.tool.clone().column_mut().map(|c| *c).filter(|c| !self.columns.contains(c)));
+        out
     }
 }
 
@@ -129,7 +152,7 @@ impl Project {
     pub fn layer_analysis_lock(&self, layer: &crate::graph::Layer) -> Option<PlotLock> {
         layer.plots.iter().enumerate().filter(|(_, p)| p.visible).find_map(|(i, plot)| {
             let links: Vec<(usize, &AnalysisLink)> =
-                self.analysis_links.iter().enumerate().filter(|(_, l)| l.columns.contains(&plot.y)).collect();
+                self.analysis_links.iter().enumerate().filter(|(_, l)| l.sources().contains(&plot.y)).collect();
             let &(link, first) = links.first()?;
             let pending = links
                 .iter()
@@ -414,7 +437,7 @@ impl Project {
     /// The input columns of a link and the X columns they read.
     fn link_sources(&self, index: usize) -> Vec<ColumnId> {
         let mut out = Vec::new();
-        for id in &self.analysis_links[index].columns {
+        for id in &self.analysis_links[index].sources() {
             out.push(*id);
             if let Some((_, sheet, _)) = self.locate(*id)
                 && let Some(at) = sheet.column_index(*id)

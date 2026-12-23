@@ -1958,6 +1958,52 @@ fn ifft_opens_from_signal_processing_and_takes_the_next_column_as_the_imaginary_
     assert_eq!(sheet.columns[1].comments, "IFFT of B + i C");
 }
 
+/// T765: the imaginary part of the signal, a graph on request, and an inverse that undoes the window of the FFT.
+#[test]
+fn a_complex_signal_goes_through_fft_and_back() {
+    let mut h = start(vec![data_file("fft-complex")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "FFT..."]);
+    click(&mut h, "The input is the real part; imaginary part from");
+    click(&mut h, "Amplitude and Phase");
+    h.state_mut().analysis.as_mut().unwrap().fft.options.window = FftWindow::Hamming;
+    settle(&mut h);
+    let graphs = project(&h).graphs().count();
+    click(&mut h, "OK");
+    assert_eq!(project(&h).graphs().count(), graphs + 1);
+    let b = project(&h).workbooks().next().unwrap().clone();
+    let sheet = b.sheets.iter().find(|s| s.name.starts_with("FFT")).expect("a result sheet");
+    assert_eq!(sheet.columns.len(), 8, "the imaginary part is not a signal of its own");
+    assert_eq!(sheet.columns[1].comments, "FFT of B + i C");
+    let n = b.sheets[0].columns[1].numeric().unwrap().len();
+    assert_eq!(sheet.columns[1].numeric().unwrap().len(), n, "two-sided");
+
+    let ids: Vec<_> = sheet.columns.iter().map(|c| c.id).collect();
+    let spec = IfftSpec {
+        imaginary: Some(ids[2]),
+        options: IfftOptions { window: FftWindow::Hamming, undo_window: true, ..Default::default() },
+        auto_interval: true,
+        ..Default::default()
+    };
+    let request = Request { columns: vec![ids[1]], rows: RowRange::All, tool: Tool::Ifft(spec) };
+    let mut p = project(&h).clone();
+    let r = p.analyze(&request).unwrap();
+    for (got, want) in r.new_columns[1..3].iter().zip(&b.sheets[0].columns[1..3]) {
+        let pairs = p.numeric(*got).unwrap().iter().zip(want.numeric().unwrap()).collect::<Vec<_>>();
+        assert!(pairs.iter().all(|(a, b)| (*a - *b).abs() < 1e-9 * b.abs().max(1.0)), "{pairs:?}");
+    }
+
+    // The IFFT window: "Undo" needs a window, and one-sided is refused for a complex signal in the FFT window.
+    show_window(&mut h, "Book1 - sample.csv");
+    menu_path(&mut h, &["Analysis", "Signal Processing", "FFT", "IFFT..."]);
+    let undo = "Undo the window of the FFT";
+    assert!(h.get_by_label(undo).accesskit_node().is_disabled());
+    h.state_mut().analysis.as_mut().unwrap().ifft.options.window = FftWindow::Welch;
+    settle(&mut h);
+    click(&mut h, undo);
+    assert!(h.state().analysis.as_ref().unwrap().ifft.options.undo_window);
+}
+
 #[test]
 fn decimation_opens_from_signal_processing_and_writes_the_kept_points_to_a_new_sheet() {
     let mut h = start(vec![data_file("decimate")]);

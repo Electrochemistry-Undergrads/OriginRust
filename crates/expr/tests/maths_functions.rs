@@ -375,7 +375,7 @@ fn units_give_the_printed_numbers() {
     missing(&["convert(na(), \"m\", \"km\")"]);
     // Past the exact fractions the result is still right.
     let far = ev("convert(1e30, \"Yly\", \"ym\")");
-    assert!((far / 9_460_730_472_580_800e78 - 1.0).abs() < 1e-14, "{far}");
+    assert!((far / 9.460_730_472_580_8e93 - 1.0).abs() < 1e-14, "{far}");
 }
 
 #[test]

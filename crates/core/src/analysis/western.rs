@@ -317,10 +317,11 @@ mod tests {
         let bad = WesternSpec { control: "x".into(), ..Default::default() };
         assert!(p.analyze(&Request { columns: vec![g, t, l], rows: RowRange::All, tool: Tool::Western(bad) }).is_err());
     }
+
     /// T762: lanes whose ratios agree within each group leave no error, and the sheet and the notes say so.
     #[test]
     fn lanes_that_agree_within_their_groups() {
-        let mut p = Project::new("t");
+        let mut p = Project::new();
         let book = p.add_workbook("blot");
         let groups = ["c", "a", "h"].map(|g| [g.to_string(), g.to_string(), g.to_string()]).concat();
         let loading: Vec<f64> = (0..9).map(|i| 1.3 + 0.7 * f64::from(i)).collect();

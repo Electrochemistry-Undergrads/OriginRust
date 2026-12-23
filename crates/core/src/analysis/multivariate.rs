@@ -871,19 +871,20 @@ mod tests {
         let too_many = KmeansSpec { clusters: 7, ..Default::default() };
         assert!(p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Kmeans(too_many) }).is_err());
     }
+
     /// T762: a variable without spread in the clusters has no F from rounding, and the notes say why.
     #[test]
     fn kmeans_variables_without_error() {
-        let mut p = Project::new("t");
+        let mut p = Project::new();
         let book = p.add_workbook("km");
-        let ids: Vec<ColumnId> = [vec![0.3, 5.3, 0.3, 5.3, 0.3], vec![0.1; 5]]
+        let ids: Vec<ColumnId> = [vec![0.3, 5.3, 0.3, 5.3, 0.3], vec![0.1; 5], vec![0.1, 0.7, 2.3, 4.0, 9.1]]
             .into_iter()
             .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
             .collect();
         let mut run = |clusters| {
             let tool = Tool::Kmeans(KmeansSpec { clusters, ..Default::default() });
             p.analyze(&Request {
-                columns: ids[..if clusters == 2 { 2 } else { 1 }].to_vec(),
+                columns: if clusters == 2 { ids[..2].to_vec() } else { vec![ids[2]] },
                 rows: RowRange::All,
                 tool,
             })

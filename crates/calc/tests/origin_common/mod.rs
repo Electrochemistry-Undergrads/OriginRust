@@ -172,7 +172,14 @@ pub fn check_case(
     let got = match got {
         Ok(g) => g,
         Err(e) => {
-            bad.push(format!("Argos: {e}"));
+            // `"known": {"error": why}`: Argos does not answer this case at all, for the stated reason.
+            match case["known"]["error"].as_str() {
+                Some(why) => {
+                    known_seen.push(format!("Argos: {e}"));
+                    notes.push(format!("known: {why}"));
+                }
+                None => bad.push(format!("Argos: {e}")),
+            }
             return (bad, known_seen, notes);
         }
     };

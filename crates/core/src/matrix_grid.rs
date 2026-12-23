@@ -10,13 +10,11 @@ pub const MAX_TPS_POINTS: usize = 3000;
 /// The size of the matrix Origin's thin plate spline makes when no size is given (35 x 35).
 pub const TPS_DEFAULT_SIZE: usize = 35;
 
-/// The weight on the diagonal of the thin plate spline's kernel matrix (measured).
-const TPS_SMOOTHING: f64 = 0.17747;
-
 /// Origin's `xyz_tps`: a smoothing thin plate spline through the points, read off a `cols` x `rows` grid over the
 /// bounding box of the points (0 means 35). The coordinates are first scaled to the unit square, each by its own
 /// range; the spline is `f(p) = a + b.p + sum w_i U(|p - p_i|)` with `U(r) = r^2 ln r`, and its weights solve
 /// `(K + lambda I) w + P c = z`, `P^T w = 0` (`K` the kernel matrix of the points, `P` the rows `1, x, y`).
+/// `lambda` is half the square of the mean distance between the scaled points (measured, matrices spec 5a).
 /// Points with a missing X, Y or Z are left out.
 pub fn tps_to_matrix(
     x: &[f64],
@@ -61,11 +59,15 @@ pub fn tps_to_matrix(
         let r2 = (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2);
         if r2 > 0.0 { 0.5 * r2 * r2.ln() } else { 0.0 }
     };
+    // The mean is over all ordered pairs, each point with itself included.
+    let sum: f64 = u.iter().map(|a| u.iter().map(|b| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>()).sum();
+    let mean = sum / (u.len() * u.len()) as f64;
+    let smoothing = 0.5 * mean * mean;
     let mut a = vec![0.0; m * m];
     let mut rhs = vec![0.0; m];
     for i in 0..u.len() {
         for j in 0..u.len() {
-            a[i * m + j] = kernel(u[i], u[j]) + if i == j { TPS_SMOOTHING } else { 0.0 };
+            a[i * m + j] = kernel(u[i], u[j]) + if i == j { smoothing } else { 0.0 };
         }
         for (k, v) in [1.0, u[i].0, u[i].1].into_iter().enumerate() {
             a[i * m + u.len() + k] = v;

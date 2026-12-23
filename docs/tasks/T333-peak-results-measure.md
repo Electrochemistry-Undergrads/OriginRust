@@ -10,10 +10,12 @@ found). **Size:** S. **Spec:** `docs/spec/analysis-tools.md` 11.8.
 
 ## Left
 
-- Stop the limits at the local minimum as Origin does (needs a noise-proof rule and the
-  `origin_peakchain` integ1 reference re-run over the new rows); the left-edge rule. T336 measured
-  Origin on rippled data (analysis-tools 11.8): its limits there fit no single local-minimum rule, so
-  nothing was changed.
+- The automatic peak search on noisy data: in 6 of 136 sets Origin reports another, higher top of a
+  cluster than Argos's local maximum (known entries of `cases/peakrules_int.json`).
+
+Done 2026-12-23: the limits are Origin's (marker height 0.8 x the noise level of a Gamma test,
+analysis-tools 11.8), with the FWHM rule; suite `peakrules_int`, 136 data sets, every limit, area and
+width matched. There is no local-minimum or left-edge rule of its own.
 
 Done 2026-12-15 (claude:3): the Integrate goal writes Origin's three sheets (names, columns, comments,
 running-area curves and plot data; analysis-tools 11.8), branch `t333-sheets`.

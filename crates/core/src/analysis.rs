@@ -2406,21 +2406,26 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         Some(&x1) if xs[i] != x && x1 != xs[i] => v[i] + (x - xs[i]) * (v[i + 1] - v[i]) / (x1 - xs[i]),
         _ => v[i],
     };
-    // The row before a left limit that falls between rows.
+    // The limits in row order (Beginning X is the smaller one, which is the last row of falling data).
+    let ends = |p: &calc::PeakInfo| {
+        if xs[p.right_index] < xs[p.left_index] { (p.right_x, p.left_x) } else { (p.left_x, p.right_x) }
+    };
+    // The row before a first limit that falls between rows.
     let before = |p: &calc::PeakInfo| {
-        if p.left_index > 0 && xs[p.left_index] != p.left_x { p.left_index - 1 } else { p.left_index }
+        if p.left_index > 0 && xs[p.left_index] != ends(p).0 { p.left_index - 1 } else { p.left_index }
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
         let c = &result.corrected;
-        let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
+        let (first, last) = ends(p);
+        let mut pts: Vec<(f64, f64)> = vec![(first, at(c, first, before(p)))];
         for i in p.left_index..=p.right_index {
             if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
                 pts.push((xs[i], c[i]));
             }
         }
-        if pts.last().is_none_or(|&(x, _)| x != p.right_x) {
-            pts.push((p.right_x, at(c, p.right_x, p.right_index)));
+        if pts.last().is_none_or(|&(x, _)| x != last) {
+            pts.push((last, at(c, last, p.right_index)));
         }
         let mut area = 0.0;
         let mut running = Vec::with_capacity(pts.len());
@@ -2445,7 +2450,10 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let (mx, my): (Vec<f64>, Vec<f64>) = peaks
         .iter()
-        .flat_map(|p| [(p.left_x, at(ys, p.left_x, before(p))), (p.right_x, at(ys, p.right_x, p.right_index))])
+        .flat_map(|p| {
+            let (first, last) = ends(p);
+            [(first, at(ys, first, before(p))), (last, at(ys, last, p.right_index))]
+        })
         .unzip();
     let (baseline, centers, markers) =
         (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
@@ -6751,7 +6759,9 @@ mod tests {
         for r in &t.rows {
             assert!(r.1.iter().all(|v| v.is_finite()), "{:?}", r.1);
         }
-        assert!((t.rows[0].1[4] + t.rows[1].1[4] - 100.0).abs() < 1e-9);
+        // Area % is of the whole corrected curve; Origin's limits leave the far tails out.
+        let held = t.rows[0].1[4] + t.rows[1].1[4];
+        assert!(held > 99.0 && held < 100.01, "{held}");
         // Unsorted X: refused, nothing changes.
         let mut q = p.clone();
         q.column_mut(xcol).unwrap().numeric_mut().unwrap().swap(10, 300);

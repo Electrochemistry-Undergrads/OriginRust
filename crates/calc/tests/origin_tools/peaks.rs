@@ -88,12 +88,12 @@ fn peak_chain(book: &Book, args: &Value) -> Result<Outputs, String> {
 }
 
 /// Origin's Peak Analyzer, goal Integrate Peaks with its defaults (Constant baseline at the minimum, automatic
-/// peak search): the first six rows of Integration_Result1 (limits, area, width, centre, height).
+/// peak search): the rows of Integration_Result1 (limits, area, width, centre, height).
 fn pa_int(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
     let o = ChainOptions { baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum), ..Default::default() };
     let r = analyze_peaks(&x, &y, &o).map_err(|e| format!("{e:?}"))?;
-    let col = |f: &dyn Fn(&PeakInfo) -> f64| padded(r.peaks.iter().map(f).collect(), 6);
+    let col = |f: &dyn Fn(&PeakInfo) -> f64| r.peaks.iter().map(f).collect::<Vec<_>>();
     Ok(BTreeMap::from([
         ("area".into(), col(&|p| p.area)),
         ("left_x".into(), col(&|p| p.left_x)),

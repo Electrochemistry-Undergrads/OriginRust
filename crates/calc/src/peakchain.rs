@@ -11,9 +11,8 @@
 //! 2. Peaks are found on the corrected curve with one of the four methods of `pkFind`
 //!    (local maximum, window search, first derivative, second derivative), optionally after
 //!    smoothing, then filtered by height or number.
-//! 3. Each peak is integrated between its limits: the places where the corrected curve meets
-//!    the baseline (or the half height), but never beyond the valley that separates it from a
-//!    neighbouring peak. Neighbouring peaks that overlap therefore share the valley point.
+//! 3. Each peak is integrated between its limits: Origin's base markers ([`base_markers`]), or
+//!    the half height (Argos's own). Neighbouring peaks that overlap share the valley point.
 //!
 //! Rows are 0-based indices here. The data must be ordered along X (rising or falling); rows
 //! with a missing X or Y are skipped.
@@ -76,7 +75,7 @@ impl Default for FindOptions {
 /// Where a peak starts and ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum LimitMode {
-    /// Where the corrected curve reaches zero (the baseline) or the valley to the next peak.
+    /// Origin's base markers on the corrected curve ([`base_markers`]).
     #[default]
     Baseline,
     /// Where the curve falls to half the peak height (area of the upper half only).
@@ -504,6 +503,78 @@ fn positive_peaks(x: &[f64], c: &[f64], opts: &FindOptions) -> Vec<usize> {
     found
 }
 
+/// The noise level Origin estimates for a curve (`ocmath_get_noise_level`, the Gamma test on the
+/// row order; X is not used; analysis-tools 11.8). With p = min(n - 1, 5) and m = n - p, the
+/// differences of each lag k = 1..p give gamma(k) = sum of (y[i+k] - y[i])^2 over the first m rows,
+/// divided by 2 m; a straight line of gamma against k^2 is fitted, and the level is the square root
+/// of the size of its intercept. Fewer than three values give 0.
+pub fn noise_level(y: &[f64]) -> f64 {
+    let n = y.len();
+    let p = n.saturating_sub(1).min(5);
+    if p < 2 {
+        return 0.0;
+    }
+    let m = n - p;
+    let (mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0);
+    for k in 1..=p {
+        let gamma = (0..m).map(|i| (y[i + k] - y[i]).powi(2)).sum::<f64>() / (2 * m) as f64;
+        let delta = (k * k) as f64;
+        sx += delta;
+        sy += gamma;
+        sxx += delta * delta;
+        sxy += delta * gamma;
+    }
+    ((sxx * sy - sxy * sx) / (p as f64 * sxx - sx * sx)).abs().sqrt()
+}
+
+/// Origin's base markers of the peaks at rows `peaks` (ascending) of the corrected curve `c`, as the
+/// Peak Analyzer and Quick Peaks place them (`ocmath_find_markers_of_peak_centers_by_height_and_width`
+/// with a marker height of 0.8 x [`noise_level`]; analysis-tools 11.8). Returns the first and last row
+/// of each peak.
+///
+/// Walking from a peak towards smaller X (and likewise towards larger X), the marker is the first row
+/// whose value is smaller in size than `height`. The walk stops at the neighbouring peak's row, or at
+/// the end of the data; when no row was below `height` by then, the marker is the row nearest zero
+/// between that stop and the peak (the first of equal ones in rising X).
+pub fn base_markers(x: &[f64], c: &[f64], peaks: &[usize], height: f64) -> Vec<(usize, usize)> {
+    let n = x.len().min(c.len());
+    if n == 0 {
+        return Vec::new();
+    }
+    // Origin sorts by X first: a falling curve is walked from its other end.
+    let falling = x[n - 1] < x[0];
+    let row = |i: usize| if falling { n - 1 - i } else { i };
+    let size = |i: usize| c[row(i)].abs();
+    let nearest_zero = |a: usize, b: usize| (a..=b).fold(a, |best, i| if size(i) < size(best) { i } else { best });
+    let mut sorted: Vec<usize> = peaks.iter().filter(|&&p| p < n).map(|&p| row(p)).collect();
+    sorted.sort_unstable();
+    let mut out: Vec<(usize, usize)> = Vec::with_capacity(sorted.len());
+    for (k, &p) in sorted.iter().enumerate() {
+        let lo = if k > 0 { sorted[k - 1] } else { 0 };
+        let hi = if k + 1 < sorted.len() { sorted[k + 1] } else { n - 1 };
+        let mut i = p.saturating_sub(1);
+        while i > lo && size(i) >= height {
+            i -= 1;
+        }
+        if size(i) >= height {
+            i = nearest_zero(i.max(lo), p);
+        }
+        let mut j = (p + 1).min(n - 1);
+        while j < hi && size(j) >= height {
+            j += 1;
+        }
+        if size(j) >= height {
+            j = nearest_zero(p, j.min(hi));
+        }
+        let (a, b) = (row(i), row(j));
+        out.push((a.min(b), a.max(b)));
+    }
+    if falling {
+        out.reverse();
+    }
+    out
+}
+
 /// Integrates each peak of the corrected curve `c` between its limits. `peaks` are 0-based
 /// indices in ascending order; the sign of each peak follows `c`.
 pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -> Vec<PeakInfo> {
@@ -520,48 +591,58 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
         }
         best
     };
+    let peaks: Vec<usize> = peaks.iter().copied().filter(|&p| p < n).collect();
+    let markers = match mode {
+        LimitMode::Baseline => base_markers(x, &c[..n], &peaks, 0.8 * noise_level(&c[..n])),
+        LimitMode::HalfHeight => Vec::new(),
+    };
+    let falling = n > 0 && x[n - 1] < x[0];
     for (k, &p) in peaks.iter().enumerate() {
-        if p >= n {
-            continue;
-        }
         let sign = if c[p] >= 0.0 { 1.0 } else { -1.0 };
-        let level = match mode {
-            LimitMode::Baseline => 0.0,
-            LimitMode::HalfHeight => c[p] / 2.0,
+        // The limit points (X, Y) and the first and last row between them.
+        let (li, ri, lx, ly, rx, ry) = match mode {
+            LimitMode::Baseline => {
+                let (li, ri) = markers[k];
+                (li, ri, x[li], c[li], x[ri], c[ri])
+            }
+            LimitMode::HalfHeight => {
+                let level = c[p] / 2.0;
+                let lo_bound = if k > 0 { valley(peaks[k - 1], p) } else { 0 };
+                let hi_bound = if k + 1 < peaks.len() { valley(p, peaks[k + 1]) } else { n - 1 };
+                // Left limit: walk out until the curve is at or below the level.
+                let (mut li, mut lx, mut ly) = (p, x[p], c[p]);
+                let mut j = p;
+                while j > lo_bound {
+                    if sign * (c[j - 1] - level) <= 0.0 {
+                        let (ya, yb) = (c[j - 1], c[j]);
+                        lx = if yb == ya { x[j] } else { x[j - 1] + (level - ya) * (x[j] - x[j - 1]) / (yb - ya) };
+                        ly = level;
+                        li = j;
+                        break;
+                    }
+                    j -= 1;
+                    li = j;
+                    lx = x[j];
+                    ly = c[j];
+                }
+                let (mut ri, mut rx, mut ry) = (p, x[p], c[p]);
+                let mut j = p;
+                while j < hi_bound {
+                    if sign * (c[j + 1] - level) <= 0.0 {
+                        let (ya, yb) = (c[j], c[j + 1]);
+                        rx = if yb == ya { x[j] } else { x[j] + (level - ya) * (x[j + 1] - x[j]) / (yb - ya) };
+                        ry = level;
+                        ri = j;
+                        break;
+                    }
+                    j += 1;
+                    ri = j;
+                    rx = x[j];
+                    ry = c[j];
+                }
+                (li, ri, lx, ly, rx, ry)
+            }
         };
-        let lo_bound = if k > 0 { valley(peaks[k - 1], p) } else { 0 };
-        let hi_bound = if k + 1 < peaks.len() { valley(p, peaks[k + 1]) } else { n - 1 };
-        // Left limit: walk out until the curve is at or below the level.
-        let (mut li, mut lx, mut ly) = (p, x[p], c[p]);
-        let mut j = p;
-        while j > lo_bound {
-            if sign * (c[j - 1] - level) <= 0.0 {
-                let (ya, yb) = (c[j - 1], c[j]);
-                lx = if yb == ya { x[j] } else { x[j - 1] + (level - ya) * (x[j] - x[j - 1]) / (yb - ya) };
-                ly = level;
-                li = j;
-                break;
-            }
-            j -= 1;
-            li = j;
-            lx = x[j];
-            ly = c[j];
-        }
-        let (mut ri, mut rx, mut ry) = (p, x[p], c[p]);
-        let mut j = p;
-        while j < hi_bound {
-            if sign * (c[j + 1] - level) <= 0.0 {
-                let (ya, yb) = (c[j], c[j + 1]);
-                rx = if yb == ya { x[j] } else { x[j] + (level - ya) * (x[j + 1] - x[j]) / (yb - ya) };
-                ry = level;
-                ri = j;
-                break;
-            }
-            j += 1;
-            ri = j;
-            rx = x[j];
-            ry = c[j];
-        }
         // Area: trapezoids over the limit points and the data points between them.
         let mut area = 0.0;
         let (mut px, mut py) = (lx, ly);
@@ -574,23 +655,32 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
             py = c[i];
         }
         area += (rx - px) * (py + ry) / 2.0;
-        if x[n - 1] < x[0] {
+        if falling {
             area = -area;
         }
-        // Width at half height inside the limits.
+        // Width at half height inside the limits. A side on which the curve does not fall to half
+        // ends at the limit. With Origin's markers the limit of larger X is left out: the walk and
+        // the width end one row short of it (measured, analysis-tools 11.8).
         let half = c[p] / 2.0;
-        let mut wl = lx;
+        let one_short = mode == LimitMode::Baseline;
+        let (first, mut wl) = match one_short && falling && li < p {
+            true => (li + 1, x[li + 1]),
+            false => (li, lx),
+        };
         let mut i = p;
-        while i > li {
+        while i > first {
             if sign * (c[i - 1] - half) <= 0.0 {
                 wl = x[i - 1] + (half - c[i - 1]) * (x[i] - x[i - 1]) / (c[i] - c[i - 1]);
                 break;
             }
             i -= 1;
         }
-        let mut wr = rx;
+        let (last, mut wr) = match one_short && !falling && ri > p {
+            true => (ri - 1, x[ri - 1]),
+            false => (ri, rx),
+        };
         let mut i = p;
-        while i < ri {
+        while i < last {
             if sign * (c[i + 1] - half) <= 0.0 {
                 wr = x[i] + (half - c[i]) * (x[i + 1] - x[i]) / (c[i + 1] - c[i]);
                 break;
@@ -604,8 +694,9 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
             area,
             area_percent: 0.0,
             fwhm: (wr - wl).abs(),
-            left_x: lx,
-            right_x: rx,
+            // Beginning X and Ending X: the smaller and the larger one, whichever way the rows run.
+            left_x: if falling { rx } else { lx },
+            right_x: if falling { lx } else { rx },
             left_index: li,
             right_index: ri,
         });
@@ -618,6 +709,10 @@ pub fn integrate_peaks(x: &[f64], c: &[f64], peaks: &[usize], mode: LimitMode) -
         if x[i].is_finite() && x[i - 1].is_finite() && c[i].is_finite() && c[i - 1].is_finite() {
             total += (x[i] - x[i - 1]) * (c[i] + c[i - 1]) / 2.0;
         }
+    }
+    // Origin lists the peaks by rising X.
+    if falling {
+        out.reverse();
     }
     for p in out.iter_mut() {
         p.area_percent = if total != 0.0 { 100.0 * p.area / total } else { f64::NAN };
@@ -930,11 +1025,23 @@ mod tests {
         let yr: Vec<f64> = y.iter().rev().copied().collect();
         let rev = analyze_peaks(&xr, &yr, &ChainOptions::default()).unwrap();
         assert_eq!(rev.peaks.len(), 2);
-        let mut a: Vec<f64> = rev.peaks.iter().map(|p| p.area).collect();
-        a.reverse();
-        for (r, f) in a.iter().zip(&fwd.peaks) {
-            assert!(*r > 0.0 && (r - f.area).abs() < 1e-9 * f.area, "{r} {}", f.area);
+        // Listed by rising X, as Origin lists them, so both runs have the same order and limits.
+        for (r, f) in rev.peaks.iter().zip(&fwd.peaks) {
+            assert!(r.area > 0.0 && (r.area - f.area).abs() < 1e-9 * f.area, "{} {}", r.area, f.area);
+            assert_eq!((r.center, r.left_x, r.right_x), (f.center, f.left_x, f.right_x));
         }
+    }
+
+    /// Origin's limits on a rising ramp (suite peakrules_int): the first row below 0.8 x the noise
+    /// level, which depends on the X step.
+    #[test]
+    fn base_markers_stop_where_origin_does() {
+        let x: Vec<f64> = (0..201).map(|i| i as f64 * 0.1).collect();
+        let y: Vec<f64> = x.iter().map(|&t| 0.02 * t + gauss(t, 10.0, 0.7, 1.0)).collect();
+        assert!((noise_level(&y) - 0.008_423_349_167_121).abs() < 1e-12);
+        assert_eq!(base_markers(&x, &y, &[100], 0.8 * noise_level(&y)), [(3, 123)]);
+        assert_eq!(noise_level(&[1.0, 2.0]), 0.0);
+        assert!(base_markers(&[], &[], &[0], 1.0).is_empty());
     }
 
     #[test]

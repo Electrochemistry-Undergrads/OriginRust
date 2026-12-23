@@ -561,15 +561,15 @@ Steps, in order:
    smoothing before the search; the reported row is the largest raw point next to the smoothed
    maximum. Direction positive, negative or both. Filters: height (0 means 20 % of the largest
    magnitude, as in `pkfind`), a number of highest peaks, and a minimum full width at half height.
-3. Limits (own): walking outwards from the peak point, a peak ends where the corrected curve reaches
-   zero (the baseline), found by linear interpolation between two points, but never beyond the valley
-   (the point nearest the baseline) between it and the neighbouring peak, so overlapping peaks share
-   the valley as their common limit and their areas add up to the area under both. With the half
-   height option the limits are the points where the curve falls to half the peak height.
+3. Limits: Origin's base markers on the corrected curve (11.8): walking outwards from the peak point,
+   a peak ends at the first row below 0.8 x the curve's noise level, stopping at the neighbouring
+   peak's row, where the row nearest zero (the valley) is taken instead; overlapping peaks therefore
+   share the valley as their common limit. With the half height option (Argos's own) the limits are the
+   points where the curve falls to half the peak height, not beyond the valley.
 4. Result per peak: row of the peak point, centre (X of the peak point), height above the baseline,
    area (trapezoids between the two limits, including the interpolated end pieces), area percent (share
-   of the sum of all areas), FWHM (interpolated half-height crossings inside the limits), left and right
-   limit (X). A negative peak has negative height and area.
+   of the area of the whole corrected curve), FWHM (interpolated half-height crossings inside the
+   limits, 11.8), left and right limit (the smaller and the larger X; peaks are listed by rising X). A negative peak has negative height and area.
    Data rules (own, not compared with Origin): rows where X or Y is missing are skipped in every step
    (the baseline and corrected curve are missing there, an area is the integral over the valid rows,
    and the end-points line goes through the first and last valid rows), so the integration columns and
@@ -599,13 +599,12 @@ Checked against Origin (`crates/calc/tests/origin_peakchain.rs`, script
 `tools/origin-ref/peaks-integ.lines.txt`): generated data (401 points, slope 0.01, one separate peak,
 two overlapping peaks, a small ripple). Argos found three peaks and its limits; Origin's `integ1` then
 integrated the corrected curve over exactly those rows. Agreement: peak position and height exactly,
-area within 2e-4 absolute (Argos also integrates the sliver up to the interpolated baseline crossing,
-below 1.1e-4 here), width at half height within 1e-9 where Origin's half-height crossing lies inside
-the rows. For the second peak the valley side never reaches half height inside its limits; Origin
-extends the width beyond the rows and Argos stops at the limit, so that width is not compared. Not
-checked against Origin: the choice of limits itself, the automatic baseline, the derivative methods,
-and the multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and
-CLI tests, not against Origin's Peak Analyzer fit).
+area within 1e-9, width at half height within 1e-9 where the half height is reached inside the rows.
+For the second peak it is not reached on the valley side; `integ1` extends the width beyond the rows,
+the Peak Analyzer's own FWHM (11.8) does not. Limits, areas and widths against the Peak Analyzer
+itself: 11.8. Not checked against Origin: the automatic baseline, the derivative methods and the
+multi-peak fit (it is tested against closed-form data in `multipeak.rs` and in the core and CLI tests,
+not against Origin's Peak Analyzer fit).
 
 Not done: anchor points chosen on a graph, a second-derivative-zero baseline, the wizard's
 interactive preview, separate widths or shapes per peak, constraints, and fitting inside a row range
@@ -985,20 +984,32 @@ Next to Find Peaks, Finish.
   centre 6, height 1.06; peak 2 area 1.95099, 46.40 %, row 281, 7.8 .. 16.15, FWHM 1.75301, centre 14,
   height 0.74. The AreaIntgP of the two add to 83.4 %: the share of the whole corrected curve, as Argos
   already computes (`origin_peakchain` test).
-- Limits: the valley between the peaks (7.8, 7.8 and 7.825 at 201, 401 and 801 rows) and the right limit
-  of the last peak (16.2, 16.15, 16.15) are where the data have a local minimum walking out from the
-  peak; with a sloping background the corrected curve never returns to the baseline there. On the rising
-  ramp left of the first peak Origin stops at x = 1.1, 0.3 and 0.075 (rows 11, 6 and 3 at 201, 401 and
-  801 rows), where the corrected curve is about 1.1 h^2 (h the X step); that rule is not understood.
-- On the rippled data of the `origin_peakchain` test (0.05 + 0.01 x, peaks at 4, 9 and 10.2, ripple
-  0.004 sin(37 x) + 0.003 cos(91 x); `setup-rip.labtalk.txt`, T336) Origin finds four peaks (centres 4,
-  9.05, 9.75 (a ripple top on the valley's shoulder, area 0.0697) and 10.05) with limits 0.65 .. 5.55,
-  5.55 .. 9.7, 9.7 .. 9.8, 9.8 .. 11.85 (constant baseline 0.046037). So the left limit of the first peak
-  runs through the flat rippled stretch to 0.65 while the right limit of the last stops at a ripple
-  minimum (11.85): no single "first local minimum" rule gives both, and the rule is still open.
-- Argos's Integrate goal on the same data (`analyze peaks --integrate --baseline minimum`): the same
-  centres, heights, FWHM and valley, but limits 0 .. 7.8 and 7.8 .. 20 (Argos walks until the corrected
-  curve reaches the baseline), so peak 2's area is 2.647 instead of 1.951.
+- Limits (measured 2026-12-23, suite `peakrules_int`): the Peak Analyzer (and, by
+  `OriginC/OriginLab/curve_utils.c`, the Quick Peaks gadget) places them with Origin's library
+  functions `ocmath_get_noise_level` and `ocmath_find_markers_of_peak_centers_by_height_and_width`,
+  marker height **0.8 x the noise level**, on the baseline-corrected curve.
+  - Noise level (a Gamma test on the row order, X not used): with p = min(n - 1, 5) and m = n - p,
+    gamma(k) = sum over i < m of (y[i+k] - y[i])^2 / (2 m) for k = 1..p; fit a straight line of gamma
+    against k^2; the level is sqrt(|intercept|). On smooth data it goes as the X step squared, which is
+    why the limit on a rising ramp moved with the step (rows 11, 6, 3 at 201, 401, 801 rows).
+  - Markers (rows sorted by X): from each peak's row walk outwards; the marker is the first row with
+    |y| < height. The walk stops at the neighbouring peak's row or the end of the data; if no row was
+    below the height, the marker is the row of least |y| between that stop and the peak (the first of
+    equal ones). There is no local-minimum rule.
+  - FWHM: the half-height crossings walking out from the peak inside the markers; a side that does not
+    fall to half ends at the marker, except that the larger-X marker's row is left out (the walk and
+    the width end one row before it).
+  - Beginning X is the smaller, Ending X the larger limit, and the peaks are listed by rising X, also
+    for falling X.
+  - How it was found and checked: the two functions read in `ocMath9_64.dll` (Ghidra), a
+    Python model equal to the library on 600 random cases (ties, negative values, falling X, random
+    heights), then the Peak Analyzer itself on 136 data sets (27 sweeps of step, slope, width and
+    noise; 48 generated sets; 60 more measured after the rules were fixed, with other sizes, X and Y
+    scales; the rippled curve of `origin_peakchain`, T336: limits 0.65 .. 5.55 .. 9.7 .. 9.8 ..
+    11.85). Every limit, area and FWHM agrees (relative 1e-6).
+- Open: the automatic peak search on noisy data. In 6 of the 136 sets Origin reports a different, higher
+  top of one noisy cluster than Argos's local maximum with 2 points a side (same number of peaks, same
+  limits); marked known in the case file.
 - Argos writes Origin's sheets for the Integrate goal (T333, `integrate_goal_sheets` in
   `crates/core/src/analysis.rs`, test `the_integrate_goal_writes_origins_three_sheets` on the data above):
   Integration_Result1 with Origin's nine columns, long names and comments (the centre column with an

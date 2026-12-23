@@ -3,15 +3,15 @@
 use argos_core::{
     Project,
     analysis::{
-        AnalysisResult, Request, ResultTable, RowRange, RowStatsSpec, StatQuantities, StatQuantity, StatWeights,
+        Report, Request, ResultTable, RowRange, RowStatsSpec, StatQuantities, StatQuantity, StatWeights,
         StatisticsSpec, Tool, VarianceDivisor,
     },
     column::{ColumnData, Designation},
     data_range::DataRange,
-    ids::{ColumnId, WorkbookId},
+    ids::{ColumnId, WindowId},
 };
 
-fn sheet(columns: &[&[f64]]) -> (Project, WorkbookId, Vec<ColumnId>) {
+fn sheet(columns: &[&[f64]]) -> (Project, WindowId, Vec<ColumnId>) {
     let mut p = Project::new();
     let book = p.add_workbook("Data");
     let ids = columns
@@ -27,7 +27,7 @@ fn every() -> StatisticsSpec {
     spec
 }
 
-fn run(p: &mut Project, columns: &[ColumnId], spec: StatisticsSpec) -> Result<AnalysisResult, String> {
+fn run(p: &mut Project, columns: &[ColumnId], spec: StatisticsSpec) -> Result<Report, String> {
     let request = Request { columns: columns.to_vec(), rows: RowRange::All, tool: Tool::Statistics(spec) };
     p.analyze(&request).map_err(|e| e.to_string())
 }
@@ -140,7 +140,9 @@ fn the_divisor_and_the_quantities_that_cannot_be_computed_leave_a_note() {
 fn rows_have_the_same_quantities() {
     let nan = f64::NAN;
     let (mut p, book, ids) = sheet(&[&[1.0, 5.0, nan, 4.0], &[4.0, nan, nan, -1.0], &[4.0, 2.0]]);
-    p.column_mut(ids[0]).unwrap().units = "V".into();
+    for id in &ids {
+        p.column_mut(*id).unwrap().units = "V".into();
+    }
     let more = StatQuantities::of(&StatQuantity::ALL);
     let spec = RowStatsSpec { mean: false, sd: false, missing: true, more, ..Default::default() };
     p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::RowStatistics(spec) }).unwrap();

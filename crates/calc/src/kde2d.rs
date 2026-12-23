@@ -427,9 +427,10 @@ fn k_const(s: i32) -> f64 {
 const T_MAX: f64 = 0.1;
 /// The search for the diffusion time ends at the first time where the equation is off by at most this. Origin does not
 /// solve the equation to the end: on the measured data it takes the third time that Brent's method tries, where the
-/// equation is off by 0.025 after 0.37 at the second. Every limit between gives Origin's bandwidths there; 0.1 is
-/// Argos's reading. A full solution differs by under 1 % on that data.
-const T_RESIDUAL: f64 = 0.1;
+/// equation is off by 0.025 after 0.37 at the second. Every limit between gives Origin's bandwidths there, and so would a
+/// tolerance of 0.01 in the time itself. Argos takes a limit just above 0.025, which of all these stays closest to the
+/// full solution on other data (within 4 % for 20 points or more, 0.4 % as a rule).
+const T_RESIDUAL: f64 = 0.03;
 
 /// Origin's "Bivariate Kernel Density Estimator" bandwidths for finite pairs with a spread along both axes: the
 /// diffusion estimator of Botev, Grotowski and Kroese (2010, "Kernel density estimation via diffusion"). The points are

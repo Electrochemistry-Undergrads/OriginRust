@@ -92,6 +92,15 @@ The pieces:
   `"text": true` keeps the cells as text (a missing cell is `""`). Text outputs are compared by equality: give the
   output `"text": true` in its `tol` as well, and let the Sheaf side return `text_code(label)` for each label.
   Text input cells are written in `pre` (`col(1)[1]$="b";`), with a one-cell dummy book.
+- **tail**: LabTalk lines run after `origin` (a profile can hold the common read-back of a family of cases, e.g. the
+  matrix suite's `m2w` of the result).
+- **result_book**: `true` when the case's `origin` lines make a book of their own (for example `m2w` makes a new
+  worksheet book) and the outputs are read from it: the placeholder `{result_book}` is a book name that is unique
+  to the case (`OCR<n>`), the book is renamed to it with `win -r %H {result_book};`, and `sheet` outputs are read
+  from that book (sheet `sheet_name`, default `Sheet1`) instead of the case's own book. Origin's matrix windows
+  cannot be dumped (the dump returns only the first column), so a matrix is read back as XYZ columns through `m2w`.
+  A `sheet` output may also have `"len_of": "<output>"` (as many cells as that output has, read before it) and
+  `"trim": true` (drop the empty cells at the end).
 - **tool**, **args**: the Sheaf side. `run_tool` in `origin_cases.rs` maps the tool name to the Sheaf function and
   returns its outputs under the same names. A new tool needs one entry there; a new case of an existing tool needs
   none.

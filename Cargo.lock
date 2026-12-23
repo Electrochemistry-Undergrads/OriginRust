@@ -3535,6 +3535,7 @@ dependencies = [
  "png 0.18.1",
  "resvg",
  "roxmltree",
+ "serde_json",
  "sheaf-calc",
  "sheaf-core",
  "svg2pdf",

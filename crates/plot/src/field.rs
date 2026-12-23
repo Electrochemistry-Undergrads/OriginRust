@@ -235,6 +235,17 @@ pub(crate) fn auto_range(lo: f64, hi: f64) -> (f64, f64) {
     ((lo / q + 1e-9).floor() * q, hi)
 }
 
+/// The range of Z that the colour scale of a contour plot or heat map covers when the user did not set
+/// one, for the cells of a matrix (cells without a number are not part of the data: Origin's scale of a
+/// matrix with missing cells starts at the lowest and ends at the highest number that is there). `None`
+/// when there is no number.
+pub fn contour_scale_range(z: &[f64]) -> Option<(f64, f64)> {
+    let (lo, hi) = z.iter().filter(|v| v.is_finite()).fold(None, |r: Option<(f64, f64)>, &v| {
+        Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))))
+    })?;
+    Some(auto_range(lo, hi))
+}
+
 /// The levels of a field: `n = major * minor` bands between `lo` and `hi`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct Levels {

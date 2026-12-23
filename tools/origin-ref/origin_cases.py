@@ -95,13 +95,20 @@ def fmt_arg(v):
 PLACE = re.compile(r'\{(@?)([A-Za-z_][A-Za-z0-9_]*)(\|index)?\}')
 
 
-def render(template, args, var_prefix, outs):
-    """Fill {arg}, {arg|index} (column letter -> 1-based number) and {@output} (a fresh LabTalk variable)."""
+def render(template, args, var_prefix, outs, result_book=None, book_name=None):
+    """Fill {arg}, {arg|index} (column letter -> 1-based number), {@output} (a fresh LabTalk variable) and
+    {result_book} (the name of a book that the case makes, dumped after the case instead of the case's own book) and
+    {book_name} (the short name of the case's own book, so that a case can rename a new book without renaming its own
+    when the call that should make the new book is refused)."""
     def sub(m):
         at, name, idx = m.groups()
         if at:
             outs.append(name)
             return f'{var_prefix}{name}'
+        if name == 'result_book' and name not in args and result_book:
+            return result_book
+        if name == 'book_name' and name not in args and book_name:
+            return book_name
         if name not in args:
             raise KeyError(f'placeholder {{{name}}} has no argument')
         v = args[name]
@@ -176,12 +183,14 @@ def gen(argv):
             prefix = f'c{cn}_'
             outs = []
             call = c['origin']
-            body = [render(l, c.get('args', {}), prefix, outs) for l in (call if isinstance(call, list) else [call])]
+            call = (call if isinstance(call, list) else [call]) + list(c.get('tail', []))
+            rbook = f'OCR{cn}' if c.get('result_book') else None
+            body = [render(l, c.get('args', {}), prefix, outs, rbook, book_names[c['book']]) for l in call]
             short = book_names[c['book']]
             lines.append(f'octag$ = "CASE {key}";')
             lines.append(f'win -a {short};')
             for l in c.get('pre', []):
-                lines.append(render(l, c.get('args', {}), prefix, []))
+                lines.append(render(l, c.get('args', {}), prefix, [], f'OCR{cn}'))
             if outs:
                 lines.append(' '.join(f'double {prefix}{o} = NANUM;' for o in dict.fromkeys(outs)))
             lines.extend(body)
@@ -189,7 +198,7 @@ def gen(argv):
                 lines.append(f'?{prefix}{o}')
             sheet = {k: v for k, v in c.get('sheet', {}).items() if evaluate(v.get('if', True), c.get('args', {}))}
             if sheet:
-                lines.append(f'#[{short}]{c.get("sheet_name", "Sheet1")}')
+                lines.append(f'#[{rbook or short}]{c.get("sheet_name", "Sheet1")}')
             rec.update(var_prefix=prefix, var_outputs=list(dict.fromkeys(outs)), sheet=sheet, origin_book=short)
             entry['cases'].append(rec)
         mp['suites'].append(entry)
@@ -260,13 +269,13 @@ def sheets_in(lines):
     return out
 
 
-def read_cells(rows, spec, args):
+def read_cells(rows, spec, args, done=None):
     """`n` rows from `row` (every `row_step`-th), `ncols` columns from `col`, row-major.
     `rows` (a list expression) names the rows to read instead; `by_text` (a column) first orders the rows by the
     text of that column; `text` keeps the cells as text (a missing cell is "")."""
     col = evaluate(spec['col'], args)
     ncols = evaluate(spec.get('ncols', 1), args)
-    n = evaluate(spec.get('n', 1), args)
+    n = len(done[spec['len_of']]) if 'len_of' in spec else evaluate(spec.get('n', 1), args)
     step = evaluate(spec.get('row_step', 1), args)
     if 'rows' in spec:
         picked = list(evaluate(spec['rows'], args))
@@ -287,6 +296,9 @@ def read_cells(rows, spec, args):
     for r in picked:
         for c in range(col, col + ncols):
             vals.append(cell(r, c) if text else num(cell(r, c)))
+    if spec.get('trim'):   # drop the empty cells at the end (a column whose length is not known beforehand)
+        while vals and vals[-1] in (None, ''):
+            vals.pop()
     return vals
 
 
@@ -344,7 +356,7 @@ def parse(argv):
                     book_msgs[name].append(f'book {name}: column {letter} row {bad[0] + 1}: Origin does not hold the value sent')
         for c in s['cases']:
             key = f'{suite}/{c["id"]}'
-            out = {k: c[k] for k in ('id', 'tool', 'book', 'args', 'tol', 'known', 'origin_only', 'expect',
+            out = {k: c[k] for k in ('id', 'tool', 'book', 'args', 'tol', 'known', 'origin_only', 'expect', 'refusal',
                                       'origin_expect', 'note') if k in c}
             if c.get('recorded'):
                 out['origin'] = {'status': 'ok', 'messages': [], 'outputs': c['recorded']['outputs'],
@@ -375,7 +387,7 @@ def parse(argv):
                 dumps = sheets_in(body)
                 if dumps:
                     for o, spec in c['sheet'].items():
-                        outputs[o] = read_cells(dumps[-1], spec, c.get('args', {}))
+                        outputs[o] = read_cells(dumps[-1], spec, c.get('args', {}), outputs)
                 elif status == 'ok':
                     status = 'error'
                     msgs.append('no worksheet dump in the output')

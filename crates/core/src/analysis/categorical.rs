@@ -313,7 +313,7 @@ pub(super) fn crosstab(
                     num(m.corrected.p),
                     num(m.odds_ratio),
                     if m.breslow_day.p.is_nan() {
-                        "; no Breslow-Day test (a level has an empty margin)".to_string()
+                        "; no Breslow-Day test (an empty margin, or a common odds ratio of 1 or none)".to_string()
                     } else {
                         format!("; Breslow-Day test of equal odds ratios p = {}", num(m.breslow_day.p))
                     }

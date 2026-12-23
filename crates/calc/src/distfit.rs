@@ -133,7 +133,7 @@ pub struct DistFit {
     pub ml_params: Vec<f64>,
     /// The 95 % limits of each parameter, `(lower, upper)`, in the order of `params` (Origin's formulas, measured):
     /// the normal and lognormal location `mu +- z s / sqrt(n)` (z the normal quantile, not t); the scale
-    /// `sigma exp(+-z / sqrt(2n - 3))`; the exponential mean `theta exp(+-z / sqrt(n))`; gamma and Weibull:
+    /// `sigma exp(+-z / sqrt(2n - 3))` (both from the observed information, which differs only for a residue sigma); the exponential mean `theta exp(+-z / sqrt(n))`; gamma and Weibull:
     /// `p exp(+-z se(p) / p)` with `se` from the inverse information matrix of the log-likelihood.
     /// NaN where the formula has no value (`2n - 3 <= 0`, a singular information matrix).
     pub limits: Vec<(f64, f64)>,
@@ -144,7 +144,8 @@ pub struct DistFit {
     /// in Origin) and for fewer than three numbers (Origin prints `--`).
     pub ks_plain: Option<(f64, f64)>,
     /// Origin's `K-S modified test` row: the statistic `max |i / n - F(x_i)|` against the fitted distribution and its
-    /// p from the table of the family ([`GofP`]). None where Origin shows no number (the Weibull of equal numbers).
+    /// p from the table of the family ([`GofP`]). None for the Weibull of equal numbers, where Origin shows none or
+    /// one that hangs on the last bit of its scale.
     pub ks_modified: Option<(f64, GofP)>,
     /// Log-likelihood at [`DistFit::ml_params`].
     pub log_likelihood: f64,
@@ -447,7 +448,22 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
     if let Some(flat) = fit_without_spread(family, &x) {
         return Ok(flat);
     }
-    let ml_params = estimate(family, data)?;
+    let ml_params = match family {
+        // The mean and the spread are summed in the order of the data, as Origin sums them (measured), and equal
+        // numbers whose mean does not round back to them keep that residue as their spread.
+        Family::Normal | Family::Lognormal => {
+            let v = location_values(family, &prepared(family, data)?);
+            let m = mean(&v);
+            valid(family, vec![m, spread(&v, m)])?
+        }
+        _ => estimate(family, data)?,
+    };
+    // Numbers that are all equal (their logarithms, for the lognormal) although their sigma is not 0.
+    let all_equal = match family {
+        Family::Normal => x.iter().all(|v| *v == x[0]),
+        Family::Lognormal => x.iter().all(|v| v.ln() == x[0].ln()),
+        _ => false,
+    };
     let n = x.len();
     let nf = n as f64;
     let mut params = ml_params.clone();
@@ -482,6 +498,8 @@ pub fn fit(family: Family, data: &[f64]) -> Result<DistFit, FitError> {
                 let d = ks_distance_to(family, &mom, &x);
                 d.is_finite().then(|| (d, origin_kolmogorov_smirnov_p(n, d)))
             }
+            // Origin's row is a distance 0 with p 0 for equal numbers, whatever the sigma (measured).
+            _ if all_equal => Some((0.0, 0.0)),
             _ => Some((ks_d, origin_kolmogorov_smirnov_p(n, ks_d))),
         }
     };
@@ -536,8 +554,15 @@ fn ks_modified_distance(family: Family, params: &[f64], x: &[f64]) -> f64 {
         .fold(0.0_f64, f64::max)
 }
 
-/// What Origin reports for numbers that are all equal (one number too), where there is nothing to estimate a
-/// spread from. None for numbers that differ and for data the family does not take.
+/// The values whose mean and sigma the normal and the lognormal fit: the numbers, or their logarithms.
+fn location_values(family: Family, x: &[f64]) -> Vec<f64> {
+    if family == Family::Lognormal { x.iter().map(|v| v.ln()).collect() } else { x.to_vec() }
+}
+
+/// What Origin reports where its sums leave no spread to fit (one number too). None for data the family does not
+/// take and for numbers that have a spread: those that differ, and, for the normal and the lognormal, equal
+/// numbers whose mean `sum / n` rounds away from them (0.1 seven times), which Origin fits with that residue as
+/// sigma and tests like any other data.
 fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
     let &first = x.first()?;
     let n = x.len();
@@ -547,9 +572,37 @@ fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
             Family::Exponential => first >= 0.0,
             _ => first > 0.0,
         };
-    if !taken || x.iter().any(|v| *v != first) {
+    if !taken || !x.iter().all(|v| v.is_finite() && (!family.positive_only() || *v >= 0.0)) {
         return None;
     }
+    let equal = x.iter().all(|v| *v == first);
+    match family {
+        Family::Normal | Family::Lognormal => {
+            if family == Family::Lognormal && x.iter().any(|v| *v <= 0.0) {
+                return None;
+            }
+            let v = location_values(family, x);
+            if v.iter().any(|a| *a != v[0]) {
+                return None;
+            }
+            // A sum that overflows leaves no usable mean, and no residue either.
+            let m = mean(&v);
+            if m.is_finite() && m != v[0] {
+                return None;
+            }
+        }
+        _ if !equal => return None,
+        _ => {}
+    }
+    // The Weibull of equal numbers: where the logarithms have a residue spread `s` (divisor n), Origin reports the
+    // start of its iteration, shape `1.2 / s` and the number itself as scale (measured). Its test numbers there
+    // depend on the last bit of that scale, which is not reproduced, so there are none.
+    let weibull = || {
+        let l: Vec<f64> = x.iter().map(|v| v.ln()).collect();
+        let m = mean(&l);
+        let s = (l.iter().map(|a| (a - m).powi(2)).sum::<f64>() / n as f64).sqrt();
+        if s > 0.0 { vec![1.2 / s, first] } else { vec![f64::NAN; 2] }
+    };
     let nan = f64::NAN;
     // The plain K-S row needs three numbers, and is a distance 0 with p 0 where no distribution is left.
     let zero_row = (n >= 3).then_some((0.0, 0.0));
@@ -570,7 +623,7 @@ fn fit_without_spread(family: Family, x: &[f64]) -> Option<DistFit> {
         }
         // Every term of A2 is left out.
         Family::Gamma => (vec![nan; 2], vec![(nan, nan); 2], zero_row, 1.0, -(n as f64)),
-        Family::Weibull => (vec![nan; 2], vec![(nan, nan); 2], None, nan, nan),
+        Family::Weibull => (weibull(), vec![(nan, nan); 2], None, nan, nan),
     };
     Some(DistFit {
         family,
@@ -610,9 +663,21 @@ fn confidence_limits(family: Family, p: &[f64], x: &[f64]) -> Vec<(f64, f64)> {
     let on_log = |est: f64, se_log: f64| (est * (-z * se_log).exp(), est * (z * se_log).exp());
     match family {
         Family::Normal | Family::Lognormal => {
-            let half = z * p[1] / n.sqrt();
-            let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(p[1], 1.0 / (2.0 * n - 3.0).sqrt()) } else { nan };
-            vec![(p[0] - half, p[0] + half), sigma]
+            // Wald limits from the observed information of (mu, sigma) at the reported estimates. For numbers with
+            // a spread, `sum (v - mu)` is 0 and these are `mu +- z s / sqrt(n)` and `s exp(+-z / sqrt(2n - 3))`; for a
+            // residue sigma it is not, the matrix is no longer positive and Origin's sigma limits are sigma itself.
+            let (m, s) = (p[0], p[1]);
+            let (mut first, mut second) = (0.0, 0.0);
+            for v in location_values(family, x) {
+                first += (v - m) / s;
+                second += ((v - m) / s).powi(2);
+            }
+            let (imm, ims, iss) = (n, 2.0 * first, 3.0 * second - n);
+            let det = imm * iss - ims * ims;
+            let (se_m, se_log_s) =
+                if det > 0.0 { (s * (iss / det).sqrt(), (imm / det).sqrt()) } else { (s / n.sqrt(), 0.0) };
+            let sigma = if 2.0 * n - 3.0 > 0.0 { on_log(s, se_log_s) } else { nan };
+            vec![(m - z * se_m, m + z * se_m), sigma]
         }
         Family::Exponential => vec![on_log(p[0], 1.0 / n.sqrt())],
         Family::Gamma => {

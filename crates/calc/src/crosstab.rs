@@ -416,7 +416,7 @@ pub struct Cmh {
     pub corrected: ChiSquareTest,
     /// The same without the continuity correction.
     pub uncorrected: ChiSquareTest,
-    /// `sum(a d / n) / sum(b c / n)`.
+    /// `sum(a d / n) / sum(b c / n)`: 0 where `a d` is 0 in every layer; NaN where `b c` is (Origin shows `--`).
     pub odds_ratio: f64,
     /// Robins-Breslow-Greenland limits at `1 - alpha` (NaN where the estimate is 0 or infinite).
     pub odds_ratio_limits: (f64, f64),
@@ -424,7 +424,8 @@ pub struct Cmh {
     /// NaN where the estimate is 0 or infinite).
     pub log_odds_ratio_se: f64,
     /// Breslow-Day's homogeneity test, df = layers - 1. Origin leaves the statistic and p empty (NaN here, the df
-    /// stays) when any layer has an empty margin, and so does this.
+    /// stays) when a layer has an empty first row or column, and for some with an empty second one (see
+    /// `breslow_day`), and so does this.
     pub breslow_day: ChiSquareTest,
     /// Breslow-Day with Tarone's correction `X - (sum (a - A))^2 / sum Var(A)` (the second row of Origin's pair).
     pub tarone: ChiSquareTest,
@@ -432,8 +433,8 @@ pub struct Cmh {
 
 /// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, when
 /// there are fewer than two layers (Origin shows only the plain odds ratio then) or when no layer of at least two
-/// cases has a variance (no information about the association). A layer of one case is left out of the sums; Origin
-/// shows zeros everywhere in that situation (a known difference).
+/// cases has a variance (no information about the association; Origin then shows `--` with p 0). A layer of one case
+/// is left out of the sums; Origin shows zeros everywhere in that situation (a known difference).
 pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     if strata.len() < 2 || strata.iter().flatten().flatten().any(|c| !c.is_finite() || *c < 0.0) {
         return None;
@@ -463,7 +464,7 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let diff = (sum_a - sum_e).abs();
     let x_c = (diff - 0.5).powi(2) / sum_v;
     let x_u = diff * diff / sum_v;
-    let odds_ratio = r / s;
+    let odds_ratio = if s > 0.0 { r / s } else { f64::NAN };
     let usable = odds_ratio > 0.0 && odds_ratio.is_finite();
     let se = if usable { (pr / (2.0 * r * r) + ps_qr / (2.0 * r * s) + qs / (2.0 * s * s)).sqrt() } else { f64::NAN };
     let half = z_two_sided(alpha) * se;
@@ -485,29 +486,39 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     })
 }
 
+impl Cmh {
+    /// `ln` of the common odds ratio; NaN where that is 0 or undefined, as Origin shows `--`.
+    pub fn log_odds_ratio(&self) -> f64 {
+        if self.odds_ratio > 0.0 { self.odds_ratio.ln() } else { f64::NAN }
+    }
+}
+
 /// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
 /// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
 /// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`, and Tarone's corrected statistic (that minus
-/// `(sum (a - A))^2 / sum Var(A)`). `None` when a layer has an empty margin: Origin leaves both empty then.
+/// `(sum (a - A))^2 / sum Var(A)`).
+///
+/// `A` is taken from the quadratic formula in double precision, as Origin's numbers show (measured): a layer whose
+/// second row or column is empty has `A` on its bound, and the formula either hits it exactly (no statistic) or
+/// misses it by a rounding step (the layer then adds about nothing). An empty first row or column gives no
+/// statistic.
 fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<(f64, f64)> {
     let (mut x, mut dev, mut vars) = (0.0, 0.0, 0.0);
     for t in strata {
         let ([a, b], [c, d]) = (t[0], t[1]);
-        let (n1, n2, m1, m2) = (a + b, c + d, a + c, b + d);
-        if n1 <= 0.0 || n2 <= 0.0 || m1 <= 0.0 || m2 <= 0.0 {
+        let (n1, n2, m1) = (a + b, c + d, a + c);
+        if n1 <= 0.0 || m1 <= 0.0 {
             return None;
         }
-        let (mut lo, mut hi) = ((m1 - n2).max(0.0), n1.min(m1));
-        let f = |e: f64| e * (n2 - m1 + e) - psi * (n1 - e) * (m1 - e);
-        // f rises from <= 0 at lo to >= 0 at hi; bisection to the end of f64's precision.
-        for _ in 0..200 {
-            let mid = 0.5 * (lo + hi);
-            if mid <= lo || mid >= hi {
-                break;
-            }
-            if f(mid) < 0.0 { lo = mid } else { hi = mid }
-        }
-        let e = 0.5 * (lo + hi);
+        let (lo, hi) = ((m1 - n2).max(0.0), n1.min(m1));
+        let qa = 1.0 - psi;
+        let qb = n2 - m1 + psi * (n1 + m1);
+        let qc = -psi * (n1 * m1);
+        let root = (qb * qb - 4.0 * qa * qc).sqrt();
+        let slack = 1e-6 * hi.max(1.0);
+        let e = [(-qb + root) / (2.0 * qa), (-qb - root) / (2.0 * qa)]
+            .into_iter()
+            .find(|e| *e >= lo - slack && *e <= hi + slack)?;
         let var = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (m1 - e) + 1.0 / (n2 - m1 + e));
         if !(var > 0.0 && var.is_finite()) {
             return None;

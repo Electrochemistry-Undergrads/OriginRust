@@ -1782,6 +1782,534 @@
      ]
     }
    }
+  },
+  {
+   "id": "cmh_or_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      1,
+      1,
+      1,
+      0
+     ],
+     [
+      0,
+      1,
+      1,
+      1
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_or_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.06249999999999989,
+      1.0,
+      0.8025873517737148
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      0.0,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_bc_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      3,
+      9
+     ],
+     [
+      3,
+      5,
+      0,
+      8
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_bc_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      4.865141437029457,
+      1.0,
+      0.02740452571835561
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_half_diff",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      0,
+      5,
+      3
+     ],
+     [
+      3,
+      1,
+      2,
+      2
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 2,
+    "id": "cmh_half_diff",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      0.0,
+      1.0,
+      1.0
+     ],
+     "bd": [
+      null,
+      1.0,
+      null
+     ],
+     "tarone": [
+      null,
+      1.0,
+      null
+     ],
+     "or": [
+      3.0,
+      0.1502759285838024,
+      59.88983122457359
+     ],
+     "lnor": [
+      1.0986122886681098,
+      1.5275252316519468
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_no_variance",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      0,
+      3,
+      0,
+      5
+     ],
+     [
+      0,
+      0,
+      2,
+      5
+     ],
+     [
+      5,
+      0,
+      0,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_no_variance",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "expect": "error",
+   "note": "No layer has a variance: Origin shows -- for every number with df 1 (2 for Breslow-Day) and a CMH p of 0; Argos shows no block and says why.",
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      null,
+      1.0,
+      0.0
+     ],
+     "bd": [
+      null,
+      2.0,
+      null
+     ],
+     "tarone": [
+      null,
+      2.0,
+      null
+     ],
+     "or": [
+      null,
+      null,
+      null
+     ],
+     "lnor": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmh_bd_p_zero",
+   "tool": "ct_cmh",
+   "book": "t4",
+   "args": {
+    "strata": [
+     [
+      2,
+      0,
+      9,
+      0
+     ],
+     [
+      5,
+      5,
+      9,
+      2
+     ],
+     [
+      1,
+      0,
+      9,
+      0
+     ]
+    ],
+    "alpha": 0.05,
+    "k": 3,
+    "id": "cmh_bd_p_zero",
+    "origin_opts": ""
+   },
+   "tol": {
+    "cmh": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "bd": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "tarone": [
+     {
+      "rel": 1e-12,
+      "abs": 1e-12
+     },
+     {
+      "abs": 0
+     },
+     {
+      "rel": 5e-06,
+      "abs": 1e-12
+     }
+    ],
+    "or": {
+     "rel": 1e-12
+    },
+    "lnor": {
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "bd": "Breslow-Day over layers of which only one has full margins: here Origin writes p 0 beside the empty statistic, in other such sets -- (1 of 400 sets of the sweep); Argos shows NaN.",
+    "tarone": "Breslow-Day over layers of which only one has full margins: here Origin writes p 0 beside the empty statistic, in other such sets -- (1 of 400 sets of the sweep); Argos shows NaN."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "cmh": [
+      1.1136363636363642,
+      1.0,
+      0.29129284760034513
+     ],
+     "bd": [
+      null,
+      2.0,
+      0.0
+     ],
+     "tarone": [
+      null,
+      2.0,
+      0.0
+     ],
+     "or": [
+      0.2222222222222222,
+      0.030964930451237715,
+      1.5947949932310865
+     ],
+     "lnor": [
+      -1.5040773967762742,
+      1.0055402085998906
+     ]
+    }
+   }
   }
  ]
 }

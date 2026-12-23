@@ -2261,6 +2261,1013 @@
     9.0,
     9.0
    ]
+  },
+  "r01x7": {
+   "A": [
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ]
+  },
+  "r33x6": {
+   "A": [
+    3.3,
+    3.3,
+    3.3,
+    3.3,
+    3.3,
+    3.3
+   ]
+  },
+  "rm27x11": {
+   "A": [
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7,
+    -2.7
+   ]
+  },
+  "r1001x3": {
+   "A": [
+    100.1,
+    100.1,
+    100.1
+   ]
+  },
+  "r100x7": {
+   "A": [
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0
+   ]
+  },
+  "r2x500": {
+   "A": [
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0
+   ]
+  },
+  "r999x100": {
+   "A": [
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99,
+    9.99
+   ]
+  },
+  "r1234x13": {
+   "A": [
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567,
+    1234.567
+   ]
+  },
+  "r7x5miss": {
+   "A": [
+    7.0,
+    null,
+    7.0,
+    7.0,
+    null,
+    7.0,
+    7.0
+   ]
+  },
+  "r1512x12": {
+   "A": [
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12,
+    15.12
+   ]
+  },
+  "near100": {
+   "A": [
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.0,
+    100.000000000001
+   ]
+  },
+  "near100b": {
+   "A": [
+    1000000000000001.0,
+    1000000000000000.0,
+    1000000000000000.0,
+    1000000000000000.0,
+    1000000000000000.0,
+    1000000000000000.0,
+    1000000000000000.0
+   ]
+  },
+  "order1": {
+   "A": [
+    1e+16,
+    1.0,
+    1.0,
+    1.0,
+    -1e+16
+   ]
+  },
+  "order2": {
+   "A": [
+    -1e+16,
+    1.0,
+    1.0,
+    1.0,
+    1e+16
+   ]
+  },
+  "r444x257": {
+   "A": [
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0,
+    444.0
+   ]
   }
  },
  "profiles": {
@@ -3892,6 +4899,2134 @@
     "ad_stat": "Weibull fit of 1900 ones and 100 nines: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
     "ad_p": "Weibull fit of 1900 ones and 100 nines: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit.",
     "ad_dec": "Weibull fit of 1900 ones and 100 nines: Origin reports nothing for it (every cell empty); Argos solves the likelihood equations and reports the fit."
+   }
+  },
+  {
+   "id": "r01x7_norm",
+   "tool": "distfit",
+   "book": "r01x7",
+   "pre": [],
+   "sheet_name": "DFr01x7_norm",
+   "args": {
+    "id": "r01x7_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r01x7_logn",
+   "tool": "distfit",
+   "book": "r01x7",
+   "pre": [],
+   "sheet_name": "DFr01x7_logn",
+   "args": {
+    "id": "r01x7_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r01x7_expo",
+   "tool": "distfit",
+   "book": "r01x7",
+   "pre": [],
+   "sheet_name": "DFr01x7_expo",
+   "args": {
+    "id": "r01x7_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "r01x7_gamm",
+   "tool": "distfit",
+   "book": "r01x7",
+   "pre": [],
+   "sheet_name": "DFr01x7_gamm",
+   "args": {
+    "id": "r01x7_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "r01x7_weib",
+   "tool": "distfit",
+   "book": "r01x7",
+   "pre": [],
+   "sheet_name": "DFr01x7_weib",
+   "args": {
+    "id": "r01x7_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r33x6_norm",
+   "tool": "distfit",
+   "book": "r33x6",
+   "pre": [],
+   "sheet_name": "DFr33x6_norm",
+   "args": {
+    "id": "r33x6_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r33x6_logn",
+   "tool": "distfit",
+   "book": "r33x6",
+   "pre": [],
+   "sheet_name": "DFr33x6_logn",
+   "args": {
+    "id": "r33x6_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r33x6_weib",
+   "tool": "distfit",
+   "book": "r33x6",
+   "pre": [],
+   "sheet_name": "DFr33x6_weib",
+   "args": {
+    "id": "r33x6_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "rm27x11_norm",
+   "tool": "distfit",
+   "book": "rm27x11",
+   "pre": [],
+   "sheet_name": "DFrm27x11_norm",
+   "args": {
+    "id": "rm27x11_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r1001x3_norm",
+   "tool": "distfit",
+   "book": "r1001x3",
+   "pre": [],
+   "sheet_name": "DFr1001x3_norm",
+   "args": {
+    "id": "r1001x3_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r1001x3_logn",
+   "tool": "distfit",
+   "book": "r1001x3",
+   "pre": [],
+   "sheet_name": "DFr1001x3_logn",
+   "args": {
+    "id": "r1001x3_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r1001x3_weib",
+   "tool": "distfit",
+   "book": "r1001x3",
+   "pre": [],
+   "sheet_name": "DFr1001x3_weib",
+   "args": {
+    "id": "r1001x3_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r100x7_norm",
+   "tool": "distfit",
+   "book": "r100x7",
+   "pre": [],
+   "sheet_name": "DFr100x7_norm",
+   "args": {
+    "id": "r100x7_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r100x7_logn",
+   "tool": "distfit",
+   "book": "r100x7",
+   "pre": [],
+   "sheet_name": "DFr100x7_logn",
+   "args": {
+    "id": "r100x7_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r100x7_gamm",
+   "tool": "distfit",
+   "book": "r100x7",
+   "pre": [],
+   "sheet_name": "DFr100x7_gamm",
+   "args": {
+    "id": "r100x7_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "r100x7_expo",
+   "tool": "distfit",
+   "book": "r100x7",
+   "pre": [],
+   "sheet_name": "DFr100x7_expo",
+   "args": {
+    "id": "r100x7_expo",
+    "opts": "dist.norm:=0 dist.exp:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Exponential"
+    ],
+    "ks_fams": [
+     "Exponential"
+    ],
+    "km_fams": [
+     "Exponential"
+    ],
+    "ad_fams": [
+     "Exponential"
+    ],
+    "kmp_fams": [
+     "Exponential"
+    ],
+    "kmd_fams": [
+     "Exponential"
+    ],
+    "adp_fams": [
+     "Exponential"
+    ],
+    "nP": 1,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "r100x7_weib",
+   "tool": "distfit",
+   "book": "r100x7",
+   "pre": [],
+   "sheet_name": "DFr100x7_weib",
+   "args": {
+    "id": "r100x7_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "lo": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "hi": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "r2x500_logn",
+   "tool": "distfit",
+   "book": "r2x500",
+   "pre": [],
+   "sheet_name": "DFr2x500_logn",
+   "args": {
+    "id": "r2x500_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r2x500_weib",
+   "tool": "distfit",
+   "book": "r2x500",
+   "pre": [],
+   "sheet_name": "DFr2x500_weib",
+   "args": {
+    "id": "r2x500_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "lo": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "hi": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "r999x100_norm",
+   "tool": "distfit",
+   "book": "r999x100",
+   "pre": [],
+   "sheet_name": "DFr999x100_norm",
+   "args": {
+    "id": "r999x100_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r999x100_logn",
+   "tool": "distfit",
+   "book": "r999x100",
+   "pre": [],
+   "sheet_name": "DFr999x100_logn",
+   "args": {
+    "id": "r999x100_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r999x100_weib",
+   "tool": "distfit",
+   "book": "r999x100",
+   "pre": [],
+   "sheet_name": "DFr999x100_weib",
+   "args": {
+    "id": "r999x100_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "lo": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "hi": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "r1234x13_logn",
+   "tool": "distfit",
+   "book": "r1234x13",
+   "pre": [],
+   "sheet_name": "DFr1234x13_logn",
+   "args": {
+    "id": "r1234x13_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r1234x13_weib",
+   "tool": "distfit",
+   "book": "r1234x13",
+   "pre": [],
+   "sheet_name": "DFr1234x13_weib",
+   "args": {
+    "id": "r1234x13_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "lo": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "hi": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "r7x5miss_logn",
+   "tool": "distfit",
+   "book": "r7x5miss",
+   "pre": [],
+   "sheet_name": "DFr7x5miss_logn",
+   "args": {
+    "id": "r7x5miss_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r7x5miss_weib",
+   "tool": "distfit",
+   "book": "r7x5miss",
+   "pre": [],
+   "sheet_name": "DFr7x5miss_weib",
+   "args": {
+    "id": "r7x5miss_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "lo": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "hi": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "km_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_stat": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_p": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1).",
+    "ad_dec": "Weibull of equal numbers whose logarithms have a residue spread: Origin reports shape 1.2/s and the number as scale (Argos the same), then computes the tests from the last bit of its scale, which is not reproduced; Argos gives no limits and no tests (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "r1512x12_weib",
+   "tool": "distfit",
+   "book": "r1512x12",
+   "pre": [],
+   "sheet_name": "DFr1512x12_weib",
+   "args": {
+    "id": "r1512x12_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   },
+   "known": {
+    "est": "Weibull of 12 numbers 15.12: the logarithms have a residue spread, yet Origin reports nothing (it does so for 5 of 69 such constants of the sweep, and which is not known); Argos reports the estimates as for the others (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "near100_norm",
+   "tool": "distfit",
+   "book": "near100",
+   "pre": [],
+   "sheet_name": "DFnear100_norm",
+   "args": {
+    "id": "near100_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "near100_logn",
+   "tool": "distfit",
+   "book": "near100",
+   "pre": [],
+   "sheet_name": "DFnear100_logn",
+   "args": {
+    "id": "near100_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "near100b_norm",
+   "tool": "distfit",
+   "book": "near100b",
+   "pre": [],
+   "sheet_name": "DFnear100b_norm",
+   "args": {
+    "id": "near100b_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "near100b_logn",
+   "tool": "distfit",
+   "book": "near100b",
+   "pre": [],
+   "sheet_name": "DFnear100b_logn",
+   "args": {
+    "id": "near100b_logn",
+    "opts": "dist.norm:=0 dist.logn:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Lognormal"
+    ],
+    "ks_fams": [
+     "Lognormal"
+    ],
+    "km_fams": [
+     "Lognormal"
+    ],
+    "ad_fams": [
+     "Lognormal"
+    ],
+    "kmp_fams": [
+     "Lognormal"
+    ],
+    "kmd_fams": [
+     "Lognormal"
+    ],
+    "adp_fams": [
+     "Lognormal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "order1_norm",
+   "tool": "distfit",
+   "book": "order1",
+   "pre": [],
+   "sheet_name": "DForder1_norm",
+   "args": {
+    "id": "order1_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "order2_norm",
+   "tool": "distfit",
+   "book": "order2",
+   "pre": [],
+   "sheet_name": "DForder2_norm",
+   "args": {
+    "id": "order2_norm",
+    "opts": "dist.norm:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Normal"
+    ],
+    "ks_fams": [
+     "Normal"
+    ],
+    "km_fams": [
+     "Normal"
+    ],
+    "ad_fams": [
+     "Normal"
+    ],
+    "kmp_fams": [
+     "Normal"
+    ],
+    "kmd_fams": [
+     "Normal"
+    ],
+    "adp_fams": [
+     "Normal"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "est": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "lo": {
+     "abs": 0,
+     "rel": 1e-12
+    },
+    "hi": {
+     "abs": 0,
+     "rel": 1e-12
+    }
+   }
+  },
+  {
+   "id": "r444x257_gamm",
+   "tool": "distfit",
+   "book": "r444x257",
+   "pre": [],
+   "sheet_name": "DFr444x257_gamm",
+   "args": {
+    "id": "r444x257_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "known": {
+    "est": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "lo": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "hi": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "km_stat": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "ad_stat": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "ad_p": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
+    "ad_dec": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1)."
    }
   }
  ]

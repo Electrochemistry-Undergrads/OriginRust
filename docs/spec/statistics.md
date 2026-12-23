@@ -753,13 +753,23 @@ warning is not a cell, so labels and warnings come from (a) only.
   the window's Layer list). The numbers are measured in Origin (suite `crosstab_cmh`, 2 x 2 tables in 2 to 5 layers,
   zero cells, empty margins, alpha 0.01, 0.05 and 0.10). Two points differ from the usual textbook form, and Argos
   follows Origin: the continuity correction is subtracted even where `|sum a - sum E(a)| < 1/2` (R leaves it out),
-  and Breslow-Day and Tarone show `--` where the common odds ratio is exactly 1 (two cases). The one known
-  difference: a layer of one case makes Origin show 0 everywhere. Built from the textbook definitions (Agresti, Categorical Data
+  and Breslow-Day and Tarone show `--` where the common odds ratio is exactly 1 (two cases). Where
+  `sum ad/n` is 0 the common odds ratio is 0 and its limits, its `ln` and the SE are `--`; where `sum bc/n` is 0 the
+  odds ratio is `--` too (measured, cases `cmh_or_zero`, `cmh_bc_zero` and a sweep of 400 sets of small layers).
+  **Breslow-Day and empty margins (measured).** The count `A` that gives a layer the common odds ratio `psi` is the
+  root `(-B + sqrt(B^2 - 4 a C)) / (2 a)` (the other one if that is outside the bounds) of `a = 1 - psi`,
+  `B = n2 - m1 + psi (n1 + m1)`, `C = -psi n1 m1`, in double precision. A layer with an empty first row or column has
+  no statistic. A layer with an empty second row or column has `A` on its bound: the formula either hits it (no
+  statistic) or misses it by a rounding step, and the layer then adds about 0 to the sum. This reproduces
+  Breslow-Day and Tarone for 360 of the sweep's 400 sets; the others are the two known differences below and one set
+  (`cmh_bd_p_zero`) where Origin writes p 0 beside an empty statistic and Argos computes about 1e-31.
+  Known differences: a layer of exactly one case makes Origin show 0 for every number (Argos leaves the layer out);
+  where no layer has a variance Origin shows `--` with a CMH p of 0 (Argos shows no block and a note). Built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
   column. Rows: `CMH Chi-Square` `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)` with df 1 (layers of fewer than two cases
   left out), the same without the continuity correction, the Mantel-Haenszel common odds ratio `sum(ad/n) / sum(bc/n)`
-  with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers with full
-  margins (df = those layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
+  with Robins-Breslow-Greenland limits at `1 - alpha`, and Breslow-Day's homogeneity test over the layers
+  (df = layers - 1). The pooled table and its tests are the ordinary cross tabulation of all rows. A
   table larger than 2 x 2 gets a note instead. Also checked against R's `mantelhaen.test` example (Rabbits: 3.9286, p
   0.04747, odds ratio 7, limits 1.026713 to 47.725133) and numpy (`re-workspace/scratch/stats-origin/cmh/cmh_ref.py`,
   Breslow-Day 8.627331762365145 on 2 df), to 1e-12 (1e-6 for R's printed limits); calc `crosstab::cmh`.
@@ -884,8 +894,8 @@ exponential alone is accepted, a negative number with the normal alone is accept
 K-S test also opens a dialog in script mode (not reproduced: Argos has no plain K-S row for the Weibull). Argos refuses
 the whole run in the same cases, with a message that names the family and says to leave it out of the distributions to fit (the app, the
 `--family` option and the MCP tool all have such a choice); when no chosen family can take the data the message says what
-the data lack (numbers the distributions take). The earlier version skipped the family with a note. Numbers that differ only by rounding are refused ("no spread"); exactly equal numbers, and a single number, are
-fitted as Origin fits them (below).
+the data lack (numbers the distributions take). The earlier version skipped the family with a note. Equal and nearly equal numbers, and a single number, are
+fitted as Origin fits them as far as that is known (below).
 
 **Estimates, parameter names and order (measured, fixtures `A`..`D`, `n2`, `n3`, `miss`, `zero_*`, `neg_norm`):**
 
@@ -900,7 +910,18 @@ fitted as Origin fits them (below).
 z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits). The gamma information matrix is
 `n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). For `n = 2`
 `2n - 3 = 1` and the limits still exist (case `n2`); below that Argos gives no limit (NaN). All 29 parameter rows of
-the 15 measured cases agree to the printed decimals; constant data are the only measured rows not reproduced.
+the 15 measured cases of `origin_distfit.rs` agree to the printed decimals; what is not reproduced for constant and
+nearly constant data is listed under "Equal numbers" below.
+
+The normal and lognormal limits are Wald limits from the **observed** information of (mu, s) at the reported
+estimates (s with n - 1). With `r = sum (v - mu)/s`, `q = sum ((v - mu)/s)^2` (v the numbers or their logarithms) the
+matrix is, up to `1/s^2`, `[[n, 2r], [2r, 3q - n]]`, and `se(mu) = s sqrt((3q - n)/det)`, `se(ln s) = sqrt(n/det)`.
+For data with a spread r is 0 and q = n - 1, which gives the two formulas of the table. For a sigma that is a rounding
+residue r is not 0: with a determinant of 0 or less Origin's sigma limits are sigma itself. Sum, mean and sigma are
+summed in the order of the data (measured with `1e16, 1, 1, 1, -1e16`, whose mean depends on it); the sigma is
+`sqrt(sum (v - mean)^2 / (n - 1))` with `mean = sum v / n`. This rule reproduces the location, sigma and four limits of
+every normal and lognormal case of the sweeps with a sigma other than 0 (275 cases: 52 and 110 of constant columns, 104
+of near-constant ones, 9 of order; `re-workspace/scratch/tests2/flat`).
 
 **Goodness of fit (measured).** Per family Origin lists up to three tests; Argos lists the same rows with the decision
 column (`Can't reject <Family>` when the p-value, or the bound shown, is above 0.05, else `Reject <Family>`):
@@ -933,13 +954,38 @@ A-D p:
 - Weibull, `x = A2 (1 + 0.2/sqrt n)`: `>=0.25` below 0.474, linear through 0.474, 0.637, 0.757, 0.877, 1.038 for 0.25,
   0.1, 0.05, 0.025, 0.01, `<0.01` above.
 
-**Equal numbers and one number (measured, suite `distfit_edge`; 6 x 4, 3 x 2.5, 6 x 0, one 4).** Origin reports them:
-- Normal and lognormal: `mu` the value (of its logarithm), limits `mu` to `mu`, sigma 0 with limits `--`; K-S D 0 p 0
-  (three numbers or more, else `--`); modified D 0; A2 `--`.
-- Exponential: fitted as usual (A2 of one number too). All zeros: theta 0, limits `--`, K-S D 0 p 0, modified D 1, A2 `--`.
-- Gamma: every parameter cell `--`, K-S D 0 p 0, modified D 1, A2 `-n`.
-- Weibull: every cell `--`, the decision cells empty.
+**Equal numbers and one number (measured, suite `distfit_edge`, and sweeps of 73 and 120 constant columns).** Origin
+reports them, and what it reports for the normal and the lognormal depends on rounding. The sigma is computed as for
+any data, so it is 0 only when `sum / n` gives the number back (4 six times, 100 seven times). When it does not (0.1
+seven times: sigma 1.4989724041662e-17; 3.3 six times; -2.7 eleven times; the logarithms of 100 seven times), that
+residue is the sigma, and every test is made against it as for any data (0.1 x7: modified D 0.67987, p `<=0.01`,
+`Reject Normal`, A2 6.4765).
+- Normal and lognormal with sigma 0: `mu` the value (of its logarithm), limits `mu` to `mu`, sigma limits `--`;
+  modified D 0; A2 `--`.
+- Normal and lognormal, plain K-S: D 0, p 0 for equal values (equal logarithms for the lognormal) whatever the sigma
+  (three numbers or more, else `--`).
+- Exponential: fitted as usual (A2 of one number too). All zeros: theta 0, limits `--`, K-S D 0 p 0, modified D 1,
+  A2 `--`.
+- Gamma: every parameter cell `--`, K-S D 0 p 0, modified D 1, A2 `-n`. Not always: where `ln(mean) - mean(ln x)`
+  leaves a residue large enough, Origin reports that fit instead (444 x257: shape 2.3e13; case `r444x257_gamm`, the
+  one of 68 constant columns answered; Argos shows the flat result), and for some (n of 257 or 1000) the script run
+  did not return.
+- Weibull: with `s` the sigma of the logarithms with divisor n (summed as above). `s = 0`: every cell `--`, the
+  decision cells empty. `s` not 0: Origin reports the number as scale and `1.2 / s` as shape (the usual starting value
+  of the iteration; 100 x7: scale 100, shape 1.3510798882111e15) and tests against them (100 x7: modified D 0.5776,
+  p 0.03397, `Reject Weibull`, A2 2.87, p `<0.01`). Its shape limits are then mostly the shape itself and its scale
+  limits missing. **Not reproduced:** the tests are computed from `(x / scale)^shape`, which with a shape near 1e15
+  moves with the last bit of Origin's scale; `scale = exp(ln x)` in one of several arithmetic orders explains 29 of 33
+  and 47 of 64 cases, none all of them. Argos gives the estimates and leaves the limits and tests empty. For 5 of the
+  69 held-out constants with `s` not 0 (among them 15.12 x12) Origin reports nothing at all; which is not known.
 - A 0 with the lognormal, gamma or Weibull: "Data must be greater than 0" (refused).
+
+**Nearly constant data.** Numbers that differ only by rounding are not the equal case: the normal and lognormal
+sigma, limits, modified K-S and A-D are those of any data (reproduced on 104 near-constant cases, read exactly).
+Not reproduced there: the plain K-S row of some of them (Origin's D is then not the distance to the reported sigma);
+the Weibull, where Origin can report its starting value `1.2 / s`, or nothing, and Argos solves the likelihood
+equations; and the gamma, where below a spread of about 1e-7 of the value Origin shows the flat result above and
+Argos refuses the gamma as having no spread.
 
 A 0 among the data of an exponential fit drops its terms from A2, which can then be negative with p 1 (measured:
 `0, 0, 1, 2, 0.5` gives -3.12323). One difference is kept, and it is not rare: Origin's Weibull report is empty for some data that Argos

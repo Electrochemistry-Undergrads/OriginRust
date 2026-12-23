@@ -8,7 +8,7 @@ use super::dist::{GraphPlot, Look, XyGraph};
 use super::power::{Method, PowerKind, PowerSide, PowerSpec, num};
 use crate::color::Color;
 use crate::column::{ColumnData, Designation};
-use crate::graph::{Dash, LineStyle, PlotKind, ScaleKind, SymbolShape};
+use crate::graph::{Dash, Font, Frame, LegendPosition, LineStyle, PlotKind, ScaleKind, SymbolShape, TextLabel};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::worksheet::Worksheet;
@@ -233,6 +233,11 @@ impl Project {
         add(self, Designation::Y, "Power".into(), "Computed alternatives", curve.marks.1.clone());
         let mark = plots.len();
         plots.push(GraphPlot { x: at, y: at + 1, kind: PlotKind::Scatter, label: "Computed".into(), line_of: None });
+        // The curves fill the frame, with a small margin on both sides.
+        let (first, last) = (curve.x[0], curve.x[curve.x.len() - 1]);
+        let margin = 0.02 * (last - first);
+        let name =
+            format!("Power Curve: {}{}", kind.label(), curve.method.map_or(String::new(), |m| format!(" ({m})")));
         let plan = XyGraph {
             plots,
             x_scale: ScaleKind::Linear,
@@ -240,15 +245,12 @@ impl Project {
             x_title: curve.x_name.to_string(),
             y_title: "Power".into(),
             look: Look {
+                x_range: Some((first - margin, last + margin)),
                 y_range: Some((0.0, 1.0)),
                 y_step: Some(0.2),
                 box_frame: true,
                 symbols: vec![(mark, SymbolShape::Circle, 7.0, Some(Color::RED))],
-                title: Some(format!(
-                    "Power Curve: {}{}",
-                    kind.label(),
-                    curve.method.map_or(String::new(), |m| format!(" ({m})"))
-                )),
+                title: Some(name.clone()),
                 ..Look::default()
             },
         };
@@ -262,6 +264,11 @@ impl Project {
             let entries: Vec<String> = (1..=mark).map(|i| format!("\\l({i}) %({i})")).collect();
             l.legend.text = Some(format!("Sample Size:\n{}", entries.join("\n")));
             l.legend.title_row = true;
+            // Beside the frame, where it hides no curve; the title above it.
+            l.legend.font.size_pt = 14.0;
+            l.legend.position = LegendPosition::ManualTopLeft { x: 1.02, y: 0.0 };
+            l.frame = Frame { left: 0.12, top: 0.13, width: 0.68, height: 0.69 };
+            l.labels.push(TextLabel::new(name, 0.0, -0.12, Font::new("Arial", 18.0)));
         }
         graph
     }

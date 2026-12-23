@@ -209,9 +209,9 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T200](T200-cell-sparkline.md) | Data cell Insert Sparklines... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
 | [T202](T202-cell-image.md) | Data cell Insert Images from Files... (PNG) (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured; left: other formats |
 | [T205](T205-cell-arrow.md) | Data cell Insert Arrow, row number Insert Graph... (B6 slice) | S | done 2026-11-20 (workbook-model 13i), not measured |
-| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
+| [T208](T208-cell-rich-text.md) | Set Data Style > Rich Text (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; print/export: T754 |
 | [T211](T211-cell-links.md) | Cell links: Paste Link, Paste Link Transpose, Remove Links (B5 slice, ADR 0014) | M | done 2026-11-20 (workbook-model 13j0), not measured; left: graph Paste Link, Paste Special |
-| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; left: print/export |
+| [T214](T214-cell-float.md) | Set Data Style > Float (B5 slice) | S | done 2026-11-20 (gui-look Set Data Style), not measured; print/export: T754 |
 | [T216](T216-graph-picture.md) | Graph page Insert Images From Files... (PNG picture objects) | M | done 2026-11-20 (graphing 17.9), not measured; left: other formats, EMF/EPS |
 | [T220](T220-window-dependents.md) | Window Properties lists Dependents / plotted workbooks | S | done 2026-11-20 (ui-command-map Window Properties), not measured |
 | [T224](T224-plot-by-group.md) | argos plot --group with XY templates: one curve per group value (plotgroup) | S | done 2026-11-20 (graphing 17.10), not measured; left: graph/layer grouping |
@@ -380,7 +380,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T760](T760-boxcox-curve.md) | Exact fitted curve of every process capability model, also Box-Cox with an extreme lambda | S | done 2026-12-23, not measured (statistics 36) |
 | [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
-| T754 | Rich Text, Float and Wrap Text in print and worksheet image export | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
+| [T754](T754-sheet-text-print-export.md) | Rich Text, Float and Wrap Text in print and worksheet image export; text that is cut ends in "…" there too | M | done 2026-12-23, not measured (gui-look Set Data Style); a cut number used to print as another number |
 | [T755](T755-matrix-extract-special-filter.md) | Analysis > Mathematics > Special Filter of a matrix (B14) | M | done 2026-12-23, not measured (matrices 7m); Convert to Matrix is T818 |
 | T756 | Edit > Select..., Paste Special and the graph's Paste Link (B5) | M | working 2026-12-22 (cloud session, same branch); the owner saw Paste Special in the Edit menu of an Origin worksheet (2026-12-23), what its window shows is not known yet |
 | [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |

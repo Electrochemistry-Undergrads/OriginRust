@@ -71,15 +71,15 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, the
-Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) too; T749, T754, T756 and T818 to T820 are in work. It had no access to the board or to Origin, so everything below follows
+Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) and T754 (cell text in
+print and export) too; T749, T756 and T818 to T820 are in work. It had no access to the board or to Origin, so everything below follows
 Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
 - **For other sessions (2026-12-23).** This session also takes T818 (Convert to Matrix > Expand), T819 (row height with the
   mouse) and T820 (Insert Variables). Draft plans for T813, T814 and T816 were written before those claims were seen; they
-  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23). T754 and
-  T756 change `grid.rs`, `menus.rs` and `app.rs`: they are still in review and are to be merged before other work on those
-  files. T72's Apply Formats window is merged on the branch.
+  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23). T756
+  changes `grid.rs`, `menus.rs` and `app.rs`: it is still in review and is to be merged before other work on those files.
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
 - **Add Legend Title (T751, T747).** The title is a field of its own (`Legend::title`), not part of the legend text: automatic
@@ -87,6 +87,8 @@ the board already used them.
   legends draw as before.
 - **Wrap Text (T753).** Wrapped text that does not fit its cell ends in "…". Float (T214) had only stored its switch:
   the text was still cut at its own cell. It now runs on over empty cells.
+- **Print and worksheet images (T754).** Text that does not fit ends in "…", as on screen. Before, 1.23456E-10 printed as
+  1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
 - **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
 - The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
   their work is there in a later form. Nothing was deleted.

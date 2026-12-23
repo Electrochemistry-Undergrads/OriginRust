@@ -153,7 +153,7 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B5 worksheet text controls.** Origin 2016 Set Data Style has Rich Text, Wrap Text, Float
   and More... (GUI 3, measured 2026-11-16), with no Default item. More reuses Format Cells (T59);
-  the three text-control toggles are done as T208, T214 and T753 (print and image export left). They are
+  the three text-control toggles are done as T208, T214 and T753 (print and image export: T754). They are
   separate from T59's manual font/colour range model and from T89's column-copy scope.
 
 - **B5.** Paste Transpose, the Copy variants, Swap Columns, the fill windows and Copy Columns to

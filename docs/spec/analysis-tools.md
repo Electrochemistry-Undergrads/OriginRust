@@ -1582,14 +1582,15 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
-Nothing in this section was measured in Origin: no Origin was available, and neither tool has a
-reference script in `tools/origin-ref/` yet. The facts below are from Origin's help pages and the File
-Exchange page of the FIR app, quoted as paraphrase [W:x-function/ref/dfilterpro,
-W:x-function/ref/dfilterapply, W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm,
-W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Argos's choice, labelled
-"Argos's choice, unmeasured". The numbers of the designs and the outputs are checked against
-`scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1), not
-against Origin.
+The IIR filter's output was compared with Origin's `dfilter` on 2026-12-23 (`tools/origin-ref/cases/dfilter.json`,
+Fs 100 Hz, order 4, all four methods and responses): low and high pass in one pass agree (1e-9). Two differences
+are kept as known cases for T802: for band pass and band stop Origin's order is the total number of poles (half of it
+per edge), and its forward-backward filtering treats the ends differently from `sosfiltfilt`. The FIR Filter app is
+not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
+quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
+W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
+fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
+checked against `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1).
 
 ### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
 

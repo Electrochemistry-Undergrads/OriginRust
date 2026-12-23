@@ -117,9 +117,9 @@ pub struct PeakFitSpec {
     pub shapes: Vec<PeakShape>,
     /// Also add a column per fitted peak: the peak on the fitted baseline (Multiple Peak Fit).
     pub peak_curves: bool,
-    /// Preset bounds of every peak around its start (T800).
+    /// Preset bounds of every peak around its start (T800). Boxed to keep [`Tool`] small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bounds: Option<PeakBounds>,
+    pub bounds: Option<Box<PeakBounds>>,
     /// Further properties of the fitted peaks (T800). Boxed to keep [`Tool`] small.
     #[serde(default, skip_serializing_if = "PeakProperties::is_default")]
     pub properties: Box<PeakProperties>,
@@ -2612,7 +2612,7 @@ fn run_peak_chain(
             let shapes = fs.shapes_for(starts.len());
             let halves: Vec<(f64, f64)> = result.peaks.iter().map(|p| (p.left_half, p.right_half)).collect();
             let model =
-                argos_fit::multipeak::MultiPeak::new(&shapes, fs.baseline, &starts, &halves, fs.bounds.as_ref())
+                argos_fit::multipeak::MultiPeak::new(&shapes, fs.baseline, &starts, &halves, fs.bounds.as_deref())
                     .map_err(|e| AnalysisError::BadOption(format!("column {}: {e}", inp.short)))?;
             let mut func = model.func.clone().with_initial("y0", y0);
             if fs.baseline == FitBaseline::Linear {

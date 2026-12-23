@@ -12,6 +12,7 @@ pub mod fit;
 pub mod fit_datasets;
 pub mod import;
 pub mod info;
+pub mod peak_options;
 pub mod pick;
 pub mod plot;
 pub mod read;

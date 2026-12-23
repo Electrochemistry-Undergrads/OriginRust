@@ -198,7 +198,7 @@ fn a_tailing_peak_is_fitted_with_gaussmod() {
 fn preset_bounds_and_refusals_reach_the_fit() {
     let (mut p, _, y) = project(gauss3);
     let bounds = PeakBounds { percent: true, width: Some((0.0, 5.0)), ..PeakBounds::default() };
-    let f = PeakFitSpec { bounds: Some(bounds), ..fit(PeakShape::Lorentz) };
+    let f = PeakFitSpec { bounds: Some(Box::new(bounds)), ..fit(PeakShape::Lorentz) };
     // The FWHM of the search is 0.4 sqrt(8 ln 2); a Lorentz curve would go below it.
     let t = run(&mut p, y, PeakChainSpec { fit: Some(f.clone()), ..spec() }).unwrap().table.unwrap();
     let found = at(&t, 0, "FWHM");
@@ -206,7 +206,7 @@ fn preset_bounds_and_refusals_reach_the_fit() {
     assert!(w >= found * (1.0 - 1e-9) && w <= 1.05 * found * (1.0 + 1e-9), "{w} {found}");
     let before = p.clone();
     let bad = PeakFitSpec {
-        bounds: Some(PeakBounds { center: Some((-1.0, 0.0)), ..PeakBounds::default() }),
+        bounds: Some(Box::new(PeakBounds { center: Some((-1.0, 0.0)), ..PeakBounds::default() })),
         ..fit(PeakShape::Gauss)
     };
     let e = run(&mut p, y, PeakChainSpec { fit: Some(bad), ..spec() }).unwrap_err().to_string();
@@ -236,7 +236,7 @@ fn settings_saved_before_load_and_give_the_same_result() {
         chain: ChainOptions { limits: LimitMode::Fixed { left: 1.0, right: 2.0 }, ..s.chain.clone() },
         integral: IntegralSpec { first: Some(3), centroid: true, ..IntegralSpec::default() },
         fit: Some(PeakFitSpec {
-            bounds: Some(PeakBounds { center: Some((1.0, 2.0)), ..PeakBounds::default() }),
+            bounds: Some(Box::new(PeakBounds { center: Some((1.0, 2.0)), ..PeakBounds::default() })),
             properties: Box::new(PeakProperties { width_at: Some(5.0), ..PeakProperties::default() }),
             ..fit(PeakShape::Hvl)
         }),

@@ -1986,14 +1986,8 @@ pub enum BaselineGoalKind {
 pub enum PeakLimitKind {
     Baseline,
     HalfHeight,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-pub enum PeakFitKind {
-    Gauss,
-    Lorentz,
-    /// Origin's Voigt: a Gauss of FWHM wG convolved with a Lorentz of FWHM wL.
-    Voigt,
+    /// Origin's Width by Anchor Points: the baseline anchor points on both sides of the peak.
+    AnchorPoints,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -2825,22 +2819,26 @@ pub enum AnalyzeTool {
         #[arg(long, default_value_t = 12.0)]
         end_points: f64,
         /// Where a peak starts and ends: baseline (where the corrected curve reaches the baseline
-        /// or the valley to the next peak) or half-height.
+        /// or the valley to the next peak), half-height, or anchor-points (the anchor points of the
+        /// anchors, second-derivative and minima baselines).
         #[arg(long, value_enum)]
         limits: Option<PeakLimitKind>,
         /// Add area, area percent, FWHM and limits of every peak.
         #[arg(long)]
         integrate: bool,
         /// Fit all peaks together (sum of peaks, started at the found peaks) and report each one.
-        #[arg(long, value_enum)]
-        fit: Option<PeakFitKind>,
+        #[arg(long, value_name = "FUNCTION", ignore_case = true, value_parser = crate::peak_options::shape_parser())]
+        fit: Option<argos_core::analysis::PeakShape>,
         /// Baseline of the multi-peak fit.
         #[arg(long, value_enum, default_value_t = PeakFitBaselineKind::Linear)]
         fit_baseline: PeakFitBaselineKind,
         /// A function per peak, in the order found, comma-separated (for example gauss,voigt);
         /// peaks beyond the list take the --fit function.
-        #[arg(long, value_enum, value_delimiter = ',', requires = "fit")]
-        fit_shapes: Vec<PeakFitKind>,
+        #[arg(long, value_name = "FUNCTIONS", ignore_case = true, value_delimiter = ',', requires = "fit",
+            value_parser = crate::peak_options::shape_parser())]
+        fit_shapes: Vec<argos_core::analysis::PeakShape>,
+        #[command(flatten)]
+        results: Box<crate::peak_options::PeakResultArgs>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
     /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean.

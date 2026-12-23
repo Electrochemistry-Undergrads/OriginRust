@@ -162,7 +162,14 @@ $dog = [powershell]::Create()
 
 . (Join-Path $PSScriptRoot 'origin-start.ps1')
 function Start-Origin {
-    $script:origin, $own = Start-OwnOrigin
+    # A worker that cannot start Origin now tries again later: one that gave up would leave the pool smaller for hours.
+    for ($n = 1; ; $n++) {
+        try { $script:origin, $own = Start-OwnOrigin; break } catch {
+            [IO.File]::AppendAllText((Join-Path $root "worker$Id.log"), "$((Get-Date).ToString('s')) start $n failed: $_`n")
+            if ($n -ge 10 -or (Test-Path $stopFile)) { throw }
+            Start-Sleep -Seconds (5 * $n)
+        }
+    }
     $watch.killed = $false; $watch.pid = $own; $info.origin = $own; $script:used = 0
 }
 function Stop-Origin {

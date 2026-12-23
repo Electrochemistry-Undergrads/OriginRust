@@ -619,9 +619,9 @@ pub enum Cmd {
     /// Auto gap already stored on the layer is kept; a layer that is not in that mode starts from
     /// the value Plot Details' Stack tab offers.
     SetStack(argos_core::graph::Stack),
-    /// Graph > Legend > Reconstruct Legend on the active layer (Ctrl+L).
+    /// Graph > Legend > Reconstruct Legend on the legend that lists the active layer's plots (Ctrl+L).
     ReconstructLegend,
-    /// Graph > Legend > Update Legend on the active layer.
+    /// Graph > Legend > Update Legend on the legend that lists the active layer's plots.
     UpdateLegend,
     /// Makes a plot the active one (the plot list of the layer icon's menu).
     SelectPlot {

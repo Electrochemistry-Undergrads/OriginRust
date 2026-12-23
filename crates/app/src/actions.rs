@@ -1290,7 +1290,7 @@ pub enum Action {
         graph: WindowId,
         layer: usize,
     },
-    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title line to type over.
+    /// Graph > Legend > Add Legend Title (T751): the legend editor with a title to type over in its Title box.
     AddLegendTitle {
         graph: WindowId,
         layer: usize,

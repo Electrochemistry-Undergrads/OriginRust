@@ -1862,8 +1862,7 @@ fn legend_ui(ui: &mut egui::Ui, legend: &mut Legend, automatic: Option<String>) 
             .on_hover_text("Stands above all columns of entries; empty for no title")
             .on_disabled_hover_text("The legend of a parallel plot lists its groups and has no title");
         if shown.changed() {
-            // Kept as it is typed; spaces alone are drawn as no title.
-            legend.title = (!title.is_empty()).then_some(title);
+            legend.set_title(&title);
         }
         ui.end_row();
         ui.label("Text");

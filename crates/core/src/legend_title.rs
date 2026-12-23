@@ -24,6 +24,12 @@ impl Legend {
     }
 }
 
+/// Whether a legend text has a sample `\l(...)` or a plot's name `%(n)`.
+fn names_plots(text: &str) -> bool {
+    let text = text.to_lowercase();
+    text.contains("\\l(") || text.split("%(").skip(1).any(|t| t.trim_start().starts_with(|c: char| c.is_ascii_digit()))
+}
+
 impl Serialize for Legend {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         Legend::serialize(self, serializer)
@@ -48,6 +54,10 @@ impl<'de> Deserialize<'de> for Legend {
             && let Some((title, entries)) = legend.text.as_deref().and_then(|t| t.split_once('\n'))
             // Such a line would take entries along; the text then stays as it is.
             && !["%(CR", "%(LF"].iter().any(|end| title.to_uppercase().contains(end))
+            // The flag was drawn as a title only for a line of this kind above entries that name plots.
+            && !title.trim().is_empty()
+            && !names_plots(title)
+            && names_plots(entries)
         {
             (legend.title, legend.text) = (Some(title.trim_end_matches('\r').to_string()), Some(entries.to_string()));
         }
@@ -93,7 +103,15 @@ mod tests {
         };
         let titled = read("Run 7\r\n\\l(1) %(1)", true);
         assert_eq!((titled.title.as_deref(), titled.text.as_deref()), (Some("Run 7"), Some("\\l(1) %(1)")));
-        for (text, flag) in [("Run 7\n\\l(1) %(1)", false), ("Run 7%(CRLF)\\l(1)\n\\l(2)", true), ("Run 7", true)] {
+        for (text, flag) in [
+            ("Run 7\n\\l(1) %(1)", false),
+            ("Run 7%(CRLF)\\l(1)\n\\l(2)", true),
+            ("Run 7", true),
+            // The title line was deleted by hand and the flag stayed: an entry is no title.
+            ("\\l(1) own\n\\l(2) %(2)", true),
+            ("%(1)\n\\l(2) %(2)", true),
+            ("T\na\nb", true),
+        ] {
             let back = read(text, flag);
             assert_eq!((back.title, back.text.as_deref()), (None, Some(text)), "no text is lost");
         }

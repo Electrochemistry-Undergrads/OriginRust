@@ -9302,10 +9302,12 @@ older Origin removes such a line on Reconstruct. (Both read as search extracts, 
 - **Reconstruct Legend and Update Legend keep the title.** So does Update Legend on Source Graph of a fit. A
   heading in the legend's own text is no title and goes on Reconstruct.
 - **Elsewhere:** Copy Format > All and the legend's Copy take the title along, Find in Project finds it as
-  Legend, and an `.opj` file holds it as the first line of the text. Read without its companion
-  (`.opj.argos`), it comes back as that line, not as a title.
+  Legend, and an `.opj` file holds it as the first line of the text. Saving a titled legend as `.opj` always writes
+  the companion (`.opj.argos`), which keeps the title and the automatic entries; read without it, the title comes
+  back as that line and the entries as fixed text.
 - **Older files:** a project of 2026-12-22 that marked the first line of the text as the title (`title_row`, never
-  in a release) opens with that line as the title.
+  in a release) opens with that line as the title, when it names no plot and the lines below it do. An Argos from
+  before this change opens a new file without the title, and saving there removes it.
 - **Automatic text in drawn order:** the automatic text that the editor, Plot Details and Update Legend use lists
   the last plot first for stacked and floating columns and horizontal bars, as the legend is drawn
   (`Legend::drawn_text`). A line refers to plots by number only: `50 %(v/v)` is text, and `\l(1,s:5)` refers

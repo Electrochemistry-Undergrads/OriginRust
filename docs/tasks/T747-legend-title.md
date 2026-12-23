@@ -36,6 +36,9 @@ Legend Title..., and edited or removed in the legend editor and in Plot Details 
 - A legend read from an `.opj` file without its companion has its title as the first line of the text, as an entry. Add Legend Title makes it
   a title. Reconstruct Legend before that removes the line, as Origin before 2024 does.
 - Graph > Legend > Legend Properties... still opens the active layer's own legend settings.
+- An open legend editor writes its own title on OK, also when the title was changed elsewhere in the meantime. Its
+  text and font always worked this way.
+- A Copy Format > All kept by a build of 2026-12-22 (`title_row`) pastes its title as an entry.
 - The "Left" list of T751 holds the rest.
 
 ## Don't

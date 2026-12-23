@@ -696,6 +696,10 @@ impl Writer {
             };
             // The title is the first line, as in a legend that Origin's user gave one (T747).
             let title = layer.legend.shown_title().map(str::to_string);
+            if title.is_some() {
+                // Without a note no companion is written, and the title and the automatic entries are lost.
+                notes.push("the legend's title was written as the first line of its text (the .opj.argos companion keeps it apart from the entries)".into());
+            }
             let longest = longest.max(title.as_ref().map_or(0, |t| t.chars().count()));
             let empty = title.is_some() && layer.legend.text.as_deref() == Some("");
             let lines: Vec<String> = title.into_iter().chain(lines.into_iter().filter(|_| !empty)).collect();

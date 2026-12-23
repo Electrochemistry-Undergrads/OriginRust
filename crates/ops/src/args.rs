@@ -255,7 +255,8 @@ pub struct FitArgs {
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
-    /// without weights Origin always scales, so this only matters with --weight).
+    /// without weights Origin always scales, so this only matters with --weight). Not for
+    /// --model linearx, which scales only when the reduced chi-square is above 1, as Origin does.
     #[arg(long)]
     pub no_scale_errors: bool,
     /// Add the covariance matrix of the parameters to the parameter sheet (Origin's Covariance
@@ -282,9 +283,9 @@ pub struct FitArgs {
     /// Confidence level of the bands in percent (95 means 95 %).
     #[arg(long, default_value_t = 95.0, value_name = "PERCENT")]
     pub level: f64,
-    /// Most iterations of a nonlinear fit.
-    #[arg(long, default_value_t = 400, value_name = "N")]
-    pub max_iterations: usize,
+    /// Most iterations of a nonlinear fit (default 400; with --rank 100, Origin's limit there).
+    #[arg(long, value_name = "N")]
+    pub max_iterations: Option<usize>,
     /// Convergence tolerance of a nonlinear fit.
     #[arg(long, default_value_t = 1e-9)]
     pub tolerance: f64,

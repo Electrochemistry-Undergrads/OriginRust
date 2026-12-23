@@ -680,7 +680,8 @@ impl FitDialog {
         if self.weighting == FitWeighting::Direct {
             r.y_error = self.weight_col;
         }
-        r.scale_errors = self.scale_errors;
+        // The X-error fit has no such switch (the box is hidden), so a state left from another fit must not reach it.
+        r.scale_errors = self.scale_errors || self.kind == FitKind::LinearXError;
         r.covariance_matrix = self.covariance_matrix;
         r.correlation_matrix = self.correlation_matrix;
         r.confidence_level = self.confidence / 100.0;

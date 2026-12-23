@@ -269,7 +269,8 @@ impl FitMoreDialog {
             FitMoreKind::Rank => {
                 let names: Vec<String> = self.functions.iter().filter(|f| f.2).map(|f| f.0.clone()).collect();
                 let req = self.base_request();
-                doc.edit("Rank Models", |p| p.rank_models(&req, &names)).map(|o| FitMoreOutcome::Rank(Box::new(o)))
+                doc.edit("Rank Models", |p| p.rank_models(&req, &names, None))
+                    .map(|o| FitMoreOutcome::Rank(Box::new(o)))
             }
         };
         match outcome {

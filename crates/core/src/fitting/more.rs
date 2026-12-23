@@ -362,19 +362,26 @@ impl Project {
 
     /// Fits each of the named built-in functions to the request's column and ranks them by BIC
     /// (best first, as Origin's Rank Models), with the AIC, Akaike weights and adjusted R-square. A function that
-    /// cannot be fitted, or that has not converged after [`RANK_ITERATIONS`], is skipped and listed. The table goes
-    /// to a new sheet `FitRank<n>`.
-    pub fn rank_models(&mut self, request: &FitRequest, functions: &[String]) -> Result<RankOutcome, FitRequestError> {
+    /// cannot be fitted, or that has not converged at the iteration limit, is skipped and listed. The limit is
+    /// `iterations`, or Origin's [`RANK_ITERATIONS`] when `None`; `request.max_iterations` is not used. The table
+    /// goes to a new sheet `FitRank<n>`.
+    pub fn rank_models(
+        &mut self,
+        request: &FitRequest,
+        functions: &[String],
+        iterations: Option<usize>,
+    ) -> Result<RankOutcome, FitRequestError> {
         if functions.len() < 2 {
             return Err(FitRequestError::BadOption("choose at least two functions to rank".into()));
         }
+        let limit = iterations.unwrap_or(RANK_ITERATIONS);
         let requests: Vec<FitRequest> = functions
             .iter()
             .map(|f| {
                 let mut r = request.clone();
                 r.model = FitModel::BuiltIn(f.clone());
                 r.params = Vec::new();
-                r.max_iterations = RANK_ITERATIONS;
+                r.max_iterations = limit;
                 r
             })
             .collect();
@@ -385,7 +392,7 @@ impl Project {
         for (f, fit) in functions.iter().zip(fits) {
             match fit {
                 Ok((_, r)) if r.status == FitStatus::MaxIterations => {
-                    skipped.push((f.clone(), format!("the fit did not converge in {RANK_ITERATIONS} iterations")));
+                    skipped.push((f.clone(), format!("the fit did not converge in {limit} iterations")));
                 }
                 Ok((label, r)) if r.stats.rss.is_finite() => {
                     let mut s = ModelSummary::from_report(&r);
@@ -626,11 +633,14 @@ mod tests {
         let req = FitRequest::new(cd, FitModel::Linear);
         // A Gauss curve has no minimum on a decay: it is still moving at the iteration limit, Origin's "Failed".
         let names = ["ExpDec1".to_string(), "Line".to_string(), "Gauss".to_string(), "NoSuchFunction".to_string()];
-        let out = p.rank_models(&req, &names).unwrap();
+        let out = p.rank_models(&req, &names, None).unwrap();
         assert_eq!(out.ranking[0].summary.name, "ExpDec1");
         assert_eq!(out.skipped.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["Gauss", "NoSuchFunction"]);
         assert_eq!(p.workbook(out.book).unwrap().sheets[out.sheet].name, "FitRank1");
-        assert!(p.rank_models(&req, &names[..1]).is_err());
+        assert!(p.rank_models(&req, &names[..1], None).is_err());
+        // A given limit is used: no nonlinear fit of the decay converges in one iteration.
+        let short = p.rank_models(&req, &names[..2], Some(1)).map(|o| o.skipped);
+        assert!(format!("{short:?}").contains("in 1 iterations"), "{short:?}");
     }
 
     #[test]
@@ -677,7 +687,7 @@ mod tests {
         // Rank Models and Compare Models gather their data like the main fit.
         let rank = |mut q: Project| {
             let out = q
-                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Line".to_string()])
+                .rank_models(&FitRequest::new(cd, FitModel::Linear), &["ExpDec1".to_string(), "Line".to_string()], None)
                 .unwrap();
             format!(
                 "{:?}",

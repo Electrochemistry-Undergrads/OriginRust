@@ -3,7 +3,7 @@
 
 use crate::buttons::PushButton as _;
 use argos_calc::kde2d::{Kde2dDensity, Kde2dMethod, MAX_GRID_2D, MIN_GRID_2D, extent_2d};
-use argos_core::graph::FieldKind;
+use argos_core::graph::{FieldKind, Layer};
 use argos_core::kde2d::{Kde2dPoints, Kde2dStyle};
 use argos_core::project::ProjectError;
 use argos_core::{Column, ColumnId, Project, WindowId};
@@ -153,23 +153,41 @@ fn settings(ui: &mut egui::Ui, s: &mut Kde2dStyle, data: &Kde2dData) -> Option<&
     problem
 }
 
-/// The Density tab of Plot Details.
-pub fn details_tab(ui: &mut egui::Ui, style: &mut Option<Kde2dStyle>, data: Option<Kde2dData>) {
+/// The Density tab of Plot Details for plot `p` of `layer`. Settings that cannot be used (a grid range without an area)
+/// wait in `draft`, and the plot keeps its last good ones.
+pub fn details_tab(
+    ui: &mut egui::Ui,
+    layer: &mut Layer,
+    p: usize,
+    data: Option<Kde2dData>,
+    draft: &mut Option<Kde2dStyle>,
+) {
     let Some(data) = data else {
         ui.weak("The plot's columns have no numbers.");
         return;
     };
-    let Some(s) = style else {
-        ui.weak("This plot was saved by an earlier version of Argos and keeps its look.");
-        if ui.push_button("Use Settings").clicked() {
-            *style = Some(Kde2dStyle::default());
+    let Some(style) = &mut layer.plots[p].decor.kde2d else {
+        ui.weak("This plot was saved by an earlier version of Argos and keeps its look. Its points are a plot of their own.");
+        let use_settings = ui.push_button("Use Settings");
+        if use_settings
+            .on_hover_text("The density plot takes over the points and its look follows the settings.")
+            .clicked()
+        {
+            layer.give_kde2d_settings(p);
         }
         return;
     };
-    settings(ui, s, &data);
+    let mut s = draft.unwrap_or(*style);
+    let problem = settings(ui, &mut s, &data);
     ui.add_space(4.0);
     ui.checkbox(&mut s.fourth_root, "Color by the 4th root of the density");
     ui.checkbox(&mut s.scale, "Color Scale");
+    if problem.is_some() {
+        *draft = Some(s);
+    } else {
+        *draft = None;
+        *style = s;
+    }
 }
 
 pub enum Kde2dOutcome {
@@ -194,7 +212,11 @@ impl Kde2dDialog {
     pub fn new(project: &Project, ys: &[ColumnId]) -> Result<Self, ProjectError> {
         let (x, y) = project.kde2d_columns(ys)?;
         let style = Kde2dStyle::default();
-        project.check_kde2d(x, y, &style)?;
+        match project.check_kde2d(x, y, &style) {
+            // Another grid may meet the points: the window can set it.
+            Ok(()) | Err(ProjectError::Kde2dEmpty(_)) => {}
+            Err(e) => return Err(e),
+        }
         let data = Kde2dData::new(project, x, y).ok_or(ProjectError::Kde2dColumns)?;
         let name = |id| project.locate(id).map_or_else(String::new, |(_, _, c)| c.short_name.clone());
         let book = project.locate(y).map_or_else(String::new, |(b, _, _)| b.name.clone());

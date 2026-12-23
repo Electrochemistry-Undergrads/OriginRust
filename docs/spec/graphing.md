@@ -8489,15 +8489,22 @@ their two pictures, and **Argos's** own choices.
     third time that Brent's method tries they are Origin's to 13 digits (0.732065697001639 and 0.662595787414124) and the
     matrix is Origin's to 1e-12 of its peak. The equation is 0.37 off at the second time and 0.025 at the third, so a limit
     anywhere between fits the measured data, and so does a tolerance of 0.01 in the time. Argos stops where the equation is
-    off by at most 0.03: of these rules it stays closest to the complete search (generated samples of 20 to 10000 points: 0.4 % or less in the
-    median, 4 % at most). Origin's bandwidths can differ from Argos's by more on other data; that is not measured.
+    off by at most 0.03: of these rules it is as a rule the closest to the complete search. On generated samples (clusters,
+    evenly scattered points, skewed data) the bandwidths are 0.7 % or less off in the median, and 4 % at most from 100
+    points on. With a few tens of evenly scattered points the equation can be nearly flat: for 20 points one sample in
+    twelve is more than 4 % off, and one bandwidth can be two or three times the complete solution. Origin's bandwidths
+    can differ from Argos's by more on other data; that is not measured.
   - Argos uses as many bins as grid points when the number of grid points is changed (not measured), and Rule of Thumb
     where the search has no root, which happens for a handful of points.
 - **Binned Approximate Estimation (published: 2D bin counts, then a convolution by fast Fourier transform):** Argos shares
-  each point out among the four grid points around it (linear binning) and does the convolution axis by axis, which gives the same numbers as the transform.
-  Points outside a range that was set still count. Against the exact sum on 5000 points: within 0.3 % of the peak for 256
-  grid points, 1.2 % for 128, 5 % for 64 and up to 25 % for 32, where the grid is coarser than the bandwidth. Origin's
-  binning rule is not published.
+  each point out among the four bins around it (linear binning) and does the convolution axis by axis, which gives the same
+  numbers as the transform. The bins are a sixteenth of the bandwidth apart and do not depend on the grid, whose step is often
+  several bandwidths. The result is within 0.1 % of the peak of the exact one, also for skewed data, whole numbers and a wide
+  grid range. Points outside a range that was set still count. Origin's binning rule is not published; if it counts the
+  points on the density grid itself, its binned estimate is rougher than Argos's.
+- **A density of 0 at every grid point** (a grid range far from the data, or a grid too coarse to meet a point) is refused
+  with the range of the data in the message. Where a plot comes to that later, because its data changed, it has no colours
+  and no colour scale.
 - **Points (published):** the N points of lowest density are drawn on top, 0 by default, or All. The density at the points is the
   exact one, or read from the grid with Interpolate Density Points (Argos: bilinear, and always so for more than 10000 points).
   Points outside a grid range that was set are not drawn and not counted. Ties go to the first row.
@@ -8514,12 +8521,16 @@ their two pictures, and **Argos's** own choices.
   Auto for each end, Plot Type. Density Estimation Data is a tick (off by default) that puts the matrix into a new matrix
   book. Origin always makes that matrix; Argos's graph follows the columns itself, the matrix book is a copy that does not.
 - **Plot Details:** the plot's Density tab has the same settings and two of Argos's own, Color by the 4th root of the density
-  and Color Scale; its Symbol tab is the look of the points.
+  and Color Scale; its Symbol tab is the look of the points. While the grid range has no area the plot keeps its last
+  settings, and OK and Apply are grey.
 - **Command line and MCP:** `plot -t kde-2d` with `--kde-method`, `--kde-density`, `--kde-grid`, `--kde-points`,
   `--kde-interpolate`, `--kde-type`, `--kde-x-min`, `--kde-x-max`, `--kde-y-min`, `--kde-y-max` and `--kde-matrix`; with
-  `--graph` they change a plot that exists. MCP: `kde_method` and so on.
+  `--graph` they change a plot that exists. `argos export` takes them for the picture it writes, except `--kde-matrix`.
+  MCP: `kde_method` and so on.
 - **Files:** `PlotDecor::kde2d` (`Kde2dStyle`). A plot saved before T782 has none and keeps its look: cells in the shared
-  colour map with all points in a second plot. Its density is calculated anew, so it takes the corrected bandwidths.
+  colour map with all points in a second plot. Its density is calculated anew, so it takes the corrected bandwidths. When it gets settings (Use
+  Settings on the Density tab, or a `--kde-*` option), it becomes a contour plot that shows all points itself with the
+  symbols of the second plot, and the second plot goes. Where that plot was hidden or deleted, no points are shown.
 - **Argos internals:** plot kind `kde2d`, template `kde-2d`, `argos_calc::kde2d`, `crates/plot/src/kde2d.rs`,
   `crates/app/src/dialogs/kde2d.rs`.
 - **Not measured:** where Origin's search stops on other data and with another number of grid points; its binning in

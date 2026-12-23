@@ -199,46 +199,45 @@ fn exact(gx: &[f64], gy: &[f64], px: &[f64], py: &[f64], wx: f64, wy: f64) -> Ve
     z
 }
 
-/// The nodes the binned estimate shares the points out to: the grid's own points, continued beyond the grid as far as
-/// there are points that reach into it. Where a small range of the axis was asked for, whose step is much finer than the
-/// bandwidth, the nodes are a sixteenth of the bandwidth apart instead.
+/// The nodes that the binned estimate shares the points out to, evenly spaced over the data and a small part of the
+/// bandwidth apart. They do not depend on the grid: nodes coarser than the bandwidth would move the points by whole
+/// bandwidths, and with 32 grid points the grid often is.
 struct Nodes {
     from: f64,
-    step: f64,
+    /// The bandwidth.
+    w: f64,
+    /// Nodes per bandwidth.
+    per: f64,
     count: usize,
 }
 
+/// Linear binning on nodes `s` bandwidths apart lifts or lowers a kernel by at most `s^2 / 8` of its peak: 0.05 %.
+const NODES_PER_BANDWIDTH: f64 = 16.0;
+/// Bounds the work for a bandwidth that is tiny against the range of the data (they are then coarser). The bandwidths
+/// of both methods are far from that.
+const MAX_NODES: f64 = 65536.0;
+
 impl Nodes {
-    fn new(grid: &[f64], v: &[f64], w: f64) -> Nodes {
-        let n = grid.len();
-        let (lo, hi) = (grid[0], grid[n - 1]);
-        let step = (hi - lo) / (n - 1) as f64;
-        let (a, b) = min_max(v);
-        let (below, above) = ((lo - a.max(lo - REACH * w)).max(0.0), (b.min(hi + REACH * w) - hi).max(0.0));
-        if below + above <= 4.0 * (hi - lo) {
-            let (j, k) = ((below / step).ceil() as usize, (above / step).ceil() as usize);
-            return Nodes { from: lo - j as f64 * step, step, count: n + j + k };
-        }
-        let step = w / 16.0;
-        Nodes { from: lo - below, step, count: ((hi - lo + below + above) / step).ceil() as usize + 1 }
+    fn new(v: &[f64], w: f64) -> Nodes {
+        let (lo, hi) = min_max(v);
+        // In bandwidths, so that very small and very large numbers stay in reach.
+        let range = (hi - lo) / w;
+        let per = NODES_PER_BANDWIDTH.min(MAX_NODES / range);
+        Nodes { from: lo, w, per, count: (range * per).ceil() as usize + 2 }
     }
 
-    /// The two nodes around `v` with their shares of it; `None` beyond the nodes.
-    fn shares(&self, v: f64) -> Option<(usize, f64)> {
-        let p = (v - self.from) / self.step;
-        let last = (self.count - 1) as f64;
-        if !(p >= -1e-9 && p <= last + 1e-9) {
-            return None;
-        }
+    /// The node at or below `v`, a value of the data, and how far `v` is on the way to the next one.
+    fn share(&self, v: f64) -> (usize, f64) {
+        let p = (v - self.from) / self.w * self.per;
         let i = (p.floor().max(0.0) as usize).min(self.count - 2);
-        Some((i, (p - i as f64).clamp(0.0, 1.0)))
+        (i, (p - i as f64).clamp(0.0, 1.0))
     }
 
-    /// The kernel values between grid point (row) and node (column).
-    fn kernels(&self, grid: &[f64], w: f64) -> Vec<f64> {
+    /// The kernel values between the nodes (row) and the grid points (column).
+    fn kernels(&self, grid: &[f64]) -> Vec<f64> {
         let mut out = Vec::with_capacity(grid.len() * self.count);
-        for g in grid {
-            out.extend((0..self.count).map(|k| kernel((g - (self.from + k as f64 * self.step)) / w)));
+        for k in 0..self.count {
+            out.extend(grid.iter().map(|g| kernel((g - self.from) / self.w - k as f64 / self.per)));
         }
         out
     }
@@ -248,35 +247,43 @@ impl Nodes {
 /// binning), and the counts are convolved with the kernel. The kernel is a product, so the convolution is done axis by
 /// axis; the numbers are those of a two-dimensional Fourier transform without its rounding.
 fn binned(gx: &[f64], gy: &[f64], px: &[f64], py: &[f64], wx: f64, wy: f64) -> Vec<f64> {
-    let (nx, ny) = (Nodes::new(gx, px, wx), Nodes::new(gy, py, wy));
-    let mut counts = vec![0.0; nx.count * ny.count];
+    let (nx, ny) = (Nodes::new(px, wx), Nodes::new(py, wy));
+    let (kx, ky) = (nx.kernels(gx), ny.kernels(gy));
+    // The points of each row of nodes: the node along X, the share of the next one, and the share of the row.
+    let mut rows: Vec<Vec<(usize, f64, f64)>> = vec![Vec::new(); ny.count];
     for (x, y) in px.iter().zip(py) {
-        let (Some((i, u)), Some((j, v))) = (nx.shares(*x), ny.shares(*y)) else { continue };
-        for (j, v) in [(j, 1.0 - v), (j + 1, v)] {
-            counts[j * nx.count + i] += v * (1.0 - u);
-            counts[j * nx.count + i + 1] += v * u;
-        }
+        let ((i, u), (j, v)) = (nx.share(*x), ny.share(*y));
+        rows[j].push((i, u, 1.0 - v));
+        rows[j + 1].push((i, u, v));
     }
-    let (kx, ky) = (nx.kernels(gx, wx), ny.kernels(gy, wy));
-    // Along X: `smooth[node row][grid column]`.
-    let mut smooth = vec![0.0; ny.count * gx.len()];
-    for (row, out) in counts.chunks_exact(nx.count).zip(smooth.chunks_exact_mut(gx.len())) {
-        let filled: Vec<(usize, f64)> = row.iter().copied().enumerate().filter(|(_, c)| *c > 0.0).collect();
-        for (o, k) in out.iter_mut().zip(kx.chunks_exact(nx.count)) {
-            *o = filled.iter().map(|(i, c)| c * k[*i]).sum();
-        }
-    }
-    // Along Y.
-    let h = height(px.len(), wx, wy);
     let mut z = vec![0.0; gx.len() * gy.len()];
-    for (out, k) in z.chunks_exact_mut(gx.len()).zip(ky.chunks_exact(ny.count)) {
-        for (row, k) in smooth.chunks_exact(gx.len()).zip(k) {
-            if *k > 0.0 {
-                out.iter_mut().zip(row).for_each(|(o, s)| *o += k * s);
+    let mut counts = vec![0.0; nx.count];
+    let mut smooth = vec![0.0; gx.len()];
+    for (row, ky) in rows.iter().zip(ky.chunks_exact(gy.len())) {
+        if row.is_empty() || ky.iter().all(|k| *k == 0.0) {
+            continue;
+        }
+        for (i, u, share) in row {
+            counts[*i] += share * (1.0 - u);
+            counts[i + 1] += share * u;
+        }
+        // Along X.
+        smooth.fill(0.0);
+        for (c, k) in counts.iter_mut().zip(kx.chunks_exact(gx.len())) {
+            if *c > 0.0 {
+                smooth.iter_mut().zip(k).for_each(|(s, k)| *s += *c * k);
+                *c = 0.0;
             }
         }
-        out.iter_mut().for_each(|o| *o *= h);
+        // Along Y.
+        for (out, k) in z.chunks_exact_mut(gx.len()).zip(ky) {
+            if *k > 0.0 {
+                out.iter_mut().zip(&smooth).for_each(|(o, s)| *o += k * s);
+            }
+        }
     }
+    let h = height(px.len(), wx, wy);
+    z.iter_mut().for_each(|v| *v *= h);
     z
 }
 
@@ -428,8 +435,10 @@ const T_MAX: f64 = 0.1;
 /// The search for the diffusion time ends at the first time where the equation is off by at most this. Origin does not
 /// solve the equation to the end: on the measured data it takes the third time that Brent's method tries, where the
 /// equation is off by 0.025 after 0.37 at the second. Every limit between gives Origin's bandwidths there, and so would a
-/// tolerance of 0.01 in the time itself. Argos takes a limit just above 0.025, which of all these stays closest to the
-/// full solution on other data (within 4 % for 20 points or more, 0.4 % as a rule).
+/// tolerance of 0.01 in the time itself. Argos takes a limit just above 0.025, which of these is as a rule the closest to
+/// the full solution on other data: 0.7 % off or less in the median of generated samples and 4 % at most from 100 points
+/// on. The equation can be flat, though: with a few tens of evenly scattered points one sample in twenty is more than
+/// 4 % off, and a bandwidth can then be two or three times that of the full solution.
 const T_RESIDUAL: f64 = 0.03;
 
 /// Origin's "Bivariate Kernel Density Estimator" bandwidths for finite pairs with a spread along both axes: the
@@ -632,10 +641,9 @@ mod tests {
             density_2d(&xs, &ys, &Kde2dOptions { density, grid, x, y, ..Kde2dOptions::default() }).unwrap()
         };
         let auto = (None, None);
-        // The finer the bins, the closer: linear binning is off by the square of the step over the bandwidth.
-        for (grid, within) in [(32, 0.25), (64, 0.05), (128, 0.012), (256, 0.003)] {
+        for grid in [32, 64, 256] {
             let e = worst(&run(Kde2dDensity::Exact, grid, auto, auto), &run(Kde2dDensity::Binned, grid, auto, auto));
-            assert!(e < within, "{grid}: {e} of the peak");
+            assert!(e < 0.001, "{grid}: {e} of the peak");
         }
         // Points outside a range that was asked for still count.
         for (x, y) in
@@ -643,8 +651,45 @@ mod tests {
         {
             let (a, b) = (run(Kde2dDensity::Exact, 64, x, y), run(Kde2dDensity::Binned, 64, x, y));
             assert_eq!((a.x[0], a.x[63]), (x.0.unwrap(), x.1.unwrap()));
-            assert!(worst(&a, &b) < 0.01, "{x:?}: {}", worst(&a, &b));
+            assert!(worst(&a, &b) < 0.001, "{x:?}: {}", worst(&a, &b));
         }
+    }
+
+    /// The step of the grid is several bandwidths here: the bins must follow the bandwidth, not the grid.
+    #[test]
+    fn the_binned_estimate_is_close_on_a_grid_coarser_than_the_bandwidth() {
+        let (a, b) = clusters(2000);
+        let skewed: (Vec<f64>, Vec<f64>) =
+            (a.iter().map(|x| x.exp()).collect(), b.iter().map(|y| (0.7 * y).exp()).collect());
+        let whole: (Vec<f64>, Vec<f64>) = (
+            a.iter().map(|x| x.round().clamp(1.0, 5.0)).collect(),
+            b.iter().map(|y| y.round().clamp(1.0, 5.0)).collect(),
+        );
+        let wide = (Some(-100.0), Some(100.0));
+        let auto = (None, None);
+        for (name, (xs, ys), range, coarse) in
+            [("skewed", &skewed, auto, 2.0), ("whole numbers", &whole, auto, 1.0), ("wide range", &(a, b), wide, 5.0)]
+        {
+            for method in [Kde2dMethod::Bivariate, Kde2dMethod::RuleOfThumb] {
+                let run = |density| {
+                    density_2d(xs, ys, &Kde2dOptions { method, density, x: range, y: range, ..Default::default() })
+                        .unwrap()
+                };
+                let (e, b) = (run(Kde2dDensity::Exact), run(Kde2dDensity::Binned));
+                let steps = ((e.x[1] - e.x[0]) / e.wx).max((e.y[1] - e.y[0]) / e.wy);
+                assert!(steps > coarse, "{name}: a step is {steps} bandwidths");
+                assert!(worst(&e, &b) < 0.002, "{name}, {method:?}: {} of the peak", worst(&e, &b));
+            }
+        }
+    }
+
+    /// A bandwidth that is tiny against the range keeps the number of nodes bounded.
+    #[test]
+    fn the_nodes_are_bounded() {
+        let n = Nodes::new(&[0.0, 1.0], 1e-12);
+        assert!(n.count <= 65538, "{}", n.count);
+        assert_eq!(n.share(1.0), (65536, 0.0));
+        assert_eq!(Nodes::new(&[2.0, 5.0], 1.0).count, 50);
     }
 
     #[test]

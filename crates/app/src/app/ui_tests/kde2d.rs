@@ -134,6 +134,66 @@ fn plot_details_changes_the_settings_and_the_look_of_the_points() {
     assert_eq!(style(&h), Kde2dStyle::default());
 }
 
+/// Opens the Density tab of the plot of a new graph, after `change` has changed that graph.
+fn details(tag: &str, change: impl Fn(&mut argos_core::graph::Graph)) -> Harness<'static, ArgosApp> {
+    let mut h = open(tag);
+    click(&mut h, "OK");
+    let graph = project(&h).graphs().last().unwrap().id;
+    h.state_mut().doc.apply("Change the graph", |p| {
+        let y = p.graph(graph).unwrap().layers[0].plots[0].y;
+        p.add_plot(graph, 0, y).unwrap();
+        change(p.graph_mut(graph).unwrap());
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::GraphProperties { graph, layer: 0, tab: PropsTab::Plots, plot: Some(0) }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Density");
+    h
+}
+
+#[test]
+fn plot_details_waits_with_a_grid_range_that_has_no_area() {
+    let mut h = details("kde2d-range", |g| g.layers[0].plots.truncate(1));
+    h.get_all_by_label("Auto").next().unwrap().click();
+    settle(&mut h);
+    type_number(&mut h, "X Minimum", "-3");
+    let good = Kde2dStyle { x_min: Some(-3.0), ..Kde2dStyle::default() };
+    assert_eq!(style(&h), good);
+    type_number(&mut h, "X Minimum", "900");
+    assert!(has_label(&h, "X Minimum must be below X Maximum."));
+    assert!(is_disabled(&h, "OK") && is_disabled(&h, "Apply"));
+    // The plot still has a density, and the other tabs are not held up.
+    assert_eq!(style(&h).x_max, None);
+    assert!(style(&h).x_min.unwrap() < 9.0, "{:?}", style(&h));
+    click(&mut h, "Symbol");
+    assert!(!is_disabled(&h, "OK"));
+    click(&mut h, "Density");
+    assert!(!has_label(&h, "X Minimum must be below X Maximum."));
+    type_number(&mut h, "X Minimum", "900");
+    assert!(is_disabled(&h, "OK"));
+    type_number(&mut h, "X Minimum", "-2");
+    assert!(!is_disabled(&h, "OK"));
+    click(&mut h, "OK");
+    assert_eq!(style(&h), Kde2dStyle { x_min: Some(-2.0), ..good });
+}
+
+#[test]
+fn use_settings_takes_over_the_points_of_an_old_plot() {
+    let mut h = details("kde2d-old", |g| {
+        let plots = &mut g.layers[0].plots;
+        plots[0].decor.kde2d = None;
+        plots[1].kind = PlotKind::Scatter;
+        plots[1].symbol.size_pt = 3.0;
+    });
+    click(&mut h, "Use Settings");
+    let plots = |h: &Harness<'static, ArgosApp>| project(h).graphs().last().unwrap().layers[0].plots.clone();
+    assert_eq!(plots(&h).len(), 1);
+    assert_eq!((style(&h).points, plots(&h)[0].symbol.size_pt), (Kde2dPoints::All, 3.0));
+    click(&mut h, "All");
+    click(&mut h, "OK");
+    assert_eq!(style(&h), Kde2dStyle::default());
+}
+
 #[test]
 fn columns_without_a_density_are_refused_with_the_reason() {
     let path = data_file("kde2d-flat");

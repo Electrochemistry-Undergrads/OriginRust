@@ -124,6 +124,9 @@ impl Kde2dData {
 /// The levels from 0 to the highest density rounded up as for Origin's contour plots: even steps of the density, or of
 /// its 4th root. `None` where the density is 0 everywhere (a grid range far from the data).
 fn level_table(style: &Kde2dStyle, max: f64) -> Option<LevelTable> {
+    if max <= 0.0 {
+        return None;
+    }
     let n = if style.kind == FieldKind::Cells { IMAGE_LEVELS } else { CONTOUR_LEVELS };
     let top = field::auto_range(0.0, max).1;
     let power = if style.fourth_root { 4 } else { 1 };
@@ -176,9 +179,10 @@ pub(crate) fn draw(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
     crate::plots::push_symbols(out, &pd.plot.symbol, &centres, &rows);
 }
 
-/// The first plot of the layer that has a colour scale.
+/// The first plot of the layer that has a colour scale; a density of 0 everywhere has none.
 fn with_scale<'p, 'a>(pds: &'p [PlotData<'a>]) -> Option<(&'p Kde2dData, &'p Kde2dStyle)> {
-    pds.iter().find_map(|pd| Some((pd.kde2d.as_ref()?, pd.plot.decor.kde2d.as_ref().filter(|s| s.scale)?)))
+    let shown = |pd: &'p PlotData<'a>| pd.kde2d.as_ref().filter(|k| k.max > 0.0);
+    pds.iter().find_map(|pd| Some((shown(pd)?, pd.plot.decor.kde2d.as_ref().filter(|s| s.scale)?)))
 }
 
 /// Draws the colour scale beside the frame.
@@ -381,6 +385,20 @@ mod tests {
                 assert!(!d.contains("NaN") && !d.contains("inf"), "{d}");
             }
         }
+    }
+
+    /// The data can move out of a grid range that was set.
+    #[test]
+    fn a_density_of_0_everywhere_has_no_colours_and_no_scale() {
+        let (mut p, y) = cluster();
+        let g = p.plot_kde2d(&[y]).unwrap();
+        let with_scale = layout_geometry(&p, g).unwrap()[0].frame.w;
+        let style = p.graph_mut(g).unwrap().layers[0].plots[0].decor.kde2d.as_mut().unwrap();
+        (style.x_min, style.x_max) = (Some(1000.0), Some(2000.0));
+        let s = scene(&p, g);
+        assert!(fills(&s.plots).is_empty());
+        assert!(!texts(&s.overlay).iter().any(|t| t == "0.000"), "{:?}", texts(&s.overlay));
+        assert!(layout_geometry(&p, g).unwrap()[0].frame.w > with_scale, "no room for a scale");
     }
 
     #[test]

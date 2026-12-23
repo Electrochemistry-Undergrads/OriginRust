@@ -255,6 +255,7 @@ pub fn dialog_body(
     numeric: &[ColumnId],
     add_from: &mut usize,
     spans: &[(f64, f64)],
+    kde2d_draft: &mut Option<argos_core::kde2d::Kde2dStyle>,
 ) {
     // The node may have gone (a plot was removed).
     *node = match *node {
@@ -345,6 +346,9 @@ pub fn dialog_body(
                 *tab = first_tab(&tabs);
             }
             tab_row(ui, tab, &tabs);
+            if *node != before || *tab != DetailTab::KernelDensity {
+                *kde2d_draft = None;
+            }
             ui.separator();
             egui::ScrollArea::vertical().id_salt("details_page").auto_shrink([false, false]).show(
                 ui,
@@ -415,9 +419,10 @@ pub fn dialog_body(
                         vector_tab(ui, &mut graph.layers[l].plots[p], project);
                     }
                     Node::Plot(l, p) if *tab == DetailTab::KernelDensity => {
-                        let plot = &mut graph.layers[l].plots[p];
+                        let layer = &mut graph.layers[l];
+                        let plot = &layer.plots[p];
                         let data = plot.x.and_then(|x| super::kde2d::Kde2dData::new(project, x, plot.y));
-                        super::kde2d::details_tab(ui, &mut plot.decor.kde2d, data);
+                        super::kde2d::details_tab(ui, layer, p, data, kde2d_draft);
                     }
                     Node::Plot(l, p) => plot_tab(ui, *tab, graph, l, p, labels, columns, numeric, node),
                 },

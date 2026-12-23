@@ -40,7 +40,7 @@ fn the_options_reach_the_plot_and_change_a_saved_one() {
     assert!(ok, "{e}");
     assert_eq!(style(&argos_io::project_file::load(saved.as_ref()).unwrap()), Kde2dStyle::default());
     let picture = std::fs::read_to_string(svg).unwrap();
-    assert!(picture.contains("0.000") && !picture.contains("#ff0000"), "a colour scale and no points");
+    assert!(picture.contains("0.000") && !picture.contains("#FF0000"), "a colour scale and no points");
 
     let args = "--kde-method thumb --kde-density binned --kde-grid 40 --kde-points 6 --kde-interpolate --kde-type image \
                 --kde-x-min -4 --kde-x-max 14 --kde-y-min -5 --kde-y-max 18 --kde-matrix";
@@ -89,6 +89,7 @@ fn what_does_not_fit_is_refused_with_the_reason() {
         ("-t kde-2d -y y --kde-density fast", "exact or binned"),
         ("-t kde-2d -y y --kde-type surface", "contour or image"),
         ("-t kde-2d -y y --kde-x-min 50", "below its maximum"),
+        ("-t kde-2d -y y --kde-x-min 1000 --kde-x-max 2000", "0 at every grid point"),
         ("-t scatter -y y --kde-grid 40", "-t kde-2d"),
         ("-t scatter -y y --kde-matrix", "-t kde-2d"),
     ] {
@@ -97,5 +98,69 @@ fn what_does_not_fit_is_refused_with_the_reason() {
         let (ok, e) = argos(&all);
         assert!(!ok && e.contains(reason), "{args}: {e}");
         assert!(!std::path::Path::new(svg).exists(), "{args}");
+    }
+}
+
+/// `argos export` takes the same options for the graphs it draws.
+#[test]
+fn export_draws_with_the_options_and_refuses_wrong_ones() {
+    let (dir, csv) = data("export");
+    let file = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (saved, line, plain, styled) = (file("p.argos"), file("line.argos"), file("e0.svg"), file("e1.svg"));
+    let make = |template: &str, to: &str| {
+        let (ok, e) = argos(&["plot", &csv, "-t", template, "-y", "y", "-o", &file("made.svg"), "--save", to]);
+        assert!(ok, "{e}");
+    };
+    make("kde-2d", &saved);
+    make("line", &line);
+    let export = |project: &str, to: &str, args: &str| {
+        let mut all = vec!["export", project, "-o", to];
+        all.extend(args.split_whitespace());
+        argos(&all)
+    };
+    assert!(export(&saved, &plain, "").0);
+    let (ok, e) = export(&saved, &styled, "--kde-grid 8 --kde-points all --kde-method thumb");
+    assert!(ok, "{e}");
+    let red = |f: &str| std::fs::read_to_string(f).unwrap().matches("#FF0000").count();
+    assert!(red(&plain) == 0 && red(&styled) > 0);
+    let refused = file("e2.svg");
+    for (project, args, reason) in [
+        (&saved, "--kde-grid 9999", "from 4 to 512"),
+        (&saved, "--kde-type nonsense", "contour or image"),
+        (&saved, "--kde-matrix", "--save"),
+        (&line, "--kde-grid 8", "2D kernel density"),
+        (&line, "--kde-matrix", "--save"),
+    ] {
+        let (ok, e) = export(project, &refused, args);
+        assert!(!ok && e.contains(reason), "{args}: {e}");
+        assert!(!std::path::Path::new(&refused).exists(), "{args}");
+    }
+}
+
+/// A graph as it was saved before T782: the density has no settings and its points are a scatter plot.
+#[test]
+fn the_options_take_over_the_points_of_an_old_graph() {
+    let (dir, csv) = data("old");
+    let file = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let (saved, changed, svg) = (file("p.argos"), file("q.argos"), file("o.svg"));
+    let (ok, e) = argos(&["plot", &csv, "-t", "kde-2d", "-y", "y", "-o", &svg, "--save", &saved]);
+    assert!(ok, "{e}");
+    let mut project = argos_io::project_file::load(saved.as_ref()).unwrap();
+    let (graph, y) = project.graphs().map(|g| (g.id, g.layers[0].plots[0].y)).next().unwrap();
+    project.add_plot(graph, 0, y).unwrap();
+    let plots = &mut project.graph_mut(graph).unwrap().layers[0].plots;
+    plots[0].decor.kde2d = None;
+    plots[1].kind = PlotKind::Scatter;
+    plots[1].symbol.color = argos_core::Color::rgb(1, 2, 3);
+    argos_io::project_file::save(&project, saved.as_ref()).unwrap();
+    for (args, points) in [(["--kde-points", "5"], Kde2dPoints::Lowest(5)), (["--kde-grid", "20"], Kde2dPoints::All)] {
+        let mut all = vec!["plot", &saved, "--graph", "Graph1", "-o", &svg, "--save", &changed];
+        all.extend(args);
+        let (ok, e) = argos(&all);
+        assert!(ok, "{e}");
+        let project = argos_io::project_file::load(changed.as_ref()).unwrap();
+        assert_eq!(style(&project).points, points);
+        let plots = &project.graphs().next().unwrap().layers[0].plots;
+        assert_eq!((plots.len(), plots[0].symbol.color), (1, argos_core::Color::rgb(1, 2, 3)));
     }
 }

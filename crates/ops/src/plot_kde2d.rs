@@ -97,30 +97,44 @@ fn densities(project: &Project, graph: WindowId) -> Vec<(usize, usize)> {
     (0..layers.len()).flat_map(plots).filter(|&(l, p)| layers[l].plots[p].kind == PlotKind::Kde2d).collect()
 }
 
-/// `--graph`: changes the 2D kernel densities of an existing graph. Nothing is changed where one of them would have no
-/// density.
+/// `--graph` and `argos export`: changes the 2D kernel densities of an existing graph. Nothing is changed where one of
+/// them would have no density to show.
 pub(crate) fn restyle(project: &mut Project, graph: WindowId, s: &Style) -> Result<()> {
     if !has_settings(s) {
         return Ok(());
     }
-    let places = densities(project, graph);
-    if places.is_empty() {
+    if densities(project, graph).is_empty() {
         bail!("the --kde-* options need a graph with a 2D kernel density");
     }
-    let mut styles = Vec::with_capacity(places.len());
-    for &(l, p) in &places {
-        let plot = &project.graph(graph).expect("it has layers").layers[l].plots[p];
-        let style = style_with(s, plot.decor.kde2d.unwrap_or_default())?;
-        if let Some(x) = plot.x {
-            project.check_kde2d(x, plot.y, &style)?;
+    let mut layers = project.graph(graph).expect("it has layers").layers.clone();
+    for layer in &mut layers {
+        // Settings for an old plot can take away the plot of its points, which comes after it.
+        let mut p = 0;
+        while p < layer.plots.len() {
+            if layer.plots[p].kind == PlotKind::Kde2d {
+                layer.give_kde2d_settings(p);
+                let plot = &mut layer.plots[p];
+                let style = style_with(s, plot.decor.kde2d.unwrap_or_default())?;
+                if let Some(x) = plot.x {
+                    project.check_kde2d(x, plot.y, &style)?;
+                }
+                plot.decor.kde2d = Some(style);
+            }
+            p += 1;
         }
-        styles.push(style);
     }
-    let g = project.graph_mut(graph).expect("it has layers");
-    for ((l, p), style) in places.into_iter().zip(styles) {
-        g.layers[l].plots[p].decor.kde2d = Some(style);
-    }
+    project.graph_mut(graph).expect("it has layers").layers = layers;
     Ok(())
+}
+
+/// The options for a graph that is only exported: `--kde-matrix` has no project to go into.
+pub fn restyle_for_export(project: &mut Project, graph: WindowId, s: &Style) -> Result<()> {
+    if s.kde_matrix {
+        bail!(
+            "--kde-matrix adds a matrix book to a project, and an export saves none; use argos plot with --graph and --save"
+        );
+    }
+    restyle(project, graph, s)
 }
 
 /// `--kde-matrix`: the density of each plot as a new matrix book.

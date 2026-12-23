@@ -3,7 +3,8 @@
 //! lowest density on top. The density itself is `argos_calc::kde2d`; the drawing recomputes it from the columns.
 
 use crate::Color;
-use crate::graph::{AutoRange, FieldKind, PlotKind, SymbolShape};
+use crate::format::format_general;
+use crate::graph::{AutoRange, FieldKind, Layer, Plot, PlotKind, SymbolShape};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::template::Template;
@@ -103,6 +104,38 @@ impl Kde2dStyle {
     }
 }
 
+/// The look of the points: the red dots of Origin's published picture.
+fn red_dots(plot: &mut Plot) {
+    plot.auto_color = false;
+    plot.symbol.shape = SymbolShape::Circle;
+    plot.symbol.size_pt = 5.0;
+    plot.symbol.color = Color::rgb(255, 0, 0);
+    plot.symbol.filled = true;
+}
+
+impl Layer {
+    /// Gives the 2D kernel density `plot` of a file saved before the plots had settings (T782) its first settings. Its
+    /// points were a scatter plot of the same columns above it: that plot goes, and the density shows all points with
+    /// the same symbols, or none where the scatter plot was deleted or hidden. The plots before `plot` and `plot`
+    /// itself keep their places.
+    pub fn give_kde2d_settings(&mut self, plot: usize) {
+        let Some(p) = self.plots.get(plot).filter(|p| p.kind == PlotKind::Kde2d && p.decor.kde2d.is_none()) else {
+            return;
+        };
+        let (x, y) = (p.x, p.y);
+        let points = self.plots.iter().skip(plot + 1).position(|q| q.kind == PlotKind::Scatter && (q.x, q.y) == (x, y));
+        let points = points.map(|i| self.plots.remove(plot + 1 + i)).filter(|q| q.visible);
+        let p = &mut self.plots[plot];
+        let mut style = Kde2dStyle::default();
+        red_dots(p);
+        if let Some(q) = points {
+            style.points = Kde2dPoints::All;
+            p.symbol = q.symbol;
+        }
+        p.decor.kde2d = Some(style);
+    }
+}
+
 impl Project {
     /// The 2D kernel density of `ys[0]` against its X column with Origin's defaults.
     pub fn plot_kde2d(&mut self, ys: &[ColumnId]) -> Result<WindowId, ProjectError> {
@@ -117,15 +150,25 @@ impl Project {
         Ok((x.id, y))
     }
 
-    /// Whether the columns `x` and `y` (without their masked cells) have a density with the settings of `style`; the error says why not.
+    /// Whether the columns `x` and `y` (without their masked cells) have a density to show with the settings of
+    /// `style`; the error says why not.
     pub fn check_kde2d(&self, x: ColumnId, y: ColumnId, style: &Kde2dStyle) -> Result<(), ProjectError> {
         let numbers =
             |id: ColumnId| self.column(id).and_then(|c| c.numeric_unmasked()).ok_or(ProjectError::Kde2dColumns);
+        let (xs, ys) = (numbers(x)?, numbers(y)?);
         // The binned estimate has the same refusals and is quick for many points.
         let options = Kde2dOptions { density: Kde2dDensity::Binned, ..style.options() };
-        argos_calc::kde2d::density_2d(&numbers(x)?, &numbers(y)?, &options)
-            .map(|_| ())
-            .map_err(|e| ProjectError::Kde2d(e.to_string()))
+        let d = argos_calc::kde2d::density_2d(&xs, &ys, &options).map_err(|e| ProjectError::Kde2d(e.to_string()))?;
+        if d.z.iter().all(|z| *z == 0.0) {
+            let span = |v: &[f64], other: &[f64]| {
+                let v = v.iter().zip(other).filter(|(a, b)| a.is_finite() && b.is_finite()).map(|(a, _)| *a);
+                let (lo, hi) = v.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), a| (lo.min(a), hi.max(a)));
+                format!("from {} to {}", format_general(lo, 6), format_general(hi, 6))
+            };
+            let (x, y) = (span(&xs, &ys), span(&ys, &xs));
+            return Err(ProjectError::Kde2dEmpty(format!("the data run {x} along X and {y} along Y")));
+        }
+        Ok(())
     }
 
     /// The 2D kernel density of `ys[0]` against its X column. Refuses columns that have no density, saying why.
@@ -144,12 +187,7 @@ impl Project {
         let plot = &mut layer.plots[0];
         plot.kind = PlotKind::Kde2d;
         plot.decor.kde2d = Some(style);
-        // The points: the red dots of Origin's published picture.
-        plot.auto_color = false;
-        plot.symbol.shape = SymbolShape::Circle;
-        plot.symbol.size_pt = 5.0;
-        plot.symbol.color = Color::rgb(255, 0, 0);
-        plot.symbol.filled = true;
+        red_dots(plot);
         g.long_name = name;
         Ok(id)
     }
@@ -182,7 +220,50 @@ mod tests {
         assert!(e.contains("Y values that differ"), "{e}");
         let e = p.plot_kde2d_with(&[y], Kde2dStyle { x_min: Some(9.0), ..s }).unwrap_err().to_string();
         assert!(e.contains("minimum"), "{e}");
+        let far = Kde2dStyle { x_min: Some(1000.0), x_max: Some(2000.0), ..s };
+        let e = p.plot_kde2d_with(&[y], far).unwrap_err().to_string();
+        assert!(e.contains("0 at every grid point") && e.contains("from 1 to 3 along X"), "{e}");
         assert_eq!(p.graphs().count(), windows, "a refusal leaves no graph behind");
+    }
+
+    /// The graph as it was made before T782: a density without settings and a scatter plot of the points.
+    #[test]
+    fn the_first_settings_of_an_old_plot_take_over_its_points() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let y = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 3.0])).unwrap();
+        let z = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![2.0, 1.0, 5.0])).unwrap();
+        let g = p.plot_kde2d(&[y]).unwrap();
+        for column in [z, y] {
+            p.add_plot(g, 0, column).unwrap();
+        }
+        let old = {
+            let l = &mut p.graph_mut(g).unwrap().layers[0];
+            l.plots[0].decor.kde2d = None;
+            for q in &mut l.plots[1..] {
+                q.kind = PlotKind::Scatter;
+            }
+            l.plots[2].symbol.size_pt = 3.0;
+            l.plots[2].symbol.color = Color::BLACK;
+            l.clone()
+        };
+        let mut l = old.clone();
+        l.give_kde2d_settings(0);
+        assert_eq!(l.plots.iter().map(|q| q.y).collect::<Vec<_>>(), [y, z], "another curve stays");
+        assert_eq!(l.plots[0].decor.kde2d, Some(Kde2dStyle { points: Kde2dPoints::All, ..Kde2dStyle::default() }));
+        assert_eq!((l.plots[0].symbol.size_pt, l.plots[0].symbol.color), (3.0, Color::BLACK));
+        // A second call and one for another kind of plot change nothing.
+        let same = l.clone();
+        l.give_kde2d_settings(0);
+        l.give_kde2d_settings(1);
+        l.give_kde2d_settings(9);
+        assert_eq!(l, same);
+        // Points that were hidden stay out of sight.
+        let mut l = old;
+        l.plots[2].visible = false;
+        l.give_kde2d_settings(0);
+        assert_eq!((l.plots.len(), l.plots[0].decor.kde2d), (2, Some(Kde2dStyle::default())));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # T65: Graph view zoom and pan (B1, slice 1)
 
-**Status:** the View and Graph toolbar commands and the Zoom-Panning tool landed 2026-11-15
+**Status:** the scroll range, the thumb length and the wheel step were measured and copied 2026-12-13 (gui-look 4.x "Scroll range and the wheel"; raw evidence is local only, in the main checkout under `re-workspace/scratch/t65-scroll/`). The View and Graph toolbar commands and the Zoom-Panning tool landed 2026-11-15
 (gui-look 4.x). T69 added the Tools-bar Scale In/Out and Zoom All. The Standard toolbar zoom
 combo now shows the active graph's zoom, offers the five measured presets and accepts typed
 whole percentages. Formatting, strict workspace Clippy, Nextest (4,500 passed and

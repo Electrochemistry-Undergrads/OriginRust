@@ -53,8 +53,8 @@ drawing, the default of showing no points, and the settings in the window.
   With fewer points the equation can be nearly flat: of samples of 20 evenly scattered points 8 % are more than 4 % off, and
   the worst bandwidth was 3.7 times the complete one. The other rules that fit are farther off as a rule: with a limit of 0.1
   35 % of those samples are more than 4 % off, and with the tolerance in time all samples of 300 scattered points are, by
-  14 % in the median. Only for 60 scattered points or fewer has a tolerance in time (half the bracket below 0.005) a
-  smaller worst case, 15 %. If Origin uses another rule, its density for such data is smoother or rougher than Argos's. One
+  14 % in the median. Only for 30 scattered points or fewer has a tolerance in time (half the bracket below 0.005) a
+  smaller worst case, 13 %. If Origin uses another rule, its density for such data is smoother or rougher than Argos's. One
   matrix of a few hundred points from Origin would settle it.
 - **The 4th root.** The page says the colours follow the 4th root of the density. The scale in its picture is even in the
   density. Argos draws contours as in the picture and images as in the text; Plot Details has a tick for either.

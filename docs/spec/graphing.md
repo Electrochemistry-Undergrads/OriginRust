@@ -2155,14 +2155,18 @@ N B I U x2 x-sub Greek; the raw text box; a large preview. There is no Apply but
 Bold or Italic, or strikethrough.
 
 **The dialog's buttons act on the raw text**, and look only at the two ends of the selection (measured
-2026-12-23; `dlg_steps*/` in the scratch folder).
+2026-12-23; `dlg_steps*/`, `rv2/` and `rv3/` in the scratch folder).
 
-- A style button (B I U x2 subscript Greek) does nothing when the selection starts with that button's
-  code and ends with `)`, even when the `)` closes a later group: `\i(a)\i(b)` + I and `\b(a) x \b(c)`
-  + B are unchanged. The code is case-sensitive (`\B(abc)` + B gives `\b(\B(abc))`). Otherwise the
-  selection is wrapped as it is and the new group selected (`\i(\b(abc))`; the inside of `\b(abc)` plus
-  B gives `\b(\b(abc))`; `a) b` gives `\b(a) b)`; `\b(abc def` gives `\b(\b(abc def)`). With a caret it
-  inserts an empty group with the caret inside.
+- A style button (B I U x2 subscript Greek): when the selection starts with a backslash and the
+  button's code character (`b i u + - g`, case-sensitive), ends with `)` and contains `(`, everything
+  through the first `(` becomes the button's own prefix, and the result is selected: `\ib(abc)` + I
+  and `\i (abc)` + I give `\i(abc)`, `\b\i(abc)` + B and `\bold(abc)` + B give `\b(abc)`,
+  `\ib(a) \b(c)` + I gives `\i(a) \b(c)`, `\gq(m)\g(n)` + Greek gives `\g(m)\g(n)`. With the exact
+  prefix this changes nothing, even when the `)` closes a later group (`\i(a)\i(b)` + I,
+  `\b(a) x \b(c)` + B). Any other selection is wrapped as it is and the new group selected
+  (`\b(\B (abc))`, `\b(\i\b(abc))`, `\b(\bx abc))` from `\bx abc)`, which has no `(`; the inside of
+  `\b(abc)` plus B gives `\b(\b(abc))`; `a) b` gives `\b(a) b)`; `\b(abc def` gives
+  `\b(\b(abc def)`). With a caret it inserts an empty group with the caret inside.
 - N: when the selection starts with a backslash, ends with `)` and contains `(`, everything through
   the first `(` goes, and the last `)`. What follows the backslash does not matter (b, i, u, s, +, -,
   g, c, c4, p, p120, f:Name, =, ab, x, l, L, v, q, ad, foo, 123, nothing, `\b\i(`, `\b x(`), and the two

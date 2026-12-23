@@ -209,9 +209,10 @@ pub(super) fn wraps_cleanly(chars: &[char], start: usize, end: usize) -> bool {
     text(&candidate) == text(chars)
 }
 
-/// What Origin's N takes off the selected characters (graphing 7.13): the selection must start with a backslash and
-/// end with `)`; everything through the first `(` goes, and that last `)`, whether or not the two belong together.
-fn normal_body(selected: &[char]) -> Option<&[char]> {
+/// What Origin reads as the inside of a code on the selected characters (graphing 7.13): the selection must start with
+/// a backslash and end with `)`; what is left after the first `(` and before that last `)` is the inside, whether or
+/// not the two belong together.
+fn inside_code(selected: &[char]) -> Option<&[char]> {
     if selected.first() != Some(&'\\') || selected.last() != Some(&')') {
         return None;
     }
@@ -220,8 +221,10 @@ fn normal_body(selected: &[char]) -> Option<&[char]> {
 }
 
 /// One button of the text window, as Origin's Object Properties dialog does it (graphing 7.13): a style button
-/// wraps the selected characters in its code and selects the new group, and does nothing when the selection starts
-/// with that code and ends with `)`, even one closing a later group. Normal is [`normal_body`].
+/// wraps the selected characters in its code and selects the new group. A selection that starts with a backslash and
+/// the button's code character, ends with `)` and contains `(` is not wrapped: everything through the first `(`
+/// becomes the button's own prefix (so `\ib(a)` + I gives `\i(a)`, and an exact prefix changes nothing). Normal
+/// keeps only what [`inside_code`] leaves.
 /// Color and font replace the colour or font the selection already has.
 pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> CCursorRange {
     let original = text.clone();
@@ -237,8 +240,10 @@ pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> 
     let replacement;
     let selected_len;
     let selected_start;
+    // A style button rewriting a code changes the rendered text, as N does.
+    let mut rewrites = false;
     if format == Format::Normal {
-        let Some(body) = normal_body(&chars[start..end]) else {
+        let Some(body) = inside_code(&chars[start..end]) else {
             return cursor;
         };
         replacement = body.iter().collect::<String>();
@@ -269,18 +274,27 @@ pub(super) fn apply(text: &mut String, cursor: CCursorRange, format: Format) -> 
         selected_start = start + format.prefix().chars().count();
     } else {
         let prefix: Vec<char> = format.prefix().chars().collect();
-        if chars[start..end].starts_with(&prefix) && chars[start..end].ends_with(&[')']) {
-            return cursor;
+        let selected = &chars[start..end];
+        // The first two characters of a prefix are the backslash and the code character.
+        let own_code = selected.starts_with(&prefix[..2]).then(|| inside_code(selected)).flatten();
+        if let Some(body) = own_code {
+            replacement = format!("{}{})", format.prefix(), body.iter().collect::<String>());
+            if replacement.chars().eq(selected.iter().copied()) {
+                return cursor;
+            }
+            rewrites = true;
+        } else {
+            let Some(body) = safe_body(selected) else { return cursor };
+            replacement = format!("{}{body})", format.prefix());
         }
-        let Some(body) = safe_body(&chars[start..end]) else { return cursor };
-        replacement = format!("{}{body})", format.prefix());
         // With a bare caret the insertion point is inside the new group; otherwise the group is selected.
         (selected_start, selected_len) =
             if start == end { (start + prefix.len(), 0) } else { (start, replacement.chars().count()) };
     }
     chars.splice(start..end, replacement.chars());
     let candidate: String = chars.into_iter().collect();
-    if !matches!(format, Format::Normal | Format::Greek | Format::Family(_))
+    if !rewrites
+        && !matches!(format, Format::Normal | Format::Greek | Format::Family(_))
         && argos_plot::markup::plain(&candidate) != argos_plot::markup::plain(&original)
     {
         return cursor;
@@ -477,13 +491,41 @@ mod tests {
             (r"\b(abc) def", 0, 11, Bold, r"\b(\b(abc) def)", r"\b(\b(abc) def)"),
             ("a(b) c", 0, 6, Bold, r"\b(a(b) c)", r"\b(a(b) c)"),
             ("abc def", 3, 3, Bold, r"abc\b() def", ""),
-            // A style button does nothing on anything that starts with its code and ends with `)`.
+            // A style button does nothing on anything that starts with its exact prefix and ends with `)`.
             (r"\i(a)\i(b) def", 0, 10, Italic, r"\i(a)\i(b) def", r"\i(a)\i(b)"),
             (r"\b(a) x \b(c)", 0, 13, Bold, r"\b(a) x \b(c)", r"\b(a) x \b(c)"),
             (r"\g(a) \g(b) z", 0, 11, Greek, r"\g(a) \g(b) z", r"\g(a) \g(b)"),
             (r"\+(a)b(c) z", 0, 9, Superscript, r"\+(a)b(c) z", r"\+(a)b(c)"),
             (r"\-(a) \i(b) z", 0, 11, Subscript, r"\-(a) \i(b) z", r"\-(a) \i(b)"),
             (r"\u(a) b) z", 0, 8, Underline, r"\u(a) b) z", r"\u(a) b)"),
+            // With its own code character but not its exact prefix, everything through the first `(` becomes the
+            // prefix.
+            (r"\i (abc) def", 0, 8, Italic, r"\i(abc) def", r"\i(abc)"),
+            (r"\ib(abc) def", 0, 8, Italic, r"\i(abc) def", r"\i(abc)"),
+            (r"\b (abc) def", 0, 8, Bold, r"\b(abc) def", r"\b(abc)"),
+            (r"\u x(abc) def", 0, 9, Underline, r"\u(abc) def", r"\u(abc)"),
+            (r"\+x(abc) def", 0, 8, Superscript, r"\+(abc) def", r"\+(abc)"),
+            (r"\-9(abc) def", 0, 8, Subscript, r"\-(abc) def", r"\-(abc)"),
+            (r"\g (abc) def", 0, 8, Greek, r"\g(abc) def", r"\g(abc)"),
+            (r"\ib(a) \b(c) z", 0, 12, Italic, r"\i(a) \b(c) z", r"\i(a) \b(c)"),
+            (r"\b\i(abc) def", 0, 9, Bold, r"\b(abc) def", r"\b(abc)"),
+            (r"\bold(abc) def", 0, 10, Bold, r"\b(abc) def", r"\b(abc)"),
+            (r"\iq(x) \u(y) z", 0, 12, Italic, r"\i(x) \u(y) z", r"\i(x) \u(y)"),
+            (r"\b9((a)) z", 0, 8, Bold, r"\b((a)) z", r"\b((a))"),
+            (r"\+-x(abc) z", 0, 9, Superscript, r"\+(abc) z", r"\+(abc)"),
+            (r"\-x(a) b) z", 0, 9, Subscript, r"\-(a) b) z", r"\-(a) b)"),
+            (r"\gq(m)\g(n) z", 0, 11, Greek, r"\g(m)\g(n) z", r"\g(m)\g(n)"),
+            (r"\u\b(a)(b) z", 0, 10, Underline, r"\u(a)(b) z", r"\u(a)(b)"),
+            (r"\bb(a) b) z", 0, 9, Bold, r"\b(a) b) z", r"\b(a) b)"),
+            (r"\b:(a) x(b) z", 0, 11, Bold, r"\b(a) x(b) z", r"\b(a) x(b)"),
+            (r"\iz() z", 0, 5, Italic, r"\i() z", r"\i()"),
+            (r"q \ix(abc) z", 2, 10, Italic, r"q \i(abc) z", r"\i(abc)"),
+            // Without that code character, a `)` at the end and a `(`, the selection is wrapped.
+            (r"\bx abc) z", 0, 8, Bold, r"\b(\bx abc\x(0029)) z", r"\b(\bx abc\x(0029))"),
+            (r"\B (abc) z", 0, 8, Bold, r"\b(\B (abc)) z", r"\b(\B (abc))"),
+            (r"\+(abc) z", 0, 7, Subscript, r"\-(\+(abc)) z", r"\-(\+(abc))"),
+            (r"\i\b(abc) z", 0, 9, Bold, r"\b(\i\b(abc)) z", r"\b(\i\b(abc))"),
+            (r"\f:Arial(abc) z", 0, 13, Bold, r"\b(\f:Arial(abc)) z", r"\b(\f:Arial(abc))"),
             // N takes off the leading code and the last `)`, whatever they are.
             (r"\i(a)\i(b) def", 0, 10, Normal, r"a)\i(b def", r"a)\i(b"),
             (r"\b(a) \i(c)", 0, 11, Normal, r"a) \i(c", r"a) \i(c"),

@@ -24,6 +24,11 @@ fn statistics_on_columns_adds_quantities_weights_and_a_divisor() {
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some());
     pick(&mut h, "(none)", "C  down");
+    // The list stays open for more columns: its box closes it.
+    assert!(has_label(&h, "C  down"));
+    h.get(By::new().role(egui::accesskit::Role::ComboBox).value("C")).click();
+    settle(&mut h);
+    assert!(!has_label(&h, "C  down"));
     pick(&mut h, "DF (degrees of freedom, N - 1)", "WS (sum of weights)");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none());

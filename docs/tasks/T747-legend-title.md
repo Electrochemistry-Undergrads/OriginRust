@@ -1,34 +1,45 @@
-# T747: Legend > Add Legend Title
+# T747: A legend title apart from the entries
 
-**Status:** paused 2026-12-22: the feature is already built as T751 on `claude/admiring-cray-k6hgak`; the owner chooses which design stays (cloud session; claimed here because the board is not in the cloud).
-**Size:** S. **Source:** greyed inventory package B3 (Graph > Legend, and the right-click menu of a legend).
-
-## Goal
-
-A title above the entries of a legend, as the menus of newer Origin versions offer. The item is not in Origin 2016's menu (T70).
+**Status:** done 2026-12-22, **not measured**. A legend title is stored apart from the legend text. An automatic
+legend with a title stays automatic, and Update Legend and Reconstruct Legend keep the title. It is added with Add
+Legend Title..., and edited or removed in the legend editor and in Plot Details > Legend.
+**Size:** S. **Source:** greyed inventory package B3 (Graph > Legend, and the right-click menu of a legend); follows
+[T751](T751-legend-title.md), which built the entry with the title as the first line of the text.
+**Spec:** `docs/spec/graphing.md` ("Legend title").
 
 ## Origin facts
 
-- [The forum answer of Origin's staff](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919): a title is a fixed text in the first line of the legend.
-- [Graph legends](https://www.originlab.com/doc/origin-help/legend-colorscale): since Origin 2024 fixed text in front of the entries stays when the legend is
-  reconstructed or updated.
+- [The forum answer of Origin's staff](https://my.originlab.com/forum/topic.asp?TOPIC_ID=47919): a title is a fixed text in
+  the first line of the legend.
+- [Release notes of Origin 2024](https://www.originlab.com/ReleaseNotes/index.aspx?v=2024), corrected faults of graphs: text before
+  the legend entries is kept when the legend is reconstructed or updated. The same forum topic says so. An
+  earlier version of this brief gave the help page "Graph legends" as the source; a search did not find such a sentence
+  there. All of this was read as search extracts on 2026-12-22; the pages could not be opened from here.
+- The user guide still says that Reconstruct overwrites all customizations and Update keeps them.
 - Not known: the text and the look of a new title in the newer versions.
 
-## Where
+## Built
 
-`Legend` in `crates/core/src/graph.rs`, `draw_legend` in `crates/plot/src/layout.rs`, `GraphOp` in `crates/app/src/{actions,graph_view,menus}.rs`,
-Plot Details > Legend, `crates/io/src/opj/write/graph.rs` (the first line of the text).
+- `Legend::title` (`crates/core/src/graph.rs`), with `shown_title`, `set_title`, `titled` and the reading of the
+  short-lived `title_row` in `crates/core/src/legend_title.rs`. That flag was in no release.
+- Drawing in `draw_legend` (`crates/plot/src/layout.rs`): the rows of the title above all columns.
+- A Title box in the legend editor and in Plot Details > Legend. The editor's format buttons work on the box
+  with the caret.
+- `.opj`: the title is the first line of the text, also above automatic entries.
+- From the "Left" list of T751: Plot Details shows the entries of stacked columns and bars in the drawn order, and
+  Reconstruct, Update and Edit Legend Text of the Graph menu work on the legend that lists the active layer's
+  plots.
 
-## Steps
+## Left
 
-1. A field for the title, so that an automatic legend stays automatic below it.
-2. Drawing: the title in the legend's font above all columns.
-3. The two menu items, a Title box in Plot Details > Legend, find in project, save as `.opj`.
-4. Tests; graphing.md 6.3a; greyed-items.md and the sentence in HANDOFF.
-
-## Done when
-
-The title can be added, edited, removed and undone, stays on Reconstruct and Update, and is drawn and exported.
+- Nothing is measured against an Origin version that has the entry.
+- A legend read from an `.opj` file without its companion has its title as the first line of the text, as an entry. Add Legend Title makes it
+  a title. Reconstruct Legend before that removes the line, as Origin before 2024 does.
+- Graph > Legend > Legend Properties... still opens the active layer's own legend settings.
+- An open legend editor writes its own title on OK, also when the title was changed elsewhere in the meantime. Its
+  text and font always worked this way.
+- A Copy Format > All kept by a build of 2026-12-22 (`title_row`) pastes its title as an entry.
+- The "Left" list of T751 holds the rest.
 
 ## Don't
 

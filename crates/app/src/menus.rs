@@ -619,9 +619,9 @@ pub enum Cmd {
     /// Auto gap already stored on the layer is kept; a layer that is not in that mode starts from
     /// the value Plot Details' Stack tab offers.
     SetStack(argos_core::graph::Stack),
-    /// Graph > Legend > Reconstruct Legend on the active layer (Ctrl+L).
+    /// Graph > Legend > Reconstruct Legend on the legend that lists the active layer's plots (Ctrl+L).
     ReconstructLegend,
-    /// Graph > Legend > Update Legend on the active layer.
+    /// Graph > Legend > Update Legend on the legend that lists the active layer's plots.
     UpdateLegend,
     /// Makes a plot the active one (the plot list of the layer icon's menu).
     SelectPlot {
@@ -1009,8 +1009,8 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
-    /// The layer whose legend lists the active layer's plots (Add Legend Title, T751); `None` when there
-    /// is nothing to list.
+    /// The layer whose legend lists the active layer's plots (Graph > Legend, T751); `None` when there is
+    /// nothing to list.
     pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.
     pub space3d: bool,
@@ -4155,7 +4155,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddErrorBars => Action::AddErrorBars { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::Refresh => Action::Refresh(c.active),
         Cmd::UpdateLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: listing } }
         }
         Cmd::FilterRows => Action::FilterRows(book?),
         Cmd::RowFilterDialog => Action::RowFilterDialog { book: book?, column: c.selected.first().copied() },
@@ -4302,7 +4303,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             op: GraphOp::SetStack { layer: c.layer, stack: *stack },
         },
         Cmd::ReconstructLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: listing } }
         }
         Cmd::SelectPlot { layer, plot } => {
             Action::SelectPlot { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, plot: *plot }
@@ -4458,7 +4460,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             vertical: *vertical,
         },
         Cmd::EditLegendText { layer } => {
-            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+            let layer = layer.or(c.legend_layer).unwrap_or(c.layer);
+            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer }
         }
         Cmd::AddLegendTitle { layer } => {
             let graph = c.graph.ok_or(NEED_GRAPH)?;

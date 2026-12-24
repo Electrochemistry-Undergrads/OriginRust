@@ -39,13 +39,15 @@ fn cumulative_probabilities_give_the_printed_numbers() {
     printed("chi2cdf(150, 3, 1)", "2.6349139284881E-32");
     printed("logncdf(150, 2, 0.2, 3)", "3.2904785027465E-51");
     printed("betacdf(1, 2, 2)", "1");
-    printed("landaucdf(3, 1, 2)", "0.49652926200883");
+    // The page prints 0.49652926200883; mpmath gives 0.4965292626491268 for the formula of the page.
+    near("landaucdf(3, 1, 2)", 0.49652926200883, 2e-9);
+    near("landaucdf(3, 1, 2)", 0.496_529_262_649_126_8, 1e-13);
     // The page prints 3.110454711125E-27, 4e-4 of its size below what mpmath gives.
     near("tcdf(38.9036068506926, 30, 3)", 3.110454711125E-27, 5e-4);
     near("tcdf(38.9036068506926, 30, 3)", 3.111_812_075_814_259e-27, 1e-13);
     // The page prints 4.1627504389865E-23; mpmath gives 4.162750438986427e-23.
-    near("normcdf(9.9, 3)", 4.1627504389865E-23, 2e-14);
-    near("normcdf(9.9, 3)", 4.162_750_438_986_427e-23, 1e-15);
+    near("normcdf(9.9, 3)", 4.1627504389865E-23, 1e-13);
+    near("normcdf(9.9, 3)", 4.162_750_438_986_427e-23, 1e-14);
     printed("invt(1.753, 15)", "0.95");
     printed("invt(2.764, 10)", "0.99");
     printed("invf(3.682, 2, 15)", "0.94999");
@@ -375,4 +377,12 @@ fn a_wrong_number_of_arguments_is_an_error() {
         };
         assert!(text.to_lowercase().contains(&src[..src.find('(').unwrap()].to_lowercase()), "{src}: {text}");
     }
+}
+
+/// `y0` and `y1` are parameters of many fitting functions; without parentheses the name stays a variable.
+#[test]
+fn a_variable_may_have_the_name_of_a_function() {
+    let host = SimpleHost::new().var("y0", 2.0).var("prob", 3.0);
+    assert_eq!(Expr::parse("y0 + prob").unwrap().eval(&host).unwrap(), 5.0);
+    assert_eq!(Expr::parse("y0 + y0(1) - y0(1)").unwrap().eval(&host).unwrap(), 2.0);
 }

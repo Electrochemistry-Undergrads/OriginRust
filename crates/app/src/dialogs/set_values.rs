@@ -131,11 +131,311 @@ pub const FUNCTIONS: &[(&str, &[FuncInfo])] = &[
         &[
             f("erf", "x", "Error function.", "erf(1)"),
             f("erfc", "x", "Complementary error function.", "erfc(1)"),
+            f("erfcx", "x", "exp(x^2) erfc(x), the scaled complementary error function.", "erfcx(1)"),
+            f("erfi", "x", "Imaginary error function.", "erfi(1)"),
+            f("erfinv", "x", "Inverse error function.", "erfinv(0.5)"),
+            f("inverf", "x", "Same as erfinv.", "inverf(0.5)"),
+            f("erfcinv", "x", "Inverse complementary error function.", "erfcinv(0.5)"),
+            f("prob", "x", "Probability that a standard normal number is between -x and x.", "prob(1.8)"),
+            f("invprob", "p", "Inverse of prob.", "invprob(0.95)"),
+            f("cumul_normal", "x", "Standard normal probability below x.", "cumul_normal(1)"),
+            f("cumul_normal_complem", "x", "Standard normal probability above x.", "cumul_normal_complem(1)"),
             f("gamma", "x", "Gamma function.", "gamma(5)"),
             f("lgamma", "x", "Logarithm of the absolute gamma function.", "lgamma(5)"),
+            f("gammaln", "x", "Logarithm of the gamma function for x above 0.", "gammaln(5)"),
+            f("log_gamma", "x", "Same as gammaln.", "log_gamma(5)"),
+            f(
+                "real_polygamma",
+                "x, k",
+                "Derivative number k (0 to 6) of the digamma function.",
+                "real_polygamma(1, 0)",
+            ),
+            f("incgamma", "a, x", "Regularized lower incomplete gamma function.", "incgamma(1, 5)"),
+            f("incomplete_gamma", "a, x", "Same as incgamma.", "incomplete_gamma(1, 5)"),
             f("beta", "a, b", "Beta function.", "beta(2, 3)"),
+            f("incbeta", "x, a, b", "Regularized incomplete beta function.", "incbeta(0.5, 2, 2)"),
+            f("incf", "x, m, n", "F probability above x.", "incf(0.5, 1, 2)"),
             f("j0", "x", "Bessel function of the first kind, order 0.", "j0(1)"),
             f("j1", "x", "Bessel function of the first kind, order 1.", "j1(1)"),
+            f("jn", "x, n", "Bessel function of the first kind, order n.", "jn(5, 2)"),
+            f("y0", "x", "Bessel function of the second kind, order 0.", "y0(1)"),
+            f("y1", "x", "Bessel function of the second kind, order 1.", "y1(1)"),
+            f("yn", "x, n", "Bessel function of the second kind, order n.", "yn(5, 3)"),
+            f("besselj", "nu, x", "Bessel function of the first kind of a real order nu.", "besselj(0.5, 1)"),
+            f("bessely", "nu, x", "Bessel function of the second kind of a real order nu.", "bessely(0.5, 1)"),
+            f(
+                "besseli",
+                "nu, x, scale",
+                "Modified Bessel function of the first kind; scale 1 multiplies by exp(-|x|).",
+                "besseli(0.5, 1)",
+            ),
+            f(
+                "besselk",
+                "nu, x, scale",
+                "Modified Bessel function of the second kind; scale 1 multiplies by exp(x).",
+                "besselk(0.5, 1)",
+            ),
+            f("bessel_j0", "x", "Same as j0.", "bessel_j0(1)"),
+            f("bessel_j1", "x", "Same as j1.", "bessel_j1(1)"),
+            f("bessel_y0", "x", "Same as y0.", "bessel_y0(1)"),
+            f("bessel_y1", "x", "Same as y1.", "bessel_y1(1)"),
+            f("bessel_i0", "x", "Modified Bessel function of the first kind, order 0.", "bessel_i0(1)"),
+            f("bessel_i0_scaled", "x", "exp(-|x|) bessel_i0(x).", "bessel_i0_scaled(1)"),
+            f("bessel_i1", "x", "Modified Bessel function of the first kind, order 1.", "bessel_i1(1)"),
+            f("bessel_i1_scaled", "x", "exp(-|x|) bessel_i1(x).", "bessel_i1_scaled(1)"),
+            f(
+                "bessel_i_nu",
+                "x, nu",
+                "Modified Bessel function of the first kind, order nu/4; nu is 1, 2, 3 or the negative of it.",
+                "bessel_i_nu(1, 2)",
+            ),
+            f("bessel_i_nu_scaled", "x, nu", "exp(-x) bessel_i_nu(x, nu).", "bessel_i_nu_scaled(1, 2)"),
+            f("bessel_k0", "x", "Modified Bessel function of the second kind, order 0.", "bessel_k0(1)"),
+            f("bessel_k0_scaled", "x", "exp(x) bessel_k0(x).", "bessel_k0_scaled(1)"),
+            f("bessel_k1", "x", "Modified Bessel function of the second kind, order 1.", "bessel_k1(1)"),
+            f("bessel_k1_scaled", "x", "exp(x) bessel_k1(x).", "bessel_k1_scaled(1)"),
+            f(
+                "bessel_k_nu",
+                "x, nu",
+                "Modified Bessel function of the second kind, order nu/4; nu is 1, 2, 3 or the negative of it.",
+                "bessel_k_nu(1, 2)",
+            ),
+            f("bessel_k_nu_scaled", "x, nu", "exp(x) bessel_k_nu(x, nu).", "bessel_k_nu_scaled(1, 2)"),
+            f("airy_ai", "x", "Airy function Ai.", "airy_ai(1)"),
+            f("airy_ai_deriv", "x", "Derivative of the Airy function Ai.", "airy_ai_deriv(1)"),
+            f("airy_bi", "x", "Airy function Bi.", "airy_bi(1)"),
+            f("airy_bi_deriv", "x", "Derivative of the Airy function Bi.", "airy_bi_deriv(1)"),
+            f("kelvin_ber", "x", "Kelvin function ber.", "kelvin_ber(1)"),
+            f("kelvin_bei", "x", "Kelvin function bei.", "kelvin_bei(1)"),
+            f("kelvin_ker", "x", "Kelvin function ker.", "kelvin_ker(1)"),
+            f("kelvin_kei", "x", "Kelvin function kei.", "kelvin_kei(1)"),
+            f("exp_integral", "x", "Exponential integral E1.", "exp_integral(1)"),
+            f("cos_integral", "x", "Cosine integral.", "cos_integral(1)"),
+            f("sin_integral", "x", "Sine integral.", "sin_integral(1)"),
+            f("fresnel_c", "x", "Fresnel integral C.", "fresnel_c(1)"),
+            f("fresnel_s", "x", "Fresnel integral S.", "fresnel_s(1)"),
+            f("elliptic_integral_rc", "x, y", "Carlson's elliptic integral RC.", "elliptic_integral_rc(1, 2)"),
+            f(
+                "elliptic_integral_rd",
+                "x, y, z",
+                "Carlson's elliptic integral RD, of the second kind.",
+                "elliptic_integral_rd(1, 2, 3)",
+            ),
+            f(
+                "elliptic_integral_rf",
+                "x, y, z",
+                "Carlson's elliptic integral RF, of the first kind.",
+                "elliptic_integral_rf(1, 2, 3)",
+            ),
+            f(
+                "elliptic_integral_rj",
+                "x, y, z, r",
+                "Carlson's elliptic integral RJ, of the third kind.",
+                "elliptic_integral_rj(1, 2, 3, 4)",
+            ),
+            f(
+                "jacobian_theta",
+                "k, x, q",
+                "Jacobi's theta function number k (0 to 4) at x with the period 1.",
+                "jacobian_theta(3, 0.2, 0.1)",
+            ),
+            f(
+                "lambertW",
+                "x, branch, offset",
+                "Lambert W, the inverse of w exp(w); branch 0 or -1; offset 1 counts x from -1/e.",
+                "lambertW(1)",
+            ),
+        ],
+    ),
+    (
+        "Cumulative distribution",
+        &[
+            f(
+                "normcdf",
+                "x, tail",
+                "Standard normal probability below x; tail 1 gives the upper tail, 3 both tails, 4 the middle.",
+                "normcdf(1.96)",
+            ),
+            f(
+                "tcdf",
+                "t, df, tail",
+                "Student's t probability below t; tail 1 gives the upper tail, 3 both tails, 4 the middle.",
+                "tcdf(2, 10)",
+            ),
+            f(
+                "chi2cdf",
+                "x, df, tail",
+                "Chi-square probability below x; tail 1 gives the upper tail.",
+                "chi2cdf(3, 2)",
+            ),
+            f("fcdf", "f, ndf, ddf, tail", "F probability below f; tail 1 gives the upper tail.", "fcdf(3, 2, 10)"),
+            f(
+                "betacdf",
+                "x, a, b, tail",
+                "Beta probability below x; tail 1 gives the upper tail.",
+                "betacdf(0.5, 2, 3)",
+            ),
+            f(
+                "gamcdf",
+                "x, a, b, tail",
+                "Gamma probability below x for the shape a and the scale b; tail 1 gives the upper tail.",
+                "gamcdf(3, 2, 1)",
+            ),
+            f(
+                "logncdf",
+                "x, mu, sigma, tail",
+                "Lognormal probability below x; tail 1 gives the upper tail, 3 both tails, 4 the middle.",
+                "logncdf(2, 0, 1)",
+            ),
+            f(
+                "expcdf",
+                "x, lambda, tail",
+                "Exponential probability below x for the rate lambda; tail 1 gives the upper tail, 0 twice the smaller one.",
+                "expcdf(1, 2)",
+            ),
+            f("wblcdf", "x, a, b", "Weibull probability below x for the scale a and the shape b.", "wblcdf(1, 2, 1.5)"),
+            f(
+                "raylcdf",
+                "x, b, tail",
+                "Rayleigh probability below x; tail 1 gives the upper tail, 0 twice the smaller one.",
+                "raylcdf(1, 2)",
+            ),
+            f(
+                "logisticcdf",
+                "x, mu, sigma, tail",
+                "Logistic probability below x; tail 1 gives the upper tail, 0 twice the smaller one.",
+                "logisticcdf(1, 0, 1)",
+            ),
+            f(
+                "sevcdf",
+                "x, mu, sigma, tail",
+                "Smallest extreme value probability below x; tail 1 gives the upper tail, 0 twice the smaller one.",
+                "sevcdf(1, 0, 1)",
+            ),
+            f(
+                "levcdf",
+                "x, mu, sigma, tail",
+                "Largest extreme value probability below x; tail 1 gives the upper tail, 0 twice the smaller one.",
+                "levcdf(1, 0, 1)",
+            ),
+            f(
+                "landaucdf",
+                "x, mu, sigma, tail",
+                "Landau probability below x; tail 1 gives the upper tail.",
+                "landaucdf(3, 1, 2)",
+            ),
+            f("foldnormcdf", "x, mu, sigma", "Folded normal probability below x.", "foldnormcdf(1, 0, 1)"),
+            f("binocdf", "k, n, p", "Binomial probability of at most k successes in n trials.", "binocdf(2, 10, 0.3)"),
+            f("poisscdf", "k, lambda", "Poisson probability of at most k events at the mean lambda.", "poisscdf(2, 3)"),
+            f(
+                "hygecdf",
+                "k, m, n, l",
+                "Hypergeometric probability of at most k of the m marked ones in l drawn from n.",
+                "hygecdf(1, 5, 20, 4)",
+            ),
+            f(
+                "srangecdf",
+                "q, v, group",
+                "Studentized range probability below q for v degrees of freedom and a number of groups.",
+                "srangecdf(3.5, 20, 3)",
+            ),
+            f(
+                "bivarnormcdf",
+                "x, y, corre",
+                "Probability that two standard normal numbers with a correlation are below x and y.",
+                "bivarnormcdf(1, 0, 0.5)",
+            ),
+            f("nctcdf", "t, df, delta", "Non-central t probability below t.", "nctcdf(2, 10, 1)"),
+            f("ncchi2cdf", "x, f, lambda", "Non-central chi-square probability below x.", "ncchi2cdf(3, 2, 1)"),
+            f("ncbetacdf", "x, a, b, lambda", "Non-central beta probability below x.", "ncbetacdf(0.5, 2, 3, 1)"),
+            f("ncfcdf", "f, df1, df2, lambda", "Non-central F probability below f.", "ncfcdf(3, 2, 10, 1)"),
+            f("invt", "t, df", "Student's t probability below t, an older name of tcdf.", "invt(1.753, 15)"),
+            f("invf", "f, m, n", "F probability below f, an older name of fcdf.", "invf(3.682, 2, 15)"),
+        ],
+    ),
+    (
+        "Probability density",
+        &[
+            f("normpdf", "x, mu, sigma", "Normal density.", "normpdf(0, 0, 1)"),
+            f("lognpdf", "x, mu, sigma", "Lognormal density.", "lognpdf(1, 0, 1)"),
+            f("foldnormpdf", "x, mu, sigma", "Folded normal density.", "foldnormpdf(1, 0, 1)"),
+            f("exppdf", "x, lambda", "Exponential density for the rate lambda.", "exppdf(1, 2)"),
+            f("gampdf", "x, a, b", "Gamma density for the shape a and the scale b.", "gampdf(3, 2, 1)"),
+            f("betapdf", "x, a, b", "Beta density.", "betapdf(0.5, 2, 3)"),
+            f("wblpdf", "x, a, b", "Weibull density for the scale a and the shape b.", "wblpdf(1, 2, 1.5)"),
+            f("raylpdf", "x, b", "Rayleigh density.", "raylpdf(1, 2)"),
+            f(
+                "cauchypdf",
+                "x, a, b",
+                "Cauchy (Lorentz) density with the center a and the half width b.",
+                "cauchypdf(0, 0, 1)",
+            ),
+            f("lappdf", "x, mu, b", "Laplace density.", "lappdf(1, 0, 1)"),
+            f("logisticpdf", "x, mu, sigma", "Logistic density.", "logisticpdf(1, 0, 1)"),
+            f(
+                "loglogisticpdf",
+                "x, mu, sigma",
+                "Log-logistic density; ln(x) is logistic with mu and sigma.",
+                "loglogisticpdf(1, 0, 1)",
+            ),
+            f("sevpdf", "x, mu, sigma", "Smallest extreme value density.", "sevpdf(1, 0, 1)"),
+            f("levpdf", "x, mu, sigma", "Largest extreme value density.", "levpdf(1, 0, 1)"),
+            f("landaupdf", "x, mu, sigma", "Landau density.", "landaupdf(3, 1, 2)"),
+            f(
+                "binopdf",
+                "x, nt, p",
+                "Binomial probability of exactly x successes in nt trials.",
+                "binopdf(2, 10, 0.3)",
+            ),
+            f("poisspdf", "x, lambda", "Poisson probability of exactly x events at the mean lambda.", "poisspdf(2, 3)"),
+        ],
+    ),
+    (
+        "Inverse distribution",
+        &[
+            f("norminv", "p", "Standard normal point with the probability p below it.", "norminv(0.975)"),
+            f("tinv", "p, df", "Student's t point with the probability p below it.", "tinv(0.975, 10)"),
+            f("chi2inv", "p, df", "Chi-square point with the probability p below it.", "chi2inv(0.95, 2)"),
+            f("finv", "p, ndf, ddf", "F point with the probability p below it.", "finv(0.95, 2, 10)"),
+            f("betainv", "p, a, b", "Beta point with the probability p below it.", "betainv(0.5, 2, 3)"),
+            f("gaminv", "p, a, b", "Gamma point with the probability p below it.", "gaminv(0.5, 2, 1)"),
+            f("logninv", "p, mu, sigma", "Lognormal point with the probability p below it.", "logninv(0.5, 0, 1)"),
+            f("expinv", "p, lambda", "Exponential point with the probability p below it.", "expinv(0.5, 2)"),
+            f("wblinv", "p, a, b", "Weibull point with the probability p below it.", "wblinv(0.5, 2, 1.5)"),
+            f("raylinv", "p, b", "Rayleigh point with the probability p below it.", "raylinv(0.5, 2)"),
+            f(
+                "logisticinv",
+                "p, mu, sigma",
+                "Logistic point with the probability p below it.",
+                "logisticinv(0.7, 0, 1)",
+            ),
+            f(
+                "sevinv",
+                "p, mu, sigma",
+                "Smallest extreme value point with the probability p below it.",
+                "sevinv(0.5, 0, 1)",
+            ),
+            f(
+                "levinv",
+                "p, mu, sigma",
+                "Largest extreme value point with the probability p below it.",
+                "levinv(0.5, 0, 1)",
+            ),
+            f(
+                "foldnorminv",
+                "p, mu, sigma",
+                "Folded normal point with the probability p below it.",
+                "foldnorminv(0.5, 0, 1)",
+            ),
+            f("landauinv", "p, mu, sigma", "Landau point with the probability p below it.", "landauinv(0.2, 1, 2)"),
+            f(
+                "srangeinv",
+                "p, v, group",
+                "Studentized range point with the probability p below it.",
+                "srangeinv(0.95, 20, 3)",
+            ),
+            f("ttable", "p, df", "Student's t point, an older name of tinv.", "ttable(0.95, 15)"),
+            f("ftable", "p, m, n", "F point, an older name of finv.", "ftable(0.95, 2, 15)"),
         ],
     ),
     (
@@ -1151,6 +1451,58 @@ mod tests {
         h.get_by_label("Apply").click();
         h.run_steps(6);
         assert_eq!(values(&h), [2.0, 2.0, 0.0]);
+    }
+
+    /// T786: from the new groups of the Function menu, from the end of the longest one, and by search.
+    #[test]
+    fn distribution_and_special_functions_are_inserted_and_applied() {
+        let mut h = search_harness();
+        let formula = |h: &Harness<'static, SearchState>| h.state().dialog.as_ref().unwrap().fields.formula.clone();
+        let mut apply = |h: &mut Harness<'static, SearchState>, inserted: &str, arguments: &str, want: [f64; 3]| {
+            assert_eq!(formula(h), inserted);
+            h.key_press(egui::Key::ArrowLeft);
+            h.run_steps(2);
+            h.event(egui::Event::Text(arguments.into()));
+            h.run_steps(4);
+            h.get_by_label("Apply").click();
+            h.run_steps(6);
+            let values = h.state().doc.project().numeric(h.state().target).unwrap().to_vec();
+            for (got, want) in values.iter().zip(want) {
+                assert!((got - want).abs() < 1e-14, "{inserted} {arguments}: {values:?}");
+            }
+            h.state_mut().dialog.as_mut().unwrap().set_formula("");
+            h.run_steps(6);
+        };
+        let up = |x: f64| (-0.5 * x).exp();
+        for (group, name, arguments, want) in [
+            ("Cumulative distribution", "chi2cdf", "col(A), 2, 1", [up(1.0), up(4.0), up(9.0)]),
+            ("Probability density", "normpdf", "0, 0, col(A)", [1.0, 4.0, 9.0].map(|s| 0.398_942_280_401_432_7 / s)),
+            ("Inverse distribution", "expinv", "1 - exp(-1), col(A)", [1.0, 0.25, 1.0 / 9.0]),
+            ("Special", "lambertW", "col(A) * exp(col(A))", [1.0, 4.0, 9.0]),
+        ] {
+            for label in ["Function", &format!("{group} ⏵"), name] {
+                h.get_by_label(label).click();
+                h.run_steps(8);
+            }
+            apply(&mut h, &format!("{name}()"), arguments, want);
+        }
+
+        open_search(&mut h, "inverse standard normal");
+        assert!(h.query_by_label("norminv(p)").is_some());
+        assert!(h.query_by_label("normcdf(x, tail)").is_none());
+        h.get_by_label("Add Function").click();
+        h.run_steps(6);
+        apply(&mut h, "norminv()", "0.5 + 0 * i", [0.0; 3]);
+    }
+
+    /// The menu would show a name twice, and the search too.
+    #[test]
+    fn no_function_is_listed_twice() {
+        let mut names: Vec<_> = FUNCTIONS.iter().flat_map(|(_, f)| f.iter().map(|f| f.name)).collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count);
     }
 
     #[test]

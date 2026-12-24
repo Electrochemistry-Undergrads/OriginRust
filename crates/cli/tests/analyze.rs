@@ -257,6 +257,9 @@ fn smooth_sort_and_filter_write_what_they_say() {
     assert_eq!(filter("mod(col(t), 5) == 0"), ["0", "5", "10"]);
     assert_eq!(filter("ceil(col(t), 4) == 8 && bitand(col(t), 1)"), ["5", "7"]);
     assert_eq!(filter("convert(col(t), \"m\", \"cm\") > 850"), ["9", "10"]);
+    // T786: the rows beyond a critical value, by its probability and by its point.
+    assert_eq!(filter("chi2cdf(col(t), 3, 1) < 0.05"), ["8", "9", "10"]);
+    assert_eq!(filter("col(t) > chi2inv(0.95, 3)"), ["8", "9", "10"]);
 }
 
 #[test]

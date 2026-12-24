@@ -131,12 +131,6 @@ impl FilterManager {
                         });
                         ui.end_row();
                     }
-                    ui.label("Origin project");
-                    ui.label("System");
-                    ui.label("—");
-                    ui.label("*.opj;*.opju");
-                    ui.label("—");
-                    ui.end_row();
                 });
                 ui.separator();
                 ui.label(RichText::new("Saved import settings").strong());

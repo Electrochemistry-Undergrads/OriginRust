@@ -9,6 +9,7 @@ fn the_tools_menu_opens_the_filter_manager() {
     menu_path(&mut h, &["Tools", "Import Filters Manager..."]);
     assert!(h.state().filter_manager.is_some(), "the window opened");
     assert!(h.query_by_label("*.xls;*.xlsx;*.xlsm").is_some(), "the Excel filter is listed");
+    assert!(h.query_by_label("*.opj;*.opju").is_none(), "project files have no filter row");
     h.key_press(egui::Key::Escape);
     settle(&mut h);
     assert!(h.state().filter_manager.is_none());

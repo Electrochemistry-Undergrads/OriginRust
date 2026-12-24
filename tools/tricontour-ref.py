@@ -34,6 +34,19 @@ CASES = [
 ]
 
 
+def wide(n, ratio):
+    """Many points whose range of X is `ratio` (a power of two) times that of Y: the number of triangles and a sum over
+    them that depends on every corner. All coordinates are exact, so the test makes the same points."""
+    i = np.arange(n, dtype=np.int64)
+    p = np.column_stack([(i * i * 31 + i * 7919) % 100003, (i * i * 6151 + i * 977) % 100003 / ratio])
+    tri = np.sort(Delaunay(p / 100003).simplices, axis=1)
+    key = sum((int(a) * 1_000_003 + int(b)) * 1_000_003 + int(c) for a, b, c in tri) % 2**64
+    return n, ratio, len(tri), key
+
+
+WIDE = [wide(1000, 2**7), wide(1000, 2**10), wide(3000, 2**14), wide(200, 2**20)]
+
+
 def below(c, z, level):
     """Area of the part of a triangle where the plane through its corners is below the level."""
     whole = abs(np.linalg.det(np.array([c[1] - c[0], c[2] - c[0]]))) / 2
@@ -83,6 +96,11 @@ pub struct Level {
     pub below_inside: f64,
 }
 """)
+print("""/// Points, ratio of the ranges of X and Y, triangles, and a sum over the corners of the triangles.
+pub const WIDE: &[(u64, f64, usize, u64)] = &[""")
+for n, ratio, count, key in WIDE:
+    print(f"    ({n}, {float(ratio)}, {count}, {key}),")
+print("];\n")
 print("#[rustfmt::skip]\npub const CASES: &[Case] = &[")
 for name, x, y, z, p, scale, levels in CASES:
     tri = Delaunay(p).simplices

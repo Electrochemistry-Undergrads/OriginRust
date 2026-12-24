@@ -4,8 +4,8 @@
 #[path = "fixtures/tricontour.rs"]
 mod fixtures;
 
-use argos_calc::tricontour::{LevelLine, Outline, Point, TriMesh};
-use fixtures::{CASES, Case};
+use argos_calc::tricontour::{LevelLine, Outline, Point, TriMesh, between};
+use fixtures::{CASES, Case, WIDE};
 
 /// The case's points, and the lower left corner and the size of their box.
 fn mesh(c: &Case) -> (TriMesh, Point, f64) {
@@ -36,6 +36,22 @@ fn the_triangles_are_scipys() {
         got.iter_mut().for_each(|t| t.sort_unstable());
         got.sort_unstable();
         assert_eq!(got, c.triangles, "{}", c.name);
+    }
+}
+
+/// X and Y are used as they are also where one range is a hundred to a million times the other.
+#[test]
+fn many_points_with_very_different_ranges_get_scipys_triangles() {
+    for &(n, ratio, count, key) in WIDE {
+        let x: Vec<f64> = (0..n).map(|i| ((i * i * 31 + i * 7919) % 100_003) as f64).collect();
+        let y: Vec<f64> = (0..n).map(|i| ((i * i * 6151 + i * 977) % 100_003) as f64 / ratio).collect();
+        let m = TriMesh::new(&x, &y, &vec![0.0; x.len()]).unwrap();
+        let sum = m.triangles.iter().fold(0u64, |sum, t| {
+            let mut t = t.map(|i| i as u64);
+            t.sort_unstable();
+            sum.wrapping_add((t[0] * 1_000_003 + t[1]).wrapping_mul(1_000_003).wrapping_add(t[2]))
+        });
+        assert_eq!((m.triangles.len(), sum), (count, key), "{n} points, ratio {ratio}");
     }
 }
 
@@ -88,7 +104,7 @@ fn the_areas_below_a_level_match_with_and_without_an_outline() {
             for t in 0..m.triangles.len() {
                 let p = m.band(t, f64::NEG_INFINITY, l.level);
                 below += area(&p).abs();
-                let part = area(&outline.clip(&p)).abs();
+                let part = area(&between(&m.inside(t, &outline), f64::NEG_INFINITY, l.level)).abs();
                 inside += part;
                 // The short cut for polygons no side of the outline comes near.
                 match p.is_empty().then_some(false).or_else(|| outline.holds(&p)) {

@@ -76,6 +76,7 @@ pub mod peakchain;
 pub mod peaks;
 pub mod poisson;
 pub mod power;
+mod predicates;
 pub mod qc;
 pub mod qpcr;
 pub mod quantreg;

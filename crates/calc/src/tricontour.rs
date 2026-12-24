@@ -11,6 +11,9 @@ use std::collections::HashMap;
 
 pub type Point = (f64, f64);
 
+/// A corner of a polygon on a triangle, with the Z of the triangle there.
+pub type Corner = (Point, f64);
+
 /// Scattered points with their Delaunay triangles.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TriMesh {
@@ -42,9 +45,134 @@ fn crossing(a: Point, za: f64, b: Point, zb: f64, level: f64) -> Point {
     (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
 }
 
+/// The part of a polygon where `f` is not negative. `f` must change evenly along its sides. Where the part falls into
+/// pieces, they are joined along the cut by lines that are run through forth and back.
+fn keep(polygon: &[Corner], f: impl Fn(Point, f64) -> f64) -> Vec<Corner> {
+    let mut out = Vec::with_capacity(polygon.len() + 2);
+    for (k, &(p, zp)) in polygon.iter().enumerate() {
+        let (q, zq) = polygon[(k + 1) % polygon.len()];
+        let (fp, fq) = (f(p, zp), f(q, zq));
+        if fp >= 0.0 {
+            out.push((p, zp));
+        }
+        if (fp > 0.0 && fq < 0.0) || (fp < 0.0 && fq > 0.0) {
+            out.push((crossing(p, fp, q, fq, 0.0), crossing((zp, 0.0), fp, (zq, 0.0), fq, 0.0).0));
+        }
+    }
+    out.dedup_by_key(|c| c.0);
+    if out.len() < 3 {
+        out.clear();
+    }
+    out
+}
+
+/// The part of a polygon where Z is from `lo` to `hi` (which may be infinite), empty when there is none.
+pub fn between(polygon: &[Corner], lo: f64, hi: f64) -> Vec<Point> {
+    let mut part = polygon.to_vec();
+    if lo > f64::NEG_INFINITY {
+        part = keep(&part, |_, z| z - lo);
+    }
+    if hi < f64::INFINITY {
+        part = keep(&part, |_, z| hi - z);
+    }
+    part.into_iter().map(|c| c.0).collect()
+}
+
+/// Whether the triangle or its inside comes nearer to the origin than `radius`.
+fn reaches_into_circle(c: &[Point], radius: f64) -> bool {
+    let turns = [0, 1, 2].map(|k| {
+        let (a, b) = (c[k], c[(k + 1) % 3]);
+        a.0 * b.1 - a.1 * b.0
+    });
+    let near = |a: Point, b: Point| {
+        let d = (b.0 - a.0, b.1 - a.1);
+        let t = (-(a.0 * d.0 + a.1 * d.1) / (d.0 * d.0 + d.1 * d.1)).clamp(0.0, 1.0);
+        (a.0 + d.0 * t).hypot(a.1 + d.1 * t)
+    };
+    turns.iter().all(|t| *t >= 0.0)
+        || turns.iter().all(|t| *t <= 0.0)
+        || (0..3).any(|k| near(c[k], c[(k + 1) % 3]) < radius)
+}
+
+/// The parts of a polygon outside the circle of `radius` round the origin. The circle is taken as 360 straight sides,
+/// and each part is in the sector of one of them.
+pub fn outside_circle(polygon: Vec<Corner>, triangle: &[Point; 3], radius: f64) -> Vec<Vec<Corner>> {
+    if triangle.iter().all(|p| p.0.hypot(p.1) <= radius) {
+        return Vec::new();
+    }
+    if !reaches_into_circle(triangle, radius) {
+        return vec![polygon];
+    }
+    const SECTORS: u32 = 360;
+    let at = |k: f64| (k / f64::from(SECTORS) * std::f64::consts::TAU).sin_cos();
+    let mut out = Vec::new();
+    for k in 0..SECTORS {
+        let ((s0, c0), (s1, c1)) = (at(f64::from(k)), at(f64::from((k + 1) % SECTORS)));
+        let part = keep(&polygon, |p, _| c0 * p.1 - s0 * p.0);
+        let part = keep(&part, |p, _| p.0 * s1 - p.1 * c1);
+        let (sm, cm) = at(f64::from(k) + 0.5);
+        let side = radius * (std::f64::consts::PI / f64::from(SECTORS)).cos();
+        let part = keep(&part, |p, _| cm * p.0 + sm * p.1 - side);
+        if !part.is_empty() {
+            out.push(part);
+        }
+    }
+    out
+}
+
+/// The parts of a line outside the circle of `radius` round the origin.
+pub fn line_outside_circle(line: &LevelLine, radius: f64) -> Vec<LevelLine> {
+    let cuts = |a: Point, b: Point, ts: &mut Vec<f64>| {
+        let d = (b.0 - a.0, b.1 - a.1);
+        let (dd, ad) = (d.0 * d.0 + d.1 * d.1, a.0 * d.0 + a.1 * d.1);
+        let root = (ad * ad - dd * (a.0 * a.0 + a.1 * a.1 - radius * radius)).sqrt();
+        ts.extend([(-ad - root) / dd, (-ad + root) / dd].into_iter().filter(|t| *t > 0.0 && *t < 1.0));
+    };
+    line.cut(cuts, |p| p.0.hypot(p.1) >= radius)
+}
+
+impl LevelLine {
+    /// The pieces of the line where `inside` holds. `cuts` adds the places from 0 to 1 along a side where that may
+    /// change.
+    fn cut(&self, cuts: impl Fn(Point, Point, &mut Vec<f64>), inside: impl Fn(Point) -> bool) -> Vec<LevelLine> {
+        let n = self.points.len();
+        let mut pieces: Vec<Vec<Point>> = Vec::new();
+        let mut joined = false;
+        let mut whole = true;
+        for i in 0..if self.closed { n } else { n.saturating_sub(1) } {
+            let (a, b) = (self.points[i], self.points[(i + 1) % n]);
+            let mut ts = vec![0.0, 1.0];
+            cuts(a, b, &mut ts);
+            ts.sort_by(f64::total_cmp);
+            ts.dedup();
+            let place = |t: f64| if t == 1.0 { b } else { (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t) };
+            for w in ts.windows(2) {
+                if !inside(place((w[0] + w[1]) / 2.0)) {
+                    (joined, whole) = (false, false);
+                    continue;
+                }
+                if !joined {
+                    pieces.push(vec![place(w[0])]);
+                }
+                pieces.last_mut().expect("just added").push(place(w[1]));
+                joined = true;
+            }
+        }
+        if self.closed && whole {
+            return vec![self.clone()];
+        }
+        // A closed line that starts inside is cut at its start: its last piece runs into its first.
+        if self.closed && joined && pieces.len() > 1 && pieces[0][0] == self.points[0] {
+            let first = pieces.remove(0);
+            pieces.last_mut().expect("more than one").extend_from_slice(&first[1..]);
+        }
+        pieces.into_iter().map(|points| LevelLine { points, closed: false }).collect()
+    }
+}
+
 impl TriMesh {
-    /// Triangulates the points. X and Y are taken as they are; when their ranges are so different that this
-    /// gives no triangles, each is first divided by its range.
+    /// Triangulates the points. X and Y are taken as they are; when their ranges differ by so much (about 1e13) that
+    /// the points are on one line as far as the numbers can tell, each is first divided by its range.
     pub fn new(x: &[f64], y: &[f64], z: &[f64]) -> Result<TriMesh, XyzAreaError> {
         let m = merge_points(x, y, z)?;
         let triangles = match delaunay(&m.xy) {
@@ -60,6 +188,20 @@ impl TriMesh {
     pub fn corners(&self, t: usize) -> ([Point; 3], [f64; 3]) {
         let tri = self.triangles[t];
         (tri.map(|i| self.points[i]), tri.map(|i| self.z[i]))
+    }
+
+    /// The part of triangle `t` inside an outline, with its Z values. Cut the levels out of this with [`between`]: a
+    /// band of the triangle can have a side as short as a rounding error, which has no direction to cut along.
+    pub fn inside(&self, t: usize, outline: &Outline) -> Vec<Corner> {
+        let (c, z) = self.corners(t);
+        let turn = |a: Point, b: Point, p: Point| (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+        let (lo, hi) = (z[0].min(z[1]).min(z[2]), z[0].max(z[1]).max(z[2]));
+        let value = |p: Point| {
+            let w = [turn(c[1], c[2], p), turn(c[2], c[0], p), turn(c[0], c[1], p)].map(|w| w.max(0.0));
+            let sum = w[0] + w[1] + w[2];
+            if sum > 0.0 { ((w[0] * z[0] + w[1] * z[1] + w[2] * z[2]) / sum).clamp(lo, hi) } else { lo }
+        };
+        outline.clip(&c).into_iter().map(|p| (p, value(p))).collect()
     }
 
     /// The sides of the triangles, each once (point indices, the lower one first), in a fixed order.
@@ -297,47 +439,27 @@ impl Outline {
     }
 
     /// The part of the convex polygon `window` inside the outline, as one polygon. Where the part falls into
-    /// pieces, they are joined along the sides of the window by lines that are run through forth and back.
+    /// pieces, they are joined along the sides of the window by lines that are run through forth and back. The
+    /// sides of the window must be longer than the rounding of the coordinates.
     pub fn clip(&self, window: &[Point]) -> Vec<Point> {
         let turn = |a: Point, b: Point, p: Point| (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
         let area: f64 = (1..window.len().saturating_sub(1)).map(|i| turn(window[0], window[i], window[i + 1])).sum();
         if window.len() < 3 || area == 0.0 {
             return Vec::new();
         }
-        let mut out = self.points.clone();
+        let mut out: Vec<Corner> = self.points.iter().map(|p| (*p, 0.0)).collect();
         for i in 0..window.len() {
             let (a, b) = (window[i], window[(i + 1) % window.len()]);
-            let depth = |p: Point| turn(a, b, p) * area.signum();
-            let input = std::mem::take(&mut out);
-            for (k, &p) in input.iter().enumerate() {
-                let q = input[(k + 1) % input.len()];
-                let (dp, dq) = (depth(p), depth(q));
-                if dp >= 0.0 {
-                    out.push(p);
-                }
-                if (dp > 0.0 && dq < 0.0) || (dp < 0.0 && dq > 0.0) {
-                    out.push(crossing(p, dp, q, dq, 0.0));
-                }
-            }
+            out = keep(&out, |p, _| turn(a, b, p) * area.signum());
         }
-        out.dedup();
-        if out.len() < 3 {
-            out.clear();
-        }
-        out
+        out.into_iter().map(|c| c.0).collect()
     }
 
     /// The parts of a line inside the outline.
     pub fn clip_line(&self, line: &LevelLine) -> Vec<LevelLine> {
-        let n = line.points.len();
-        let mut pieces: Vec<Vec<Point>> = Vec::new();
-        let mut joined = false;
-        let mut whole = true;
-        for i in 0..if line.closed { n } else { n.saturating_sub(1) } {
-            let (a, b) = (line.points[i], line.points[(i + 1) % n]);
+        // The places along a-b where the outline crosses it.
+        let cuts = |a: Point, b: Point, ts: &mut Vec<f64>| {
             let d = (b.0 - a.0, b.1 - a.1);
-            // The places along a-b where the outline crosses it.
-            let mut ts = vec![0.0, 1.0];
             for (p, q) in self.sides() {
                 if p.0.max(q.0) < a.0.min(b.0)
                     || p.0.min(q.0) > a.0.max(b.0)
@@ -354,30 +476,8 @@ impl Outline {
                     ts.push(t);
                 }
             }
-            ts.sort_by(f64::total_cmp);
-            ts.dedup();
-            let place = |t: f64| if t == 1.0 { b } else { (a.0 + d.0 * t, a.1 + d.1 * t) };
-            for w in ts.windows(2) {
-                if !self.contains(place((w[0] + w[1]) / 2.0)) {
-                    (joined, whole) = (false, false);
-                    continue;
-                }
-                if !joined {
-                    pieces.push(vec![place(w[0])]);
-                }
-                pieces.last_mut().expect("just added").push(place(w[1]));
-                joined = true;
-            }
-        }
-        if line.closed && whole {
-            return vec![line.clone()];
-        }
-        // A closed line that starts inside is cut at its start: its last piece runs into its first.
-        if line.closed && joined && pieces.len() > 1 && pieces[0][0] == line.points[0] {
-            let first = pieces.remove(0);
-            pieces.last_mut().expect("more than one").extend_from_slice(&first[1..]);
-        }
-        pieces.into_iter().map(|points| LevelLine { points, closed: false }).collect()
+        };
+        line.cut(cuts, |p| self.contains(p))
     }
 }
 
@@ -429,6 +529,65 @@ mod tests {
             let sum: f64 = edges.windows(2).map(|w| area(&m.band(t, w[0], w[1]))).sum();
             assert!((sum - whole).abs() < 1e-14, "triangle {t}: {sum} of {whole}");
         }
+    }
+
+    /// Levels are sums of steps, so a value such as 0.6 is often a level but for the last digit (0.6000000000000001).
+    #[test]
+    fn bands_inside_an_outline_lose_nothing_where_a_value_is_a_level_but_for_rounding() {
+        let corners = |z| TriMesh::new(&[2.24, 1.76, 2.37], &[0.92, 0.65, 0.33], z).unwrap();
+        let square = Outline::new(&[-9.0, 9.0, 9.0, -9.0], &[-9.0, -9.0, 9.0, 9.0]).unwrap();
+        let one = corners(&[0.6, 1.0, 0.2]);
+        let (lo, hi) = (0.40000000000000013, 0.6000000000000001);
+        let got = area(&between(&one.inside(0, &square), lo, hi)).abs();
+        assert!((got - area(&one.band(0, lo, hi)).abs()).abs() < 1e-15 && got > 0.04, "{got}");
+        let m = scatter(150, |x, y| ((1.3 * x).sin() * 10.0 + 4.0 * y).round() / 10.0);
+        let o = Outline::new(&[-1.5, 0.0, 1.5, 1.4, 0.2, -1.4], &[0.4, 0.9, 0.3, 2.6, 2.0, 2.7]).unwrap();
+        let mut sum = 0.0;
+        for t in 0..m.triangles.len() {
+            let whole = m.inside(t, &o);
+            let level = |k: i32| -1.0 + f64::from(k) * 3.2 / 16.0;
+            let edge = |k| if k == 0 { f64::NEG_INFINITY } else { level(k) };
+            let parts: f64 = (0..17)
+                .map(|k| {
+                    area(&between(&whole, edge(k), if k == 16 { f64::INFINITY } else { level(k + 1).next_down() }))
+                        .abs()
+                })
+                .sum();
+            let whole = area(&whole.iter().map(|c| c.0).collect::<Vec<_>>()).abs();
+            assert!((parts - whole).abs() < 1e-14, "triangle {t}: {parts} of {whole}");
+            sum += parts;
+        }
+        assert!((sum - area(o.points()).abs()).abs() < 1e-12, "{sum} of {}", area(o.points()));
+    }
+
+    #[test]
+    fn a_circle_round_the_origin_is_left_out() {
+        let m = scatter(300, |x, _| x);
+        let (x, y): (Vec<f64>, Vec<f64>) = m.points.iter().map(|p| (p.0, p.1 - 1.5)).unzip();
+        let m = TriMesh::new(&x, &y, &m.z).unwrap();
+        let radius = 0.8;
+        let (mut all, mut kept) = (0.0, 0.0);
+        for t in 0..m.triangles.len() {
+            let (c, z) = m.corners(t);
+            all += area(&c);
+            for part in outside_circle((0..3).map(|k| (c[k], z[k])).collect(), &c, radius) {
+                assert!(part.iter().all(|(p, z)| p.0.hypot(p.1) > radius * 0.9999 && (z - p.0).abs() < 1e-14));
+                kept += area(&part.iter().map(|c| c.0).collect::<Vec<_>>());
+            }
+        }
+        let circle = std::f64::consts::PI * radius * radius;
+        assert!((all - kept - circle).abs() < 1e-3 * circle, "{} {circle}", all - kept);
+        // One triangle round the whole circle keeps its corners.
+        let big = [(-5.0, -5.0), (5.0, -5.0), (0.0, 5.0)];
+        let parts = outside_circle(big.map(|p| (p, 1.0)).to_vec(), &big, 1.0);
+        let kept: f64 = parts.iter().map(|p| area(&p.iter().map(|c| c.0).collect::<Vec<_>>())).sum();
+        assert!((50.0 - kept - std::f64::consts::PI).abs() < 1e-3);
+        assert!(outside_circle(big.map(|p| (p, 1.0)).to_vec(), &big, 8.0).is_empty());
+        let level = LevelLine { points: vec![(-2.0, 0.6), (2.0, 0.6)], closed: false };
+        let cut = line_outside_circle(&level, 1.0);
+        assert_eq!(cut.len(), 2);
+        assert!((cut[0].points[1].0 + 0.8).abs() < 1e-15 && (cut[1].points[0].0 - 0.8).abs() < 1e-15);
+        assert_eq!(line_outside_circle(&level, 0.5), [level]);
     }
 
     #[test]

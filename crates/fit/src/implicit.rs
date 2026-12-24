@@ -3,8 +3,10 @@
 //! distances from the points to the curve, not the algebraic residual `f` itself (`docs/spec/fitting.md`, section 18:
 //! Origin's circle fit equals the geometric fit to 6e-8 and not the algebraic one).
 //!
-//! The solver is Levenberg-Marquardt on the signed distances with a numerical Jacobian; the distance to a circle is
-//! exact, the distance to an ellipse is found by a bracketed search on the angle of the nearest point. Origin uses
+//! The curve is solved for as a conic (submodule `conic`): there a circle of a huge radius is an ordinary point next to
+//! the straight line, so points on a short arc or almost on a line reach the least-squares minimum, from several
+//! starts. Where the sum of squares keeps falling as the curve grows without end there is no best circle or ellipse, and
+//! the report says so. The distance to a circle is exact, that to an ellipse is the root of one equation. Origin uses
 //! ODRPACK, whose residual sum of squares and errors differ from the exact distance sum by about 0.1 %; Argos reports
 //! the exact distances (errors `sqrt(s^2 diag((J^T J)^-1))`, `s^2 = RSS / (n - p)`).
 //!
@@ -12,8 +14,12 @@
 //! their common mean (`612.7385` for the measured circle, to 1e-9). The ANOVA table is not reported (Origin's rows hold
 //! 0).
 
+mod conic;
+
+use self::conic::{End, Foot};
 use crate::dist::{t_critical, t_two_sided_p};
 use crate::report::{FitError, FitReport, FitStatus, Parameter, Statistics};
+use crate::rounding::{above, coefficient, rounding_ss};
 
 /// An implicit function of the Implicit category of Origin's fit window that Argos fits: Circle and Ellipse. PlaneMod
 /// (three variables) is not supported.
@@ -69,9 +75,12 @@ impl ImplicitFunction {
     }
 
     /// Starting values from the data: the algebraic (Kasa) circle for both; the ellipse takes half the ranges.
+    /// Points with a missing X or Y do not count.
     pub fn initial(self, x: &[f64], y: &[f64]) -> Vec<f64> {
-        let frame = Frame::of(x, y);
-        let (u, v): (Vec<f64>, Vec<f64>) = x.iter().zip(y).map(|(&a, &b)| frame.near(a, b)).unzip();
+        let used = || x.iter().zip(y).filter(|(a, b)| a.is_finite() && b.is_finite());
+        let (x, y): (Vec<f64>, Vec<f64>) = used().unzip();
+        let frame = Frame::of(&x, &y);
+        let (u, v): (Vec<f64>, Vec<f64>) = x.iter().zip(&y).map(|(&a, &b)| frame.near(a, b)).unzip();
         frame.outside(&self.initial_near(&u, &v))
     }
 
@@ -109,53 +118,14 @@ impl ImplicitFunction {
 
     /// The point of the curve nearest to `(px, py)`.
     pub fn foot(self, p: &[f64], px: f64, py: f64) -> (f64, f64) {
-        match self {
-            ImplicitFunction::Circle => {
-                let (dx, dy) = (px - p[0], py - p[1]);
-                let d = dx.hypot(dy);
-                let r = p[2].abs();
-                if d == 0.0 { (p[0] + r, p[1]) } else { (p[0] + r * dx / d, p[1] + r * dy / d) }
-            }
-            ImplicitFunction::Ellipse => {
-                let (a, b) = (p[2].abs(), p[3].abs());
-                let at = |t: f64| (p[0] + a * t.cos(), p[1] + b * t.sin());
-                let dist2 = |t: f64| {
-                    let (fx, fy) = at(t);
-                    (fx - px).powi(2) + (fy - py).powi(2)
-                };
-                // Derivative of the squared distance with respect to the angle.
-                let slope = |t: f64| {
-                    let (fx, fy) = at(t);
-                    (fx - px) * (-a * t.sin()) + (fy - py) * (b * t.cos())
-                };
-                const SCAN: usize = 90;
-                let step = std::f64::consts::TAU / SCAN as f64;
-                let best = (0..SCAN)
-                    .map(|k| k as f64 * step)
-                    .min_by(|s, t| dist2(*s).total_cmp(&dist2(*t)))
-                    .expect("the scan has points");
-                let (mut lo, mut hi) = (best - step, best + step);
-                if slope(lo) < 0.0 && slope(hi) > 0.0 {
-                    for _ in 0..100 {
-                        let mid = 0.5 * (lo + hi);
-                        if slope(mid) < 0.0 {
-                            lo = mid;
-                        } else {
-                            hi = mid;
-                        }
-                    }
-                } else {
-                    for _ in 0..100 {
-                        let (m1, m2) = (lo + (hi - lo) / 3.0, hi - (hi - lo) / 3.0);
-                        if dist2(m1) < dist2(m2) {
-                            hi = m2;
-                        } else {
-                            lo = m1;
-                        }
-                    }
-                }
-                at(0.5 * (lo + hi))
-            }
+        let (a, b) = (p[2].abs(), p[p.len() - 1].abs());
+        // About the centre and in units of the larger axis.
+        let unit = a.max(b);
+        let half = [a / unit, b / unit];
+        let circle = conic::Conic { square: [1.0, 1.0], linear: [0.0, 0.0], constant: -1.0 };
+        match circle.foot([(px - p[0]) / a, (py - p[1]) / b], half) {
+            Some(f) => (p[0] + a * f.at[0], p[1] + b * f.at[1]),
+            None => (f64::NAN, f64::NAN),
         }
     }
 
@@ -226,15 +196,24 @@ impl Frame {
         Frame { mx, my, unit: if unit > 0.0 && unit.is_finite() { unit } else { 1.0 } }
     }
 
-    fn near(&self, x: f64, y: f64) -> (f64, f64) {
-        ((x - self.mx) / self.unit, (y - self.my) / self.unit)
+    /// Whether the points lie on one line (or are all the same) up to the rounding of their numbers.
+    fn flat(&self, x: &[f64], y: &[f64]) -> bool {
+        let at: Vec<(f64, f64)> = x.iter().zip(y).map(|(&a, &b)| self.near(a, b)).collect();
+        let from = |o: (f64, f64)| {
+            let far = |a: &&(f64, f64)| (a.0 - o.0).hypot(a.1 - o.1);
+            *at.iter().max_by(|a, b| far(a).total_cmp(&far(b))).expect("there are points")
+        };
+        let (a, b) = (from(at[0]), from(from(at[0])));
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        // The numbers hold a position far from zero to a part of it only.
+        let size = |v: &[f64]| v.iter().map(|v| v.abs()).fold(0.0, f64::max) / self.unit;
+        let (ex, ey) = (f64::EPSILON * size(x), f64::EPSILON * size(y));
+        let rounding = 2.0 * (dy.abs() * ex + dx.abs() * ey) + 8.0 * f64::EPSILON * dx.abs() * dy.abs();
+        at.iter().all(|p| (dx * (p.1 - a.1) - dy * (p.0 - a.0)).abs() <= rounding)
     }
 
-    /// The parameters in this frame.
-    fn inside(&self, p: &[f64]) -> Vec<f64> {
-        let mut q: Vec<f64> = p.iter().map(|v| v / self.unit).collect();
-        (q[0], q[1]) = self.near(p[0], p[1]);
-        q
+    fn near(&self, x: f64, y: f64) -> (f64, f64) {
+        ((x - self.mx) / self.unit, (y - self.my) / self.unit)
     }
 
     /// The parameters of this frame in the units of the data.
@@ -244,12 +223,6 @@ impl Frame {
         p[1] += self.my;
         p
     }
-}
-
-fn solve_spd(a: &[f64], b: &[f64], n: usize) -> Option<Vec<f64>> {
-    let m = nalgebra::DMatrix::from_row_slice(n, n, a);
-    let rhs = nalgebra::DVector::from_column_slice(b);
-    m.lu().solve(&rhs).map(|v| v.iter().copied().collect())
 }
 
 /// Fits `function` to the points; rows with a missing X or Y are left out.
@@ -270,136 +243,103 @@ pub fn fit_implicit(
     if n < np + 1 {
         return Err(FitError::TooFewPoints { have: n, need: np + 1 });
     }
-    let start = if opts.initial.is_empty() { function.initial(&xs, &ys) } else { opts.initial.clone() };
-    if start.len() != np {
+    if !opts.initial.is_empty() && opts.initial.len() != np {
         return Err(FitError::BadFunction(format!(
             "{} has {np} parameters ({}), not {} starting values",
             function.name(),
             names.join(", "),
-            start.len()
+            opts.initial.len()
         )));
     }
     if !(opts.tolerance > 0.0 && opts.tolerance.is_finite()) {
         return Err(FitError::BadFunction(format!("the tolerance must be a positive number, not {}", opts.tolerance)));
     }
-    // Solved about the middle of the points and in units of their extent: a curve far from zero loses no digits, and
-    // the tolerances mean the same for micrometres and for kilometres.
+    let circle = function == ImplicitFunction::Circle;
+    // Solved about the middle of the points and in units of their extent (an ellipse: of each direction): a curve far
+    // from zero loses no digits, and nothing depends on the units.
     let frame = Frame::of(&xs, &ys);
-    let (us, vs): (Vec<f64>, Vec<f64>) = xs.iter().zip(&ys).map(|(&a, &b)| frame.near(a, b)).unzip();
-    let mut p = frame.inside(&start);
-    let residuals = |q: &[f64]| -> Vec<f64> { us.iter().zip(&vs).map(|(&a, &b)| function.distance(q, a, b)).collect() };
-    let sum_sq = |r: &[f64]| r.iter().map(|v| v * v).sum::<f64>();
-    let jacobian = |q: &[f64]| -> Vec<Vec<f64>> {
-        // Central differences; columns are parameters.
-        let here = residuals(q);
-        (0..np)
-            .map(|j| {
-                let mut moved = q.to_vec();
-                crate::derivative::central(q[j], 1e-6 * q[j].abs().max(1.0), &here, |v| {
-                    moved[j] = v;
-                    residuals(&moved)
-                })
-            })
-            .collect()
+    let far = |v: &[f64], m: f64| v.iter().map(|a| (a - m).abs()).fold(0.0, f64::max) / frame.unit;
+    let spans = [far(&xs, frame.mx), far(&ys, frame.my)];
+    let size = if circle { [1.0, 1.0] } else { spans };
+    let points = conic::Points {
+        at: xs.iter().zip(&ys).map(|(&a, &b)| frame.near(a, b)).map(|(a, b)| [a / size[0], b / size[1]]).collect(),
+        unit: size,
+        circle,
     };
-    let normal = |jac: &[Vec<f64>]| -> Vec<f64> {
-        let mut m = vec![0.0; np * np];
-        for a in 0..np {
-            for b in 0..np {
-                m[a * np + b] = jac[a].iter().zip(&jac[b]).map(|(u, v)| u * v).sum();
-            }
-        }
-        m
+    let start = |p: &[f64]| {
+        let (u, v) = frame.near(p[0], p[1]);
+        let half = [p[2] / frame.unit / size[0], p[np - 1] / frame.unit / size[1]];
+        points.start([u / size[0], v / size[1]], half)
     };
-
-    let mut r = residuals(&p);
-    let mut rss = sum_sq(&r);
-    if !rss.is_finite() {
+    let given = (!opts.initial.is_empty()).then(|| start(&opts.initial));
+    if given.as_ref().is_some_and(Option::is_none) {
         return Err(FitError::Failed("the starting values give no distances".into()));
     }
-    let mut lambda = 1e-3;
-    let mut status = FitStatus::MaxIterations;
-    let mut iterations = 0;
-    for it in 0..opts.max_iterations {
-        iterations = it + 1;
-        let jac = jacobian(&p);
-        let jtj = normal(&jac);
-        let g: Vec<f64> = (0..np).map(|a| jac[a].iter().zip(&r).map(|(u, v)| u * v).sum()).collect();
-        let mut improved = false;
-        for _ in 0..40 {
-            let mut m = jtj.clone();
-            for a in 0..np {
-                m[a * np + a] += lambda * jtj[a * np + a].max(1e-12);
-            }
-            let rhs: Vec<f64> = g.iter().map(|v| -v).collect();
-            if let Some(step) = solve_spd(&m, &rhs, np) {
-                let trial: Vec<f64> = p.iter().zip(&step).map(|(a, s)| a + s).collect();
-                let rt = residuals(&trial);
-                let st = sum_sq(&rt);
-                if st.is_finite() && st <= rss {
-                    let gain = rss - st;
-                    p = trial;
-                    r = rt;
-                    // A sum of squares at the rounding of the distances is an exact fit.
-                    let small = gain <= opts.tolerance * rss
-                        || st <= 1e-30 * n as f64
-                        || step.iter().zip(&p).all(|(s, v)| s.abs() <= 1e-12 * (v.abs() + 1e-12));
-                    rss = st;
-                    lambda = (lambda * 0.3).max(1e-12);
-                    improved = true;
-                    if small {
-                        status = FitStatus::Converged;
-                    }
-                    break;
-                }
-            }
-            lambda *= 5.0;
+    let given = given.flatten();
+    let automatic = || points.solve(None, start(&function.initial(&xs, &ys)), opts.max_iterations, opts.tolerance);
+    let mut warnings = Vec::new();
+    let found = if frame.flat(&xs, &ys) {
+        None
+    } else if given.is_some() {
+        // Starting values that lead to no curve do not show that there is none.
+        let own = points.solve(given, None, opts.max_iterations, opts.tolerance).filter(|s| s.end == End::Finite);
+        let best = automatic();
+        if let (Some(own), Some(best)) = (&own, &best)
+            && best.rss < own.rss * (1.0 - 1e-6)
+            && own.rss > 1e-24 * n as f64
+        {
+            warnings.push(
+                "the automatic starting values reach a smaller sum of squares than these starting values".to_string(),
+            );
         }
-        if !improved {
-            // No step reduces the sum of squares: at a minimum to working precision.
-            status = FitStatus::Converged;
-            break;
-        }
-        if status == FitStatus::Converged {
-            break;
-        }
-    }
-    // The size of an axis or radius has no sign in the curve; report it positive.
-    if function == ImplicitFunction::Circle {
-        p[2] = p[2].abs();
+        own.or(best)
     } else {
-        p[2] = p[2].abs();
-        p[3] = p[3].abs();
-    }
-
+        automatic()
+    };
     let dof = n - np;
-    let jac = jacobian(&p);
-    let jtj = normal(&jac);
-    // Back to the units of the data.
-    let inside = p;
-    let p = frame.outside(&inside);
-    let rss = rss * frame.unit * frame.unit;
+    let u = frame.unit;
+    // The middle of the points and the parameters in the units of the data.
+    let (p, scale) = match &found {
+        Some(s) if s.end == End::Finite => {
+            let (centre, half) = s.conic.shape();
+            let scale = [u * size[0], u * size[1], u * size[0], u * size[1]];
+            let all = [
+                frame.mx + scale[0] * centre[0],
+                frame.my + scale[1] * centre[1],
+                scale[2] * half[0],
+                scale[3] * half[1],
+            ];
+            (all[..np].to_vec(), scale)
+        }
+        _ => (vec![f64::NAN; np], [u; 4]),
+    };
+    let rss = found.as_ref().map_or(0.0, |s| s.rss) * u * u;
+    // Points on the curve but for rounding have no error, and a centre that is only rounding is 0.
+    let noise = rounding_ss(&vec![1.0; n], |i| xs[i].hypot(ys[i]), n as f64 * u * u);
+    let rss = above(rss, noise);
     let reduced = rss / dof as f64;
-    let inv = nalgebra::DMatrix::from_row_slice(np, np, &jtj).try_inverse();
+    let spread = found.as_ref().and_then(|s| s.spread.as_ref());
     let tcrit = t_critical(opts.confidence_level, dof);
     let mut covariance = vec![f64::NAN; np * np];
     let mut params = Vec::with_capacity(np);
     for (j, name) in names.iter().enumerate() {
-        let (se, dep) = match &inv {
-            Some(inv) => {
+        let (se, dep) = match (spread, &found) {
+            (Some(l), Some(s)) => {
                 for k in 0..np {
-                    covariance[j * np + k] = reduced * inv[(j, k)];
+                    covariance[j * np + k] = rss / dof as f64 * scale[j] * scale[k] / (u * u) * l.row(j).dot(&l.row(k));
                 }
-                let c = reduced * inv[(j, j)];
-                let prod = inv[(j, j)] * jtj[j * np + j];
-                (
-                    if c >= 0.0 { c.sqrt() } else { f64::NAN },
-                    if prod.is_finite() && prod != 0.0 { 1.0 - 1.0 / prod } else { f64::NAN },
-                )
+                // The change of the distances by the parameter, in the frame of the search.
+                let (centre, half) = s.conic.shape();
+                let own: f64 = s.feet.iter().map(|f| f.by_parameter(j, circle, &centre, &half)).map(|v| v * v).sum();
+                let part = l.row(j).norm_squared();
+                (covariance[j * np + j].sqrt(), 1.0 - 1.0 / (part * own * (size[j % 2] * size[j % 2])))
             }
-            None => (f64::NAN, f64::NAN),
+            _ => (f64::NAN, f64::NAN),
         };
-        let value = p[j];
+        let value = match spread {
+            Some(l) if rss == 0.0 => coefficient(p[j], noise, (scale[j] / u).powi(2) * l.row(j).norm_squared()),
+            _ => p[j],
+        };
         let t = value / se;
         params.push(Parameter {
             name: (*name).to_string(),
@@ -419,30 +359,51 @@ pub fn fit_implicit(
     let tss: f64 = all.iter().map(|v| (v - mean).powi(2)).sum();
     let r2 = if tss > 0.0 { 1.0 - rss / tss } else { f64::NAN };
     let adj = if tss > 0.0 && dof > 0 { 1.0 - reduced / (tss / (n - 1) as f64) } else { f64::NAN };
-    let mut warnings = Vec::new();
-    // Points on a line (or all the same) have no closed curve: the search runs off to huge or zero sizes. This is
-    // Argos's own check (Origin's behaviour on such data was not measured).
-    let extent = {
-        let span = |v: &[f64]| {
-            v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min)
-        };
-        span(&xs).max(span(&ys))
+    let kind = if circle { "circle" } else { "ellipse" };
+    let status = match &found {
+        // Argos's own check (Origin's behaviour on such data was not measured).
+        None => {
+            warnings.push("the points are collinear or identical, so no curve is fitted".to_string());
+            FitStatus::Other("degenerate data: the points do not define a closed curve".to_string())
+        }
+        Some(s) if !s.one => {
+            warnings.push(format!("more than one {kind} fits these points equally well"));
+            FitStatus::Other(format!("the points do not determine one {kind}"))
+        }
+        Some(s) if s.end != End::Finite => {
+            let what = match s.end {
+                End::Parabola => "a parabola",
+                End::ParallelLines => "a pair of parallel lines",
+                _ => "a straight line",
+            };
+            warnings.push(format!(
+                "the sum of squares keeps falling as the {kind} grows without end: {what} fits these points at least as \
+                 well as any {kind}. The distances and the sum of squares are those of {what}"
+            ));
+            FitStatus::Other(format!("no best {kind}: {what} fits at least as well"))
+        }
+        Some(s) if !s.converged => FitStatus::MaxIterations,
+        Some(s) => {
+            // Sizes that an F-test does not tell from infinite ones.
+            let open: Vec<&str> = (0..np - 2)
+                .filter(|&k| s.ends[k].is_some_and(|end| end <= s.rss * (1.0 + tcrit * tcrit / dof as f64)))
+                .map(|k| names[k + 2])
+                .collect();
+            if circle && !open.is_empty() {
+                warnings.push(
+                    "the points show no significant curvature: a straight line fits them within their scatter, so the \
+                     radius and the centre are uncertain"
+                        .into(),
+                );
+            } else if !open.is_empty() {
+                warnings.push(format!(
+                    "the points do not determine {}: an endlessly long curve fits them within their scatter",
+                    open.join(" and ")
+                ));
+            }
+            FitStatus::Converged
+        }
     };
-    let collinear = extent > 0.0 && {
-        let far = (0..n)
-            .max_by(|&a, &b| (xs[a] - xs[0]).hypot(ys[a] - ys[0]).total_cmp(&(xs[b] - xs[0]).hypot(ys[b] - ys[0])))
-            .unwrap_or(0);
-        let (dx, dy) = (xs[far] - xs[0], ys[far] - ys[0]);
-        (0..n).all(|i| (dx * (ys[i] - ys[0]) - dy * (xs[i] - xs[0])).abs() <= 1e-9 * extent * extent)
-    };
-    let degenerate = collinear
-        || extent <= 0.0
-        || p.iter().any(|v| !v.is_finite() || v.abs() > 1e3 * extent + 1e3 * (xs[0].abs() + ys[0].abs()))
-        || p[2..].iter().any(|v| *v < 1e-6 * extent);
-    if degenerate {
-        status = FitStatus::Other("degenerate data: the points do not define a closed curve".to_string());
-        warnings.push("the points are collinear or identical, so the fitted curve is not meaningful".to_string());
-    }
     if status == FitStatus::MaxIterations {
         warnings.push("the fit stopped at the iteration limit before converging".to_string());
     }
@@ -453,14 +414,14 @@ pub fn fit_implicit(
     let mut distances = vec![f64::NAN; x.len()];
     let mut fitted = vec![f64::NAN; x.len()];
     let mut res = vec![f64::NAN; x.len()];
-    for &i in &used {
-        let (u, v) = frame.near(x[i], y[i]);
-        let foot = function.foot(&inside, u, v);
-        let foot = (frame.mx + foot.0 * frame.unit, frame.my + foot.1 * frame.unit);
-        feet[i] = foot;
-        distances[i] = function.distance(&inside, u, v) * frame.unit;
-        fitted[i] = foot.1;
-        res[i] = y[i] - foot.1;
+    for (row, &i) in used.iter().enumerate() {
+        // Points without a curve lie on their own line.
+        (feet[i], distances[i]) = found.as_ref().map_or(((x[i], y[i]), 0.0), |s| {
+            let Foot { at, distance, .. } = s.feet[row];
+            ((frame.mx + at[0] * size[0] * u, frame.my + at[1] * size[1] * u), distance * u)
+        });
+        fitted[i] = feet[i].1;
+        res[i] = y[i] - feet[i].1;
     }
     let report = FitReport {
         model: function.name().to_string(),
@@ -474,7 +435,7 @@ pub fn fit_implicit(
             r_squared: r2,
             adj_r_squared: adj,
             pearson_r: None,
-            iterations: Some(iterations),
+            iterations: Some(found.as_ref().map_or(0, |s| s.iterations)),
         },
         anova: None,
         covariance,

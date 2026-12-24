@@ -222,3 +222,29 @@ fn a_matrix_survives_saving_as_opj() {
     let m = opened.project.matrix_books().next().expect("a matrix").sheets[0].clone();
     assert_eq!((m.rows, m.cols, m.value(1, 2)), (2, 3, 5.0));
 }
+
+#[test]
+fn filter_writes_a_new_matrix_or_replaces_the_values() {
+    let dir = scratch("filter");
+    // Rows 11..14, 21..24, 31..34.
+    let path = new_matrix(&dir);
+    let out = ok(&["matrix", "filter", s(&path), "horizontal-sobel"]);
+    assert!(out.contains("sheet Horizontal Sobel (4 columns x 3 rows, x from 10 to 40"), "{out}");
+    let p = load(&path);
+    let books: Vec<_> = p.matrix_books().collect();
+    assert_eq!(books.len(), 2);
+    assert_eq!(books[0].sheets[0].value(1, 1), 22.0, "the input stays");
+    let f = &books[1].sheets[0];
+    // Inside: 11 + 2*12 + 13 - (31 + 2*32 + 33) = -80. In the corner zeros pad: 0 - (2*21 + 22) = -64.
+    assert_eq!((f.value(1, 1), f.value(0, 0)), (-80.0, -64.0));
+    let copy = dir.join("copy.argos");
+    let out = ok(&["matrix", "filter", s(&path), "average", "--padding", "repeat", "--in-place", "-o", s(&copy)]);
+    assert!(out.contains("Average written over sheet MSheet1 of MBook1"), "{out}");
+    let p = load(&copy);
+    assert_eq!(p.matrix_books().count(), 2, "no new window");
+    let f = sheet0(&copy);
+    // The corner: (4*11 + 2*12 + 2*21 + 22) / 9 = 132 / 9.
+    assert!((f.value(0, 0) - 132.0 / 9.0).abs() < 1e-12 && (f.value(1, 1) - 22.0).abs() < 1e-12);
+    assert_eq!(f.name, "MSheet1");
+    assert_eq!(sheet0(&path).value(0, 0), 11.0, "-o leaves the project alone");
+}

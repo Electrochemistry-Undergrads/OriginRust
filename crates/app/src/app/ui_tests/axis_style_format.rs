@@ -71,6 +71,9 @@ fn exercise(copy: &str, paste: &str) {
         assert_eq!(h.state().doc.undo_label(), undo.as_deref());
         if copy == "Styles" {
             menu(&mut h, "Edit", "Paste Format...");
+            // The groups are greyed while All is ticked, as in Origin.
+            assert!(h.get_by_label("Styles").accesskit_node().is_disabled());
+            click(&mut h, "All");
             assert!(h.get_by_label("Scales").accesskit_node().is_disabled());
             assert!(!h.get_by_label("Styles").accesskit_node().is_disabled());
             click(&mut h, "Close");

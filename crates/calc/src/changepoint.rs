@@ -76,6 +76,8 @@ pub enum ChangePointError {
     BadMinSegment,
     /// The mean model needs some variation to scale the cost.
     ConstantSeries,
+    /// Every difference between neighbours is the same.
+    EqualSteps,
 }
 
 impl std::fmt::Display for ChangePointError {
@@ -88,6 +90,10 @@ impl std::fmt::Display for ChangePointError {
             ChangePointError::BadMinSegment => {
                 f.write_str("the minimum segment length must be at least 1 (2 when the variance changes)")
             }
+            ChangePointError::EqualSteps => f.write_str(
+                "the series rises or falls by the same amount from point to point, so there is no scatter to judge a \
+                 change of the mean by",
+            ),
             ChangePointError::ConstantSeries => f.write_str("the series does not vary, so there is nothing to split"),
         }
     }
@@ -122,8 +128,7 @@ pub struct ChangePoints {
 
 /// Prefix sums for O(1) segment costs.
 struct Sums {
-    /// The whole series' mean, taken off the values first: sums of large values would lose the spread.
-    mean: f64,
+    /// Sums of the values minus the whole series' mean: sums of large values would lose the spread.
     s: Vec<f64>,
     /// Sums of squares about the whole series' mean.
     s2: Vec<f64>,
@@ -139,7 +144,7 @@ impl Sums {
             s[i + 1] = s[i] + c;
             s2[i + 1] = s2[i] + c * c;
         }
-        Sums { mean, s, s2 }
+        Sums { s, s2 }
     }
 
     /// Sum of squares about the segment's own mean, of positions `a..b` (b exclusive).
@@ -164,12 +169,13 @@ pub fn mean_sigma(x: &[f64]) -> f64 {
     let mut dd = d.clone();
     let md = median(&mut dd);
     let mut dev: Vec<f64> = d.iter().map(|v| (v - md).abs()).collect();
-    let mad = median(&mut dev) / 0.6745;
-    if mad > 0.0 {
-        return mad / std::f64::consts::SQRT_2;
+    let deviation = median(&mut dev);
+    // The differences carry the rounding of the values: those of a straight line are equal but for that.
+    let level = crate::util::largest(x);
+    if deviation > 4.0 * f64::EPSILON * level {
+        return deviation / 0.6745 / std::f64::consts::SQRT_2;
     }
-    let m = d.iter().sum::<f64>() / d.len() as f64;
-    let var = d.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (d.len().max(2) - 1) as f64;
+    let var = crate::util::spread_at(&d, level) / (d.len().max(2) - 1) as f64;
     var.sqrt() / std::f64::consts::SQRT_2
 }
 
@@ -197,7 +203,7 @@ pub fn change_points(
     let sums = &owned;
     let mut sigma = f64::NAN;
     let total_var = sums.s2[n] / n as f64;
-    if total_var <= 0.0 {
+    if crate::util::flat(x) {
         return Err(ChangePointError::ConstantSeries);
     }
     // A segment variance is kept above this floor, so a flat stretch cannot drive the cost to minus infinity.
@@ -206,7 +212,7 @@ pub fn change_points(
         ChangeKind::Mean => {
             sigma = mean_sigma(x);
             if sigma.is_nan() || sigma <= 0.0 {
-                return Err(ChangePointError::ConstantSeries);
+                return Err(ChangePointError::EqualSteps);
             }
             let s2 = sigma * sigma;
             Box::new(move |a, b| sums.ss(a, b) / s2)
@@ -270,10 +276,9 @@ pub fn change_points(
         .windows(2)
         .map(|w| {
             let (a, b) = (w[0], w[1]);
-            let k = (b - a) as f64;
-            let mean = sums.mean + (sums.s[b] - sums.s[a]) / k;
-            let sd = if b - a > 1 { (sums.ss(a, b) / (k - 1.0)).sqrt() } else { f64::NAN };
-            Segment { start: a, end: b - 1, mean, sd }
+            // From the values: the differences of the running sums carry the rounding of the whole series.
+            let s = crate::hypothesis::SampleStats::of(&x[a..b]);
+            Segment { start: a, end: b - 1, mean: s.mean, sd: s.sd }
         })
         .collect();
     Ok(ChangePoints { changes, segments, penalty: beta, objective: f[n], sigma })

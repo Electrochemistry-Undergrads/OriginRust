@@ -177,7 +177,12 @@ fn write_item(s: &mut String, item: &Item) {
                 push_num(s, t.y);
                 s.push_str(")\"");
             }
-            if t.text.starts_with(char::is_whitespace) || t.text.ends_with(char::is_whitespace) {
+            // Otherwise blanks at the ends go and several in a row become one, though all are measured.
+            let pairs = t.text.chars().zip(t.text.chars().skip(1));
+            if t.text.starts_with(char::is_whitespace)
+                || t.text.ends_with(char::is_whitespace)
+                || pairs.into_iter().any(|(a, b)| a.is_whitespace() && b.is_whitespace())
+            {
                 s.push_str(" xml:space=\"preserve\"");
             }
             s.push('>');

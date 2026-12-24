@@ -407,13 +407,13 @@ pub fn find_in_project(project: &Project, spec: &FindSpec, active_folder: &[usiz
     hits
 }
 
-/// The legend as drawn: its own text, or the names of the plots it lists, with `%(n)` replaced by
+/// The legend as drawn: its title and its own text, or the names of the plots it lists, with `%(n)` replaced by
 /// the n-th plot's name.
 fn legend_shown(project: &Project, graph: WindowId, layer: usize) -> String {
     let Some(l) = project.graph(graph).and_then(|g| g.layers.get(layer)) else { return String::new() };
     let names: Vec<String> =
         l.plots.iter().map(|p| project.column(p.y).map(|c| c.display_name().to_string()).unwrap_or_default()).collect();
-    let mut text = argos_plot::legend_text(project, graph, layer).unwrap_or_default();
+    let mut text = l.legend.titled(&argos_plot::legend_text(project, graph, layer).unwrap_or_default());
     for (i, n) in names.iter().enumerate().rev() {
         text = text.replace(&format!("%({})", i + 1), n);
     }
@@ -460,6 +460,14 @@ mod tests {
                 (format!("[{b}]Sheet1!B\"Current density\""), "Column", "Long Name"),
             ]
         );
+    }
+
+    #[test]
+    fn a_legend_title_is_found_in_the_legend() {
+        let mut p = project();
+        let (id, name) = p.graphs().next().map(|g| (g.id, g.name.clone())).unwrap();
+        p.graph_mut(id).unwrap().layers[0].legend.set_title("Run 7");
+        assert_eq!(find(&p, text("run 7")), [(format!("[{name}]Layer1!Legend"), "Graph", "Legend")]);
     }
 
     #[test]

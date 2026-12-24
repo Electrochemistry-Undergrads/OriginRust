@@ -122,6 +122,8 @@ pub enum MatrixCmd {
     ToWorksheet,
     /// Analysis > Mathematics > Inverse (T193).
     Inverse,
+    /// Analysis > Mathematics > Special Filter (T755).
+    SpecialFilter,
     /// Analysis > Signal Processing > FFT > 2D FFT and 2D IFFT (T196).
     Fft2,
     Ifft2,
@@ -629,9 +631,9 @@ pub enum Cmd {
     /// Auto gap already stored on the layer is kept; a layer that is not in that mode starts from
     /// the value Plot Details' Stack tab offers.
     SetStack(argos_core::graph::Stack),
-    /// Graph > Legend > Reconstruct Legend on the active layer (Ctrl+L).
+    /// Graph > Legend > Reconstruct Legend on the legend that lists the active layer's plots (Ctrl+L).
     ReconstructLegend,
-    /// Graph > Legend > Update Legend on the active layer.
+    /// Graph > Legend > Update Legend on the legend that lists the active layer's plots.
     UpdateLegend,
     /// Makes a plot the active one (the plot list of the layer icon's menu).
     SelectPlot {
@@ -1021,8 +1023,8 @@ pub struct MenuContext<'a> {
     pub can_cumulate: bool,
     /// The active layer has a plot whose symbols take their colour from a Z column (New Color Scale).
     pub can_color_scale: bool,
-    /// The layer whose legend lists the active layer's plots (Add Legend Title, T751); `None` when there
-    /// is nothing to list.
+    /// The layer whose legend lists the active layer's plots (Graph > Legend, T751); `None` when there is
+    /// nothing to list.
     pub legend_layer: Option<usize>,
     /// The active layer of the active graph is a 3D layer (T155): Format > Axes > Z Axis... works on it.
     pub space3d: bool,
@@ -1168,7 +1170,13 @@ fn base(kind: WindowKind) -> Vec<Menu> {
             m(
                 "&Analysis",
                 vec![
-                    sub("&Mathematics", vec![item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse))]),
+                    sub(
+                        "&Mathematics",
+                        vec![
+                            item("&Special Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
+                            item("&Inverse...", Cmd::Matrix(MatrixCmd::Inverse)),
+                        ],
+                    ),
                     sub("Fi&tting", vec![item("&Nonlinear Surface Fit...", Cmd::Matrix(MatrixCmd::SurfaceFit))]),
                     sub(
                         "Si&gnal Processing",
@@ -2084,11 +2092,12 @@ fn analysis_menu() -> Vec<Entry> {
                 // Argos's own: Origin has the levelcrossing X-Function but no menu item for it.
                 item("Level Crossing...", Cmd::Analyze(AnalysisKind::LevelCrossing)),
                 item("Normalize Columns...", Cmd::Analyze(AnalysisKind::Normalize)),
-                item("Average Multiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
+                item("Average M&ultiple Curves...", Cmd::Analyze(AnalysisKind::AverageCurves)),
                 item("Polygon Area...", Cmd::Analyze(AnalysisKind::PolygonArea)),
                 item("XYZ Surface Area...", Cmd::Analyze(AnalysisKind::XyzArea)),
                 item("Median Filter...", Cmd::Analyze(AnalysisKind::MedianFilter)),
-                grey("Special Filter..."),
+                // Marked, with the "u" of Average Multiple Curves: the automatic letters run out here.
+                item("Speci&al Filter...", Cmd::Matrix(MatrixCmd::SpecialFilter)),
                 item("In&verse...", Cmd::Matrix(MatrixCmd::Inverse)),
             ],
         ),
@@ -2475,6 +2484,8 @@ fn gadgets_menu() -> Vec<Entry> {
     v.push(item("2D Integrate...", Cmd::Integrate2dGadget));
     v.push(sep());
     v.push(item("Vertical Cursor...", Cmd::VerticalCursorGadget));
+    // No documented gadget has this name; the one "Go to" function Origin ships in this menu's folder
+    // is the worksheet's (T757, graphing "Go To in the Gadgets menu").
     v.extend(greys(&["Go To..."]));
     v
 }
@@ -3448,8 +3459,9 @@ pub fn graph_page_menu(layer: usize, page: (f64, f64)) -> Vec<Entry> {
 
 /// Paste Format of the page menu: it acts at once for a graph format; for an axis format Origin
 /// shows Paste Format To with Bottom Axes, All X Axes, All Axes and All; the first three paste the
-/// axis groups onto those axes of every layer (T174, Argos's meanings), All stays greyed (Origin's
-/// target is unmeasured and Argos cannot tell it from All Axes); with nothing copied it is greyed.
+/// axis groups onto those axes of every layer (T174, Argos's meanings). All stays greyed: OriginLab
+/// documents it as reaching every label of the page, not only the axes, but which objects take what of
+/// an axis format is unmeasured (graphing 26.21). With nothing copied the entry is greyed.
 fn page_paste_format_entry() -> Entry {
     use crate::format_clip_ui::{ClipKind, kind};
     match kind() {
@@ -4181,7 +4193,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddErrorBars => Action::AddErrorBars { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::Refresh => Action::Refresh(c.active),
         Cmd::UpdateLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::UpdateLegend { layer: listing } }
         }
         Cmd::FilterRows => Action::FilterRows(book?),
         Cmd::RowFilterDialog => Action::RowFilterDialog { book: book?, column: c.selected.first().copied() },
@@ -4328,7 +4341,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             op: GraphOp::SetStack { layer: c.layer, stack: *stack },
         },
         Cmd::ReconstructLegend => {
-            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: c.layer } }
+            let listing = c.legend_layer.unwrap_or(c.layer);
+            Action::GraphEdit { graph: c.graph.ok_or(NEED_GRAPH)?, op: GraphOp::ReconstructLegend { layer: listing } }
         }
         Cmd::SelectPlot { layer, plot } => {
             Action::SelectPlot { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, plot: *plot }
@@ -4484,7 +4498,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
             vertical: *vertical,
         },
         Cmd::EditLegendText { layer } => {
-            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer: layer.unwrap_or(c.layer) }
+            let layer = layer.or(c.legend_layer).unwrap_or(c.layer);
+            Action::EditLegendText { graph: c.graph.ok_or(NEED_GRAPH)?, layer }
         }
         Cmd::AddLegendTitle { layer } => {
             let graph = c.graph.ok_or(NEED_GRAPH)?;
@@ -4521,7 +4536,7 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::PasteLegendFormat { layer, part } => {
             Action::PasteLegendFormat { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, part: *part }
         }
-        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
+        Cmd::PasteFormatDialog => Action::PasteFormatDialog { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntegrateGadget => Action::StartIntegrate { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::RiseTimeGadget => Action::StartRiseTime { graph: c.graph.ok_or(NEED_GRAPH)? },
         Cmd::IntersectGadget => Action::StartIntersect { graph: c.graph.ok_or(NEED_GRAPH)? },

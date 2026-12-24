@@ -12,14 +12,13 @@
 //!   offset (years 2000 to 2030) neither under- nor overflows.
 //! * R-squared is `1 - SSres / SStot` in the space that was fitted: on `y` for linear, polynomial
 //!   and logarithmic, on `ln y` for power and exponential (Excel-style). It is `None` when the
-//!   total sum of squares is zero or only float noise (at most 1e-24 of the sum of squares of the
-//!   fitted values): a constant `y` has no R-squared, and its fit is snapped to the exact constant
-//!   (`y = c`, a flat curve) instead of showing noise slopes.
+//!   total sum of squares is zero or only rounding (`crate::util::flat`): a constant `y` has no R-squared,
+//!   and its fit is snapped to the exact constant (`y = c`, a flat curve) instead of showing noise slopes.
 //! * A polynomial of order `m` needs `m + 1` distinct x among the points that enter the fit.
 //! * Moving average: the trailing mean of `window` consecutive points taken in increasing X order
 //!   (stable for equal X), reported at the X of the last point of each window.
 
-use crate::util::polyfit_centered;
+use crate::util::{flat, mean, polyfit_centered, spread};
 use serde::{Deserialize, Serialize};
 
 /// The kinds of trendline.
@@ -248,18 +247,12 @@ pub fn sig_str(v: f64, sig: usize) -> String {
 
 /// Sum of squares about the mean.
 fn total_ss(y: &[f64]) -> f64 {
-    let mean = y.iter().sum::<f64>() / y.len() as f64;
-    y.iter().map(|v| (v - mean).powi(2)).sum()
-}
-
-/// True when `y` is constant up to float noise: SStot at most 1e-24 of the sum of squares.
-fn is_degenerate(y: &[f64]) -> bool {
-    total_ss(y) <= 1e-24 * y.iter().map(|v| v * v).sum::<f64>()
+    spread(y)
 }
 
 fn r_squared(y: &[f64], pred: impl Fn(usize) -> f64) -> Option<f64> {
     let sstot = total_ss(y);
-    if is_degenerate(y) || sstot.is_nan() {
+    if flat(y) || sstot.is_nan() {
         return None;
     }
     let ssres: f64 = y.iter().enumerate().map(|(i, v)| (v - pred(i)).powi(2)).sum();
@@ -318,21 +311,24 @@ pub fn fit(kind: TrendKind, x: &[f64], y: &[f64]) -> Option<TrendFit> {
         return None;
     }
     let x0 = xs.iter().sum::<f64>() / xs.len() as f64;
-    let (mut uc, scale) = polyfit_centered(&xs, &ys, x0, order)?;
+    // About the mean of y, or a y far from 0 would lose the digits of its spread.
+    let middle = mean(&ys);
+    let above: Vec<f64> = ys.iter().map(|v| v - middle).collect();
+    let (mut uc, scale) = polyfit_centered(&xs, &above, x0, order)?;
+    uc[0] += middle;
     if uc.iter().any(|v| !v.is_finite()) {
         return None;
     }
-    let flat = is_degenerate(&ys);
-    if flat {
+    let constant = flat(&ys);
+    if constant {
         // A constant (up to noise): the exact constant line, not noise coefficients.
-        let mean = ys.iter().sum::<f64>() / ys.len() as f64;
         uc = vec![0.0; order + 1];
-        uc[0] = mean;
+        uc[0] = middle;
     }
     let eval_u = |x: f64| uc.iter().rev().fold(0.0, |acc, c| acc * ((x - x0) / scale) + c);
     let r2 = r_squared(&ys, |i| eval_u(xs[i]));
     let mut pw = to_powers(&uc, x0, scale);
-    if flat {
+    if constant {
         pw = uc.clone();
     }
     let coeffs = match kind {

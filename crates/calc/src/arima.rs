@@ -41,6 +41,7 @@
 //! (`tools/arima-forecast-ref.py`, at fixed parameters, in `forecast_errors_come_from_the_state`). Checked against statsmodels' `ARIMA` (state space, the same
 //! likelihood) on the differenced series in `exact_likelihood_matches_statsmodels`.
 
+use crate::util::{largest, rounding_at};
 use nalgebra::{DMatrix, DVector};
 
 /// How the coefficients are estimated (T495).
@@ -158,6 +159,13 @@ fn levels(y: &[f64], order: &ArimaOrder) -> Vec<(Vec<f64>, usize)> {
 
 fn difference(y: &[f64], order: &ArimaOrder) -> Vec<f64> {
     levels(y, order).pop().expect("a level").0
+}
+
+/// Whether the errors with the sum of squares `ss` are only the rounding of `y`, which every difference can double: the
+/// series follows the model exactly, and its coefficients have no standard errors (T762).
+fn only_rounding(ss: f64, y: &[f64], order: &ArimaOrder) -> bool {
+    let level = largest(y) * 2f64.powi((order.d + order.seasonal.d) as i32);
+    ss <= rounding_at(y.len(), level, 0.0)
 }
 
 fn split(order: &ArimaOrder, params: &[f64]) -> (f64, Vec<f64>, Vec<f64>) {
@@ -602,11 +610,13 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
     let (mu, ar, ma) = expand(&order, &best);
     let kf = kalman(&w, mu, &ar, &ma).ok_or(ArimaError::NoConvergence)?;
     let n = nw as f64;
-    let sigma2 = kf.v.iter().zip(&kf.f).map(|(v, f)| v * v / f).sum::<f64>() / n;
+    let ss: f64 = kf.v.iter().map(|v| v * v).sum();
+    let exact = only_rounding(ss, y, &order);
+    let (ss, sigma2) =
+        if exact { (0.0, 0.0) } else { (ss, kf.v.iter().zip(&kf.f).map(|(v, f)| v * v / f).sum::<f64>() / n) };
     let lf: f64 = kf.f.iter().map(|f| f.ln()).sum();
     let loglik = -0.5 * (n * (2.0 * std::f64::consts::PI * sigma2).ln() + lf + n);
     let aic = -2.0 * loglik + 2.0 * (k + 1) as f64;
-    let ss = kf.v.iter().map(|v| v * v).sum();
     let lost = order.lost();
     let mut fitted = vec![f64::NAN; y.len()];
     for (t, v) in kf.v.iter().enumerate() {
@@ -622,7 +632,7 @@ fn fit_ml(y: &[f64], order: ArimaOrder, h: usize, mut start: Vec<f64>, scale: &[
             steps[0] = 1e-3 * sd;
         }
     }
-    let se = hessian_standard_errors(&objective, &best, &steps);
+    let se = if exact { vec![f64::NAN; k] } else { hessian_standard_errors(&objective, &best, &steps) };
     Ok(Arima {
         order,
         params: best,
@@ -809,6 +819,8 @@ pub fn fit_with(y: &[f64], order: ArimaOrder, h: usize, method: Method) -> Resul
     if method == Method::Ml {
         return fit_ml(y, order, h, best, &scale);
     }
+    let exact = only_rounding(ss, y, &order);
+    let ss = if exact { 0.0 } else { ss };
     let m = (nw - order.ar_lags()) as f64;
     let sigma2 = ss / m;
     let aic = m * (2.0 * std::f64::consts::PI * sigma2).ln() + m + 2.0 * (k + 1) as f64;
@@ -820,7 +832,7 @@ pub fn fit_with(y: &[f64], order: ArimaOrder, h: usize, method: Method) -> Resul
         fitted[t + lost] = y[t + lost] - residuals[t];
     }
     let (fc, fse) = forecast(y, order, &best, sigma2, h);
-    let se = standard_errors(y, order, &best, sigma2);
+    let se = if exact { vec![f64::NAN; k] } else { standard_errors(y, order, &best, sigma2) };
     let loglik = -0.5 * (m * (2.0 * std::f64::consts::PI * sigma2).ln() + m);
     Ok(Arima {
         order,

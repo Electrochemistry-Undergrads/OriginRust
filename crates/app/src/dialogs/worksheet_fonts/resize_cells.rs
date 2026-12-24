@@ -161,7 +161,7 @@ impl ResizeCells {
                 }
                 let text = sheet.view.data_text(column, row, true);
                 let style = formats.resolve(sheet, column.id, row);
-                if grid::wraps(&style, column, row) && !text.is_empty() {
+                if argos_core::cell_text::wraps(&style, column, row) && !text.is_empty() {
                     wrapped.push((row, text));
                     continue;
                 }

@@ -1907,6 +1907,37 @@ fn stability_study_runs_from_the_command_line() {
     assert!(!ok && err.contains("specification limit"), "{err}");
 }
 
+/// T759: a time column of dates counts days from the first date and prints the start and expiry dates.
+#[test]
+fn stability_study_with_dates_from_the_command_line() {
+    let dir = scratch("stability-dates");
+    let path = dir.join("stab.csv");
+    let rows = [("01-15", 100.1), ("04-15", 99.0), ("07-14", 98.3), ("10-12", 97.2), ("12-31", 96.6)];
+    let text: String = rows.iter().map(|(d, y)| format!("2025-{d},{y}\n")).collect();
+    std::fs::write(&path, format!("date,assay\n{text}")).unwrap();
+    let export = dir.join("out.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "stability",
+        path.to_str().unwrap(),
+        "--y",
+        "date,assay",
+        "--lsl",
+        "95",
+        "--usl",
+        "105",
+        "--export",
+        export.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    // scipy: the two-sided 95 % bound meets 95 at 457.4703 days, on 2026-04-17.
+    let row = out.lines().find(|l| l.starts_with("All batches")).unwrap();
+    assert!(row.contains("457.47") && row.contains("2025") && row.contains("2026"), "{out}");
+    assert!(out.contains("Shelf life (days)") && !out.contains("24607"), "{out}");
+    let sheet = std::fs::read_to_string(&export).unwrap();
+    assert!(!sheet.contains("24607"), "the sheet holds dates: {sheet}");
+}
+
 /// Process capability (spec `statistics.md` section 36, T365).
 #[test]
 fn process_capability_runs_from_the_command_line() {
@@ -3309,6 +3340,49 @@ fn stats_percentiles_add_one_column_each() {
     assert!(out.contains("P5") && out.contains("P97.5"), "{out}");
     let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
+    // T763.
+    let dir = scratch("stats-weights");
+    let path = dir.join("weights.csv");
+    std::fs::write(&path, "a,b,w,e\n1,10,1,1\n2,20,1,2\n4,40,2,0\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let table = |extra: &[&str]| -> Vec<(String, String)> {
+        let mut args = vec!["analyze", "stats", file, "--export", export.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{args:?}: {err}");
+        let text = std::fs::read_to_string(&export).unwrap();
+        let (first, last) = (text.lines().next().unwrap(), text.lines().last().unwrap());
+        first.split(',').map(str::to_string).zip(last.split(',').map(str::to_string)).collect()
+    };
+    let value = |t: &[(String, String)], name: &str| -> f64 {
+        t.iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("{name}: {t:?}")).1.parse().unwrap()
+    };
+    let t = table(&["--y", "a", "--add", "every", "--weights", "w", "--divisor", "ws"]);
+    assert_eq!((value(&t, "Mean"), value(&t, "Sum of Weights"), value(&t, "Index of Maximum")), (2.75, 4.0, 3.0));
+    assert!((value(&t, "Variance") - 6.75 / 4.0).abs() < 1e-14);
+    let t = table(&["--y", "a", "--add", "css,geomean", "--weight-method", "statistical"]);
+    assert!((value(&t, "Mean") - 3.0 / 1.75).abs() < 1e-14 && (value(&t, "Geometric Mean") - 2.0).abs() < 1e-14);
+    for (extra, part) in [
+        (&["--weights", "e", "--weight-method", "instrumental"][..], "row 3: an error of 0"),
+        (&["--weight-method", "instrumental"][..], "needs the columns with the errors"),
+        (&["--weights", "w", "--weight-method", "statistical"][..], "leave the weight columns out"),
+        (&["--weights", "w,e,w"][..], "3 weight column(s) for 2 data column(s)"),
+    ] {
+        let mut args = vec!["analyze", "stats", file, "--y", "a,b"];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(!ok && err.contains(part), "{part}: {err}");
+    }
+    let (ok, out, err) = argos(&["analyze", "rowstats", file, "--y", "a,b,w", "--add", "range,indexmax,missing"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Range") && out.contains("Index of Maximum"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "sumweights"]);
+    assert!(!ok && err.contains("unknown quantity") && !err.contains("sumweights, "), "{err}");
 }
 
 #[test]

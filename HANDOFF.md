@@ -44,7 +44,13 @@ GitHub: renumber them if the board already used them.
 - **Maths check without Origin (T748):** tools never measured in Origin were compared with scipy, statsmodels, mpmath and
   NIST values, and the defects found were fixed. The tests are `crates/*/tests/independent_*.rs`. "Not measured" in a spec
   still means not compared with Origin: its conventions, windows and defaults stay open. See the
-  [brief](docs/tasks/T748-independent-maths-check.md).
+  [brief](docs/tasks/T748-independent-maths-check.md). The problems it left open are fixed
+  (T758 to T761), except the automatic starting values (T749). Stability studies now count dates in days from each
+  batch's first date, and a circle or ellipse fit without a best curve gives no numbers but says why.
+- **No results made of rounding (T762):** a sum of squares that is only rounding counts as 0 in every test and fit. In new
+  code take `util::spread`, `flat` and `rounding_at` (calc) or `rounding.rs` (fit), not a comparison with 0.
+- **Statistics on Columns (T763):** every quantity Origin documents, weights and the variance divisor; the default output is
+  as before. A new quantity goes into `StatQuantity`, which feeds the window, the command line and the MCP server.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 
@@ -66,18 +72,27 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 - Left: saving `.opju` stays refused; integer and single-precision columns have not been seen in a `.opju` file and
   are reported instead of guessed.
 
-## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`, not merged into `main` yet)
+## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
-Unfinished items of the greyed menus. It had no access to the board or to Origin, so everything below follows
-Origin's public documentation and is **not measured**. The numbers T750 to T753 were free on GitHub: renumber them if
+Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, the
+Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) and T754 (cell text in
+print and export) too; T749, T756 and T818 to T820 are in work. It had no access to the board or to Origin, so everything below follows
+Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
+- **For other sessions (2026-12-23).** This session also takes T818 (Convert to Matrix > Expand), T819 (row height with the
+  mouse) and T820 (Insert Variables). Draft plans for T813, T814 and T816 were written before those claims were seen; they
+  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23). T756
+  changes `grid.rs`, `menus.rs` and `app.rs`: it is still in review and is to be merged before other work on those files.
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
-- **Add Legend Title (T751).** A stored flag (`Legend::title_row`) puts the title above all columns, so existing
+- **Add Legend Title (T751, T747).** The title is a field of its own (`Legend::title`), not part of the legend text: automatic
+  entries go on following the plots, and Update and Reconstruct Legend keep it. It stands above all columns; existing
   legends draw as before.
 - **Wrap Text (T753).** Wrapped text that does not fit its cell ends in "…". Float (T214) had only stored its switch:
   the text was still cut at its own cell. It now runs on over empty cells.
+- **Print and worksheet images (T754).** Text that does not fit ends in "…", as on screen. Before, 1.23456E-10 printed as
+  1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
 - **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
 - The abandoned branches `shape-resize`, `codex/t60-merge-preview` and `chi-text-real` were compared with `main`:
   their work is there in a later form. Nothing was deleted.
@@ -99,9 +114,9 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 47 item locations (42 menu bar, 0 toolbar, 5 context menu): 10 not planned,
-  15 scripting (`B16`), 22 others. [Parity table](docs/spec/feature-parity.md): many rows have not been
-  re-checked, so it understates progress.
+- Greyed inventory: 46 item locations (41 menu bar, 0 toolbar, 5 context menu): 10 not planned,
+  15 scripting (`B16`), 21 others. [Parity table](docs/spec/feature-parity.md): every row was
+  checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).
 

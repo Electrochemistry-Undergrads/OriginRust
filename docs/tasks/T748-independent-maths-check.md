@@ -72,13 +72,10 @@ A fit that ends with R-Square below 0 now gives a warning.
 - **Origin's own conventions**, windows, defaults and layouts: which formula Origin takes where several are right, what it
   prints for an undefined value. "Not measured" stays in the specs for these.
 - Automatic starting values in other units or far from zero: [T749](T749-start-values-any-unit.md).
-- The fitted curve drawn for a Box-Cox model with lambda of -3 or below and values far from 1: the indices are right, the
-  curve loses digits.
-- Circle and ellipse fits of noisy points that lie almost on a line stop before the least-squares minimum, with only the
-  dependency warning.
-- A stability study with dates for times and both limits stops with "already beyond a limit at time 0": time 0 is the day
-  0 of the dates. Times since the first sample work.
-- Three-way ANOVA: Levene's test with two values per cell has a denominator of 0 (rounding noise decides).
+
+The other problems found here are fixed: circles and ellipses near a line ([T758](T758-implicit-fits-near-a-line.md)),
+stability studies with dates ([T759](T759-stability-dates.md)), the Box-Cox curve ([T760](T760-boxcox-curve.md)) and
+Levene's test with two values per cell ([T761](T761-levene-pairs.md)).
 
 ## Done when
 

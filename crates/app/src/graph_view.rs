@@ -2745,7 +2745,8 @@ fn update_legend_text(custom: &str, auto: &str) -> String {
     let valid: Vec<&str> = auto.lines().filter_map(|l| legend_plot_refs(l).first().copied()).collect();
     let mut kept: Vec<&str> = Vec::new();
     let mut mentioned: Vec<&str> = Vec::new();
-    for line in custom.split('\n') {
+    // No text has no line to keep.
+    for line in custom.split('\n').filter(|_| !custom.is_empty()) {
         let refs = legend_plot_refs(line);
         if !refs.is_empty() && !refs.iter().any(|r| valid.contains(r)) {
             continue;
@@ -2792,10 +2793,11 @@ mod legend_update_tests {
         // Plot 4 is gone, plot 3 is new, plot 1 keeps its custom text.
         let custom = "\\l(1) T = 5 K\n\\l(4) %(4)\nnote\n\\l(2) %(2)";
         assert_eq!(update_legend_text(custom, auto), "\\l(1) T = 5 K\nnote\n\\l(2) %(2)\n\\l(3) %(3)");
+        assert_eq!(update_legend_text("", auto), auto);
     }
 
     #[test]
-    fn keeps_a_title_with_a_percent_sign_and_a_line_with_sample_options() {
+    fn keeps_a_line_with_a_percent_sign_and_one_with_sample_options() {
         let auto = "\\l(1) %(1)\n\\l(2) %(2)";
         let custom = "Water, 50 %(v/v)\n\\l(1, s:5) first\n\\l(2) %(2)";
         assert_eq!(update_legend_text(custom, auto), custom);

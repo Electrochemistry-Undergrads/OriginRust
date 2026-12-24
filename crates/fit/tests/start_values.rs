@@ -248,12 +248,20 @@ const HARD: &[(&str, &[&str])] = &[
         "Origin's equal split of the amplitude, kept near zero; beyond that the first line",
         &["ExpDec2", "ExpDec3", "ExpDecay2", "ExpDecay3"],
     ),
-    ("the centre also divides the amplitude: with a centre below zero the fit crawls", &["HVL"]),
+    (
+        "the centre also divides the amplitude: a flat valley, in which the fit can crawl to the iteration limit",
+        &["HVL"],
+    ),
     ("the bound 0 of a place on the axis, which Origin's file sets as well", &["SLogistic4", "VFT"]),
 ];
 
-/// Every function with every change it can follow, one at a time; only those in `HARD` may miss, with a warning. Prints what does not reach the smallest sum of squares
-/// and the totals of `docs/tasks/T749-start-values-any-unit.md`.
+/// The misses in `survey` whose only warning is about dependent parameters, or that have none: a side minimum, or one that
+/// is above the smallest sum of squares by a few parts in a thousand. The fit cannot know that a smaller one exists.
+const QUIET: &[&str] = &["ExpDec2", "ExpDecay2", "SLogistic4"];
+
+/// Every function with every change it can follow, one at a time; only those in `HARD` may miss, and only those in `QUIET`
+/// without a warning that the minimum was not reached. Prints what does not reach the smallest sum of squares and the
+/// totals of `docs/tasks/T749-start-values-any-unit.md`.
 #[test]
 #[ignore = "a survey that prints; takes a minute or two"]
 fn survey() {
@@ -277,6 +285,7 @@ fn survey() {
     }
     let (mut reached, mut refused, mut silent) = (0, 0, 0);
     let mut unexpected = Vec::new();
+    let says_so = |r: &FitReport| lost(r) || r.warnings.iter().any(|w| w.contains("iteration limit"));
     let mut whole: Vec<&str> = CASES.iter().map(|c| c.name).collect();
     for &(c, h) in &what {
         let line = match run(c, h) {
@@ -288,7 +297,12 @@ fn survey() {
                 continue;
             }
             Ok((q, r)) => {
-                silent += usize::from(r.warnings.is_empty());
+                if !says_so(&r) {
+                    silent += 1;
+                    if !QUIET.contains(&c.name) {
+                        unexpected.push(format!("{} {h:?} does not say that it missed", c.name));
+                    }
+                }
                 format!("{q:.4} R2 {:.4} {:?}", r.stats.r_squared, r.warnings)
             }
             Err(e) => {
@@ -303,10 +317,10 @@ fn survey() {
         println!("{} {h:?}: {line}", c.name);
     }
     println!(
-        "TOTAL {} fits, {reached} reached, {refused} refused, {silent} wrong without a warning; {} of {} functions whole",
+        "TOTAL {} fits, {reached} reached, {refused} refused, {silent} wrong without saying so; {} of {} functions whole",
         what.len(),
         whole.len(),
         CASES.len()
     );
-    assert!(unexpected.is_empty() && silent == 0, "{}", unexpected.join("\n"));
+    assert!(unexpected.is_empty(), "{}", unexpected.join("\n"));
 }

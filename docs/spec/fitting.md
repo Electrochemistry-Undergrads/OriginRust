@@ -78,8 +78,7 @@ Origin's files compute starting values with helper routines that are not in the 
 - Exponentials: the asymptote is put just beyond the flat end of the data (2 % of the span), then `ln|y - y0|` is fitted by a line. ExpDec1 `t1 = -1/slope`; ExpDec2 splits the amplitude in two and uses `0.9 t` and `1.1 t` (as Origin's file does); ExpDec3 uses `0.8 t, t, 1.2 t`; ExpAssoc starts both phases equal.
 - Sigmoids: the end levels are the data extremes ordered by the trend, the centre is where the data cross the middle level, Boltzmann `dx = range/20`, Logistic `p = 3`, Hill `Vmax = max(y)`, `n = 1`, DoseResp `p = 1`.
 - Line, Parabola, Cubic, Poly: least squares. Allometric1 and Power: fit in logarithms.
-- Sine: offset is the mean, amplitude half the range, half-period from the strongest Fourier component, centre from the position of the maximum. The centre is the first one after X = 0; for data that begin farther from zero than their own length it stays near the data (T749), because there a small error of the period would shift the phase by whole periods.
-- DoseResp `p = 1` unless the steepness of the data differs from it more than 30 times (T749: X in another unit).
+- Sine: offset is the mean, amplitude half the range, half-period from the strongest Fourier component, centre from the position of the maximum. The centre is the first one after X = 0.
 
 Gaussian has parameters (y0, xc, A, w) with `A` the area and `w` the FWHM: its guess is `A = area`, `w = FWHM`. Every guess was checked against its function's parameter order and conventions (FWHM or sigma, area or height).
 
@@ -87,11 +86,20 @@ A test fits every function with a hand-written guess (57 cases; a test also fail
 
 ### Any unit and offset (T749)
 
-Moving X or Y or changing a unit must give the same curve. None of this section comes from Origin; what Origin does with such data was **not measured**. The functions with a hand-written guess (the list above) keep it unchanged for data that begin within one length of their X range from X = 0. Sine and DoseResp have the exceptions named above; ExpAssoc, whose equal phases are Argos's choice, is moved for every shift.
+Moving X or Y or changing a unit must give the same curve. None of this section comes from Origin; what Origin does with such data was **not measured**.
 
-**Trials** (`crates/fit/src/start.rs`). The other functions started every parameter at 1 before, which suits data of about that size only. Now shapes of the size of the data are tried: places and lengths are parts of the X range or of the peak in the data, rates one over a length, exponents plain numbers. All parameters in which the function is linear are solved by least squares for each trial, within their bounds, so no unit of Y enters. Functions that become linear when turned round (`1/y`, `ln y`, `x/y`) use that, weighted so that the errors are those of y. The trial with the smallest sum of squares starts the fit. Trials move with the data, so the same one wins in every unit. At most 200 points are compared, more of them around the peak.
+**The choice is made after fitting** (`crates/fit/src/choose.rs`). The usual start (the hand-written guess of the list above, else 1 for every parameter) is always one of the candidates. Where there are others, the first of them and the usual start are fitted to the end, and the fit goes on from the one with the smaller sum of squares. So a fit never ends above the one from the usual start (for more than 200 points this holds on the thinned points described below). If the two agree, or the first one leaves nothing but noise (neighbouring residuals differ as much as distant ones and change sign often, 15 points or more), the search ends there. Otherwise the other candidates get 10 iterations each, and the best two of them are fitted to the end as well.
 
-**Moved data.** In some functions a shift or a unit of X goes into another parameter: `A exp(-x/t)` moved by `x0` has the amplitude `A exp(x0/t)`, and `A x^P` in another unit the amplitude `A u^-P`. There the amplitude and `t` or `P` can only change together and the iteration crawls. For data farther from zero than their own length (exponentials, broken lines, ratios of polynomials, the logistic functions without a centre), or in a unit that makes the range smaller than 1e-3 or larger than 1000 (Power0, Power1, BlNeld), the function is first fitted to the data moved to zero or divided by their range. The result is turned back by the function's own rule and starts the real fit. This applies to ExpDec1 and the other exponentials with a hand-written guess too; their minimum is the same.
+- The report is that of a plain fit from the chosen values: its iterations and warnings are those of that fit. The iterations of the search are not counted.
+- A function for which there is no other candidate starts from its guess at once. That holds for the functions with a hand-written guess on data that begin within one length of their X range from X = 0, so their results are the same to the last digit. Exceptions: DoseResp when the steepness of the data differs from the guess more than 30 times, Exponential when the curve flattens towards the end, Hill when the data begin above a fifth of their largest Y, and ExpAssoc (whose equal phases are Argos's choice) when they do not begin at 0. These get a second guess.
+- Parameters that are held, or whose values are typed, are known: they have these values in every candidate and the others are solved with them. If every parameter has a typed value nothing is searched and the fit starts from exactly these values. Bounds hold for the candidates too.
+- Weights enter every comparison. Points with less than a hundredth of the middle weight are also left out once, for the guess and for the trials: a far outlier with an honest large error would else decide what they see.
+- With more than 200 points the candidates are compared on about 200 of them, spread evenly and with more of them around the peak, and the fit of all points starts from the values at which they end. When only the starting values are asked for (0 iterations, the preview of the window) the search uses at most 100 iterations for each candidate.
+- In a global fit the search runs for each data set by itself. There a free offset `x0` of ExpDecay or ExpGrow starts at the first X of its data set when the data lie far from zero, so that the amplitudes of sets recorded at different times are of one size and can be shared.
+
+**Trials** (`crates/fit/src/start.rs`). The functions without a hand-written guess started every parameter at 1 before, which suits data of about that size only. Now shapes of the size of the data are tried: places and lengths are parts of the X range or of the peak in the data, rates one over a length, exponents plain numbers. All parameters in which the function is linear are solved by least squares for each trial, within their bounds, so no unit of Y enters. Functions that become linear when turned round (`1/y`, `ln y`, `x/y`) use that, weighted so that the errors are those of y. The best eight that differ are the candidates. Trials move with the data, so the same ones win in every unit.
+
+**Moved data.** In some functions a shift or a unit of X goes into another parameter: `A exp(-x/t)` moved by `x0` has the amplitude `A exp(x0/t)`, and `A x^P` in another unit the amplitude `A u^-P`. There the amplitude and `t` or `P` can only change together and the iteration crawls. For data farther from zero than their own length (exponentials, broken lines, ratios of polynomials, the logistic functions without a centre, Sine), or in a unit that makes the range smaller than 1e-3 or larger than 1000 (Power0, Power1, BlNeld), the function is first fitted to the data moved to zero or divided by their range. The result, turned back by the function's own rule, is a candidate.
 
 **What cannot work.** The numbers themselves set the limit, and the fit then warns (section 4) or refuses:
 
@@ -104,18 +112,22 @@ Moving X or Y or changing a unit must give the same curve. None of this section 
 
 Subtract a constant from X, or take another unit, for these.
 
-**What stays hard.** ExpDec2, ExpDec3, ExpDecay2 and ExpDecay3 start as Origin's file does, with an equal split of the amplitude. For data that begin away from zero, but by less than their own length, this start can end short of the minimum, as before T749; the fit warns (iteration limit, dependent parameters or a singular matrix). Three phases (ExpGro3) lie in a flat valley: the times are searched one by one before the fit, which can still end within some percent of the smallest sum of squares. HVL divides by its centre and crawls to the iteration limit when that is below zero. The place `x0` of VFT and `xc` of SLogistic4 has the lower bound 0, so these cannot follow a shift beyond it.
+**What stays hard.**
 
-**Test.** `crates/fit/tests/start_values.rs` has a data set for every library function with one X (190; Poly, whose ten coefficients need some held fixed, is in `library_fits.rs`). The smallest sum of squares of each comes from scipy (`tools/start-values-ref.py`, a check only). The fit from the automatic start must reach it within 0.1 %, as it is, shifted, and in other units. ExpGro3 may be 10 % above it, for the reason above. The shift is smaller for the functions that lose their digits (listed in the test). The ignored test `survey` tries each change alone, 2932 fits with shifts from half a range to 1.7e9 and units from 1e-12 to 1e12:
+- A sum of squares can have several minima. A fit that ends in a side minimum often has no warning: nothing at that place tells that a smaller one lies elsewhere. In the comparisons below this happened mostly with sums of two peaks or terms (CCE, ECS, BiHill, DoubleBoltzmann) and with Carreau, PsdVoigt2 and Power0.
+- ExpDec2, ExpDec3, ExpDecay2, ExpDecay3, ExpGro2 and ExpGrow2 start as Origin's file does, with an equal split of the amplitude and lengths that differ by 10 or 20 %. The fit can end with two equal terms, on ordinary data too, as before T749. It then warns of dependent parameters or a singular matrix.
+- Three phases (ExpGro3) lie in a flat valley: the times are searched one by one before the fit, which can still end within some percent of the smallest sum of squares.
+- HVL divides by its centre. Its valley is flat, and the fit can stop at the iteration limit on ordinary data as well as with a centre below zero.
+- The place `x0` of VFT and `xc` of SLogistic4 has the lower bound 0, so these cannot follow a shift beyond it.
+- Older hand-written guesses that were not changed: LogNormal, Voigt, PsdVoigt1 and 2, and RectHyperbola can miss the minimum on data that show only a part of the curve or point the other way, Sine and SineSqr on unevenly spaced X.
 
-| | before T749 | after |
-| --- | --- | --- |
-| reach the smallest sum of squares | 1508 | 2829 |
-| refused ("not defined at the starting parameters") | 183 | 10 |
-| wrong without any warning | 45 | 0 |
-| functions that reach it with every change (of 190) | 34 | 148 |
+**Test.** `crates/fit/tests/start_values.rs` has a data set for every library function with one X (190; Poly, whose ten coefficients need some held fixed, is in `library_fits.rs`). The smallest sum of squares of each comes from scipy (`tools/start-values-ref.py`, a check only). The fit from the automatic start must reach it within 0.1 %, as it is, shifted, and in other units. ExpGro3 may be 10 % above it, for the reason above. The shift is smaller for the functions that lose their digits (listed in the test). `start_choice.rs` has the other data: noise of 5 %, a part of the curve, an outlier, a bad point with little weight, each parameter held in turn, an offset typed or held at the first X, bounds, equal Y, a global fit; the sum of squares must not be above that of the true curve. A unit test in `choose.rs` compares with the fit from the usual start.
 
-The functions that miss are named with the reason in the test (`HARD`).
+The ignored test `survey` tries each change alone, 2932 fits with shifts from half a range to 1.7e9 and units from 1e-12 to 1e12. The numbers hold for this one data set per function (60 even points, 0.5 % of regular "noise") and say nothing about other data:
+
+@@TABLE@@
+
+The functions that miss are named with the reason in the test (`HARD`, and `QUIET` for those that do not say so).
 
 ### Auto Parameter Initialization (T331)
 

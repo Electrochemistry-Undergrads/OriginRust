@@ -28,25 +28,34 @@ values after one step without a warning, and Power1 at 1.7e9 ended as a flat lin
 ## What was done
 
 - `crates/fit/src/start.rs`: functions without a hand-written guess, which started every parameter at 1, now try shapes of
-  the size of the data, with the linear parameters solved for each. Data far from zero or in an extreme unit are first
+  the size of the data, with the linear parameters solved for each. Data far from zero or in an extreme unit are also
   fitted moved or rescaled where an amplitude has to take up the change, and the result is turned back.
+- `crates/fit/src/choose.rs`: the choice is made after fitting. The former start is always one of the candidates, so no fit
+  ends above the one it gives. Held and typed values, bounds and weights count in every candidate; with a value typed for
+  every parameter nothing is searched. More than 200 points are thinned for the comparison.
 - The hand-written guesses, among them those that follow Origin, are the same to the last digit at ordinary places and
-  units. ExpAssoc (not Origin's) is the exception for data that do not begin at 0.
+  units, and their functions start from them at once. DoseResp, Exponential, Hill and ExpAssoc get a second guess where the
+  first one does not suit the data, and every guess is made once more without the points that hardly have any weight.
+- `crates/fit/src/global.rs`: a global fit starts a free offset of X at the first X of each data set far from zero.
 - `crates/fit/src/nlsf.rs`: QR steps for nearly dependent parameters; warnings for a fit that stopped short, a level curve,
   a parameter without effect and one that needs more digits than a number has.
+- GammaCDF no longer panics when `x/b` leaves the range of the numbers.
 - The fits of Origin's 25 reference data sets, from Origin's starting values and from Argos's own, give the same digits as
   before.
 
 ## Results
 
-Of 2932 fits (190 functions, one change of place or unit at a time) 2829 reach the smallest sum of squares found by scipy,
-before 1508. 10 are refused (183), 0 are wrong without a warning (45). Test: `crates/fit/tests/start_values.rs`; the ignored
-test `survey` prints the numbers.
+@@RESULTS@@
 
 ## Left
 
 - What the numbers cannot hold: exponentials without an offset of X far from zero, `b^x` in extreme units, polynomials at
   1e6 and above. The fit warns or refuses; fitting.md lists them.
-- ExpDec2, ExpDec3, ExpDecay2 and ExpDecay3 on data that begin less than one range length away from zero can stop short, with a
+- A fit can end in a side minimum without a warning, mostly with sums of two peaks or terms. More trial shapes would help
+  CCE, ECS, Langevin, Carreau and similar functions.
+- ExpDec2, ExpDec3, ExpDecay2, ExpDecay3, ExpGro2 and ExpGrow2 can end with two equal terms, on ordinary data too, with a
   warning, as before. Their start follows Origin's file, so it was kept.
-- HVL with a centre below zero can stop at the iteration limit; VFT and SLogistic4 have a place with the lower bound 0.
+- HVL can stop at the iteration limit, on ordinary data too; it needs better trials. VFT and SLogistic4 have a place with the
+  lower bound 0.
+- Older hand-written guesses that miss some data: LogNormal, Voigt, PsdVoigt1 and 2, RectHyperbola, Sine and SineSqr with
+  uneven X.

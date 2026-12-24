@@ -1423,16 +1423,6 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
         {
             s.values(pd.start, pd.end).for_each(add);
         }
-        // Vector XYXY: the arrows' end points count for the axes too.
-        if let Some(v) = &pd.vector {
-            for &(ex, ey) in &v.ends()[pd.start.min(v.ends().len())..pd.end.min(v.ends().len())] {
-                if dim == Dim::X {
-                    add(pd.display_x(ex));
-                } else {
-                    add(pd.display_y(ey));
-                }
-            }
-        }
         if let Some(hex) = &pd.hex {
             if let Some((x0, x1, y0, y1)) = hex.extent() {
                 if dim == Dim::X {
@@ -1516,6 +1506,16 @@ fn range_of(pds: &[&PlotData<'_>], dim: Dim, scale: ScaleKind, skip_zeros: bool)
             let (x, y) = (pd.x_at(i), pd.y_at(i));
             if !(x.is_finite() && y.is_finite()) {
                 continue;
+            }
+            // Vector plots: a row that lacks a number for its arrow is left out whole, as Origin does.
+            if let Some(v) = &pd.vector {
+                if !v.complete(i) {
+                    continue;
+                }
+                // Vector XYXY: the arrow's end point counts for the axes too.
+                if let Some(&(ex, ey)) = v.ends().get(i) {
+                    add(if dim == Dim::X { pd.display_x(ex) } else { pd.display_y(ey) });
+                }
             }
             let raw = pd.stacked_raw.as_ref().and_then(|raw| raw.get(i).copied());
             match raw {

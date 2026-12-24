@@ -8201,8 +8201,19 @@ draw a black 0.5 pt shaft and a closed 30-degree head, 4.5 pt (XYAM) or 6.5 pt (
   float. 249 cases are the fixture of `crates/core/tests/origin_vector_hist.rs` (tolerance 2.4e-7 relative, the
   float's precision). The two captures above are 24/(100 + 50) = 0.16 and 24/(2 + 0.5) = 9.6. Masked rows were
   not measured. XYXY has no multiplier.
-- **XYXY automatic ranges** are those of a scatter plot of all start and end points together (30 of 30 random
-  cases equal in from, to and increment). Argos already counts both ends.
+- **XYXY automatic ranges**, with all values present on linear axes, are those of a scatter plot of all start
+  and end points together (30 of 30 random cases equal in from, to and increment). An arrow with any of X1, Y1,
+  X2 or Y2 missing is left out whole: with X1 = {1, 2, 10}, Y1 = {1, 2, 10}, X2 = {2, 3, 11}, Y2 = {2, 3, 11}
+  and the third value of any one column missing, Origin at margin 0 gives 1..3 on both axes (4 of 4 cases), and
+  so does Argos.
+- **XYAM rows without an angle or a magnitude** do not count either: the same X1 and Y1 with the third angle or
+  magnitude missing give axes ending near 2.03 and 2.00 at margin 0, not 10 (2 cases, page space; real world
+  space not measured, Argos leaves the row out there too). Rows hidden by a data filter draw no arrow and do not
+  count in Argos (Argos's choice, as for other plots; not measured).
+- **Known difference, log axes:** Origin counts an arrow's start point only when both its coordinates can be
+  shown, and its end only when both ends can; Argos tests each coordinate against its own axis. With the values
+  above and X2 = -5 on a log X axis Origin gives Y 1..10, and Argos's Y takes in the end's 11; with
+  X1 = -10 and X2 = 50 Origin gives X 1..3 and Y 1..3, and Argos takes in 50 and 10.
 - **XYAM automatic ranges** are not those of the start points: 19 of 30 random cases differ from a scatter plot
   of the same points, always by reaching further (X 0.0015..0.51 gave -0.1..1 where the scatter plot has
   -0.05..0.6). The arrows' page lengths seem to enter; the rule is **not known**, and Argos still uses the start

@@ -5,7 +5,8 @@
 samples using the plot's arrow style. Plot Details > Vector now edits shaft color and width and
 head length, angle and Closed/Open style for both kinds. XYAM also has the position, multiplier
 and angle units. The initial multiplier now follows Origin's rule, `24 / (max + max(min, 0))`
-(graphing 30, 249 measured cases); XYXY ranges were confirmed (both ends). Open: Origin's XYAM automatic
+(graphing 30, 249 measured cases); XYXY ranges take in both ends, and an arrow or row
+with a missing value is left out of the ranges. Open: log axes with nonpositive ends (graphing 30), Origin's XYAM automatic
 range reaches beyond the start points by a rule not yet known, masked rows in the multiplier, and the 3D
 vector multiplier. Formatting, strict
 workspace Clippy, Nextest (4,526 passed and

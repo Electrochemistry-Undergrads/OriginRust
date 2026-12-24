@@ -53,8 +53,8 @@ fn sheet_column(h: &Harness<'static, ArgosApp>, sheet: usize, name: &str) -> Vec
 #[test]
 fn the_integrate_page_sets_the_window_and_the_quantities() {
     let mut h = open("pa-window");
-    for _ in 0..3 {
-        click(&mut h, "Next");
+    for _ in 0..4 {
+        pick(&mut h, Role::Button, "Next");
     }
     let anchors = h.get_by_role_and_label(Role::RadioButton, "Width by Anchor Points");
     assert!(anchors.accesskit_node().is_disabled(), "the constant baseline has no anchor points");
@@ -91,16 +91,16 @@ fn the_integrate_page_sets_the_window_and_the_quantities() {
 #[test]
 fn the_fit_page_sets_function_bounds_and_properties() {
     let mut h = open("pa-fit-properties");
-    for _ in 0..3 {
-        click(&mut h, "Next");
+    for _ in 0..4 {
+        pick(&mut h, Role::Button, "Next");
     }
     pick(&mut h, Role::CheckBox, "All Peaks");
-    for _ in 0..3 {
-        click(&mut h, "Prev");
+    for _ in 0..4 {
+        pick(&mut h, Role::Button, "Prev");
     }
     pick(&mut h, Role::RadioButton, "Fit Peaks");
     for _ in 0..3 {
-        click(&mut h, "Next");
+        pick(&mut h, Role::Button, "Next");
     }
     // Find Peaks page: the width may grow by 1 % and not shrink.
     pick(&mut h, Role::ComboBox, "Preset Bounds by");
@@ -108,7 +108,7 @@ fn the_fit_page_sets_function_bounds_and_properties() {
     pick(&mut h, Role::CheckBox, "Width(%)");
     number(&mut h, "Width(%)", 0, "0");
     number(&mut h, "Width(%)", 1, "1");
-    click(&mut h, "Next");
+    pick(&mut h, Role::Button, "Next");
     pick(&mut h, Role::ComboBox, "Function");
     h.get_by_label("Lorentz").scroll_to_me();
     settle(&mut h);
@@ -133,6 +133,6 @@ fn the_fit_page_sets_function_bounds_and_properties() {
     assert!((w20[0] / width[0] - 2.0).abs() < 1e-6, "{w20:?} {width:?}");
     assert!(sheet_column(&h, results, "Center Grvty").iter().all(|v| v.is_nan()));
     assert!(sheet_column(&h, results, "Resolution")[0] > 1.0);
-    // y0 and three parameters per peak.
-    assert_eq!(sheet_column(&h, parameters, "Value").len(), 7);
+    // y0, the slope and three parameters per peak.
+    assert_eq!(sheet_column(&h, parameters, "Value").len(), 8);
 }

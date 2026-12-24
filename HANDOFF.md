@@ -51,6 +51,8 @@ GitHub: renumber them if the board already used them.
   code take `util::spread`, `flat` and `rounding_at` (calc) or `rounding.rs` (fit), not a comparison with 0.
 - **Statistics on Columns (T763):** every quantity Origin documents, weights and the variance divisor; the default output is
   as before. A new quantity goes into `StatQuantity`, which feeds the window, the command line and the MCP server.
+- **FFT (T765):** complex signals, windows of the inverse FFT and result graphs; both tools can be recalculated. A link reads
+  the column its options name too: ask `AnalysisLink::sources`, not `columns`, what a result depends on.
 
 ## Cloud session of 2026-12-22 (second session, branch `claude/sharp-tesla-vxnz7a`)
 

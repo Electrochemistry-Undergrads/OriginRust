@@ -238,6 +238,37 @@ fn downward_peaks_are_fitted_without_a_baseline() {
     assert!(e.contains("cannot be negative"), "{e}");
 }
 
+/// Multiple Peak Fit: the centres are given and there is no baseline. Which way the peaks point is read off the data.
+#[test]
+fn downward_peaks_are_fitted_at_the_given_centres() {
+    let g = |x: f64, c: f64, s: f64| (-0.5 * ((x - c) / s).powi(2)).exp();
+    let one = |sign: f64, shape: PeakShape| {
+        // On the levels 2 and -2.
+        let (mut p, _, y) = project(move |x| sign * (g(x, 6.0, 0.4) + 0.6 * g(x, 13.0, 0.5)) - sign * 2.0 - 0.5);
+        let mut s = spec();
+        s.chain.baseline = ChainBaseline::None;
+        s.integrate = false;
+        s.centers = vec![6.1, 12.8];
+        run(&mut p, y, PeakChainSpec { fit: Some(fit(shape)), ..s })
+    };
+    for sign in [1.0, -1.0] {
+        for shape in [PeakShape::Gauss, PeakShape::GaussAmp, PeakShape::PsdVoigt1, PeakShape::Bigaussian] {
+            let r = one(sign, shape).unwrap();
+            let t = r.table.unwrap();
+            for (k, (c, h)) in [(6.0, 1.0), (13.0, 0.6)].into_iter().enumerate() {
+                let (center, height) = (at(&t, k, "Fit center"), at(&t, k, "Fit height"));
+                assert!((center - c).abs() < 1e-4, "{} {sign}: {center}", shape.name());
+                assert!((height - sign * h).abs() < 1e-4, "{} {sign}: {height}", shape.name());
+                assert_eq!(at(&t, k, "Height").signum(), sign);
+            }
+        }
+    }
+    for shape in [PeakShape::PearsonVII, PeakShape::Ecs, PeakShape::Pulse, PeakShape::Sine] {
+        let e = one(-1.0, shape).unwrap_err().to_string();
+        assert!(e.contains("cannot be negative"), "{e}");
+    }
+}
+
 /// Settings written before T800 (peak themes) load, with nothing of the new kind on.
 #[test]
 fn settings_saved_before_load_and_give_the_same_result() {

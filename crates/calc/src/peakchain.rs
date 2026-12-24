@@ -832,7 +832,8 @@ pub fn analyze_peaks(x: &[f64], y: &[f64], opts: &ChainOptions) -> Result<ChainR
 /// [`analyze_peaks`] with the peaks given by their X instead of searched (Origin's Multiple Peak
 /// Fit, where the user picks the centres): each centre becomes the data point nearest to it (two
 /// centres on one point give one peak), the search, its filter and the width filter are skipped,
-/// and heights, widths and limits are measured above the lowest point of the corrected curve.
+/// and heights, widths and limits are measured above the lowest point of the corrected curve. When the
+/// centres are those of downward peaks, they are measured below its highest point, and are negative.
 pub fn analyze_peaks_at(x: &[f64], y: &[f64], opts: &ChainOptions, centers: &[f64]) -> Result<ChainResult, ChainError> {
     chain(x, y, opts, Some(centers), false)
 }
@@ -847,6 +848,25 @@ pub fn analyze_peaks_from_zero(
     centers: Option<&[f64]>,
 ) -> Result<ChainResult, ChainError> {
     chain(x, y, opts, centers, true)
+}
+
+/// Whether the peaks at the rows `picks` (rising) of the curve `c` are downward ones taken together: whether the
+/// curve rises more than it falls on the way from a pick to the middle between it and its neighbours, on the
+/// side where it does so less. A curve that only rises or only falls past a pick says nothing.
+fn point_down(c: &[f64], picks: &[usize]) -> bool {
+    let (mut falls, mut rises) = (0.0, 0.0);
+    for (k, &p) in picks.iter().enumerate() {
+        let from = if k > 0 { picks[k - 1].midpoint(p) } else { 0 };
+        let to = picks.get(k + 1).map_or(c.len() - 1, |&q| p.midpoint(q));
+        let (mut fall, mut rise) = (f64::INFINITY, f64::INFINITY);
+        for side in [&c[from..=p], &c[p..=to]] {
+            fall = fall.min(c[p] - side.iter().copied().fold(f64::INFINITY, f64::min));
+            rise = rise.min(side.iter().copied().fold(f64::NEG_INFINITY, f64::max) - c[p]);
+        }
+        falls += fall;
+        rises += rise;
+    }
+    rises > falls
 }
 
 /// The anchor points Width by Anchor Points uses: those of Origin's User Defined baseline modes.
@@ -925,8 +945,12 @@ fn chain(
             let mut idx: Vec<usize> = centers.iter().filter(|c| c.is_finite()).map(|&c| nearest(c)).collect();
             idx.sort_unstable();
             idx.dedup();
-            let floor = corrected.iter().copied().fold(f64::INFINITY, f64::min);
-            let lifted: Vec<f64> = corrected.iter().map(|v| v - floor).collect();
+            let level = if point_down(&corrected, &idx) {
+                corrected.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+            } else {
+                corrected.iter().copied().fold(f64::INFINITY, f64::min)
+            };
+            let lifted: Vec<f64> = corrected.iter().map(|v| v - level).collect();
             integrate(&xv, &lifted, integrand, &idx, opts.limits, &anchors)
         }
         None => {
@@ -1248,6 +1272,31 @@ mod tests {
         let r = analyze_peaks_at(&x, &y, &ChainOptions::default(), &[5.0, 14.0]).unwrap();
         assert_eq!(r.peaks.iter().map(|p| p.center).collect::<Vec<_>>(), vec![5.0, 14.0]);
         assert!(analyze_peaks_at(&x, &y, &ChainOptions::default(), &[]).unwrap().peaks.is_empty());
+    }
+
+    /// Given centres of downward peaks: the mirrored curve gives the mirrored numbers.
+    #[test]
+    fn given_centres_can_be_downward_peaks() {
+        let x = grid();
+        let up: Vec<f64> = x.iter().map(|&x| 3.0 + gauss(x, 5.0, 0.4, 1.0) + gauss(x, 14.0, 0.6, 0.5)).collect();
+        let down: Vec<f64> = up.iter().map(|y| -y).collect();
+        // One centre on the slope of its peak, and one peak alone beside the larger one.
+        for centers in [&[5.2, 14.0][..], &[14.0]] {
+            let a = analyze_peaks_at(&x, &up, &ChainOptions::default(), centers).unwrap().peaks;
+            let b = analyze_peaks_at(&x, &down, &ChainOptions::default(), centers).unwrap().peaks;
+            assert_eq!(a.len(), centers.len());
+            for (a, b) in a.iter().zip(&b) {
+                assert!(a.height > 0.0, "{}", a.height);
+                assert_eq!((a.height, a.area, a.fwhm), (-b.height, -b.area, b.fwhm));
+                assert_eq!((a.left_x, a.right_x), (b.left_x, b.right_x));
+            }
+        }
+        // Small upward peaks on a falling background stay upward ones, below the middle of the data or not.
+        let y: Vec<f64> = x.iter().map(|&x| 10.0 * (-x / 3.0).exp() + gauss(x, 15.0, 0.4, 0.2)).collect();
+        assert!(analyze_peaks_at(&x, &y, &ChainOptions::default(), &[15.0]).unwrap().peaks[0].height > 0.0);
+        // A curve that only falls has no direction.
+        let y: Vec<f64> = x.iter().map(|&x| -x).collect();
+        assert!(analyze_peaks_at(&x, &y, &ChainOptions::default(), &[3.0]).unwrap().peaks[0].height > 0.0);
     }
 
     /// Min&Max with the further quantities: Y = 0 as the lower edge, and each direction's own whole curve.

@@ -343,6 +343,10 @@ pub struct FitOptions {
     /// instrumental weighting).
     pub scale_errors: Option<bool>,
     pub algorithm: Algorithm,
+    /// The damping (lambda) the first iteration starts from: `None` is Origin's 1e-3 for a new fit.
+    /// Give the [`FitReport::damping`] of the last one to go on with it, as Origin's NLFit window does
+    /// between presses of 1 Iteration.
+    pub damping: Option<f64>,
 }
 
 impl Default for FitOptions {
@@ -354,6 +358,7 @@ impl Default for FitOptions {
             confidence_level: 0.95,
             scale_errors: None,
             algorithm: Algorithm::LevenbergMarquardt,
+            damping: None,
         }
     }
 }
@@ -615,7 +620,7 @@ impl<'a> Fitter<'a> {
             // Origin's damping: the diagonal of J'J is scaled by (1 + lambda). Lambda starts at 1e-3,
             // is divided by 10 after every step that does not raise the sum of squares and
             // multiplied by 10 after a step that does. See docs/spec/fitting.md.
-            lambda: INITIAL_DAMPING,
+            lambda: opts.damping.filter(|l| l.is_finite() && *l > 0.0).unwrap_or(INITIAL_DAMPING),
             iterations: 0,
             converged: nfree == 0,
             warnings,
@@ -872,6 +877,7 @@ impl<'a> Fitter<'a> {
             iterations,
             converged,
             mut warnings,
+            lambda,
             ..
         } = self;
         let status = if converged { FitStatus::Converged } else { FitStatus::MaxIterations };
@@ -1025,6 +1031,7 @@ impl<'a> Fitter<'a> {
             residuals,
             status,
             warnings,
+            damping: (opts.algorithm == Algorithm::LevenbergMarquardt).then_some(lambda),
         }
     }
 }

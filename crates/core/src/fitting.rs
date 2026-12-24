@@ -183,6 +183,10 @@ pub struct FitRequest {
     /// Robust fit and outlier removal by ROUT at this false discovery rate Q, for example 0.01 (T535; nonlinear
     /// unweighted fits only, see [`argos_fit::rout`]). `None`: an ordinary fit.
     pub rout: Option<f64>,
+    /// The damping (lambda) a nonlinear fit starts from instead of Origin's 1e-3: the [`FitReport::damping`] of
+    /// the last iteration, which the NLFit window hands on as long as nothing about the fit changes
+    /// (`docs/spec/fitting.md` section 3). Not used with ROUT, the simplex algorithm or a closed-form fit.
+    pub damping: Option<f64>,
 }
 
 impl FitRequest {
@@ -214,6 +218,7 @@ impl FitRequest {
             auto_init: true,
             surface: None,
             rout: None,
+            damping: None,
         }
     }
 }
@@ -249,6 +254,8 @@ pub struct FitData {
     pub auto_init: bool,
     /// See [`FitRequest::rout`].
     pub rout: Option<f64>,
+    /// See [`FitRequest::damping`].
+    pub damping: Option<f64>,
 }
 
 /// Computes the bands of a fitted model at the given x values and confidence level.
@@ -576,6 +583,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         };
         let source_label = column_label(column);
         let source_name = column.display_name().to_string();
@@ -960,6 +968,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: request.rout,
+            damping: request.damping,
         })
     }
 
@@ -1014,6 +1023,7 @@ impl Project {
         };
         go.max_iterations = first.max_iterations;
         go.algorithm = first.algorithm;
+        go.damping = requests[0].damping;
         go.tolerance = first.tolerance;
         go.confidence_level = first.confidence_level;
         let scaled = first.scale_errors || first.weighting == FitWeighting::None;
@@ -1449,6 +1459,8 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 tolerance: d.tolerance,
                 scale_errors: Some(scale_errors(d)),
                 algorithm: d.algorithm,
+                // ROUT runs several fits of its own; each starts afresh.
+                damping: d.damping.filter(|_| d.rout.is_none()),
             };
             let report = match d.rout {
                 Some(q) => argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
@@ -1544,6 +1556,7 @@ mod tests {
             residuals,
             status: FitStatus::Exact,
             warnings: vec!["a test warning".into()],
+            damping: None,
         };
         Ok(FittedModel {
             report,
@@ -1587,6 +1600,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         };
         let m = run_engine(&FitModel::Polynomial { order: 5 }, &[], &d).unwrap();
         let worst = x.iter().zip(&m.report.fitted).map(|(x, f)| ((m.curve)(*x) - f).abs()).fold(0.0, f64::max);
@@ -2247,6 +2261,7 @@ mod tests {
             algorithm: Algorithm::LevenbergMarquardt,
             auto_init: true,
             rout: None,
+            damping: None,
         }
     }
 

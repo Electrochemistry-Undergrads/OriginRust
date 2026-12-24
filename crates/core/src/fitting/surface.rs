@@ -196,6 +196,7 @@ impl Project {
             algorithm: request.algorithm,
             auto_init: request.auto_init,
             rout: None,
+            damping: request.damping,
         };
         let ys = pick(&y_all);
         let source_label = format!("{}, {}, {}", column_label(x_col), column_label(y_col), column_label(z_col));
@@ -217,6 +218,7 @@ impl Project {
             tolerance: data.tolerance,
             scale_errors: Some(scale_errors(&data)),
             algorithm: data.algorithm,
+            damping: data.damping,
         };
         let report = nlsf::fit_xyz(&func, &data.x, &ys, &data.y, &opts)?;
         if report.fitted.len() != data.y.len() || report.residuals.len() != data.y.len() {

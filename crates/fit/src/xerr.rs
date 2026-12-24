@@ -180,6 +180,7 @@ pub fn fit_linear_xerr(
         residuals,
         status: FitStatus::Exact,
         warnings,
+        damping: None,
     })
 }
 

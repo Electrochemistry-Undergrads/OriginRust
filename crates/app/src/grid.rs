@@ -2975,13 +2975,18 @@ fn body_cell(
     response.context_menu(|ui| {
         let before = actions.len();
         let menu = menus::cell_menu_for(
-            noted.is_some(),
             (column.id, r),
-            cell_graph.is_some(),
-            cell_sparkline.is_some(),
-            cell_image,
-            cell_arrow.is_some(),
-            (look_of_cell.rich_text, look_of_cell.wrap, look_of_cell.float),
+            menus::CellState {
+                noted: noted.is_some(),
+                graph: cell_graph.is_some(),
+                sparkline: cell_sparkline.is_some(),
+                image: cell_image,
+                arrow: cell_arrow.is_some(),
+                rich_text: look_of_cell.rich_text,
+                wrap: look_of_cell.wrap,
+                float: look_of_cell.float,
+                calculated: column.calculated(),
+            },
         );
         menus::show_context(ui, &menu, &book_ctx(book_id, state), actions);
         // A note belongs to the right-clicked cell even inside a larger selection.
@@ -3317,8 +3322,8 @@ fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
 const NOTE_POPUP_LINES: usize = 20;
 const NOTE_POPUP_CHARS: usize = 1500;
 
-/// The note as the hover popup shows it: cut to about 20 lines / 1,500 characters, ending with "…".
-fn popup_text(note: &str) -> String {
+/// The note (or a long value in Insert Variables) as the hover popup shows it: cut to about 20 lines / 1,500 characters, ending with "…".
+pub(crate) fn popup_text(note: &str) -> String {
     let mut out = String::new();
     for (i, line) in note.lines().enumerate() {
         let used = out.chars().count();

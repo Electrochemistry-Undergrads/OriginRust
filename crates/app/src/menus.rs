@@ -206,6 +206,12 @@ pub enum Cmd {
         column: ColumnId,
         row: usize,
     },
+    /// A data cell's Insert Variables... (T820); `calculated` is why the column's cells cannot be written.
+    InsertVariable {
+        column: ColumnId,
+        row: usize,
+        calculated: Option<&'static str>,
+    },
     /// A data cell's Insert Graph... (T194).
     InsertCellGraph {
         column: ColumnId,
@@ -2963,20 +2969,27 @@ pub fn label_cell_menu(read_only: bool) -> Vec<Entry> {
     ]
 }
 
-/// The menu of a data cell; `noted` when the cell has a note (Edit/Delete Note instead of Add);
-/// `cell` is the right-clicked cell, `graph` whether it shows a graph (T194) and `sparkline` whether it
-/// draws a sparkline (T200); `image` whether it shows a picture (T202); `arrow` whether it has an arrow
-/// (T205); `rich_text`, `wrap` and `float` whether the cell's Set Data Style > Rich Text (T208), Wrap Text
-/// (T753) and Float (T214) are on.
-pub fn cell_menu_for(
-    noted: bool,
-    cell: (ColumnId, usize),
-    graph: bool,
-    sparkline: bool,
-    image: bool,
-    arrow: bool,
-    (rich_text, wrap, float): (bool, bool, bool),
-) -> Vec<Entry> {
+/// What the menu of a data cell depends on.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CellState {
+    /// The cell has a note: Edit and Delete Note instead of Add Note.
+    pub noted: bool,
+    /// The cell shows a graph (T194), a sparkline (T200), a picture (T202) or an arrow (T205).
+    pub graph: bool,
+    pub sparkline: bool,
+    pub image: bool,
+    pub arrow: bool,
+    /// Set Data Style > Rich Text (T208), Wrap Text (T753) and Float (T214) are on.
+    pub rich_text: bool,
+    pub wrap: bool,
+    pub float: bool,
+    /// Why the column's cells cannot be written by hand, for a calculated column (T820).
+    pub calculated: Option<&'static str>,
+}
+
+/// The menu of a data cell; `cell` is the right-clicked one.
+pub fn cell_menu_for(cell: (ColumnId, usize), state: CellState) -> Vec<Entry> {
+    let CellState { noted, graph, sparkline, image, arrow, rich_text, wrap, float, calculated } = state;
     let (column, row) = cell;
     let mut v = vec![keyed("Cut", ctrl(Key::X), Cmd::Cut)];
     v.extend(copy_entries());
@@ -3016,7 +3029,8 @@ pub fn cell_menu_for(
         v.push(item("Remove Sparkline", Cmd::RemoveCellSparkline { column, row }));
     }
     v.push(item("Define Name...", Cmd::DefineName { column, row }));
-    v.extend(greys(&["Insert Variables...", "-"]));
+    v.push(item("Insert Variables...", Cmd::InsertVariable { column, row, calculated }));
+    v.push(sep());
     v.push(item("Format Cells...", Cmd::FormatCells));
     if noted {
         v.push(item("Edit Note...", Cmd::EditNote));
@@ -4043,6 +4057,8 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         }
         Cmd::InsertCellGraph { column, row } => Action::PickCellGraph { column: *column, row: *row },
         Cmd::DefineName { column, row } => Action::DefineName { column: *column, row: *row },
+        Cmd::InsertVariable { calculated: Some(reason), .. } => return Err(reason),
+        Cmd::InsertVariable { column, row, calculated: None } => Action::InsertVariable { column: *column, row: *row },
         Cmd::NameManager => Action::NameManager(book?),
         Cmd::DataSetGroup => {
             book?;

@@ -141,6 +141,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod graph_paste_link;
+mod insert_variable;
 mod no_data;
 mod select_columns;
 
@@ -348,6 +349,8 @@ pub struct ArgosApp {
     send_ppt: Option<crate::dialogs::send_ppt::SendPptDialog>,
     /// A data cell's Define Name... (T396).
     name_cell: Option<crate::dialogs::name_cell::NameCellDialog>,
+    /// The cell menu's Insert Variables window (T820).
+    insert_variable: Option<crate::dialogs::insert_variable::InsertVariableDialog>,
     /// Worksheet > Name Manager... (T434).
     name_manager: Option<crate::dialogs::name_cell::NameManager>,
     /// A data cell's Insert Sparklines... (T200).
@@ -596,6 +599,7 @@ impl ArgosApp {
             graph_sheet_picker: None,
             send_ppt: None,
             name_cell: None,
+            insert_variable: None,
             name_manager: None,
             cell_sparkline_picker: None,
             batch_peaks: None,
@@ -1224,6 +1228,7 @@ impl ArgosApp {
         self.rename = None;
         self.go_to = None;
         self.select_columns = None;
+        self.insert_variable = None;
         // Its columns are those of the project that was open.
         crate::cell_link_clip::set(None);
         self.find = None;
@@ -2662,6 +2667,7 @@ impl ArgosApp {
                 d.last_column = (to != from).then_some(to);
                 self.name_cell = Some(d);
             }
+            Action::InsertVariable { column, row } => self.open_insert_variable(column, row),
             Action::NameManager(book) => self.name_manager = Some(crate::dialogs::name_cell::NameManager { book }),
             Action::GroupDataSet(columns) => {
                 // The first column's long name, else the next free "Data set n".
@@ -9002,6 +9008,7 @@ impl ArgosApp {
             || self.rename.is_some()
             || self.go_to.is_some()
             || self.select_columns.is_some()
+            || self.insert_variable.is_some()
             || self.template_prompt.is_some()
             || self.template_manager.is_some()
             || self.fill_pattern.is_some()
@@ -9967,6 +9974,7 @@ impl ArgosApp {
         self.show_graph_sheet_picker(ctx);
         self.show_send_ppt(ctx);
         self.show_name_cell(ctx);
+        self.show_insert_variable(ctx);
         self.show_name_manager(ctx);
         self.show_cell_sparkline_picker(ctx);
         self.show_batch_peaks(ctx);
@@ -10736,6 +10744,13 @@ impl ArgosApp {
                     if let Some(book) = book {
                         self.focus(book);
                         self.select_columns = Some(crate::dialogs::select_columns::SelectColumnsDialog::new(book));
+                    }
+                }
+                "insert-variables" => {
+                    let book = project.workbooks().next();
+                    if let Some((book, column)) = book.and_then(|b| Some((b.id, b.sheet().columns.get(1)?.id))) {
+                        self.focus(book);
+                        self.open_insert_variable(column, 1);
                     }
                 }
                 "stack-panels" => {

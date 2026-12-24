@@ -390,7 +390,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T757](T757-goto-gadget.md) | Gadgets > Go To... (B9) | S | examined 2026-12-22, not built: no documentation found, it may not be in Origin's menu; stays grey |
 | [T818](T818-matrix-expand.md) | Worksheet > Convert to Matrix > Expand (the owner saw it in Origin's menu; Argos's grey "Extract" was a misreading) | S | done, measured 2026-12-24 (matrices 7n) |
 | T819 | Row height with the mouse: drag the border of a row number, double click to fit ([draft](drafts/row-height-drag.md)) | M | claimed 2026-12-23 (same session) |
-| T820 | Worksheet cell menu > Insert Variables... as fixed text (B6) ([draft](drafts/insert-variables.md)) | S | claimed 2026-12-23 (same session) |
+| [T820](T820-insert-variables.md) | Data cell Insert Variables... as fixed text or number (B6 slice) | M | done 2026-12-24 (workbook-model 13j0a), from Origin's documentation, not measured; left: Insert as Link, variables of an import's header |
 | T821 | Worksheet rows and cells, found with T756: graphs, sparklines, pictures and arrows in cells move with their rows; Paste, Fill, Clear and Replace end the formula of a cell they write to; a chain of linked cells is right at once; sorting or filtering a mirror sheet | M | working 2026-12-24 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T750](T750-snap-objects-to-grid.md) | Format > Snap Objects to Grid: graph objects moved or resized with the mouse go to the object grid (B2 slice) | S | done 2026-12-22, not measured (graphing 22.16) |
 | [T751](T751-legend-title.md) | Graph > Legend > Add Legend Title (B3 slice) | S | done 2026-12-22, not measured (graphing "Legend title") |

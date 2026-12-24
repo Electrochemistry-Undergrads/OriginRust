@@ -3587,7 +3587,12 @@ impl ArgosApp {
                 if let Some(sheet) = self.doc.project().workbook(book).map(|b| b.active_sheet) {
                     let mut n = 0;
                     self.doc.apply("Clear worksheet", |p| n = p.clear_sheet(book, sheet));
-                    self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    let columns = self.doc.project().workbook(book).map_or(0, |b| b.sheets[sheet].columns.len());
+                    if n < columns {
+                        self.warn(format!("{} calculated column(s) were left alone; {n} cleared", columns - n));
+                    } else {
+                        self.say(format!("Cleared {n} column(s); Edit > Undo brings the values back"));
+                    }
                 }
             }
             Action::ReverseColumns(columns) => {

@@ -1,0 +1,234 @@
+//! Distributions without a closed form (T786): Landau, studentized range, non-central t, chi-square, beta and F, and the
+//! bivariate normal. Each is an integral or a sum of positive terms, so small probabilities keep their digits.
+
+use crate::numeric::{
+    Tails, adaptive, beta_tails, beta_weight, gamma_tails, line_integral, ln_chi_scale_density, ln_normal_lower,
+    normal_between, normal_density, normal_upper, panels, poisson_weight, solve_tail,
+};
+use std::f64::consts::{FRAC_PI_2, LN_2, PI, TAU};
+
+// ---------------------------------------------------------------------------------------------
+// Landau
+// ---------------------------------------------------------------------------------------------
+
+/// The exponent of the integrand of Zolotarev's representation at the angle `pi r / (1 + r)`; it rises from 0 at `r = 0`
+/// about as `r` for large `r`.
+fn landau_exponent(r: f64) -> f64 {
+    let v = PI / (1.0 + r);
+    let w = r * v;
+    let (sin, cos) = if r < 1.0 { (w.sin(), w.cos()) } else { (v.sin(), -v.cos()) };
+    (w / sin).ln() + 1.0 - w * cos / sin
+}
+
+/// Where the exponent reaches `d >= 0`.
+fn landau_reach(d: f64) -> f64 {
+    let (mut lo, mut hi) = (0.0, d + 2.0);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if landau_exponent(mid) < d {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// The tails and the density of the standard Landau distribution (the stable law with exponent 1 and skewness 1) at `z`.
+pub(crate) fn landau(z: f64) -> (Tails, f64) {
+    let ln_g = LN_2 - PI.ln() - 1.0 - FRAC_PI_2 * z;
+    let g = ln_g.exp();
+    if g > 750.0 {
+        return (Tails { lower: 0.0, upper: 1.0 }, 0.0);
+    }
+    // exp(-g exp(d)) is done where g (exp(d) - 1) = 45. Below the transition exp(d) = 1 / g the rest falls as exp(d).
+    let end = landau_reach((45.0 / g).ln_1p());
+    let transition = landau_reach((-ln_g).max(0.0));
+    let start = (transition - 45.0).max(0.0);
+    let count = (end - start).ceil().max(8.0) as u32;
+    let area = |r: f64| 1.0 / ((1.0 + r) * (1.0 + r));
+    let scale = (-g).exp();
+    let density = FRAC_PI_2
+        * scale
+        * panels(
+            |r| {
+                let rest = landau_exponent(r).exp_m1();
+                g * (1.0 + rest) * (-g * rest).exp() * area(r)
+            },
+            start,
+            end,
+            count,
+        );
+    let tails = if transition < 1.0 {
+        Tails::from_lower(scale * panels(|r| (-g * landau_exponent(r).exp_m1()).exp() * area(r), 0.0, end, count))
+    } else {
+        let near = panels(|r| -(-g * landau_exponent(r).exp()).exp_m1() * area(r), start, end, count);
+        Tails::from_upper(near + 1.0 / (1.0 + end))
+    };
+    (tails, density)
+}
+
+/// The point of the standard Landau distribution with `p` below it.
+pub(crate) fn landau_point(p: f64) -> f64 {
+    let lower = p <= 0.5;
+    solve_tail(if lower { p } else { 1.0 - p }, 0.0, lower, |z| {
+        let (tails, density) = landau(z);
+        (if lower { tails.lower } else { tails.upper }, density)
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Studentized range
+// ---------------------------------------------------------------------------------------------
+
+/// The probability that the range of `k` standard normal numbers is below (or above) `w`.
+fn normal_range(w: f64, k: f64, upper: bool) -> f64 {
+    let n = k - 1.0;
+    // The bell of the integrand is narrower for many numbers.
+    let h = (0.6 / k.sqrt()).clamp(0.02, 0.2);
+    let steps = ((w + 19.0) / h).ceil() as u32;
+    let mut sum = 0.0;
+    for i in 0..=steps {
+        let z = -9.5 + h * f64::from(i);
+        let bell = normal_density(z);
+        let term = if upper {
+            let all = normal_upper(-z);
+            let below = normal_upper(w - z);
+            all.powf(n) * -(n * (-below / all).ln_1p()).exp_m1()
+        } else if w < 0.05 {
+            normal_between(z - w, z).powf(n)
+        } else if z > w {
+            (normal_upper(z - w) - normal_upper(z)).powf(n)
+        } else {
+            (normal_upper(-z) - normal_upper(w - z)).powf(n)
+        };
+        sum += bell * term;
+    }
+    (h * k * sum).min(1.0)
+}
+
+/// The studentized range of `k` means with `df` degrees of freedom: one tail at `q`.
+fn range_tail(q: f64, df: f64, k: f64, upper: bool) -> f64 {
+    let density = ln_chi_scale_density(df);
+    let near = if upper { (20.0 / q).ln().min(0.0) } else { 0.0 };
+    line_integral(|s| density(s) + normal_range((q * s.exp()).min(80.0), k, upper).ln(), near).min(1.0)
+}
+
+pub(crate) fn studentized_range(q: f64, df: f64, k: f64) -> f64 {
+    let lower = range_tail(q, df, k, false);
+    if lower < 0.9 { lower } else { 1.0 - range_tail(q, df, k, true) }
+}
+
+/// The point of the studentized range with `p` below it, for `p` between 0 and 1.
+pub(crate) fn studentized_range_point(p: f64, df: f64, k: f64) -> f64 {
+    let upper = p > 0.5;
+    let target = if upper { 1.0 - p } else { p };
+    // The solver works on ln q, where both tails are nearly straight; the slope is taken from two values.
+    let tail = |u: f64| range_tail(u.exp(), df, k, upper);
+    let u = solve_tail(target, 1.2, !upper, |u| {
+        let h = 1e-4;
+        let (a, b) = (tail(u - h), tail(u + h));
+        (tail(u), (b - a).abs() / (2.0 * h))
+    });
+    u.exp()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Non-central distributions
+// ---------------------------------------------------------------------------------------------
+
+/// `P(T <= t)` of the non-central t distribution: the normal probability of `t U - delta` averaged over
+/// `U = sqrt(chi-square / df)`.
+pub(crate) fn noncentral_t(t: f64, df: f64, delta: f64) -> f64 {
+    let density = ln_chi_scale_density(df);
+    line_integral(|s| density(s) + ln_normal_lower(t * s.exp() - delta), 0.0).min(1.0)
+}
+
+/// The sum over `j` of the Poisson probability of `j` at the mean `half` times `term(j)`. The terms fall with `j`;
+/// `step(j)` is `term(j) - term(j + 1)`, so all of them follow from the last by additions only.
+fn poisson_mixture(half: f64, term: impl Fn(f64) -> f64, step: impl Fn(f64) -> f64) -> f64 {
+    // Far enough above the mean that the weight is below 1e-20 of the largest.
+    let mut j = (half + 10.0 * half.sqrt() + 40.0).floor();
+    let mut weight = poisson_weight(j, half);
+    let mut value = term(j);
+    let mut sum = 0.0;
+    loop {
+        sum += weight * value;
+        if j == 0.0 || half == 0.0 {
+            break;
+        }
+        weight *= j / half;
+        j -= 1.0;
+        value += step(j);
+        // Below the mean the weights fall faster and faster, and no term is above 1.
+        if j < half && weight * (j + 1.0) < 1e-18 * sum {
+            break;
+        }
+    }
+    if half == 0.0 { term(0.0) } else { sum.min(1.0) }
+}
+
+pub(crate) fn noncentral_chi2(x: f64, df: f64, lambda: f64) -> f64 {
+    let (a, m) = (0.5 * df, 0.5 * x);
+    // Without degrees of freedom the first term is the whole probability at 0.
+    let term = |j: f64| if a + j == 0.0 { 1.0 } else { gamma_tails(a + j, m).lower };
+    poisson_mixture(0.5 * lambda, term, |j| poisson_weight(a + j, m))
+}
+
+/// `y = 1 - x`.
+pub(crate) fn noncentral_beta(x: f64, y: f64, a: f64, b: f64, lambda: f64) -> f64 {
+    poisson_mixture(0.5 * lambda, |j| beta_tails(a + j, b, x, y).lower, |j| beta_weight(a + j, b, x, y) / (a + j))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bivariate normal
+// ---------------------------------------------------------------------------------------------
+
+/// `P(X <= h, Y <= k)` with the correlation `rho`: Plackett's integral over the correlation, started at the independent
+/// case for a positive `rho` and at the opposite case for a negative one, so that only positive parts are added.
+pub(crate) fn bivariate_normal(h: f64, k: f64, rho: f64) -> f64 {
+    let lower = |z: f64| normal_upper(-z);
+    if rho == 1.0 {
+        return lower(h.min(k));
+    }
+    // P(-k < X <= h), the whole probability for the correlation -1.
+    let opposite = || if h > -k { normal_between(-k, h) } else { 0.0 };
+    if rho == -1.0 {
+        return opposite();
+    }
+    let part = |angle: f64| {
+        // The exponent is ((h - k)^2 / cos^2 + ... ) written without a difference of large numbers.
+        let sin = angle.sin();
+        let cos2 = angle.cos().powi(2);
+        let far = if sin > 0.0 {
+            (h - k).powi(2) / (2.0 * cos2) + h * k / (1.0 + sin)
+        } else {
+            (h + k).powi(2) / (2.0 * cos2) - h * k / (1.0 - sin)
+        };
+        (-far).exp() / TAU
+    };
+    let end = rho.asin();
+    if rho >= 0.0 {
+        (lower(h) * lower(k) + adaptive(part, 0.0, end)).min(1.0)
+    } else {
+        (opposite() + adaptive(part, -FRAC_PI_2, end)).min(1.0)
+    }
+}
+
+/// The shift between the location of the page's formula and that of the standard Landau distribution.
+pub(crate) fn landau_shift(sigma: f64) -> f64 {
+    2.0 / PI * sigma.ln()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_landau_exponent_starts_at_zero_and_grows() {
+        assert!(landau_exponent(1e-6).abs() < 1e-10);
+        assert!((landau_exponent(landau_reach(3.0)) - 3.0).abs() < 1e-12);
+        // Both ways to write the angle agree where they meet.
+        assert!((landau_exponent(1.0 - 1e-12) - landau_exponent(1.0)).abs() < 1e-11);
+    }
+}

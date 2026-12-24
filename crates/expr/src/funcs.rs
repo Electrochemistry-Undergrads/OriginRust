@@ -5,7 +5,7 @@
 
 use crate::decimal::{ceil_to, floor_to, round_digits};
 use crate::text::StrFn;
-use crate::{convert, math_ext};
+use crate::{convert, dist, math_ext, special};
 use std::f64::consts::PI;
 
 /// The missing value.
@@ -97,7 +97,7 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
             };
         }
     }
-    for (n, f) in TABLE.iter().chain(math_ext::TABLE).chain(convert::TABLE) {
+    for (n, f) in TABLE.iter().chain(math_ext::TABLE).chain(convert::TABLE).chain(dist::TABLE).chain(special::TABLE) {
         if name.eq_ignore_ascii_case(n) {
             let (lo, hi) = arity(*f);
             if argc < lo || argc > hi {
@@ -514,7 +514,7 @@ fn lanczos_sum(x: f64) -> f64 {
 }
 
 /// `sin(pi x)`, exact to rounding also next to whole numbers, where `(PI * x).sin()` loses digits.
-fn sin_pi(x: f64) -> f64 {
+pub(crate) fn sin_pi(x: f64) -> f64 {
     let r = x - 2.0 * (x / 2.0).round(); // -1 to 1, exact
     let r = if r.abs() > 0.5 { r.signum() - r } else { r };
     (PI * r).sin()
@@ -647,11 +647,11 @@ fn bessel(order: u32, x: f64) -> f64 {
     if order == 1 && x < 0.0 { -v } else { v }
 }
 
-fn bessel_j0(x: f64) -> f64 {
+pub(crate) fn bessel_j0(x: f64) -> f64 {
     bessel(0, x)
 }
 
-fn bessel_j1(x: f64) -> f64 {
+pub(crate) fn bessel_j1(x: f64) -> f64 {
     bessel(1, x)
 }
 

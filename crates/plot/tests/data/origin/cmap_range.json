@@ -7131,10 +7131,6 @@
      "abs": 1e-12
     }
    },
-   "known": {
-    "lo": "span tiny beside the values (or around zero): Origin's rounding there is not reproduced",
-    "hi": "span tiny beside the values: Origin's rounding there is not reproduced"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7154,10 +7150,6 @@
      "rel": 1e-09,
      "abs": 1e-12
     }
-   },
-   "known": {
-    "lo": "span tiny beside the values (or around zero): Origin's rounding there is not reproduced",
-    "hi": "span tiny beside the values: Origin's rounding there is not reproduced"
    },
    "origin": {
     "status": "ok",
@@ -7179,10 +7171,6 @@
      "abs": 1e-12
     }
    },
-   "known": {
-    "lo": "span tiny beside the values (or around zero): Origin's rounding there is not reproduced",
-    "hi": "span tiny beside the values: Origin's rounding there is not reproduced"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7202,10 +7190,6 @@
      "rel": 1e-09,
      "abs": 1e-12
     }
-   },
-   "known": {
-    "lo": "span tiny beside the values (or around zero): Origin's rounding there is not reproduced",
-    "hi": "span tiny beside the values: Origin's rounding there is not reproduced"
    },
    "origin": {
     "status": "ok",

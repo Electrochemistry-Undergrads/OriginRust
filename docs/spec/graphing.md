@@ -8118,14 +8118,16 @@ Pictures of the settings (set through the format tree, then exported): Backgroun
 the object with the bar about 18 px (of 1200) inside, Shadow a white box with a black shadow to the right and below,
 Dark Marble a grey bevelled box, White Out and Black Out a white or black fill. Separated: each block has its own
 border and the label stands at the block's middle with that block's lower bound (the black block has none); gap 200 at
-1200 px wide gives gaps of about 26 px between blocks of 14 px. Reverse Order off puts the smallest value at the top.
+1200 px wide gives gaps of about 26 px between blocks of 14 px; the gap is that percentage of a block's length
+(80 gives blocks of 21.7 px every 39 px, 200 blocks of 13.3 px every 40 px on a bar of 373 px). The labels are 12 pt
+where the axis tick labels are 18 pt, the title 22 pt. Reverse Order off puts the smallest value at the top.
 Horizontal: the bar lies at the top of the object box, as long as the object is wide, labels below, and with Reverse
 Order on the smallest is at the right. Hide Head and Tail: eight blocks fill the length, nine labels at their
 boundaries. Thickness 400 doubles the width; ticks In point inward. Show Labels on Opposite Side and the Title's
 position did not change the exported picture through the tree, so both are **not measured in pictures**.
 
 Argos draws these as described. Choices not measured: the title's place for each Position, the labels on the opposite
-side, the gap's unit (a quarter of the thickness per 100 %, one data point), Label Offset's scale beyond 30 %, Dark
+side, Label Offset's scale beyond 30 %, Dark
 Marble (a flat grey box). Controls Argos cannot honour are grey in the dialog. The dialog's OK and Apply are one
 "Color scale properties" undo step; a change to the document closes it.
 

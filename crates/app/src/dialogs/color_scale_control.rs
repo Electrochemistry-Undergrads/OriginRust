@@ -80,7 +80,8 @@ impl ColorScaleControl {
             page: Page::Layout,
             applied: draft.clone(),
             draft,
-            label_size: l.y_axis.tick_font.size_pt,
+            // Origin: 12 pt labels beside 18 pt tick labels.
+            label_size: l.y_axis.tick_font.size_pt * 12.0 / 18.0,
             title_size: l.y_axis.title_font.size_pt,
         })
     }

@@ -25,6 +25,8 @@ const ORIGIN_PAGE_W_PT: f64 = 771.84;
 const BACKGROUND_PAD: f64 = 18.0 / 1200.0;
 /// The space between a tick's end and its label, as a fraction of the page width (6 px of 1200).
 const TICK_GAP: f64 = 6.0 / 1200.0;
+/// The labels are 12 pt beside tick labels of 18 pt on Origin's default page.
+const LABEL_PER_TICK_FONT: f64 = 12.0 / 18.0;
 
 /// Where the bar goes: its top left corner and its length (the thickness follows the settings).
 pub(crate) struct Place {
@@ -101,8 +103,10 @@ pub(crate) fn draw(
     shift: (f64, f64),
 ) {
     let ya = &layer.y_axis;
+    let mut tick_font = ya.tick_font.clone();
+    tick_font.size_pt *= LABEL_PER_TICK_FONT;
     let label_font = font(
-        &ya.tick_font,
+        &tick_font,
         settings.label_size,
         settings.label_color,
         (settings.label_bold, settings.label_italic, settings.label_underline),
@@ -138,10 +142,10 @@ pub(crate) fn draw(
 
     let blocks = blocks(settings, range);
     let count = blocks.len();
-    // Separated: a gap between blocks, a quarter of the default thickness per 200 percent (one measurement).
-    let gap = if settings.separated { settings.gap_percent.max(0.0) / 100.0 * place.thickness / 4.0 } else { 0.0 };
-    let step = (length - gap * (count - 1) as f64) / count as f64;
-    let step = step.max(0.1);
+    // Separated: the gap between blocks is Gap between Symbols percent of a block's length (measured at 80 and 200).
+    let share = if settings.separated { settings.gap_percent.max(0.0) / 100.0 } else { 0.0 };
+    let step = (length / (count as f64 + share * (count - 1) as f64)).max(0.1);
+    let gap = share * step;
     // The distance of block `i` (from the smallest value) from the bar's top or left end. Reverse Order (ticked for a
     // new scale) puts the smallest at the bottom of a vertical bar and at the right of a horizontal one.
     let offset = |i: usize| {

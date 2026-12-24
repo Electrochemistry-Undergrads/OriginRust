@@ -38,6 +38,7 @@ pub mod fit_marks;
 pub mod fit_page;
 pub mod fitting;
 pub mod flash_fill;
+pub mod folder_info;
 pub mod format;
 pub mod format_clip;
 pub mod formula;

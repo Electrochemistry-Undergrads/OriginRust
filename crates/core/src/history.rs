@@ -143,6 +143,12 @@ impl Document {
                     self.project.recalculate_since(&before);
                 }
                 self.project.apply_mask_switch();
+                // Folder Properties' Created and Modified (T100).
+                if self.project.root != before.root
+                    || !self.project.windows.iter().map(|w| w.id()).eq(before.windows.iter().map(|w| w.id()))
+                {
+                    self.project.stamp_folders(&before, crate::folder_info::now_day());
+                }
             }
             result
         }));

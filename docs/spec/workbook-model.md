@@ -1423,12 +1423,34 @@ Measured hits (book with B "Current density", mA; a line graph of B): "density" 
 `[Book1]Sheet1!B"Current density"` Column / Long Name (text objects as drawn); "Graph" gave `[Graph1]`
 Graph / Short Name; "30" with Data in Cells gave column B once, attribute Data Cells.
 
+**Select Metadata and the rows (measured 2026-12-23, Origin 2016, `re-workspace/scratch/t95-t100`, local
+only).** The window has a group per type: Folder (Name, Comments, Info Variables), Graph (Long Name, Short
+Name, Comments), Book and Sheet (Long Name, Short Name, Comments, Info Variables), Notes (Short Name, Long
+Name, Comments) and Column (Long Name, Short Name, Comments, Units, F(x), Categories; Parameters, User
+Parameters, Sampling Intervals, Filters, Info Variables), then Select All, Clear All, OK, Cancel. A
+type's own box is mixed when some of its boxes are ticked. Info Variables boxes start clear.
+
+- A folder's **info variables** (its User Tree) match on the **value** only: the node's name, its label and
+  the section's name find nothing. The row is Range `/UNTITLED/SubF/`, Element Folder, Attribute
+  `Info Variables : <node name>`, Folder `SubF`. Books, sheets and columns write the attribute the same way.
+- A **sheet** row's Range ends with `!` (`[Book1]Sheet1!`), Element Sheet, Attribute Comments.
+- Rows come in the order folder, book, sheet, columns; Comments before Info Variables.
+- **Categories** matches the text of a categorical column's Categories label row (a nominal column hit; an
+  ordinal column whose row showed "Unsorted" did not).
+- **Sampling Intervals** matches the units, x0 and increment of the sampling, not its long name; one row
+  per column, attribute Sampling Interval. The sampling's long name is an info variable (XLONGNAME).
+- **Filters** gave attribute Filter for a column filtered on `x>zqf` (one case).
+- A double-click on a **folder** hit makes that folder active. On a **data cell** hit it brings the book
+  forward; the sheet is not scrolled and nothing is selected.
+
 Argos (`crate::project_find` in the app, window `dialogs/find_project.rs`) searches supported window
-types and their contents. Select... shows the sheet's
-Comments switch and the column's Units and F(x) switches; axis titles are searched as drawn
-(`argos_plot::axis_title`), legends with `%(n)`
-replaced by the plots' names, and text labels by their text. The window stays open and keeps its settings for
-the session.
+types and their contents, with the Select Metadata window as above. Greyed, because Argos has nothing to
+search there: Info Variables of books, sheets and columns, Parameters (it has no built-in parameter rows)
+and Filters (its row filter belongs to a sheet). Info Variables of a folder searches the User Tree's
+values; Sampling Intervals searches the Sampling Interval label row's text; Categories the Categories
+row's. Graph, book and Notes Comments are the window's (Window Properties). Axis titles are searched as
+drawn (`argos_plot::axis_title`), legends with `%(n)` replaced by the plots' names, text labels by their
+text. The window stays open and keeps its settings for the session.
 
 **Activating a hit (measured 2026-12-02, Origin 2016, `re-workspace/scratch/t95-find-rest`, local only):** a
 single click on a result only selects its row: with Book1 active, clicking the `[Graph1]Layer1!YL` hit left
@@ -1437,8 +1459,7 @@ with Graph1 active, double-clicking the `[Book1]Sheet1!B"Current density"` hit m
 whose Sheet2 was active it switched to Sheet1 (`wks.name$`). It selects nothing in the sheet (no column is
 highlighted; `wks.c1`, `wks.c2` unchanged), and the Find window stays open. Argos does the same: a click
 selects the row, a double-click brings the window forward (folders, sheets, cell notes and Notes windows as
-before), and a column hit shows its sheet without selecting the column. Double-clicking a data-cell hit and a
-folder hit were not measured separately.
+before), and a column or data-cell hit shows its sheet without selecting anything.
 
 The archived Origin 2016 Find capture shows Notes metadata and Notes Content checked separately.
 Argos's **Notes** switch searches window short names, long names and comments. **Notes Content**
@@ -1446,13 +1467,6 @@ searches Notes window bodies, cell notes and sticky notes. Each matching cell no
 with the cell address, such as `[Book1]Sheet1!B3`. Activating it opens the worksheet and selects the
 cell when visible. Both switches start checked and respect Within. The documented content scope
 includes Notes windows and cell notes. [OriginLab's Find guide](https://docs.originlab.com/origin-help/finding-project/)
-
-The archived Origin 2016 Select Metadata capture has Sheet > Comments checked by default, as also
-documented under Sheet metadata in [Finding in Origin Project](https://docs.originlab.com/origin-help/finding-project/).
-Argos searches the full saved worksheet comment by default. Select... can turn Comments off while
-retaining sheet name matches. Each matching comment gives one `[Book]Sheet` row with Element **Sheet**
-and Attribute **Comments**, using the existing sheet navigation. This result row and click behavior
-follow Argos's existing sheet hits. They were not measured separately in Origin 2016.
 
 Within defaults to **Entire Project**, as seen in the Origin 2016 capture. **Active Folder**
 restricts the search to books and graphs in the selected Project Explorer folder.
@@ -1463,11 +1477,6 @@ and each Find uses the folder and membership at the time of the search. Argos us
 own folder for its results and treats windows without explicit membership as root windows.
 Clicking a hit that View Windows hides first activates the window's folder so the result
 can be shown.
-
-The archived Select Metadata capture shows Folder Name and Comments checked. Argos includes
-folder names and full comments by default within the selected scope. Clear Folder to omit both,
-or clear Folder Comments under Select... to keep only name matches. A folder hit shows its path
-and activates that folder when double-clicked. Folder info variables remain open.
 
 The archived Origin 2016 results show Folder after Attribute, with the root's short name
 `UNTITLED` in graph, legend, column and data cell rows. Argos fills the column with the
@@ -1687,9 +1696,49 @@ after the project name and unsaved marker, such as ` - /Sub/`. Nested paths incl
 below the root. Selecting the root removes the folder suffix. The title updates when a folder is
 selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorials/origin-gui/)
 
-A folder's Properties... edits its Name (not the root's) and Comments (`Folder::comments`) and
-shows Type, Contains and Location, one undo step. Size/Created/Modified, Previous/Next, User Tree
-and Restricted in Viewer remain open.
+**Folder Properties (measured 2026-12-23, Origin 2016, `re-workspace/scratch/t95-t100`).**
+
+- Title "Folder Properties - <name>"; the root's is the project's name, its Name field blank and not
+  editable, its Location `/`. A subfolder's Location is the parent's path (`/UNTITLED/`).
+- Contains counts everything below, `2 Windows, 4 Folders`; a part that is zero is left out, and the whole
+  line when both are.
+- **<< Previous / Next >>** walk the folders depth first, subfolders in the order they were **made** (not
+  the explorer's sorted order); for C, A, A/Z, A/M, B made in that order: root, C, A, Z, M, B. Previous is
+  disabled at the root and Next at the last folder. A held-out tree (B, A, A2, A1) agreed.
+- **Window...** is enabled when the folder itself holds a window; it closes this window and opens that
+  window's Properties.
+- **Size** is `<figures><unit> ( N bytes )`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024 bytes. The
+  figures are rounded half up (10,496 bytes, 10.25KB, read `10.3KB`; 1,179,648 read `1.13MB`;
+  1,029,120 read `1.01E+03KB`, 1,029,119 `1.00E+03KB`), and their form follows the unrounded value: two decimals below 10 (10,236 bytes read `10.00KB`), one
+  below 100 (99.967 reads `100.0KB`), none up to and including 1000 (1,023,488 and 1,024,000 bytes read
+  `1000KB`), above it `1.00E+03` (from 1,024,001 bytes). MB starts at 1025 KB, not 1024: 1,048,576 to
+  1,049,599 bytes read `1.02E+03KB`, 1,049,600 reads `1.00MB`. Exact byte counts were reached by
+  padding a column comment (`re-workspace/scratch/t95-t100/sz`, the ties in `sz2`). The smallest window seen is 8,304 bytes,
+  so where bytes become KB is not measured, nor where MB become GB; Argos uses the same 1025 there.
+- **Created / Modified** read `M/D/YYYY HH:MM`. `.opj` keeps both in each folder's 32-byte times record
+  (f64 day numbers, local time, at byte 16 and 24; a patched file showed them as written); `.opju` folder
+  records have the same layout in the sample projects (19 files; not checked against a newer Origin).
+- Modified changes when a window in the folder is deleted, added, moved in or moved out, when a folder is
+  made in it, and when the folder itself is renamed. It does not change for a window's rename, long name,
+  hiding or minimising, cell edits, new sheets or columns, the folder's comments or User Tree, moving,
+  renaming or deleting a subfolder, or activation; it never passes to the parent's parent. Origin also
+  updates it on loading a project for folders that receive windows.
+- A subfolder's menu has **Restricted in Viewer** (a tick; the folder icon gets a lock), for Origin Viewer.
+- **User Tree** tab: "Right-click on the node to edit"; root "User Tree", "No User Tree" when empty. Menu
+  Rename, Delete, Add Tree, Add Node: on the root only Add Tree is enabled, on a section all four. **Add
+  Tree Node**: "Name only supports letters and numbers. First character should be a letter.", Name, Label,
+  and for a node Type (Numeric, Text, Branch; Text first chosen).
+
+Argos (`dialogs/folder_props.rs`, `argos_core::folder_info`): all of the above, one undo step per OK or
+Apply (Apply greyed until something changes). `Folder::created`, `modified` and `user_tree` are saved in
+`.argos` (kept to the millionth of a day); `.opj` keeps the dates (read and written), not the User Tree. Modified is stamped by the history
+after an edit that changes the folders or the set of windows; loading does not change it. A renamed folder
+is recognised by its place among its siblings, so one edit that both renamed one and added another would
+not date the renamed one. **Size differs from Origin's**: it is the bytes of Argos's own description and cell values of
+every window below. Projects saved before this have no dates (blank; an
+edit that stamps a folder gives it Modified alone, its Created being unknown). A new project is dated by
+whoever makes it (window, MCP, command line: `Project::made_now`). Restricted in Viewer is greyed:
+there is no viewer.
 
 ## 13n. Pivot Table (T124, 2026-11-17; measured against Origin 2016 in T276, 2026-11-21)
 

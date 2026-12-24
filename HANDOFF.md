@@ -102,7 +102,7 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 49 item locations (42 menu bar, 0 toolbar, 7 context menu): 10 not planned,
+- Greyed inventory: 50 item locations (42 menu bar, 0 toolbar, 8 context menu): 11 not planned,
   15 scripting (`B16`), 24 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished

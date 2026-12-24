@@ -423,7 +423,7 @@ impl Ctx<'_> {
 
 fn new_project(s: &mut Ctx, a: &Value) -> Res {
     let _: Empty = args(a)?;
-    *s.project = Project::new();
+    *s.project = Project::made_now();
     s.session.path = None;
     s.session.foreign.clear();
     s.session.suggested.clear();

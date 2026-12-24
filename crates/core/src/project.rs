@@ -99,6 +99,15 @@ pub struct Folder {
     pub folders: Vec<Folder>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<WindowId>,
+    /// When the folder was made and last modified (Folder Properties; [`crate::folder_info`]). `None`
+    /// when unknown, as in projects saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<f64>,
+    /// Folder Properties' User Tree.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub user_tree: Vec<crate::folder_info::TreeNode>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

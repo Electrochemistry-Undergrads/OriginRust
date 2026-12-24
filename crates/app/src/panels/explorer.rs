@@ -451,6 +451,10 @@ fn tree(
                 actions.push(Action::DeleteFolder(path.clone()));
                 ui.close();
             }
+            // Origin offers it on subfolders, to keep a folder out of its free Viewer: there is none.
+            if not_root {
+                ui.add_enabled(false, egui::Button::new("Restricted in Viewer"));
+            }
             if ui.button("Properties...").clicked() {
                 actions.push(Action::FolderProperties(path.clone()));
                 ui.close();

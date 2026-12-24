@@ -378,6 +378,32 @@ fn re_import_of_an_excel_book_reads_the_sheets_of_the_import_and_opens_the_excel
 }
 
 #[test]
+fn re_import_ticks_sheets_saved_by_number_by_their_names() {
+    let path = excel_file("renamed-first");
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    let opts = ExcelOptions { sheets: [1, 2].map(argos_io::excel::SheetRef::Index).to_vec(), ..Default::default() };
+    let imported = argos_io::import_file_with_excel(
+        &path,
+        argos_io::ImportKind::Auto,
+        &Default::default(),
+        &Default::default(),
+        &opts,
+    )
+    .unwrap();
+    let mut book = argos_core::WindowId(0);
+    h.state_mut().doc.apply("data", |p| book = p.adopt_workbook(imported.workbook.clone()));
+    // The first sheet is renamed in the file: what now has its number is not ticked.
+    let mut sheets = imported.workbook.sheets.clone();
+    sheets[0].name = "Renamed".into();
+    write_xlsx(&sheets.iter().collect::<Vec<_>>(), &path, &ExcelExportOptions::default()).unwrap();
+    h.state_mut().apply(Action::Reimport { book, choose: true }, &ctx);
+    settle(&mut h);
+    let d = h.state_mut().import_excel.as_mut().expect("the Excel window");
+    assert!(!d.is_ticked("Renamed") && d.is_ticked("Scan 2"));
+}
+
+#[test]
 fn re_import_keeps_an_unticked_sheet_and_refuses_a_book_that_lost_one() {
     let path = excel_file("unticked");
     let mut h = start(Vec::new());

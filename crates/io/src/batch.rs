@@ -151,6 +151,7 @@ pub fn place_workbook_with(
                     col.id = old.id;
                     // The book keeps its source, so Re-Import still finds the columns it fills (T98).
                     col.imported_sheet = old.imported_sheet;
+                    col.made_up = old.made_up;
                 }
                 dest.sheets[t.sheet] = Worksheet {
                     name,

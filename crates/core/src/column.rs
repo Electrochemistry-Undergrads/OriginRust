@@ -316,6 +316,10 @@ pub struct Column {
     /// it (T98).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub imported_sheet: Option<usize>,
+    /// Set on a column a text file's re-import added in place of a deleted one. The import fills it, but it
+    /// does not count as one of the import's own columns when Re-Import decides whether to refuse (T98).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made_up: bool,
     /// The values. Not part of the JSON description: the project file stores
     /// column data separately (see the `argos-io` crate).
     #[serde(skip)]
@@ -477,6 +481,7 @@ impl Column {
             sampling: None,
             data_range: None,
             imported_sheet: None,
+            made_up: false,
             data,
         }
     }

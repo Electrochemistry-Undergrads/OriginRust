@@ -271,17 +271,26 @@ pub fn import_file_again(path: &Path, kind: ImportKind, source: &ImportSource) -
 
 /// An Excel book read again (T98, Origin): the sheets of the last import, found by name, and no others. The
 /// first one the file no longer has ends the list, so it and the ones after it are emptied by the re-import.
+/// When that is the first of them nothing is read: the saved selection is never followed by position.
 fn import_excel_sheets_again(path: &Path, source: &ImportSource) -> Result<Imported, IoError> {
     let (chi, ascii, mut options) = saved_options(source)?;
     let listed = excel::list_sheets(path)?;
-    let wanted: Vec<&str> = source
-        .imported
-        .iter()
-        .filter(|s| !s.skipped)
-        .map(|s| s.name.as_str())
-        .take_while(|name| listed.iter().any(|l| l.name.eq_ignore_ascii_case(name)))
-        .collect();
-    // None of them: read with the saved selection, which says what is missing.
+    let recorded = || source.imported.iter().filter(|s| !s.skipped).map(|s| s.name.as_str());
+    let wanted: Vec<&str> =
+        recorded().take_while(|name| listed.iter().any(|l| l.name.eq_ignore_ascii_case(name))).collect();
+    if wanted.is_empty() && recorded().next().is_some() {
+        let mut workbook = argos_core::Workbook::new(argos_core::WindowId(0), "Book1");
+        workbook.sheets.clear();
+        workbook.source = Some(ImportSource { path: path.display().to_string(), ..source.clone() });
+        return Ok(Imported {
+            path: path.to_path_buf(),
+            workbook,
+            format: "excel",
+            suggested_template: Template::Line,
+            meta: Vec::new(),
+            warnings: Vec::new(),
+        });
+    }
     if !wanted.is_empty() {
         options.sheets = wanted.iter().map(|name| excel::SheetRef::Name((*name).to_string())).collect();
     }
@@ -966,6 +975,60 @@ mod tests {
         let columns = &again.workbook.sheet().columns;
         assert_eq!(columns.len(), 2);
         assert_eq!(columns[1].numeric().unwrap(), [-4e-5, -5e-5, -6e-5]);
+    }
+
+    #[test]
+    fn a_first_sheet_the_excel_file_lost_is_never_made_up_by_position() {
+        // Origin: the first sheet of the import renamed or removed in the file empties every sheet, names kept.
+        use argos_core::{Column, ColumnData, ColumnId, Designation, Project, Worksheet};
+        let dir = temp("first-sheet-lost");
+        let path = dir.join("book.xlsx");
+        let write = |sheets: &[(&str, usize)], from: f64| {
+            let sheets: Vec<Worksheet> = sheets
+                .iter()
+                .map(|&(name, columns)| {
+                    let mut s = Worksheet::new(name);
+                    for k in 0..columns {
+                        let short = argos_core::column::default_short_name(k);
+                        let data = ColumnData::numeric(vec![from + k as f64]);
+                        s.columns.push(Column::new(ColumnId(k as u64), short, Designation::Y, data));
+                    }
+                    s
+                })
+                .collect();
+            excel::write_xlsx(&sheets.iter().collect::<Vec<_>>(), &path, &Default::default()).unwrap();
+        };
+        let by_index = excel::ExcelOptions {
+            sheets: vec![excel::SheetRef::Index(1), excel::SheetRef::Index(2)],
+            ..Default::default()
+        };
+        for options in [excel::ExcelOptions::default(), by_index] {
+            write(&[("P", 2), ("Q", 3)], 1.0);
+            let first = excel::read_workbook(&path, &options).unwrap().workbook;
+            let mut project = Project::new();
+            let book = project.adopt_workbook(first);
+            let shape = |p: &Project| {
+                let sheets = &p.workbook(book).unwrap().sheets;
+                let filled = |s: &Worksheet| s.columns.iter().filter(|c| !c.data.is_empty()).count();
+                sheets.iter().map(|s| (s.name.clone(), s.columns.len(), filled(s))).collect::<Vec<_>>()
+            };
+            let before = shape(&project);
+            for lost in [&[("Z", 3), ("Q", 3)][..], &[("Q", 3)], &[("New", 4)]] {
+                write(lost, 100.0);
+                let source = project.workbook(book).unwrap().source.clone().unwrap();
+                let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+                assert!(again.workbook.sheets.is_empty());
+                let report = project.replace_book_data(book, &again.workbook).unwrap();
+                assert_eq!(report.missing_sheets, ["P", "Q"]);
+                assert_eq!(shape(&project), [("P".into(), 2, 0), ("Q".into(), 3, 0)]);
+            }
+            write(&[("P", 2), ("Q", 3)], 1.0);
+            let source = project.workbook(book).unwrap().source.clone().unwrap();
+            let again = import_file_again(&path, ImportKind::Auto, &source).unwrap();
+            project.replace_book_data(book, &again.workbook).unwrap();
+            assert_eq!(shape(&project), before, "the sheets are found again");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -8413,10 +8413,12 @@ impl ArgosApp {
             }
         };
         if source.importer == "excel" {
-            // The sheets of the last import stay ticked, not sheets the file gained since.
-            if excel.sheets.is_empty() {
-                let read = source.imported.iter().filter(|s| !s.skipped);
-                excel.sheets = read.map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
+            // The sheets of the last import stay ticked, by name: not sheets the file gained since, and not whatever
+            // now stands where one saved by number was.
+            let read = source.imported.iter().filter(|s| !s.skipped);
+            let names: Vec<_> = read.map(|s| argos_io::excel::SheetRef::Name(s.name.clone())).collect();
+            if !names.is_empty() {
+                excel.sheets = names;
             }
             let mut d = self.excel_dialog(vec![path]);
             d.start_from_saved(excel, book);

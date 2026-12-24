@@ -6,8 +6,11 @@ Re-Import... opens the reader's window (text, CH Instruments, Excel) on the reco
 both commands follow Origin's measured rules for columns, sheets and formulas (13l), including deleted
 columns, deleted and moved sheets and narrower Excel files. Selected Range Only is for Origin's structure-only
 imports, which Argos does not have; for text and Excel books it equals Re-Import Directly.
-**Known:** Origin writes over a user's column added after a deletion or swapped to the front, where Argos
-refuses (13l). Not measured: other importers, deselecting sheets in the Re-Import window.
+**Known** (13l): after a column of the file's is deleted and then one added, or after `colswap` to the front,
+Origin writes over the user's column where Argos refuses; a column inserted among the file's and deleted again
+is refused by Origin and read by Argos; with every column deleted Origin adds a blank one. Not measured: other
+importers, deselecting sheets in the Re-Import window and what that window ticks for a sheet the file renamed
+(Argos ticks by name, so it stays unticked), copies of imported columns or sheets.
 **Size:** S. **Source:** greyed inventory package B12 (File > Import > Re-Import Directly (Ctrl+4) and
 Re-Import... with a workbook active).
 **Spec:** `docs/spec/workbook-model.md` (a new section).

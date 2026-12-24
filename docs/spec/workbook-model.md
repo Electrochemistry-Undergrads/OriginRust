@@ -1660,6 +1660,7 @@ typed or added between the import and the re-import.
 | Excel book sheet names swapped | the first becomes `One1` (the name is still held), the second `Two` |
 | Excel file loses the third sheet | `reimport` returns False; sheets one and two are read, the third is emptied |
 | Excel file renames the second sheet | returns False; only the first sheet is read, the second and third are emptied |
+| Excel file renames or loses the **first** sheet (P,Q,R → Z,Q,R; P,Q → Q; P,Q → X,Q; P → Z or New) | returns False; **every** sheet of the import is emptied and keeps its name and columns; nothing is read by position |
 | Text file deleted | returns False, data kept |
 | Excel file deleted | returns False and the **book's data is emptied** (Argos keeps the data: a deliberate difference) |
 
@@ -1680,19 +1681,37 @@ typed or added between the import and the re-import.
 | Sheets reordered (`page.reorder`), a new one added | each sheet still gets its own data |
 | All columns deleted | returns False (Origin adds one blank column) |
 | A user's column inserted between the file's, or swapped or moved among them, nothing deleted | returns True and **writes over it** |
-| A user's column first (inserted or moved there) | returns False, nothing changes |
+| A user's column first in the first sheet of the import (inserted or moved there) | returns False, nothing changes |
+| Excel: the user's columns first in a **later** sheet of the import (inserted or moved there, also empty) | returns True, **steps over them** and writes from the first column of the import |
 | A user's column added, then a column of the file's deleted, the user's now among the first N | returns False, nothing changes |
 | A column of the file's deleted, then a column added | returns True and writes over the new column |
 | A user's column moved first by `colswap` | returns True and writes over it |
+| Excel: 5 (or 4, 6, 3) → narrower, then a column of the file's deleted or a user's or emptied column moved first | returns False, nothing changes; deleting an emptied column is not refused |
+| Text `delete col(2)`, `reimport` (B made up at the end), then delete A, C or D | returns False, also after further plain re-imports: **a made-up column is not counted as the import's** |
+| The same, then delete the made-up B (alone or with A), add a column, or move columns of the import | returns True |
+| Excel, the same sequences | as after any import: the made-up column is one of the import's (deleting A is accepted; with a user's column among the first N it is refused) |
+| 4 columns, a user's column inserted second, `reimport` (D pushed to the fifth place), then delete the fifth | returns True: a column pushed past the end is the user's |
+| The same, then delete B or the inserted column, or move D first | returns False: a written-over column is the import's |
+| A column inserted second or fourth and deleted again, no `reimport` in between | returns False, nothing changes |
 
-N is the count of the import. **Known, not matched:** Origin tells the last two rows and `colswap` from the
-refusing ones by something Argos does not have (column ids it reuses, presumably). Argos refuses when a column
-of the user's stands first, or among the first N while a column of the file's is missing. That refuses every
-case Origin refused; where the two differ (delete then add; `colswap` to the front) Argos refuses and Origin
-would have written over the user's column.
+N is the count of the import. **Known, not matched** (`r3/out*` and `r3/review`, 176 cases, 311 re-imports, compared
+value by value with Argos):
 
-Argos records what each import filled (`ImportSource::imported`: each sheet's name, column count and whether
-it was left unticked) and marks every column it fills with its sheet (`Column::imported_sheet`), which finds
+- A column of the file's deleted, **then** a column added or inserted (and `colswap` to the front): Origin
+  writes over the user's column; Argos refuses, as it cannot tell this from the column added before the
+  deletion.
+- A column inserted **among** the file's and deleted again: Origin refuses; the book is as it was, and Argos
+  reads it.
+- Every column deleted: both refuse, but Origin also adds one blank column.
+- A lost sheet (`reimport` returns False though it empties the sheets): Argos does the same to the data and
+  says so in the status line, as one undo step.
+
+Also in Argos: a copy of a column or a sheet, and a sheet brought from another book, are the user's
+(not measured in Origin).
+
+Argos records what each import filled (`ImportSource::imported`: each sheet's name, column count, whether it
+was left unticked and how many columns of the import's own it holds), marks every column it fills with its
+sheet (`Column::imported_sheet`) and the ones a text re-import makes up (`Column::made_up`), which finds
 moved sheets and the user's columns (`Project::replace_book_data`, `Project::replace_book_sheets`,
 `Project::check_reimport`, `argos_io::import_file_again`). A source saved before this takes every column of
 the book as the file's and keeps the long names of the columns it empties. A project that keeps a book's data

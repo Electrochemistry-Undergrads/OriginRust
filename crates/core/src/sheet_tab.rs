@@ -141,6 +141,7 @@ impl Project {
         let name = b.copy_name(&src.name);
         let mut copy = self.sheet_copy(&src);
         copy.name = name;
+        copy.forget_import();
         let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
         b.sheets.push(copy);
         Ok(b.sheets.len() - 1)
@@ -189,6 +190,7 @@ impl Project {
         let dest = self.workbook_mut(to).expect("checked above");
         let first = dest.sheets.len();
         for mut sheet in moved {
+            sheet.forget_import();
             if dest.sheets.iter().any(|s| s.name == sheet.name) {
                 sheet.name = (1..)
                     .map(|n| format!("{}{n}", sheet.name))

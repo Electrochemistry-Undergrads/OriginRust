@@ -484,6 +484,10 @@ pub struct ImportedSheet {
     /// The user left this sheet unticked in the Re-Import window: it is not read again until ticked.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub skipped: bool,
+    /// How many columns of the import's own the last re-import left in the sheet (`made_up` ones do not
+    /// count); `None` means `columns`. Fewer now means one was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registered: Option<usize>,
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -536,6 +540,7 @@ impl Workbook {
                 name: sheet.name.clone(),
                 columns: sheet.columns.len(),
                 skipped: false,
+                registered: None,
             });
             for col in &mut sheet.columns {
                 col.imported_sheet = Some(k);

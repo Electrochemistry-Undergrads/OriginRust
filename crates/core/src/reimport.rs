@@ -4,14 +4,16 @@
 //! - The values are replaced by the file's and the graphs of the book follow.
 //! - A text file fills the columns it filled before, in order: a column the file now has in addition is not
 //!   added, and columns the user added beyond them are left as they are. One the file no longer has is emptied
-//!   and loses its long name; its units and comments stay. Columns the user deleted are made up at the end.
+//!   and loses its long name; its units and comments stay. Columns the user deleted are made up at the end;
+//!   the made-up ones do not count as the import's own when it decides whether to refuse.
 //! - An Excel file writes all its columns, adding those the sheet does not have; what a narrower file lost is
 //!   emptied, and is the user's from then on. Each sheet of the import takes the k-th sheet read, wherever the
-//!   user moved it, and its name; one the file no longer has is emptied; new sheets of the file are not added.
+//!   user moved it, and its name; one the file no longer has is emptied, and so are those after it; new sheets
+//!   of the file are not added.
 //! - Labels the file does not give stay, and so does a column's formula. A text file is not read over a
 //!   column that recalculates.
-//! - Nothing is read when a sheet of the import was deleted, or when a column of the user's stands first in a
-//!   sheet, or among the file's columns after one of them was deleted.
+//! - Nothing is read when a sheet of the import was deleted, when a column of the user's stands first in the
+//!   first sheet (in a later one it is stepped over), or among the file's columns after one of them was deleted.
 
 use std::collections::BTreeMap;
 
@@ -49,6 +51,28 @@ fn sheet_of_import(sheets: &[Worksheet], k: usize, entry: &ImportedSheet) -> Opt
         .or_else(|| (entry.columns == 0 && sheets.get(k).is_some_and(|s| first_mark(s).is_none())).then_some(k))
 }
 
+impl Worksheet {
+    /// The columns stop being ones Re-Import fills: a copy of a sheet, or a sheet from another book, is the
+    /// user's (T98).
+    pub(crate) fn forget_import(&mut self) {
+        for c in &mut self.columns {
+            c.imported_sheet = None;
+            c.made_up = false;
+        }
+    }
+}
+
+/// A column the import itself filled: not one of the user's, nor one a re-import made up.
+fn is_own(c: &Column) -> bool {
+    c.imported_sheet.is_some() && !c.made_up
+}
+
+/// The column a sheet's data starts at. In a sheet of an Excel file other than the first of the import,
+/// Origin steps over the columns of the user's that stand first; elsewhere the data starts at the first column.
+fn start(columns: &[Column], steps_over: bool) -> usize {
+    if steps_over { columns.iter().position(is_own).unwrap_or(0) } else { 0 }
+}
+
 /// Which sheet of `fresh` goes into each sheet of the import. Read again as a whole, they go in order. With
 /// sheets picked by the user they go by name, then the rest into the entries left over.
 fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) -> Vec<Option<usize>> {
@@ -68,8 +92,9 @@ fn pair_sheets(imported: &[ImportedSheet], fresh: &[Worksheet], picked: bool) ->
 
 impl Project {
     /// Why `book`'s file cannot be read into it again, as Origin refuses it (`reimport` returns False): a sheet
-    /// of the import was deleted; a column of the user's stands where the file's data goes; or a column a text
-    /// file filled recalculates its formula (with Recalculate None it goes on and keeps the formula).
+    /// of the import was deleted; a column of the user's stands first in the first sheet, or where the file's
+    /// data goes while a column of the import is deleted; or a column a text file filled recalculates its
+    /// formula (with Recalculate None it goes on and keeps the formula).
     pub fn check_reimport(&self, book: WindowId) -> Result<(), ProjectError> {
         let b = self.workbook(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let Some(source) = &b.source else { return Ok(()) };
@@ -82,21 +107,25 @@ impl Project {
         if source.imported.is_empty() {
             return b.sheets.iter().try_for_each(|s| locked(&s.columns));
         }
+        let first = source.imported.iter().position(|e| !e.skipped);
         for (k, entry) in source.imported.iter().enumerate().filter(|(_, e)| !e.skipped) {
             let Some(at) = sheet_of_import(&b.sheets, k, entry) else {
                 return Err(ProjectError::ReimportSheetDeleted(entry.name.clone()));
             };
             let columns = &b.sheets[at].columns;
-            let filled = &columns[..entry.columns.min(columns.len())];
             if entry.columns == 0 {
                 continue;
             }
+            let steps_over = excel && Some(k) != first;
+            let from = start(columns, steps_over);
+            let filled = &columns[from..(from + entry.columns).min(columns.len())];
             // Origin writes over a user's column inserted among the file's, but not over one that stands first
-            // or one that was there when a column of the file's was deleted. Argos cannot tell whether it was
-            // added before or after, and refuses both.
-            let deleted = columns.iter().filter(|c| c.imported_sheet.is_some()).count() < entry.columns;
-            let users_first = columns.first().is_none_or(|c| c.imported_sheet.is_none());
-            if users_first || (deleted && filled.iter().any(|c| c.imported_sheet.is_none())) {
+            // in the first sheet, or one that was there when a column of the import was deleted. Argos cannot
+            // tell whether it was added before or after, and refuses both.
+            let own = columns.iter().filter(|c| is_own(c)).count();
+            let deleted = own < entry.registered.unwrap_or(entry.columns);
+            let users_first = !steps_over && !columns.first().is_some_and(is_own);
+            if users_first || (deleted && !filled.iter().all(is_own)) {
                 return Err(ProjectError::ReimportColumnsChanged(b.sheets[at].name.clone()));
             }
             locked(filled)?;
@@ -136,7 +165,10 @@ impl Project {
             imported = b
                 .sheets
                 .iter()
-                .map(|s| ImportedSheet { name: s.name.clone(), columns: s.columns.len(), skipped: false })
+                .map(|s| {
+                    let name = s.name.clone();
+                    ImportedSheet { name, columns: s.columns.len(), skipped: false, registered: None }
+                })
                 .collect();
         }
         let pairs = pair_sheets(&imported, &fresh.sheets, picked && excel);
@@ -149,6 +181,9 @@ impl Project {
         let mut now = imported.clone();
         // The fresh sheets read into the book, in the order of the import.
         let mut used = Vec::new();
+        // For each sheet of the import that was read or lost, the key its excluded columns are saved under.
+        let mut keys = Vec::new();
+        let first = imported.iter().position(|e| !e.skipped);
         for (k, was) in imported.iter().enumerate() {
             let new = pairs[k].map(|n| &fresh.sheets[n]);
             let Some(at) = places[k] else { continue };
@@ -165,13 +200,15 @@ impl Project {
                 report.missing_sheets.push(b.sheets[at].name.clone());
             }
             used.extend(pairs[k]);
+            keys.push(pairs[k].unwrap_or(keys.len()));
             let new_len = new.map_or(0, |s| s.columns.len());
             // An Excel sheet's data takes all the file's columns; a text file's those it filled before.
             let width = if excel { was.columns.max(new_len) } else { was.columns };
+            let from = start(&b.sheets[at].columns, excel && !legacy && Some(k) != first);
             for j in 0..width {
                 let src = new.and_then(|s| s.columns.get(j));
                 let sheet = &mut b.sheets[at];
-                if j >= sheet.columns.len() {
+                if from + j >= sheet.columns.len() {
                     // Past the end of an Excel file there is nothing to make up; a text book gets its
                     // deleted columns again, empty when the file lost them too.
                     if excel && src.is_none() {
@@ -180,10 +217,12 @@ impl Project {
                     let Some(id) = spare.pop() else { break };
                     let name = sheet.next_short_name();
                     let designation = src.map_or(Designation::Y, |c| c.designation);
-                    sheet.columns.push(Column::new(id, name, designation, ColumnData::numeric(Vec::new())));
+                    let mut column = Column::new(id, name, designation, ColumnData::numeric(Vec::new()));
+                    column.made_up = !excel;
+                    sheet.columns.push(column);
                     report.added += 1;
                 }
-                let col = &mut sheet.columns[j];
+                let col = &mut sheet.columns[from + j];
                 col.mask.clear();
                 match src {
                     Some(src) => {
@@ -212,7 +251,22 @@ impl Project {
                         report.emptied += 1;
                     }
                 }
-                col.imported_sheet = Some(k);
+                // A lost sheet's columns stay as they were.
+                if new.is_some() {
+                    col.imported_sheet = Some(k);
+                }
+            }
+            if new.is_some() {
+                // What was not written is the user's from now on, also what a narrower Excel file emptied. An
+                // emptied sheet keeps one mark, by which it is found again.
+                let end = from + if excel { new_len.max(1) } else { width };
+                for (i, col) in b.sheets[at].columns.iter_mut().enumerate() {
+                    if i < from || i >= end {
+                        col.imported_sheet = None;
+                        col.made_up = false;
+                    }
+                }
+                now[k].registered = Some(b.sheets[at].columns.iter().filter(|c| is_own(c)).count());
             }
             report.ignored += new_len.saturating_sub(width);
             now[k].skipped = false;
@@ -239,7 +293,7 @@ impl Project {
         if let Some(source) = b.source.as_mut() {
             if let Some(fresh) = &fresh.source {
                 source.clone_from(fresh);
-                renumber_exclusions(source, &used);
+                renumber_exclusions(source, &keys);
             }
             source.imported = now;
         }
@@ -247,11 +301,11 @@ impl Project {
     }
 }
 
-/// The excluded columns are kept by the place of their sheet among those read; the next re-import reads only the
-/// sheets that went into the book, in the order of the import.
-fn renumber_exclusions(source: &mut ImportSource, used: &[usize]) {
+/// The excluded columns are kept by the place of their sheet among those read; the next re-import reads the
+/// sheets of the import in order. A lost sheet keeps its own, for when the file has it again.
+fn renumber_exclusions(source: &mut ImportSource, keys: &[usize]) {
     let mut kept = BTreeMap::new();
-    for (place, n) in used.iter().enumerate() {
+    for (place, n) in keys.iter().enumerate() {
         if let Some(columns) = source.excluded_columns.get(n) {
             kept.insert(place, columns.clone());
         }
@@ -594,6 +648,108 @@ mod tests {
         // Another sheet ticked in place of one: it takes that one's sheet.
         p.replace_book_sheets(book, &excel(&[("Q", &[42.0]), ("Rr", &[43.0])])).unwrap();
         assert_eq!(values(&p, book), [sheet("Rr", &[43.0]), sheet("Q", &[42.0])]);
+    }
+
+    fn columns_of(p: &mut Project, book: WindowId, sheet: usize) -> &mut Vec<Column> {
+        &mut p.workbook_mut(book).unwrap().sheets[sheet].columns
+    }
+
+    #[test]
+    fn what_a_narrower_excel_file_emptied_no_longer_counts_after_a_deletion_or_a_move() {
+        // Origin refused each of these after 5 columns were re-imported from 3.
+        let five = excel(&[("P", &[1.0, 2.0, 3.0, 4.0, 5.0])]);
+        let three = excel(&[("P", &[11.0, 12.0, 13.0])]);
+        type Change = fn(&mut Vec<Column>);
+        let changes: [Change; 4] =
+            [|c| drop(c.remove(0)), |c| drop(c.remove(2)), |c| c.rotate_right(1), |c| c.swap(0, 3)];
+        for (n, change) in changes.iter().enumerate() {
+            let mut p = Project::new();
+            let book = import(&mut p, five.clone(), "excel");
+            p.replace_book_data(book, &three).unwrap();
+            assert!(p.check_reimport(book).is_ok());
+            change(columns_of(&mut p, book, 0));
+            assert!(matches!(p.check_reimport(book), Err(ProjectError::ReimportColumnsChanged(_))), "{n}");
+        }
+        // Deleting an emptied column is deleting one of the user's.
+        let mut p = Project::new();
+        let book = import(&mut p, five, "excel");
+        p.replace_book_data(book, &three).unwrap();
+        columns_of(&mut p, book, 0).remove(4);
+        assert!(p.check_reimport(book).is_ok());
+    }
+
+    #[test]
+    fn a_column_made_up_in_a_text_book_is_not_one_of_the_imports_own() {
+        let four = file(&[("a", vec![1.0]), ("b", vec![2.0]), ("c", vec![3.0]), ("d", vec![4.0])]);
+        // Delete B; the re-import makes a column up at the end (A, C, D, new). Then, as Origin:
+        let made_up = || {
+            let mut p = Project::new();
+            let book = import(&mut p, four.clone(), "ascii");
+            columns_of(&mut p, book, 0).remove(1);
+            p.replace_book_data(book, &four).unwrap();
+            p.replace_book_data(book, &four).unwrap();
+            assert!(p.check_reimport(book).is_ok());
+            (p, book)
+        };
+        // Deleting a column of the import's own is refused, also after a plain re-import.
+        for gone in 0..3 {
+            let (mut p, book) = made_up();
+            columns_of(&mut p, book, 0).remove(gone);
+            assert!(p.check_reimport(book).is_err(), "{gone}");
+        }
+        // Deleting the made-up one is not, and it is made up again.
+        let (mut p, book) = made_up();
+        columns_of(&mut p, book, 0).remove(3);
+        assert!(p.check_reimport(book).is_ok());
+        assert_eq!(p.replace_book_data(book, &four).unwrap().added, 1);
+        // Nor is deleting it together with one of the others: no column that is not the import's is left.
+        let (mut p, book) = made_up();
+        columns_of(&mut p, book, 0).remove(3);
+        columns_of(&mut p, book, 0).remove(0);
+        assert!(p.check_reimport(book).is_ok());
+        // A column the user adds after the make-up is left alone.
+        let (mut p, book) = made_up();
+        let own = Column::new(ColumnId(999), "E", Designation::Y, ColumnData::numeric(vec![7.0]));
+        columns_of(&mut p, book, 0).push(own);
+        assert!(p.check_reimport(book).is_ok());
+    }
+
+    #[test]
+    fn a_column_of_the_import_pushed_past_the_end_is_the_users() {
+        // Origin: a column inserted second is written over and D is pushed out; deleting D is then no deletion,
+        // moving D first is refused.
+        let four = file(&[("a", vec![1.0]), ("b", vec![2.0]), ("c", vec![3.0]), ("d", vec![4.0])]);
+        let pushed = || {
+            let mut p = Project::new();
+            let book = import(&mut p, four.clone(), "ascii");
+            let own = Column::new(ColumnId(999), "zz", Designation::Y, ColumnData::numeric(Vec::new()));
+            columns_of(&mut p, book, 0).insert(1, own);
+            p.replace_book_data(book, &four).unwrap();
+            (p, book)
+        };
+        for (gone, ok) in [(4, true), (1, false), (0, false)] {
+            let (mut p, book) = pushed();
+            columns_of(&mut p, book, 0).remove(gone);
+            assert_eq!(p.check_reimport(book).is_ok(), ok, "{gone}");
+        }
+        let (mut p, book) = pushed();
+        columns_of(&mut p, book, 0).rotate_right(1);
+        assert!(p.check_reimport(book).is_err());
+    }
+
+    #[test]
+    fn users_columns_first_in_a_later_excel_sheet_are_stepped_over() {
+        let two = excel(&[("P", &[1.0, 2.0]), ("Q", &[3.0, 4.0])]);
+        let mut p = Project::new();
+        let book = import(&mut p, two, "excel");
+        let own = Column::new(ColumnId(999), "zz", Designation::Y, ColumnData::numeric(vec![7.0]));
+        columns_of(&mut p, book, 1).insert(0, own.clone());
+        assert!(p.check_reimport(book).is_ok());
+        p.replace_book_data(book, &excel(&[("P", &[11.0, 12.0]), ("Q", &[13.0, 14.0])])).unwrap();
+        assert_eq!(values(&p, book)[1].1, [Some(7.0), Some(13.0), Some(14.0)]);
+        // In the first sheet it is refused.
+        columns_of(&mut p, book, 0).insert(0, own);
+        assert!(p.check_reimport(book).is_err());
     }
 
     #[test]

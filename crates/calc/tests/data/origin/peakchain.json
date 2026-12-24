@@ -1,6 +1,6 @@
 {
  "suite": "peakchain",
- "about": "The peak chain (analyze_peaks) against integ1 over the rows Argos chose as the limits of each peak. Port of peaks-integ.lines.txt and origin_peakchain.rs: a sloped baseline 0.05 + 0.01 x, one separate peak and two overlapping peaks, a small deterministic ripple; Argos finds the peaks and limits (its own rules, docs/spec/analysis-tools.md) and Origin integrates the corrected curve over the rows 55:108, 144:197 and 197:237. Compared: the rows (Origin echoes the rows it was given), the peak position and height, the width at half height and the area. Argos's area also contains the sliver from the last row to the interpolated baseline crossing, which integ1 over whole rows cannot hold (below 1.1e-4 here), hence the absolute tolerance of 2e-4.",
+ "about": "The peak chain (analyze_peaks) against integ1 over the rows Argos chose as the limits of each peak. Port of peaks-integ.lines.txt and origin_peakchain.rs: a sloped baseline 0.05 + 0.01 x, one separate peak and two overlapping peaks, a small deterministic ripple; Argos finds the peaks and limits (Origin's base markers, docs/spec/analysis-tools.md 11.8) and Origin integrates the corrected curve over the rows 55:108, 150:197 and 197:235. Compared: the rows (Origin echoes the rows it was given), the peak position and height, the width at half height and the area. The limits are data rows, so the area is the trapezoid sum integ1 makes: tolerance 1e-9 (rounding).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/peakchain.json. Do not edit by hand.",
  "books": {
   "chain": {
@@ -1246,7 +1246,7 @@
     },
     "area": {
      "rel": 0,
-     "abs": 0.0002
+     "abs": 1e-09
     },
     "dx": {
      "rel": 0,
@@ -1275,7 +1275,7 @@
     "x": "A",
     "y": "B",
     "peak": 1,
-    "r0": 144,
+    "r0": 150,
     "r1": 197
    },
    "tol": {
@@ -1297,7 +1297,7 @@
     },
     "area": {
      "rel": 0,
-     "abs": 0.0002
+     "abs": 1e-09
     },
     "dx": {
      "rel": 0,
@@ -1305,18 +1305,18 @@
     }
    },
    "known": {
-    "dx": "The half height is not reached on the valley side inside the rows: Origin's integ1 extends the width beyond the rows (2.473), Argos stops at its limit (1.358). The old test left this value out."
+    "dx": "The half height is not reached on the valley side inside the rows: integ1 extends the width beyond the rows, the Peak Analyzer's own FWHM (Argos's, measured in peakrules_int) stops at the limit: dx Argos 1.3085, Origin 2.4734."
    },
    "origin_only": [],
    "origin": {
     "status": "ok",
     "messages": [],
     "outputs": {
-     "area": 0.9752707409281942,
+     "area": 0.974485924893745,
      "x0": 9.05,
      "y0": 0.7421141310649757,
      "dx": 2.473360152722691,
-     "left": 144.0,
+     "left": 150.0,
      "right": 197.0
     }
    }
@@ -1330,7 +1330,7 @@
     "y": "B",
     "peak": 2,
     "r0": 197,
-    "r1": 237
+    "r1": 235
    },
    "tol": {
     "left": {
@@ -1351,7 +1351,7 @@
     },
     "area": {
      "rel": 0,
-     "abs": 0.0002
+     "abs": 1e-09
     },
     "dx": {
      "rel": 0,
@@ -1363,12 +1363,12 @@
     "status": "ok",
     "messages": [],
     "outputs": {
-     "area": 0.5909489745874068,
+     "area": 0.5902971964957135,
      "x0": 10.05,
      "y0": 0.6037902986267469,
      "dx": 0.9533192035423337,
      "left": 197.0,
-     "right": 237.0
+     "right": 235.0
     }
    }
   }

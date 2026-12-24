@@ -10,6 +10,8 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
         "pkfind" | "pkfind_feet" | "pkfind_probe" => Some(pkfind(book, args)),
         "peak_chain" => Some(peak_chain(book, args)),
         "pa_int" => Some(pa_int(book, args)),
+        "epw" => Some(epw(book, args)),
+        "pa_anchors" => Some(pa_anchors(book, args)),
         _ => None,
     }
 }
@@ -88,12 +90,12 @@ fn peak_chain(book: &Book, args: &Value) -> Result<Outputs, String> {
 }
 
 /// Origin's Peak Analyzer, goal Integrate Peaks with its defaults (Constant baseline at the minimum, automatic
-/// peak search): the first six rows of Integration_Result1 (limits, area, width, centre, height).
+/// peak search): the rows of Integration_Result1 (limits, area, width, centre, height).
 fn pa_int(book: &Book, args: &Value) -> Result<Outputs, String> {
     let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
     let o = ChainOptions { baseline: ChainBaseline::ConstantStat(BaselineStat::Minimum), ..Default::default() };
     let r = analyze_peaks(&x, &y, &o).map_err(|e| format!("{e:?}"))?;
-    let col = |f: &dyn Fn(&PeakInfo) -> f64| padded(r.peaks.iter().map(f).collect(), 6);
+    let col = |f: &dyn Fn(&PeakInfo) -> f64| r.peaks.iter().map(f).collect::<Vec<_>>();
     Ok(BTreeMap::from([
         ("area".into(), col(&|p| p.area)),
         ("left_x".into(), col(&|p| p.left_x)),
@@ -101,5 +103,26 @@ fn pa_int(book: &Book, args: &Value) -> Result<Outputs, String> {
         ("fwhm".into(), col(&|p| p.fwhm)),
         ("center_x".into(), col(&|p| p.center)),
         ("height".into(), col(&|p| p.height)),
+    ]))
+}
+
+/// The End Points Weighted baseline at every row (`end` is the fraction, as Origin's library function takes it).
+fn epw(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
+    let o = ChainOptions {
+        baseline: ChainBaseline::EndPointsWeighted { end_percent: arg_f64(args, "end")? * 100.0 },
+        ..Default::default()
+    };
+    let r = analyze_peaks(&x, &y, &o).map_err(|e| format!("{e:?}"))?;
+    Ok(BTreeMap::from([("baseline".into(), r.baseline)]))
+}
+
+/// The User Defined (2nd Derivative) anchor points at the Auto settings.
+fn pa_anchors(book: &Book, args: &Value) -> Result<Outputs, String> {
+    let (x, y) = (book.col(args, "x")?, book.col(args, "y")?);
+    let rows = argos_calc::second_derivative_anchors(&x, &y, arg_f64(args, "npts")? as usize);
+    Ok(BTreeMap::from([
+        ("anchor_x".into(), rows.iter().map(|&i| x[i]).collect()),
+        ("anchor_y".into(), rows.iter().map(|&i| y[i]).collect()),
     ]))
 }

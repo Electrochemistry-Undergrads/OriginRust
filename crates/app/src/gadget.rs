@@ -1266,11 +1266,12 @@ impl Integrator {
         use argos_calc::peakchain::{ChainBaseline, ChainOptions, FindOptions, LimitMode, analyze_peaks};
         let (a, b) = rows_in(x, self.x0, self.x1)?;
         let (xs, ys) = (&x[a - 1..b], &y[a - 1..b]);
+        let anchors = argos_calc::second_derivative_anchors_smoothed(xs, ys, QUICK_PEAKS_ANCHORS, 1);
         let opts = ChainOptions {
-            baseline: ChainBaseline::SecondDerivative {
-                points: QUICK_PEAKS_ANCHORS,
-                method: argos_calc::interp::InterpMethod::Linear,
-            },
+            baseline: ChainBaseline::Anchors(
+                anchors.into_iter().map(|i| (xs[i], ys[i])).collect(),
+                argos_calc::interp::InterpMethod::Linear,
+            ),
             find: FindOptions { direction: argos_calc::peaks::PeakDirection::Both, ..FindOptions::default() },
             limits: LimitMode::Baseline,
         };

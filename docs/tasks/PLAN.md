@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 45 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 43 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -142,7 +142,7 @@ Backlog packages: write the brief first (step 3 above).
 |---|---|---|---|---|
 | [x] | [T126](T126-descriptive-statistics-data-range.md) | Statistics on Columns respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
 | [x] | [T127](T127-row-statistics-data-range.md) | Statistics on Rows respects existing Begin/End ranges (T87 reader follow-up) | S | 0 |
-| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 3 |
+| [ ] | B5 | Worksheet editing: copy variants, Paste Transpose/Link/Special, cell links, Set As Begin/End, fill with a set of numbers/dates/text, sampling interval, Copy Columns to, Swap Columns | L | 1 |
 | [ ] | B6 | Worksheet view and sheets: header and grid toggles, row label rows, sheet-tab items, Split, objects in cells (graphs, images, sparklines, variables), Merge cells | L | 7 |
 | [x] | B7 | Worksheet tools: done (Find in Project as T95, Conditional Formatting as T120-T123, Pivot Table as T124) | M | 0 |
 | [x] | [T120](T120-conditional-heatmap.md) | Conditional Heatmap (B7 slice; done 2026-11-17) | M | 0 |
@@ -158,7 +158,8 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B5.** Paste Transpose, the Copy variants, Swap Columns, the fill windows and Copy Columns to
   need no new model. Paste Link, Remove Links and cell links need a link model (a cell that shows
-  another cell): write an ADR before building. Set As Begin/End is the worksheet's display range;
+  another cell): ADR 0014, done as T211 and, for graphs with Select..., T756. Paste Special is left: what its window
+  shows in Origin is not known. Set As Begin/End is the worksheet's display range;
   it decides which rows plots and analysis use, so every reader of a column must honour it.
 - **B6.** The toggles and sheet-tab items are small. Sparklines and graphs in cells need a cell
   that holds an object; do them together and last. Merge cells changes the grid's layout

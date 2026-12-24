@@ -7989,12 +7989,14 @@ mod gadget_filters;
 mod go_to;
 mod go_to_browser;
 mod go_to_picker;
+mod graph_paste_link;
 mod graph_walkthrough;
 mod integrate_2d_gadget;
 mod label_panels;
 mod layer_management;
 #[path = "ui_tests/merge_graphs.rs"]
 mod merge_graphs;
+mod select_columns;
 mod show_elements;
 mod sparklines;
 mod table_walkthrough;

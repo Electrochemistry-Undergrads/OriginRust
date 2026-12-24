@@ -1416,6 +1416,15 @@ fn draw_legend_and_labels(
     }
     for (k, label) in layer.labels.iter().enumerate() {
         let start = out.len();
+        // `%([Book]Sheet,column,row)` is the cell's value, read as the graph is drawn (T756).
+        let linked;
+        let label = match project.resolve_label_links(&label.text, label.table) {
+            std::borrow::Cow::Owned(text) => {
+                linked = argos_core::graph::TextLabel { text, ..label.clone() };
+                &linked
+            }
+            std::borrow::Cow::Borrowed(_) => label,
+        };
         if label.table {
             // Graph > New Table (T136): the whole grid is the object, not only its lines and text.
             let r = crate::table::draw_table(out, m, label, f);

@@ -38,6 +38,13 @@ Facts from the code:
 4. Links follow column re-ids and deletions through `remap_note_columns` (a deleted target or source
    column drops the link). Workbook templates drop links. `.opj` and other exports write the values only.
 
+5. (2026-12-23) Links follow rows. The target row moves where notes and cell formulas move
+   (`notes_insert_rows`, `notes_delete_rows`, `notes_reorder_rows`). Those functions also note the move on
+   the sheet (`row_moves`, never saved), because the source can be on any sheet; `Document` takes the moves
+   after each edit and moves the source rows before the links are refreshed. A link whose source is gone, or
+   whose cell the edit wrote, ends. Before this a link kept its row number and wrote over the value of
+   whichever row came to stand there.
+
 ## Consequences
 
 - No new value kinds or lazy evaluation: links cost one pass over the links per edit (nothing when a
@@ -45,3 +52,5 @@ Facts from the code:
 - A chain of links settles in one or two passes per edit; a long chain may need more edits to settle,
   and a cycle simply copies values around without looping (each pass is bounded).
 - Paste Link of the graph window (Origin's link of a picture) is not part of this and stays grey.
+  (2026-12-22, T756: a graph's Paste Link now links text and tables to worksheet cells. It needs no record of
+  this kind: the label's own text names the cell, graphing.md 17.11b. The linked picture is still not done.)

@@ -86,6 +86,13 @@ impl Worksheet {
     pub fn notes_insert_rows(&mut self, columns: &[ColumnId], at: usize, count: usize) {
         // Cell formulas (T462) move with their cells too.
         self.formulas_insert_rows(columns, at, count);
+        // So do cell links (T211), which also hear of the moves of their source cells.
+        self.row_moves.insert(columns, at, count);
+        for l in &mut self.cell_links {
+            if columns.contains(&l.column) && l.row >= at {
+                l.row += count;
+            }
+        }
         for n in &mut self.notes {
             if columns.contains(&n.column) && n.row >= at {
                 n.row += count;
@@ -99,6 +106,13 @@ impl Worksheet {
             return;
         }
         self.formulas_delete_rows(columns, rows.clone());
+        self.row_moves.delete(columns, rows.clone());
+        self.cell_links.retain(|l| !(columns.contains(&l.column) && rows.contains(&l.row)));
+        for l in &mut self.cell_links {
+            if columns.contains(&l.column) && l.row >= rows.end {
+                l.row -= rows.len();
+            }
+        }
         self.notes.retain(|n| !(columns.contains(&n.column) && rows.contains(&n.row)));
         for n in &mut self.notes {
             if columns.contains(&n.column) && n.row >= rows.end {
@@ -112,13 +126,22 @@ impl Worksheet {
     /// are dropped, notes at or beyond `rows` stay. `rows` is the sheet length the order is for.
     pub fn notes_reorder_rows(&mut self, columns: &dyn Fn(ColumnId) -> bool, order: &[usize], rows: usize) {
         self.formulas_reorder_rows(columns, order, rows);
-        if self.notes.is_empty() {
+        self.row_moves.reorder(self.column_ids(columns), order, rows);
+        if self.notes.is_empty() && self.cell_links.is_empty() {
             return;
         }
         let mut new_row = std::collections::HashMap::new();
         for (i, src) in order.iter().enumerate() {
             new_row.entry(*src).or_insert(i);
         }
+        self.cell_links.retain_mut(|l| {
+            if !columns(l.column) || l.row >= rows {
+                return true;
+            }
+            let to = new_row.get(&l.row).copied();
+            l.row = to.unwrap_or(l.row);
+            to.is_some()
+        });
         let old = std::mem::take(&mut self.notes);
         self.notes = old
             .into_iter()

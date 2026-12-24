@@ -594,6 +594,15 @@ impl Project {
         id
     }
 
+    pub(crate) fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    /// Leaves out the ids below `id` (see [`crate::Document`]).
+    pub(crate) fn skip_ids_to(&mut self, id: u64) {
+        self.next_id = self.next_id.max(id);
+    }
+
     /// A fresh window identifier.
     pub fn new_window_id(&mut self) -> WindowId {
         WindowId(self.fresh_id())
@@ -968,6 +977,8 @@ impl Project {
         let w = |id: WindowId| WindowId(id.0 + shift);
         let c = |id: ColumnId| ColumnId(id.0 + shift);
         let dropped_links = other.analysis_links.len();
+        // What the labels link to there, before books of this project can have the same names.
+        let linked = other.label_link_columns().into_iter().map(|(text, id)| (text, c(id))).collect();
         let mut new_ids = Vec::new();
         for window in &mut other.windows {
             match window {
@@ -1055,6 +1066,7 @@ impl Project {
                 }
             }
         }
+        self.adopt_label_links(first_new, &linked);
         if let Some(folder) = folder {
             let mut sub = other.root;
             sub.name = folder.to_string();

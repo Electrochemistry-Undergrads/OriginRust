@@ -76,14 +76,13 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 
 Unfinished items of the greyed menus; T750 to T753 are merged into `main` on the owner's word, T747, the
 Apply Formats part of T72 and T757 (examined, not built) are done on the branch, T755 (Special Filter of a matrix) and T754 (cell text in
-print and export) and T818 (Convert to Matrix > Expand) too; T749, T756, T819 and T820 are in work. It had no access to the board or to Origin, so everything below follows
+print and export) and T818 (Convert to Matrix > Expand) too; Select... and the graph's Paste Link (T756) are done; T749, T819 and T820 are in work. It had no access to the board or to Origin, so everything below follows
 Origin's public documentation and is **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
 - **For other sessions (2026-12-23).** This session also takes T819 (row height with the
   mouse) and T820 (Insert Variables). Draft plans for T813, T814 and T816 were written before those claims were seen; they
-  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23). T756
-  changes `grid.rs`, `menus.rs` and `app.rs`: it is still in review and is to be merged before other work on those files.
+  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
 - **Add Legend Title (T751, T747).** The title is a field of its own (`Legend::title`), not part of the legend text: automatic
@@ -93,6 +92,9 @@ the board already used them.
   the text was still cut at its own cell. It now runs on over empty cells.
 - **Print and worksheet images (T754).** Text that does not fit ends in "…", as on screen. Before, 1.23456E-10 printed as
   1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
+- **Links keep to their cells (T211, T756, T439).** Linked cells had stayed at their row number when rows were inserted,
+  deleted, sorted or filtered, and wrote over the user's data. Every row change is now noted (`row_moves.rs`) and the
+  document follows it after each edit (`Document::edit`). A new command that moves rows must note them too.
 - **Convert to Matrix > Expand (T818)** replaces the grey "Extract", which was a misreading. With thousands of columns the
   matrix window is slow (it lays out every column in each frame); Expand makes such matrices easily and only warns.
 - **Convert to Standard Font Size** will not be built: Origin offers it only for graphs made before 8.5.1 SR0 (T751).
@@ -116,8 +118,8 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 45 item locations (40 menu bar, 0 toolbar, 5 context menu): 10 not planned,
-  15 scripting (`B16`), 20 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 43 item locations (38 menu bar, 0 toolbar, 5 context menu): 10 not planned,
+  15 scripting (`B16`), 18 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

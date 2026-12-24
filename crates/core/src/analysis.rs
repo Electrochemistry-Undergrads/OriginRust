@@ -48,7 +48,7 @@ pub use argos_calc::{
     CoherenceOptions, CoherenceWindow, DecimateFilter, DecimateOptions, FftFilterOptions, FftFilterType, FftOptions,
     FftWindow, IfftOptions, PowerNorm, TraceMethod, WindowCorrection,
 };
-pub use argos_calc::{EnvelopeOptions, EnvelopeType};
+pub use argos_calc::{EnvelopeOptions, EnvelopeType, EqualVarianceTest};
 pub use argos_calc::{
     FilterError, FilterResponse, FirMethod, FirSpec, FirWindow, FreqUnit, IIR_MAX_ORDER, IirMethod, IirSpec,
     MAX_FIR_ORDER as FIR_MAX_ORDER, MagnitudeUnit,
@@ -58,6 +58,7 @@ pub use argos_calc::{StftOptions, StftOutput};
 pub use argos_fit::multipeak::{FitBaseline, PeakBounds, PeakShape};
 
 pub use acf::AcfSpec;
+pub use anova_extras::{AnovaExtras, MAX_COMPARED_LEVELS};
 pub use argos_calc::Family as DistFamily;
 pub use argos_calc::PlotScores;
 pub use argos_calc::cox::PhTransform;
@@ -644,20 +645,35 @@ impl Default for PoissonTestSpec {
     }
 }
 
-/// What [`Tool::Anova`] does: one-way ANOVA with each chosen column as a group.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What [`Tool::Anova`] does: one-way ANOVA with each chosen column as a group, or of a factor and a data column.
+#[derive(Debug, Clone, PartialEq)]
 pub struct AnovaSpec {
+    /// Origin's "Indexed" input: two chosen columns, the level of each row (text or numbers) and the data. Off: every
+    /// chosen column is a group ("Raw").
+    pub indexed: bool,
+    /// One variance for all groups (Origin's "Equal Variance Assumed"). Off: Welch's test, and any `comparison` is that of
+    /// Games and Howell.
+    pub equal_variance: bool,
     pub alpha: f64,
     /// Means comparison of all pairs of groups (of every group against the control for Dunnett); `None`
     /// leaves it out.
     pub comparison: Option<MeansComparison>,
-    /// Dunnett's control group, counted from 0 in the order of the chosen columns; ignored by the other methods.
+    /// Dunnett's control group, counted from 0 in the order of the chosen columns (indexed: of the levels as they first
+    /// appear); ignored by the other methods.
     pub control: usize,
+    pub extras: AnovaExtras,
 }
 
 impl Default for AnovaSpec {
     fn default() -> Self {
-        AnovaSpec { alpha: 0.05, comparison: Some(MeansComparison::Tukey), control: 0 }
+        AnovaSpec {
+            indexed: false,
+            equal_variance: true,
+            alpha: 0.05,
+            comparison: Some(MeansComparison::Tukey),
+            control: 0,
+            extras: AnovaExtras::default(),
+        }
     }
 }
 
@@ -760,6 +776,7 @@ pub struct TwoWayAnovaSpec {
     /// Means comparison of the levels of each factor (and of the cells when there is an interaction).
     pub comparison: Option<MeansComparison>,
     pub alpha: f64,
+    pub extras: AnovaExtras,
 }
 
 impl Default for TwoWayAnovaSpec {
@@ -769,6 +786,7 @@ impl Default for TwoWayAnovaSpec {
             interaction: true,
             comparison: Some(MeansComparison::Tukey),
             alpha: 0.05,
+            extras: AnovaExtras::default(),
         }
     }
 }
@@ -2059,7 +2077,7 @@ fn comparison_source(
     use crate::compplot::{ComparisonGroup, ComparisonKind, ComparisonSource, StepDown};
     let (kind, alpha, step_down) = match tool {
         Tool::Anova(spec) if spec.comparison.is_some() => {
-            let step_down = match spec.comparison {
+            let step_down = match spec.comparison.filter(|_| spec.equal_variance) {
                 Some(MeansComparison::HolmBonferroni) => Some(StepDown::Bonferroni),
                 Some(MeansComparison::HolmSidak) => Some(StepDown::Sidak),
                 _ => None,
@@ -2876,6 +2894,7 @@ fn run_peak_chain(
 mod acceptance;
 mod acf;
 mod anova3;
+mod anova_extras;
 mod arima;
 mod binscatter;
 mod capability;
@@ -3115,6 +3134,15 @@ impl Project {
         let capability_ids: Option<Vec<Option<String>>> = id_column.map(|id| {
             sheet.column(id).map_or_else(Vec::new, |c| (0..c.len()).map(|r| survival::group_cell(c, r)).collect())
         });
+        // T773: the indexed one-way ANOVA reads its groups from a factor column, which may hold text.
+        let mut rows_left_out = 0;
+        let own_columns = match &request.tool {
+            Tool::Anova(spec) if spec.indexed => {
+                (inputs, rows_left_out) = anova_extras::indexed_groups(sheet, &request.columns, request.rows)?;
+                true
+            }
+            _ => own_columns,
+        };
         for id in request.columns.iter().filter(|_| !own_columns).filter(|id| Some(**id) != id_column) {
             let index = sheet.column_index(*id).ok_or_else(|| {
                 if self.column(*id).is_some() {
@@ -3273,6 +3301,9 @@ impl Project {
                 notes = out.notes;
                 graph_plots = out.plots;
                 comparison_pairs = out.comparison_pairs;
+                if rows_left_out > 0 {
+                    notes.push(format!("{rows_left_out} rows with a missing factor level or no number were left out."));
+                }
             }
             Tool::DistFit(_) | Tool::ProbPlot(_) => {
                 let out = dist::run(&request.tool, &inputs)?;

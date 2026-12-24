@@ -3,6 +3,7 @@
 //! result tables and the plain-English lines about them. What each tool reports follows Origin, see
 //! `docs/spec/statistics.md`.
 
+use super::anova_extras::{MAX_COMPARED_LEVELS, welch};
 use super::*;
 use argos_calc::{Category, TTest, anova_one_way, bin2d, freq_counts};
 
@@ -733,18 +734,57 @@ pub(super) fn poisson_test(spec: &PoissonTestSpec) -> Result<Output, AnalysisErr
 
 // ----- one-way ANOVA ---------------------------------------------------------------------------------
 
+/// The descriptive statistics of the groups of a one-way ANOVA.
+pub(super) fn group_columns(inputs: &[Input<'_>], stats: &[calc::SampleStats], units: &str) -> Vec<SheetColumn> {
+    vec![
+        label_column("Group", inputs.iter().map(|i| i.label.clone()).collect()),
+        number_column("N", "", stats.iter().map(|g| g.n as f64).collect()),
+        number_column("Mean", units, stats.iter().map(|g| g.mean).collect()),
+        number_column("SD", units, stats.iter().map(|g| g.sd).collect()),
+        number_column("SEM", units, stats.iter().map(|g| g.sem).collect()),
+    ]
+}
+
+/// The line about one pair of a means comparison.
+pub(super) fn pair_note(inputs: &[Input<'_>], c: &calc::Comparison) -> String {
+    format!(
+        "  {} - {}: difference {}, p = {}, {}",
+        inputs[c.j].name,
+        inputs[c.i].name,
+        num(c.diff),
+        num(c.p),
+        if c.significant { "significant" } else { "not significant" }
+    )
+}
+
 fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError> {
     check_alpha(spec.alpha)?;
+    spec.extras.check()?;
+    if spec.indexed && spec.comparison.is_some() && inputs.len() > MAX_COMPARED_LEVELS {
+        return Err(AnalysisError::BadOption(format!(
+            "the factor has {} levels; the means of at most {MAX_COMPARED_LEVELS} are compared pair by pair (is a column of IDs or continuous numbers used as a factor?)",
+            inputs.len()
+        )));
+    }
     let groups: Vec<&[f64]> = inputs.iter().map(Input::ys).collect();
-    let r = anova_one_way(&groups).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
     let units = shared_units(inputs);
-    let mut on_sheet = vec![
-        label_column("Group", inputs.iter().map(|i| i.label.clone()).collect()),
-        number_column("N", "", r.groups.iter().map(|g| g.n as f64).collect()),
-        number_column("Mean", &units, r.groups.iter().map(|g| g.mean).collect()),
-        number_column("SD", &units, r.groups.iter().map(|g| g.sd).collect()),
-        number_column("SEM", &units, r.groups.iter().map(|g| g.sem).collect()),
-    ];
+    let r = anova_one_way(&groups).map_err(|e| AnalysisError::BadOption(e.to_string()))?;
+    let n = r.total.df + 1.0;
+    let term = super::anova_extras::Term {
+        name: "Factor".to_string(),
+        effect: r.effect_size(),
+        powers: r.powers(spec.extras.power_alpha, &super::anova_extras::power_sizes(&spec.extras, n)),
+    };
+    let mut out =
+        if spec.equal_variance { pooled_anova(spec, inputs, &r, &units)? } else { welch(spec, inputs, &units)? };
+    let levene = |test| calc::equal_variance_test(&groups, test);
+    super::anova_extras::add_blocks(&spec.extras, "groups", levene, &[term], n, &mut out.on_sheet, &mut out.notes);
+    Ok(out)
+}
+
+/// The report with one error mean square for all groups: the ANOVA table and the chosen means comparison.
+fn pooled_anova(spec: &AnovaSpec, inputs: &[Input<'_>], r: &calc::Anova, units: &str) -> Result<Output, AnalysisError> {
+    let mut on_sheet = group_columns(inputs, &r.groups, units);
 
     let mut table = ResultTable::new(&["DF", "Sum of Squares", "Mean Square", "F", "Prob>F"]);
     let rows =
@@ -805,16 +845,16 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             &format!("{} comparison", method.label()),
             comparisons.iter().map(|c| format!("{} {}", inputs[c.j].name, inputs[c.i].name)).collect(),
         ));
-        on_sheet.push(number_column("MeanDiff", &units, c(|c| c.diff)));
-        on_sheet.push(number_column("SE", &units, c(|c| c.se)));
+        on_sheet.push(number_column("MeanDiff", units, c(|c| c.diff)));
+        on_sheet.push(number_column("SE", units, c(|c| c.se)));
         on_sheet.push(number_column(&stat_title, "", c(|c| c.stat)));
         on_sheet.push(number_column("Prob", "", c(|c| c.p)));
         // The level each pair was judged at: the nominal level, or for the step-down methods the one of its rank.
         on_sheet.push(number_column("Alpha", "", c(|c| c.alpha)));
         on_sheet.push(number_column("Sig", "", c(|c| f64::from(u8::from(c.significant)))));
         if !method.is_holm() {
-            on_sheet.push(number_column("LCL", &units, c(|c| c.lcl)));
-            on_sheet.push(number_column("UCL", &units, c(|c| c.ucl)));
+            on_sheet.push(number_column("LCL", units, c(|c| c.lcl)));
+            on_sheet.push(number_column("UCL", units, c(|c| c.ucl)));
         }
         notes.push(format!("{} means comparison at the {} level:", method.label(), num(spec.alpha)));
         if method == MeansComparison::Dunnett {
@@ -828,14 +868,7 @@ fn anova(spec: &AnovaSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisError
             notes.push("  (sorted by p-value; each pair is judged at the level of its rank, and after the first pair that is not significant no later pair is)".to_string());
         }
         for c in &comparisons {
-            notes.push(format!(
-                "  {} - {}: difference {}, p = {}, {}",
-                inputs[c.j].name,
-                inputs[c.i].name,
-                num(c.diff),
-                num(c.p),
-                if c.significant { "significant" } else { "not significant" }
-            ));
+            notes.push(pair_note(inputs, c));
         }
     }
     Ok(Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs })
@@ -1204,6 +1237,7 @@ pub(super) fn two_way_anova(
     rows: RowRange,
 ) -> Result<(Output, Option<crate::compplot::ComparisonSource>), AnalysisError> {
     check_alpha(spec.alpha)?;
+    spec.extras.check()?;
     if spec.comparison.is_some_and(MeansComparison::is_holm) {
         return Err(AnalysisError::BadOption(
             "the Holm comparisons are only available in the one-way ANOVA (Origin's two-way numbers for them were not checked)"
@@ -1463,6 +1497,19 @@ pub(super) fn two_way_anova(
             ));
         }
     }
+    let n = r.overall.n as f64;
+    let sizes = super::anova_extras::power_sizes(&spec.extras, n);
+    let terms: Vec<super::anova_extras::Term> = rows_out
+        .iter()
+        .take(if spec.interaction { 3 } else { 2 })
+        .map(|(name, row)| super::anova_extras::Term {
+            name: name.clone(),
+            effect: r.effect_size(row),
+            powers: r.powers(row, spec.extras.power_alpha, &sizes),
+        })
+        .collect();
+    let levene = |test| r.equal_variance_test(test);
+    super::anova_extras::add_blocks(&spec.extras, "cells", levene, &terms, n, &mut on_sheet, &mut notes);
     Ok((Output { table: Some(table), on_sheet, notes, plots: Vec::new(), comparison_pairs: Vec::new() }, source))
 }
 

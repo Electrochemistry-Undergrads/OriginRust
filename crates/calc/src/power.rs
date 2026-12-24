@@ -264,13 +264,40 @@ pub fn anova_power(n: f64, levels: f64, css: f64, sd: f64, alpha: f64) -> Result
         return Err(PowerError::BadInput);
     }
     let (df1, df2) = (levels - 1.0, levels * (n - 1.0));
+    f_test_power(df1, df2, n * css / (sd * sd), alpha).ok_or(PowerError::BadInput)
+}
+
+/// Power of an F test at the level `alpha`, when F has `df1` and `df2` degrees of freedom and the noncentrality `ncp`.
+pub fn f_test_power(df1: f64, df2: f64, ncp: f64, alpha: f64) -> Option<f64> {
     let fc = if df2 > LARGE_DF {
         let x = beta_point(df1 / 2.0, df2 / 2.0, 1.0 - alpha);
         df2 * x / (df1 * (1.0 - x))
     } else {
-        FisherSnedecor::new(df1, df2).map_err(|_| PowerError::BadInput)?.inverse_cdf(1.0 - alpha)
+        FisherSnedecor::new(df1, df2).ok()?.inverse_cdf(1.0 - alpha)
     };
-    Ok(1.0 - pnf(fc, df1, df2, n * css / (sd * sd)))
+    if ncp > 1e7 {
+        // The noncentral chi-square of the numerator is `ncp + df1` give or take a share of 2 / sqrt(ncp), so only the
+        // error's chi-square counts; the series of `pnf` would not end for the F of a nearly exact table.
+        return ChiSquared::new(df2).ok().map(|d| d.cdf((ncp + df1) * df2 / (df1 * fc)));
+    }
+    Some(1.0 - pnf(fc, df1, df2, ncp))
+}
+
+/// Powers of the F test of one term of an ANOVA table for designs of `sizes` numbers in all, with the effect and the
+/// error mean square of the table: `term` holds the sum of squares and the degrees of freedom of the term, `mse` the error
+/// mean square, `n` the numbers of the table and `parameters` those of its model (the groups of a one-way ANOVA). The
+/// noncentrality is `SS / MSE` times `size / n`, the error has `size - parameters` degrees of freedom. NaN for a size
+/// without error degrees of freedom, and for a table without error (F is infinite or does not exist).
+pub fn anova_term_powers(term: (f64, f64), mse: f64, n: f64, parameters: f64, alpha: f64, sizes: &[f64]) -> Vec<f64> {
+    let (ss, df) = term;
+    let at = |size: f64| {
+        let df2 = size - parameters;
+        if !(mse > 0.0 && df > 0.0 && df2 > 0.0 && ss.is_finite() && df2.is_finite()) {
+            return None;
+        }
+        f_test_power(df, df2, ss / mse * size / n, alpha)
+    };
+    sizes.iter().map(|&s| at(s).unwrap_or(f64::NAN)).collect()
 }
 
 /// Powers of a t test for a list of sample sizes (per group for two samples).

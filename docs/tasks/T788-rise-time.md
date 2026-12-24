@@ -40,7 +40,9 @@ the methods, the settings and the output exactly enough to build them.
   both smoothings; tolerance; Velocity, MaxVelocity and noise levels; rise, fall or by the ends; a reason for each refusal.
 - The window with Origin's six tabs opens before the gadget and from Preferences....
 - State levels in red, reference levels and times in blue on request. The gadget drew the reference levels in red before.
-- New Output (curve, layer, graph) to `[<graph>-QkRiseTime]Result` and to the Results Log.
+- New Output (curve, layer, graph) to `[<graph>-QkRiseTime]Result` and to the Results Log. The sheet is found by its name.
+  T1 and T2 of an X column with dates are written as dates; close numbers get enough digits to tell them apart.
+- The range can be dragged while the window is open; the window follows.
 - Go to Report Worksheet, Change Data, Expand to Full Plot(s) Range and Fix ROI Position in the menu.
 
 A user sees other levels than before on noisy data: the default is now the first and last value of a short range, where
@@ -53,7 +55,8 @@ the fullest of 100 bins counted. Histogram is the choice for noise.
   one fall at 1000), seven sets of settings, eleven quantities each, to 1e-9.
 - The printed blocks above: from their state levels and two points per crossing, all the other numbers to 2e-5. The
   sample file is not on the pages, so its levels are not reproduced.
-- Shifted, scaled (1e-9 to 1e12), reversed, constant, pulse and vertical steps; missing points.
+- Shifted, scaled (1e-9 to 1e12), reversed, constant, pulse and vertical steps; missing points. A staircase with values on the
+  reference levels gives the same times at every scale.
 - The window, the menu and the output with real clicks (`crates/app/src/app/ui_tests/rise_time.rs`), and pictures of
   every tab and of the lines (`argos-app FILE --show rise-time:2 --screenshot OUT.png`, `rise-time:lines`).
 

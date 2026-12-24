@@ -8734,6 +8734,8 @@ by control, and the graph it draws exported as a picture). **Published**: Origin
   - Display on Graph: State Level on, Rise Time and Rise Range off.
   - Advanced: Low and High Level Determine, Smooth Points 50 (1 to 200), Smooth Points on Rising Area 1 (1 to 50),
     Tolerance 0.03, Number of Bins 256, Noise Level Unit.
+  - The range can still be dragged on the graph while the window is open: X Scale From and To follow it, and so does Fixed
+    when Fix ROI Position is chosen (own rule).
   - A line under the tabs shows the result of the settings as they stand (own addition). OK applies them to the open gadget. They
     are view settings: no undo step, not saved with the project, as for the other gadgets.
 - **What it measures** (`argos_calc::risetime::rise_time`), inside the range (the first unbroken run of rows whose X lies in
@@ -8751,7 +8753,8 @@ by control, and the graph it draws exported as a picture). **Published**: Origin
     with noise near 0.1, and the high level 3.77 in its picture is the single low sample at 480; a mean of 50 points
     around time 415 would not be below about 0. Both measured ramps come out right with this rule too. (Until T788 the levels were the fullest of 100 bins.)
   - **Histogram:** equal bins from the smallest to the largest value; the mean of the values in the fullest bin of the
-    lower 40 % of the bins, and of the upper 40 %. No smoothing. Of equally full bins the outermost counts (own rule).
+    lower 40 % of the bins, and of the upper 40 %. No smoothing. Of equally full bins the outermost counts, and a value
+    on the edge of two bins belongs to the upper one (own rules).
   - **Largest Triangle:** the Y of the point farthest above and of the point farthest below the line from the first to
     the last point. No smoothing and no typed levels. With no point off the line the levels are the end values.
   - **Reference levels:** low + From % and low + To % of the step height.
@@ -8759,6 +8762,8 @@ by control, and the graph it draws exported as a picture). **Published**: Origin
     last crossing of the near one before it. A noise peak that touches the near level earlier is therefore not the
     start. The help page's printed run agrees: T1 is 759.13545, although the curve in its picture reaches 1.22 at time
     752, above the printed VrefMin 1.20935. (Until T788 the first crossing counted; on a clean step it is the same one.)
+    A value that differs from a reference level by rounding only counts as on it (own rule). So a flat stretch of
+    equal values on a level is crossed at its start, also when the data are multiplied by a constant.
   - **Smooth Points on Rising Area:** the crossings and the velocities are taken on the curve smoothed with that many
     points.
   - **T1, T2, dT:** the times at the low and at the high reference level, so T1 is after T2 in a fall; dT is their distance.
@@ -8774,10 +8779,18 @@ by control, and the graph it draws exported as a picture). **Published**: Origin
   levels, with Rise Time the two crossing times, in blue across the whole frame; red squares with a black edge at the crossings;
   the labels "Rise Time=1.6" and "Rise Range=8" (Fall Time, Fall Range) with up to five decimals, as Origin prints
   26.53487. Numbers below 0.01 get six significant digits (own rule).
+- **Numbers in the Results Log:** the same, with two own rules. The two state levels, the two reference levels, and T1 and T2 get
+  more digits (up to 15) when five decimals would not show the distance between the two to a thousandth, as with times in
+  seconds since 1970. When the X column holds dates or times, T1 and T2 are written as such to the thousandth of a second, in
+  the column's date pattern (yyyy-MM-dd when that does not name the whole date); steps shorter than 0.1 s are
+  written as day numbers. dT stays a number of days.
 - **New Output:**
   - A row in the sheet Result of a workbook with the long name `<graph>-QkRiseTime` (published name), one undo step. The
     columns have the names of the quantities, such as "Rise Time(dT)". A later output with other quantities, or of a fall
     after a rise, adds the columns it needs and leaves the other cells empty (own rule).
+  - The sheet is found by its name Result; sheets that the user puts before it are left alone, and it is made again when it
+    was renamed or deleted. Go to Report Worksheet shows this sheet. T1 and T2 of dates have a date format and columns of
+    their own, apart from plain numbers (own rules).
   - A block in the Results Log with the published layout: "Results of Rise Time", then a line for each quantity.
 - **Menu (published list):** New Output, New Output for All Curves (N) and for All Layers (L) (each visible plot of numbers, over
   the same place on the page; plots without a step are named in a message), Go to Report Worksheet, Change Data (the plots of the

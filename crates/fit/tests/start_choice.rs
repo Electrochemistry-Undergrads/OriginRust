@@ -1,0 +1,253 @@
+//! Automatic starting values with noisy, partial and weighted data, with values that are held or typed, and with bounds.
+//!
+//! The data are true curves of `start_values/cases.rs` plus noise. A least-squares fit that found the minimum is at least
+//! as close to the points as the true curve, so the sum of squares of the true curve is the limit. See
+//! `docs/spec/fitting.md`, section 5.
+
+#[path = "start_values/cases.rs"]
+#[allow(dead_code)]
+mod cases;
+
+use argos_fit::global::{GlobalDataset, GlobalOptions, ParamOverride, fit_global};
+use argos_fit::library;
+use argos_fit::nlsf::{FitFunction, FitOptions, fit};
+use argos_fit::report::Weighting;
+use cases::{CASES, Case};
+
+/// Normal random numbers that are the same everywhere.
+struct Noise(u64);
+
+impl Noise {
+    fn uniform(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn normal(&mut self) -> f64 {
+        (0..12).map(|_| self.uniform()).sum::<f64>() - 6.0
+    }
+}
+
+struct Points {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    /// The range of the true curve.
+    range: f64,
+}
+
+/// `n` points on the part `from..to` of the X range, moved by `shift` lengths, with noise of `noise` times the range.
+fn points(c: &Case, n: usize, (from, to): (f64, f64), noise: f64) -> Points {
+    let f = library::get(c.name).unwrap();
+    let mut random = Noise(c.name.bytes().map(u64::from).sum::<u64>() * 1000 + n as u64);
+    let x: Vec<f64> = (0..n)
+        .map(|i| c.x0 + (c.x1 - c.x0) * (from + (to - from) * i as f64 / (n - 1) as f64))
+        .map(|x| if c.name == "Poisson" { x.round() } else { x })
+        .collect();
+    let v: Vec<f64> = x.iter().map(|&x| f.eval(c.truth, x)).collect();
+    let (lo, hi) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+    let range = if hi > lo { hi - lo } else { hi.abs() };
+    let y = v.iter().map(|v| v + noise * range * random.normal()).collect();
+    Points { x, y, range }
+}
+
+/// The weighted sum of squares of the fit over that of the curve with the parameters `truth`, and the warnings.
+fn against_truth(f: &FitFunction, truth: &[f64], d: &Points, errors: Option<&[f64]>) -> Result<(f64, String), String> {
+    let weighting = errors.map_or(Weighting::None, |e| Weighting::Instrumental(e.to_vec()));
+    // A former start that leads nowhere uses all the iterations: few, to keep the tests fast.
+    let r = fit(f, &d.x, &d.y, &FitOptions { weighting, max_iterations: 100, ..FitOptions::default() })
+        .map_err(|e| e.to_string())?;
+    let of_truth: f64 =
+        (0..d.x.len()).map(|i| (d.y[i] - f.eval(truth, d.x[i])) / errors.map_or(1.0, |e| e[i])).map(|r| r * r).sum();
+    Ok((r.stats.rss / of_truth, r.warnings.join("; ")))
+}
+
+/// The fits that end in a side minimum or on the way to the minimum. Not all of them can say so: where a sum of squares
+/// does not fall in any direction the fit cannot know that a smaller one lies elsewhere.
+const MISSED: &[(&str, &[&str])] = &[
+    (
+        "Origin's equal split of the amplitude, from which two terms may stay equal",
+        &["ExpDec3 bounded, far false", "ExpDec3 t2 held", "ExpDecay3 t2 held"],
+    ),
+    ("a side minimum of a sum of two terms", &["BiHill Hi held", "ExpAssoc A1 held", "ExpAssoc A2 held", "CCE right"]),
+    ("a long flat valley, still on the way at the limit", &["Carreau right", "HVL right", "Richards right"]),
+    (
+        "the guess takes the edge of the data for the peak or the outlier for the wave",
+        &["Bigaussian right", "Sine outlier"],
+    ),
+    ("a curve with jumps", &["SawtoothWave outlier"]),
+];
+
+/// Runs `one` for every job on four threads and collects the complaints.
+fn all<T: Sync>(jobs: &[T], one: impl Fn(&T) -> Option<String> + Sync) {
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let one = &one;
+        let threads: Vec<_> = (0..4)
+            .map(|k| s.spawn(move || jobs.iter().skip(k).step_by(4).filter_map(one).collect::<Vec<_>>()))
+            .collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{} of {}:\n{}", bad.len(), jobs.len(), bad.join("\n"));
+}
+
+fn complaint(what: String, got: Result<(f64, String), String>) -> Option<String> {
+    if MISSED.iter().any(|m| m.1.contains(&what.as_str())) {
+        return None;
+    }
+    match got {
+        // The true curve itself, but for the last digits.
+        Ok((q, _)) if q <= 1.0 + 1e-6 => None,
+        Ok((q, w)) => Some(format!("{what}: {q} times the true curve, {w}")),
+        Err(e) => Some(format!("{what}: {e}")),
+    }
+}
+
+fn case(name: &str) -> &'static Case {
+    CASES.iter().find(|c| c.name == name).unwrap()
+}
+
+/// Noise of 5 %, a part of the curve only, and one point far off.
+#[test]
+fn noisy_partial_and_spoilt_data() {
+    let jobs: Vec<(&Case, &str)> =
+        CASES.iter().flat_map(|c| ["noisy", "left", "right", "outlier"].map(|k| (c, k))).collect();
+    all(&jobs, |&(c, kind)| {
+        let mut d = match kind {
+            "noisy" => points(c, 30, (0.0, 1.0), 0.05),
+            "left" => points(c, 30, (0.0, 0.6), 0.01),
+            "right" => points(c, 30, (0.4, 1.0), 0.01),
+            _ => points(c, 30, (0.0, 1.0), 0.02),
+        };
+        if kind == "outlier" {
+            d.y[17] += 2.0 * d.range;
+        }
+        complaint(format!("{} {kind}", c.name), against_truth(&library::get(c.name).unwrap(), c.truth, &d, None))
+    });
+}
+
+/// Every parameter of every function held at its true value.
+#[test]
+fn held_parameters() {
+    let jobs: Vec<(&Case, usize)> =
+        CASES.iter().filter(|c| c.truth.len() > 1).flat_map(|c| (0..c.truth.len()).map(move |j| (c, j))).collect();
+    all(&jobs, |&(c, j)| {
+        let d = points(c, 30, (0.0, 1.0), 0.01);
+        let mut f = library::get(c.name).unwrap();
+        (f.params[j].initial, f.params[j].fixed) = (c.truth[j], true);
+        let what = format!("{} {} held", c.name, f.params[j].name);
+        complaint(what, against_truth(&f, c.truth, &d, None))
+    });
+}
+
+/// One point is far off and has a large error: it must not lead the search astray.
+#[test]
+fn a_bad_point_with_little_weight() {
+    all(&CASES.iter().collect::<Vec<_>>(), |c| {
+        let mut d = points(c, 30, (0.0, 1.0), 0.01);
+        let mut errors = vec![0.01 * d.range; d.x.len()];
+        d.y[17] += 5.0 * d.range;
+        errors[17] *= 1e4;
+        complaint(c.name.to_string(), against_truth(&library::get(c.name).unwrap(), c.truth, &d, Some(&errors)))
+    });
+}
+
+/// The offset of X typed or held at the first X, wherever the data lie.
+#[test]
+fn an_offset_of_x_at_the_first_point() {
+    let mut jobs = Vec::new();
+    for name in ["ExpDecay1", "ExpDecay2", "ExpDecay3", "ExpGrow1", "ExpGrow2"] {
+        for shift in [0.0, 1.5, 100.0, 1.7e9] {
+            jobs.extend([false, true].map(|held| (case(name), shift, held)));
+        }
+    }
+    all(&jobs, |&(c, shift, held)| {
+        let mut d = points(c, 30, (0.0, 1.0), 0.01);
+        d.x.iter_mut().for_each(|x| *x += shift);
+        let mut f = library::get(c.name).unwrap();
+        (f.params[1].initial, f.params[1].fixed) = (shift, held);
+        let mut truth = c.truth.to_vec();
+        truth[1] += shift;
+        complaint(format!("{} shift {shift} held {held}", c.name), against_truth(&f, &truth, &d, None))
+    });
+}
+
+/// Wide bounds around every true value; far from zero only around the places, which move with the data.
+#[test]
+fn bounds() {
+    let is_place = |name: &str| ["x0", "xc", "LOGx0"].iter().any(|p| name.starts_with(p));
+    let jobs: Vec<(&Case, bool)> = CASES.iter().flat_map(|c| [(c, false), (c, true)]).collect();
+    all(&jobs, |&(c, far)| {
+        let mut f = library::get(c.name).unwrap();
+        let (length, mut truth) = (c.x1 - c.x0, c.truth.to_vec());
+        let mut d = points(c, 30, (0.0, 1.0), 0.01);
+        for (p, v) in f.params.iter_mut().zip(&mut truth) {
+            let (mut lo, mut hi) = (*v - 0.7 * v.abs(), *v + 2.0 * v.abs());
+            if is_place(&p.name) || *v == 0.0 {
+                *v += if far { 3.0 * length } else { 0.0 };
+                (lo, hi) = (*v - 0.3 * length, *v + 0.3 * length);
+            } else if far {
+                continue;
+            }
+            p.lower = Some(p.lower.map_or(lo, |l| l.max(lo)));
+            p.upper = Some(p.upper.map_or(hi, |h| h.min(hi)));
+        }
+        if far {
+            let near = d.x.clone();
+            d.x.iter_mut().for_each(|x| *x += 3.0 * length);
+            // Functions that cannot be moved, or have other places, stay out.
+            let moved = |(x, near): (&f64, &f64)| (f.eval(&truth, *x) - f.eval(c.truth, *near)).abs() < 1e-6 * d.range;
+            if truth == c.truth || !d.x.iter().zip(&near).all(moved) {
+                return None;
+            }
+        }
+        complaint(format!("{} bounded, far {far}", c.name), against_truth(&f, &truth, &d, None))
+    });
+}
+
+/// Values typed for every parameter are used as they are.
+#[test]
+fn typed_values_are_used() {
+    for c in CASES {
+        let d = points(c, 30, (0.0, 1.0), 0.01);
+        let mut f = library::get(c.name).unwrap();
+        f.params.iter_mut().zip(c.truth).for_each(|(p, v)| p.initial = *v);
+        let r = fit(&f, &d.x, &d.y, &FitOptions { max_iterations: 0, ..FitOptions::default() }).unwrap();
+        assert!(r.params.iter().zip(c.truth).all(|(p, v)| p.value == *v), "{}: {:?}", c.name, r.params);
+    }
+}
+
+/// Equal Y: the residuals are rounding only, which is no lack of digits.
+#[test]
+fn equal_y_gives_no_warning_about_digits() {
+    let x: Vec<f64> = (0..20).map(|i| i as f64 * 0.7).collect();
+    for name in ["Constant", "Line", "Parabola", "Gauss", "ExpDec1"] {
+        for y in [3.0, 0.1, 7.123, 1e-9] {
+            let Ok(r) = fit(&library::get(name).unwrap(), &x, &[y; 20], &FitOptions::default()) else { continue };
+            assert!(!r.warnings.iter().any(|w| w.contains("enough digits")), "{name} {y}: {:?}", r.warnings);
+        }
+    }
+}
+
+/// Two decays recorded at different times, with one amplitude for both and the offset of X of each left free.
+#[test]
+fn a_global_fit_of_data_far_from_zero() {
+    let c = case("ExpDecay1");
+    let sets: Vec<GlobalDataset> = [(100.0, 2.0), (160.0, 3.0)]
+        .iter()
+        .map(|&(shift, t)| {
+            let f = library::get(c.name).unwrap();
+            let x: Vec<f64> = (0..40).map(|i| shift + 0.25 * i as f64).collect();
+            let mut random = Noise(shift as u64);
+            let y = x.iter().map(|&x| f.eval(&[0.5, shift, 3.0, t], x) + 0.02 * random.normal()).collect();
+            GlobalDataset { x, y }
+        })
+        .collect();
+    let mut opts = GlobalOptions::new(vec![false, false, true, false]);
+    let r = fit_global(&library::get(c.name).unwrap(), &sets, &opts).unwrap();
+    assert!(r.combined.stats.r_squared > 0.99, "R2 {}", r.combined.stats.r_squared);
+    opts.overrides = vec![ParamOverride { dataset: 1, param: 1, initial: Some(160.0), fixed: None }];
+    let r = fit_global(&library::get(c.name).unwrap(), &sets, &opts).unwrap();
+    assert!(r.combined.stats.r_squared > 0.99, "R2 {}", r.combined.stats.r_squared);
+}

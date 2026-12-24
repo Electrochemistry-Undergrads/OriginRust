@@ -97,7 +97,7 @@ impl Data {
 
     /// The data without the points that hardly count (a hundredth of the middle weight), or `None` if there are none. One
     /// far outlier with an honest large error would else decide the peak and the closed solutions, which know no weights.
-    fn without_light_points(&self) -> Option<Data> {
+    pub(crate) fn without_light_points(&self) -> Option<Data> {
         let mut middle = self.sw.clone();
         middle.sort_by(f64::total_cmp);
         let least = 0.1 * middle[middle.len() / 2];
@@ -114,6 +114,11 @@ impl Data {
     /// The trial values `t` of parameter `j`, or the one that is known.
     fn or_known(&self, j: usize, t: &[f64]) -> Vec<f64> {
         self.known[j].map_or_else(|| t.to_vec(), |v| vec![v])
+    }
+
+    /// All points in the order of X.
+    pub(crate) fn all(&self) -> (&[f64], &[f64]) {
+        (&self.x, &self.y)
     }
 
     fn at(&self, t: f64) -> f64 {
@@ -679,9 +684,9 @@ fn plan(name: &str) -> Option<Plan> {
             let by_y = |a: &usize, b: &usize| d.y[*a].total_cmp(&d.y[*b]);
             let ends = [(0..d.y.len()).max_by(by_y), (0..d.y.len()).min_by(by_y)];
             let mut out = Vec::new();
-            for xc in ends.into_iter().flatten().map(|i| d.x[i]) {
+            for xc in ends.into_iter().flatten().map(|i| d.known[1].unwrap_or(d.x[i])) {
                 for left in OUT.map(|t| xc - d.at(-t)) {
-                    for right in OUT.map(|t| d.at(1.0 + t) - xc) {
+                    for right in OUT.map(|t| d.known[3].map_or(d.at(1.0 + t) - xc, |w| w - left)) {
                         for b in [1.2, 1.5, 2.0, 3.0, 5.0, 9.0] {
                             out.push(vec![NAN, xc, NAN, left + right, b, 1.0 + (b - 1.0) * right / left]);
                         }

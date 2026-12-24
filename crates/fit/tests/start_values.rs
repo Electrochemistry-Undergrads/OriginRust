@@ -39,8 +39,13 @@ fn data(c: &Case, h: Change) -> (Vec<f64>, Vec<f64>) {
 
 /// The sum of squares of the automatic fit over the smallest one, and the report.
 fn run(c: &Case, h: Change) -> Result<(f64, FitReport), String> {
+    run_for(c, h, FitOptions::default().max_iterations)
+}
+
+fn run_for(c: &Case, h: Change, max_iterations: usize) -> Result<(f64, FitReport), String> {
     let (x, y) = data(c, h);
-    let r = fit(&library::get(c.name).unwrap(), &x, &y, &FitOptions::default()).map_err(|e| e.to_string())?;
+    let o = FitOptions { max_iterations, ..FitOptions::default() };
+    let r = fit(&library::get(c.name).unwrap(), &x, &y, &o).map_err(|e| e.to_string())?;
     let smallest = fx::SMALLEST.iter().find(|s| s.0 == c.name).expect("run tools/start-values-ref.py").1;
     Ok((r.stats.rss / h.yu / h.yu / smallest, r))
 }
@@ -53,14 +58,15 @@ fn lost(r: &FitReport) -> bool {
     LOST.iter().any(|l| r.warnings.iter().any(|w| w.contains(l)))
 }
 
-/// Runs every case with every change on four threads and lists what did not reach the smallest sum of squares.
+/// Runs every case with every change on four threads and lists what did not reach the smallest sum of squares. With 100
+/// iterations at most: what does not arrive by then hardly ever does, and a former start that leads nowhere uses them all.
 fn all_reach(what: &[(&'static Case, Change)]) {
     let bad: Vec<String> = std::thread::scope(|s| {
         let part = |k: usize| what.iter().skip(k).step_by(4);
         let threads: Vec<_> = (0..4)
             .map(|k| {
                 s.spawn(move || {
-                    let one = |&(c, h): &(&Case, Change)| match run(c, h) {
+                    let one = |&(c, h): &(&Case, Change)| match run_for(c, h, 100) {
                         Ok((q, r)) if q < limit(c) && !lost(&r) => None,
                         Ok((q, r)) => Some(format!("{} {h:?}: {q} times the smallest, {:?}", c.name, r.warnings)),
                         Err(e) => Some(format!("{} {h:?}: {e}", c.name)),

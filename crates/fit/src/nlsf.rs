@@ -690,6 +690,12 @@ impl<'a> Fitter<'a> {
         }
     }
 
+    /// Whether some free parameters replace each other completely at the current values.
+    pub(crate) fn is_dependent(&self) -> bool {
+        let (jac, _) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
+        !self.free.is_empty() && nearly_dependent(&(jac.transpose() * &jac), &jac)
+    }
+
     /// The current sum of squares.
     pub(crate) fn cost(&self) -> f64 {
         self.cost

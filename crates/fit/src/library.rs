@@ -392,6 +392,14 @@ fn exponential_guess(x: &[f64], y: &[f64], decay: bool) -> (f64, f64, f64) {
     (y0, sign * b.exp(), m)
 }
 
+/// The means of the first, the middle and the last tenth of the points in the order of X.
+fn ends_and_middle(x: &[f64], y: &[f64]) -> (f64, f64, f64) {
+    let (_, y) = sorted(x, y);
+    let part = (y.len() / 10).max(1);
+    let mean = |from: usize| y[from..from + part].iter().sum::<f64>() / part as f64;
+    (mean(0), mean((y.len() - part) / 2), mean(y.len() - part))
+}
+
 /// Level of x where y crosses the middle between its smallest and largest value.
 fn x_at_half(x: &[f64], y: &[f64]) -> f64 {
     x_at_fraction(x, y, 0.5)
@@ -733,6 +741,26 @@ pub(crate) fn other_guess(name: &str, x: &[f64], y: &[f64]) -> Option<Vec<f64>> 
             let p = logistic_k(x, y).abs() / std::f64::consts::LN_10;
             let (a1, a2) = sigmoid_levels(x, y);
             (!(1.0 / 30.0..=30.0).contains(&p)).then(|| vec![a1, a2, x_at_half(x, y), p])
+        }
+        // The guess takes the data for the whole curve. Where they begin high above zero the lower part is missing: the
+        // straight line of ln(y / (V - y)) over ln x, with the upper level V a little above the data.
+        "Hill" => {
+            let (low, high) = min_max(y);
+            let level = high + 0.1 * (high - low);
+            let part: (Vec<f64>, Vec<f64>) = x
+                .iter()
+                .zip(y)
+                .filter(|(x, y)| **x > 0.0 && **y > 0.0)
+                .map(|(x, y)| (x.ln(), (y / (level - y)).ln()))
+                .unzip();
+            let (a, n) = line_fit(&part.0, &part.1);
+            (low > 0.2 * high && n > 0.0).then(|| vec![level, (-a / n).exp(), n])
+        }
+        // The guess is that of a growing curve. Where the curve flattens towards the end instead, the rate is negative.
+        "Exponential" => {
+            let (first, middle, last) = ends_and_middle(x, y);
+            let (y0, a, m) = exponential_guess(x, y, true);
+            ((last - middle).abs() < (middle - first).abs()).then(|| vec![y0, a, m])
         }
         // The guess has the first centre after zero. Far from there a small error of the width shifts the phase by whole
         // periods: the centre nearest to the middle of the data instead.

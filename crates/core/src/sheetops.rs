@@ -2,7 +2,7 @@
 //! columns, moving and hiding columns.
 
 use crate::analysis::{AnalysisError, row_comparator};
-use crate::column::{Column, ColumnData, Designation};
+use crate::column::{Column, ColumnData, Designation, RecalcMode};
 use crate::ids::{ColumnId, WindowId};
 use crate::project::{Project, ProjectError};
 use crate::worksheet::Worksheet;
@@ -345,6 +345,29 @@ impl Worksheet {
 }
 
 impl Project {
+    /// Sorting or filtering these columns of `sheet` (all with none) moves the rows of the sheet. A mirror has the
+    /// rows of its source and no others, so it can only go along when its source is one of them (T821).
+    pub(crate) fn check_no_mirror_leaves_its_source(
+        &self,
+        sheet: &Worksheet,
+        columns: &[ColumnId],
+    ) -> Result<(), AnalysisError> {
+        let moves = |c: ColumnId| sheet.column(c).is_some() && (columns.is_empty() || columns.contains(&c));
+        for c in sheet.columns.iter().filter(|c| moves(c.id)) {
+            if let Some(source) = self.mirror_source(c.id).filter(|s| !moves(*s))
+                && let Some((b, s, src)) = self.locate(source)
+            {
+                let place = format!("[{}]{}", b.name, s.name);
+                return Err(AnalysisError::Mirror {
+                    column: c.short_name.clone(),
+                    source_column: format!("{place}!{}", src.short_name),
+                    sheet: place,
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// Nested sort: the rows of these columns (all columns of the sheet when `columns` is empty)
     /// are put in the order of the first key, ties by the second key, and so on. The other
     /// columns of the sheet keep their rows.
@@ -375,6 +398,7 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
+        self.check_no_mirror_leaves_its_source(ws, columns)?;
         let n = ws.row_count();
         let comparators: Vec<_> = levels.iter().map(|(c, d)| row_comparator(&c.data, n, *d)).collect();
         let mut order: Vec<usize> = (0..n).collect();
@@ -401,14 +425,19 @@ impl Project {
     /// designations and formulas stay; the values go. Returns how many columns were cleared.
     pub fn clear_sheet(&mut self, book: WindowId, sheet: usize) -> usize {
         let Some(ws) = self.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) else { return 0 };
-        for c in &mut ws.columns {
+        ws.cell_links.clear();
+        ws.cell_formulas.clear();
+        let mut cleared = 0;
+        // A column that recalculates follows its sources; emptied here it would stay empty until one of them changes.
+        for c in ws.columns.iter_mut().filter(|c| c.recalc != RecalcMode::Auto || !c.is_locked()) {
+            cleared += 1;
             c.data = match &c.data {
                 ColumnData::Numeric(_) => ColumnData::numeric(Vec::new()),
                 ColumnData::Text(_) => ColumnData::text(Vec::new()),
                 ColumnData::Mixed { .. } => ColumnData::mixed_numbers(Vec::new()),
             };
         }
-        ws.columns.len()
+        cleared
     }
 
     /// Reverses the order of the values of each of these columns on its own (Column > Reverse

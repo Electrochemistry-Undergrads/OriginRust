@@ -280,8 +280,8 @@ impl Worksheet {
                 c.trim_missing_tail();
             }
         }
-        // An emptied cell is no longer linked (T211), or its source would fill it again.
-        self.remove_cell_links(&cleared, Some(rows));
+        // An emptied cell has no link (T211) and no formula any more, or they would fill it again.
+        self.cells_written(&cleared, Some(rows));
         locked
     }
 }
@@ -557,9 +557,8 @@ impl Project {
                 .collect();
             report.not_numbers += paste_column(column, &block, &cells);
         }
-        ws.cell_formulas.retain(|f| !(pasted.contains(&f.column) && block.contains(&f.row)));
         // A pasted cell is no longer linked (T211), or its source would overwrite it.
-        ws.remove_cell_links(&pasted, Some(block));
+        ws.cells_written(&pasted, Some(block));
         if !formulas.is_empty() {
             report.formulas = self.paste_cell_formulas(formulas);
         }

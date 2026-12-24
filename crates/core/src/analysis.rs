@@ -1729,6 +1729,10 @@ pub enum AnalysisError {
     BadOption(String),
     #[error("there is no such sheet")]
     NoSuchSheet,
+    #[error(
+        "column {column} mirrors {source_column}, so its rows cannot be sorted or filtered here; sort or filter {sheet} instead, or first choose Stop Mirroring in the column's properties"
+    )]
+    Mirror { column: String, source_column: String, sheet: String },
     #[error("{0}")]
     Condition(String),
 }
@@ -4749,6 +4753,7 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
+        self.check_no_mirror_leaves_its_source(ws, columns)?;
         let n = ws.row_count();
         let order = sort_order_in_rows(&key_col.data, n, descending, rows);
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
@@ -4788,6 +4793,9 @@ impl Project {
         let ws = self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(AnalysisError::NoSuchSheet)?;
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
+        }
+        if !columns.is_empty() {
+            self.check_no_mirror_leaves_its_source(ws, columns)?;
         }
         let n = ws.row_count();
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
@@ -4836,6 +4844,9 @@ impl Project {
             return Err(AnalysisError::Condition(format!(
                 "no row matches '{condition}', so filtering in place would delete all {n} rows; nothing was changed"
             )));
+        }
+        if !to_new_sheet {
+            self.check_no_mirror_leaves_its_source(ws, &[])?;
         }
         if to_new_sheet {
             let mut copy =

@@ -135,7 +135,10 @@ pub fn analyze(a: AnalyzeArgs) -> Result<()> {
         x_range: target.x_range.clone(),
         read: crate::commands::read_settings(&target.read)?,
     };
+    let before = project.clone();
     let run = argos_ops::analyze::run_job(&mut project, &spec, job)?;
+    // Mirrors, calculated columns, linked cells and cell formulas follow, as after an edit in the window.
+    project.follow_edit(&before);
     for w in &run.load_warnings {
         eprintln!("note: {w}");
     }

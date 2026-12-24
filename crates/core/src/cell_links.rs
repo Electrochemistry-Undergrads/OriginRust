@@ -1,7 +1,7 @@
 //! Cell links (Edit > Paste Link, Paste Link Transpose, Remove Links; T211, ADR 0014): a worksheet
 //! cell that takes the value of another cell of the project. The link is a record on the target sheet;
 //! [`Project::refresh_cell_links`] copies each source value into its target cell, and
-//! [`crate::Document`] runs it inside every edit's undo step.
+//! [`Project::follow_edit`] runs it, with everything else that follows an edit, inside every edit's undo step.
 
 use crate::column::{Column, ColumnData};
 use crate::ids::ColumnId;
@@ -28,7 +28,7 @@ pub(crate) enum Value {
     Text(String),
 }
 
-fn read(c: &Column, row: usize) -> Value {
+pub(crate) fn read(c: &Column, row: usize) -> Value {
     if let Some(t) = c.data.text_cell(row) {
         return Value::Text(t.to_string());
     }
@@ -41,7 +41,7 @@ fn read(c: &Column, row: usize) -> Value {
 
 /// The same number bit for bit, or the same text. All missing values are one: a calculation can store another NaN
 /// than the one read past a column's end.
-fn same(a: &Value, b: &Value) -> bool {
+pub(crate) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => x.to_bits() == y.to_bits() || (x.is_nan() && y.is_nan()),
         (a, b) => a == b,
@@ -51,7 +51,7 @@ fn same(a: &Value, b: &Value) -> bool {
 /// Whether an edit wrote another value into the cell `old` had at its row and `new` has at its row now. A column
 /// that only changed its type (Column Properties) has the same cells: its texts are the numbers it showed, a text
 /// that reads as a number (007, 1e3) is that number, and a text that is no number is missing.
-fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
+pub(crate) fn written(old: (&Column, usize), new: (&Column, usize)) -> bool {
     if old.0.storage() == new.0.storage() {
         return !same(&read(old.0, old.1), &read(new.0, new.1));
     }
@@ -106,18 +106,48 @@ fn write_value(c: &mut Column, row: usize, value: &Value) {
     }
 }
 
+/// The value the cell gets when `value` is written into `column`.
+pub(crate) fn converted(column: &Column, value: Value) -> Value {
+    let empty = match (&column.data, &value) {
+        (ColumnData::Numeric(_) | ColumnData::Mixed { .. }, Value::Number(_))
+        | (ColumnData::Text(_), Value::Text(_)) => {
+            return value;
+        }
+        (ColumnData::Numeric(_), _) => ColumnData::numeric(Vec::new()),
+        (ColumnData::Text(_), _) => ColumnData::text(Vec::new()),
+        (ColumnData::Mixed { .. }, _) => ColumnData::mixed_numbers(Vec::new()),
+    };
+    let mut one = Column::new(column.id, "", column.designation, empty);
+    one.format = column.format;
+    write_value(&mut one, 0, &value);
+    read(&one, 0)
+}
+
+/// Cells by their column and row.
+pub(crate) type CellSet = HashSet<(ColumnId, usize)>;
+
 impl Worksheet {
     /// The link of a cell (T211).
     pub fn cell_link(&self, column: ColumnId, row: usize) -> Option<CellLink> {
         self.cell_links.iter().find(|l| l.column == column && l.row == row).copied()
     }
 
-    /// Links a cell to a source cell, replacing its link; `None` drops the link (the value stays).
+    /// Links a cell to a source cell, replacing its link; `None` drops the link (the value stays). A cell that gets a
+    /// link loses its formula.
     pub fn set_cell_link(&mut self, column: ColumnId, row: usize, source: Option<(ColumnId, usize)>) {
         self.cell_links.retain(|l| !(l.column == column && l.row == row));
         if let Some((source, source_row)) = source {
+            self.cell_formulas.retain(|f| !(f.column == column && f.row == row));
             self.cell_links.push(CellLink { column, row, source, source_row });
         }
+    }
+
+    /// [`Worksheet::set_cell_link`] for many cells at once (Paste Link).
+    pub fn set_cell_links(&mut self, links: Vec<CellLink>) {
+        let cells: CellSet = links.iter().map(|l| (l.column, l.row)).collect();
+        self.cell_links.retain(|l| !cells.contains(&(l.column, l.row)));
+        self.cell_formulas.retain(|f| !cells.contains(&(f.column, f.row)));
+        self.cell_links.extend(links);
     }
 
     /// Remove Links: drops the links of the cells of `columns` in `rows` (all rows with `None`).
@@ -145,11 +175,11 @@ impl Worksheet {
 
 impl Project {
     /// Every column by its id, for the many look-ups of a project with links.
-    fn columns_by_id(&self) -> HashMap<ColumnId, &Column> {
+    pub(crate) fn columns_by_id(&self) -> HashMap<ColumnId, &Column> {
         self.sheets().flat_map(|s| &s.columns).map(|c| (c.id, c)).collect()
     }
 
-    fn sheets(&self) -> impl Iterator<Item = &Worksheet> {
+    pub(crate) fn sheets(&self) -> impl Iterator<Item = &Worksheet> {
         self.workbooks().flat_map(|b| &b.sheets)
     }
 
@@ -183,27 +213,89 @@ impl Project {
         ended
     }
 
-    /// Copies every linked cell's source value into it (T211). Returns true when a cell changed. A link
-    /// whose source column is gone leaves its cell as it is.
+    /// Copies every linked cell's source value into it (T211), along a chain of linked cells from its first source.
+    /// Returns true when a cell changed. A link whose source column is gone leaves its cell as it is, and so do links
+    /// that go round in a circle.
     pub fn refresh_cell_links(&mut self) -> bool {
-        if self.sheets().all(|s| s.cell_links.is_empty()) {
-            return false;
+        !self.refresh_links_except(&CellSet::new()).is_empty()
+    }
+
+    /// [`Project::refresh_cell_links`] without the links of the cells `still`; returns the cells that changed.
+    pub(crate) fn refresh_links_except(&mut self, still: &CellSet) -> CellSet {
+        if !self.has_cell_links() {
+            return CellSet::new();
         }
-        let mut updates: Vec<(ColumnId, usize, Value)> = Vec::new();
         let columns = self.columns_by_id();
-        for l in self.sheets().flat_map(|s| &s.cell_links) {
-            if let (Some(source), Some(target)) = (columns.get(&l.source), columns.get(&l.column)) {
-                let value = read(source, l.source_row);
-                if !same(&value, &read(target, l.row)) {
-                    updates.push((l.column, l.row, value));
+        let links: Vec<(CellLink, &Column, &Column)> = self
+            .sheets()
+            .flat_map(|s| &s.cell_links)
+            .filter(|l| !still.contains(&(l.column, l.row)))
+            .filter_map(|l| Some((*l, *columns.get(&l.column)?, *columns.get(&l.source)?)))
+            .collect();
+        let at: HashMap<(ColumnId, usize), usize> =
+            links.iter().enumerate().map(|(i, (l, ..))| ((l.column, l.row), i)).collect();
+        let mut values: Vec<Option<Value>> = vec![None; links.len()];
+        // The links from one cell on towards its first source, and which of them are on this way.
+        let mut way = Vec::new();
+        let mut on_way = vec![false; links.len()];
+        for first in 0..links.len() {
+            let mut next = Some(first);
+            let mut value = None;
+            while let Some(i) = next {
+                if values[i].is_some() {
+                    value.clone_from(&values[i]);
+                    break;
+                }
+                let (l, target, source) = links[i];
+                if on_way[i] {
+                    // A circle: its cells keep their values.
+                    let start = way.iter().position(|w| *w == i).unwrap_or(0);
+                    for k in way.drain(start..) {
+                        let (l, target, _): (CellLink, &Column, &Column) = links[k];
+                        values[k] = Some(read(target, l.row));
+                    }
+                    value = Some(read(target, l.row));
+                    break;
+                }
+                on_way[i] = true;
+                way.push(i);
+                next = at.get(&(l.source, l.source_row)).copied();
+                if next.is_none() {
+                    value = Some(read(source, l.source_row));
                 }
             }
+            while let Some(i) = way.pop() {
+                value = value.map(|v| converted(links[i].1, v));
+                values[i].clone_from(&value);
+            }
         }
+        let updates = links
+            .iter()
+            .zip(values)
+            .filter_map(|((l, target, _), value)| {
+                let value = value.filter(|v| !same(v, &read(target, l.row)))?;
+                Some((l.column, l.row, value))
+            })
+            .collect();
         drop(columns);
-        let mut changed = false;
-        for (column, row, value) in updates {
-            if let Some(c) = self.column_mut(column) {
-                changed |= write(c, row, &value);
+        self.write_cells(updates)
+    }
+
+    /// Writes values into cells; returns the cells that changed.
+    pub(crate) fn write_cells(&mut self, cells: Vec<(ColumnId, usize, Value)>) -> CellSet {
+        let mut changed = CellSet::new();
+        let mut of: HashMap<ColumnId, Vec<(usize, Value)>> = HashMap::new();
+        for (column, row, value) in cells {
+            of.entry(column).or_default().push((row, value));
+        }
+        if of.is_empty() {
+            return changed;
+        }
+        for c in self.sheets_mut().flat_map(|s| &mut s.columns) {
+            for (row, value) in of.remove(&c.id).unwrap_or_default() {
+                if write(c, row, &value) {
+                    changed.insert((c.id, row));
+                }
             }
         }
         changed

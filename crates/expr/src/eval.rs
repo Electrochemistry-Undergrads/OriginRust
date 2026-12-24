@@ -367,6 +367,20 @@ impl Compiled<'_> {
     }
 }
 
+/// Like [`Compiled`], for a formula whose value may be text (see [`Expr::eval_values`]). Create one with
+/// [`Expr::compile_values`].
+pub struct CompiledValues<'h> {
+    host: &'h dyn Host,
+    root: V<'h>,
+}
+
+impl CompiledValues<'_> {
+    /// Value for the 0-based `row`, as [`Expr::eval_values`] gives it.
+    pub fn eval_row(&self, row: usize) -> Value {
+        ev_v(self.host, &self.root, row)
+    }
+}
+
 impl Expr {
     fn bound_parameters(&self, host: &dyn Host) -> std::borrow::Cow<'_, Self> {
         // Fits evaluate once per point and iteration. Expressions without subscripts cannot
@@ -435,10 +449,24 @@ impl Expr {
 
     /// [`eval_values`](Expr::eval_values) with a fixed seed for `rnd()` and `grnd()`.
     pub fn eval_values_seeded(&self, host: &dyn Host, n: usize, seed: u64) -> Result<Vec<Value>, ExprError> {
+        let c = self.compile_values(host, seed)?;
+        Ok((0..n).map(|r| c.eval_row(r)).collect())
+    }
+
+    /// The compiled form behind [`eval_values`](Expr::eval_values), for a caller that wants the rows one by one and
+    /// in its own order. The seed is that of the random numbers.
+    pub fn compile_values<'h>(&self, host: &'h dyn Host, seed: u64) -> Result<CompiledValues<'h>, ExprError> {
         let seeds = Cell::new(seed);
         let resolved = self.bound_parameters(host);
-        let v = build_v(host, &seeds, &resolved.root, true)?;
-        Ok((0..n).map(|r| ev_v(host, &v, r)).collect())
+        Ok(CompiledValues { host, root: build_v(host, &seeds, &resolved.root, true)? })
+    }
+
+    /// Whether the formula has a function that makes a column out of a column (`sum(col(A))` the running sum,
+    /// `diff`): its value in one row need not depend on every cell the function is given.
+    pub fn has_column_functions(&self) -> bool {
+        let mut found = false;
+        self.root.walk(&mut |n| found |= matches!(n.kind, Kind::Call { func: Func::Vec(_), .. }));
+        found
     }
 
     /// Whether the formula involves text (a string, `col(A)$`, a string function, or a column

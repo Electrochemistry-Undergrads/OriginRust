@@ -322,6 +322,30 @@ fn results_name_the_book_and_the_sheet() {
     assert_eq!((xlsx["book"].as_str(), xlsx["sheet"].as_str()), (Some("Book1"), Some("a")));
 }
 
+/// T821: a mirror sheet is not sorted or filtered away from its source; the answer names the source sheet.
+#[test]
+fn sorting_a_mirror_sheet_is_refused_with_its_source() {
+    let d = Dirs::new("mirror");
+    let mut p = Project::new();
+    let book = p.add_workbook("");
+    p.add_column(book, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+    let at = p.mirror_sheet(book, 0).unwrap();
+    let sheet = p.workbook(book).unwrap().sheets[at].name.clone();
+    let before = p.clone();
+    let mut c = Caller::new(Document::new(p), Policy::headless(d.roots()));
+    for (tool, args) in [
+        ("sort_sheet", json!({"key": "A", "descending": true, "sheet": sheet})),
+        ("filter_sheet", json!({"condition": "col(A)>1", "in_place": true, "sheet": sheet})),
+    ] {
+        let said = refused(&c.call(tool, args));
+        assert!(said.contains("[Book1]Sheet1"), "{tool}: {said}");
+        assert!(c.doc.project() == &before);
+    }
+    ok(&c.call("sort_sheet", json!({"key": "A", "descending": true, "sheet": "Sheet1"})));
+    let sheets = &c.doc.project().workbooks().next().unwrap().sheets;
+    assert_eq!(sheets[at].columns[0].numeric().unwrap(), [3.0, 2.0, 1.0], "the mirror follows");
+}
+
 #[test]
 fn the_plot_tool_accepts_the_sort_x_style_flag() {
     let d = Dirs::new("sortx");

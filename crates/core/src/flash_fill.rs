@@ -589,6 +589,8 @@ impl Project {
             }
         };
         col.trim_missing_tail();
+        let filled = (0..fill.values.len()).filter(|r| !fill.examples.contains(r)).map(|r| (target, r)).collect();
+        self.cells_written_at(&filled);
         Ok(())
     }
 }

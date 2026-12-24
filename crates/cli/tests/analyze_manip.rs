@@ -100,3 +100,50 @@ fn median_filter_removes_the_spike() {
     let (ok, _, stderr) = argos(&["analyze", "median-filter", data.to_str().unwrap(), "--y", "spiky", "--points", "0"]);
     assert!(!ok, "{stderr}");
 }
+
+/// T821: a sort by the command line is followed as an edit in the window is: a mirror of the sheet, a calculated
+/// column and a linked cell are right in the saved project. The mirror sheet itself is not sorted.
+#[test]
+fn a_sorted_project_is_brought_up_to_date_and_a_mirror_is_refused() {
+    use argos_core::{ColumnData, Designation, Project, RecalcMode};
+    let dir = std::env::temp_dir().join(format!("argos-cli-test-mirror-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, output) = (dir.join("in.argos"), dir.join("out.argos"));
+    let mut p = Project::new();
+    let b = p.add_workbook("");
+    let a = p.add_column(b, 0, Designation::X, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+    let at = p.mirror_sheet(b, 0).unwrap();
+    let sheet = p.workbook(b).unwrap().sheets[at].name.clone();
+    let other = p.add_workbook("");
+    let linked = p.add_column(other, 0, Designation::Y, ColumnData::numeric(vec![1.0])).unwrap();
+    p.workbook_mut(other).unwrap().sheets[0].set_cell_link(linked, 0, Some((a, 0)));
+    let twice = p.add_column(other, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+    p.set_column_values_with(twice, "[Book1]Sheet1!col(A)*2", None, RecalcMode::Auto).unwrap();
+    argos_io::project_file::save(&p, &input).unwrap();
+    let run = |sheet: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_argos"))
+            .args(["analyze", "sort", input.to_str().unwrap(), "--by", "A", "--descending", "--book", "Book1"])
+            .args(["--sheet", sheet, "--save", output.to_str().unwrap()])
+            .output()
+            .expect("the program starts")
+    };
+    let out = run(&sheet);
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(!out.status.success() && said.contains("[Book1]Sheet1"), "{said}");
+    assert!(!output.exists());
+    let out = run("Sheet1");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let p = argos_io::project_file::load(&output).unwrap();
+    let values = |book: usize, sheet: usize, column: usize| {
+        let book = p.workbooks().nth(book).unwrap();
+        book.sheets[sheet].columns[column].numeric().unwrap().to_vec()
+    };
+    assert_eq!(values(0, 0, 0), [3.0, 2.0, 1.0]);
+    assert_eq!(values(0, at, 0), [3.0, 2.0, 1.0], "the mirror");
+    assert_eq!(values(1, 0, 1), [6.0, 4.0, 2.0], "the calculated column");
+    assert_eq!(values(1, 0, 0), [1.0], "the link stays with its cell, which is the last one now");
+    let link = p.workbooks().nth(1).unwrap().sheets[0].cell_links[0];
+    assert_eq!(link.source_row, 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}

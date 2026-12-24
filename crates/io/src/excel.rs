@@ -1022,11 +1022,9 @@ fn keep_formulas(
                 let mut missed = None;
                 for &(r, t) in &with {
                     match (formulas::translate_cell(t, &data_row, &name_of), data_row(r)) {
-                        (Some(formula), Some(row)) => sheet.cell_formulas.push(argos_core::cell_formula::CellFormula {
-                            column: column_id,
-                            row,
-                            formula,
-                        }),
+                        (Some(formula), Some(row)) => sheet
+                            .cell_formulas
+                            .push(argos_core::cell_formula::CellFormula::new(column_id, row, formula)),
                         _ => {
                             missed.get_or_insert((r, t));
                         }

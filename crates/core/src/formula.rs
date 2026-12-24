@@ -50,20 +50,27 @@ pub enum FormulaError {
 /// `j` is the 1-based position in the sheet of the column the formula belongs to (the variable
 /// `j`, `col(j-1)` and a bare `col(j)` when no column is called j or J); a host made without a
 /// column has no `j`.
-struct SheetHost<'a> {
+pub(crate) struct SheetHost<'a> {
     sheet: &'a Worksheet,
-    book: Option<&'a Workbook>,
+    pub(crate) book: Option<&'a Workbook>,
     project: Option<&'a Project>,
     j: Option<usize>,
     /// A row filter or query condition: ordered comparisons with a missing value are false (T687).
     query: bool,
+    /// What `now()` gives; the clock with `None`.
+    now: Option<f64>,
 }
 
 impl<'a> SheetHost<'a> {
-    fn at(project: &'a Project, column: ColumnId) -> Option<Self> {
+    pub(crate) fn at(project: &'a Project, column: ColumnId) -> Option<Self> {
         let (book, sheet, _) = project.locate(column)?;
         let j = sheet.columns.iter().position(|c| c.id == column).map(|p| p + 1);
-        Some(Self { sheet, book: Some(book), project: Some(project), j, query: false })
+        Some(Self { sheet, book: Some(book), project: Some(project), j, query: false, now: None })
+    }
+
+    /// The host of a cell formula of `column`, whose `now()` is `now`.
+    pub(crate) fn of_cell(project: &'a Project, column: ColumnId, now: f64) -> Option<Self> {
+        Some(Self { now: Some(now), ..Self::at(project, column)? })
     }
 
     fn source<'r>(&self, r: &'r ColumnRef) -> Option<(&'a Worksheet, &'r ColumnRef)> {
@@ -111,7 +118,7 @@ impl<'a> SheetHost<'a> {
 
     /// The column a reference means. A bare `col(j)` is a column called j (short name ignoring
     /// case, then long name) and only when the sheet has none the position of the formula column.
-    fn find(&self, r: &ColumnRef) -> Option<&'a Column> {
+    pub(crate) fn find(&self, r: &ColumnRef) -> Option<&'a Column> {
         if let Some(found) = self.find_by_name(r) {
             return Some(found);
         }
@@ -282,15 +289,20 @@ impl Host for SheetHost<'_> {
 
     /// `now()` and `today()` are in local time, as in Origin.
     fn now(&self) -> f64 {
-        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
-        (secs + crate::localtime::local_utc_offset_seconds() as f64) / 86_400.0 + crate::datetime::UNIX_EPOCH_VALUE
+        self.now.unwrap_or_else(local_now)
     }
+}
+
+/// The local date and time as a date number.
+pub(crate) fn local_now() -> f64 {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    (secs + crate::localtime::local_utc_offset_seconds() as f64) / 86_400.0 + crate::datetime::UNIX_EPOCH_VALUE
 }
 
 /// Evaluates a row condition (a row filter or a worksheet query) for the first `rows` rows of a sheet, with the
 /// query rule for comparisons with missing values (T687).
 pub(crate) fn eval_on_sheet(expr: &Expr, sheet: &Worksheet, rows: usize) -> Result<Vec<f64>, ExprError> {
-    expr.eval_rows(&SheetHost { sheet, book: None, project: None, j: None, query: true }, rows)
+    expr.eval_rows(&SheetHost { sheet, book: None, project: None, j: None, query: true, now: None }, rows)
 }
 
 /// Cell reads determine calculation order; header reads only invalidate a result.
@@ -655,7 +667,7 @@ fn recalc_project(
 }
 
 /// The formula of a column with its Before Formula Scripts (T307).
-fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
+pub(crate) fn column_expr(c: &Column) -> Result<Expr, argos_expr::ExprError> {
     Expr::parse_with_script(c.before_formula.as_deref().unwrap_or(""), c.formula.as_deref().unwrap_or_default())
 }
 
@@ -669,22 +681,12 @@ impl Project {
         deps.map(|d| d.data).unwrap_or_default()
     }
 
-    /// The first value of formula `src` read in `column`'s sheet (cell formulas, T448).
-    pub fn evaluate_in_sheet(&self, column: ColumnId, src: &str) -> Result<Value, FormulaError> {
-        let expr = Expr::parse(src)?;
-        let host = SheetHost::at(self, column).ok_or(FormulaError::NoSuchColumn(column))?;
-        // Ranges are read as far as the sheet goes; the first row's value is the cell's.
-        let rows = host.sheet.row_count().max(1);
-        let values = expr.eval_values(&host, rows)?;
-        Ok(values.into_iter().next().unwrap_or(Value::Num(f64::NAN)))
-    }
-
     /// The text of a report link (T439): `src` is a formula read against the whole project, a worksheet cell
     /// `%([Book1]Sheet1,B,3)` or any expression over named sheets; its first value as text.
     pub fn evaluate_link(&self, src: &str) -> Result<String, FormulaError> {
         let expr = Expr::parse(src)?;
         let empty = Worksheet::new("");
-        let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None, query: false };
+        let host = SheetHost { sheet: &empty, book: None, project: Some(self), j: None, query: false, now: None };
         let values = expr.eval_values(&host, 1)?;
         Ok(values.into_iter().next().map(Value::into_text).unwrap_or_default())
     }
@@ -693,7 +695,7 @@ impl Project {
     pub(crate) fn cell_reference(&self, link: &str) -> Option<&Column> {
         static NO_SHEET: std::sync::LazyLock<Worksheet> = std::sync::LazyLock::new(|| Worksheet::new(""));
         let expr = Expr::parse(link).ok()?;
-        let host = SheetHost { sheet: &NO_SHEET, book: None, project: Some(self), j: None, query: false };
+        let host = SheetHost { sheet: &NO_SHEET, book: None, project: Some(self), j: None, query: false, now: None };
         host.find(expr.data_columns().first()?)
     }
 
@@ -789,6 +791,7 @@ impl Project {
                 return Err(FormulaError::Cycle(names.join(" -> ")));
             }
         }
+        let range_filled = range.clone();
         let data = compute_fill(&host, target, &expr, range)?;
 
         let c = self.column_mut(column).expect("located above");
@@ -797,7 +800,10 @@ impl Project {
         c.before_formula = Some(script.trim().to_string()).filter(|s| !s.is_empty());
         c.recalc = mode;
         c.formula_state = FormulaState::Current;
-        c.formula_rows = if mode == RecalcMode::None { None } else { rows };
+        c.formula_rows = if mode == RecalcMode::None { None } else { rows.clone() };
+        // The cells it filled have no link and no formula of their own any more; in a column that recalculates over
+        // all its rows no cell can have one.
+        self.cells_written(column, if mode == RecalcMode::None { Some(range_filled) } else { rows });
         self.refresh_formulas(&[column]);
         Ok(())
     }
@@ -901,6 +907,12 @@ impl Project {
             return Vec::new();
         }
         recalc_project(self, &HashSet::new(), &force, &HashSet::new(), &HashSet::new())
+    }
+
+    /// Works out these calculated columns anew (marks them pending when they are Manual), and what reads them.
+    pub(crate) fn recalculate_columns(&mut self, columns: &HashSet<ColumnId>) {
+        let none = HashSet::new();
+        recalc_project(self, &none, &none, &none, columns);
     }
 
     /// Brings recalculating columns up to date after an edit that turned `before` into `self`:

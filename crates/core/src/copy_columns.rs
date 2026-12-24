@@ -130,6 +130,11 @@ impl Project {
                 target.formula = None;
                 target.before_formula = None;
             }
+            let id = target.id;
+            if parts.data {
+                ws.cells_written(&[id], None);
+            }
+            let target = ws.column_mut(id).expect("the column just written");
             if parts.format {
                 target.format = src.format;
                 target.width = src.width;
@@ -455,6 +460,80 @@ mod tests {
         // Undo brings the source and the relationship back.
         doc.undo();
         assert_eq!(doc.project().mirror_source(ids[0]), Some(c[1]));
+    }
+
+    /// T821: the rows of a mirror are those of its source: sorting or filtering them where the mirror stands is
+    /// refused and names the source, and nothing changes.
+    #[test]
+    fn a_mirror_is_not_sorted_or_filtered_away_from_its_source() {
+        use crate::sheetops::SortKey;
+        type Edit = fn(&mut Project, WindowId, usize, &[ColumnId]) -> Result<(), crate::analysis::AnalysisError>;
+        let edits: [(&str, Edit); 6] = [
+            ("sort sheet", |p, b, s, c| p.sort_sheet(b, s, c[0], true)),
+            ("sort range", |p, b, s, c| p.sort_range(b, s, c[0], &c[..2], true)),
+            ("sort rows of a range", |p, b, s, c| p.sort_range_in_rows(b, s, c[0], c, true, 1..3)),
+            ("sort columns", |p, b, s, c| p.sort_columns(b, s, &c[..2], true)),
+            ("nested sort", |p, b, s, c| p.sort_nested(b, s, &[SortKey { column: c[0], descending: true }], &[])),
+            ("filter", |p, b, s, _| p.filter_sheet(b, s, "col(A)>15", false).map(|_| ())),
+        ];
+        let (mut p, b, c) = src();
+        // Sheet2 is a mirror sheet; Book2 has two columns of the user's and a mirror of the source's first column.
+        let at = p.mirror_sheet(b, 0).unwrap();
+        let mirrors: Vec<ColumnId> = p.workbook(b).unwrap().sheets[at].columns.iter().map(|c| c.id).collect();
+        let own = p.add_workbook("");
+        let data = || ColumnData::numeric(vec![10.0, 20.0, 30.0, 40.0]);
+        let x = p.add_column(own, 0, Designation::X, data()).unwrap();
+        let y = p.add_column(own, 0, Designation::Y, data()).unwrap();
+        let dest = CopyDestination::Sheet { book: own, sheet: 0, at: None };
+        let single = p.mirror_columns_to(&[c[0]], dest, CopyParts::default()).unwrap().1[0];
+        let mut doc = crate::Document::new(p);
+        let before = doc.project().clone();
+        for (name, edit) in edits {
+            for (book, sheet, columns) in [(b, at, mirrors.clone()), (own, 0, vec![x, single, y])] {
+                let said = doc.edit(name, |p| edit(p, book, sheet, &columns)).map_err(|e| e.to_string());
+                let said = said.expect_err(name);
+                assert!(said.contains("[Book1]Sheet1"), "{name}: {said}");
+                assert!(doc.project() == &before && doc.undo_label().is_none(), "{name}: nothing changed");
+            }
+        }
+        // The user's own columns can be sorted beside the mirror, and rows can be copied to a new sheet.
+        doc.edit("sort range", |p| p.sort_range(own, 0, x, &[x, y], true)).unwrap();
+        assert_eq!(doc.project().numeric(y).unwrap(), [40.0, 30.0, 20.0, 10.0]);
+        assert_eq!(doc.project().numeric(single), before.numeric(single));
+        doc.edit("filter", |p| p.filter_sheet(b, at, "col(B)>15", true)).unwrap();
+        // The source is sorted and its mirrors follow.
+        doc.edit("sort", |p| p.sort_sheet(b, 0, c[1], true)).unwrap();
+        assert_eq!(doc.project().numeric(mirrors[1]).unwrap(), [40.0, 30.0, 20.0, 10.0]);
+        // After Stop Mirroring the column is the user's.
+        doc.apply("Stop mirroring", |p| p.stop_mirroring(single));
+        doc.edit("sort", |p| p.sort_sheet(own, 0, x, false)).unwrap();
+    }
+
+    /// T821: a mirror in the same sheet as its source moves with it, and a calculated column of the sheet's own
+    /// columns does too; a column calculated from another sheet is refused as a mirror is.
+    #[test]
+    fn a_calculated_column_is_sorted_with_the_columns_it_reads() {
+        let (mut p, b, c) = src();
+        let dest = CopyDestination::Sheet { book: b, sheet: 0, at: None };
+        let mirror = p.mirror_columns_to(&[c[1]], dest, CopyParts::default()).unwrap().1[0];
+        let mut doc = crate::Document::new(p);
+        for descending in [true, false] {
+            doc.edit("sort", |p| p.sort_sheet(b, 0, mirror, descending)).unwrap();
+            assert_eq!(doc.project().numeric(mirror).unwrap(), doc.project().numeric(c[1]).unwrap());
+            assert_eq!(doc.project().numeric(mirror).unwrap()[0], if descending { 40.0 } else { 10.0 });
+        }
+        doc.edit("filter", |p| p.filter_sheet(b, 0, "col(B)>15", false)).unwrap();
+        assert_eq!(doc.project().numeric(mirror).unwrap(), [20.0, 30.0, 40.0]);
+        assert!(doc.edit("sort", |p| p.sort_columns(b, 0, &[mirror], true)).is_err(), "without its source");
+        let other = doc.apply("book", |p| {
+            let k = p.add_workbook("");
+            let own = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![1.0, 3.0, 2.0])).unwrap();
+            let far = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+            p.set_column_values_with(far, "[Book1]Sheet1!col(B)*2", None, RecalcMode::Auto).unwrap();
+            (k, own)
+        });
+        let said = doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.1, true)).unwrap_err().to_string();
+        assert!(said.contains("[Book1]Sheet1!B"), "{said}");
     }
 
     /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the

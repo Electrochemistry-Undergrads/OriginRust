@@ -435,7 +435,7 @@ impl Project {
     }
 
     /// The input columns of a link and the X columns they read.
-    fn link_sources(&self, index: usize) -> Vec<ColumnId> {
+    pub(crate) fn link_sources(&self, index: usize) -> Vec<ColumnId> {
         let mut out = Vec::new();
         for id in &self.analysis_links[index].sources() {
             out.push(*id);

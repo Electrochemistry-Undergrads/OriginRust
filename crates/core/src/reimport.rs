@@ -35,6 +35,8 @@ impl Project {
         let b = self.workbook_mut(book).ok_or(ProjectError::NoSuchWindow(book))?;
         let mut report = ReimportReport::default();
         for (old, new) in b.sheets.iter_mut().zip(&fresh.sheets) {
+            old.cell_links.clear();
+            old.cell_formulas.clear();
             report.ignored += new.columns.len().saturating_sub(old.columns.len());
             for (j, col) in old.columns.iter_mut().enumerate() {
                 match new.columns.get(j) {

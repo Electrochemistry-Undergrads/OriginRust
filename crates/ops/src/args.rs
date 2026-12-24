@@ -1438,6 +1438,45 @@ pub enum ComparisonFactorArg {
     Cells,
 }
 
+/// The weights of the descriptive statistics.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WeightMethodArg {
+    /// The columns of --weights hold the weights.
+    Direct,
+    /// The columns of --weights hold errors; the weight is 1/error².
+    Instrumental,
+    /// The weight is 1/value, without a weight column.
+    Statistical,
+}
+
+/// The divisor of the variance of weighted or unweighted data, by Origin's names.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DivisorArg {
+    /// N - 1.
+    Df,
+    /// N.
+    N,
+    /// Sum of weights - 1.
+    Wdf,
+    /// Sum of weights.
+    Ws,
+    /// Sum of weights - sum of squared weights / sum of weights.
+    Wvr,
+}
+
+impl DivisorArg {
+    pub fn of(self) -> argos_core::analysis::VarianceDivisor {
+        use argos_core::analysis::VarianceDivisor as D;
+        match self {
+            Self::Df => D::Df,
+            Self::N => D::N,
+            Self::Wdf => D::Wdf,
+            Self::Ws => D::Ws,
+            Self::Wvr => D::Wvr,
+        }
+    }
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TTestKindArg {
     /// Each column against --mean.
@@ -2783,14 +2822,18 @@ pub enum AnalyzeTool {
         fit_shapes: Vec<PeakFitKind>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
-    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean.
+    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean, --add
+    /// any other quantity (mode, geometric mean, sums of squares, ...).
     Stats {
         #[command(flatten)]
         target: TargetArgs,
         /// Also IQR, variance, skewness, kurtosis, coefficient of variation and confidence limits.
         #[arg(long)]
         all: bool,
-        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits.
+        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits (of the mean), uss and
+        /// css (uncorrected and corrected sum of squares), meanabsdev, sd2, sd3 (SD times 2 and 3), geomean, geosd,
+        /// mode, sumweights, harmonic, indexmin, indexmax, range, mad (median absolute deviation), robustcv; every for
+        /// all of them.
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Confidence level of the limits of the mean.
@@ -2799,6 +2842,14 @@ pub enum AnalyzeTool {
         /// Percentiles in percent (comma separated, for example 5,95): one column each, P5, P95, ...
         #[arg(long, value_delimiter = ',')]
         percentiles: Vec<f64>,
+        /// Weight columns (comma separated): one for every data column, in the same order, or one for all of them.
+        #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+        weights: Vec<String>,
+        #[arg(long, value_enum, default_value_t = WeightMethodArg::Direct)]
+        weight_method: WeightMethodArg,
+        /// The divisor of the variance.
+        #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
+        divisor: DivisorArg,
     },
     /// t-test: each column against a hypothesized mean (one-sample), two columns against each other
     /// (two-sample, equal variances unless --unequal) or two columns as pairs. The result goes to a
@@ -3186,7 +3237,8 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         target: TargetArgs,
         /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-        /// Origin's rowquantiles).
+        /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
+        /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Leave out the mean and the standard deviation.
@@ -3881,7 +3933,8 @@ pub enum AnalyzeTool {
         frequency: bool,
     },
     /// Stability study (ICH Q1E): --y TIME,RESPONSE[,BATCH]; per-batch lines, poolability tests and the shelf life
-    /// where a confidence bound of the mean meets a specification limit, with a graph.
+    /// where a confidence bound of the mean meets a specification limit, with a graph. A TIME column of dates counts
+    /// days from each batch's first date; other times count from 0.
     Stability {
         #[command(flatten)]
         target: TargetArgs,
@@ -4351,6 +4404,8 @@ pub enum MatrixAction {
     Set(SetArgs),
     /// Transpose, flip, rotate, expand or shrink a matrix.
     Transform(TransformArgs),
+    /// Apply one of Origin's special filters (3 x 3 average, Prewitt or Sobel) to a matrix.
+    Filter(MatrixFilterArgs),
     /// Write a matrix as worksheet columns (direct, or three XYZ columns).
     ToSheet(ToSheetArgs),
     /// Statistics of the numbers in a matrix: n, missing, mean, sd, min, max, sum.
@@ -4514,6 +4569,51 @@ pub struct TransformArgs {
     /// coordinate.
     #[arg(long)]
     pub coordinates: bool,
+    /// Write the result here instead of back to the project.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SpecialFilterArg {
+    /// The mean of the 3 x 3 cells around each cell.
+    Average,
+    /// The row above minus the row below, weights 1, 1, 1.
+    HorizontalPrewitt,
+    /// The column on the left minus the column on the right, weights 1, 1, 1.
+    VerticalPrewitt,
+    /// The row above minus the row below, weights 1, 2, 1.
+    HorizontalSobel,
+    /// The column on the left minus the column on the right, weights 1, 2, 1.
+    VerticalSobel,
+}
+
+/// What stands outside the matrix where a filter reaches over its border.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FilterPaddingArg {
+    /// Zeros.
+    Zero,
+    /// Reflection; for these 3 x 3 filters the same numbers as repeat.
+    Map,
+    /// The border cells repeated.
+    Repeat,
+}
+
+#[derive(Args, Debug)]
+pub struct MatrixFilterArgs {
+    /// A .argos project (or .opj) that has a matrix.
+    pub project: PathBuf,
+    /// The filter.
+    #[arg(value_enum)]
+    pub filter: SpecialFilterArg,
+    #[command(flatten)]
+    pub target: MatrixTarget,
+    /// What stands outside the matrix where the filter reaches over its border.
+    #[arg(long, value_enum, default_value_t = FilterPaddingArg::Zero)]
+    pub padding: FilterPaddingArg,
+    /// Replace the values of the matrix instead of adding a new matrix window.
+    #[arg(long)]
+    pub in_place: bool,
     /// Write the result here instead of back to the project.
     #[arg(short, long)]
     pub output: Option<PathBuf>,

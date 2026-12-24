@@ -570,6 +570,16 @@ fn kmeans(spec: &KmeansSpec, inputs: &[Input<'_>]) -> Result<Output, AnalysisErr
                 num(a.p)
             ));
         }
+        if r.anova.iter().any(|a| a.ms_error == 0.0) {
+            notes.push(
+                "A variable whose values are equal within every cluster has no error: F is infinite, or not defined \
+                 if the clusters agree too."
+                    .into(),
+            );
+        }
+        if r.anova.iter().any(|a| a.df_error == 0.0) {
+            notes.push("There are no error degrees of freedom (as many clusters as rows): no F tests.".into());
+        }
     }
     notes.push(
         "Distances are Euclidean on the values as they are (not standardized). The initial centres are chosen from \
@@ -860,5 +870,30 @@ mod tests {
         assert!(r.new_graph.is_none());
         let too_many = KmeansSpec { clusters: 7, ..Default::default() };
         assert!(p.analyze(&Request { columns: ids, rows: RowRange::All, tool: Tool::Kmeans(too_many) }).is_err());
+    }
+
+    /// T762: a variable without spread in the clusters has no F from rounding, and the notes say why.
+    #[test]
+    fn kmeans_variables_without_error() {
+        let mut p = Project::new();
+        let book = p.add_workbook("km");
+        let ids: Vec<ColumnId> = [vec![0.3, 5.3, 0.3, 5.3, 0.3], vec![0.1; 5], vec![0.1, 0.7, 2.3, 4.0, 9.1]]
+            .into_iter()
+            .map(|v| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap())
+            .collect();
+        let mut run = |clusters| {
+            let tool = Tool::Kmeans(KmeansSpec { clusters, ..Default::default() });
+            p.analyze(&Request {
+                columns: if clusters == 2 { ids[..2].to_vec() } else { vec![ids[2]] },
+                rows: RowRange::All,
+                tool,
+            })
+        };
+        let r = run(2).unwrap();
+        assert!(r.notes.iter().any(|n| n.ends_with("F(1, 3) = inf, Prob>F 0.")), "{:?}", r.notes);
+        assert!(r.notes.iter().any(|n| n.ends_with("F(1, 3) = --, Prob>F --.")), "{:?}", r.notes);
+        assert!(r.notes.iter().any(|n| n.contains("equal within every cluster has no error")), "{:?}", r.notes);
+        let r = run(5).unwrap();
+        assert!(r.notes.iter().any(|n| n.starts_with("There are no error degrees of freedom")), "{:?}", r.notes);
     }
 }

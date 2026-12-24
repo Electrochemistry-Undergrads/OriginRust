@@ -296,7 +296,7 @@ pub(super) fn run(
             for i in [2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] {
                 row_units[i] = units.clone();
             }
-            row_units[5] = if units.is_empty() { String::new() } else { format!("{units}^2") };
+            row_units[5] = super::statistics::squared(&units);
             table.push_row(
                 title.clone(),
                 vec![

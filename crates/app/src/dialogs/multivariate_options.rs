@@ -669,6 +669,7 @@ impl MultiOptions {
             }
             AnalysisKind::Stability => {
                 ui.label("The chosen columns are the time, the response and, optionally, the batch.");
+                ui.label("Dates count in days from each batch's first date; other times count from 0.");
                 let s = &mut self.stability;
                 for (name, limit, start) in [
                     ("Lower specification limit", &mut s.lower, 95.0),

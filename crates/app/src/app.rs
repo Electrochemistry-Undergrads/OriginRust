@@ -1170,6 +1170,7 @@ impl ArgosApp {
 
     fn reset_views(&mut self) {
         self.workspace = Workspace::default();
+        self.apply_formats = None;
         self.known.clear();
         self.books.clear();
         self.graphs.clear();
@@ -4174,12 +4175,7 @@ impl ArgosApp {
             }
             Action::EditCopyFormat { graph, part } => {
                 use argos_core::format_clip::{AxisPart, GraphPart};
-                use argos_plot::scene::ObjectKind;
-                let axis = match self.graphs.get(&graph).and_then(|s| s.selected) {
-                    Some((layer, ObjectKind::XAxis)) => Some((layer, false)),
-                    Some((layer, ObjectKind::YAxis)) => Some((layer, true)),
-                    _ => None,
-                };
+                let axis = crate::format_clip_ui::selected_axis(self.graphs.get(&graph).and_then(|s| s.selected));
                 if let Some((layer, y)) = axis {
                     // Origin copies an axis format here; only the parts an axis holds are measured.
                     let part = match part {
@@ -4226,8 +4222,8 @@ impl ArgosApp {
             Action::PasteLegendStyles { graph, layer } => {
                 crate::format_clip_ui::paste_legend_styles(&mut self.doc, graph, layer);
             }
-            Action::PasteFormatDialog { graph, layer } => {
-                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph, layer));
+            Action::PasteFormatDialog { graph } => {
+                self.apply_formats = Some(crate::format_clip_ui::ApplyFormats::new(graph));
             }
             Action::StartIntegrate { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::Integrate),
             Action::StartRiseTime { graph } => self.start_gadget(graph, crate::gadget::GadgetKind::RiseTime),
@@ -4476,7 +4472,10 @@ impl ArgosApp {
             Action::CopyLegend { graph, layer, cut } => {
                 let project = self.doc.project();
                 let copied = argos_plot::legend_text(project, graph, layer).ok().is_some_and(|text| {
-                    project.graph(graph).is_some_and(|g| crate::shape_clip::copy_legend(g, layer, text))
+                    project.graph(graph).is_some_and(|g| {
+                        let text = g.layers[layer].legend.titled(&text);
+                        crate::shape_clip::copy_legend(g, layer, text)
+                    })
                 });
                 if copied && cut {
                     self.edit_graph(graph, crate::actions::GraphOp::HideLegend { layer });
@@ -8215,6 +8214,7 @@ impl ArgosApp {
             M::Dimensions => Some(Form::Dimensions { cols: 0, rows: 0, x: (0.0, 0.0), y: (0.0, 0.0) }),
             M::Expand => Some(Form::Expand { cols: 2, rows: 2 }),
             M::Shrink => Some(Form::Shrink { cols: 2, rows: 2 }),
+            M::SpecialFilter => Some(Form::special_filter()),
             _ => None,
         };
         if let Some(form) = form {
@@ -9368,10 +9368,12 @@ impl ArgosApp {
         {
             self.slope_dialog = None;
         }
-        if let Some(d) = &mut self.apply_formats
-            && !d.show(ctx, &mut self.doc)
-        {
-            self.apply_formats = None;
+        if let Some(d) = &mut self.apply_formats {
+            let graph = d.follow(self.active, self.doc.project());
+            let selected = graph.and_then(|id| self.graphs.get(&id)).and_then(|s| s.selected);
+            if !d.show(ctx, &mut self.doc, selected) {
+                self.apply_formats = None;
+            }
         }
         if let Some(d) = &mut self.straight_line_dialog
             && !d.show(ctx, &mut self.doc)
@@ -10359,6 +10361,12 @@ impl ArgosApp {
                         self.graphs.entry(graph).or_default().zoom = crate::graph_zoom::Zoom { factor, scroll };
                     }
                 }
+                "special-filter" => {
+                    let first_matrix = project.matrix_books().next().map(|m| m.id);
+                    if let Some(id) = first_matrix {
+                        self.matrix_cmd(id, crate::menus::MatrixCmd::SpecialFilter);
+                    }
+                }
                 "merge-graphs" if first_graph.is_some() => {
                     let active = self.active.filter(|&id| project.graph(id).is_some()).or(first_graph);
                     self.merge_graphs = Some(MergeGraphsDialog::new(project, &self.panels.explorer.folder, active));
@@ -10717,7 +10725,7 @@ fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
 
 /// The lines of [`fit_lines`] that come from the report alone.
 fn fit_report_lines(r: &argos_core::fitting::Report) -> Vec<String> {
-    let n = |v: f64| argos_core::format::format_general(v, 6);
+    let n = |v: f64| if v.is_finite() { argos_core::format::format_general(v, 6) } else { "--".to_string() };
     let mut lines = vec![format!("{}: {}", r.model, r.equation)];
     for p in &r.params {
         lines.push(if p.fixed {

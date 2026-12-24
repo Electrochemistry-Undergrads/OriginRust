@@ -24,6 +24,7 @@
 //! uniform order statistic medians). The rules are written down in `docs/spec/statistics.md`, section 16.
 
 use crate::normality::{ad_normal_p, kolmogorov_cdf, lilliefors_p};
+use crate::util::flat;
 use statrs::distribution::{ContinuousCDF, Gamma, Normal};
 use statrs::function::gamma::{checked_gamma_lr, digamma, ln_gamma};
 
@@ -297,7 +298,6 @@ fn valid(family: Family, params: Vec<f64>) -> Result<Vec<f64>, FitError> {
 pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
     let x = prepared(family, data)?;
     let n = x.len() as f64;
-    let flat = |v: &[f64]| v.iter().all(|a| *a == v[0]);
     match family {
         Family::Normal => {
             if flat(&x) {
@@ -308,7 +308,7 @@ pub fn estimate(family: Family, data: &[f64]) -> Result<Vec<f64>, FitError> {
         }
         Family::Lognormal => {
             let l: Vec<f64> = x.iter().map(|v| v.ln()).collect();
-            if flat(&l) {
+            if flat(&x) || flat(&l) {
                 return Err(FitError::NoSpread);
             }
             let m = mean(&l);
@@ -431,6 +431,17 @@ pub fn cdf(family: Family, params: &[f64], x: f64) -> f64 {
                 gamma_cdf_sf(params[0], params[1], x).0
             }
         }
+    }
+}
+
+/// `1 - cdf`, to full precision in the upper tail too (the gamma only where the tail is not small).
+pub fn sf(family: Family, params: &[f64], x: f64) -> f64 {
+    match family {
+        Family::Normal if params[1] > 0.0 => std_normal().sf((x - params[0]) / params[1]),
+        Family::Lognormal if params[1] > 0.0 && x > 0.0 => std_normal().sf((x.ln() - params[0]) / params[1]),
+        Family::Exponential if x > 0.0 => (-x / params[0]).exp(),
+        Family::Weibull if x > 0.0 => (-(x / params[1]).powf(params[0])).exp(),
+        _ => 1.0 - cdf(family, params, x),
     }
 }
 

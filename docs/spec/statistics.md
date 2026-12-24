@@ -355,6 +355,14 @@ to each row's numbers: Q1 2 2 2 3 3 1, median 4 3.5 6 4 5.5 1, Q3 7 5 7 6 8 1. I
 Min, Q1, Median, Q3, Max with empty long names. Argos's Statistics on Rows has Q1, Median and Q3 boxes (off by
 default; `analyze rowstats --add q1,median,q3`), written between Minimum and Maximum and named Q1, Median, Q3.
 
+**The other row quantities** (T763, documented, not measured:
+[The Statistics on Rows Dialog Box](https://www.originlab.com/doc/Origin-Help/DescStatsRow-Dialog)): the number of missing
+values, IQR, variance, skewness, kurtosis, CV, sums of squares, mean absolute deviation, SD times 2 and 3, geometric mean and
+SD, mode, harmonic mean, index of minimum and maximum (the place among the chosen columns), range, median absolute deviation
+and robust CV are boxes in Statistics on Rows and names for `analyze rowstats --add`. They are the formulas of Statistics on
+Columns (`analysis-tools.md` section 8) without weights and with the divisor n - 1, in new columns after the others. A row
+without a number has missing values in all of them.
+
 Argos: `Tool::SignTest`, `Tool::KsTwoSample`, `Tool::MedianTest`, `Tool::Friedman`, `Tool::Grubbs`, `Tool::Dixon`
 and `Tool::RowStatistics`; result sheets `SignTest1`, `KolmogorovSmirnov1`, `MedianTest1`, `Friedman1`,
 `Grubbs1`, `Dixon1`; command line `analyze sign | ks2 | mediantest | friedman | grubbs | dixon | rowstats`; menu
@@ -1209,6 +1217,12 @@ the repeated starting cases out (initial centres 1, 13, 5; 1, 5, 9; 1, 3, 2; 0, 
 same initial and final centres, sizes and memberships (`repeated_cases_among_the_first_k_as_origin`). Argos's refusal
 of an empty cluster is reached only when there are fewer distinct cases than clusters, which Origin refuses too (18.3a).
 
+### 18.3c Variables without error (T762, own rule)
+
+The sums of squares of the ANOVA follow the rounding limit of section 25. A variable that is equal within every cluster has an
+error of 0: F is infinite and Prob>F 0, or neither exists if the variable is a constant. With as many clusters as rows there are no
+error degrees of freedom and no F. A note says so. What Origin prints there was not measured.
+
 ### 18.4 Not measured
 
 - The iteration limit (`iter`) and Origin's convergence test, standardized variables, k-means with a
@@ -1963,20 +1977,30 @@ implemented:
   model's parameters, 12 here), and the "actual" size of an effect is `n` times the number of factors in it (24, 48 and 72); this
   fits all 28 printed values, but it is one design, so it is Argos's reading of the rule.
 - Levene: a one-way ANOVA of the absolute deviations from the finest cell means over the cells (the run's DF 11 and 12 and SS 1.04913).
+  The error sum of squares is added up within the cells (T761). Cells of one or two numbers, constant cells and cells of two values
+  that occur equally often add exactly 0. When every cell is like that, as in the run, F and p do not exist: their cells on the
+  sheet are empty and a note says why. What Origin printed there for its error SS, F and p was not recorded.
+- Rounding (T761, own rule, for the one-way, two-way, three-way and repeated measures ANOVA): sums of squares are taken of the
+  numbers about their mean. One counts as 0 up to `N (2 eps L)^2 + (64 eps)^2 S`, with L the largest absolute value, S the sum of
+  squares about the mean and eps 2.2E-16. Until then it was `1E-20` times the sum of the squared numbers, which called a real spread
+  near a high level an exact fit. With an error of exactly 0, F is infinite for a term with a sum of squares and undefined without
+  one, and means that differ by rounding only are equal in the comparisons.
 **Not reproduced, labelled:** Origin's Dunn-Sidak block of the three-way ANOVA prints a "Prob" column above 1 and swapped limits
 (it looks broken), and its Holm blocks pair each p with a threshold in a rotated order; Argos prints the correct Dunn-Sidak p and
 lists the Holm methods by increasing p as in the one-way ANOVA. Not built: the Mean Plot tab and graphs, the Raw layout, the Output
 tab (Plot Data, optional tables). **Argos's own, unmeasured:** the sheet layout (one block per table, the long-format comparison
 blocks), the defaults of the dialog (all descriptive statistics, Tukey, Levene and power off), models with an interaction switched
-off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the formula is the standard one,
-checked only by hand).
+off (computed by the same type III rule), empty cells (refused), and Levene on a design with spread (the standard formula, as scipy's
+`levene` with `center="mean"`; not measured).
 
 ## 26 Repeated measures ANOVA, one-way and two-way (T81, measured against Origin 2016 through its dialogs)
 
 (T748, own rule, checked with numpy: with no more subjects than degrees of freedom of the effect, or a singular
 covariance (smallest eigenvalue below 1e-12 of the largest), Mauchly's test does not exist and its W, chi-square and p
 are empty. The Greenhouse-Geisser, Huynh-Feldt and
-lower-bound epsilons exist all the same and correct their rows; with two subjects the Huynh-Feldt row is empty.)
+lower-bound epsilons exist all the same and correct their rows; with two subjects the Huynh-Feldt row is empty.
+T761: with a singular covariance the multivariate tests do not exist either and are left out. The contrasts are taken of the
+numbers about the subject's mean: subjects with equal numbers at every level give no F, not one from rounding.)
 
 Origin 2016's Statistics > ANOVA menu has **One-Way Repeated Measures ANOVA** (submenu "1 <Last used>", "Open Dialog..."),
 **Two-Way Repeated Measures ANOVA** and no single "Repeated Measures ANOVA..." item (that is the name in newer versions; Argos's
@@ -2383,7 +2407,16 @@ With one limit, the indices that need the other are empty and `Cpk`/`Ppk` is the
 count the values strictly outside. The result sheet `CapabilityN` has one row per column (N, Mean, StdDev overall and
 within, Cp, CPL, CPU, Cpk, Pp, PPL, PPU, Ppk, observed and expected PPM, the two fitted parameters) and the graph data;
 a new graph per column draws a histogram (Sturges' bins over the data) with the fitted density scaled to counts and
-the limits as vertical lines (the Box-Cox curve is the normal density of the transformed values carried back).
+the limits as vertical lines.
+The curve (T760, own rule, not measured) is `n w f(x)` at 201 points, with `w` the bin width and `f` the analytic density
+of the model: for Box-Cox and Johnson the normal density of the transformed value (overall deviation) times the
+derivative of the transformation. Box-Cox is evaluated on `x` over the geometric mean `g` of the values, `f(x) =
+phi((y - m) / s) / s (x / g)^(lambda - 1) / g` with `m` and `s` those of the values over `g`, because `(x^lambda - 1) /
+lambda` has no digits left for `lambda` of -3 and values near 50000. The curve is empty at X = 0 where the density is
+infinite there (a Weibull shape or a Box-Cox lambda between 0 and 1). Checked against mpmath
+(`tools/capability-density-ref.py`, `crates/calc/tests/capability_density_reference.rs`: lambda -20 to 20, values near
+1e-12 to 1e12) to 1e-9. The expected parts per million above the limit of the lognormal and Weibull models are the upper
+tail itself, not 1 minus the distribution function, so a very small one is not 0.
 The sheet ends with Cpm and Box-Cox lambda. Checked against numpy/scipy (`tools/capability-ref.py`,
 `crates/calc/tests/capability_reference.rs`; d2 integrated numerically there, so the within values agree to the six
 decimals of the d2 table) to 1e-9 (1e-6 for the within values, 1e-7 for the Weibull fit); Box-Cox and Cpm against
@@ -2431,12 +2464,33 @@ with a common slope, one line. Poolability at `alpha`: equal slopes by `F = ((SS
 2g))`; if not rejected, equal intercepts by `F = ((SSE_3 - SSE_2) / (g - 1)) / (SSE_2 / (n - g - 1))`. The chosen model
 gives each batch's mean line and its bound `yhat -+ t sqrt(MSE x0' (X'X)^-1 x0)` on the model's residual degrees of
 freedom, one-sided at the confidence level with one limit and two-sided with two. A batch's shelf life is the first
-time from 0 at which a bound reaches a limit (searched up to 10 times the last time; beyond that it is left empty), and
-the study's is the smallest; a bound beyond a limit at time 0 is refused.
+time from 0 at which a bound reaches a limit (searched up to 10 times the longest time, the one farthest from 0; beyond
+that it is left empty), and the study's is the smallest; a bound beyond a limit at time 0 is refused. The mean is linear
+and the half width convex in time, so the distance to the nearer limit is concave: it reaches 0 once at most after a
+start inside the limits and never comes back, and the root is found by bisection without a search grid.
+
+**What time 0 is (T759, own rule, not measured).** The format of the time column decides:
+
+- *Date or date-time column*: the study counts the age of each batch in days from **that batch's own first date**, as ICH
+  Q1E counts storage time. Batches put on stability on different days are compared at the same age, so the intercepts and
+  their poolability test describe the start of storage, not one calendar day. The first date is the earliest one among the
+  chosen rows that have a date and a batch, also when the response of that row is missing or masked: masking the first
+  result does not move the start. Intercept is the mean at the first date, Slope is per day, Shelf life is in days. The
+  columns Start date and Expiry date follow Shelf life, with expiry date = start date + shelf life *of the same row* (a
+  date column shows the day in which the bound reaches the limit). The "All batches" row has them only when all batches
+  start on the same date; otherwise the study's shelf life must be added to the start date of a batch. The numbers equal
+  those of the same study with ages in days typed in.
+- *Every other column*, also one in a time-of-day or elapsed-time format: time 0 is the number 0. A study in months whose
+  first sample is at 3 months keeps its start at 0. Dates are never guessed from the size of numbers. When all times lie
+  farther from 0 than the study is long (45672 to 46212), a note says that the shelf life counts from 0 and what to do if
+  the times are dates; the refusal at time 0 says the same.
 
 The result sheet `StabilityN` has one row per batch (N, Intercept, Slope, Shelf life) and an "All batches" row (N,
 Shelf life, Prob of equal slopes and of equal intercepts), and the graph data; a new graph draws each batch's points,
-fitted line and bound(s) and the limits. Checked against numpy/scipy (`tools/stability-ref.py`,
+fitted line and bound(s) and the limits. With dates the X columns of the graph data hold dates in the format of the time
+column, so the axis shows dates; each batch's line begins at its own start. A start or expiry date whose input format
+hides the day, the month or the year (`yyyy`, `MMM d`) is shown as `yyyy-MM-dd`. `argos analyze` and MCP `analyze` give
+these two columns as text. Checked against numpy/scipy (`tools/stability-ref.py`,
 `crates/calc/tests/stability_reference.rs`, all three models) to 1e-9 (shelf lives 1e-8). Random-batch (mixed model)
 estimates, transformed responses and extrapolation rules are not built.
 
@@ -3080,6 +3134,11 @@ intensities (densitometry volumes measured elsewhere), one lane per row:
   Y error column) and the lanes (group, index, ratio, fold change). A new graph draws the mean fold changes as columns
   with SEM error bars and each lane's fold change as a point over its group.
 
+- **Lanes with equal ratios** (T762): a ratio carries the rounding of both bands and of the background, which counts the more the
+  closer the bands are to it. Lanes that differ by no more have an SD of 0. If that holds in every group there is no error: F is
+  infinite and every probability of groups that differ is 0; F does not exist if none do, and equal groups have a Tukey and a
+  Dunnett probability of 1 and no Welch test. A note says so.
+
 Checked against numpy and scipy (`tools/western-ref.py`, the tests in `crates/calc/src/western.rs`: three groups, ten
 lanes) to 1e-12 (probabilities to 1e-10). Band detection on a blot image, several loading controls, total-protein
 normalization and a test on log fold changes are not built.
@@ -3094,7 +3153,7 @@ else. To keep that for a calendar year, a date (45000) or 1e-9 A:
 - Change points sum the values minus the mean of the series. ARIMA scales `J'J` by its diagonal, and the exact likelihood
   moves the mean by 1/1000 of the series' standard deviation for the second derivative.
 - Box-Cox works on the values over their geometric mean; lambda and the indices are the same, and the mean and
-  deviations are those of `(x^lambda - 1) / lambda`.
+  deviations are those of `(x^lambda - 1) / lambda`. The fitted curve is computed there too (T760).
 - The mean of equal values is exactly that value, so a column of 0.1 has a variance of 0: its correlations are empty, its
   PCA variance is 0, and tools that need spread refuse it. Cox names a covariate that is the same in every case.
 
@@ -3104,6 +3163,34 @@ Quantile regression ends with a walk along the edges of the linear programme fro
 grouped data reach the exact smallest loss. Where several lines share it, any of them may be given.
 
 Tests: `crates/calc/tests/independent_offsets.rs`.
+
+### 55.1 Spread that is only rounding (T762, own rule)
+
+The rounding limit of section 25 holds for every statistic divided by a spread or an error. Values that differ by no more than two
+units in the last place (0.3 and 0.1 + 0.2) have a spread of 0, and a spread of 1 at 1e12 is a real one.
+
+| Case | Result |
+|---|---|
+| A column that is constant but for rounding: t-test, normality, Grubbs, Dixon, correlation, ACF, change points, capability, PCA, ADF, KPSS, distribution fit, trendline | as for a constant column (refused, or the cell is empty) |
+| The same in descriptive statistics, statistics on rows, binned scatter, the Statistics and Quick Fit gadgets | SD 0, no skewness or kurtosis; slope 0 |
+| The same as the Y of a quantile regression with an intercept | no standard errors, no pseudo R-square |
+| Paired t-test, differences equal | standard error 0 and p 0; no test if they equal the difference that is tested. The rounding is that of the two columns, not of their difference |
+| Correlation, points on a line | r exactly 1 or -1, no p; r^2 = 1 - 1e-14 has one |
+| Partial correlation | refused if the controls give a variable (x = 2z + 1); a control that the others give (z3 = z1 + z2) adds nothing, but counts in the degrees of freedom as before; 1 or -1 without p if they leave the same of both (x = y + z) |
+| Two-level factorial and split-plot effects without error | p 0 for a term with an effect; effect 0 and no p for one without, so Lenth's margin does not compare rounding with itself. The subplot error is added up within the plots |
+| Stability batches on exact lines | p 0 where the lines differ, else 1 (pooled) |
+| qPCR, equal dCt in both groups | p 0 where they differ, else none. A standard curve of equal Ct has slope 0 and no efficiency |
+| ARIMA whose errors are only rounding | sum of squares and sigma^2 0, no standard errors, as for a constant series |
+| ADF on an exact trend, KPSS without residuals, change of the mean on an exact ramp | refused with the reason |
+
+`P(Q > q)` of the studentized range (Tukey) for a q above 60 used a number of panels that grew with q: 1e15 took hours. It is now
+integrated over the small scales that count, and is right for a large q with few degrees of freedom.
+
+Linear, polynomial, multiple and circle fits: `fitting-linear.md`, "Exact data". Not covered: results of an iteration that ends
+before the last digits (nonlinear curves other than a line, some ARIMA models, exponential smoothing, Cox, life data), the
+coherence of a signal at frequencies it does not hold, and ranks: numbers that differ in the last place are not tied.
+
+Tests: `crates/calc/tests/rounding_limits.rs`, `crates/fit/tests/exact_data.rs` (`tools/rounding-ref.py`).
 
 ## 5 Where results go (ADR 0005)
 

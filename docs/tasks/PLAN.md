@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 47 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 46 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -106,7 +106,7 @@ Backlog packages: write the brief first (step 3 above).
 | [x] | [T70](T70-axis-center-fit-page-to-printer.md) | Axis Center and Fit Page To Printer (B3 slice 2) | S | 0 |
 | [x] | [T73](T73-change-xy-ungroup.md) | Change X, Change Y, Ungroup on a plot (B3 slice 3) | S | 0 |
 | [x] | [T80](T80-color-and-bubble-scale.md) | New Color Scale, legend Add Color Scale and Add Bubble Scale (B3 slice 4) | M | 0 |
-| [ ] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title (done, T751), Change X/Y, Data menu display range and markers | L | 0 |
+| [x] | B3 | Graph additions: function graph, straight line, table, colour scale, legend title (done, T751, T747), Change X/Y, Data menu display range and markers | L | 0 |
 | [x] | [T71](T71-point-segments.md) | 2 and 3 Point Segment plots (B4 slice 2) | S | 0 |
 | [x] | [T75](T75-scatter-central.md) | Scatter Central (B4 slice 3) | S | 0 |
 | [x] | [T79](T79-column-scatter.md) | Column Scatter (B4 slice) | S | 0 |
@@ -114,7 +114,7 @@ Backlog packages: write the brief first (step 3 above).
 | [x] | [T82](T82-line-series.md) | Line Series (B4 slice) | S | 0 |
 | [x] | [T83](T83-interval-and-pareto.md) | Interval Plot, Pareto (B4 slice) | M | 0 |
 | [x] | [T114](T114-scatter-matrix.md) | Scatter Matrix (B4 slice) | M | 0 |
-| [ ] | B4 | More 2D plot types (continues T12; slice 1 done as [T68](T68-drop-line-and-column-label.md): Vertical Drop Line, Column + Label; Grouped Columns (indexed data) and Grouped Box Charts done as [T76](T76-grouped-indexed-plots.md); Interval Plot and Pareto done as [T83](T83-interval-and-pareto.md); Scatter Matrix done as [T114](T114-scatter-matrix.md)): symbol and segment variants, statistics plots, stock, vector, wind rose, Piper, Smith | L | 0 |
+| [x] | B4 | More 2D plot types (continues T12; slice 1 done as [T68](T68-drop-line-and-column-label.md): Vertical Drop Line, Column + Label; Grouped Columns (indexed data) and Grouped Box Charts done as [T76](T76-grouped-indexed-plots.md); Interval Plot and Pareto done as [T83](T83-interval-and-pareto.md); Scatter Matrix done as [T114](T114-scatter-matrix.md)): symbol and segment variants, statistics plots, stock, vector, wind rose, Piper, Smith | L | 0 |
 
 - **B1.** The graph view draws the page to fit the window. Add a view transform (zoom factor and
   scroll offset) in `crates/app/src/graph_view.rs` so hit-testing (`argos_plot::hit`) still works,
@@ -153,7 +153,7 @@ Backlog packages: write the brief first (step 3 above).
 
 - **B5 worksheet text controls.** Origin 2016 Set Data Style has Rich Text, Wrap Text, Float
   and More... (GUI 3, measured 2026-11-16), with no Default item. More reuses Format Cells (T59);
-  the three text-control toggles are done as T208, T214 and T753 (print and image export left). They are
+  the three text-control toggles are done as T208, T214 and T753 (print and image export: T754). They are
   separate from T59's manual font/colour range model and from T89's column-copy scope.
 
 - **B5.** Paste Transpose, the Copy variants, Swap Columns, the fill windows and Copy Columns to
@@ -192,7 +192,7 @@ Backlog packages: write the brief first (step 3 above).
 |---|---|---|---|---|
 | [x] | [T56](T56-user-graph-templates.md) | Save Template As and user graph templates (done 2026-11-15; workbook templates in [T160](T160-workbook-templates.md), 2026-11-19) | M | 0 |
 | [x] | B11 | Templates and themes: template library, From Template, analysis templates, Batch Processing, batch-plotting Duplicate, Theme Organizer, Save Format as Theme (greyed items done 2026-11-19: T56, T103, T160, T163, T165, T167; Origin measurements left) | L | 0 |
-| [ ] | B12 | Project and window management: Re-Import, worksheet as image, View Windows, Folders List, folder Properties, sample projects (New Graph and save/duplicate project without data done as T77) | M | 0 |
+| [x] | B12 | Project and window management: Re-Import, worksheet as image, View Windows, Folders List, folder Properties, sample projects (New Graph and save/duplicate project without data done as T77) | M | 0 |
 | [ ] | B13 | Tools: Options window, System Variables, Fitting Function Builder and Organizer, Import Filters Manager, project protection, audit log | L | 2 |
 
 - **B11** depends on T56. Analysis templates depend on recalculating analysis results (T03).
@@ -203,7 +203,7 @@ Backlog packages: write the brief first (step 3 above).
 
 | ✓ | Package | What | Size | Greyed items |
 |---|---|---|---|---|
-| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 6 |
+| [ ] | B14 | Matrix windows, contour and heat-map plots, profiles, Convert to Matrix, 2D FFT; Notes, Layout, Image, Function Plot and Excel windows; the Image menu | L | 5 |
 
 - A `Window` is only a workbook or a graph today (`crates/core/src/project.rs`). Each new window
   kind is its own brief, with an ADR when it changes the project file.
@@ -211,8 +211,7 @@ Backlog packages: write the brief first (step 3 above).
   matrix branch (HANDOFF "In flight"). Check recent peer notes, branch/worktree and remote edits;
   apply HANDOFF's 48-hour inactivity rule before taking over. Recover/reuse its work when available.
 - Notes windows are the smallest and useful at once (also "Add Notes as Sheet" in B6).
-- Analysis > Mathematics > Special Filter and Inverse are tagged here because Origin offers them
-  for matrices as far as the documentation shows; check Origin's menu before starting.
+- Analysis > Mathematics > Inverse (T193) and Special Filter (T755) are done for matrices.
 
 ## Wave 9: last
 

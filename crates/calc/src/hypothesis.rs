@@ -6,6 +6,7 @@
 //! (the mean, the difference of the means, the mean of the pair differences). A one-sided test gives
 //! the interval of confidence level `1 - 2 alpha`, the two-sided interval of the same alpha, as Origin does.
 
+use crate::util::{largest, mean, spread_at};
 use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// Which alternative hypothesis a test uses.
@@ -32,14 +33,15 @@ impl SampleStats {
     /// Statistics of the numbers in `data`; NaN entries are ignored.
     pub fn of(data: &[f64]) -> SampleStats {
         let v: Vec<f64> = data.iter().copied().filter(|x| !x.is_nan()).collect();
+        SampleStats::rounded_at(&v, largest(&v))
+    }
+
+    /// Statistics of numbers rounded at `level` (see [`crate::util::rounding_at`]): those that differ by rounding only
+    /// have an SD of 0.
+    pub(crate) fn rounded_at(v: &[f64], level: f64) -> SampleStats {
         let n = v.len();
-        let mean = crate::util::mean(&v);
-        let sd = if n > 1 {
-            (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n as f64 - 1.0)).sqrt()
-        } else {
-            f64::NAN
-        };
-        SampleStats { n, mean, sd, sem: sd / (n as f64).sqrt() }
+        let sd = if n > 1 { (spread_at(v, level) / (n as f64 - 1.0)).sqrt() } else { f64::NAN };
+        SampleStats { n, mean: mean(v), sd, sem: sd / (n as f64).sqrt() }
     }
 }
 
@@ -75,9 +77,10 @@ impl TTest {
     }
 }
 
+/// `estimate` comes with its rounding (see [`mean_rounding`]).
 fn finish(
     samples: Vec<SampleStats>,
-    estimate: f64,
+    estimate: (f64, f64),
     se: f64,
     df: f64,
     hypothesized: f64,
@@ -87,11 +90,16 @@ fn finish(
     finish_with_interval(samples, estimate, (se, df), (se, df), hypothesized, tail, alpha)
 }
 
+/// The rounding of a mean of `n` numbers of the size `level`: their sum is rounded up to `n` times.
+pub(crate) fn mean_rounding(n: usize, level: f64) -> f64 {
+    (8 + n) as f64 * f64::EPSILON * level
+}
+
 /// [`finish`] with the confidence interval taken from its own standard error and degrees of freedom
 /// (`interval`), which can differ from those of the test (`test`).
 fn finish_with_interval(
     samples: Vec<SampleStats>,
-    estimate: f64,
+    (estimate, rounding): (f64, f64),
     test: (f64, f64),
     interval: (f64, f64),
     hypothesized: f64,
@@ -107,8 +115,9 @@ fn finish_with_interval(
         return None;
     }
     let dist = StudentsT::new(0.0, 1.0, df).ok()?;
+    // Without spread, an estimate equal to the hypothesized value up to rounding is a t of 0/0.
     let t = (estimate - hypothesized) / se;
-    if t.is_nan() {
+    if t.is_nan() || (se == 0.0 && (estimate - hypothesized).abs() <= rounding) {
         return None;
     }
     let p = match tail {
@@ -140,7 +149,8 @@ pub fn ttest_one(data: &[f64], mean0: f64, tail: Tail, alpha: f64) -> Option<TTe
     if s.n < 2 {
         return None;
     }
-    finish(vec![s], s.mean, s.sem, s.n as f64 - 1.0, mean0, tail, alpha)
+    let rounding = mean_rounding(s.n, s.mean.abs());
+    finish(vec![s], (s.mean, rounding), s.sem, s.n as f64 - 1.0, mean0, tail, alpha)
 }
 
 /// Two-sample t-test of `mean(a) - mean(b)` against `mean_diff`. With `equal_var` the pooled variance is
@@ -163,7 +173,8 @@ pub fn ttest_two(a: &[f64], b: &[f64], mean_diff: f64, tail: Tail, alpha: f64, e
         let (q1, q2) = (v1 / n1, v2 / n2);
         ((q1 + q2).sqrt(), (q1 + q2).powi(2) / (q1 * q1 / (n1 - 1.0) + q2 * q2 / (n2 - 1.0)))
     };
-    finish_with_interval(vec![s1, s2], s1.mean - s2.mean, test, pooled, mean_diff, tail, alpha)
+    let rounding = mean_rounding(s1.n.max(s2.n), s1.mean.abs().max(s2.mean.abs()));
+    finish_with_interval(vec![s1, s2], (s1.mean - s2.mean, rounding), test, pooled, mean_diff, tail, alpha)
 }
 
 /// Paired t-test on the differences `a[i] - b[i]` of the rows where both values exist, against
@@ -177,10 +188,12 @@ pub fn ttest_paired(a: &[f64], b: &[f64], mean_diff: f64, tail: Tail, alpha: f64
     let first: Vec<f64> = pairs.iter().map(|p| p.0).collect();
     let second: Vec<f64> = pairs.iter().map(|p| p.1).collect();
     let diff: Vec<f64> = pairs.iter().map(|p| p.0 - p.1).collect();
-    let d = SampleStats::of(&diff);
+    // The differences carry the rounding of the numbers, not of their own size.
+    let level = largest(&first).max(largest(&second));
+    let d = SampleStats::rounded_at(&diff, level);
     finish(
         vec![SampleStats::of(&first), SampleStats::of(&second)],
-        d.mean,
+        (d.mean, mean_rounding(d.n, level)),
         d.sem,
         d.n as f64 - 1.0,
         mean_diff,

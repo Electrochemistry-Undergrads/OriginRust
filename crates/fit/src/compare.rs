@@ -84,20 +84,25 @@ pub const F_TEST_ALPHA: f64 = 0.05;
 /// BIC differences up to this size are called inconclusive.
 pub const BIC_THRESHOLD: f64 = 2.0;
 
-/// AICc of one model; NaN when `n - k' - 1` is not positive or the residual sum of squares is not.
+/// AICc of one model; NaN when `n - k' - 1` is not positive, minus infinity for a residual sum of squares of 0.
 pub fn aicc(m: &ModelSummary) -> f64 {
     let (n, k) = (m.n as f64, m.params as f64 + 1.0);
-    if m.rss > 0.0 && n - k - 1.0 > 0.0 {
+    if m.rss >= 0.0 && n - k - 1.0 > 0.0 {
         n * (m.rss / n).ln() + 2.0 * k + 2.0 * k * (k + 1.0) / (n - k - 1.0)
     } else {
         f64::NAN
     }
 }
 
-/// BIC of one model.
+/// BIC of one model; minus infinity for a residual sum of squares of 0.
 pub fn bic(m: &ModelSummary) -> f64 {
     let (n, k) = (m.n as f64, m.params as f64 + 1.0);
-    if m.rss > 0.0 && m.n > 0 { n * (m.rss / n).ln() + k * n.ln() } else { f64::NAN }
+    if m.rss >= 0.0 && m.n > 0 { n * (m.rss / n).ln() + k * n.ln() } else { f64::NAN }
+}
+
+/// `v - best`; 0 for the best itself, also when that is minus infinity.
+fn above_best(v: f64, best: f64) -> f64 {
+    if v == best { 0.0 } else { v - best }
 }
 
 /// Compares two models fitted to the same data.
@@ -112,22 +117,29 @@ pub fn compare(a: &ModelSummary, b: &ModelSummary) -> Comparison {
     let aic = [aicc(a), aicc(b)];
     let bic_v = [bic(a), bic(b)];
     if aic.iter().any(|v| v.is_nan()) {
-        warnings.push("AIC is undefined for a model with too few points or a zero residual sum of squares".into());
+        warnings.push("AIC is undefined for a model with too few points".into());
+    }
+    if a.rss == 0.0 || b.rss == 0.0 {
+        warnings.push(
+            "a model without residuals (only rounding) has an AIC and a BIC of minus infinity and is preferred to one with residuals"
+                .into(),
+        );
     }
     let weights = {
         let m = aic[0].min(aic[1]);
-        let e = [(-(aic[0] - m) / 2.0).exp(), (-(aic[1] - m) / 2.0).exp()];
+        let e = aic.map(|v| (-above_best(v, m) / 2.0).exp());
         let s = e[0] + e[1];
         [e[0] / s, e[1] / s]
     };
-    let aic_verdict = if aic.iter().any(|v| v.is_nan()) {
+    let neither = a.rss == 0.0 && b.rss == 0.0;
+    let aic_verdict = if neither || aic.iter().any(|v| v.is_nan()) {
         Verdict::NoConclusion
     } else {
         Verdict::Model(if aic[0] <= aic[1] { 0 } else { 1 })
     };
     let bm = bic_v[0].min(bic_v[1]);
-    let bic_delta = [bic_v[0] - bm, bic_v[1] - bm];
-    let bic_verdict = if bic_v.iter().any(|v| v.is_nan()) {
+    let bic_delta = bic_v.map(|v| above_best(v, bm));
+    let bic_verdict = if neither || bic_v.iter().any(|v| v.is_nan()) {
         Verdict::NoConclusion
     } else if (bic_v[0] - bic_v[1]).abs() > BIC_THRESHOLD {
         Verdict::Model(if bic_v[0] < bic_v[1] { 0 } else { 1 })
@@ -143,8 +155,9 @@ pub fn compare(a: &ModelSummary, b: &ModelSummary) -> Comparison {
         let (mn, ma) = if null == 0 { (a, b) } else { (b, a) };
         let df1 = mn.dof() - ma.dof();
         let df2 = ma.dof();
-        if df2 == 0 || ma.rss <= 0.0 {
-            warnings.push("the F-test needs degrees of freedom left and a nonzero residual sum of squares".into());
+        if df2 == 0 || mn.rss == 0.0 {
+            // A null model without residuals leaves nothing for the other to explain.
+            warnings.push("the F-test needs degrees of freedom left and residuals of the simpler model".into());
             FTest { f: f64::NAN, df1, df2, prob: f64::NAN, null_model: Some(null), verdict: Verdict::NoConclusion }
         } else {
             let f = (((mn.rss - ma.rss) / df1 as f64) / (ma.rss / df2 as f64)).abs();
@@ -182,26 +195,27 @@ pub struct Ranked {
 pub fn rank(models: &[ModelSummary]) -> Vec<Ranked> {
     let aic: Vec<f64> = models.iter().map(aicc).collect();
     let bics: Vec<f64> = models.iter().map(bic).collect();
-    let best_aic = aic.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min);
-    let best_bic = bics.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min);
-    let total: f64 = aic.iter().filter(|v| v.is_finite()).map(|v| (-(v - best_aic) / 2.0).exp()).sum();
+    let best_aic = aic.iter().copied().filter(|v| !v.is_nan()).fold(f64::INFINITY, f64::min);
+    let best_bic = bics.iter().copied().filter(|v| !v.is_nan()).fold(f64::INFINITY, f64::min);
+    let weight = |v: f64| (-above_best(v, best_aic) / 2.0).exp();
+    let total: f64 = aic.iter().filter(|v| !v.is_nan()).map(|v| weight(*v)).sum();
     let mut rows: Vec<Ranked> = models
         .iter()
         .enumerate()
         .map(|(i, m)| Ranked {
             summary: m.clone(),
             aic: aic[i],
-            aic_delta: aic[i] - best_aic,
-            aic_weight: if aic[i].is_finite() { (-(aic[i] - best_aic) / 2.0).exp() / total } else { f64::NAN },
+            aic_delta: above_best(aic[i], best_aic),
+            aic_weight: weight(aic[i]) / total,
             bic: bics[i],
-            bic_delta: bics[i] - best_bic,
+            bic_delta: above_best(bics[i], best_bic),
         })
         .collect();
-    rows.sort_by(|x, y| match (x.aic.is_finite(), y.aic.is_finite()) {
-        (true, true) => x.aic.total_cmp(&y.aic),
-        (true, false) => std::cmp::Ordering::Less,
-        (false, true) => std::cmp::Ordering::Greater,
-        (false, false) => std::cmp::Ordering::Equal,
+    rows.sort_by(|x, y| match (x.aic.is_nan(), y.aic.is_nan()) {
+        // Of the models without residuals the one with the fewest parameters comes first.
+        (false, false) if x.aic == y.aic => x.summary.params.cmp(&y.summary.params),
+        (false, false) => x.aic.total_cmp(&y.aic),
+        (a, b) => a.cmp(&b),
     });
     rows
 }

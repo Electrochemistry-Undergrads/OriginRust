@@ -840,24 +840,15 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 )
             }
         }
-        AnalyzeTool::Stats { target, all, add, level, percentiles } => {
+        AnalyzeTool::Stats { target, all, add, level, percentiles, weights, weight_method, divisor } => {
             let mut spec = if all { analysis::StatisticsSpec::all() } else { analysis::StatisticsSpec::default() };
             for name in &add {
-                match name.trim().to_ascii_lowercase().as_str() {
-                    "iqr" => spec.iqr = true,
-                    "variance" | "var" => spec.variance = true,
-                    "skewness" | "skew" => spec.skewness = true,
-                    "kurtosis" | "kurt" => spec.kurtosis = true,
-                    "cv" => spec.cv = true,
-                    "limits" | "cl" | "ci" => spec.confidence_limits = true,
-                    other => {
-                        bail!("unknown quantity {other:?}; use iqr, variance, skewness, kurtosis, cv or limits")
-                    }
-                }
+                spec.add(name).map_err(|e| anyhow!(e))?;
             }
             spec.level = level;
             spec.percentiles = percentiles;
-            (target, Job::Tool(Tool::Statistics(spec)))
+            spec.divisor = divisor.of();
+            (target, Job::statistics(spec, weights, weight_method)?)
         }
         AnalyzeTool::Ttest { target, test, mean, difference, unequal, tail, alpha, .. } => {
             let kind = match test {
@@ -1162,7 +1153,14 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                     "q1" => spec.q1 = true,
                     "median" => spec.median = true,
                     "q3" => spec.q3 = true,
-                    other => bail!("unknown quantity {other:?}; use sem, min, max, n, sum, q1, median or q3"),
+                    "missing" => spec.missing = true,
+                    other => match analysis::StatQuantity::parse(other) {
+                        Some(q) if q != analysis::StatQuantity::SumWeights => spec.more.set(q, true),
+                        _ => bail!(
+                            "unknown quantity {other:?}; use sem, min, max, n, sum, q1, median, q3, missing, {}",
+                            analysis::StatQuantity::keys().replace("sumweights, ", "")
+                        ),
+                    },
                 }
             }
             (target, Job::Tool(Tool::RowStatistics(spec)))

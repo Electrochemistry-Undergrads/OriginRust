@@ -21,6 +21,7 @@ use nalgebra::{DMatrix, DVector};
 use crate::choose::Starts;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
+use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 
 /// A model evaluated by Rust code: `(parameter values, x) -> y`.
 pub type ModelFn = Arc<dyn Fn(&[f64], f64) -> f64 + Send + Sync>;
@@ -936,7 +937,10 @@ impl<'a> Fitter<'a> {
         let opts = &opts;
         // Statistics at the optimum.
         let dof = n.saturating_sub(nfree);
-        let rss = cost;
+        // Points on the curve but for rounding have no error.
+        let (_, tss) = mean_and_spread(&ys, &ws);
+        let noise = rounding_ss(&ws, |i| ys[i], tss);
+        let rss = above(cost, noise);
         let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
 
         let (jac, res) = jacobian(func, &p, &free, &xs, &x2s, &ys, &sw);
@@ -978,8 +982,11 @@ impl<'a> Fitter<'a> {
                     covariance[j * np + j2] = cov[(k, k2)];
                 }
             }
-            let value = p[j];
             let fixed = s.fixed;
+            let value = match (k, inv_free.as_ref()) {
+                (Some(k), Some(inv)) if rss == 0.0 => coefficient(p[j], noise, inv[(k, k)]),
+                _ => p[j],
+            };
             let (t, prob, lcl, ucl) = if fixed || !se.is_finite() {
                 (f64::NAN, f64::NAN, f64::NAN, f64::NAN)
             } else {
@@ -1016,9 +1023,6 @@ impl<'a> Fitter<'a> {
         }
 
         // R-square and ANOVA, weighted by the fit weights.
-        let sum_w: f64 = ws.iter().sum();
-        let ybar_w = if sum_w > 0.0 { ws.iter().zip(&ys).map(|(w, v)| w * v).sum::<f64>() / sum_w } else { f64::NAN };
-        let tss: f64 = ws.iter().zip(&ys).map(|(w, v)| w * (v - ybar_w) * (v - ybar_w)).sum();
         let utss: f64 = ws.iter().zip(&ys).map(|(w, v)| w * v * v).sum();
         let r2 = if tss > 0.0 { 1.0 - rss / tss } else { f64::NAN };
         if r2 < 0.0 {

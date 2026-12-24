@@ -217,6 +217,59 @@ public static class DlgOpen {
       Start-Sleep -Milliseconds 300; [Argos.AfterInput]::Up(0); Start-Sleep -Milliseconds 800; continue
     }
     if ($l.StartsWith('@WAIT:')) { Start-Sleep -Milliseconds ([int]$l.Substring(6)); continue }
+    if ($l.StartsWith('@PUMP:')) {
+      # "@PUMP:ms" waits like "@WAIT" but handles this process's window messages meanwhile: an Origin that
+      # calls back into its automation client (or broadcasts a message) is not left waiting for us.
+      Add-Type -AssemblyName System.Windows.Forms
+      $until = (Get-Date).AddMilliseconds([int]$l.Substring(6))
+      while ((Get-Date) -lt $until) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+      continue
+    }
+    if ($l -eq '@CPU') {
+      # "@CPU" prints the started Origin's processor seconds so far: a busy window and a waiting one differ here.
+      "cpu seconds = " + (Get-Process -Id $originPid).CPU; continue
+    }
+    if ($l -eq '@WINDOWS') {
+      # "@WINDOWS" lists every visible top-level window of the Origin started here (title, class, screen
+      # rectangle, child controls), for windows without a title or ones a screenshot does not show.
+      if (-not ('Argos.TopWindows' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+namespace Argos {
+public static class TopWindows {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr result);
+  static string Describe(IntPtr h) {
+    var c = new StringBuilder(128); GetClassName(h, c, 128);
+    var t = new StringBuilder(256); IntPtr res; SendMessageTimeout(h, 0x000D, (IntPtr)256, t, 2, 500, out res);
+    RECT r; GetWindowRect(h, out r);
+    return c + " [" + r.Left + "," + r.Top + "," + r.Right + "," + r.Bottom + "] enabled=" + IsWindowEnabled(h) + " text='" + t + "'";
+  }
+  public static List<string> List(uint pid) {
+    var lines = new List<string>();
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid || !IsWindowVisible(h)) return true;
+      var d = Describe(h); lines.Add(d);
+      if (!d.StartsWith("ORIGIN") && !d.StartsWith("Afx:")) EnumChildWindows(h, (c, l2) => { if (IsWindowVisible(c)) lines.Add("    " + Describe(c)); return true; }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return lines;
+  }
+}
+}
+"@
+      }
+      [Argos.TopWindows]::List([uint32]$originPid); continue
+    }
     if ($l.StartsWith('@SHOT:')) {
       # "@SHOT:path.png" saves a picture of the whole primary screen (the report sheet that is on top).
       Add-Type -AssemblyName System.Drawing; Add-Type -AssemblyName System.Windows.Forms

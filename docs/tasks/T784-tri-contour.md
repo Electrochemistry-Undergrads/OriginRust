@@ -1,0 +1,67 @@
+# T784: Contour of scattered XYZ data on its Delaunay triangles
+
+**Status:** done 2026-12-24; smoothing and the Layer Boundary are left (see below).
+**Size:** M. **Spec:** `docs/spec/matrices.md`, section 6, "From XYZ columns".
+
+## Goal
+
+Argos read scattered points off a grid of 50 to 250 places and drew the contour of that grid. This left steps along the
+border, lost peaks between the places, and moved the lines by up to a step of the grid. Origin draws on the triangles
+between the points, and its help describes the method in full.
+
+## Origin facts
+
+From OriginLab's help and its published pictures. Nothing here was checked in a running Origin.
+
+- [W:origin-help/create-contour-graph], "Algorithm for Creating a Contour from a Worksheet": Delaunay triangles in the XY
+  plane; a level crosses a side when its ends are on both sides of the level; an end on the level is lowered by 1e-15;
+  the crossing by linear interpolation; tracing through shared sides; straight lines between the crossings; angle and
+  radius are first turned into X and Y.
+- [W:quick-help/contour_surface_from_xyz_look_different_in_2016]: since Origin 2016 the raw X and Y are used, before that
+  normalized ones.
+- [W:origin-help/pd-dialog-contourinfo-tab], [W:quick-help/add-boundary-contour-plot]: Data Boundary (the convex hull),
+  Layer Boundary (needs smoothing), Custom Boundary (X and Y columns, and Z for a ternary plot).
+- [W:origin-help/pd-dialog-colormapcontour-tab]: Color Fill, Show Grid Lines (the triangles), Show Data Points.
+- The pictures in [W:tutorials/xyz-contour] and [W:tutorials/contour-xydata-zlabel] show a straight-edged hull, lines with
+  corners at the sides of triangles, and no line along the border.
+
+## What it does now
+
+- A contour of XYZ columns that do not fill a grid is drawn on the triangles: fill, lines and labels. The levels run from
+  the lowest to the highest data point.
+- A grid with gaps is drawn on triangles too. Before, points on whole numbers with most places empty gave an empty plot.
+- Full grids, matrices and heat maps are drawn as before.
+- Polar Contour joins scattered points where they stand on the circle, so no wedge is open. Ternary Contour has smooth
+  sides.
+- Plot Details lists the contour under its layer and opens on it: Color Fill, Show Grid Lines and Show Data Points on
+  Color Map/Contours; Data Boundary or Custom Boundary with its columns on Contouring Info.
+- `argos matrix plot`: `--show-triangles`, `--show-points`, `--boundary X,Y`. There is no MCP tool for matrix plots.
+- Points on one line, or fewer than three, are refused with the reason. Before, the graph was empty.
+- Rows at the same place are averaged (before: the first one counted). The limit of 20 000 points is gone.
+- The settings are saved with the project. Old files open; their contours of scattered points now follow the triangles.
+- The 2D Integrate gadget reads the triangles at evenly spaced places.
+
+## How it was checked
+
+- `crates/calc/tests/tricontour_reference.rs` against `tools/tricontour-ref.py`, three sets of points (one a million away
+  from zero, one 200 times as wide as high): the same triangles as `scipy.spatial.Delaunay`; values between the points
+  as `LinearNDInterpolator` to 1e-12 (1e-9 for the far set); number, places and total length of the lines; the area
+  below each level by the closed formula; the same areas inside a ten-cornered outline by shapely.
+- `crates/calc/src/tricontour.rs`: a plane gives straight lines; the bands add up to each triangle; levels through
+  points, flat surfaces, peaks and pits.
+- `crates/plot/src/field_tests.rs`: the filled area is the hull or the boundary, hull points are corners of the fill, the
+  number of sides follows Euler's formula, and the level lines of a plane in a polar layer are straight.
+- The golden picture `xyz-contour-scattered` changed on purpose; all others stayed the same.
+- `crates/cli/tests/matrix.rs` and `crates/app/src/app/ui_tests/matrix_window.rs` (the controls are clicked, Undo, Cancel).
+- Pictures of a plain, a triangulated, a bounded and a line contour of 180 points were looked at beside the published
+  ones.
+
+## Left
+
+- Smoothing (thin plate spline) and with it the Layer Boundary; Interpolate in Polar Coordinates; Normalize Data for XYZ
+  Contour/Surface Plot. They are not shown in the app.
+- The Boundary group of Color Map/Contours (a line along the border), Extract Contour Lines, Extract Data Points.
+- A matrix contour with levels set by hand paints values below or above the scale in the colour of the last band; the
+  triangles use the colours of the ends of the scale, as the spec says. The matrix drawing was not touched.
+- Not measured: the diagonal where four points are on one circle, points at the same place, the look of the triangles
+  and points, whether full grids of XYZ columns are drawn on triangles in Origin too (the published text says so).

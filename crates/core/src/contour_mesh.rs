@@ -7,6 +7,8 @@ use crate::matrix::{MatrixError, MatrixSheet};
 use crate::matrix_convert::xyz_to_matrix;
 use crate::project::Project;
 use argos_calc::tricontour::{Outline, Point, TriMesh};
+use std::cell::RefCell;
+use std::sync::Arc;
 
 /// The plane the points are joined in. The columns of a polar or ternary layer are no X and Y: they are first
 /// placed where they stand on the page (Origin's published rule for angle and radius).
@@ -60,7 +62,7 @@ impl ContourPlane {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContourMesh {
     /// Points in the plane, with their triangles.
-    pub mesh: TriMesh,
+    pub mesh: Arc<TriMesh>,
     pub plane: ContourPlane,
     /// The custom boundary in the plane, when there is a usable one.
     pub outline: Option<Outline>,
@@ -138,7 +140,7 @@ impl ContourMesh {
             u.push(p.0);
             v.push(p.1);
         }
-        let mesh = TriMesh::new(&u, &v, &z[..n]).map_err(|e| MatrixError::Invalid(e.to_string()))?;
+        let mesh = triangulate(u, v, &z[..n])?;
         let ternary = matches!(field.source, FieldSource::Ternary { .. });
         let outline = field.xyz.boundary.and_then(|b| outline(project, b, plane, ternary));
         Ok(ContourMesh { mesh, plane, outline, x: x_range, y: y_range })
@@ -161,6 +163,36 @@ impl ContourMesh {
         };
         (cols, rows, (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c))).map(|(r, c)| value(r, c)).collect())
     }
+}
+
+/// The points of the last triangulations and their triangles, the newest last.
+type Recent = Vec<([Vec<f64>; 3], Arc<TriMesh>)>;
+
+/// How many triangulations are kept.
+const KEPT: usize = 4;
+
+thread_local! {
+    static RECENT: RefCell<Recent> = const { RefCell::new(Vec::new()) };
+}
+
+/// Triangulates the points, or finds their triangles among the last ones made: a picture asks several times, and an open
+/// Plot Details window with every frame.
+fn triangulate(u: Vec<f64>, v: Vec<f64>, z: &[f64]) -> Result<Arc<TriMesh>, MatrixError> {
+    let same = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.to_bits() == b.to_bits());
+    let found = RECENT.with_borrow(|r| {
+        r.iter().find(|([a, b, c], _)| same(a, &u) && same(b, &v) && same(c, z)).map(|(_, m)| Arc::clone(m))
+    });
+    if let Some(mesh) = found {
+        return Ok(mesh);
+    }
+    let mesh = Arc::new(TriMesh::new(&u, &v, z).map_err(|e| MatrixError::Invalid(e.to_string()))?);
+    RECENT.with_borrow_mut(|r| {
+        if r.len() == KEPT {
+            r.remove(0);
+        }
+        r.push(([u, v, z.to_vec()], Arc::clone(&mesh)));
+    });
+    Ok(mesh)
 }
 
 /// The custom boundary in the plane; `None` (the boundary of the data) while a column is not chosen or is missing,
@@ -194,6 +226,19 @@ mod tests {
         for (p, q) in [(a, b), (b, c), (c, a)] {
             assert!(((p.0 - q.0).hypot(p.1 - q.1) - 1.0).abs() < 1e-15);
         }
+    }
+
+    #[test]
+    fn the_same_points_are_triangulated_once() {
+        let (x, y, z) = (vec![0.0, 1.0, 0.0, 2.0], vec![0.0, 0.0, 1.0, 2.0], [1.0, 2.0, 3.0, f64::NAN]);
+        let first = triangulate(x.clone(), y.clone(), &z).unwrap();
+        assert!(Arc::ptr_eq(&first, &triangulate(x.clone(), y.clone(), &z).unwrap()));
+        let other = triangulate(x.clone(), y.clone(), &[1.0, 2.0, 3.0, 4.0]).unwrap();
+        assert_eq!((first.points.len(), other.points.len()), (3, 4));
+        for k in 0..KEPT {
+            triangulate(x.clone(), y.clone(), &[1.0, 2.0, 3.0, 10.0 + k as f64]).unwrap();
+        }
+        assert!(!Arc::ptr_eq(&first, &triangulate(x, y, &z).unwrap()), "old ones are dropped");
     }
 
     #[test]

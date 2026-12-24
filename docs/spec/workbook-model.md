@@ -1193,7 +1193,8 @@ Measured in Origin 2016 by right-clicking a sheet tab (`tools/origin-ref/origin-
     Duplicate Without Data adds T90's copies after the last sheet the same way (Sheet2 gave Sheet5 next
     to Sheet1 to Sheet4); the active sheet stays.
   - Clear All Data empties the sheets' columns at once, without a question, keeping columns, labels and
-    formulas ("Clear worksheet data").
+    formulas ("Clear worksheet data"). As Clear Worksheet, it leaves a column that recalculates by itself, a
+    mirror too, to its sources: emptied, it would stay empty until one of them changed (T821, Argos's choice).
   - Delete asks "Do you want to delete the selected worksheets?" (Yes, No; Escape is No), then removes
     the sheets and their columns from plots ("Delete sheets"). The active sheet stays active when it is
     kept. Origin 2016 then asks a second time ("Are you sure you want to delete the sheet?", OK and

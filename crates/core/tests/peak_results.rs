@@ -223,7 +223,7 @@ fn preset_bounds_and_refusals_reach_the_fit() {
 /// Downward peaks without a baseline of the search start from the level above them.
 #[test]
 fn downward_peaks_are_fitted_without_a_baseline() {
-    let (mut p, _, y) = project(|x| -1.0 - gauss3(x));
+    let (mut p, _, y) = project(|x| -0.5 - gauss3(x)); // on the level 0
     let mut s = spec();
     s.chain.baseline = ChainBaseline::None;
     s.chain.find.direction = PeakDirection::Negative;

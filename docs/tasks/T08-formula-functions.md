@@ -75,7 +75,7 @@ last?), `rank` ties.
 Each function matches Origin on its fixture to 1e-12 (or exactly for integers/strings); listed in
 expression-language.md; checks pass.
 
-**2026-12-23:** every function of `argos-expr` was swept against Origin (3731 column formulas,
+**2026-12-23:** every function of `argos-expr` was swept against Origin (3917 column formulas, 371 of them `known` differences,
 `tools/origin-ref/cases/expr_*.json`, test `crates/expr/tests/origin_cases.rs`) and the differences
 fixed; the rules are in expression-language.md section 3 ("Measured sweep"), including which joins and
 comparisons of texts give an empty column (`expr_joins.json`). `%()` is now substituted

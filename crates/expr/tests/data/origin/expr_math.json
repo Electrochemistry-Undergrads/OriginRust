@@ -594,9 +594,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2473,9 +2470,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2529,9 +2523,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2584,9 +2575,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -2696,9 +2684,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -2865,9 +2850,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2921,9 +2903,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -2976,9 +2955,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -3088,9 +3064,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -3257,9 +3230,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3424,9 +3394,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -4762,9 +4729,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4873,9 +4837,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -5675,9 +5636,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -6104,9 +6062,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -7239,9 +7194,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7519,9 +7471,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7574,9 +7523,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -7687,9 +7633,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7743,9 +7686,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7798,9 +7738,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -7911,9 +7848,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -7966,9 +7900,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -8023,9 +7954,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8079,9 +8007,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8134,9 +8059,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -8359,9 +8281,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8583,9 +8502,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8638,9 +8554,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -8695,9 +8608,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8750,9 +8660,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -8863,9 +8770,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8918,9 +8822,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -8975,9 +8876,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9030,9 +8928,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9143,9 +9038,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9198,9 +9090,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9255,9 +9144,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9310,9 +9196,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9423,9 +9306,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9478,9 +9358,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9535,9 +9412,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9591,9 +9465,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9646,9 +9517,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -9815,9 +9683,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9870,9 +9735,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10095,9 +9957,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10207,9 +10066,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10263,9 +10119,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10318,9 +10171,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10431,9 +10281,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10487,9 +10334,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10542,9 +10386,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10655,9 +10496,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10710,9 +10548,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10767,9 +10602,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10822,9 +10654,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10879,9 +10708,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10934,9 +10760,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -10991,9 +10814,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11046,9 +10866,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -11103,9 +10920,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11159,9 +10973,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11214,9 +11025,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",
@@ -11327,9 +11135,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11383,9 +11188,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11438,9 +11240,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's rule differs; T785 corrects mod, rmod and round (recorded here, not changed)"
    },
    "origin": {
     "status": "ok",

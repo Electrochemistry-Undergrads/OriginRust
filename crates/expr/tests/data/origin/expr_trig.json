@@ -8258,9 +8258,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8313,9 +8310,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8370,9 +8364,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8425,9 +8416,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8482,9 +8470,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8537,9 +8522,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8594,9 +8576,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8649,9 +8628,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8706,9 +8682,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8761,9 +8734,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8818,9 +8788,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8873,9 +8840,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -8930,9 +8894,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8985,9 +8946,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -9098,9 +9056,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "the textbook formula overflows to an infinity, which Origin shows and Argos has not (T685)"
    },
    "origin": {
     "status": "ok",
@@ -14143,9 +14098,6 @@
      "rel": 4e-16,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",

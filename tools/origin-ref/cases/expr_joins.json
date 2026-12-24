@@ -54478,9 +54478,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin's comparison of calculated texts inside another operation (?:, &&, ||, ==, a function) gives nothing or 1 depending on the place; Argos empties only a whole formula and arithmetic on it"
    }
   },
   {

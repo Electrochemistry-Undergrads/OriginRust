@@ -226,9 +226,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -272,9 +269,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -406,9 +400,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -452,9 +443,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -585,9 +573,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -766,9 +751,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -946,9 +928,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -992,9 +971,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -1126,9 +1102,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -1172,9 +1145,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -1305,9 +1275,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -3866,9 +3833,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3912,9 +3876,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -3960,9 +3921,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4006,9 +3964,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -4054,9 +4009,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4100,9 +4052,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -4289,9 +4238,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4335,9 +4281,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -8288,9 +8231,6 @@
      "rel": 1e-15,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
    },
    "origin": {
     "status": "ok",

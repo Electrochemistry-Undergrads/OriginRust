@@ -15734,9 +15734,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Argos does not take $[row] (only [row]$)"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16290,9 +16287,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -16698,9 +16692,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -17108,9 +17099,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17189,9 +17177,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -17436,9 +17421,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17600,9 +17582,6 @@
      "text": true
     }
    },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -17681,9 +17660,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",
@@ -17844,9 +17820,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    },
    "origin": {
     "status": "ok",

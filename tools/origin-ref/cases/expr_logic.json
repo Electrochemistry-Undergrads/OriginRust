@@ -1984,9 +1984,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's column formulas have no if/ifelse (the column is empty); Argos keeps them (T809)"
    }
   },
   {
@@ -2015,9 +2012,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's column formulas have no if/ifelse (the column is empty); Argos keeps them (T809)"
    }
   },
   {
@@ -2286,9 +2280,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's column formulas have no if/ifelse (the column is empty); Argos keeps them (T809)"
    }
   },
   {
@@ -2317,9 +2308,6 @@
      "rel": 1e-14,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's column formulas have no if/ifelse (the column is empty); Argos keeps them (T809)"
    }
   },
   {

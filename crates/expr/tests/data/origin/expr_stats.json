@@ -3537,9 +3537,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3614,9 +3611,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -3771,9 +3765,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3888,9 +3879,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -3926,9 +3914,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -4085,9 +4070,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4124,9 +4106,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -4165,9 +4144,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -4204,9 +4180,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -5200,9 +5173,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5277,9 +5247,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -5434,9 +5401,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5551,9 +5515,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5589,9 +5550,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -5748,9 +5706,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5787,9 +5742,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -5828,9 +5780,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -5867,9 +5816,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -8718,9 +8664,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8835,9 +8778,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -8873,9 +8813,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -9032,9 +8969,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9071,9 +9005,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -9112,9 +9043,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9151,9 +9079,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -9581,9 +9506,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9698,9 +9620,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9736,9 +9655,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -9895,9 +9811,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -9934,9 +9847,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -9975,9 +9885,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -10014,9 +9921,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -11010,9 +10914,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11087,9 +10988,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -11244,9 +11142,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11361,9 +11256,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11399,9 +11291,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -11558,9 +11447,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11597,9 +11483,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -11638,9 +11521,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -11677,9 +11557,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -12107,9 +11984,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12224,9 +12098,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12262,9 +12133,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -12421,9 +12289,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12460,9 +12325,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -12501,9 +12363,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12540,9 +12399,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -12799,9 +12655,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12916,9 +12769,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -12954,9 +12804,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
    },
    "origin": {
     "status": "ok",
@@ -13072,9 +12919,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -13110,9 +12954,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
    },
    "origin": {
     "status": "ok",
@@ -13228,9 +13069,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin's diff takes no row range, and diff(col(A)*2) is diff(col(A)); Argos computes what is written"
    },
    "origin": {
     "status": "ok",
@@ -13803,9 +13641,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -13920,9 +13755,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -13958,9 +13790,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -14117,9 +13946,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14156,9 +13982,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -14197,9 +14020,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14236,9 +14056,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",
@@ -14471,9 +14288,6 @@
      "abs": 0
     }
    },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
-   },
    "origin": {
     "status": "ok",
     "messages": [],
@@ -14587,9 +14401,6 @@
      "rel": 1e-12,
      "abs": 0
     }
-   },
-   "known": {
-    "r": "Origin has no such function (the column is empty); Argos keeps it as an extension"
    },
    "origin": {
     "status": "ok",

@@ -19682,9 +19682,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Argos does not take $[row] (only [row]$)"
    }
   },
   {
@@ -20378,9 +20375,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -20885,9 +20879,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -21392,9 +21383,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -21494,9 +21482,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -21800,9 +21785,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -22004,9 +21986,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -22106,9 +22085,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {
@@ -22307,9 +22283,6 @@
     "r": {
      "text": true
     }
-   },
-   "known": {
-    "r": "Origin does not check the number of arguments; Argos refuses the formula"
    }
   },
   {

@@ -108,11 +108,11 @@ Argos copies all of this, using the system date (UTC) for "today". Test:
 
 A time less than half a millisecond before midnight counts as 0:00 for `hour`, `minute` and `second`, while `day` still gives the day before.
 
-### Measured sweep of the functions (T08, 2026-12-22 and 2026-12-23)
+### Measured sweep of the functions (T08, 2026-12-22 to 2026-12-24)
 
-3731 column formulas in nine files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+3917 column formulas in nine files (`tools/origin-ref/cases/expr_*.json`, fixtures under
 `crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
-above with Origin on ordinary, edge and missing arguments. Each is a real column formula (`csetvalue`, the
+above with Origin on ordinary, edge and missing arguments (371 of them are `known` differences). Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
 (`col(C) = ...;`) is a different evaluator, which joins text differently. Cases that still differ are marked
 `known` in the case files with the reason. The rules the sweep found, each copied:

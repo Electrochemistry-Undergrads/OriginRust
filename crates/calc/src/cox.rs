@@ -217,21 +217,13 @@ fn evaluate(
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     let n = order.len();
     let p = b.len();
-    // Suffix sums over the sorted cases of w, w x and w x x'.
-    let mut s0 = vec![0.0; n + 1];
-    let mut s1 = vec![vec![0.0; p]; n + 1];
-    let mut s2 = vec![vec![vec![0.0; p]; p]; n + 1];
+    let eta = |c: usize| x[c].iter().zip(b).map(|(a, cc)| a * cc).sum::<f64>();
+    // Of the sorted cases from k on: the sum of the weights, and the weighted mean and co-moment about it.
+    let mut suffix = vec![Moments::new(p); n + 1];
     for k in (0..n).rev() {
-        let row = &x[order[k]];
-        let eta: f64 = row.iter().zip(b).map(|(a, c)| a * c).sum();
-        let w = eta.exp();
-        s0[k] = s0[k + 1] + w;
-        for i in 0..p {
-            s1[k][i] = s1[k + 1][i] + w * row[i];
-            for j in 0..p {
-                s2[k][i][j] = s2[k + 1][i][j] + w * row[i] * row[j];
-            }
-        }
+        let mut m = suffix[k + 1].clone();
+        m.add(eta(order[k]), &x[order[k]]);
+        suffix[k] = m;
     }
     let mut ll = 0.0;
     let mut grad = vec![0.0; p];
@@ -246,31 +238,30 @@ fn evaluate(
         let tied: Vec<usize> = order[k..end].iter().copied().filter(|&c| failed[c]).collect();
         let d = tied.len();
         if d > 0 {
-            // The failures' own sums, taken out of the risk set in steps of 1/d under Efron's rule.
-            let (mut a0, mut a1, mut a2) = (0.0, vec![0.0; p], vec![vec![0.0; p]; p]);
+            // The failures' own moments, taken out of the risk set in steps of 1/d under Efron's rule.
+            let mut own = Moments::new(p);
             for &c in &tied {
                 let row = &x[c];
-                let eta: f64 = row.iter().zip(b).map(|(a, cc)| a * cc).sum();
-                let w = eta.exp();
-                ll += eta;
-                a0 += w;
+                ll += eta(c);
+                own.add(eta(c), row);
                 for i in 0..p {
                     grad[i] += row[i];
-                    a1[i] += w * row[i];
-                    for j in 0..p {
-                        a2[i][j] += w * row[i] * row[j];
-                    }
                 }
             }
+            let all = &suffix[k];
+            let apart: Vec<f64> = (0..p).map(|i| all.mean[i] - own.mean[i]).collect();
             for l in 0..d {
                 let f = if ties == Ties::Efron { l as f64 / d as f64 } else { 0.0 };
-                let den = s0[k] - f * a0;
-                ll -= den.ln();
-                let mean: Vec<f64> = (0..p).map(|i| (s1[k][i] - f * a1[i]) / den).collect();
+                let out = f * own.sum * (own.top - all.top).exp();
+                let den = all.sum - out;
+                ll -= all.top + den.ln();
                 for i in 0..p {
-                    grad[i] -= mean[i];
+                    grad[i] -= all.mean[i] + out / den * apart[i];
                     for j in 0..p {
-                        info[i][j] += (s2[k][i][j] - f * a2[i][j]) / den - mean[i] * mean[j];
+                        let co = all.co[i][j]
+                            - f * own.co[i][j] * (own.top - all.top).exp()
+                            - out * all.sum / den * apart[i] * apart[j];
+                        info[i][j] += co / den;
                     }
                 }
             }
@@ -278,6 +269,47 @@ fn evaluate(
         k = end;
     }
     (ll, grad, info)
+}
+
+/// The sum of weights `exp(x'b)` of some cases, their weighted mean and the co-moment `sum w (x - mean)(x - mean)'`,
+/// built a case at a time. The sums are kept in units of the largest weight, `exp(top)`, so that no linear predictor
+/// is too large or too small for them. The co-moment is a sum of squares, so it keeps its digits when one case carries almost all the
+/// weight (as when the failures are separated); a difference of `sum w x x'` and the squared mean does not.
+#[derive(Clone)]
+struct Moments {
+    top: f64,
+    sum: f64,
+    mean: Vec<f64>,
+    co: Vec<Vec<f64>>,
+}
+
+impl Moments {
+    fn new(p: usize) -> Self {
+        Moments { top: f64::NEG_INFINITY, sum: 0.0, mean: vec![0.0; p], co: vec![vec![0.0; p]; p] }
+    }
+
+    fn add(&mut self, eta: f64, row: &[f64]) {
+        if eta > self.top {
+            let shrink = (self.top - eta).exp();
+            self.sum *= shrink;
+            self.co.iter_mut().flatten().for_each(|v| *v *= shrink);
+            self.top = eta;
+        }
+        let w = (eta - self.top).exp();
+        let sum = self.sum + w;
+        if sum == 0.0 {
+            return;
+        }
+        let (part, keep) = (w / sum, self.sum / sum);
+        let apart: Vec<f64> = row.iter().zip(&self.mean).map(|(a, m)| a - m).collect();
+        for (i, di) in apart.iter().enumerate() {
+            self.mean[i] += part * di;
+            for (j, dj) in apart.iter().enumerate() {
+                self.co[i][j] += w * keep * di * dj;
+            }
+        }
+        self.sum = sum;
+    }
 }
 
 /// Fits the Cox model to times `t` with covariate rows `x`; `failed[i]` is false for a censored case. Breslow ties.
@@ -415,13 +447,17 @@ pub fn cox_to_tolerance(
             break;
         }
     }
-    // A coefficient that moves the hazard by more than e^25 across a covariate's range means the failures are
-    // separated: the likelihood has no maximum and Newton only stopped because it stopped gaining.
-    let separated = (0..p).any(|i| {
-        let (lo, hi) = x.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, c), r| (a.min(r[i]), c.max(r[i])));
-        !b[i].is_finite() || b[i].abs() * (hi - lo) > 25.0
-    });
-    if separated {
+    // Separated failures (a covariate or a combination of them orders them completely or in part): the likelihood
+    // has no maximum, and Newton only stopped because it stopped gaining. Its next step then still moves the
+    // coefficients by about one over the gap that separates the cases, which is at least 1/2 on the scaled
+    // covariates (none spans more than 2); at a maximum the step is next to nothing. The size of a coefficient says
+    // nothing about this: a well-posed fit of a skewed covariate can move the hazard by e^30 across its range.
+    let inv = invert(&info).ok_or(CoxError::NoConvergence)?;
+    let next = |i: usize| (0..p).map(|j| inv[i][j] * g[j]).sum::<f64>();
+    // Where the rounding of a mean leaves no score to step on, the information is left as rounding too: an error of
+    // ten million on a scaled covariate, which no well-posed fit comes near.
+    let lost = |i: usize| !(inv[i][i] > 0.0 && inv[i][i] < 1e14);
+    if (0..p).any(|i| !b[i].is_finite() || next(i).is_nan() || next(i).abs() > 0.01 || lost(i)) {
         return Err(CoxError::NoConvergence);
     }
     if let Some(at) = settled {
@@ -693,5 +729,30 @@ mod tests {
         // Complete separation: every case with x = 1 fails before every case with x = 0.
         let x: Vec<Vec<f64>> = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0].iter().map(|v| vec![*v]).collect();
         assert_eq!(cox(&x, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[true; 6], 0.95), Err(CoxError::NoConvergence));
+    }
+
+    /// Separation is told from a large coefficient by Newton's next step (see [`cox_to_tolerance`]).
+    #[test]
+    fn separated_failures_are_refused_however_they_separate() {
+        let refused = |x: Vec<Vec<f64>>, t: Vec<f64>| {
+            let failed = vec![true; t.len()];
+            assert_eq!(cox(&x, &t, &failed, 0.95).map(|c| c.coefficients), Err(CoxError::NoConvergence), "{x:?}");
+        };
+        let column = |v: &[f64]| v.iter().map(|a| vec![*a]).collect::<Vec<_>>();
+        let order = |n: usize| (1..=n).map(|k| k as f64).collect::<Vec<_>>();
+        for n in [3, 4, 6, 12, 50, 400] {
+            // A continuous covariate that falls (and one that rises) as the time grows: complete separation.
+            refused(column(&order(n).iter().rev().copied().collect::<Vec<_>>()), order(n));
+            refused(column(&order(n)), order(n));
+        }
+        // One covariate value far out, so that the gaps that separate are a small part of the range.
+        refused(column(&[1e6, 5.0, 4.0, 3.0, 2.0, 1.0]), order(6));
+        // Every failure has the largest value left in its risk set; the case that does not is censored.
+        let x = column(&[1.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0]);
+        let failed = [true, true, true, false, true, true, true, true];
+        assert_eq!(cox(&x, &order(8), &failed, 0.95).map(|c| c.coefficients), Err(CoxError::NoConvergence));
+        // Only the sum of two covariates orders the failures.
+        let sum = [[9.0, 1.0], [2.0, 7.0], [6.0, 2.0], [1.0, 6.0], [4.0, 2.0], [0.0, 5.0], [3.0, 1.0], [1.0, 2.0]];
+        refused(sum.iter().map(|r| r.to_vec()).collect(), order(8));
     }
 }

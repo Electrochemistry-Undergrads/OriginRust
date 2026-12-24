@@ -24,7 +24,6 @@ impl Project {
         self.sync_mirrors();
         let moves = self.take_row_moves();
         self.move_objects_of_calculated_columns(&moves);
-        self.recalculate_moved_columns(&moves);
         // Links stay with their source cells when rows move. What was written over ends.
         let mut ended = self.follow_cell_links(before, &moves);
         self.end_formulas_written_since(before, &moves);
@@ -82,24 +81,19 @@ impl Project {
         // The project when its columns were last calculated.
         let mut seen: Option<Project> = None;
         let mut circles = CellSet::new();
-        let mut solved = false;
         for round in 1.. {
             let mut changed = self.refresh_links_except(still);
             changed.extend(self.refresh_formulas_except(still, moment).0);
-            if round > 1 && changed.is_empty() && !solved {
+            if round > 1 && changed.is_empty() {
                 break;
             }
-            solved = false;
-            let since = seen.as_ref().unwrap_or(before);
-            self.recalculate_since(since);
-            let now = self.clone();
-            self.update_analysis_links(since);
-            seen = Some(now);
+            self.calculate(before, &mut seen);
             if round == most.min(FEW) {
                 let way = crate::solve::solve(self, start, still, moment, true);
                 if way.circles.is_empty() {
+                    // The columns take these values before a link reads them again, or it would copy an old one back.
                     self.write_cells(way.values);
-                    solved = true;
+                    self.calculate(before, &mut seen);
                 } else if way.sure {
                     return way.circles;
                 }
@@ -110,6 +104,15 @@ impl Project {
             }
         }
         CellSet::new()
+    }
+
+    /// Calculated columns and analyses take what changed since the last time (`seen`), at first since `before`.
+    fn calculate(&mut self, before: &Project, seen: &mut Option<Project>) {
+        let since = seen.as_ref().unwrap_or(before);
+        self.recalculate_since(since);
+        let now = self.clone();
+        self.update_analysis_links(since);
+        *seen = Some(now);
     }
 }
 
@@ -239,7 +242,7 @@ mod tests {
     /// a chain.
     #[test]
     fn a_running_total_through_a_calculated_column() {
-        const ROWS: usize = 300;
+        const ROWS: usize = 20_000;
         for order in orders(ROWS - 1) {
             let mut p = Project::new();
             let b = p.add_workbook("");

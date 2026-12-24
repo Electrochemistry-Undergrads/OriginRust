@@ -556,7 +556,14 @@ fn the_residual_analysis_is_printed_drawn_and_saved() {
     // With the age in the model no studentized residual is beyond 2 (statsmodels: 1.83 at most).
     assert!(out.contains("No outliers") && out.contains("Graph2: Residual vs. Independents Plot (age), "), "{out}");
     assert!(out.contains("Graph3: Normal Probability Plot of Residuals"), "{out}");
+    // Only the chosen rows: 2 to 9 of 12.
+    let (ok, out, err) = argos(&["fit", d, "--y", "signal", "--regress", "dose,age", "--rows", "2:9", "--outliers"]);
+    assert!(ok && row(&out, "Number")[3] == "8", "{out}{err}");
+    // Two points leave no degrees of freedom: that is no finding about outliers.
+    let (ok, out, err) = argos(&["fit", d, "--y", "signal", "--rows", "2:3", "--outliers"]);
+    assert!(ok && err.contains("residuals are not defined") && !out.contains("utliers"), "{out}{err}");
     for (args, why) in [
+        (vec!["--regress", "dose,age", "--x-range", "1:3"], "--rows"),
         (vec!["--residual-type", "deleted"], "--residual-plots"),
         (vec!["--outliers", "--rank", "Line,ExpDec1"], "--rank"),
         (vec!["--residual-figure", "a.png"], "--residual-plots"),

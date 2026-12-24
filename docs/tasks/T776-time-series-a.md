@@ -35,8 +35,9 @@ Exponential Smoothing, Double Exponential Smoothing and Winters' Method, and the
 - Command line: `argos analyze trend-analysis`, `moving-average`, and new options of `decompose` and `forecast`.
 
 Two defaults changed. `decompose` gives Origin's method; `--method classical` gives the old numbers. A Holt-Winters
-forecast updates the season from the new level; `--season-level old` gives the old form. With fitted constants the
-additive forecasts are nearly the same in both, the multiplicative ones differ.
+forecast updates the season from the new level; `--season-level old` gives the old form. For the airline passengers with
+fitted constants the additive forecasts change by 1 to 2 % (453.5 instead of 446.9 for the first): the fitted gamma stops
+at its limit of 1, and the RMSE is 12.44 instead of 12.03. The multiplicative ones change by less than 0.1 %.
 
 ## How it was checked
 

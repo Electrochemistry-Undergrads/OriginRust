@@ -2858,7 +2858,8 @@ above 0).
   beta) b`. The season takes the new level, `s' = gamma (y - l') + (1 - gamma) s` (or `gamma y / l' + ...`), as in the
   app's page (T776, the default); with "Season updated against the level: before it" (`--season-level old`) `s' = gamma
   (y - l - b) + (1 - gamma) s` (or `gamma y / (l + b) + ...`), as statsmodels, the only form before T776. For the
-  additive season the two are the same model with `gamma` times `1 - a`.
+  additive season the new form is the old one with `gamma (1 - a)` for `gamma`, so with `gamma` at most 1 it reaches fewer
+  models and its fitted SSE can be larger.
 - The forecast `h` steps on is `l + h b (+ s)` (or `(l + h b) s`) with the season of that step.
 - Without `--constants` the constants are fitted on `[0, 1]` by least squares of the one-step errors (Nelder-Mead
   kept inside the box, from a grid of starts and once more from the best).

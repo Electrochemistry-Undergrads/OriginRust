@@ -905,6 +905,7 @@ fn analyze_peaks_writes_the_chosen_results() {
         ("--fit nosuch", "possible values"),
         ("--quantities centroid", "--integrate"),
         ("--properties skew", "--fit"),
+        ("--fit gauss --window-width 1", "--integrate"),
         ("--integrate --window-width 0", "not both 0"),
         ("--integrate --window-width x", "--window-width takes"),
         ("--integrate --window-width 1 --limits half-height", "cannot be used with"),

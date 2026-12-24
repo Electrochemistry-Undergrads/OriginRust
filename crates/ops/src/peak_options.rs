@@ -49,7 +49,7 @@ pub enum PropertyKind {
 pub struct PeakResultArgs {
     /// Integrate every peak over this fixed window: the half width below and above its centre in X units,
     /// written LEFT:RIGHT, or one number for both.
-    #[arg(long, value_name = "WIDTHS", conflicts_with = "limits")]
+    #[arg(long, value_name = "WIDTHS", requires = "integrate", conflicts_with = "limits")]
     pub window_width: Option<String>,
     /// Integrate from Y = 0 instead of the baseline. Heights and widths stay those above the baseline.
     #[arg(long, requires = "integrate")]
@@ -77,7 +77,9 @@ pub struct PeakResultArgs {
     /// Functions other than gauss, lorentz and voigt always do.
     #[arg(long, requires = "fit")]
     pub parameters: bool,
-    /// Keep each fitted centre within this distance of the found one, written DOWN:UP, or one number for both.
+    /// Keep the centre parameter (xc) of each peak within this distance of its starting value, written
+    /// DOWN:UP, or one number for both. For gauss, lorentz and voigt that value is the found centre; a skewed
+    /// function has its maximum (the Fit center) beside xc.
     #[arg(long, value_name = "BOUNDS", requires = "fit")]
     pub center_bounds: Option<String>,
     /// Keep each width parameter within this distance of its starting value, written as --center-bounds.
@@ -103,11 +105,6 @@ fn two(option: &str, text: &str) -> Result<(f64, f64)> {
 }
 
 impl PeakResultArgs {
-    /// Whether an option asks for the peak chain by itself.
-    pub fn needs_chain(&self) -> bool {
-        self.window_width.is_some()
-    }
-
     pub fn limits(&self) -> Result<Option<LimitMode>> {
         let Some(text) = &self.window_width else { return Ok(None) };
         let (left, right) = two("window-width", text)?;

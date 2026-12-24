@@ -18,7 +18,7 @@ offered 3 of Origin's 28 peak functions and reported only the centre, height, FW
 
 ## What it does now
 
-Section 11.9 of [analysis-tools.md](../spec/analysis-tools.md) has the rules. In short:
+Section 11.10 of [analysis-tools.md](../spec/analysis-tools.md) has the rules. In short:
 
 - **Integrate Peaks page:** Curve Area, half widths and centroid as further columns; Fix Width For All Peaks; Width by
   Anchor Points; Integrate From Baseline or Y=0; the first N peaks only.
@@ -30,7 +30,10 @@ Section 11.9 of [analysis-tools.md](../spec/analysis-tools.md) has the rules. In
 - Everything is off by default. Peak themes and projects saved before open and give the same results.
 - One result changed: for falling X the area percentages were negative beside positive areas. They are positive now.
 - Downward peaks with the baseline mode None: the fit started at the lowest value of Y, so a peak's starting height was
-  near 0. It starts at the highest value now.
+  near 0. It starts at the highest value now. Multiple Peak Fit reads off the data which way the picked peaks
+  point (one direction for all of them).
+- With the baselines of T781: Min&Max integrates from Y = 0 too, and its Curve Area is that of the peak's own level; Width by
+  Anchor Points is refused for XPS and Min&Max, which have no anchor points.
 
 Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properties,multipeak}.rs`,
 `crates/core/src/analysis/peakresults.rs`, `crates/app/src/dialogs/peak_results.rs`, `crates/ops/src/peak_options.rs`.
@@ -43,7 +46,9 @@ Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properti
 - `crates/fit/tests/peak_shapes.rs`: twelve properties of 25 functions against mpmath (`tools/peak-shapes-ref.py`) to
   2e-10; the values against the library functions of the same names; Area FitT plus the tails equals the
   area; 25 functions find three noisy peaks again; a fit with two GaussMod peaks against scipy's `curve_fit`
-  (`tools/peak-shapes-fit-ref.py`); bounds; refusals; a narrow peak at X = 2.46 million.
+  (`tools/peak-shapes-fit-ref.py`); bounds; refusals; a narrow peak at X = 2.46 million. Base widths of peaks with a
+  very sharp rise and of a peak that is steepest at a corner, against mpmath (`tools/peak-base-width-ref.py`), and
+  600 random peaks of ten functions against a dense search (not kept; within 1e-4).
 - A run of all functions with all properties on two noisy Gauss peaks, near 0, at X = 2.46 million with Y of 1e-9, and
   upside down (not kept). It found that SchulzFlory lost its digits far from 0 and that the integral of such
   a noisy function did not end; both are fixed.
@@ -55,6 +60,7 @@ Code: `crates/calc/src/peakchain.rs`, `crates/fit/src/{peak_shapes,peak_properti
 ## Left
 
 - Adjust on Preview Graph, Show Integrated Area, Show Peak Index Tag, Y Maximum and Speed Mode.
+- Upward and downward peaks picked together in Multiple Peak Fit: the fit starts from one level for all of them.
 - Parameters shared between peaks or held fixed (Origin's Fit Control window).
 - The AI connection (MCP) has only the plain `find_peaks`; the peak chain was not there before either.
 - Argos's own readings that only Origin can settle: the base width in Resolution (the tangents' feet), the centre bound

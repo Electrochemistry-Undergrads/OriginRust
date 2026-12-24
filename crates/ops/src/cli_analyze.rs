@@ -739,8 +739,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 || anchors.is_some()
                 || fsd_fwhm.is_some()
                 || regions.is_some()
-                || limits.is_some()
-                || results.needs_chain();
+                || limits.is_some();
             if !chain {
                 (
                     target,

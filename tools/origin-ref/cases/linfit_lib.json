@@ -1124,6 +1124,336 @@
     13.693,
     12.199
    ]
+  },
+  "offset_twice0": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    99991.0,
+    99994.0,
+    99994.0,
+    100015.0,
+    100018.0,
+    99989.0,
+    100004.0,
+    100016.0
+   ],
+   "C": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "offset_twice1": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    104.0,
+    103.0,
+    82.0,
+    98.0,
+    124.0
+   ],
+   "C": [
+    0.5,
+    2.0,
+    2.0,
+    1.0,
+    1.0
+   ]
+  },
+  "offset_twice2": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    103.0,
+    103.0,
+    95.0,
+    92.0,
+    101.0,
+    106.0,
+    109.0,
+    82.0
+   ],
+   "C": [
+    1.0,
+    1.0,
+    0.5,
+    2.0,
+    4.0,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "offset_twice3": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    9995.0,
+    10013.0,
+    9998.0,
+    9980.0,
+    10003.0
+   ],
+   "C": [
+    2.0,
+    4.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "offset_twice4": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    10017.0,
+    10010.0,
+    10011.0,
+    9998.0,
+    9996.0
+   ],
+   "C": [
+    2.0,
+    4.0,
+    0.5,
+    4.0,
+    2.0
+   ]
+  },
+  "offset_noise": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ],
+   "B": [
+    10019.0,
+    10004.0,
+    10015.0,
+    9998.0,
+    10004.0
+   ],
+   "C": [
+    0.5,
+    0.5,
+    0.5,
+    4.0,
+    0.5
+   ]
+  },
+  "offset_near0": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    10006.0,
+    10007.0,
+    10009.0,
+    9998.0,
+    10003.0,
+    10000.0,
+    10008.0,
+    10015.0
+   ],
+   "C": [
+    2.0,
+    2.0,
+    0.5,
+    4.0,
+    1.0,
+    4.0,
+    1.0,
+    0.5
+   ]
+  },
+  "offset_near1": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    10006.0,
+    10007.0,
+    10009.0,
+    9998.0,
+    10003.0,
+    10000.0,
+    10008.0,
+    10015.0
+   ],
+   "C": [
+    2.0,
+    2.0,
+    0.5,
+    4.0,
+    1.0,
+    4.0,
+    1.0,
+    0.5
+   ]
+  },
+  "offset_near2": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    10006.0,
+    10007.0,
+    10009.0,
+    9998.0,
+    10003.0,
+    10000.0,
+    10008.0,
+    10015.0
+   ],
+   "C": [
+    2.0,
+    2.0,
+    0.5,
+    4.0,
+    1.0,
+    4.0,
+    1.0,
+    0.5
+   ]
+  },
+  "offset_near3": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ],
+   "B": [
+    10006.0,
+    10007.0,
+    10009.0,
+    9998.0,
+    10003.0,
+    10000.0,
+    10008.0,
+    10015.0
+   ],
+   "C": [
+    2.0,
+    2.0,
+    0.5,
+    4.0,
+    1.0,
+    4.0,
+    1.0,
+    0.5
+   ]
+  },
+  "offset_digits7": {
+   "A": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "B": [
+    10000000.28297274,
+    10000000.208447708,
+    10000000.182123197,
+    9999999.401603878,
+    9999998.985532261
+   ],
+   "C": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "offset_digits8": {
+   "A": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "B": [
+    100000001.3547948,
+    99999999.23928288,
+    100000000.79289562,
+    100000001.11218552,
+    99999999.70798461
+   ],
+   "C": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
   }
  },
  "setup": [
@@ -17892,6 +18222,1553 @@
    },
    "known": {
     "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_twice0",
+   "tool": "linfit_lib",
+   "book": "offset_twice0",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 5.071428571428571
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_twice1",
+   "tool": "linfit_lib",
+   "book": "offset_twice1",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 7.0
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_twice2",
+   "tool": "linfit_lib",
+   "book": "offset_twice2",
+   "args": {
+    "weight": 2,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": -1.8405896751835857
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_twice3",
+   "tool": "linfit_lib",
+   "book": "offset_twice3",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": -3.4
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_twice4",
+   "tool": "linfit_lib",
+   "book": "offset_twice4",
+   "args": {
+    "weight": 2,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": -10.588235294117647
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "with a fixed slope the model has no degrees of freedom: the library still returns F = model SS / error MS; Argos leaves F and Prob>F blank (fit report not reachable by script for a fixed slope)"
+   }
+  },
+  {
+   "id": "offset_noise",
+   "tool": "linfit_lib",
+   "book": "offset_noise",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": -7.2
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "stats": "Slope held where RSS equals the total, y near 1e4: the difference left is rounding. Origin gives 0 or blanks or a tiny number by its own rounding (of 481 such lines 246 zero, 122 blank, 113 a tiny value); Argos always gives R-square 0.",
+    "anova": "Same rounding as under stats: Origin blanks the model SS here, Argos gives 0 (and no F)."
+   }
+  },
+  {
+   "id": "offset_near0",
+   "tool": "linfit_lib",
+   "book": "offset_near0",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 1.095237
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "Slope held just off the level point with y near 1e4: Argos takes the model SS as total - residual SS and loses digits (5.5e-8 and 2.6e-4 relative), where Origin agrees with exact arithmetic to 3e-8 or better; Argos also leaves F and Prob>F blank."
+   }
+  },
+  {
+   "id": "offset_near1",
+   "tool": "linfit_lib",
+   "book": "offset_near1",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 1.0952391904761904
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   }
+  },
+  {
+   "id": "offset_near2",
+   "tool": "linfit_lib",
+   "book": "offset_near2",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 1.0952380941428572
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "Slope held just off the level point with y near 1e4: Argos takes the model SS as total - residual SS and loses digits (5.5e-8 and 2.6e-4 relative), where Origin agrees with exact arithmetic to 3e-8 or better; Argos also leaves F and Prob>F blank."
+   }
+  },
+  {
+   "id": "offset_near3",
+   "tool": "linfit_lib",
+   "book": "offset_near3",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 1.0952380963333335
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   }
+  },
+  {
+   "id": "offset_digits7",
+   "tool": "linfit_lib",
+   "book": "offset_digits7",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 0
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "Slope held at 0, y = 1e7 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic.",
+    "params": "Slope held at 0, y = 1e7 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic.",
+    "stats": "Slope held at 0, y = 1e7 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic."
+   }
+  },
+  {
+   "id": "offset_digits8",
+   "tool": "linfit_lib",
+   "book": "offset_digits8",
+   "args": {
+    "weight": 0,
+    "chi": 1,
+    "conf": 0.95,
+    "fi": "0/0",
+    "fs": 0
+   },
+   "sheet": {
+    "params": {
+     "col": 3,
+     "rows": "[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]"
+    },
+    "stats": {
+     "col": 3,
+     "rows": "[14, 15, 16, 17, 20, 21, 19]"
+    },
+    "anova": {
+     "col": 3,
+     "rows": "[24, 25, 26, 27, 28, 29, 30, 31, 33, 34]"
+    }
+   },
+   "tol": {
+    "params": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 5e-05,
+      "abs": 1e-15
+     }
+    ],
+    "stats": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-07
+     }
+    ],
+    "anova": [
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-09,
+      "abs": 1e-12
+     },
+     {
+      "rel": 1e-07,
+      "abs": 1e-15
+     }
+    ]
+   },
+   "known": {
+    "anova": "Slope held at 0, y = 1e8 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic.",
+    "params": "Slope held at 0, y = 1e8 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic.",
+    "stats": "Slope held at 0, y = 1e8 + noise of size 1: Origin loses digits (residual SS 1.375 against 1.3675 at 1e7, 0 at 1e8); Argos agrees with exact arithmetic."
    }
   }
  ]

@@ -169,10 +169,20 @@ does worse than the total, or exactly as well (ids `worse_*`; four more through 
   R-square (COD), r, the model sum of squares, F and Prob>F are blank. The straight line keeps its negative
   adjusted R-square and, with a held intercept, its negative model mean square. The polynomial (order 1 as well)
   leaves the adjusted R-square and the model mean square blank too. A difference of rounding size does not count:
-  RSS equal to the total gives R-square 0, model SS 0, r 0 and adjusted R-square as for RSS = total (a difference of
-  rounding size either way, with a held parameter; a negative one also without). Cases `level00` to `level15` (a slope
-  held at 0, y values about 0 and about 1e4, 5 to 20 points, no and instrumental weights). Multiple linear
-  regression clamps a negative rounding difference in the same way (not measured there).
+  RSS equal to the total gives R-square 0, model SS 0, r 0 and adjusted R-square as for RSS = total (with a held
+  parameter; a negative difference of rounding size also without). "Rounding size" is `4 eps (n total + sqrt(total *
+  sum w y^2))`: it grows with the size of y. Cases `level00` to `level15` (a slope held at 0, y values about 0 and about
+  1e4, 5 to 20 points, no and instrumental weights) and `offset_*` (a slope held at twice the fitted one, y offset by
+  100 to 1e5). Origin is not consistent on the second kind: of 481 such lines (offsets 0 to 1e7) it gave 0 on 246,
+  blanks on 122 and a tiny number on 113, by its own rounding; Argos gives 0 on all of them (case `offset_noise`).
+  A held slope that misses the level point by less than the rounding size is taken as level too (1 part in 1e9 with y
+  near 1e6: 22 of 80 lines, where Origin gives a value or blanks). Just above that size Argos's model SS, a difference
+  total - RSS, has few digits (case `offset_near2`: 2.6e-4 relative from exact arithmetic, Origin 3e-8). Multiple
+  linear regression clamps a negative rounding difference in the same way (not measured there).
+- **y on a large offset** (slope held at 0, y = offset + noise of size 1): Origin loses digits, Argos agrees with exact
+  arithmetic and keeps its own numbers. Origin's residual SS is off by 2e-8 to 4e-8 relative at offset 1e4, 5e-5 to
+  5e-4 at 1e6, 0.6 to 7 % at 1e7, and at 1e8 is 0, 32 or -32 for true values of 3.4, 8.1 and 25.9 (5, 8 and 20 points;
+  cases `offset_digits7`, `offset_digits8`).
 - With a constant y (total 0) and a held slope that does not fit it, Origin gives an adjusted R-square of
   -infinity; Argos leaves it blank. With a held slope that fits it exactly, Argos's residual of rounding size gives
   a tiny intercept error and a huge t where Origin leaves t and Prob>|t| blank (both known differences).

@@ -523,12 +523,15 @@ fn build_report(
     // the model sum of squares, F and Prob>F blank; the straight line keeps its (negative) adjusted R-square and
     // model mean square, the polynomial blanks those too (measured with ocmath_linear_fit and
     // ocmath_polynomial_fit). A difference of rounding size is a fit as good as the total, not a worse one.
-    let worse = model_ss < -(1e-12 * solved.tss + 1e-24 * solved.tss_scale);
+    // Rounding also grows with the size of y: each residual carries an error of some eps |y|, and the sum of squares
+    // one of some eps sqrt(tss * sum w y^2).
+    let noise = 4.0 * f64::EPSILON * (n as f64 * solved.tss + (solved.tss * solved.tss_scale).sqrt());
+    let worse = model_ss < -(1e-12 * solved.tss + 1e-24 * solved.tss_scale).max(noise);
     // What is left of a difference of rounding size is no model sum of squares at all: it is 0, and with it R-square, r
     // and F (measured with ocmath_linear_fit). A negative one is always such noise here; a positive one is taken for
     // noise only with a held parameter, where a fit exactly as good as the total is met with (a slope held at 0).
     let held = solved.fixed.iter().any(|f| *f);
-    let nil = !worse && (model_ss < 0.0 || (held && model_ss <= 4.0 * n as f64 * f64::EPSILON * solved.tss));
+    let nil = !worse && (model_ss < 0.0 || (held && model_ss <= noise));
     if nil {
         model_ss = 0.0;
     }

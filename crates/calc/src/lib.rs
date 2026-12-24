@@ -102,6 +102,7 @@ mod util;
 pub mod vartest;
 pub mod wavelet;
 pub mod western;
+pub mod xps;
 pub mod xyzarea;
 
 pub use anova::{
@@ -180,7 +181,7 @@ pub use pca::{EigenTest, Pca, PcaError, PcaOptions, pca};
 pub use peakchain::{
     BaselineStat, ChainBaseline, ChainError, ChainOptions, ChainResult, FindMethod, FindOptions, LimitMode, PeakInfo,
     analyze_peaks, analyze_peaks_at, auto_minima_anchors, end_points_weighted_anchors, find_peak_indices,
-    integrate_peaks, second_derivative_anchors,
+    integrate_peaks, second_derivative_anchors, straight_line,
 };
 pub use peaks::{PeakDirection, PeakFilter, PeakOptions, PeakResult, find_peaks};
 pub use poisson::{

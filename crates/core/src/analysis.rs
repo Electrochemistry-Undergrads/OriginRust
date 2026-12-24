@@ -37,6 +37,7 @@ pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
     FsdOptions, LimitMode,
+    xps::{XpsMethod, XpsOptions, XpsRange, XpsStart},
 };
 pub use argos_calc::{
     AreaType, Boundary, CurveOp, DiffOptions, Extrapolation, InterpMethod, LocalSpan, NormalizeMethod, PeakDirection,
@@ -2328,6 +2329,41 @@ fn next_numbered(sheet: &Worksheet, prefix: &str) -> usize {
         .map_or(1, |n| n + 1)
 }
 
+/// Min&Max is a mode of the goals Find Peaks and Integrate Peaks (analysis-tools 11.9, T781).
+const MIN_MAX_GOALS: &str =
+    "the Min&Max baseline is only for finding and integrating peaks, not for fitting them or for making a baseline";
+
+/// The chain's settings with the XPS baseline's Row 1 and Row 2 (rows of the sheet) counted from the
+/// input's first row.
+fn sheet_rows<'a>(chain: &'a ChainOptions, inp: &Input<'_>) -> Cow<'a, ChainOptions> {
+    match &chain.baseline {
+        ChainBaseline::Xps(o) if inp.first > 0 => {
+            let baseline = ChainBaseline::Xps(XpsOptions { range: o.range.cut_before(inp.first), ..*o });
+            Cow::Owned(ChainOptions { baseline, ..chain.clone() })
+        }
+        _ => Cow::Borrowed(chain),
+    }
+}
+
+/// What a Straight Line or XPS baseline came out as, for the notes (T781).
+fn baseline_note(baseline: &ChainBaseline, inp: &Input<'_>, r: &calc::ChainResult) -> Option<String> {
+    let g = |v: f64| crate::format::format_general(v, 6);
+    match (baseline, &r.xps) {
+        (ChainBaseline::Line { intercept, slope }, _) => {
+            let (a, b) = calc::straight_line(inp.xs(), inp.ys(), *intercept, *slope)?;
+            Some(format!("A (Intercept) = {}, B (Slope) = {}", g(a), g(b)))
+        }
+        (ChainBaseline::Xps(o), Some(x)) => {
+            let how = match o.method {
+                XpsMethod::Shirley { .. } => format!("Shirley, k = {}, {} passes", g(x.factor), x.passes),
+                _ => format!("Tougaard, k = {}", g(x.factor)),
+            };
+            Some(format!("{how}, Final Height {} at X = {}", g(x.final_height), g(x.start_x)))
+        }
+        _ => None,
+    }
+}
+
 /// The Create Baseline and Subtract Baseline goals: Origin's column names and comments (measured,
 /// analysis-tools.md 11.5). Origin also writes a copy of X before each Y column; Argos's columns use
 /// the input's X.
@@ -2338,10 +2374,13 @@ fn run_peak_baseline(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
+    if spec.baseline == ChainBaseline::MinMax {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let opts = ChainOptions { baseline: spec.baseline.clone(), ..ChainOptions::default() };
     let (first_b, first_s) = (next_numbered(sheet, "Baseline_Data Y"), next_numbered(sheet, "Subtracted_Data Y"));
     for (k, inp) in inputs.iter().enumerate() {
-        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &opts).map_err(|e| match e {
+        let r = calc::analyze_peaks(inp.xs(), inp.ys(), &sheet_rows(&opts, inp)).map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
                 "column {}: the baseline could not be made (it needs at least two points)",
                 inp.short
@@ -2349,7 +2388,9 @@ fn run_peak_baseline(
             calc::ChainError::UnsortedX => {
                 AnalysisError::BadOption(format!("column {}: X is not sorted; sort the rows along X first", inp.short))
             }
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => {
+                AnalysisError::BadOption(format!("column {}: {why}", inp.short))
+            }
         })?;
         if spec.subtract {
             beside.push(NewColumn {
@@ -2389,7 +2430,7 @@ fn run_peak_baseline(
                 let n = calc::end_points_weighted_anchors(&ys, end_percent / 100.0).len();
                 format!(" through {n} anchor points of the end stretches")
             }
-            _ => String::new(),
+            b => baseline_note(b, inp, &r).map_or(String::new(), |t| format!(": {t}")),
         };
         notes.push(format!("baseline of {}{anchors}", inp.short));
     }
@@ -2484,7 +2525,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     };
     let mut curves = Vec::with_capacity(2 * peaks.len());
     for (k, p) in peaks.iter().enumerate() {
-        let c = &result.corrected;
+        let c = result.corrected_for(p);
         let mut pts: Vec<(f64, f64)> = vec![(p.left_x, at(c, p.left_x, before(p)))];
         for i in p.left_index..=p.right_index {
             if pts.last().is_none_or(|&(x, _)| x != xs[i]) {
@@ -2508,13 +2549,14 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         curves.push(num(Designation::Y, "Y", &unit_product(&inp.units, xu), &name, running));
     }
     // The baseline: two points at the ends of the data when it is constant (as Origin), else every row.
-    let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && result.baseline[i].is_finite()).collect();
-    let (bx, by): (Vec<f64>, Vec<f64>) = match (rows.first(), rows.last()) {
-        (Some(&f), Some(&l)) if rows.iter().all(|&i| result.baseline[i] == result.baseline[f]) => {
-            (vec![xs[f], xs[l]], vec![result.baseline[f], result.baseline[l]])
+    let line = |b: &[f64]| -> (Vec<f64>, Vec<f64>) {
+        let rows: Vec<usize> = (0..xs.len()).filter(|&i| xs[i].is_finite() && b[i].is_finite()).collect();
+        match (rows.first(), rows.last()) {
+            (Some(&f), Some(&l)) if rows.iter().all(|&i| b[i] == b[f]) => (vec![xs[f], xs[l]], vec![b[f], b[l]]),
+            _ => rows.iter().map(|&i| (xs[i], b[i])).unzip(),
         }
-        _ => rows.iter().map(|&i| (xs[i], result.baseline[i])).unzip(),
     };
+    let (bx, by) = line(&result.baseline);
     let (mx, my): (Vec<f64>, Vec<f64>) = peaks
         .iter()
         .flat_map(|p| [(p.left_x, at(ys, p.left_x, before(p))), (p.right_x, at(ys, p.right_x, p.right_index))])
@@ -2522,7 +2564,7 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
     let (baseline, centers, markers) =
         (format!("Baseline of {of}"), format!("Peak Centers of {of}"), format!("Base Markers of {of}"));
     let units = inp.units.as_str();
-    let plot = vec![
+    let mut plot = vec![
         num(Designation::X, "X", xu, &baseline, bx),
         num(Designation::Y, "Y", units, &baseline, by),
         num(Designation::X, "X", xu, &centers, peaks.iter().map(|p| p.center).collect()),
@@ -2530,6 +2572,13 @@ fn integrate_goal_sheets(inp: &Input<'_>, result: &calc::ChainResult) -> Vec<(&'
         num(Designation::X, "X", xu, &markers, mx),
         num(Designation::Y, "Y", units, &markers, my),
     ];
+    // Min&Max in both directions has a second level (T781).
+    if let Some(b) = &result.negative_baseline {
+        let (bx, by) = line(b);
+        let name = format!("Baseline of the negative peaks of {of}");
+        plot.insert(2, num(Designation::X, "X", xu, &name, bx));
+        plot.insert(3, num(Designation::Y, "Y", units, &name, by));
+    }
     vec![("Integration_Result", results), ("Integrated_Curve_Data", curves), ("Plot_Data", plot)]
 }
 
@@ -2543,6 +2592,9 @@ fn run_peak_chain(
     // Origin's Integrate goal (integrate, no fit) writes its own three sheets per input and no
     // baseline column beside the data (T333).
     let integrate_goal = spec.integrate && spec.fit.is_none();
+    if spec.chain.baseline == ChainBaseline::MinMax && spec.fit.is_some() {
+        return Err(AnalysisError::BadOption(MIN_MAX_GOALS.into()));
+    }
     let split;
     let inputs: &[Input<'_>] = if spec.regions.is_empty() {
         inputs
@@ -2562,9 +2614,9 @@ fn run_peak_chain(
     for inp in inputs {
         let (xs, ys) = (inp.xs(), inp.ys());
         let result = if spec.centers.is_empty() {
-            calc::analyze_peaks(xs, ys, &spec.chain)
+            calc::analyze_peaks(xs, ys, &sheet_rows(&spec.chain, inp))
         } else {
-            calc::analyze_peaks_at(xs, ys, &spec.chain, &spec.centers)
+            calc::analyze_peaks_at(xs, ys, &sheet_rows(&spec.chain, inp), &spec.centers)
         }
         .map_err(|e| match e {
             calc::ChainError::NoBaseline => AnalysisError::BadOption(format!(
@@ -2575,7 +2627,7 @@ fn run_peak_chain(
                 "column {}: X is not sorted; sort the rows along X before analysing peaks",
                 inp.short
             )),
-            calc::ChainError::Fsd(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
+            calc::ChainError::Fsd(why) | calc::ChainError::Xps(why) => AnalysisError::BadOption(format!("column {}: {why}", inp.short)),
         })?;
         if result.peaks.is_empty() {
             return Err(AnalysisError::BadOption(format!(
@@ -2594,11 +2646,35 @@ fn run_peak_chain(
                 data: inp.aligned(&result.baseline),
             });
         }
+        if let Some(b) = result.negative_baseline.as_ref().filter(|_| !integrate_goal) {
+            beside.push(NewColumn {
+                after: inp.id,
+                long_name: format!("Baseline of {} (negative peaks)", inp.name),
+                units: inp.units.clone(),
+                comments: format!("Baseline of the negative peaks of {}{}", inp.short, inp.range_note()),
+                data: inp.aligned(b),
+            });
+        }
+        if let Some(note) = baseline_note(&spec.chain.baseline, inp, &result) {
+            notes.push(format!("baseline of {}: {note}", inp.short));
+        }
         // The multi-peak fit, started at the found peaks.
         let mut fitted_peaks: Vec<[f64; 5]> = Vec::new();
         if let Some(fs) = &spec.fit {
             let n = xs.len();
+            // An XPS baseline is no function of the fit: the peaks are fitted to the data less the
+            // baseline, and the curves written are put back on it (T781).
+            let under = result.xps.is_some().then_some(&result.baseline);
+            let ys: &[f64] = if under.is_some() { &result.corrected } else { ys };
+            let on_baseline = |curve: Vec<f64>| match under {
+                Some(b) => curve.iter().zip(b).map(|(v, b)| v + b).collect(),
+                None => curve,
+            };
             let (y0, m) = match (fs.baseline, &spec.chain.baseline) {
+                (_, ChainBaseline::Xps(o)) => match &result.xps {
+                    Some(x) if !o.snap => (x.final_height, 0.0),
+                    _ => (0.0, 0.0),
+                },
                 (_, ChainBaseline::None) => {
                     (ys.iter().copied().filter(|v| v.is_finite()).fold(f64::INFINITY, f64::min), 0.0)
                 }
@@ -2666,7 +2742,7 @@ fn run_peak_chain(
                     inp.short,
                     inp.range_note()
                 ),
-                data: inp.aligned(&report.fitted),
+                data: inp.aligned(&on_baseline(report.fitted.clone())),
             });
             if fs.peak_curves {
                 let (y0f, mf) =
@@ -2688,7 +2764,7 @@ fn run_peak_chain(
                             inp.short,
                             inp.range_note()
                         ),
-                        data: inp.aligned(&curve),
+                        data: inp.aligned(&on_baseline(curve)),
                     });
                 }
             }
@@ -6773,6 +6849,141 @@ mod tests {
         let line = |v: f64| y[44] + (y[355] - y[44]) * (v - x[44]) / (x[355] - x[44]);
         assert!((base[200] - line(x[200])).abs() < 1e-12);
         assert!(r.notes.iter().any(|n| n.contains("79 anchor points of the end stretches")), "{:?}", r.notes);
+    }
+
+    /// Two Gaussian peaks on their own Shirley background (0.3 of the area below each X) over 2: X is a
+    /// binding energy, 401 rows from 280. T781.
+    fn xps_spectrum() -> (Project, ColumnId, Vec<f64>) {
+        let mut p = Project::new();
+        let book = p.add_workbook("Book1");
+        let x: Vec<f64> = (0..=400).map(|i| 280.0 + f64::from(i) * 0.05).collect();
+        let peaks: Vec<f64> = x
+            .iter()
+            .map(|&v| 10.0 * (-(v - 288.0).powi(2) / 0.5).exp() + 4.0 * (-(v - 293.0).powi(2) / 0.72).exp())
+            .collect();
+        let mut background = vec![2.0; 401];
+        for i in 1..401 {
+            background[i] = background[i - 1] + 0.3 * 0.025 * (peaks[i] + peaks[i - 1]);
+        }
+        let y = peaks.iter().zip(&background).map(|(a, b)| a + b).collect();
+        p.add_column(book, 0, Designation::X, ColumnData::numeric(x)).unwrap();
+        let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(y)).unwrap();
+        (p, y, background)
+    }
+
+    #[test]
+    fn xps_baselines_are_made_subtracted_and_fitted_over() {
+        let shirley = |snap, range| {
+            ChainBaseline::Xps(XpsOptions {
+                method: XpsMethod::Shirley { final_height: None },
+                range,
+                start: XpsStart::Auto,
+                snap,
+            })
+        };
+        let all = XpsRange::Rows(None, None);
+        // Create Baseline as Origin writes it: from 0, without the Final Height.
+        let (mut p, y, background) = xps_spectrum();
+        let goal = |baseline, subtract| Tool::PeakBaseline(PeakBaselineSpec { baseline, subtract });
+        let r = p.analyze(&request(&[y], goal(shirley(false, all), false))).unwrap();
+        let base = p.numeric(r.new_columns[0]).unwrap().to_vec();
+        assert!((0..401).all(|i| (base[i] - (background[i] - 2.0)).abs() < 1e-8), "{}", base[400]);
+        assert!(r.notes[0].contains("Shirley") && r.notes[0].contains("Final Height 2 at X = 280"), "{:?}", r.notes);
+        // Rows are the sheet's, also when the analysis starts further down.
+        let mut later = request(&[y], goal(shirley(true, XpsRange::Rows(Some(101), None)), false));
+        later.rows = RowRange::Rows(51, 401);
+        let r = p.analyze(&later).unwrap();
+        assert!(r.notes[0].contains("at X = 285"), "{:?}", r.notes);
+        // The fit: the peaks on the data less the baseline, the fitted curve back on the data.
+        let (mut p, y, _) = xps_spectrum();
+        let data = p.numeric(y).unwrap().to_vec();
+        for snap in [true, false] {
+            let r = p
+                .analyze(&request(
+                    &[y],
+                    Tool::PeakChain(PeakChainSpec {
+                        centers: Vec::new(),
+                        regions: Vec::new(),
+                        chain: ChainOptions {
+                            baseline: shirley(snap, all),
+                            find: FindOptions { filter: PeakFilter::Number(2), ..FindOptions::default() },
+                            ..ChainOptions::default()
+                        },
+                        integrate: false,
+                        fit: Some(PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant)),
+                    }),
+                ))
+                .unwrap();
+            let t = r.table.unwrap();
+            let h = |n: &str| t.headers.iter().position(|h| h == n).unwrap();
+            assert!((t.rows[0].1[h("Fit height")] - 10.0).abs() < 1e-4, "{}", t.rows[0].1[h("Fit height")]);
+            assert!((t.rows[1].1[h("Fit height")] - 4.0).abs() < 1e-4, "{}", t.rows[1].1[h("Fit height")]);
+            let fit = r.new_columns.iter().find_map(|&c| {
+                let col = p.column(c).unwrap();
+                col.long_name.starts_with("Peak fit").then(|| col.numeric().unwrap().to_vec())
+            });
+            assert!(fit.unwrap().iter().zip(&data).all(|(a, b)| (a - b).abs() < 1e-4));
+        }
+        // A refusal gives the reason and changes nothing.
+        let before = p.clone();
+        let few = goal(shirley(false, XpsRange::Rows(Some(401), None)), true);
+        assert!(
+            matches!(p.analyze(&request(&[y], few)), Err(AnalysisError::BadOption(m)) if m.contains("three points"))
+        );
+        assert_eq!(p, before);
+    }
+
+    #[test]
+    fn min_max_is_for_finding_and_integrating_peaks() {
+        let (mut p, y, _) = xps_spectrum();
+        let find = |integrate, fit| {
+            Tool::PeakChain(PeakChainSpec {
+                centers: Vec::new(),
+                regions: Vec::new(),
+                chain: ChainOptions {
+                    baseline: ChainBaseline::MinMax,
+                    find: FindOptions {
+                        direction: PeakDirection::Both,
+                        filter: PeakFilter::Number(1),
+                        ..FindOptions::default()
+                    },
+                    ..ChainOptions::default()
+                },
+                integrate,
+                fit,
+            })
+        };
+        let fit = PeakFitSpec::of(PeakShape::Gauss, FitBaseline::Constant);
+        assert!(
+            matches!(p.analyze(&request(&[y], find(true, Some(fit)))), Err(AnalysisError::BadOption(m)) if m.contains("Min&Max"))
+        );
+        let goal = Tool::PeakBaseline(PeakBaselineSpec { baseline: ChainBaseline::MinMax, subtract: false });
+        assert!(p.analyze(&request(&[y], goal)).is_err());
+        let r = p.analyze(&request(&[y], find(false, None))).unwrap();
+        let names: Vec<String> = r.new_columns.iter().map(|&c| p.column(c).unwrap().long_name.clone()).collect();
+        assert_eq!(names[..2], ["Baseline of B", "Baseline of B (negative peaks)"][..], "{names:?}");
+        let t = r.table.unwrap();
+        assert!(t.rows[0].1[2] > 0.0 && t.rows[1].1[2] < 0.0, "{:?}", t.rows);
+        // Integrated, each peak's running area ends at its own area, and both levels are in Plot_Data.
+        let beside = |p: &Project| p.workbooks().next().unwrap().sheets[0].columns.len();
+        let before = beside(&p);
+        let r = p.analyze(&request(&[y], find(true, None))).unwrap();
+        assert_eq!(beside(&p), before, "no column beside the data");
+        let t = r.table.unwrap();
+        let sheets = &p.workbooks().next().unwrap().sheets;
+        let sheet = |name: &str| &sheets.iter().find(|s| s.name == name).unwrap().columns;
+        let curves = sheet("Integrated_Curve_Data1");
+        for (k, row) in t.rows.iter().enumerate() {
+            let (height, area) = (row.1[2], row.1[3]);
+            let end = *curves[2 * k + 1].numeric().unwrap().last().unwrap();
+            assert!(area * height > 0.0 && (end - area).abs() < 1e-9 * area.abs(), "{height} {area} {end}");
+        }
+        let plot = sheet("Plot_Data1");
+        let data = p.numeric(y).unwrap();
+        let (lo, hi) = data.iter().fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        assert_eq!(plot[1].numeric().unwrap(), [lo, lo]);
+        assert_eq!(plot[3].numeric().unwrap(), [hi, hi]);
+        assert_eq!(plot[3].comments, "Baseline of the negative peaks of B");
     }
 
     #[test]

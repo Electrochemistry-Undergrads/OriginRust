@@ -660,7 +660,7 @@ interactive preview, separate widths or shapes per peak, constraints, and fittin
 other than the request's range.
 
 Command line: `argos analyze peaks FILE [--method local-max|window|first-derivative|second-derivative]
-[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors] [--baseline-points N]
+[--smooth N] [--min-width W] [--baseline none|end-points|minima|anchors|...] [--baseline-points N]
 [--anchors X1:Y1,X2:Y2] [--limits baseline|half-height] [--integrate] [--fit gauss|lorentz|voigt]
 [--fit-shapes F1,F2,...]
 [--fit-baseline constant|linear]`, together with the existing `--points`, `--min-height`, `--count`,
@@ -859,8 +859,8 @@ points a few rows away. Those anchors lie on flat baseline, so the baseline hard
 Create Baseline and Subtract Baseline goals are offered with User Defined (2nd Derivative, Number of Points to
 Find 8, or Argos's own lowest point of each stretch) and Line, Spline or BSpline; the columns are named as
 Origin's (`Baseline_Data Y<n>`, `Subtracted_Data Y<n>`), without Origin's copies of X. The other methods, Snap
-to Spectrum, anchor editing and XPS are greyed (Asymmetric Least Squares and Use
-Existing Dataset: 11.6; End Points Weighted: 11.7). User Defined in
+to Spectrum and anchor editing are greyed (Asymmetric Least Squares and Use
+Existing Dataset: 11.6; End Points Weighted: 11.7; XPS: 11.9). User Defined in
 the peak goals uses the same anchors with straight lines. Command line: `argos analyze peaks FILE --baseline-goal
 create|subtract [--baseline second-derivative] [--baseline-points N]`.
 
@@ -884,8 +884,8 @@ Local Baseline, XPS, None, Min&Max, End Points Weighted, Straight Line, Asymmetr
 (Pro)); ALS is marked Pro, and on this (non-Pro) installation picking it does not open its page, so its
 results were **not measured**. OriginLab's help (ALS Baseline and Algorithms pages) names its settings
 Asymmetric Factor [0-1], Threshold, Smoothing Factor and Number of Iterations, gives typical values
-(0.001 for positive peaks, smoothing 2 to 9, 10 iterations) but no defaults, and gives the method of Eilers
-and Boelens (2005).
+(0.001 for positive peaks, smoothing 2 to 9, 10 iterations), and gives the method of Eilers
+and Boelens (2005). The text names no defaults; the page's own picture shows 0.001, 0.05, 4 and 10.
 
 Argos (`argos_calc::als_baseline`, `ChainBaseline::Als(AlsOptions)`): the baseline `z` minimises
 `sum w_i (y_i - z_i)^2 + 10^s sum (z_i+1 - 2 z_i + z_i-1)^2` (a banded Cholesky solve). The first pass
@@ -893,9 +893,10 @@ weighs every point 1; after each pass the points on the peak side (above the bas
 below 0.5, below it otherwise) whose distance is more than Threshold times the largest such distance get
 the small weight (the factor, or 1 - factor for negative peaks) and the others the large one; Number of
 Iterations passes in all, no other stopping rule. Points that are not numbers get weight 0; the X spacing
-is not used. Defaults (Argos's choice): factor 0.001, threshold 0.05, smoothing 5, 10 iterations. On a
-Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.017 high with
-smoothing 5 and 0.008 with 6.
+is not used. Defaults: factor 0.001, threshold 0.05, smoothing 4, 10 iterations, the values in the picture
+of OriginLab's ALS page (T781; the smoothing was 5 before). Checked against `scipy.sparse` with these
+defaults. On a Gaussian of height 1 on a sloping line (401 points) the baseline under the top is 0.046
+too high with smoothing 4, 0.017 with 5 and 0.008 with 6.
 
 Use Existing Dataset (Origin's help: "use an existing dataset as the XY coordinates of baseline anchor
 points"): a Y column of the project, against its X column, gives the anchors; the baseline goals join them
@@ -1059,6 +1060,76 @@ Next to Find Peaks, Finish.
   data (Origin's data had none), a baseline that is not constant listed row by row in Plot_Data1 (Origin's
   constant one is two points at the first and last X, as Argos), a limit between rows interpolated on the
   data, and all columns of Integration_Result1 designated Y. The Find and Fit goals keep `PeakAnalysis1`.
+
+### 11.9 XPS, Straight Line and Min&Max (T781, not measured)
+
+Sources: OriginLab's published pages Algorithms (Peak Analyzer), Peak Analyzer XPS Baseline and Baseline Mode
+Page, and the pictures of Peak Analyzer Quick Start. Nothing of this section was measured in Origin.
+
+**XPS** (`argos_calc::xps`, `ChainBaseline::Xps`), a mode of every goal. `t` is the distance along X from the
+start, the end of the computation range where the baseline is 0; `F` is the Final Height, `I` the data:
+
+- Shirley: `B(t) = k * integral 0..t of (I - F - B)`, `k = (I_end - F) / integral over the range of (I - F - B)`,
+  repeated from `B = 0` until no value changes by more than 1e-11 of the step `I_end - F`. A baseline that
+  still moves after 500 passes is refused: this happens when the peaks are small against the step.
+- Tougaard, Option Final Height: `B(t) = k * integral 0..t of (I - F) s / (1643 + s^2)^2`, `s` the distance to
+  the point integrated over, `k` such that `B = I_end - F` at the other end. Option Adjustable Parameter: `k`
+  is typed (Auto: the same `k`), and `F` is the data's. At most 50000 rows (the time grows with their square).
+- Integrals are trapezoid sums over the data points, on uneven X too. The scan's direction does not matter.
+- Computation Range: Row 1 and Row 2 (rows of the sheet) or Energy(X) 1 and 2, each with Auto (the first and
+  the last point). At least three points with different X.
+
+What the pictures add to the text (the XPS picture of the quick start page, digitised):
+
+- Origin's baseline is `B` alone: it starts at 0. A second curve, "Baseline Snapped into Spectrum", is `B + F`.
+  So the data less Origin's baseline stand on the Final Height, as the XPS page says of that value.
+- The page writes the integral up to the highest energy, but in both pictures the baseline starts at the
+  lowest X. Those X values are binding energies; the highest kinetic energy is the lowest binding energy.
+- Tougaard is one pass from `B = 0`. The page prints a recurrence; one pass follows Origin's curve with a
+  root mean square difference of 7 on a curve that rises to 707, the size of the reading error. A baseline
+  made without subtracting `F` is off by 121, and one with `I - F - B` in the integral by 389. Taken literally,
+  each further pass would add `I_end - F` once more at the far end.
+- Shirley, repeated until it settles, follows Origin's curve within 2 % of its height, the accuracy of reading
+  about 90 points off the picture. How many passes Origin makes cannot be told from it.
+
+Argos's choices, because Origin has no control for them or the pages do not say:
+
+- "Starts at": the lower end (default), low X (binding energy) or high X (kinetic energy). The lower end is
+  right for both kinds of axis when the background rises on the side of the losses. The Shirley curve under
+  the data is the same from either end; Tougaard's is not.
+- "Baseline under the data (add the Final Height)": off for the goals Create and Subtract Baseline, as Origin
+  writes it, and on for the peak goals, so that heights and areas are measured from the background.
+- Outside the computation range the baseline is 0, as the page says; with the Final Height added it goes on
+  flat from each end instead.
+- Fit Peaks fits the data less an XPS baseline, because the baseline is no function of the fit; the fitted
+  curves are written back on the baseline.
+
+**Straight Line** is `A + B x` with Origin's A (Intercept) and B (Slope), each with Auto: the value of the line
+through the first and last point. A typed value replaces one of them and leaves the other. This gives the
+3.04082 and -0.04082 in the picture of the quick start page for a curve from (1, 3) to (50, 1). In Fit Peaks
+the line gives the starting values of the fit's own baseline, as before.
+
+**Min&Max**, for the goals Find Peaks and Integrate Peaks: positive peaks are searched, measured and integrated
+from the minimum of the data, negative ones from the maximum. The sources differ on the goals: OriginLab's page
+says Find Peaks only, but Origin 2016 lists the mode in its Integrate goal (11.6), so Argos offers both. Its
+results there were not measured. Fit Peaks and the baseline goals refuse it. With Direction Both there are two
+levels: Find Peaks writes two baseline columns, Integrate Peaks writes "Baseline of the negative peaks of B" as
+a second X/Y pair of Plot_Data (Argos's name), and Area % is the share of the curve above, or below, the peak's
+own level. The height filter's 20 % is of the largest height above the level, so ripples of a flat stretch far
+above the minimum pass it; use a number of peaks or a height then.
+
+Command line: `argos analyze peaks FILE --baseline shirley|tougaard [--final-height F | --tougaard-parameter K]
+[--xps-rows R1:R2 | --xps-energies X1:X2] [--xps-start auto|low-x|high-x] [--xps-snap true|false]`,
+`--baseline straight-line [--intercept A] [--slope B]`, `--baseline min-max`. The notes print `k`, the Final
+Height, where the baseline starts, and Shirley's passes.
+
+Checked (`crates/calc/tests/xps_baseline.rs`, `tools/xps-baseline-ref.py`): Shirley against a root search for `k`
+with a linear solve, Tougaard against `scipy.integrate`, reversed, mirrored and shifted data, a background
+that is known exactly, missing rows, flat data and data without a solution.
+
+Not measured: Min&Max areas, which end Origin starts from on a kinetic energy scale, Origin's number of Shirley
+passes, its integration rule, the Adjustable Parameter that its Auto box gives, and what the peak goals do with
+the Final Height.
 
 ## 12. Data manipulation tools and Median Filter (Argos's own rules, not measured, except 12.1 to 12.3)
 

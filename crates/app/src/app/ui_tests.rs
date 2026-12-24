@@ -76,6 +76,7 @@ mod object_hsl;
 mod object_rgb;
 mod offset_multipliers;
 mod parallel;
+mod peak_baselines;
 mod power;
 mod recent;
 mod recent_lists;

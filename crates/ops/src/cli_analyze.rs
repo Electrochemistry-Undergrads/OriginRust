@@ -2,7 +2,7 @@
 //! and [`Target`] for [`crate::analyze::run_job`]. Nothing here prints.
 //! `argos-cli` and `argos-mcp` (which builds the same options from JSON) both call it.
 
-use crate::analyze::{Job, OperandSpec, parse_pair};
+use crate::analyze::{Job, OperandSpec, open_pair, parse_pair};
 use crate::args::*;
 use anyhow::{Result, anyhow, bail};
 use argos_core::analysis::Wavelet;
@@ -679,6 +679,7 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
             als_smoothing,
             als_iterations,
             end_points,
+            more,
             limits,
             integrate,
             fit,
@@ -701,6 +702,32 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                 (Some(_), None, None) => Some(PeakBaselineKind::SecondDerivative),
                 (_, b, _) => b,
             };
+            let PeakBaselineArgs {
+                intercept,
+                slope,
+                final_height,
+                tougaard_parameter,
+                xps_rows,
+                xps_energies,
+                xps_start,
+                xps_snap,
+            } = *more;
+            let xps = matches!(baseline, Some(PeakBaselineKind::Shirley | PeakBaselineKind::Tougaard));
+            if !xps
+                && (final_height.is_some()
+                    || tougaard_parameter.is_some()
+                    || xps_rows.is_some()
+                    || xps_energies.is_some()
+                    || xps_snap.is_some()
+                    || xps_start != XpsStartKind::Auto)
+            {
+                bail!(
+                    "--final-height, --tougaard-parameter and the --xps options need --baseline shirley or --baseline tougaard"
+                );
+            }
+            if baseline != Some(PeakBaselineKind::StraightLine) && (intercept.is_some() || slope.is_some()) {
+                bail!("--intercept and --slope need --baseline straight-line");
+            }
             let chain = integrate
                 || baseline_goal.is_some()
                 || fit.is_some()
@@ -773,6 +800,39 @@ pub fn job_from(tool: AnalyzeTool) -> Result<(TargetArgs, Job)> {
                             bail!("--end-points must be a percentage above 0 and at most 50, not {end_points}");
                         }
                         analysis::ChainBaseline::EndPointsWeighted { end_percent: end_points }
+                    }
+                    (Some(PeakBaselineKind::StraightLine), _) => analysis::ChainBaseline::Line { intercept, slope },
+                    (Some(PeakBaselineKind::MinMax), _) => analysis::ChainBaseline::MinMax,
+                    (Some(kind @ (PeakBaselineKind::Shirley | PeakBaselineKind::Tougaard)), _) => {
+                        let method = match (kind, tougaard_parameter) {
+                            (PeakBaselineKind::Shirley, Some(_)) => {
+                                bail!("--tougaard-parameter needs --baseline tougaard")
+                            }
+                            (PeakBaselineKind::Shirley, None) => analysis::XpsMethod::Shirley { final_height },
+                            (_, None) => analysis::XpsMethod::TougaardHeight { final_height },
+                            (_, parameter) => analysis::XpsMethod::TougaardParameter { parameter },
+                        };
+                        let range = match (&xps_rows, &xps_energies) {
+                            (_, Some(text)) => {
+                                let (a, b) = open_pair(text, "--xps-energies", "280:295")?;
+                                analysis::XpsRange::Energy(a, b)
+                            }
+                            (Some(text), None) => {
+                                let (a, b) = open_pair(text, "--xps-rows", "10:200")?;
+                                analysis::XpsRange::Rows(a, b)
+                            }
+                            (None, None) => analysis::XpsRange::Rows(None, None),
+                        };
+                        analysis::ChainBaseline::Xps(analysis::XpsOptions {
+                            method,
+                            range,
+                            start: match xps_start {
+                                XpsStartKind::Auto => analysis::XpsStart::Auto,
+                                XpsStartKind::LowX => analysis::XpsStart::LowX,
+                                XpsStartKind::HighX => analysis::XpsStart::HighX,
+                            },
+                            snap: xps_snap.unwrap_or(baseline_goal.is_none()),
+                        })
                     }
                     (Some(PeakBaselineKind::None) | None, None) => analysis::ChainBaseline::None,
                 };

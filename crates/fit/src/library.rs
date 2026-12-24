@@ -56,6 +56,11 @@ pub struct Sample {
     pub to: f64,
 }
 
+/// The equation in words of a function that is computed by code and has no formula, for the windows.
+pub fn equation(name: &str) -> Option<String> {
+    closure_for(name).map(|(_, text)| text.to_string()).filter(|t| !t.is_empty())
+}
+
 /// The sample curve of a function that has one (T780).
 pub fn sample(name: &str) -> Option<&'static Sample> {
     entries().iter().find(|e| e.name.eq_ignore_ascii_case(name))?.sample.as_ref()

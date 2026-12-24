@@ -23,6 +23,12 @@ pub trait Host {
     /// evaluation call, not once per row.
     fn variable(&self, name: &str) -> Option<f64>;
 
+    /// Whether this variable may change while a [`Compiled`] form lives: it is then read at every evaluation (the x of a
+    /// curve that is evaluated at many places for the same parameters). The default says no.
+    fn varies(&self, _name: &str) -> bool {
+        false
+    }
+
     /// The value of a cell, with `row` counted from 0. `None` means "no such cell" (past the
     /// end of the column) and is treated as a missing value (NaN); a stored missing value
     /// should be returned as `Some(f64::NAN)`.
@@ -312,6 +318,8 @@ impl Col<'_> {
 
 enum C<'h> {
     Num(f64),
+    /// A variable that the host changes between evaluations.
+    Live(String),
     Row,
     Col(Col<'h>),
     Index(Col<'h>, Box<C<'h>>),
@@ -564,6 +572,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             ));
         }
         Kind::Var { name, pos } => match host.variable(name) {
+            Some(_) if host.varies(name) => C::Live(name.clone()),
             Some(v) => C::Num(v),
             // `I` is the row as `i` is: Origin 2016's column formulas ignore the case (T736: `I*10` gave 10, 20, 30).
             None if name.eq_ignore_ascii_case("i") => C::Row,
@@ -677,6 +686,7 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
     match c {
         // Leaves need no stack check; this keeps the common case fast.
         C::Num(v) => *v,
+        C::Live(name) => host.variable(name).unwrap_or(NA),
         C::Row => (row + 1) as f64,
         C::Col(col) => col.get(host, row),
         _ => grow_stack(|| ev_inner(host, c, row)),
@@ -686,6 +696,7 @@ fn ev(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
 fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
     match c {
         C::Num(v) => *v,
+        C::Live(name) => host.variable(name).unwrap_or(NA),
         C::Row => (row + 1) as f64,
         C::Col(col) => col.get(host, row),
         C::Index(col, idx) => {

@@ -381,7 +381,7 @@ These priority packages retain their individual brief statuses and explicit defe
 | [T761](T761-levene-pairs.md) | Levene's test with two values per cell; rounding in the one-way, two-way, three-way and repeated measures ANOVAs | S | done 2026-12-23, not measured (statistics 25) |
 | [T762](T762-spread-that-is-rounding.md) | No F, t, p or R-square made of rounding: western blot, k-means, tests, effects, linear and nonlinear fits | M | done 2026-12-23, not measured (statistics 54, fitting-linear) |
 | [T763](T763-column-statistics.md) | Statistics on Columns: every documented quantity, weights and the variance divisor; the same quantities per row | M | done 2026-12-23, documented, not measured (analysis-tools 8) |
-| T764 | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | in progress 2026-12-23 (same session) |
+| [T764](T764-odr-fit.md) | Nonlinear curve fit with errors in X and Y (orthogonal distance regression) | L | done 2026-12-24, documented, not measured (fitting 19) |
 | [T765](T765-fft-leftovers.md) | FFT of a complex signal, windows of the inverse FFT and undoing that of the FFT, result graphs, recalculation | M | done 2026-12-23, documented, not measured (analysis-tools 15, 15.1) |
 | [T749](T749-start-values-any-unit.md) | Automatic starting values that work for any unit and offset of X and Y | M | working 2026-12-22 (cloud session, `claude/admiring-cray-k6hgak`) |
 | [T754](T754-sheet-text-print-export.md) | Rich Text, Float and Wrap Text in print and worksheet image export; text that is cut ends in "…" there too | M | done 2026-12-23, not measured (gui-look Set Data Style); a cut number used to print as another number |

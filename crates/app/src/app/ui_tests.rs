@@ -1159,6 +1159,70 @@ fn linear_fit_with_x_error_asks_for_an_x_error_column_then_fits() {
     assert!(sheet_names(&h).contains(&"FitLinear1".to_string()), "{:?}", sheet_names(&h));
 }
 
+/// Orthogonal Distance Regression in the fit window (T764): the error columns of the sheet are taken, another X-error
+/// column can be chosen, and what does not go with it is refused with a message.
+#[test]
+fn the_fit_window_fits_with_errors_in_x_and_y() {
+    let combo = |h: &mut Harness<'static, ArgosApp>, value: &str| {
+        h.get(By::new().role(egui::accesskit::Role::ComboBox).value(value)).click();
+        settle(h);
+    };
+    let mut h = start(vec![decays_file("fitodr")]);
+    let book = project(&h).workbooks().next().unwrap().id;
+    let a = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("B").unwrap().id;
+    h.state_mut().doc.apply("Add errors", |p| {
+        let ids = [p.new_column_id(), p.new_column_id()];
+        let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
+        let at = ws.column_index(a).unwrap() + 1;
+        for (id, (d, v)) in ids.into_iter().zip([(Designation::XError, 0.1), (Designation::YError, 0.02)]) {
+            let name = ws.next_short_name();
+            ws.columns.insert(at, argos_core::Column::new(id, name, d, ColumnData::numeric(vec![v; 30])));
+        }
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Fit { book, column: Some(a), kind: FitKind::BuiltIn }, &ctx);
+    settle(&mut h);
+    h.state_mut().fit.as_mut().unwrap().choose_for_test("ExpDec1");
+    settle(&mut h);
+    combo(&mut h, "Levenberg Marquardt");
+    click(&mut h, "Orthogonal Distance Regression");
+    click(&mut h, "Data Selection");
+    // The Y errors of the sheet became the weights, and its X errors are named.
+    let shown: Vec<String> = h
+        .query_all_by_role(egui::accesskit::Role::ComboBox)
+        .map(|n| n.accesskit_node().value().unwrap_or_default())
+        .collect();
+    assert!(shown.iter().any(|v| v.ends_with("(the sheet's X error)")), "{shown:?}");
+    let area = h.ctx.content_rect();
+    let list = h.get_by_label("X errors").rect();
+    assert!(area.contains_rect(list), "{list:?}");
+    let request = h.state().fit.as_ref().unwrap().request_for_test().unwrap();
+    assert_eq!((request.weighting, request.x_error), (argos_core::fitting::FitWeighting::Instrumental, None));
+
+    // What does not go with it says so and leaves the window open.
+    let rout = "Robust fit, leave out outliers (ROUT)";
+    click(&mut h, "Parameters");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    let problem = h.state().fit.as_ref().map(|d| d.problem_for_test().unwrap_or_default());
+    assert!(problem.as_ref().is_some_and(|p| p.contains("ROUT does not work")), "{problem:?}");
+    click(&mut h, rout);
+    click(&mut h, "Fit");
+    assert!(h.state().fit.is_none());
+    let sheet = |h: &Harness<'static, ArgosApp>, name: &str| {
+        project(h).workbooks().next().unwrap().sheets.iter().find(|s| s.name == name).cloned().unwrap()
+    };
+    let ws = sheet(&h, "FitNL1");
+    let value = |name: &str| {
+        let row = (0..10).find(|r| ws.columns[0].cell_text(*r) == name).unwrap();
+        ws.columns[1].numeric().unwrap()[row]
+    };
+    assert!((value("t1") - 2.0).abs() < 0.02 && (value("A1") - 4.0).abs() < 0.02, "{} {}", value("t1"), value("A1"));
+    let stats = sheet(&h, "FitNL1Stats");
+    let has = |t: &str| stats.columns.iter().any(|c| (0..15).any(|r| c.cell_text(r) == t));
+    assert!(has("Orthogonal Distance Regression"));
+}
+
 #[test]
 fn multiple_regression_compare_models_and_rank_models_are_in_the_fitting_menu() {
     let mut h = start(vec![decays_file("fitmore")]);

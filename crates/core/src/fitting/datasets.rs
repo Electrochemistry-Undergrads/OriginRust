@@ -305,6 +305,9 @@ impl Project {
             return Err(FitRequestError::BadOption("choose two different datasets".into()));
         }
         let data = [self.collect_fit_data(a)?, self.collect_fit_data(b)?];
+        if data[0].x_error.is_some() != data[1].x_error.is_some() {
+            return Err(FitRequestError::BadOption("both datasets need X errors, or none of them".into()));
+        }
         let fit_one = |d: &FitData| run_engine(&a.model, &a.params, d);
         let ra = fit_one(&data[0])?.report;
         let rb = fit_one(&data[1])?.report;

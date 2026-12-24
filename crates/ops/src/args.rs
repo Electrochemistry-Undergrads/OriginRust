@@ -1054,7 +1054,8 @@ pub struct StyleArgs {
     #[arg(long, value_name = "VALUE")]
     pub box_bar: Option<String>,
     /// Box charts with --box-bar: the error bar: sd (default) or another range of --whisker-range, geosd, geose or
-    /// geoci (of the geometric mean); a + or - before it draws the upper or the lower half alone.
+    /// geoci (of the geometric mean); a + or - before it draws the upper or the lower half alone. n, sum, sd and se
+    /// bars start without one and take sd, se, constant and ci.
     #[arg(long, value_name = "RANGE", allow_hyphen_values = true)]
     pub box_error: Option<String>,
     /// Box charts: the percentiles with a symbol, any of max,99,median,1,min and one P that marks P and 100 - P.

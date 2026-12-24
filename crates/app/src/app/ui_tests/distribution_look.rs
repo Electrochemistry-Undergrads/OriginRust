@@ -111,4 +111,16 @@ fn bars_take_the_place_of_the_boxes() {
     click(&mut h, "OK");
     let bar = graph(&h).layers[0].plots[0].decor.boxes.form.bar.expect("bars");
     assert_eq!((bar.value, bar.error.kind), (BarValue::Median, RangeKind::MinMax));
+    // a count starts without an error bar and can have one that is a distance
+    open_props(&mut h, 0, PropsTab::Plots, Some(0));
+    click(&mut h, "Box");
+    click(&mut h, "Represent");
+    click(&mut h, "N");
+    assert!(!has_label(&h, "Error Bar Coef"));
+    click(&mut h, "Error Bar Range");
+    assert!(!has_label(&h, "Geometric SD"));
+    click(&mut h, "SE");
+    click(&mut h, "OK");
+    let bar = graph(&h).layers[0].plots[0].decor.boxes.form.bar.expect("bars");
+    assert_eq!((bar.value, bar.error.kind), (BarValue::Count, RangeKind::Se));
 }

@@ -90,6 +90,13 @@ fn direction_row(ui: &mut egui::Ui, name: &str, direction: &mut ErrorDirection) 
     });
 }
 
+fn bar_outliers(ui: &mut egui::Ui, bar: &mut BoxBar) {
+    let check = |ui: &mut egui::Ui| ui.checkbox(&mut bar.outliers, "Outliers");
+    ui.add_enabled_ui(bar.value.is_location(), check)
+        .response
+        .on_hover_text("The values outside the error bar, where the bar is on the scale of the data");
+}
+
 fn box_part(ui: &mut egui::Ui, form: &mut BoxForm) {
     let mut bars = form.bar.is_some();
     grid(ui, "box_type", |ui| {
@@ -100,19 +107,16 @@ fn box_part(ui: &mut egui::Ui, form: &mut BoxForm) {
     }
     if let Some(bar) = &mut form.bar {
         group_box(ui, "Bar", |ui| {
-            grid(ui, "box_bar", |ui| choice(ui, "Represent", &mut bar.value, &BarValue::ALL, BarValue::label));
+            let mut value = bar.value;
+            grid(ui, "box_bar", |ui| choice(ui, "Represent", &mut value, &BarValue::ALL, BarValue::label));
+            bar.set_value(value);
         });
         group_box(ui, "Error Bar", |ui| {
-            ui.add_enabled_ui(bar.value.is_location(), |ui| {
-                grid(ui, "box_error", |ui| {
-                    range_rows(ui, "Error Bar", &mut bar.error, &RangeKind::ERROR);
-                    direction_row(ui, "Direction", &mut bar.direction);
-                });
-                ui.checkbox(&mut bar.outliers, "Outliers").on_hover_text("The values outside the error bar");
+            grid(ui, "box_error", |ui| {
+                range_rows(ui, "Error Bar", &mut bar.error, bar.value.error_ranges());
+                direction_row(ui, "Direction", &mut bar.direction);
             });
-            if !bar.value.is_location() {
-                ui.weak("N, a sum, an SD or an SE is not on the scale of the data and has no error bar.");
-            }
+            bar_outliers(ui, bar);
         });
     } else {
         group_box(ui, "Box", |ui| {
@@ -232,7 +236,7 @@ fn percentile_part(ui: &mut egui::Ui, form: &mut BoxForm, color: Color) {
 
 fn outlier_part(ui: &mut egui::Ui, form: &mut BoxForm, color: Color) {
     if let Some(bar) = &mut form.bar {
-        ui.checkbox(&mut bar.outliers, "Outliers").on_hover_text("The values outside the error bar");
+        bar_outliers(ui, bar);
     } else {
         ui.checkbox(&mut form.outliers.show, "Outliers").on_hover_text("The values outside the whiskers");
     }

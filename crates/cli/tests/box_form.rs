@@ -69,6 +69,18 @@ fn the_options_set_every_box_and_change_a_saved_graph() {
 }
 
 #[test]
+fn a_bar_of_the_number_of_values_starts_without_an_error_bar() {
+    let dir = scratch("count");
+    let new = ["plot", "d.csv", "-t", "box", "-y", "B", "--box-bar", "n", "-o", "n.svg", "--save", "p.argos"];
+    let (ok, e) = argos(&dir, &new);
+    assert!(ok, "{e}");
+    assert_eq!(forms(&dir)[0].bar.unwrap().error.kind, RangeKind::None);
+    let (ok, e) = argos(&dir, &[&new[..], &["--box-error", "+constant:2"]].concat());
+    assert!(ok, "{e}");
+    assert_eq!(forms(&dir)[0].bar.unwrap().error, BoxRange { coef: 2.0, ..RangeKind::Constant.into() });
+}
+
+#[test]
 fn a_grouped_box_chart_takes_them_and_others_refuse_them() {
     let dir = scratch("refuse");
     let grouped = ["plot", "d.csv", "-t", "grouped-box", "-y", "B", "--group", "A", "-o", "g.svg"];
@@ -81,6 +93,7 @@ fn a_grouped_box_chart_takes_them_and_others_refuse_them() {
         (vec!["-t", "box", "--whisker-range", "wide"], "choose one of none, 10-90"),
         (vec!["-t", "box", "--box-range", "ci"], "choose one of se"),
         (vec!["-t", "box", "--box-error", "sd"], "--box-bar"),
+        (vec!["-t", "box", "--box-bar", "sum", "--box-error", "min-max"], "not on the scale of the data"),
         (vec!["-t", "box", "--box-connect", "mode"], "from 0 to 100"),
     ] {
         let (ok, e) = argos(&dir, &[&["plot", "d.csv", "-y", "B", "-o", "x.svg"], &args[..]].concat());

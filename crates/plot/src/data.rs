@@ -215,7 +215,7 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
 
 /// [`box_stats`] with the ranges of `form`.
 pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &BoxForm) -> Option<BoxStats> {
-    use argos_calc::boxstats::{limits, median_notch, summary};
+    use argos_calc::boxstats::{error_bar, limits, median_notch, summary};
     use argos_core::box_form::{BoxRange, BoxStyle, RangeKind};
     let mut v: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
     if v.is_empty() {
@@ -227,17 +227,19 @@ pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &Box
     let ends = |r: &BoxRange| r.spread().and_then(|s| limits(&v, s));
     let whiskers = match &form.bar {
         None => ends(&form.whisker),
-        // A count, a sum or a standard deviation is not on the scale of the values.
-        Some(bar) => ends(&bar.error).filter(|_| bar.value.is_location()),
+        Some(bar) => bar.error.spread().and_then(|s| error_bar(&v, s, bar.value.summary())),
     };
     let (whisker_low, whisker_high) = whiskers.unwrap_or((f64::NAN, f64::NAN));
-    let outliers = v.iter().copied().filter(|x| *x < whisker_low || *x > whisker_high).collect();
+    // The values cannot stand beside a count, a sum or a standard deviation.
+    let comparable = form.bar.is_none_or(|bar| bar.value.is_location());
+    let outliers = v.iter().copied().filter(|x| comparable && (*x < whisker_low || *x > whisker_high)).collect();
     // A notched box always stands on the quartiles.
     let range = if form.style == BoxStyle::Notched { &RangeKind::Perc25To75.into() } else { &form.range };
     let range = ends(range);
     let notch = median_notch(&v).filter(|_| form.style == BoxStyle::Notched);
     let bar = form.bar.and_then(|b| summary(&v, b.value.summary()));
-    let mean = v.iter().sum::<f64>() / v.len() as f64;
+    // Not beyond the values: the sum of equal ones is rounded.
+    let mean = (v.iter().sum::<f64>() / v.len() as f64).clamp(v[0], v[v.len() - 1]);
     Some(BoxStats {
         pos,
         label,

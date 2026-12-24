@@ -4254,7 +4254,7 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
 
 What the boxes and whiskers of a box chart stand for, their shape, the symbols at percentiles, the outliers, the lines
 from box to box, and bars in place of the boxes. The defaults are the box chart measured in Origin 2016 (14.15), and a
-chart with the defaults draws byte for byte as before. Sources: [W:origin-help/pd-dialog-box-tab],
+chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:origin-help/pd-dialog-box-tab],
 [W:origin-help/pd-dialog-percentile-tab], [W:origin-help/pd-dialog-boxchartconline-tab],
 [W:origin-help/pd-dialog-boxchartoutliers-tab], [W:origin-help/pd-dialog-spacing-tab], [W:origin-help/interval-plot],
 [W:origin-help/create-box-chart] and their pictures.
@@ -4296,18 +4296,28 @@ chart with the defaults draws byte for byte as before. Sources: [W:origin-help/p
   80 % fit), or by the number of values: the largest sample 100 %, or a factor in percent for each value, never above
   100 %. The caps are 0.1 of the spacing as measured, or a percent of the box width.
 - **Connect lines** join the means, the medians or percentiles of the boxes that follow each other; a column without
-  numbers is passed over. In a grouped box chart they join the boxes of one subgroup, or without "Connect within
+  numbers is passed over. The automatic Y axis reaches them. In a grouped box chart they join the boxes of one subgroup, or without "Connect within
   Subgroup" all boxes from left to right.
-- **Bars** (Type Bar) as high as the mean, N, median, minimum, maximum, sum, SD, SE or geometric mean, with an error bar
-  of any range of the table, on both sides or one. N, sum, SD and SE have no error bar. The Y axis starts at 0.
+- **Bars** (Type Bar) as high as the mean, N, median, minimum, maximum, sum, SD, SE or geometric mean, from 0. The error
+  bar stands on the top of the bar, as the page describes it: Plus above the top, Minus below it, Both on both sides. SD,
+  SE, Constant and the confidence interval are a distance (half the range of the table) from the top of the bar. The
+  other ranges stay at their places among the data, and a half that would end on the wrong side of the top is not drawn
+  (the 90th percentile lies below the bar of the maximum). N, sum, SD and SE are not on the scale of the data: such a bar
+  starts without an error bar, takes only the four ranges that are a distance, and has no outliers and no connect lines.
+- **Axis.** An automatic Y axis reaches everything that is drawn of a box. The brackets of a comparison plot
+  (`docs/spec/statistics.md`, section 23) stand above it.
+- **Logarithmic axis.** A quartile, percentile, whisker end or outlier at or below zero cannot be shown, and the part that
+  ends there is left out, as before. An end that is computed as a distance (the mean less an SD, the notch) is drawn to
+  the end of the axis.
 - **Window:** Plot Details > Box, Percentile, Outliers and Connect Lines. **CLI and MCP:** `--box-style`, `--box-range`,
   `--whisker-range`, `--box-width`, `--box-bar`, `--box-error`, `--box-percentiles`, `--box-outliers` and
   `--box-connect` with `-t box` or `-t grouped-box`, with `--graph` for a graph that is there, and with `argos export`;
   the `plot` tool's style has the same names with `_`.
 - **Not measured** (Argos's choices): everything above except the defaults, and in particular: 10-25-75-90 draws the box
   from 10 to 90 %; Constant is about the mean; the diamond is widest halfway up and its median line ends at its edge; a
-  whisker that ends inside the box starts at the middle; the crosses only for Outlier and Min-Max; bars stand on 0; an
-  error bar is about the mean, not about the top of the bar; bars have no percentile symbols and no outliers until asked;
+  whisker that ends inside the box starts at the middle; the crosses only for Outlier and Min-Max; bars stand on 0; which
+  error bars are a distance and which are places among the data; no error bar at first on bars of N, sum, SD and SE; bars
+  have no percentile symbols and no outliers until asked; what a logarithmic axis leaves out and what it cuts;
   the scale of the width by sample size; connect lines lie in front of the boxes; choosing another range sets its factor
   back.
 - **Not done:** the types that show data beside or in place of the box, binned data points, box width and X position from

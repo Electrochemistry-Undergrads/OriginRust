@@ -15,7 +15,8 @@ Origin 2016 (`docs/spec/graphing.md`, section 14.15), stay as they are.
 From OriginLab's help and its published pictures. Nothing here was checked in a running Origin.
 
 - [W:origin-help/pd-dialog-box-tab]: the types, the styles, the lists of ranges for the box and the whisker, the notch at
-  median -/+ 1.58 x IQR / sqrt(n), the bar with its value and its error bar, the width by sample size.
+  median -/+ 1.58 x IQR / sqrt(n), the bar with its value and its error bar above or below the top of the bar, the width by
+  sample size.
 - [W:origin-help/pd-dialog-percentile-tab]: symbols at Max, 99 %, Mean, Median, 1 %, Min and a custom P and 100 - P.
 - [W:origin-help/pd-dialog-boxchartoutliers-tab]: extreme values, more than 3 interquartile ranges from the box.
 - [W:origin-help/pd-dialog-boxchartconline-tab]: lines through the means, medians and percentiles, within a subgroup.
@@ -32,8 +33,12 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 - `argos plot -t box` and `-t grouped-box`, `argos plot --graph` and `argos export`: `--box-style`, `--box-range`,
   `--whisker-range`, `--box-width`, `--box-bar`, `--box-error`, `--box-percentiles`, `--box-outliers`, `--box-connect`. The
   MCP `plot` tool has the same settings. A wrong value or a graph without a box chart is refused and nothing is made.
-- The settings are saved with the project. Old files open as before, and a chart with the defaults draws byte for byte as
-  before.
+- The error bar of a bar stands on its top. SD, SE, a constant and the confidence interval are a distance from the top;
+  percentiles and the like stay at their places. A bar of N, a sum, an SD or an SE starts without an error bar and takes
+  only a distance.
+- The brackets of a comparison plot stand above the chosen ranges and above the bars.
+- The settings are saved with the project. Old files open as before, and a chart with the defaults draws as before, on a
+  logarithmic axis too.
 - The rules, the table of ranges and the list of what is not measured: `docs/spec/graphing.md`, section 14.36.
 
 ## How it was checked
@@ -41,7 +46,11 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 - `crates/calc/tests/boxstats_reference.rs`: every range, the notch and every bar value against numpy and scipy
   (`tools/boxstats-ref.py`) to 1e-12.
 - `crates/plot/src/box_form_tests.rs`: the drawn places of boxes, notches, whiskers, symbols, lines and bars, missing
-  values, a log axis, grouped charts, and the unchanged default. The golden pictures did not change.
+  values, equal values, a log axis, grouped charts, and the unchanged default. The golden pictures did not change.
+- 60 pairs of columns (equal values, values at and below zero, one value, outliers) were drawn with the defaults by the
+  program before and after this task, on a linear and on a log axis: the same pictures. The files are the same too, but
+  for an empty path that is no longer written where a log axis shows no line of a box.
+- `crates/plot/src/brackets.rs`: brackets above wide boxes, sum bars and connect lines.
 - `crates/cli/tests/box_form.rs`, `crates/mcp/tests/box_form.rs`: the options, the saved form, the refusals.
 - `crates/app/src/app/ui_tests/distribution_look.rs`: the controls are clicked, every box of the layer changes, Undo.
 - Pictures of nine forms were looked at beside OriginLab's published pictures.

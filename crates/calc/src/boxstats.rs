@@ -46,21 +46,31 @@ fn logarithms(values: &[f64]) -> Option<Vec<f64>> {
     values.iter().all(|v| *v > 0.0).then(|| values.iter().map(|v| v.ln()).collect())
 }
 
+/// Half the length of a range that is a distance on both sides of the mean, `None` for the others.
+fn half_length(s: &Stats, spread: Spread) -> Option<f64> {
+    Some(match spread {
+        Spread::Sd(k) => k * s.sd,
+        Spread::Se(k) => k * s.sem,
+        Spread::Constant(c) => c,
+        Spread::Confidence(level) => mean_confidence_limits(&Stats { mean: 0.0, ..s.clone() }, level / 100.0).1,
+        _ => return None,
+    })
+}
+
+fn ordered(a: f64, b: f64) -> Option<(f64, f64)> {
+    (a.is_finite() && b.is_finite()).then(|| (a.min(b), a.max(b)))
+}
+
 /// The lower and upper end of `spread` for the values `sorted`, which are finite and in increasing order. `None` when
 /// the data do not have it: a standard deviation needs two values, a geometric mean positive ones.
 pub fn limits(sorted: &[f64], spread: Spread) -> Option<(f64, f64)> {
     let (&first, &last) = (sorted.first()?, sorted.last()?);
     let about = |s: &Stats, half: f64| (s.mean - half, s.mean + half);
     let (a, b) = match spread {
-        Spread::Sd(k) => {
+        Spread::Sd(_) | Spread::Se(_) | Spread::Constant(_) | Spread::Confidence(_) => {
             let s = stats(sorted);
-            about(&s, k * s.sd)
+            about(&s, half_length(&s, spread)?)
         }
-        Spread::Se(k) => {
-            let s = stats(sorted);
-            about(&s, k * s.sem)
-        }
-        Spread::Constant(c) => about(&stats(sorted), c),
         Spread::Percentiles(p) => (quantile_origin(sorted, p / 100.0), quantile_origin(sorted, (100.0 - p) / 100.0)),
         Spread::Outlier(k) => {
             let (q1, q3) = quartiles(sorted);
@@ -69,7 +79,6 @@ pub fn limits(sorted: &[f64], spread: Spread) -> Option<(f64, f64)> {
             inside.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(*x), b.max(*x)))
         }
         Spread::MinMax => (first, last),
-        Spread::Confidence(level) => mean_confidence_limits(&stats(sorted), level / 100.0),
         Spread::GeometricSd(k) => {
             let s = stats(&logarithms(sorted)?);
             let (a, b) = about(&s, k * s.sd);
@@ -85,7 +94,7 @@ pub fn limits(sorted: &[f64], spread: Spread) -> Option<(f64, f64)> {
             (a.exp(), b.exp())
         }
     };
-    (a.is_finite() && b.is_finite()).then(|| (a.min(b), a.max(b)))
+    ordered(a, b)
 }
 
 /// The 95 % confidence interval of the median that the notch of a box shows: `median -/+ 1.58 IQR / sqrt(n)`. It can
@@ -118,6 +127,26 @@ pub enum Summary {
     Sd,
     Se,
     GeometricMean,
+}
+
+impl Summary {
+    /// Whether the value is on the scale of the data, where the percentiles of the data are too. A count, a sum or a
+    /// standard deviation is not.
+    pub fn is_location(self) -> bool {
+        use Summary::*;
+        matches!(self, Mean | Median | Min | Max | GeometricMean)
+    }
+}
+
+/// The lower and upper end of the error bar `spread` on a bar as high as `bar`. A range that is a distance (SD, SE, a
+/// constant, the confidence interval) is that distance below and above the top of the bar, as OriginLab describes it.
+/// The others are places among the data, and a bar that is not on the scale of the data has none of them.
+pub fn error_bar(sorted: &[f64], spread: Spread, bar: Summary) -> Option<(f64, f64)> {
+    let top = summary(sorted, bar)?;
+    match half_length(&stats(sorted), spread) {
+        Some(half) => ordered(top - half, top + half),
+        None => limits(sorted, spread).filter(|_| bar.is_location()),
+    }
 }
 
 /// The value of `summary` for the finite values `sorted`, in increasing order; `None` when the data do not have it.

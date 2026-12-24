@@ -332,7 +332,7 @@ fn the_width_can_follow_the_number_of_values() {
 }
 
 #[test]
-fn bars_stand_on_zero_with_an_error_bar_about_the_mean() {
+fn bars_stand_on_zero_with_an_error_bar_on_their_top() {
     let (mut p, g) = graph(&[&VALUES]);
     let bar = BoxBar { value: BarValue::Median, error: RangeKind::Sd.into(), ..Default::default() };
     with_form(&mut p, g, |f| f.bar = Some(bar));
@@ -344,21 +344,95 @@ fn bars_stand_on_zero_with_an_error_bar_about_the_mean() {
     near(shape[0], (0.6, 20.0));
     near(shape[1], (1.4, 0.0));
     let (low, high) = limits(&VALUES, Spread::Sd(1.0)).unwrap();
+    let sd = (high - low) / 2.0;
     let lines = points(&p, g, &drawn[1]);
     near(lines[0], (1.0, 20.0));
-    near(lines[1], (1.0, high));
-    near(lines[3], (1.0, low));
+    near(lines[1], (1.0, 20.0 + sd));
+    near(lines[3], (1.0, 20.0 - sd));
     // only the upper half, and the outliers when they are asked for
     let direction = ErrorDirection::Plus;
     with_form(&mut p, g, |f| f.bar = Some(BoxBar { direction, outliers: true, ..bar }));
     let drawn = items(&p, g);
     assert_eq!((drawn.len(), points(&p, g, &drawn[1]).len()), (3, 4));
-    // a count is on a scale of its own
-    with_form(&mut p, g, |f| f.bar = Some(BoxBar { value: BarValue::Count, outliers: true, ..bar }));
+    // a count is on a scale of its own: no percentiles, no outliers, no lines through the means of the data
+    let mut count = BoxBar { value: BarValue::Count, outliers: true, error: RangeKind::Perc10To90.into(), ..bar };
+    with_form(&mut p, g, |f| {
+        f.bar = Some(count);
+        f.connect.mean = Some(ConnectLine::default());
+    });
     let drawn = items(&p, g);
     assert_eq!(drawn.len(), 1);
     near(points(&p, g, &drawn[0])[0], (0.6, 16.0));
     assert!(layout_geometry(&p, g).unwrap()[0].y.max < 20.0);
+    count.error = BoxRange { coef: 2.0, ..RangeKind::Constant.into() };
+    with_form(&mut p, g, |f| f.bar = Some(count));
+    let drawn = items(&p, g);
+    assert_eq!(drawn.len(), 2, "still no outliers");
+    near(points(&p, g, &drawn[1])[1], (1.0, 18.0));
+}
+
+#[test]
+fn the_upper_half_of_an_error_bar_is_above_the_bar() {
+    let (mut p, g) = graph(&[&VALUES]);
+    let mut lines = |value, error: RangeKind, direction| {
+        with_form(&mut p, g, |f| f.bar = Some(BoxBar { value, error: error.into(), direction, outliers: false }));
+        let drawn = items(&p, g);
+        drawn.get(1).map(|i| points(&p, g, i)).unwrap_or_default()
+    };
+    let (low, high) = limits(&VALUES, Spread::Sd(1.0)).unwrap();
+    let sd = (high - low) / 2.0;
+    // from the top of the highest bar up, from that of the lowest down
+    let up = lines(BarValue::Max, RangeKind::Sd, ErrorDirection::Plus);
+    assert_eq!(up.len(), 4);
+    near(up[1], (1.0, 58.0 + sd));
+    let down = lines(BarValue::Min, RangeKind::Sd, ErrorDirection::Minus);
+    assert_eq!(down.len(), 4);
+    near(down[1], (1.0, 12.0 - sd));
+    // percentiles stay where they are, and the 90th is below the highest value
+    assert!(lines(BarValue::Max, RangeKind::Perc10To90, ErrorDirection::Plus).is_empty());
+    let below = lines(BarValue::Max, RangeKind::Perc10To90, ErrorDirection::Both);
+    assert_eq!(below.len(), 4);
+    near(below[1], (1.0, 15.0));
+}
+
+#[test]
+fn equal_values_have_the_axis_of_one_value() {
+    for column in [vec![0.1; 3], vec![0.7; 7]] {
+        let (mut p, g) = graph(&[&column]);
+        let axis = |p: &Project| {
+            let geom = layout_geometry(p, g).unwrap().remove(0);
+            (geom.y.min, geom.y.max)
+        };
+        let want = {
+            let (p, g) = graph(&[&column[..1]]);
+            let geom = layout_geometry(&p, g).unwrap().remove(0);
+            (geom.y.min, geom.y.max)
+        };
+        assert_eq!(axis(&p), want);
+        for kind in [RangeKind::Sd, RangeKind::Se, RangeKind::Confidence, RangeKind::Perc5To95] {
+            with_form(&mut p, g, |f| {
+                *f = BoxForm { style: BoxStyle::NoBox, whisker: kind.into(), ..Default::default() };
+                f.connect.mean = Some(ConnectLine::default());
+            });
+            assert_eq!(axis(&p), want, "{kind:?}");
+        }
+    }
+}
+
+#[test]
+fn the_axis_reaches_the_lines_from_box_to_box() {
+    let shifted: Vec<f64> = VALUES.iter().map(|v| v + 1.0).collect();
+    let (mut p, g) = graph(&[&VALUES, &shifted]);
+    with_form(&mut p, g, |f| {
+        *f = BoxForm { range: RangeKind::Se.into(), whisker: RangeKind::None.into(), ..bare() };
+    });
+    let axis = |p: &Project| layout_geometry(p, g).unwrap().remove(0).y;
+    assert!(axis(&p).max < 38.0);
+    with_form(&mut p, g, |f| {
+        f.connect.percentiles = Some(ConnectLine::default());
+        f.connect.at = vec![0.0, 100.0];
+    });
+    assert!(axis(&p).min <= 12.0 && axis(&p).max >= 59.0);
 }
 
 #[test]
@@ -383,6 +457,28 @@ fn on_a_logarithmic_axis_a_box_below_zero_is_cut_at_the_axis() {
     let drawn = items(&p, g);
     let Item::Rect { rect, .. } = &drawn[0] else { panic!("no box") };
     assert!((rect.y + rect.h - (geom.frame.y + geom.frame.h)).abs() < 0.02, "the lower end is below zero");
+}
+
+#[test]
+fn on_a_logarithmic_axis_values_that_it_cannot_show_are_left_out_as_ever() {
+    let on_log = |column: &[f64]| {
+        let (mut p, g) = graph(&[column]);
+        layer(&mut p, g).y_axis.scale = ScaleKind::Log10;
+        let y = layout_geometry(&p, g).unwrap().remove(0).y;
+        (items(&p, g), y.min, y.max)
+    };
+    let boxes = |drawn: &[Item]| drawn.iter().filter(|i| matches!(i, Item::Rect { .. })).count();
+    // the first quartile is -1: no box, as before the ranges could be chosen
+    assert_eq!(boxes(&on_log(&[-3.0, -1.0, 5.0, 40.0, 200.0]).0), 0);
+    // the box starts at 0.5, and the whisker to -1 is not drawn: median, upper whisker and its cap
+    let (drawn, ..) = on_log(&[-1.0, 0.5, 3.0, 40.0, 200.0]);
+    assert_eq!(boxes(&drawn), 1);
+    let Item::Path { d, .. } = &drawn[1] else { panic!("no lines") };
+    assert_eq!(d.matches('M').count(), 3, "{d}");
+    // the mean of 20 is no end of the axis, which has the one value it can show
+    let (drawn, low, high) = on_log(&[0.0, 0.0, 0.0, 0.0, 100.0]);
+    let (_, one_low, one_high) = on_log(&[100.0]);
+    assert_eq!((boxes(&drawn), low, high), (0, one_low, one_high));
 }
 
 #[test]

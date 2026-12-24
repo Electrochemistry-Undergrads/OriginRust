@@ -49,16 +49,45 @@ fn whisker_ends(b: &BoxStats, form: &BoxForm) -> (Option<f64>, Option<f64>) {
         None if form.style == BoxStyle::NoBox => form.direction,
         None => ErrorDirection::Both,
     };
+    // The upper half of an error bar is above the top of the bar: percentiles can be on one side of it.
+    let (below, above) = (b.bar.unwrap_or(f64::INFINITY), b.bar.unwrap_or(f64::NEG_INFINITY));
     let end = |v: f64, on: bool| Some(v).filter(|v| on && v.is_finite());
-    (end(b.whisker_low, direction != ErrorDirection::Plus), end(b.whisker_high, direction != ErrorDirection::Minus))
+    let low = end(b.whisker_low, direction != ErrorDirection::Plus && b.whisker_low <= below);
+    (low, end(b.whisker_high, direction != ErrorDirection::Minus && b.whisker_high >= above))
 }
 
 fn shows_outliers(form: &BoxForm) -> bool {
     form.bar.map_or(form.outliers.show, |bar| bar.outliers)
 }
 
+/// What a line from box to box joins.
+#[derive(Copy, Clone)]
+enum Joined {
+    Mean,
+    /// In percent.
+    Percentile(f64),
+}
+
+impl Joined {
+    fn of(self, b: &BoxStats) -> f64 {
+        match self {
+            Joined::Mean => b.mean,
+            Joined::Percentile(p) => quantile_origin(&b.values, p.clamp(0.0, 100.0) / 100.0),
+        }
+    }
+}
+
+/// The lines from box to box that are drawn. There are none on bars that are not on the scale of the data.
+fn joined(form: &BoxForm) -> Vec<(ConnectLine, Joined)> {
+    let c = &form.connect;
+    let percentiles = c.at.iter().map(|p| (c.percentiles, Joined::Percentile(*p)));
+    let all = [(c.mean, Joined::Mean), (c.median, Joined::Percentile(50.0))].into_iter().chain(percentiles);
+    let on = form.bar.is_none_or(|bar| bar.value.is_location());
+    all.filter_map(|(line, what)| Some((line.filter(|l| on && l.width_pt > 0.0)?, what))).collect()
+}
+
 /// The values that the picture of a box reaches to, for the range of the axis.
-pub(crate) fn extent<'a>(b: &'a BoxStats, look: &'a BoxLook) -> impl Iterator<Item = f64> + 'a {
+pub(crate) fn extent(b: &BoxStats, look: &BoxLook) -> impl Iterator<Item = f64> {
     let form = &look.form;
     let mut ends = Vec::new();
     let mut add_pair = |p: Option<(f64, f64)>| ends.extend(p.iter().flat_map(|p| [p.0, p.1]));
@@ -70,12 +99,23 @@ pub(crate) fn extent<'a>(b: &'a BoxStats, look: &'a BoxLook) -> impl Iterator<It
         add_pair(b.notch);
         let marks = form.marks.shown();
         ends.extend(marks.map(|(p, _)| quantile_origin(&b.values, p / 100.0)));
-        ends.push(b.mean);
     }
     ends.extend(low.into_iter().chain(high));
+    ends.extend(b.outliers.iter().filter(|_| shows_outliers(form)));
     // A bar can stand for a number that is not on the scale of the data.
-    ends.push(b.bar.unwrap_or(b.median));
-    ends.into_iter().chain(b.outliers.iter().copied().filter(|_| shows_outliers(form)))
+    ends.extend(b.bar);
+    let mut inner = Vec::new();
+    if form.bar.is_none() {
+        inner.extend([b.median, b.mean]);
+    }
+    inner.extend(joined(form).iter().map(|(_, what)| what.of(b)));
+    // Only what is further out than the rest: a mean between values that a log axis cannot show is no end of the axis.
+    for v in inner {
+        if !(ends.iter().any(|e| *e <= v) && ends.iter().any(|e| *e >= v)) {
+            ends.push(v);
+        }
+    }
+    ends.into_iter()
 }
 
 /// The page points of one box: `x` in axis units, `y` in the units of the data.
@@ -89,12 +129,14 @@ impl Place<'_> {
         self.geom.checked_data_to_page(self.pd.display_x(x), self.pd.display_y(y))
     }
 
-    /// As [`Place::at`] for the edge of a shape: one that the axis cannot show (zero or less on a log axis) is at
-    /// the lower end of the axis.
-    fn edge(&self, x: f64, y: f64) -> Option<Point> {
+    /// As [`Place::at`] for the end of a shape that is computed as a distance: one that the axis cannot show (the mean
+    /// less an SD below zero on a log axis) is at the end of the axis. `computed` is false for the ends that are among
+    /// the data; what the axis cannot show of those is left out, as a point is.
+    fn edge(&self, x: f64, y: f64, computed: bool) -> Option<Point> {
         let shown = self.pd.display_y(y);
-        if shown.is_finite() && !self.geom.y.scale.accepts(shown) {
-            return self.geom.checked_data_to_page(self.pd.display_x(x), self.geom.y.min.min(self.geom.y.max));
+        if computed && shown.is_finite() && !self.geom.y.scale.accepts(shown) {
+            let (low, high) = (self.geom.y.min.min(self.geom.y.max), self.geom.y.min.max(self.geom.y.max));
+            return self.geom.checked_data_to_page(self.pd.display_x(x), if shown >= high { high } else { low });
         }
         self.at(x, y)
     }
@@ -259,31 +301,33 @@ fn sides(b: &BoxStats) -> (f64, f64) {
 fn box_shape(place: &Place, b: &BoxStats, form: &BoxForm) -> Option<Shape> {
     let (low, high) = b.range?;
     let (l, r) = sides(b);
+    let computed = form.style.has_range() && form.range.kind.is_distance();
     match form.style {
         BoxStyle::NoBox | BoxStyle::IShaped => None,
-        BoxStyle::Box => Some(rect(place.edge(l, low).zip(place.edge(r, high))?)),
+        BoxStyle::Box => Some(rect(place.edge(l, low, computed).zip(place.edge(r, high, computed))?)),
         BoxStyle::Diamond => {
             let middle = (low + high) / 2.0;
             let corners = [(b.pos, high), (r, middle), (b.pos, low), (l, middle)];
-            Path::polygon(&corners.map(|(x, y)| place.edge(x, y))).map(Shape::Path)
+            Path::polygon(&corners.map(|(x, y)| place.edge(x, y, computed))).map(Shape::Path)
         }
         BoxStyle::Notched => {
             let (a, c) = b.notch?;
             let depth = b.width * NOTCH_DEPTH;
             // Clockwise from the upper left corner. The notch of a small sample goes beyond the box, as in the paper.
+            // The quartiles and the median are among the data, the ends of the notch are computed.
             let corners = [
-                (l, high),
-                (r, high),
-                (r, c),
-                (r - depth, b.median),
-                (r, a),
-                (r, low),
-                (l, low),
-                (l, a),
-                (l + depth, b.median),
-                (l, c),
+                (l, high, false),
+                (r, high, false),
+                (r, c, true),
+                (r - depth, b.median, false),
+                (r, a, true),
+                (r, low, false),
+                (l, low, false),
+                (l, a, true),
+                (l + depth, b.median, false),
+                (l, c, true),
             ];
-            Path::polygon(&corners.map(|(x, y)| place.edge(x, y))).map(Shape::Path)
+            Path::polygon(&corners.map(|(x, y, computed)| place.edge(x, y, computed))).map(Shape::Path)
         }
     }
 }
@@ -291,7 +335,7 @@ fn box_shape(place: &Place, b: &BoxStats, form: &BoxForm) -> Option<Shape> {
 /// The bar from 0, or from the lower end of an axis without a 0.
 fn bar_shape(place: &Place, b: &BoxStats, top: f64) -> Option<Shape> {
     let (l, r) = sides(b);
-    Some(rect(place.edge(l, 0.0).zip(place.at(r, top))?))
+    Some(rect(place.edge(l, 0.0, true).zip(place.at(r, top))?))
 }
 
 /// Half the width of a box at the height `y`.
@@ -331,17 +375,22 @@ fn box_lines(place: &Place, b: &BoxStats, form: &BoxForm) -> Path {
     let (low, high) = whisker_ends(b, form);
     // A whisker starts at the edge of the box. Without a box, or where it ends inside the box, it starts in the middle.
     let spread = form.bar.as_ref().map_or(&form.whisker, |bar| &bar.error);
-    let about_mean = matches!(spread.kind, RangeKind::Sd | RangeKind::Se | RangeKind::Constant | RangeKind::Confidence);
-    let middle = b.bar.unwrap_or(if about_mean { b.mean } else { b.median });
+    let computed = spread.kind.is_distance();
+    let middle = b.bar.unwrap_or(if computed { b.mean } else { b.median });
     let closed = form.bar.is_none() && !matches!(form.style, BoxStyle::NoBox | BoxStyle::IShaped);
     let (from_low, from_high) = b.range.filter(|_| closed).unwrap_or((f64::INFINITY, f64::NEG_INFINITY));
+    let mut whisker = |end: f64, edge: Option<f64>| {
+        let from = match edge {
+            Some(edge) => place.edge(b.pos, edge, form.style.has_range() && form.range.kind.is_distance()),
+            None => place.edge(b.pos, middle, computed),
+        };
+        path.line(from, place.edge(b.pos, end, computed));
+    };
     if let Some(high) = high {
-        let from = if high >= from_high && from_high.is_finite() { from_high } else { middle };
-        path.line(place.edge(b.pos, from), place.edge(b.pos, high));
+        whisker(high, Some(from_high).filter(|from| high >= *from && from.is_finite()));
     }
     if let Some(low) = low {
-        let from = if low <= from_low && from_low.is_finite() { from_low } else { middle };
-        path.line(place.edge(b.pos, from), place.edge(b.pos, low));
+        whisker(low, Some(from_low).filter(|from| low <= *from && from.is_finite()));
     }
     let cap = form.caps_pct.map_or(BOX_CAP, |pct| b.width * pct.clamp(0.0, 100.0) / 100.0) / 2.0;
     if cap > 0.0 {
@@ -391,14 +440,12 @@ pub(crate) fn draw_connect_lines(out: &mut Vec<Item>, pds: &[PlotData], geom: &L
     together.sort_by(|a, b| a.1.pos.total_cmp(&b.1.pos));
     chains.push(together);
     for chain in chains.iter().filter(|c| c.len() > 1) {
-        let connect = &chain[0].0.plot.decor.boxes.form.connect;
         let color = chain[0].0.plot.symbol.color;
-        let mut join = |line: &Option<ConnectLine>, value: &dyn Fn(&BoxStats) -> f64| {
-            let Some(line) = line.as_ref().filter(|l| l.width_pt > 0.0) else { return };
+        for (line, what) in joined(&chain[0].0.plot.decor.boxes.form) {
             // One path for each run of boxes, so that the dashes go on from box to box.
             let mut path = Path::default();
             let points: Vec<Option<Point>> =
-                chain.iter().map(|(pd, b)| Place { pd, geom }.at(b.pos, value(b))).collect();
+                chain.iter().map(|(pd, b)| Place { pd, geom }.at(b.pos, what.of(b))).collect();
             for run in points.split(Option::is_none).filter(|r| r.len() > 1) {
                 for (k, (x, y)) in run.iter().flatten().enumerate() {
                     if k == 0 { move_to(&mut path.0, *x, *y) } else { line_to(&mut path.0, *x, *y) }
@@ -414,11 +461,6 @@ pub(crate) fn draw_connect_lines(out: &mut Vec<Item>, pds: &[PlotData], geom: &L
                 };
                 out.push(Item::Path { d: path.0, fill: None, stroke: Some(line_stroke(&style)) });
             }
-        };
-        join(&connect.mean, &|b| b.mean);
-        join(&connect.median, &|b| b.median);
-        for p in &connect.at {
-            join(&connect.percentiles, &|b| quantile_origin(&b.values, p.clamp(0.0, 100.0) / 100.0));
         }
     }
 }

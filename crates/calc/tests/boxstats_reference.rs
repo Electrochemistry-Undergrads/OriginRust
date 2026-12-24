@@ -3,7 +3,7 @@
 #[path = "fixtures/boxstats.rs"]
 mod fixtures;
 
-use argos_calc::boxstats::{Spread, Summary, is_extreme, limits, median_notch, summary};
+use argos_calc::boxstats::{Spread, Summary, error_bar, is_extreme, limits, median_notch, summary};
 use fixtures::CASES;
 
 fn sorted(v: &[f64]) -> Vec<f64> {
@@ -43,6 +43,34 @@ fn notches_and_the_heights_of_bars_match_the_reference() {
             near(&format!("{} {what:?}", c.name), summary(&v, what).unwrap(), want, 0.0);
         }
     }
+}
+
+/// A range that is a distance from the mean in the reference is the same distance from the top of a bar, and the other
+/// ranges stay where they are.
+#[test]
+fn error_bars_stand_on_the_top_of_the_bar() {
+    for c in CASES {
+        let v = sorted(c.values);
+        let size = v.iter().fold(0.0f64, |a, x| a.max(x.abs()));
+        for &(spread, low, high) in c.limits {
+            let distance =
+                matches!(spread, Spread::Sd(_) | Spread::Se(_) | Spread::Constant(_) | Spread::Confidence(_));
+            for &(bar, top) in c.summaries {
+                let what = format!("{} {spread:?} on {bar:?}", c.name);
+                let got = error_bar(&v, spread, bar);
+                if !distance && !bar.is_location() {
+                    assert_eq!(got, None, "{what}");
+                    continue;
+                }
+                let half = (high - low) / 2.0;
+                let (a, b) = got.unwrap_or_else(|| panic!("{what}: no error bar"));
+                near(&what, a, if distance { top - half } else { low }, size + top.abs());
+                near(&what, b, if distance { top + half } else { high }, size + top.abs());
+            }
+        }
+    }
+    assert_eq!(error_bar(&[4.0], Spread::Sd(1.0), Summary::Count), None, "one value has no SD");
+    assert_eq!(error_bar(&[-1.0, 2.0], Spread::Sd(1.0), Summary::GeometricMean), None, "no bar");
 }
 
 #[test]

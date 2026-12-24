@@ -193,7 +193,7 @@ fn style_schema() -> Value {
                 "box_error",
                 t(
                     "string",
-                    "Box charts with box_bar: the error bar: sd (default) or another range of whisker_range, geosd, geose or geoci; + or - before it draws one half alone.",
+                    "Box charts with box_bar: the error bar: sd (default) or another range of whisker_range, geosd, geose or geoci; + or - before it draws one half alone. Bars of n, sum, sd and se start without one and take sd, se, constant and ci.",
                 ),
             ),
             (

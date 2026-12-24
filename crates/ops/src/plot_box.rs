@@ -140,20 +140,27 @@ fn form_with(s: &Style, base: BoxForm) -> Result<BoxForm> {
             "geomean" => Some(BarValue::GeometricMean),
             _ => bail!("--box-bar {v}: choose none, mean, n, median, min, max, sum, sd, se or geomean"),
         };
-        form.bar = value.map(|value| BoxBar { value, ..form.bar.unwrap_or_default() });
+        form.bar = value.map(|value| {
+            let mut bar = form.bar.unwrap_or_default();
+            bar.set_value(value);
+            bar
+        });
     }
     if let Some(e) = &s.box_error {
         let Some(bar) = &mut form.bar else { bail!("--box-error needs --box-bar, bars in place of the boxes") };
-        if !bar.value.is_location() {
-            bail!("--box-error: a count, a sum, an SD or an SE is not on the scale of the data and has no error bar");
-        }
         // +SD and -SD are the upper and the lower half alone.
         let (direction, text) = match e.trim().split_at_checked(1) {
             Some(("+", rest)) => (ErrorDirection::Plus, rest),
             Some(("-", rest)) => (ErrorDirection::Minus, rest),
             _ => (ErrorDirection::Both, e.trim()),
         };
-        (bar.direction, bar.error) = (direction, range("--box-error", text, &RangeKind::ERROR)?);
+        let error = range("--box-error", text, &RangeKind::ERROR)?;
+        if !bar.value.error_ranges().contains(&error.kind) {
+            bail!(
+                "--box-error {e}: a bar of N, a sum, an SD or an SE is not on the scale of the data; choose sd, se, constant, ci or none"
+            );
+        }
+        (bar.direction, bar.error) = (direction, error);
     }
     if let Some(list) = &s.box_percentiles {
         percentiles(&mut form.marks, list)?;
@@ -303,8 +310,11 @@ mod tests {
         assert_eq!((bar.value, bar.direction), (BarValue::GeometricMean, ErrorDirection::Plus));
         assert_eq!((bar.error.kind, bar.error.level), (RangeKind::GeometricConfidence, 90.0));
         assert!(form(|s| s.box_error = Some("sd".into())).unwrap_err().to_string().contains("--box-bar"));
-        let n = form(|s| (s.box_bar, s.box_error) = (Some("n".into()), Some("sd".into())));
-        assert!(n.unwrap_err().to_string().contains("has no error bar"));
+        // a count starts without an error bar and can have one that is a distance
+        let n = |e: Option<&str>| form(|s| (s.box_bar, s.box_error) = (Some("n".into()), e.map(Into::into)));
+        assert_eq!(n(None).unwrap().bar.unwrap().error.kind, RangeKind::None);
+        assert_eq!(n(Some("sd")).unwrap().bar.unwrap().error.kind, RangeKind::Sd);
+        assert!(n(Some("10-90")).unwrap_err().to_string().contains("not on the scale of the data"));
 
         let marks = form(|s| s.box_percentiles = Some("max,1%,5".into())).unwrap().marks;
         assert!(marks.max.is_some() && marks.p1.is_some() && marks.min.is_none() && marks.median.is_none());

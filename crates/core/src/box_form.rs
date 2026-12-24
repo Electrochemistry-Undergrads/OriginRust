@@ -109,6 +109,16 @@ impl RangeKind {
         RangeKind::GeometricConfidence,
     ];
 
+    /// The ranges of the error bar of a bar that is not on the scale of the data.
+    pub const DISTANCE: [RangeKind; 5] =
+        [RangeKind::None, RangeKind::Sd, RangeKind::Se, RangeKind::Constant, RangeKind::Confidence];
+
+    /// Whether the range is a distance on both sides of the mean, or of the top of a bar, and not two places among the
+    /// data.
+    pub fn is_distance(self) -> bool {
+        matches!(self, RangeKind::Sd | RangeKind::Se | RangeKind::Constant | RangeKind::Confidence)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             RangeKind::None => "None",
@@ -260,11 +270,14 @@ impl BarValue {
         }
     }
 
-    /// Whether the height is on the scale of the data, where the ranges of the values are too. A count, a sum or a
-    /// standard deviation has no error bar.
+    /// Whether the height is on the scale of the data. A count, a sum or a standard deviation is not.
     pub fn is_location(self) -> bool {
-        use BarValue::*;
-        matches!(self, Mean | Median | Min | Max | GeometricMean)
+        self.summary().is_location()
+    }
+
+    /// The ranges that an error bar on the bar can have.
+    pub fn error_ranges(self) -> &'static [RangeKind] {
+        if self.is_location() { &RangeKind::ERROR } else { &RangeKind::DISTANCE }
     }
 }
 
@@ -281,6 +294,17 @@ pub struct BoxBar {
 impl Default for BoxBar {
     fn default() -> BoxBar {
         BoxBar { value: BarValue::Mean, error: RangeKind::Sd.into(), direction: ErrorDirection::Both, outliers: false }
+    }
+}
+
+impl BoxBar {
+    /// Another height. A count, a sum, an SD or an SE starts without an error bar: the spread of the values is not that
+    /// of such a number.
+    pub fn set_value(&mut self, value: BarValue) {
+        if value != self.value && !value.is_location() {
+            self.error = RangeKind::None.into();
+        }
+        self.value = value;
     }
 }
 

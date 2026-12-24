@@ -86,6 +86,7 @@ mod peak_results;
 mod power;
 mod recent;
 mod recent_lists;
+mod reduce_by_group;
 mod rug;
 mod safety_nets;
 mod save_window;

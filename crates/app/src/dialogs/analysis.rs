@@ -235,6 +235,8 @@ pub enum AnalysisKind {
     SubtractLine,
     ReduceDup,
     ReduceX,
+    /// Reduce by Group (T801; options in `reduce_group_options.rs`).
+    ReduceByGroup,
     TranslateX,
     TranslateY,
     MedianFilter,
@@ -391,6 +393,7 @@ impl AnalysisKind {
             AnalysisKind::SubtractLine => "Subtract Straight Line...",
             AnalysisKind::ReduceDup => "Reduce Duplicate X Data...",
             AnalysisKind::ReduceX => "Reduce to Evenly Spaced X...",
+            AnalysisKind::ReduceByGroup => "Reduce by Group...",
             AnalysisKind::TranslateX => "Curve Translate X...",
             AnalysisKind::TranslateY => "Curve Translate Y...",
             AnalysisKind::MedianFilter => "Median Filter...",
@@ -513,6 +516,7 @@ impl AnalysisKind {
             "subtract-line" => AnalysisKind::SubtractLine,
             "reduce-dup" => AnalysisKind::ReduceDup,
             "reduce-x" => AnalysisKind::ReduceX,
+            "reduce-group" => AnalysisKind::ReduceByGroup,
             "translate-x" => AnalysisKind::TranslateX,
             "translate-y" => AnalysisKind::TranslateY,
             "median-filter" => AnalysisKind::MedianFilter,
@@ -1675,6 +1679,8 @@ impl AnalysisDialog {
             super::rm_options::RmState::new(kind == AnalysisKind::RmAnova2, &chosen, sheet_columns.len())
         };
         let anova = super::anova_options::AnovaState::new(sheet, &columns);
+        let mut manip = super::manip_options::ManipOptions::new(x_lo, x_hi);
+        manip.group.set_input(project, &columns, &sheet_columns);
         let mut dialog = AnalysisDialog {
             peak_themes: None,
             theme_name: String::new(),
@@ -1775,7 +1781,7 @@ impl AnalysisDialog {
             xyz,
             rm,
             discfreq: Default::default(),
-            manip: super::manip_options::ManipOptions::new(x_lo, x_hi),
+            manip,
             sheet_columns,
             problem: None,
             picker: None,
@@ -2462,6 +2468,7 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine
             | AnalysisKind::ReduceDup
             | AnalysisKind::ReduceX
+            | AnalysisKind::ReduceByGroup
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
             | AnalysisKind::MedianFilter => self.manip.tool(self.kind),
@@ -2947,9 +2954,13 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine
             | AnalysisKind::ReduceDup
             | AnalysisKind::ReduceX
+            | AnalysisKind::ReduceByGroup
             | AnalysisKind::TranslateX
             | AnalysisKind::TranslateY
-            | AnalysisKind::MedianFilter => self.manip.options(ui, self.kind),
+            | AnalysisKind::MedianFilter => {
+                self.manip.group.all_rows = self.row_mode == RowMode::All;
+                self.manip.options(ui, self.kind);
+            }
             AnalysisKind::Fsd => fsd_options(ui, &mut self.fsd),
             AnalysisKind::SubtractRef => {
                 self.reference_options(ui);
@@ -4097,6 +4108,7 @@ impl AnalysisDialog {
             AnalysisKind::PolygonArea => "polyarea",
             AnalysisKind::XyzArea => "xyzarea",
             AnalysisKind::ReduceDup => "reducedup",
+            AnalysisKind::ReduceByGroup => "reducexy",
             // Origin's X-Function names for these were not looked up; the title shows the tool alone.
             AnalysisKind::Crosstab
             | AnalysisKind::GraphSummary
@@ -4305,6 +4317,7 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine => "Subtract the straight line through two points from the input curves",
             AnalysisKind::ReduceDup => "Replace the points that share an X value by one point",
             AnalysisKind::ReduceX => "Reduce the input curves to evenly spaced X values",
+            AnalysisKind::ReduceByGroup => "Divide the points into groups and merge each group into one point",
             AnalysisKind::TranslateX => "Shift the input curves horizontally",
             AnalysisKind::TranslateY => "Shift the input curves vertically",
             AnalysisKind::MedianFilter => "Replace each point by the median of the points around it",
@@ -4524,9 +4537,9 @@ impl AnalysisDialog {
             AnalysisKind::SubtractLine | AnalysisKind::TranslateY | AnalysisKind::MedianFilter | AnalysisKind::Fsd => {
                 "New columns beside the input"
             }
-            AnalysisKind::ReduceDup | AnalysisKind::ReduceX | AnalysisKind::TranslateX => {
-                "The curves in a new sheet with their own X column"
-            }
+            AnalysisKind::ReduceByGroup => "New columns at the end of the sheet (ReducedX1, ReducedY1, ...)",
+            AnalysisKind::ReduceDup => "New columns at the end of the sheet (ReduceDupX1, ReduceDupY1, ...)",
+            AnalysisKind::ReduceX | AnalysisKind::TranslateX => "The curves in a new sheet with their own X column",
         }
     }
 
@@ -4614,6 +4627,7 @@ impl AnalysisDialog {
         if self.kind == AnalysisKind::Anova {
             self.anova.pick(sheet, &columns);
         }
+        self.manip.group.set_input(project, &columns, &self.sheet_columns);
         self.columns = columns;
         self.preview_request = None;
         // A new choice of input starts a new set of results.
@@ -4834,6 +4848,12 @@ impl AnalysisDialog {
         {
             let col = |i: usize| s.columns.get(i).and_then(|c| c.numeric()).map(<[f64]>::to_vec);
             (col(0).ok_or("no result")?, col(1).ok_or("no result")?)
+        } else if let [rx, ry, ..] = report.new_columns[..]
+            && copy.column(rx).is_some_and(|c| c.designation == argos_core::Designation::X)
+        {
+            // An X and Y pair at the end of the input sheet.
+            let values = |id| copy.column(id).and_then(|c| c.numeric()).map(<[f64]>::to_vec).ok_or("no result");
+            (values(rx)?, values(ry)?)
         } else if let Some(id) = report.new_columns.first() {
             let c = copy.column(*id).and_then(|c| c.numeric()).ok_or("the result has no numbers")?;
             ((0..c.len()).map(|i| x.get(i).copied().unwrap_or(f64::NAN)).collect(), c.to_vec())

@@ -2057,6 +2057,7 @@ fn worksheet_menu() -> Vec<Entry> {
         item("Pivot Table...", Cmd::PivotTable),
         item("Time Series Pivot...", Cmd::Analyze(AnalysisKind::TimePivot)),
         item("Reduce Rows...", Cmd::Reshape(ReshapeKind::Reduce)),
+        item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
         item("Transpose...", Cmd::Reshape(ReshapeKind::Transpose)),
         item("Stack Columns...", Cmd::Reshape(ReshapeKind::Stack)),
         item("Unstack Columns...", Cmd::Reshape(ReshapeKind::Unstack)),
@@ -2118,6 +2119,7 @@ fn analysis_menu() -> Vec<Entry> {
                 item("Subtract Straight Line...", Cmd::Analyze(AnalysisKind::SubtractLine)),
                 item("Reduce Duplicate X Data...", Cmd::Analyze(AnalysisKind::ReduceDup)),
                 item("Reduce to Evenly Spaced X...", Cmd::Analyze(AnalysisKind::ReduceX)),
+                item("Reduce by Group...", Cmd::Analyze(AnalysisKind::ReduceByGroup)),
                 item("Curve Translate X...", Cmd::Analyze(AnalysisKind::TranslateX)),
                 // Argos's own: the same window along Y.
                 item("Curve Translate Y...", Cmd::Analyze(AnalysisKind::TranslateY)),

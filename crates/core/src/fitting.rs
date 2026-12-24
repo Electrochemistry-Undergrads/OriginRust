@@ -34,13 +34,16 @@ pub use argos_fit::compare::{Comparison, Ranked, Verdict};
 mod datasets;
 pub mod find_xy;
 mod more;
+pub mod residuals;
 mod surface;
 use argos_fit::bands::FittedParameters;
 pub use argos_fit::nlsf::Algorithm;
+use argos_fit::residuals::{FitPoints, function_points, point_weights};
 use argos_fit::{Bands, FitError, FitReport};
 pub use datasets::{CompareDatasetsOptions, CompareDatasetsOutcome, ImplicitOutcome, ImplicitRequest};
 pub use find_xy::FindOptions;
 pub use more::{BestSubsetOutcome, BestSubsetRequest, CompareOutcome, MultiRegOutcome, MultiRegRequest, RankOutcome};
+pub use residuals::{ResidualColumn, ResidualOptions, ResidualOutcome, ResidualPlot, ResidualType};
 pub use surface::{SURFACE_CATEGORY, surface_columns, surface_functions};
 
 /// Which kind of model is fitted. It decides the name of the report sheet
@@ -191,6 +194,9 @@ pub struct FitRequest {
     pub find_x: Option<FindOptions>,
     /// Origin's "Find Y from X", the same the other way round.
     pub find_y: Option<FindOptions>,
+    /// Residual analysis: further residuals, outliers, the lack-of-fit test and residual plots ([`residuals`]). Empty by
+    /// default. Not for surface fits.
+    pub residuals: ResidualOptions,
 }
 
 impl FitRequest {
@@ -224,6 +230,7 @@ impl FitRequest {
             rout: None,
             find_x: None,
             find_y: None,
+            residuals: ResidualOptions::default(),
         }
     }
 }
@@ -264,6 +271,9 @@ pub struct FitData {
 /// Computes the bands of a fitted model at the given x values and confidence level.
 pub type BandFn = Box<dyn Fn(&[f64], f64) -> Result<Bands, FitError>>;
 
+/// Gives the points of a fit with their weights and leverages, one per row that the engine received.
+pub type PointsFn = Box<dyn Fn() -> FitPoints>;
+
 /// What a fit engine returns: the report and the fitted model as a function of x, for the curve.
 pub struct FittedModel {
     pub report: FitReport,
@@ -277,6 +287,8 @@ pub struct FittedModel {
     /// The curve in the form that Find X from Y and Find Y from X keep; `None` for an engine without one (a request
     /// for them is then an error).
     pub saved: Option<find_xy::SavedCurve>,
+    /// The points as the residual analysis needs them; `None` for an engine that knows the regular residuals only.
+    pub points: Option<PointsFn>,
 }
 
 /// One band column of the curve sheet.
@@ -303,6 +315,8 @@ pub struct FitOutcome {
     /// Indices of the sheets of Find X from Y and Find Y from X, when they were asked for.
     pub find_x_sheet: Option<usize>,
     pub find_y_sheet: Option<usize>,
+    /// The residual analysis, when one was asked for.
+    pub residuals: Option<Box<ResidualOutcome>>,
     pub fitted_column: ColumnId,
     pub residual_column: ColumnId,
     pub curve_x: ColumnId,
@@ -650,6 +664,13 @@ impl Project {
             }
         };
 
+        let independent =
+            residuals::Independent { name: x_name.clone(), units: x_units.clone(), values: data.x.as_slice() };
+        let points = fitted.points.as_ref().filter(|_| !request.residuals.is_empty()).map(|f| f());
+        let mut analysis =
+            residuals::prepare(&request.residuals, &mut report, &data.y, vec![independent], points, first)?;
+        let residual_labels = residuals::Labels { source: &source_name, units: &y_units, model: &report.model };
+
         // ----- change the project ----------------------------------------------------------
         let align = |values: &[f64]| {
             let mut out = vec![f64::NAN; n_rows];
@@ -660,7 +681,7 @@ impl Project {
         let residuals = align(&report.residuals);
         let fitted_id = self.new_column_id();
         let residual_id = self.new_column_id();
-        {
+        let residual_at = {
             let ws = &mut self.workbook_mut(book_id).expect("workbook exists").sheets[sheet_index];
             let mut at = ws.column_index(id).expect("source column exists") + 1;
             while at < ws.columns.len()
@@ -682,6 +703,10 @@ impl Project {
                     .with_labels(&format!("Residual of {source_name}"), &y_units, &report.model)
                     .as_fit_result(),
             );
+            at + 1
+        };
+        if let Some(a) = &mut analysis {
+            self.add_residual_columns(a, book_id, sheet_index, residual_at, &residual_labels);
         }
 
         let sheets = &self.workbook(book_id).expect("workbook exists").sheets;
@@ -719,7 +744,10 @@ impl Project {
         }
         matrix_columns(self, &mut param_ws, &report, request);
 
-        let rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        let mut rows = stats_rows(&report, &fitted.derived, &source_label, &rows_note);
+        if let Some(a) = &analysis {
+            a.add_rows(&mut rows);
+        }
         sheet_column(
             self,
             &mut stats_ws,
@@ -868,6 +896,8 @@ impl Project {
             }
         }
 
+        let residuals = analysis.map(|a| Box::new(self.add_residual_results(a, book_id, &residual_labels)));
+
         let r2 = if report.stats.r_squared.is_finite() {
             format!(", R\u{b2} = {}", crate::format::format_general(report.stats.r_squared, 6))
         } else {
@@ -889,6 +919,7 @@ impl Project {
             curve_sheet,
             find_x_sheet,
             find_y_sheet,
+            residuals,
             fitted_column: fitted_id,
             residual_column: residual_id,
             curve_x: curve_x_id,
@@ -1014,6 +1045,11 @@ impl Project {
             .into());
         }
         let (func, library_name) = nl_function(&first.model, &first.params)?;
+        if requests.iter().any(|r| r.residuals.lack_of_fit) {
+            return Err(FitRequestError::BadOption(
+                "the lack-of-fit test is for one fit of one column, not for a global fit".into(),
+            ));
+        }
         if let Some(bad) = shared.iter().find(|s| !func.params.iter().any(|p| &p.name == *s)) {
             let known: Vec<&str> = func.params.iter().map(|p| p.name.as_str()).collect();
             return Err(unknown_param(bad, &known).into());
@@ -1026,6 +1062,15 @@ impl Project {
             extra.push(d.y_error.clone().unwrap_or_default());
             sets.push(argos_fit::global::GlobalDataset { x: d.x, y: d.y });
         }
+        let weights: Vec<argos_fit::Weighting> = extra
+            .iter()
+            .map(|e: &Vec<f64>| match first.weighting {
+                FitWeighting::None => argos_fit::Weighting::None,
+                FitWeighting::Statistical => argos_fit::Weighting::Statistical,
+                FitWeighting::Instrumental => argos_fit::Weighting::Instrumental(e.clone()),
+                FitWeighting::Direct => argos_fit::Weighting::Direct(e.clone()),
+            })
+            .collect();
         let mut go = argos_fit::global::GlobalOptions::new(flags);
         go.weighting = match first.weighting {
             FitWeighting::None => argos_fit::global::GlobalWeighting::None,
@@ -1041,9 +1086,21 @@ impl Project {
         go.scale_errors = Some(scaled);
         let fit = argos_fit::global::fit_global(&func, &sets, &go)?;
 
+        let points = if requests.iter().all(|r| r.residuals.is_empty()) {
+            vec![None; sets.len()]
+        } else {
+            let weights: Vec<Vec<f64>> = weights
+                .iter()
+                .zip(&sets)
+                .zip(&fit.datasets)
+                .map(|((w, set), report)| point_weights(w, &set.y, &report.fitted))
+                .collect();
+            let all = argos_fit::residuals::global_points(&func, &fit.datasets, &sets, &weights, &go.shared);
+            all.into_iter().map(Some).collect()
+        };
         let func = std::rc::Rc::new(func);
         let mut outcomes = Vec::new();
-        for (request, report) in requests.iter().zip(fit.datasets.iter().cloned()) {
+        for ((request, report), points) in requests.iter().zip(fit.datasets.iter().cloned()).zip(points) {
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let derived = library_name
                 .as_ref()
@@ -1051,6 +1108,7 @@ impl Project {
                 .unwrap_or_default();
             let (for_curve, for_bands, view) = (func.clone(), func.clone(), report.clone());
             let model = FittedModel {
+                points: points.map(|p| Box::new(move || p.clone()) as PointsFn),
                 saved: Some(saved_function(&first.model, &report, scaled)),
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
@@ -1373,9 +1431,17 @@ fn apply_settings(func: &mut argos_fit::nlsf::FitFunction, settings: &[ParamSett
     Ok(())
 }
 
+/// The points of a straight line or polynomial for the residual analysis.
+fn curve_points(curve: &std::rc::Rc<argos_fit::linear::FittedCurve>, d: &FitData, weights: Vec<f64>) -> PointsFn {
+    let (curve, xs) = (curve.clone(), d.x.clone());
+    Box::new(move || curve.points(&xs, weights.clone()))
+}
+
 fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Result<FittedModel, FitError> {
     use argos_fit::{linear, nlsf};
     let w = weighting(d)?;
+    let for_points = w.clone();
+    let weights = |report: &FitReport| point_weights(&for_points, &d.y, &report.fitted);
     if d.rout.is_some() && !matches!(model, FitModel::BuiltIn(_) | FitModel::Formula { .. } | FitModel::Fdf(_)) {
         return Err(FitError::Failed(
             "ROUT works with a nonlinear function (for a straight line fit the Line function instead)".into(),
@@ -1397,6 +1463,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let curve = std::rc::Rc::new(curve);
             let for_bands = curve.clone();
             Ok(FittedModel {
+                points: Some(curve_points(&curve, d, weights(&report))),
                 saved: Some(saved),
                 report,
                 curve: Box::new(move |x| curve.eval(x)),
@@ -1428,6 +1495,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let cov = report.covariance.clone();
             let (dof, s2) = (report.stats.dof, report.stats.reduced_chi_sqr);
             Ok(FittedModel {
+                points: None,
                 saved: Some(find_xy::SavedCurve::XErrorLine { intercept: a, slope: b }),
                 report,
                 curve: Box::new(move |x| a + b * x),
@@ -1452,6 +1520,7 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let curve = std::rc::Rc::new(curve);
             let for_bands = curve.clone();
             Ok(FittedModel {
+                points: Some(curve_points(&curve, d, weights(&report))),
                 saved: Some(saved),
                 report,
                 curve: Box::new(move |x| curve.eval(x)),
@@ -1472,10 +1541,17 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
                 scale_errors: Some(scale_errors(d)),
                 algorithm: d.algorithm,
             };
-            let report = match d.rout {
-                Some(q) => argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?.0,
-                None => nlsf::fit(&func, &d.x, &d.y, &opts)?,
+            let (report, left_out) = match d.rout {
+                Some(q) => {
+                    let (report, info) = argos_fit::rout::rout(&func, &d.x, &d.y, &opts, q)?;
+                    (report, info.outliers)
+                }
+                None => (nlsf::fit(&func, &d.x, &d.y, &opts)?, Vec::new()),
             };
+            let mut weights = weights(&report);
+            for i in left_out {
+                weights[i] = f64::NAN;
+            }
             let values: Vec<f64> = report.params.iter().map(|p| p.value).collect();
             let derived =
                 library_name.map(|n| argos_fit::library::derived_values(&n, &report.params)).unwrap_or_default();
@@ -1483,7 +1559,9 @@ fn run_engine(model: &FitModel, settings: &[ParamSetting], d: &FitData) -> Resul
             let for_curve = func.clone();
             let for_bands_report = report.clone();
             let scaled = scale_errors(d);
+            let (for_points, points_report, xs) = (func.clone(), report.clone(), d.x.clone());
             Ok(FittedModel {
+                points: Some(Box::new(move || function_points(&for_points, &points_report, &xs, weights.clone()))),
                 saved: Some(saved_function(model, &report, scaled)),
                 report,
                 curve: Box::new(move |x| for_curve.eval(&values, x)),
@@ -1572,6 +1650,7 @@ mod tests {
             report,
             curve: Box::new(f),
             saved: None,
+            points: None,
             bands: None,
             derived: vec![("Twice the slope".into(), 2.0 * slope)],
         })

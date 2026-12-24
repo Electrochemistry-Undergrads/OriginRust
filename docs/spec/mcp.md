@@ -356,6 +356,8 @@ special:["linear","linearx","poly:N","formula","fdf"]}` (the catalog of
  "confidence": 0.95, "bands": "none|confidence|prediction|both", "band_level": 95,
  "max_iterations": 400, "tolerance": 1e-9, "scale_errors": true,
  "find_x": [0.5], "find_y": [2.5], "find_x_columns": 1, "find_limits": false,
+ "residual_analysis": {"columns": ["studentized"], "outliers": true, "lack_of_fit": true, "statistics": true,
+   "plots": ["all"], "plot_type": "regular", "separate_graphs": false},
  "compare_with": "model?", "rank": ["model"], "global": {"share": ["param"]}, "regress": ["x columns"],
  "plot": "Path?", "options": {}}
 ```
@@ -364,8 +366,9 @@ One mode at a time: a plain fit (one per Y column), `compare_with`, `rank`, `glo
 Checks as in the CLI: confidence in (0,1), band level in (0,100), iterations at least 1, tolerance
 above 0, `yerr` only with instrumental or direct weighting, one `yerr` column for all Y columns or one
 each. `plot` renders the first fit as an image at that path. `find_x` (Y values) and `find_y` (X values) make the
-sheets of Find X from Y and Find Y from X ([fitting-find-xy.md](fitting-find-xy.md)); `found` in the reply holds them. Result
-for a fit:
+sheets of Find X from Y and Find Y from X ([fitting-find-xy.md](fitting-find-xy.md)); `found` in the reply holds them.
+`residual_analysis` ([fitting-residuals.md](fitting-residuals.md)) goes with a plain, global or `regress` fit; the reply has an
+object of the same name with the outliers, the test, and the names of the columns, sheets and graphs. Result for a fit:
 
 ```json
 {"outcomes":[{"model":"","equation":"","book":"","sheet":"","param_sheet":"","curve_sheet":"",

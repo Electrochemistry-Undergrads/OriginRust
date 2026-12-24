@@ -2,9 +2,10 @@
 //! and routines that guess starting values from the data. See `docs/spec/fitting.md`.
 //!
 //! The table is `data/functions.json`, trimmed from `docs/spec/data/fit-functions.json` (names,
-//! parameter names, bounds, formulas). Most formulas are plain expressions; a few that Origin
-//! writes with branches use the conditional operator (`x < xc ? a : b`), and two (Voigt and
-//! GammaCDF) are computed by Rust code. Functions with several independent variables, external
+//! parameter names, bounds, formulas), followed by `data/documented_functions.json`, the functions
+//! OriginLab's function reference added later (T780, see [`documented`]). Most formulas are plain
+//! expressions; a few that Origin writes with branches use the conditional operator
+//! (`x < xc ? a : b`), and some (Voigt, GammaCDF, those of `documented`) are computed by Rust code. Functions with several independent variables, external
 //! routines or source text that cannot be trusted are not in the table.
 
 use std::sync::{Arc, OnceLock};
@@ -15,6 +16,8 @@ use serde::Deserialize;
 
 use crate::nlsf::{FitFunction, InitFn, Model, ModelFn, ParamSpec};
 use crate::report::Parameter;
+
+mod documented;
 
 #[derive(Debug, Clone, Deserialize)]
 struct RawParam {
@@ -38,6 +41,29 @@ struct RawEntry {
     params: Vec<RawParam>,
     #[serde(default)]
     derived: Vec<RawDerived>,
+    #[serde(default)]
+    sample: Option<Sample>,
+}
+
+/// Parameter values and an X range on which a function shows its shape.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Sample {
+    /// In the order of the function's parameters; the values OriginLab prints on the sample curve of the function's page,
+    /// except where they would show nothing (`docs/spec/fit-function-catalog.md`).
+    pub params: Vec<f64>,
+    /// First and last X: Argos's own choice.
+    pub from: f64,
+    pub to: f64,
+}
+
+/// The equation in words of a function that is computed by code and has no formula, for the windows.
+pub fn equation(name: &str) -> Option<String> {
+    closure_for(name).map(|(_, text)| text.to_string()).filter(|t| !t.is_empty())
+}
+
+/// The sample curve of a function that has one (T780).
+pub fn sample(name: &str) -> Option<&'static Sample> {
+    entries().iter().find(|e| e.name.eq_ignore_ascii_case(name))?.sample.as_ref()
 }
 
 /// What the library knows about one function, without building it.
@@ -49,7 +75,7 @@ pub struct FunctionInfo {
     /// `P0` for the functions used daily, `P1` common, `P2` the rest.
     pub priority: String,
     pub params: Vec<String>,
-    /// The formula, or `None` for the two functions computed by Rust code.
+    /// The formula, or `None` for a function computed by Rust code; [`get`] has its equation in words.
     pub formula: Option<String>,
     /// Derived quantities such as `FWHM`, as `(name, formula)` over the fitted parameters.
     pub derived: Vec<(String, String)>,
@@ -58,7 +84,12 @@ pub struct FunctionInfo {
 fn entries() -> &'static Vec<RawEntry> {
     static E: OnceLock<Vec<RawEntry>> = OnceLock::new();
     E.get_or_init(|| {
-        serde_json::from_str(include_str!("../data/functions.json")).expect("data/functions.json is valid")
+        let mut all: Vec<RawEntry> =
+            serde_json::from_str(include_str!("../data/functions.json")).expect("data/functions.json is valid");
+        let documented: Vec<RawEntry> = serde_json::from_str(include_str!("../data/documented_functions.json"))
+            .expect("data/documented_functions.json is valid");
+        all.extend(documented);
+        all
     })
 }
 
@@ -145,7 +176,7 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
             }),
             "y = y0 + A1*P(a, x/b), P = regularized lower incomplete gamma function",
         )),
-        _ => None,
+        _ => documented::closure_for(name),
     }
 }
 
@@ -695,7 +726,7 @@ fn init_for(name: &str) -> Option<InitFn> {
             let (v, k) = hyperbola_guess(x, y);
             vec![v, 1.0 / k]
         }),
-        _ => return None,
+        _ => return documented::init_for(name),
     };
     Some(f)
 }

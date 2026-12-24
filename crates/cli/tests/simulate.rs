@@ -200,3 +200,27 @@ fn bad_requests_fail_with_a_message_and_write_nothing() {
     }
     assert!(!Path::new(o).exists());
 }
+
+/// A function of the published reference (T780) starts from its sample values and range; the list names its category.
+#[test]
+fn the_added_functions_are_listed_and_simulated_with_their_sample_values() {
+    let (ok, list, _) = argos(&["simulate", "--list"]);
+    assert!(ok);
+    for category in ["Dose Response", "Binding", "Enzyme Kinetics 2", "Growth", "Expo", "Poly", "Periodic"] {
+        assert!(list.lines().any(|l| l == category), "{category} is missing");
+    }
+    assert!(
+        list.lines().any(|l| l.trim_start().starts_with("CompetitiveInhibition ") && l.ends_with("E=1, S=3")),
+        "{list}"
+    );
+    let dir = scratch("documented");
+    let out = dir.join("curve.csv");
+    let (ok, stdout, stderr) =
+        argos(&["simulate", "--function", "giddings", "--points", "41", "-o", out.to_str().unwrap()]);
+    assert!(ok, "{stderr}");
+    assert!(stdout.contains("Parameters: y0=1, xc=5, w=1, A=5"), "{stdout}");
+    let (x, y) = xy(&std::fs::read_to_string(&out).unwrap());
+    assert_eq!((x.len(), x[0], x[40]), (41, 0.0, 20.0));
+    // At x = 0 the limit of the formula, A xc/w^2 exp(-xc/w).
+    assert!((y[0] - (1.0 + 25.0 * (-5.0f64).exp())).abs() < 1e-12, "{}", y[0]);
+}

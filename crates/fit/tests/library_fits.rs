@@ -182,8 +182,75 @@ const CASES: &[Case] = &[
     case("RectHyperbola", &[3.0, 0.4], &["a"], 0.0, 20.0, 50, 0.01, 0.05),
 ];
 
+const fn held(
+    name: &'static str,
+    truth: &'static [f64],
+    y_params: &'static [&'static str],
+    fixed: &'static [&'static str],
+    x: (f64, f64),
+    n: usize,
+    noise: f64,
+    tol: f64,
+) -> Case {
+    Case { name, truth, y_params, fixed, x0: x.0, x1: x.1, n, noise, tol }
+}
+
+/// The functions of OriginLab's published reference (T780). Concentrations, ratios and other quantities the user
+/// knows are held, as the pages of these functions ask.
+const DOCUMENTED: &[Case] = &[
+    // The asymmetry s trades off against the slope and LogEC50, so the bounds are wide.
+    case("DoseResp5P", &[3.0, 94.0, -5.0, 0.9, 1.6], &["A1", "A2"], -9.0, 0.0, 200, 0.05, 0.05),
+    case("DoseResp5P", &[94.0, 3.0, -5.0, 0.9, 0.6], &["A1", "A2"], -9.0, 0.0, 200, 0.05, 0.05),
+    held("DoseRespEC", &[-6.0, 20.0, 2.0, 92.0, 0.8], &["A1", "A2"], &["F"], (-9.0, -1.0), 60, 0.3, 0.05),
+    held("DoseRespShift", &[-5.0, 5.0, 2.0, 92.0, 0.8], &["A1", "A2"], &["ratio"], (-9.0, -1.0), 60, 0.3, 0.05),
+    held("DoseRespAbsIC50", &[2.0, 92.0, -5.0, -0.8, 1.0], &["A1", "A2", "B"], &["B"], (-9.0, -1.0), 60, 0.3, 0.08),
+    held("AbsoluteIC50", &[1.0, 3.0, 33.0, 2.0, -1.2], &["B", "Bt", "Tp"], &["B"], (0.0, 30.0), 80, 0.02, 0.05),
+    held("AbsoluteIC50", &[1.0, 3.0, 33.0, 2.0, 1.5], &["B", "Bt", "Tp"], &["B"], (0.0, 30.0), 80, 0.02, 0.05),
+    held("EC50Shift", &[1.0, 9.0, 2.0, 2.0, 3.0], &["Bt", "Tp"], &["r"], (0.0, 20.0), 60, 0.02, 0.05),
+    held("ECanything", &[4.0, 80.0, 2.0, 30.0, 2.0], &["Bt", "Tp"], &["F"], (0.0, 20.0), 60, 0.05, 0.05),
+    case("LogisticRichard5", &[1.0, 10.0, 3.0, 3.0, 1.5], &["Bt", "Tp"], 0.0, 15.0, 200, 0.002, 0.08),
+    case("OneSiteTotal", &[10.0, 3.0, 50.0, 2.0], &["Bg", "NS", "Bmax"], 0.0, 20.0, 60, 0.05, 0.05),
+    case("OneSiteTotal", &[10.0, 0.3, 50.0, 1.0], &["Bg", "NS", "Bmax"], 0.0, 20.0, 60, 0.05, 0.05),
+    case("OneSiteBindHS", &[2.0, 1.1, 1.8], &["Bmax"], 0.0, 10.0, 60, 0.005, 0.05),
+    held("OneSiteCompFitKi", &[10.0, 1.0, -7.5, 3.0, 1.0], &["A1", "A2"], &["H1", "H2"], (-11.0, -4.0), 60, 0.03, 0.05),
+    held("OneSiteHomologous", &[-8.0, 500.0, 2.0, 4.0], &["Bmax", "NS"], &["HotnM"], (-11.0, -5.0), 60, 0.5, 0.05),
+    case("FirstOrder", &[50.0, 0.8], &["lmt"], 0.0, 10.0, 50, 0.1, 0.05),
+    case("FirstOrderOffset", &[80.0, 0.5, 15.0], &["lmt", "offset"], 0.0, 10.0, 50, 0.1, 0.05),
+    case("SingleExp", &[100.0, 0.3], &["ymax"], 0.0, 10.0, 50, 0.2, 0.05),
+    case("SingleExpOffset", &[85.0, 15.0, 0.5], &["ymax", "y0"], 0.0, 10.0, 50, 0.2, 0.05),
+    case("DoubleExp", &[70.0, 3.0, 30.0, 0.4], &["ymax1", "ymax2"], 0.0, 10.0, 100, 0.05, 0.05),
+    case("DoubleExpOffset", &[5.0, 60.0, 35.0, 2.5, 0.2], &["y0", "ymax1", "ymax2"], 0.0, 20.0, 200, 0.02, 0.05),
+    case("PIPlatt", &[4.03, 0.03], &["Pm", "alpha"], 0.0, 500.0, 50, 0.02, 0.05),
+    case("PIWebb", &[4.03, 0.03], &["Pm", "alpha"], 0.0, 600.0, 50, 0.02, 0.05),
+    case("PIPlatt2", &[8.0, 0.1, 0.02], &["Ps", "alpha", "beta"], 0.0, 1000.0, 100, 0.005, 0.1),
+    case("LogisticGrowth", &[621.0, 23.96, 0.2], &["ym", "y0"], 0.0, 50.0, 50, 1.0, 0.05),
+    case("GompertzGrowth", &[633.0, 3.64, 0.13], &["ym", "y0"], 0.0, 60.0, 60, 0.5, 0.1),
+    case("BetaGrowthDecay", &[90.0, 35.0, 18.4], &["ym"], 0.0, 45.0, 60, 0.3, 0.05),
+    held("ExpAssoc1", &[41.0, 64.0, 10.0, 50.0], &["Yb", "A"], &["TD"], (41.0, 300.0), 60, 0.02, 0.05),
+    case("ExpAssocDelay1", &[20.0, 64.0, 15.0, 67.0], &["Yb", "A"], 0.0, 300.0, 150, 0.02, 0.05),
+    case("ExpDecayDelay1", &[10.7, 503.0, 2.0, 7.0], &["y0", "Plateau"], 0.0, 60.0, 150, 0.1, 0.05),
+    case("LinearQuadSurv", &[1.0, 0.5, 0.3], &["y0"], 0.0, 3.0, 50, 0.001, 0.05),
+    case("LinearQuadDeath", &[1.0, 0.2, 0.3], &["y0"], 0.0, 5.0, 60, 0.001, 0.05),
+    held("LineCross", &[5.0, 2.0, 0.7], &["yc", "k"], &["xc"], (0.0, 10.0), 40, 0.01, 0.05),
+    case("NormalCDF", &[0.2, 3.0, 0.5, 2.0], &["y0", "A"], -8.0, 9.0, 60, 0.01, 0.05),
+    case("SinglepKaRising", &[300.0, 6.5], &["Vmaxlim"], 2.0, 11.0, 50, 1.0, 0.05),
+    case("SinglepKaFalling", &[300.0, 6.5], &["Vmaxlim"], 2.0, 11.0, 50, 1.0, 0.05),
+    case("SinglepKaOffset", &[100.0, 500.0, 6.5], &["Vlim1", "Vlim2"], 2.0, 11.0, 50, 1.0, 0.05),
+    case("BellShaped", &[400.0, 5.0, 8.0], &["Vmaxlim"], 2.0, 11.0, 60, 1.0, 0.05),
+    case("Sinc", &[3.0, 2.0], &["A"], 0.0, 6.0, 80, 0.005, 0.05),
+    case("PWL2Hinge", &[1.0, 2.0, 5.0, -3.0, 0.4], &["a", "k1", "k2"], 0.0, 10.0, 150, 0.005, 0.08),
+    case("Isoenzyme", &[15.0, 8.0, 0.2, 6.0], &["Vmax1", "Vmax2"], 0.0, 40.0, 200, 0.002, 0.08),
+    held("CompetitiveFull", &[10.0, 1.2, 0.8, 2.0], &["Vmax"], &["Ki", "I"], (0.0, 30.0), 60, 0.02, 0.05),
+    held("NoncompetitiveFull", &[10.0, 2.0, 3.0, 4.0], &["Vmax"], &["Ki", "I"], (0.0, 30.0), 60, 0.01, 0.05),
+    held("UncompetitiveFull", &[100.0, 10.0, 2.0, 5.0], &["Vmax"], &["Ki", "I"], (0.0, 30.0), 60, 0.05, 0.05),
+    case("FraserSuzuki", &[0.5, 5.0, 3.0, 1.5, 0.4], &["y0", "A"], 0.0, 12.0, 200, 0.01, 0.05),
+    case("FraserSuzuki", &[0.5, 5.0, 3.0, 1.5, -0.4], &["y0", "A"], 0.0, 12.0, 200, 0.01, 0.05),
+    case("Giddings", &[1.0, 8.0, 0.3, 15.0], &["y0", "A"], 0.0, 25.0, 200, 0.01, 0.05),
+    case("PearsonIV", &[0.2, 5.0, 2.5, 2.0, 1.5, 6.0], &["y0", "A"], -5.0, 15.0, 400, 0.0005, 0.1),
+];
+
 fn run_table(scale: f64) {
-    for c in CASES {
+    for c in CASES.iter().chain(DOCUMENTED) {
         let mut f = library::get(c.name).unwrap();
         assert_eq!(f.params.len(), c.truth.len(), "{}", c.name);
         let names: Vec<String> = f.params.iter().map(|p| p.name.clone()).collect();
@@ -222,10 +289,23 @@ fn run_table(scale: f64) {
                 }
             }
         }
+        // The same for the two phases of these: the fast one is written first in the table.
+        let swap: Option<[(usize, usize); 2]> = match c.name {
+            "DoubleExp" if got[1] < got[3] => Some([(0, 2), (1, 3)]),
+            "DoubleExpOffset" if got[3] < got[4] => Some([(1, 2), (3, 4)]),
+            "Isoenzyme" if got[2] > got[3] => Some([(0, 1), (2, 3)]),
+            _ => None,
+        };
+        for (i, j) in swap.into_iter().flatten() {
+            got.swap(i, j);
+        }
         for (k, (&g, &t)) in got.iter().zip(&want).enumerate() {
             let err = if t == 0.0 { g.abs() } else { ((g - t) / t).abs() };
             assert!(err < c.tol, "{label}, {}: got {g}, true {t}", names[k]);
         }
+        // The residual analysis finds every fitted parameter in the numeric derivatives.
+        let points = argos_fit::residuals::function_points(&f, &r, &x, vec![1.0; x.len()]);
+        assert_eq!(points.rank, points.free, "{label}");
     }
 }
 
@@ -264,6 +344,19 @@ fn gaussian_fits_a_small_current_peak_like_gauss_and_gaussamp() {
     }
 }
 
+/// With every parameter at 1 the formula of AbsoluteIC50 is 0/0, so a fit without typed values was always refused.
+#[test]
+fn every_documented_function_is_defined_where_its_fit_starts() {
+    for info in library::list() {
+        let Some(s) = library::sample(&info.name) else { continue };
+        let f = library::get(&info.name).unwrap();
+        let x: Vec<f64> = (0..40).map(|i| s.from + (s.to - s.from) * f64::from(i) / 39.0).collect();
+        let y: Vec<f64> = x.iter().map(|&x| f.eval(&s.params, x)).collect();
+        let start = fit(&f, &x, &y, &FitOptions { max_iterations: 1, ..FitOptions::default() });
+        assert!(start.is_ok(), "{}: {}", info.name, start.err().unwrap());
+    }
+}
+
 #[test]
 fn every_function_with_a_guess_has_a_case() {
     // The table must cover every function that has a starting-value routine.
@@ -273,6 +366,6 @@ fn every_function_with_a_guess_has_a_case() {
         .map(|i| i.name)
         .collect();
     for name in &with_guess {
-        assert!(CASES.iter().any(|c| c.name == name), "{name} has a guess routine but no case");
+        assert!(CASES.iter().chain(DOCUMENTED).any(|c| c.name == name), "{name} has a guess routine but no case");
     }
 }

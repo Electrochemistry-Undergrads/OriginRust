@@ -3,7 +3,7 @@
 //!
 //! The window follows Origin's NLFit (`docs/spec/gui-look.md`, `docs/spec/fitting.md`
 //! section 9): tabs Settings / Code / Parameters / Bounds, with the pages Function Selection, Data
-//! Selection, Fitted Curves, Find X/Y, Advanced and Output at the left of Settings, and a lower
+//! Selection, Fitted Curves, Residual Plots, Find X/Y, Advanced and Output at the left of Settings, and a lower
 //! panel (Fit Curve, Residual, Formula, Messages) that can be folded away. 1 Iteration and Fit
 //! until converged work on the table of the Parameters tab and keep the window open; Fit runs
 //! what is left and writes the results, Done writes them at the values of the table without
@@ -11,6 +11,7 @@
 //! `docs/adr/0006-fit-results.md` says, and if no graph shows the column yet a new graph with the
 //! data and the fitted curve is made.
 
+use super::fit_residuals::{Allowed, ResidualControls};
 use crate::buttons::{PushButton as _, push};
 use argos_core::analysis::RowRange;
 use argos_core::fitting::Algorithm;
@@ -213,6 +214,8 @@ pub struct FitDialog {
     /// The Find X/Y page: Find X from Y and Find Y from X.
     find_x: FindGroup,
     find_y: FindGroup,
+    /// The Residual Plots page, and the residual quantities of the Advanced page.
+    residuals: ResidualControls,
     book: WindowId,
     /// The numeric Y columns of the sheet: id and "B: Current" style label.
     choices: Vec<(ColumnId, String)>,
@@ -379,6 +382,7 @@ impl FitDialog {
         let mut d = FitDialog {
             find_x: FindGroup::new(true),
             find_y: FindGroup::new(false),
+            residuals: ResidualControls::default(),
             book,
             choices,
             y,
@@ -754,7 +758,25 @@ impl FitDialog {
         Some(r)
     }
 
-    /// Puts what the Find X/Y page asks for into the requests that are written.
+    /// Opens the page Residual Plots.
+    pub fn open_residual_plots(&mut self) {
+        (self.tab, self.page) = (FitTab::Settings, FitPage::ResidualPlots);
+    }
+
+    /// Which residual results the chosen model can have.
+    fn residuals_allowed(&self) -> Allowed {
+        if self.surface() {
+            Allowed::Nothing
+        } else if self.kind == FitKind::LinearXError {
+            Allowed::RegularOnly
+        } else if self.global() {
+            Allowed::NoLackOfFit
+        } else {
+            Allowed::Everything
+        }
+    }
+
+    /// Puts what the Find X/Y page and the residual controls ask for into the requests that are written.
     fn add_find(&self, requests: &mut [FitRequest]) -> Result<(), String> {
         if self.surface() {
             return Ok(());
@@ -762,6 +784,7 @@ impl FitDialog {
         let (find_x, find_y) = (self.find_x.options(self.kind)?, self.find_y.options(self.kind)?);
         for r in requests {
             (r.find_x, r.find_y) = (find_x.clone(), find_y.clone());
+            r.residuals = self.residuals.options(self.residuals_allowed());
         }
         Ok(())
     }
@@ -866,9 +889,10 @@ impl FitDialog {
                 match self.functions.iter().find(|f| f.name == self.function) {
                     Some(f) => {
                         let lhs = if f.category == SURFACE_CATEGORY { "z" } else { "y" };
-                        f.formula
-                            .as_deref()
-                            .map_or_else(|| "(computed in code)".to_string(), |s| format!("{lhs} = {s}"))
+                        f.formula.as_deref().map_or_else(
+                            || argos_fit::library::equation(&f.name).unwrap_or_else(|| "(computed in code)".into()),
+                            |s| format!("{lhs} = {s}"),
+                        )
                     }
                     None => String::new(),
                 }
@@ -1298,7 +1322,12 @@ impl FitDialog {
         ui.checkbox(&mut self.correlation_matrix, "Correlation Matrix").on_hover_text(
             "Adds the correlation matrix of the parameters to the parameter sheet, one column per parameter.",
         );
+        let allowed = self.residuals_allowed();
+        self.residuals.quantities_ui(ui, allowed);
         ui.weak("Parameters and statistics go to new sheets.");
+        ui.add_space(4.0);
+        ui.strong("Residual Analysis");
+        self.residuals.columns_ui(ui, allowed);
     }
 
     /// The Parameters page: starting or fixed values.
@@ -1596,6 +1625,10 @@ impl FitDialog {
                                         FitPage::FunctionSelection => model_changed |= self.function_selection_ui(ui),
                                         FitPage::DataSelection => column_changed |= self.data_selection_ui(ui),
                                         FitPage::FittedCurves => self.fitted_curves_ui(ui),
+                                        FitPage::ResidualPlots => {
+                                            let allowed = self.residuals_allowed();
+                                            self.residuals.plots_ui(ui, allowed);
+                                        }
                                         FitPage::FindXY => self.find_xy_ui(ui),
                                         FitPage::Advanced => self.advanced_ui(ui),
                                         FitPage::Output => self.output_ui(ui),
@@ -1827,16 +1860,18 @@ enum FitPage {
     FunctionSelection,
     DataSelection,
     FittedCurves,
+    ResidualPlots,
     FindXY,
     Advanced,
     Output,
 }
 
 impl FitPage {
-    const ALL: [FitPage; 6] = [
+    const ALL: [FitPage; 7] = [
         FitPage::FunctionSelection,
         FitPage::DataSelection,
         FitPage::FittedCurves,
+        FitPage::ResidualPlots,
         FitPage::FindXY,
         FitPage::Advanced,
         FitPage::Output,
@@ -1847,6 +1882,7 @@ impl FitPage {
             FitPage::FunctionSelection => "Function Selection",
             FitPage::DataSelection => "Data Selection",
             FitPage::FittedCurves => "Fitted Curves",
+            FitPage::ResidualPlots => "Residual Plots",
             FitPage::FindXY => "Find X/Y",
             FitPage::Advanced => "Advanced",
             FitPage::Output => "Output",

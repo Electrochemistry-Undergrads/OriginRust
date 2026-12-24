@@ -39,7 +39,7 @@ It includes a native desktop app, CLI, MCP server and installer.
 
 Argos is in early development, with working workbook, graphing, analysis and fitting workflows.
 The [feature parity audit](docs/spec/feature-parity.md), rechecked against the code on 2026-12-23,
-records **72 done, 186 partial and 5 missing rows** out of 263. These are grouped audit rows, not
+records **73 done, 185 partial and 5 missing rows** out of 263. These are grouped audit rows, not
 individual feature counts or a claim of full Origin compatibility. The audit did not include a new
 interactive app check or new comparisons with Origin.
 

@@ -90,6 +90,8 @@ pub struct FitSpec {
     pub find_x_columns: usize,
     /// Add the 95 % confidence limits to both.
     pub find_limits: bool,
+    /// Residual analysis and residual plots (T799).
+    pub residuals: crate::fit_residuals::ResidualSpec,
     pub y: Vec<String>,
     pub book: Option<String>,
     pub sheet: Option<String>,
@@ -134,6 +136,7 @@ impl Default for FitSpec {
             find_y: None,
             find_x_columns: 1,
             find_limits: false,
+            residuals: Default::default(),
             y: Vec::new(),
             book: None,
             sheet: None,
@@ -286,6 +289,13 @@ pub fn prepare(a: &FitSpec) -> Result<Prepared> {
     } else if a.find_limits || a.find_x_columns != 1 {
         bail!("--find-ci and --find-x-columns belong to --find-x and --find-y; add one of them");
     }
+    let no_single_fit = [
+        (a.best_subsets, "--best-subsets"),
+        (a.compare.is_some(), "--compare"),
+        (!a.rank.is_empty(), "--rank"),
+        (a.z.is_some(), "a surface fit (--z)"),
+    ];
+    a.residuals.check(no_single_fit.iter().find(|(on, _)| *on).map(|(_, name)| *name))?;
     let model = match (&a.formula, &a.fdf) {
         (Some(f), _) => {
             FitModel::Formula { formula: f.clone(), params: a.params.iter().map(|p| p.trim().to_string()).collect() }
@@ -404,7 +414,11 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         };
         request.find_x = find(&a.find_x, a.find_x_columns);
         request.find_y = find(&a.find_y, 1);
+        request.residuals = a.residuals.options();
         requests.push(request);
+    }
+    if !a.regress.is_empty() && a.x_range.is_some() {
+        bail!("--x-range does not work with --regress, which has several X columns; choose the rows with --rows");
     }
     if !a.regress.is_empty() && a.best_subsets {
         let x = named_columns(project, book, sheet, &a.regress)?;
@@ -412,7 +426,10 @@ pub fn run(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Result<Fi
         return Ok(FitResult { book, run: FitRun::BestSubsets(project.best_subsets(&request)?) });
     }
     if !a.regress.is_empty() {
-        return Ok(FitResult { book, run: FitRun::Regression(regress(project, a, book, sheet, columns[0])?) });
+        return Ok(FitResult {
+            book,
+            run: FitRun::Regression(regress(project, a, prepared.rows, book, sheet, columns[0])?),
+        });
     }
     if let Some(other) = &a.compare {
         let mut second = requests[0].clone();
@@ -487,10 +504,19 @@ fn run_surface(project: &mut Project, a: &FitSpec, prepared: &Prepared) -> Resul
     Ok(FitResult { book, run: FitRun::Fits { summary: None, outcomes: vec![outcome], columns: vec![z] } })
 }
 
-fn regress(project: &mut Project, a: &FitSpec, book: WindowId, sheet: usize, y: ColumnId) -> Result<MultiRegOutcome> {
+fn regress(
+    project: &mut Project,
+    a: &FitSpec,
+    rows: RowRange,
+    book: WindowId,
+    sheet: usize,
+    y: ColumnId,
+) -> Result<MultiRegOutcome> {
     let xs = named_columns(project, book, sheet, &a.regress)?;
     let mut request = MultiRegRequest::new(y, xs);
+    request.rows = rows;
     request.confidence_level = a.confidence;
+    request.residuals = a.residuals.options();
     for text in &a.fix {
         let (n, v) = name_value(text, "--fix")?;
         if n != "Intercept" {

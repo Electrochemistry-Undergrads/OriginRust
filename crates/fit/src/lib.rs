@@ -27,6 +27,7 @@ pub mod nlsf;
 pub mod peak_properties;
 pub mod peak_shapes;
 pub mod report;
+pub mod residuals;
 mod rounding;
 pub mod rout;
 pub mod simsurface;

@@ -30,7 +30,7 @@ linear and poly:ORDER are also available; any formula can be fitted with --formu
 }
 
 /// Prints rows of cells as aligned columns; the first row is the header.
-fn print_columns(rows: &[Vec<String>]) {
+pub(crate) fn print_columns(rows: &[Vec<String>]) {
     let n = rows.iter().map(Vec::len).max().unwrap_or(0);
     let widths: Vec<usize> =
         (0..n).map(|c| rows.iter().filter_map(|r| r.get(c)).map(|s| s.chars().count()).max().unwrap_or(0)).collect();
@@ -164,11 +164,16 @@ pub fn fit(a: FitArgs) -> Result<()> {
     let result = argos_ops::fit::run(&mut project, &spec, &prepared)?;
     let book = result.book;
     match &result.run {
-        FitRun::Regression(out) => print_regression(out),
+        FitRun::Regression(out) => {
+            print_regression(out);
+            if let Some(r) = &out.residuals {
+                crate::fit_residuals::print(&project, out.book, r, &spec.regress, "Y");
+            }
+        }
         FitRun::Comparison(out) => print_comparison(out),
         FitRun::Ranking(out) => print_ranking(out),
         FitRun::BestSubsets(out) => print_best_subsets(out),
-        FitRun::Fits { summary, outcomes, .. } => {
+        FitRun::Fits { summary, outcomes, columns } => {
             if let Some(message) = summary {
                 println!(
                     "{message}
@@ -185,6 +190,10 @@ pub fn fit(a: FitArgs) -> Result<()> {
                 }
                 print_outcome(outcome);
                 print_found(&project, outcome);
+                if let Some(r) = &outcome.residuals {
+                    let y = columns.get(i).map(|c| crate::fit_residuals::name(&project, *c)).unwrap_or_default();
+                    crate::fit_residuals::print(&project, outcome.book, r, &["X".to_string()], &y);
+                }
             }
         }
     }
@@ -202,6 +211,20 @@ pub fn fit(a: FitArgs) -> Result<()> {
             );
         }
         argos_plot::export_file(&project, graph, path, a.dpi)
+            .with_context(|| format!("could not write '{}'", path.display()))?;
+        println!("wrote {}", path.display());
+    }
+    if let Some(path) = &a.residual.residual_figure {
+        crate::commands::require_positive("--dpi", Some(a.dpi))?;
+        let analysis = match &result.run {
+            FitRun::Fits { outcomes, .. } => outcomes[0].residuals.as_ref(),
+            FitRun::Regression(o) => o.residuals.as_ref(),
+            _ => None,
+        };
+        let graph = analysis
+            .and_then(|r| r.graphs.first())
+            .context("there are no residuals to draw for --residual-figure; the warning above gives the reason")?;
+        argos_plot::export_file(&project, *graph, path, a.dpi)
             .with_context(|| format!("could not write '{}'", path.display()))?;
         println!("wrote {}", path.display());
     }
@@ -249,6 +272,9 @@ F = {}, Prob>F = {}",
             short_number(an.prob_f)
         );
     }
+    for w in &out.report.warnings {
+        eprintln!("warning: {w}");
+    }
     println!(
         "
 {}",
@@ -270,13 +296,13 @@ fn print_comparison(o: &argos_core::fitting::CompareOutcome) {
     row("Points", c.models[0].n.to_string(), c.models[1].n.to_string());
     row("Parameters", c.models[0].params.to_string(), c.models[1].params.to_string());
     row("Residual sum of squares", short_number(c.models[0].rss), short_number(c.models[1].rss));
-    row("AICc", short_number(c.aic[0]), short_number(c.aic[1]));
+    row("AIC", short_number(c.aic[0]), short_number(c.aic[1]));
     row("Akaike weight", short_number(c.aic_weight[0]), short_number(c.aic_weight[1]));
     row("BIC", short_number(c.bic[0]), short_number(c.bic[1]));
     row("BIC minus the smaller", short_number(c.bic_delta[0]), short_number(c.bic_delta[1]));
     print_columns(&rows);
     println!();
-    println!("AICc:   {}", verdict(c.aic_verdict));
+    println!("AIC:    {}", verdict(c.aic_verdict));
     println!("BIC:    {}", verdict(c.bic_verdict));
     println!(
         "F-test: F = {}, df1 = {}, df2 = {}, Prob>F = {}: {}",
@@ -319,7 +345,7 @@ fn print_best_subsets(o: &argos_core::fitting::BestSubsetOutcome) {
 
 fn print_ranking(o: &argos_core::fitting::RankOutcome) {
     let head =
-        ["Rank", "Function", "Parameters", "RSS", "AICc", "AICc delta", "Weight", "BIC"].map(String::from).to_vec();
+        ["Rank", "Function", "Parameters", "RSS", "AIC", "AIC delta", "Weight", "BIC"].map(String::from).to_vec();
     let mut table = vec![head];
     for (i, r) in o.ranking.iter().enumerate() {
         table.push(vec![

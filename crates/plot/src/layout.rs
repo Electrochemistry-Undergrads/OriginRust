@@ -1353,7 +1353,7 @@ fn layer_scene(
         crate::brackets::draw(out, layer, pds, geom, (bracket_step, band_base(layer, &geom.x, geom.frame, m)), m);
     }
     if layer.display.show_data {
-        crate::layer_scale::draw(out, objects, project, layer, index, pds, geom, m);
+        crate::layer_scale::draw(out, objects, project, layer, index, pds, geom, &g.page, m);
     }
     if waterfall.is_none() {
         crate::straight_line::draw(out, objects, project, layer, index, geom, m);

@@ -667,6 +667,11 @@ pub enum Cmd {
         layer: usize,
         line: usize,
     },
+    /// Properties of a colour or bubble scale.
+    ScaleProperties {
+        layer: usize,
+        scale: usize,
+    },
     /// The title of a colour or bubble scale.
     EditScaleTitle {
         layer: usize,
@@ -3321,6 +3326,7 @@ pub fn graph_scale_menu(layer: usize, scale: usize) -> Vec<Entry> {
         keyed("Delete", plain_key(Key::Delete), Cmd::GraphEdit(GraphOp::DeleteScale { layer, scale })),
         sep(),
         item("Edit Title...", Cmd::EditScaleTitle { layer, scale }),
+        item("Properties...", Cmd::ScaleProperties { layer, scale }),
     ]
 }
 
@@ -4425,6 +4431,9 @@ pub fn resolve(cmd: &Cmd, c: &MenuContext) -> Result<Action, &'static str> {
         Cmd::AddStraightLine => Action::AddStraightLine { graph: c.graph.ok_or(NEED_GRAPH)?, layer: c.layer },
         Cmd::EditStraightLine { layer, line } => {
             Action::EditStraightLine { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, line: *line }
+        }
+        Cmd::ScaleProperties { layer, scale } => {
+            Action::ScaleProperties { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, scale: *scale }
         }
         Cmd::EditScaleTitle { layer, scale } => {
             Action::EditScaleTitle { graph: c.graph.ok_or(NEED_GRAPH)?, layer: *layer, scale: *scale }

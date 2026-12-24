@@ -2242,7 +2242,7 @@ pub fn properties_of(graph_id: WindowId, layer: usize, kind: ObjectKind) -> Acti
         ObjectKind::Shape(shape) => Action::EditShape { graph: graph_id, layer, shape },
         ObjectKind::Slope(slope) => Action::EditSlope { graph: graph_id, layer, slope },
         ObjectKind::StraightLine(line) => Action::EditStraightLine { graph: graph_id, layer, line },
-        ObjectKind::Scale(_) => open(PropsTab::Plots, None),
+        ObjectKind::Scale(scale) => Action::ScaleProperties { graph: graph_id, layer, scale },
     }
 }
 
@@ -2701,7 +2701,7 @@ pub fn apply_op(project: &mut Project, graph: WindowId, op: GraphOp, resolved: O
         GraphOp::AddScale { kind, .. } => {
             // One scale of each kind per layer.
             if argos_core::layer_scale::LayerScale::applies(l, kind) && !l.scales.iter().any(|s| s.kind == kind) {
-                l.scales.push(argos_core::layer_scale::LayerScale::new(kind));
+                l.scales.push(argos_core::layer_scale::LayerScale::added_from_menu(kind));
             }
         }
         GraphOp::DeleteScale { scale, .. } => {

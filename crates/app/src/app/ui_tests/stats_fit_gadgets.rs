@@ -95,4 +95,8 @@ fn quick_fit_of_a_line_gives_intercept_slope_and_x_intercept_as_measured() {
     g.x1 = 8.05;
     let p = g.line_fit(&x, &sq).unwrap();
     assert!((p.slope - 8.5).abs() < 1e-9 && (p.intercept + 13.25).abs() < 1e-9);
+    // T762: a constant has no slope and no scatter, not those of the rounding of its sum.
+    let flat = vec![0.1; x.len()];
+    let (l, s) = (g.line_fit(&x, &flat).unwrap(), g.stats(&x, &flat).unwrap());
+    assert_eq!((l.intercept, l.slope, l.r2, s.mean, s.sd), (0.1, 0.0, 1.0, 0.1, 0.0));
 }

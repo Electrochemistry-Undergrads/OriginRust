@@ -24,9 +24,16 @@
 //! pair's difference becomes the ratio of the two geometric means (`2^diff`, interval likewise). Ratios must be
 //! above zero.
 //!
+//! **Rounding** (T762): a ratio carries the rounding of both bands, which counts the more the closer a band is to the
+//! background. Lanes whose ratios differ by no more have an SD of 0, and the tests follow the one-way ANOVA
+//! (`crate::anova`): without error, means that differ have a probability of 0 and F does not exist when none do.
+//!
 //! Checked against numpy and scipy (`tools/western-ref.py`) in the tests below.
 
-use statrs::distribution::{ContinuousCDF, FisherSnedecor, StudentsT};
+use crate::anova::{exact_t, f_probability, sums_of_squares};
+use crate::hypothesis::{SampleStats, mean_rounding};
+use crate::util::{largest, mean};
+use statrs::distribution::{ContinuousCDF, StudentsT};
 
 /// One group's result.
 #[derive(Debug, Clone, PartialEq)]
@@ -122,13 +129,6 @@ impl std::fmt::Display for WesternError {
 
 impl std::error::Error for WesternError {}
 
-fn mean_sd(v: &[f64]) -> (f64, f64) {
-    let n = v.len() as f64;
-    let m = v.iter().sum::<f64>() / n;
-    let sd = if v.len() > 1 { (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1.0)).sqrt() } else { f64::NAN };
-    (m, sd)
-}
-
 /// Quantifies every group against `control`; `groups[i]` is lane i's group. Lanes with a missing band are skipped.
 pub fn quantify(
     groups: &[String],
@@ -169,7 +169,8 @@ fn quantify_scaled(
         return Err(WesternError::BadLevel);
     }
     let b = if background.is_finite() { background } else { 0.0 };
-    let mut lanes: Vec<(String, f64)> = Vec::new();
+    // Group, ratio and the size of the numbers whose rounding the ratio carries.
+    let mut lanes: Vec<(String, f64, f64)> = Vec::new();
     for (i, ((g, t), l)) in groups.iter().zip(target).zip(loading).enumerate() {
         if !(t.is_finite() && l.is_finite()) {
             continue;
@@ -181,10 +182,11 @@ fn quantify_scaled(
         if log2 && ratio <= 0.0 {
             return Err(WesternError::NonPositiveRatio(i));
         }
-        lanes.push((g.clone(), ratio));
+        let level = 0.5 * (t.abs() + b.abs() + ratio.abs() * (l.abs() + b.abs())) / (l - b);
+        lanes.push((g.clone(), ratio, level));
     }
     let mut names: Vec<String> = Vec::new();
-    for (g, _) in &lanes {
+    for (g, ..) in &lanes {
         if !names.contains(g) {
             names.push(g.clone());
         }
@@ -199,27 +201,34 @@ fn quantify_scaled(
     // T621: on the log2 scale the control's geometric-mean ratio is the reference.
     let mc = if log2 {
         let logs: Vec<f64> = of(control).iter().map(|r| r.ln()).collect();
-        mean_sd(&logs).0.exp()
+        mean(&logs).exp()
     } else {
-        mean_sd(&of(control)).0
+        mean(&of(control))
     };
     if mc.is_nan() || mc <= 0.0 {
         return Err(WesternError::ControlNotPositive);
     }
-    let folds =
-        |name: &str| -> Vec<f64> { of(name).iter().map(|r| if log2 { (r / mc).log2() } else { r / mc }).collect() };
-    let control_folds = folds(control);
-    let (cm, csd) = mean_sd(&control_folds);
-    let cn = control_folds.len() as f64;
+    let scaled = |ratio: f64| if log2 { (ratio / mc).log2() } else { ratio / mc };
+    let folds = |name: &str| -> Vec<f64> { of(name).into_iter().map(scaled).collect() };
+    let ratio_level = |name: &str| largest(&lanes.iter().filter(|l| l.0 == name).map(|l| l.2).collect::<Vec<_>>());
+    let fold_level = |name: &str| -> f64 {
+        let of_lane = |(_, ratio, level): &(String, f64, f64)| {
+            if log2 { level / ratio / std::f64::consts::LN_2 + scaled(*ratio).abs() } else { level / mc }
+        };
+        largest(&lanes.iter().filter(|l| l.0 == name).map(of_lane).collect::<Vec<_>>())
+    };
+    let level = names.iter().map(|n| fold_level(n)).fold(0.0, f64::max);
+    let stats = |name: &str| SampleStats::rounded_at(&folds(name), fold_level(name));
+    let (cm, csd, cn) = {
+        let c = stats(control);
+        (c.mean, c.sd, c.n as f64)
+    };
     let groups = names
         .iter()
         .map(|name| {
-            let r = of(name);
-            let f = folds(name);
-            let n = f.len() as f64;
-            let (mr, sr) = mean_sd(&r);
-            let (mf, sf) = mean_sd(&f);
-            let sem = sf / n.sqrt();
+            let r = SampleStats::rounded_at(&of(name), ratio_level(name));
+            let SampleStats { n: count, mean: mf, sd: sf, sem } = stats(name);
+            let n = count as f64;
             let (low, high) = match StudentsT::new(0.0, 1.0, n - 1.0) {
                 Ok(d) => {
                     let tq = d.inverse_cdf(0.5 + confidence / 2.0);
@@ -235,15 +244,17 @@ fn quantify_scaled(
                 let df = (va + vb).powi(2) / (va * va / (n - 1.0) + vb * vb / (cn - 1.0));
                 match StudentsT::new(0.0, 1.0, df) {
                     Ok(d) if se > 0.0 => 2.0 * d.sf(((mf - cm) / se).abs()),
+                    // No spread in either group.
+                    _ if se == 0.0 && (mf - cm).abs() > mean_rounding(count.max(cn as usize), level) => 0.0,
                     _ => f64::NAN,
                 }
             };
             (
                 name.clone(),
                 GroupResult {
-                    n: f.len(),
-                    mean_ratio: mr,
-                    sd_ratio: sr,
+                    n: count,
+                    mean_ratio: r.mean,
+                    sd_ratio: r.sd,
                     mean_fold: mf,
                     sd_fold: sf,
                     sem_fold: sem,
@@ -256,8 +267,11 @@ fn quantify_scaled(
         })
         .collect::<Vec<_>>();
     let mut groups = groups;
-    let anova = across_groups(&mut groups, control);
-    let mut pairs = tukey_pairs(&groups, anova.df_within, confidence);
+    let numbers: Vec<Vec<f64>> = names.iter().map(|n| folds(n)).collect();
+    let sums = sums_of_squares(&numbers, level);
+    let rounding = mean_rounding(numbers.iter().map(Vec::len).max().unwrap_or(0), level);
+    let anova = across_groups(&mut groups, control, sums, rounding);
+    let mut pairs = tukey_pairs(&groups, sums.1 / anova.df_within, anova.df_within, confidence, rounding);
     if log2 {
         // Back on the fold scale: geometric means and ratios of geometric means.
         for (_, g) in &mut groups {
@@ -268,7 +282,7 @@ fn quantify_scaled(
         }
     }
     Ok(Western {
-        lanes: lanes.into_iter().map(|(group, ratio)| Lane { group, ratio, fold: ratio / mc }).collect(),
+        lanes: lanes.into_iter().map(|(group, ratio, _)| Lane { group, ratio, fold: ratio / mc }).collect(),
         groups,
         anova,
         pairs,
@@ -276,11 +290,10 @@ fn quantify_scaled(
     })
 }
 
-/// Tukey-Kramer comparisons of every pair of groups (T620), from the pooled variance of the fold changes.
-fn tukey_pairs(groups: &[(String, GroupResult)], df: f64, confidence: f64) -> Vec<Pair> {
+/// Tukey-Kramer comparisons of every pair of groups (T620), from the pooled variance `msw` of the fold changes.
+/// `rounding` is that of a difference of two means.
+fn tukey_pairs(groups: &[(String, GroupResult)], msw: f64, df: f64, confidence: f64, rounding: f64) -> Vec<Pair> {
     let k = groups.len() as f64;
-    let ss_within: f64 = groups.iter().map(|(_, g)| (g.n as f64 - 1.0) * g.sd_fold * g.sd_fold).sum();
-    let msw = ss_within / df;
     let q = crate::anova::qtukey(confidence, k, df);
     let mut out = Vec::new();
     for a in 0..groups.len() {
@@ -288,27 +301,28 @@ fn tukey_pairs(groups: &[(String, GroupResult)], df: f64, confidence: f64) -> Ve
             let (ga, gb) = (&groups[a].1, &groups[b].1);
             let diff = ga.mean_fold - gb.mean_fold;
             let se = (msw / 2.0 * (1.0 / ga.n as f64 + 1.0 / gb.n as f64)).sqrt();
-            let p = if se > 0.0 { crate::anova::ptukey_upper(diff.abs() / se, k, df) } else { f64::NAN };
+            let q_of_pair = if se == 0.0 { exact_t(diff, rounding) } else { diff / se };
+            let p = crate::anova::ptukey_upper(q_of_pair.abs(), k, df);
             out.push(Pair { a, b, diff, low: diff - q * se, high: diff + q * se, p });
         }
     }
     out
 }
 
-/// The one-way ANOVA of the fold changes and Dunnett's tests against the control, written into `groups` (T593).
-fn across_groups(groups: &mut [(String, GroupResult)], control: &str) -> Anova {
+/// The one-way ANOVA of the fold changes from its sums of squares between and within the groups, and Dunnett's tests
+/// against the control, written into `groups` (T593). `rounding` is that of a difference of two means.
+fn across_groups(
+    groups: &mut [(String, GroupResult)],
+    control: &str,
+    (ss_between, ss_within): (f64, f64),
+    rounding: f64,
+) -> Anova {
     let k = groups.len() as f64;
     let total: f64 = groups.iter().map(|(_, g)| g.n as f64).sum();
-    let grand = groups.iter().map(|(_, g)| g.n as f64 * g.mean_fold).sum::<f64>() / total;
-    let ss_between: f64 = groups.iter().map(|(_, g)| g.n as f64 * (g.mean_fold - grand).powi(2)).sum();
-    let ss_within: f64 = groups.iter().map(|(_, g)| (g.n as f64 - 1.0) * g.sd_fold * g.sd_fold).sum();
     let (df1, df2) = (k - 1.0, total - k);
     let msw = ss_within / df2;
     let f = (ss_between / df1) / msw;
-    let p = match FisherSnedecor::new(df1, df2) {
-        Ok(d) if f.is_finite() => d.sf(f),
-        _ => f64::NAN,
-    };
+    let p = f_probability(f, df1, df2);
     let Some(c) = groups.iter().position(|(n, _)| n == control) else {
         return Anova { f, df_between: df1, df_within: df2, p };
     };
@@ -316,11 +330,12 @@ fn across_groups(groups: &mut [(String, GroupResult)], control: &str) -> Anova {
     let sizes: Vec<usize> = groups.iter().enumerate().filter(|(i, _)| *i != c).map(|(_, (_, g))| g.n).collect();
     let loadings = crate::dunnett::dunnett_loadings(&sizes, cn);
     for (i, (_, g)) in groups.iter_mut().enumerate() {
-        if i == c || msw.is_nan() || msw <= 0.0 {
+        if i == c || !msw.is_finite() {
             continue;
         }
-        let t = (g.mean_fold - cm) / (msw * (1.0 / g.n as f64 + 1.0 / cn as f64)).sqrt();
-        g.p_dunnett = crate::dunnett::dunnett_p(t, &loadings, df2);
+        let (diff, se) = (g.mean_fold - cm, (msw * (1.0 / g.n as f64 + 1.0 / cn as f64)).sqrt());
+        let t = if se == 0.0 { exact_t(diff, rounding) } else { diff / se };
+        g.p_dunnett = if t.is_infinite() { 0.0 } else { crate::dunnett::dunnett_p(t, &loadings, df2) };
     }
     Anova { f, df_between: df1, df_within: df2, p }
 }

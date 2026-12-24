@@ -16,6 +16,7 @@ use crate::bands::Bands;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::find_xy::{Line, SimpleLine};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
+use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
 
@@ -297,6 +298,22 @@ impl Basis {
         v
     }
 
+    /// How far the curve value moves when x changes by its own size, at most: the rounding of x is this times that of
+    /// a number.
+    fn shift_by_x(&self, x: f64) -> f64 {
+        let term = |c: f64, u: f64, k: usize| if k == 0 { 0.0 } else { (k as f64 * c * u.powi(k as i32 - 1)).abs() };
+        match self {
+            Basis::Centred { centre, spread, c, .. } => {
+                let u = (x - centre) / spread;
+                (x / spread).abs() * c.iter().enumerate().map(|(k, c)| term(*c, u, k)).sum::<f64>()
+            }
+            Basis::Scaled { scale, free, c, fixed, .. } => {
+                let of_free: f64 = c.iter().zip(free).map(|(c, k)| term(*c, x / scale, *k)).sum();
+                (x / scale).abs() * of_free + x.abs() * fixed.iter().map(|(k, v)| term(*v, x, *k)).sum::<f64>()
+            }
+        }
+    }
+
     fn eval(&self, x: f64) -> f64 {
         match self {
             Basis::Centred { centre, spread, c, .. } => {
@@ -331,8 +348,6 @@ struct Solved {
     tss: f64,
     /// Degrees of freedom of the total sum of squares.
     total_df: usize,
-    /// Weighted sum of y squared: the scale against which `tss` is judged to be zero.
-    tss_scale: f64,
 }
 
 /// Weighted least squares of a polynomial of `order`; `fixed[k]` holds coefficient k at a value.
@@ -352,9 +367,10 @@ fn solve(pts: &Points, order: usize, fixed: &[Option<f64>], scale_by_chi: bool) 
     let sqrt_w: Vec<f64> = pts.w.iter().map(|w| w.sqrt()).collect();
     let fixed_list: Vec<(usize, f64)> = (0..m).filter_map(|k| fixed[k].map(|v| (k, v))).collect();
 
-    // Weighted mean of y, and (when every coefficient is free) of x.
-    let ym: f64 = pts.y.iter().zip(&pts.w).map(|(y, w)| y * w).sum::<f64>() / sw;
-    let (basis, coef, cov_unscaled) = if fixed_list.is_empty() {
+    let (mean_y, spread_y) = mean_and_spread(&pts.y, &pts.w);
+    // Fitted about the mean of y, or a y far from 0 would lose the digits of its spread. The constant gets it back below.
+    let base = if fixed_list.is_empty() { mean_y } else { 0.0 };
+    let (mut basis, mut coef, cov_unscaled) = if fixed_list.is_empty() {
         let xm: f64 = pts.x.iter().zip(&pts.w).map(|(x, w)| x * w).sum::<f64>() / sw;
         let sxx: f64 = pts.x.iter().zip(&pts.w).map(|(x, w)| w * (x - xm) * (x - xm)).sum();
         let spread = if sxx > 0.0 { (sxx / sw).sqrt() } else { 1.0 };
@@ -367,7 +383,7 @@ fn solve(pts: &Points, order: usize, fixed: &[Option<f64>], scale_by_chi: bool) 
                 up *= u;
             }
         }
-        let b = DVector::from_iterator(n, (0..n).map(|i| sqrt_w[i] * pts.y[i]));
+        let b = DVector::from_iterator(n, (0..n).map(|i| sqrt_w[i] * (pts.y[i] - base)));
         let (c, cov_u) = solve_qr(&a, &b)?;
         // Powers of u to powers of x: coefficient k of x is
         // sum over j >= k of c_j * C(j, k) * (-centre)^(j-k) / spread^j.
@@ -430,8 +446,20 @@ fn solve(pts: &Points, order: usize, fixed: &[Option<f64>], scale_by_chi: bool) 
 
     let mut rss = 0.0;
     for i in 0..n {
-        let r = pts.y[i] - basis.eval(pts.x[i]);
+        let r = (pts.y[i] - base) - basis.eval(pts.x[i]);
         rss += pts.w[i] * r * r;
+    }
+    if let Basis::Centred { c, .. } = &mut basis {
+        c[0] += base;
+        coef[0] += base;
+    }
+    // Points on the curve but for rounding have no error, and coefficients that are only rounding are 0.
+    let noise = rounding_ss(&pts.w, |i| pts.y[i].abs() + basis.shift_by_x(pts.x[i]), spread_y);
+    rss = above(rss, noise);
+    if rss == 0.0 {
+        for &k in &free {
+            coef[k] = coefficient(coef[k], noise, cov_unscaled[(k, k)]);
+        }
     }
 
     // Origin measures the total about zero when the intercept is held fixed, and about the
@@ -441,8 +469,7 @@ fn solve(pts: &Points, order: usize, fixed: &[Option<f64>], scale_by_chi: bool) 
         let t: f64 = pts.y.iter().zip(&pts.w).map(|(y, w)| w * y * y).sum();
         (t, n)
     } else {
-        let t: f64 = pts.y.iter().zip(&pts.w).map(|(y, w)| w * (y - ym) * (y - ym)).sum();
-        (t, n - 1)
+        (spread_y, n - 1)
     };
 
     let mut cov = cov_unscaled;
@@ -458,7 +485,6 @@ fn solve(pts: &Points, order: usize, fixed: &[Option<f64>], scale_by_chi: bool) 
         rss,
         tss,
         total_df,
-        tss_scale: pts.y.iter().zip(&pts.w).map(|(y, w)| w * y * y).sum(),
     })
 }
 
@@ -478,7 +504,10 @@ fn solve_qr(a: &DMatrix<f64>, b: &DVector<f64>) -> Result<(DVector<f64>, DMatrix
     }
     let qtb = qr.q().transpose() * b;
     let rhs = qtb.rows(0, k).into_owned();
-    let c = rk.clone().solve_upper_triangular(&rhs).ok_or_else(singular)?;
+    let mut c = rk.clone().solve_upper_triangular(&rhs).ok_or_else(singular)?;
+    // Once more on what the first solution leaves: exact data then leave only the rounding of the data.
+    let rest = qr.q().transpose() * (b - a * &c);
+    c += rk.clone().solve_upper_triangular(&rest.rows(0, k).into_owned()).ok_or_else(singular)?;
     let rinv = rk.solve_upper_triangular(&DMatrix::identity(k, k)).ok_or_else(singular)?;
     let cov = &rinv * rinv.transpose();
     Ok((c, cov))
@@ -535,16 +564,15 @@ fn build_report(
 
     let rss = solved.rss;
     let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
-    // A total sum of squares that is zero (or only rounding noise relative to the data) means y
-    // does not vary: R-square is undefined. Origin's behaviour here was not checked.
-    let degenerate = solved.tss.is_nan() || solved.tss <= solved.tss_scale * 1e-24;
+    // A total sum of squares of zero means y does not vary: R-square is undefined.
+    let degenerate = solved.tss.is_nan() || solved.tss <= 0.0;
     let (r2, adj) = if degenerate {
         (f64::NAN, f64::NAN)
     } else {
         (1.0 - rss / solved.tss, 1.0 - reduced / (solved.tss / solved.total_df as f64))
     };
     let model_df = solved.total_df - dof;
-    let model_ss = solved.tss - rss;
+    let model_ss = if model_df > 0 { (solved.tss - rss).max(0.0) } else { solved.tss - rss };
     let (model_ms, f, prob_f) = if model_df > 0 && dof > 0 {
         let ms = model_ss / model_df as f64;
         let f = ms / reduced;

@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
+pub use argos_calc::VarianceDivisor;
 pub use argos_calc::{
     AlsOptions, Apodization, BaselineStat, ChainBaseline, ChainOptions, CrossingIndex, FindMethod, FindOptions,
     FsdOptions, LimitMode,
@@ -79,6 +80,7 @@ pub use capability::{CapModel, CapabilitySpec, WithinSigma};
 pub use changepoint::ChangePointSpec;
 pub use curves::{AverageSpec, IntersectSpec};
 pub use decompose::{DecomposeModel, DecomposeSpec, StlOptions};
+pub use descriptive::{StatQuantities, StatQuantity, StatWeights};
 pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
@@ -897,8 +899,7 @@ impl Default for KruskalWallisSpec {
 }
 
 /// What [`Tool::Statistics`] (Origin's Statistics on Columns) writes: one flag per column of the result
-/// table. The default is the original eleven columns; the others are the quantities that `argos_calc::stats`
-/// computes as well and the confidence limits of the mean.
+/// table. The default is the original eleven columns.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatisticsSpec {
     pub n: bool,
@@ -912,12 +913,8 @@ pub struct StatisticsSpec {
     pub median: bool,
     pub q3: bool,
     pub max: bool,
-    pub iqr: bool,
-    pub variance: bool,
-    pub skewness: bool,
-    pub kurtosis: bool,
-    /// Coefficient of variation (standard deviation divided by the mean).
-    pub cv: bool,
+    /// The quantities beyond these, one result column each after them (T763).
+    pub more: StatQuantities,
     /// Lower and upper confidence limit of the mean at `level` (the interval of the one-sample t-test).
     pub confidence_limits: bool,
     /// Confidence level of the limits, for example 0.95.
@@ -926,6 +923,9 @@ pub struct StatisticsSpec {
     /// after the other quantities (T244; Origin's quartile rule applied to any p, see
     /// [`argos_calc::quantile_origin`]).
     pub percentiles: Vec<f64>,
+    pub weights: StatWeights,
+    /// The divisor of the variance.
+    pub divisor: VarianceDivisor,
 }
 
 impl Default for StatisticsSpec {
@@ -942,27 +942,23 @@ impl Default for StatisticsSpec {
             median: true,
             q3: true,
             max: true,
-            iqr: false,
-            variance: false,
-            skewness: false,
-            kurtosis: false,
-            cv: false,
+            more: StatQuantities::default(),
             confidence_limits: false,
             level: 0.95,
             percentiles: Vec::new(),
+            weights: StatWeights::None,
+            divisor: VarianceDivisor::Df,
         }
     }
 }
 
 impl StatisticsSpec {
-    /// Every quantity on.
+    /// The quantities of Origin's `colstats` and the confidence limits; [`StatisticsSpec::add`] with `every` switches
+    /// on the others as well.
     pub fn all() -> Self {
+        use StatQuantity::{Cv, Iqr, Kurtosis, Skewness, Variance};
         StatisticsSpec {
-            iqr: true,
-            variance: true,
-            skewness: true,
-            kurtosis: true,
-            cv: true,
+            more: StatQuantities::of(&[Iqr, Variance, Skewness, Kurtosis, Cv]),
             confidence_limits: true,
             ..Self::default()
         }
@@ -986,6 +982,10 @@ pub struct RowStatsSpec {
     pub q1: bool,
     pub median: bool,
     pub q3: bool,
+    /// The number of missing cells among the chosen columns.
+    pub missing: bool,
+    /// The other quantities of Statistics on Columns, after these (T763). Without weights there is no sum of weights.
+    pub more: StatQuantities,
 }
 
 impl Default for RowStatsSpec {
@@ -1002,6 +1002,8 @@ impl Default for RowStatsSpec {
             q1: false,
             median: false,
             q3: false,
+            missing: false,
+            more: StatQuantities::default(),
         }
     }
 }
@@ -2099,6 +2101,7 @@ fn statistics_table(
     spec: &StatisticsSpec,
     inputs: &[Input<'_>],
     sheet: &Worksheet,
+    notes: &mut Vec<String>,
 ) -> Result<ResultTable, AnalysisError> {
     if spec.confidence_limits && !(spec.level > 0.0 && spec.level < 1.0) {
         return Err(AnalysisError::BadOption(format!(
@@ -2109,34 +2112,39 @@ fn statistics_table(
     if let Some(p) = spec.percentiles.iter().find(|p| !(0.0..=100.0).contains(*p)) {
         return Err(AnalysisError::BadOption(format!("a percentile must be between 0 and 100, not {p}")));
     }
+    spec.weights.check(inputs.len())?;
     let percent = format!("{}", (spec.level * 100.0 * 1e6).round() / 1e6);
-    // (header, is a count, value of one column)
+    // How a number carries the unit of the data: not at all (the counts), always, only when the weights have none, or as
+    // the SD does (see `StatQuantity::unit`).
+    #[derive(Clone, Copy, PartialEq)]
+    enum Carries {
+        Nothing,
+        Unit,
+        Weights,
+        Spread,
+    }
     type Pick = fn(&calc::Stats) -> f64;
-    let mut picks: Vec<(String, bool, Pick)> = Vec::new();
-    let mut add = |on: bool, header: &str, count: bool, f: Pick| {
+    let mut picks: Vec<(String, Carries, Pick)> = Vec::new();
+    let mut add = |on: bool, header: &str, carries: Carries, f: Pick| {
         if on {
-            picks.push((header.to_string(), count, f));
+            picks.push((header.to_string(), carries, f));
         }
     };
-    add(spec.n, "N", true, |s| s.n as f64);
-    add(spec.missing, "Missing", true, |s| s.missing as f64);
-    add(spec.mean, "Mean", false, |s| s.mean);
-    add(spec.sd, "SD", false, |s| s.sd);
-    add(spec.sem, "SEM", false, |s| s.sem);
-    add(spec.sum, "Sum", false, |s| s.sum);
-    add(spec.min, "Minimum", false, |s| s.min);
-    add(spec.q1, "Q1", false, |s| s.q1);
-    add(spec.median, "Median", false, |s| s.median);
-    add(spec.q3, "Q3", false, |s| s.q3);
-    add(spec.max, "Maximum", false, |s| s.max);
-    add(spec.iqr, "IQR", false, |s| s.iqr);
-    add(spec.variance, "Variance", false, |s| s.variance);
-    add(spec.skewness, "Skewness", true, |s| s.skewness);
-    add(spec.kurtosis, "Kurtosis", true, |s| s.kurtosis);
-    add(spec.cv, "CV", true, |s| s.cv);
+    add(spec.n, "N", Carries::Nothing, |s| s.n as f64);
+    add(spec.missing, "Missing", Carries::Nothing, |s| s.missing as f64);
+    add(spec.mean, "Mean", Carries::Unit, |s| s.mean);
+    add(spec.sd, "SD", Carries::Spread, |s| s.sd);
+    add(spec.sem, "SEM", Carries::Weights, |s| s.sem);
+    add(spec.sum, "Sum", Carries::Weights, |s| s.sum);
+    add(spec.min, "Minimum", Carries::Unit, |s| s.min);
+    add(spec.q1, "Q1", Carries::Unit, |s| s.q1);
+    add(spec.median, "Median", Carries::Unit, |s| s.median);
+    add(spec.q3, "Q3", Carries::Unit, |s| s.q3);
+    add(spec.max, "Maximum", Carries::Unit, |s| s.max);
     let headers: Vec<String> = picks
         .iter()
         .map(|p| p.0.clone())
+        .chain(spec.more.iter().map(|q| q.header().to_string()))
         .chain(spec.percentiles.iter().map(|p| format!("P{}", (p * 1e6).round() / 1e6)))
         .chain(
             spec.confidence_limits
@@ -2146,36 +2154,68 @@ fn statistics_table(
         )
         .collect();
     let mut t = ResultTable { headers, ..Default::default() };
-    for inp in inputs {
-        let values = match sheet.column(inp.id).and_then(|c| c.data_range) {
+    let mut weighted = Vec::new();
+    for (k, inp) in inputs.iter().enumerate() {
+        let (start, end) = match sheet.column(inp.id).and_then(|c| c.data_range) {
             Some(range) => {
                 let end = range.end.map_or(inp.last + 1, |r| r.saturating_add(1).min(inp.last + 1)).max(inp.first);
-                let start = inp.first.max(range.begin).min(end);
-                &inp.y[start..end]
+                (inp.first.max(range.begin).min(end), end)
             }
-            None => inp.ys(),
+            None => (inp.first, inp.last + 1),
         };
-        let data = values;
-        let s = calc::stats(data);
+        let data = &inp.y[start..end];
+        let weights = spec.weights.of(inp, k, start..end, sheet)?;
+        let w = weights.as_ref().map(|w| w.values.as_slice());
+        let s = calc::stats_with(data, w, spec.divisor);
         let mut values: Vec<f64> = picks.iter().map(|p| (p.2)(&s)).collect();
-        // The unit goes with the numbers that carry the data's unit: not the counts, skewness, kurtosis
-        // and the coefficient of variation, which have none, and not the variance (unit squared).
-        let mut units: Vec<String> =
-            picks.iter().map(|p| if p.1 || p.0 == "Variance" { String::new() } else { inp.units.clone() }).collect();
-        if !spec.percentiles.is_empty() {
-            let mut sorted: Vec<f64> = data.iter().copied().filter(|v| v.is_finite()).collect();
-            sorted.sort_by(f64::total_cmp);
-            for p in &spec.percentiles {
-                values.push(calc::quantile_origin(&sorted, p / 100.0));
-                units.push(inp.units.clone());
+        let plain = weights.as_ref().is_none_or(|w| w.plain);
+        let spread = plain || matches!(spec.divisor, VarianceDivisor::Ws | VarianceDivisor::Wvr);
+        let mut units: Vec<String> = picks
+            .iter()
+            .map(|p| match p.1 {
+                Carries::Unit => inp.units.clone(),
+                Carries::Weights if plain => inp.units.clone(),
+                Carries::Spread if spread => inp.units.clone(),
+                _ => String::new(),
+            })
+            .collect();
+        if !spec.more.is_empty() {
+            let m = calc::more_stats(data, w);
+            for q in spec.more.iter() {
+                values.push(q.value(&s, &m));
+                units.push(match (&weights, q) {
+                    (Some(w), StatQuantity::SumWeights) => w.unit.clone(),
+                    _ => q.unit(&inp.units, plain, spread),
+                });
             }
+            descriptive::notes(spec, inp, start, data, notes);
+        }
+        if !spec.percentiles.is_empty() {
+            let finite: Vec<f64> = data.iter().map(|v| if v.is_finite() { *v } else { f64::NAN }).collect();
+            let ps: Vec<f64> = spec.percentiles.iter().map(|p| p / 100.0).collect();
+            values.extend(calc::quantiles_with(&finite, w, &ps));
+            units.extend(ps.iter().map(|_| inp.units.clone()));
         }
         if spec.confidence_limits {
             let (lcl, ucl) = calc::mean_confidence_limits(&s, spec.level);
             values.extend([lcl, ucl]);
-            units.extend([inp.units.clone(), inp.units.clone()]);
+            let unit = if spread { inp.units.clone() } else { String::new() };
+            units.extend([unit.clone(), unit]);
         }
+        weighted.extend(weights.map(|w| w.name));
         t.push_row(inp.label.clone(), values, units);
+    }
+    if !weighted.is_empty() {
+        let limits = if spec.confidence_limits {
+            " As Origin documents, the confidence limits of the mean use SD / sqrt(N) and not the SEM, \
+             SD / sqrt(sum of weights)."
+        } else {
+            ""
+        };
+        notes.push(format!("Weights: {}.{limits}", weighted.join(", ")));
+    }
+    if spec.divisor != VarianceDivisor::Df {
+        notes.push(format!("Variance divisor {}: {}.", spec.divisor.name(), spec.divisor.text()));
     }
     Ok(t)
 }
@@ -2188,9 +2228,9 @@ fn row_statistics(
     beside: &mut Vec<NewColumn>,
     notes: &mut Vec<String>,
 ) -> Result<(), AnalysisError> {
-    // The row's statistics and its quartiles (Q1, median, Q3; T627).
-    type Pick = fn(&(calc::RowStats, [f64; 3])) -> f64;
-    let wanted: [(bool, &str, bool, Pick); 10] = [
+    // The row's statistics, its quartiles (Q1, median, Q3; T627) and the number of missing cells.
+    type Pick = fn(&(calc::RowStats, [f64; 3], f64)) -> f64;
+    let wanted: [(bool, &str, bool, Pick); 11] = [
         (spec.mean, "Mean", false, |r| r.0.mean),
         (spec.sd, "Standard Deviation", false, |r| r.0.sd),
         (spec.sem, "SE of Mean", false, |r| r.0.sem),
@@ -2201,8 +2241,10 @@ fn row_statistics(
         (spec.max, "Maximum", false, |r| r.0.max),
         (spec.n, "Number of Points", true, |r| r.0.n),
         (spec.sum, "Sum", false, |r| r.0.sum),
+        (spec.missing, "Number of Missing Values", true, |r| r.2),
     ];
-    if !wanted.iter().any(|w| w.0) {
+    let more: Vec<StatQuantity> = spec.more.iter().filter(|q| *q != StatQuantity::SumWeights).collect();
+    if !wanted.iter().any(|w| w.0) && more.is_empty() {
         return Err(AnalysisError::BadOption("choose at least one quantity for Statistics on Rows".to_string()));
     }
     if inputs.len() < 2 {
@@ -2210,20 +2252,30 @@ fn row_statistics(
     }
     let rows = inputs.iter().map(|i| i.y.len()).max().unwrap_or(0);
     let mut cells = vec![Vec::with_capacity(inputs.len()); rows];
+    let mut missing = vec![0.0; rows];
     for inp in inputs {
         let range = sheet.column(inp.id).and_then(|c| c.data_range);
         for (r, row) in cells.iter_mut().enumerate() {
             let inside = r >= inp.first && r <= inp.last && range.is_none_or(|range| range.contains(r));
-            row.push(if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN });
+            let value = if inside { inp.y.get(r).copied().unwrap_or(f64::NAN) } else { f64::NAN };
+            // The rows below a shorter column are missing cells of it.
+            let below = r >= inp.y.len() && inp.last + 1 == inp.y.len() && range.is_none_or(|range| range.contains(r));
+            if value.is_nan() && (inside || below) {
+                missing[r] += 1.0;
+            }
+            row.push(value);
         }
     }
-    let stats: Vec<(calc::RowStats, [f64; 3])> = cells
+    let stats: Vec<(calc::RowStats, [f64; 3], f64)> = cells
         .iter()
-        .map(|row| {
+        .zip(missing)
+        .map(|(row, missing)| {
             let mut sorted: Vec<f64> = row.iter().copied().filter(|v| v.is_finite()).collect();
             sorted.sort_by(f64::total_cmp);
             let q = |p: f64| calc::quantile_origin(&sorted, p);
-            (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)])
+            // As the count, the number of missing cells is missing in a row without a number.
+            let missing = if sorted.is_empty() { f64::NAN } else { missing };
+            (calc::row_stats(row), [q(0.25), q(0.5), q(0.75)], missing)
         })
         .collect();
     let units = match inputs.first() {
@@ -2239,6 +2291,24 @@ fn row_statistics(
                 units: if count { String::new() } else { units.clone() },
                 comments: format!("across {} columns", inputs.len()),
                 data: stats.iter().map(pick).collect(),
+            });
+        }
+    }
+    if !more.is_empty() {
+        let mut columns = vec![Vec::with_capacity(rows); more.len()];
+        for row in &cells {
+            let (s, m) = (calc::stats(row), calc::more_stats(row, None));
+            for (column, q) in columns.iter_mut().zip(&more) {
+                column.push(if s.n == 0 { f64::NAN } else { q.value(&s, &m) });
+            }
+        }
+        for (q, data) in more.into_iter().zip(columns) {
+            beside.push(NewColumn {
+                after: last,
+                long_name: q.header().to_string(),
+                units: q.unit(&units, true, true),
+                comments: format!("across {} columns", inputs.len()),
+                data,
             });
         }
     }
@@ -2652,6 +2722,7 @@ mod categorical;
 mod changepoint;
 mod curves;
 mod decompose;
+mod descriptive;
 mod dist;
 mod doe;
 mod estimation_size;
@@ -4458,7 +4529,7 @@ impl Project {
                 table = Some(t);
             }
             Tool::Statistics(spec) => {
-                table = Some(statistics_table(spec, &inputs, sheet)?);
+                table = Some(statistics_table(spec, &inputs, sheet, &mut notes)?);
             }
             Tool::RowStatistics(spec) => {
                 row_statistics(spec, &inputs, sheet, &mut beside, &mut notes)?;

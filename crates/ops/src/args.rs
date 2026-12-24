@@ -1490,6 +1490,45 @@ pub enum ComparisonFactorArg {
     Cells,
 }
 
+/// The weights of the descriptive statistics.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WeightMethodArg {
+    /// The columns of --weights hold the weights.
+    Direct,
+    /// The columns of --weights hold errors; the weight is 1/error².
+    Instrumental,
+    /// The weight is 1/value, without a weight column.
+    Statistical,
+}
+
+/// The divisor of the variance of weighted or unweighted data, by Origin's names.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DivisorArg {
+    /// N - 1.
+    Df,
+    /// N.
+    N,
+    /// Sum of weights - 1.
+    Wdf,
+    /// Sum of weights.
+    Ws,
+    /// Sum of weights - sum of squared weights / sum of weights.
+    Wvr,
+}
+
+impl DivisorArg {
+    pub fn of(self) -> argos_core::analysis::VarianceDivisor {
+        use argos_core::analysis::VarianceDivisor as D;
+        match self {
+            Self::Df => D::Df,
+            Self::N => D::N,
+            Self::Wdf => D::Wdf,
+            Self::Ws => D::Ws,
+            Self::Wvr => D::Wvr,
+        }
+    }
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TTestKindArg {
     /// Each column against --mean.
@@ -2880,14 +2919,18 @@ pub enum AnalyzeTool {
         fit_shapes: Vec<PeakFitKind>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
-    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean.
+    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean, --add
+    /// any other quantity (mode, geometric mean, sums of squares, ...).
     Stats {
         #[command(flatten)]
         target: TargetArgs,
         /// Also IQR, variance, skewness, kurtosis, coefficient of variation and confidence limits.
         #[arg(long)]
         all: bool,
-        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits.
+        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits (of the mean), uss and
+        /// css (uncorrected and corrected sum of squares), meanabsdev, sd2, sd3 (SD times 2 and 3), geomean, geosd,
+        /// mode, sumweights, harmonic, indexmin, indexmax, range, mad (median absolute deviation), robustcv; every for
+        /// all of them.
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Confidence level of the limits of the mean.
@@ -2896,6 +2939,14 @@ pub enum AnalyzeTool {
         /// Percentiles in percent (comma separated, for example 5,95): one column each, P5, P95, ...
         #[arg(long, value_delimiter = ',')]
         percentiles: Vec<f64>,
+        /// Weight columns (comma separated): one for every data column, in the same order, or one for all of them.
+        #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+        weights: Vec<String>,
+        #[arg(long, value_enum, default_value_t = WeightMethodArg::Direct)]
+        weight_method: WeightMethodArg,
+        /// The divisor of the variance.
+        #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
+        divisor: DivisorArg,
     },
     /// t-test: each column against a hypothesized mean (one-sample), two columns against each other
     /// (two-sample, equal variances unless --unequal) or two columns as pairs. The result goes to a
@@ -3337,7 +3388,8 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         target: TargetArgs,
         /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-        /// Origin's rowquantiles).
+        /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
+        /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Leave out the mean and the standard deviation.

@@ -24,6 +24,7 @@
 //! `adf_p_values_critical_values_and_kpss_auto_lags_match_statsmodels`.
 
 use crate::stability::invert;
+use crate::util::{flat, flat_at, largest, rounding_at};
 use statrs::distribution::{ContinuousCDF, Normal};
 
 /// The deterministic terms of the ADF regression.
@@ -138,6 +139,8 @@ pub enum StationarityError {
     Missing(usize),
     TooManyLags(usize),
     Singular,
+    /// The regression, or the level or trend of the KPSS test, leaves no residuals.
+    NoError,
 }
 
 impl std::fmt::Display for StationarityError {
@@ -147,6 +150,9 @@ impl std::fmt::Display for StationarityError {
             StationarityError::Missing(i) => write!(f, "value {} is missing: the series must be complete", i + 1),
             StationarityError::TooManyLags(l) => write!(f, "{l} lags are too many for this series"),
             StationarityError::Singular => f.write_str("the regression has no unique solution (a constant series?)"),
+            StationarityError::NoError => {
+                f.write_str("the series follows the model of the test without error, so the statistic does not exist")
+            }
         }
     }
 }
@@ -168,8 +174,9 @@ pub fn schwert_lags(n: usize) -> usize {
     (12.0 * (n as f64 / 100.0).powf(0.25)).ceil() as usize
 }
 
-/// Least squares of `y` on the columns `x` (rows of regressors): coefficients, their standard errors and SSR.
-fn ols(x: &[Vec<f64>], y: &[f64]) -> Result<(Vec<f64>, Vec<f64>, f64), StationarityError> {
+/// Least squares of `y` on the columns `x` (rows of regressors): coefficients, their standard errors and SSR. The SSR
+/// is 0 where it is rounding of numbers of the size `level`, those of the series, and so is then a coefficient.
+fn ols(x: &[Vec<f64>], y: &[f64], level: f64) -> Result<(Vec<f64>, Vec<f64>, f64), StationarityError> {
     let (k, m) = (x[0].len(), y.len());
     if m <= k {
         return Err(StationarityError::TooShort(m));
@@ -185,7 +192,8 @@ fn ols(x: &[Vec<f64>], y: &[f64]) -> Result<(Vec<f64>, Vec<f64>, f64), Stationar
         let column: Vec<f64> = x.iter().map(|r| r[j]).collect();
         let mean = centre(&column);
         let size = column.iter().map(|v| (v - mean).abs()).fold(0.0, f64::max);
-        if size <= 0.0 {
+        // A column of differences carries the rounding of the series.
+        if size <= 0.0 || (constant.is_some() && flat_at(&column, level)) {
             return Err(StationarityError::Singular);
         }
         z.push(column.iter().map(|v| (v - mean) / size).collect::<Vec<f64>>());
@@ -196,10 +204,29 @@ fn ols(x: &[Vec<f64>], y: &[f64]) -> Result<(Vec<f64>, Vec<f64>, f64), Stationar
     let yc: Vec<f64> = y.iter().map(|v| v - y_mean).collect();
     let q = slopes.len();
     let ztz: Vec<Vec<f64>> = z.iter().map(|a| z.iter().map(|b| dot(a, b)).collect()).collect();
-    let zty: Vec<f64> = z.iter().map(|a| dot(a, &yc)).collect();
     let inv = if q > 0 { invert(&ztz).ok_or(StationarityError::Singular)? } else { Vec::new() };
-    let g: Vec<f64> = inv.iter().map(|row| dot(row, &zty)).collect();
-    let ssr: f64 = (0..m).map(|r| (yc[r] - (0..q).map(|a| z[a][r] * g[a]).sum::<f64>()).powi(2)).sum();
+    let mut g = vec![0.0; q];
+    let residuals =
+        |g: &[f64]| -> Vec<f64> { (0..m).map(|r| yc[r] - (0..q).map(|a| z[a][r] * g[a]).sum::<f64>()).collect() };
+    // Once more on what the first solution leaves, or its rounding would look like an error.
+    for _ in 0..2 {
+        let e = residuals(&g);
+        let zte: Vec<f64> = z.iter().map(|a| dot(a, &e)).collect();
+        for (c, row) in g.iter_mut().zip(&inv) {
+            *c += dot(row, &zte);
+        }
+    }
+    let e = residuals(&g);
+    let mut ssr = dot(&e, &e);
+    let noise = rounding_at(m, level, dot(&yc, &yc));
+    if ssr <= noise {
+        ssr = 0.0;
+        for (a, c) in g.iter_mut().enumerate() {
+            if c.abs() <= (noise * inv[a][a]).sqrt() {
+                *c = 0.0;
+            }
+        }
+    }
     let s2 = ssr / (m - k) as f64;
     let (mut beta, mut se) = (vec![0.0; k], vec![0.0; k]);
     for (a, &j) in slopes.iter().enumerate() {
@@ -265,7 +292,7 @@ pub fn adf(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Adf, Stati
             let mut best = (f64::INFINITY, 0);
             for p in 0..=maxlag {
                 let (x, d) = adf_design(y, p, m, terms);
-                let (_, _, ssr) = ols(&x, &d)?;
+                let (_, _, ssr) = ols(&x, &d, largest(y))?;
                 let mf = m as f64;
                 let ll = -mf / 2.0 * ((2.0 * std::f64::consts::PI).ln() + (ssr / mf).ln() + 1.0);
                 let aic = -2.0 * ll + 2.0 * (p + 1 + k_det) as f64;
@@ -278,8 +305,11 @@ pub fn adf(y: &[f64], terms: AdfTerms, lags: Option<usize>) -> Result<Adf, Stati
     };
     let m = nd - used;
     let (x, d) = adf_design(y, used, m, terms);
-    let (beta, se, _) = ols(&x, &d)?;
+    let (beta, se, _) = ols(&x, &d, largest(y))?;
     let statistic = beta[0] / se[0];
+    if statistic.is_nan() {
+        return Err(StationarityError::NoError);
+    }
     Ok(Adf {
         statistic,
         lags: used,
@@ -299,7 +329,7 @@ fn kpss_residuals(y: &[f64], null: KpssNull) -> Result<Vec<f64>, StationarityErr
         }
         KpssNull::Trend => {
             let x: Vec<Vec<f64>> = (0..n).map(|t| vec![1.0, (t + 1) as f64]).collect();
-            let (b, _, _) = ols(&x, y)?;
+            let (b, _, _) = ols(&x, y, largest(y))?;
             y.iter().enumerate().map(|(t, v)| v - b[0] - b[1] * (t + 1) as f64).collect()
         }
     })
@@ -330,6 +360,13 @@ pub fn kpss(y: &[f64], null: KpssNull, lags: Option<usize>) -> Result<Kpss, Stat
     let n = y.len();
     let l = lags.unwrap_or_else(|| schwert_lags(n)).min(n - 1);
     let e = kpss_residuals(y, null)?;
+    if flat(y) {
+        return Err(StationarityError::Singular);
+    }
+    // The residuals come from two products and a sum of the size of the series.
+    if flat_at(&e, 4.0 * largest(y)) {
+        return Err(StationarityError::NoError);
+    }
     let mut s = 0.0;
     let eta: f64 = e
         .iter()

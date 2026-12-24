@@ -129,10 +129,16 @@ fn dunnetts_control_is_a_level_of_the_factor() {
     assert_eq!(block.text().unwrap(), ["oak elm", "ash elm", "fir elm"]);
 }
 
+/// Three columns of numbers: a row number, the code of a group and the data.
+fn codes(tag: &str) -> Harness<'static, ArgosApp> {
+    let mut h = start(vec![csv_file(tag, "code", "code,g,y\n1,1,4\n2,1,5\n3,2,8\n4,2,9.5\n5,3,1\n6,3,2\n")]);
+    show_window(&mut h, "Book1 - code.csv");
+    h
+}
+
 #[test]
 fn columns_of_numbers_start_as_raw_data_and_can_be_read_as_indexed() {
-    let mut h = start(vec![csv_file("anova-raw", "code", "code,g,y\n1,1,4\n2,1,5\n3,2,8\n4,2,9.5\n5,3,1\n6,3,2\n")]);
-    show_window(&mut h, "Book1 - code.csv");
+    let mut h = codes("anova-raw");
     open_analysis_on(&mut h, AnalysisKind::Anova, &["B", "C"]);
     assert!(has_label(&h, "Every chosen column is a group.") && has_label(&h, "X from"));
     click(&mut h, "X from");
@@ -143,13 +149,13 @@ fn columns_of_numbers_start_as_raw_data_and_can_be_read_as_indexed() {
     let (_, df) = result_column(&h, "DF");
     assert_eq!(df, [2.0, 3.0, 5.0], "three levels of two numbers");
     // The same column twice is refused with a reason.
+    let mut h = codes("anova-twice");
     open_analysis_on(&mut h, AnalysisKind::Anova, &["B", "C"]);
     click(&mut h, "Indexed");
     pick(&mut h, "B  g", "C  y");
-    let sheets = project(&h).workbooks().next().unwrap().sheets.len();
     click(&mut h, "OK");
     assert!(h.state().analysis.is_some() && has_label_containing(&h, "two different columns"));
-    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), sheets);
+    assert_eq!(project(&h).workbooks().next().unwrap().sheets.len(), 1);
 }
 
 #[test]

@@ -18,12 +18,19 @@
 //! phi b) + (1 - gamma) s`, and the forecast `h` steps on is `l + (phi + ... + phi^h) b (+ s)`. `phi` is given (0 to
 //! 1) or fitted with the constants in [0.8, 0.98]; `phi = 1` is the undamped model.
 //!
+//! **Origin's forms** (T776, after OriginLab's algorithm pages of the Time Series Analysis app): the season updated from
+//! the new level ([`SeasonUpdate::NewLevel`]: `s' = gamma (y - l') + (1 - gamma) s` or `gamma y / l' + ...`), and two
+//! more initial states: [`Init::FirstPoints`] (the regression of the first `k` values on time, for Holt-Winters with an
+//! intercept per season) and [`Init::Detrended`] (a line through the first period, the seasonals from the series without
+//! its own line). [`Init::Heuristic`] is the app's "Averaging First Period".
+//!
 //! **Prediction intervals** (T427) of the additive models: in error-correction form the recursions are those of the
 //! additive-error state space models (`l' = l + phi b + a e`, `b' = phi b + a beta e`, `s' = s + gamma e`, `e` the
 //! one-step error), whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)` with `c_j = a (1 + beta
 //! (phi + ... + phi^j)) + gamma [j a multiple of m]` (`beta`, `gamma` 0 where the model has none) and `sigma^2 =
-//! SSE / n`; the interval is the forecast `-+ z sigma_h`. The multiplicative season has no such closed form: no
-//! intervals.
+//! SSE / n`; the interval is the forecast `-+ z sigma_h`. With the season updated from the new level `gamma` is `gamma (1 -
+//! a)` there. The multiplicative season has no such closed form: its `c_j` are taken times `s_{h} / s_{h-j}`, the seasonals
+//! of the two steps, as in Origin's published formula (T776).
 //!
 //! **Automatic model** (T513): every model the series allows (simple, Holt, damped Holt, and with a period additive,
 //! damped additive and, for values above 0, multiplicative Holt-Winters) is fitted and the one with the smallest `AIC =
@@ -49,6 +56,23 @@ pub enum Init {
     Heuristic,
     /// By least squares with the constants.
     Estimated,
+    /// From the first `k` values (0: all of them), as NAG's `g13am` and Origin do (T776): their mean (simple), their
+    /// straight line over 1..=k (Holt), or that line with an intercept per season (Holt-Winters; the level is the mean
+    /// of the intercepts).
+    FirstPoints(usize),
+    /// Holt-Winters only (T776): level and trend from a line through the first period, the seasonals from the means of
+    /// the whole series against its own line. Origin's "Fitting Detrended Data".
+    Detrended,
+}
+
+/// What a value is compared with when its season is updated (T776).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SeasonUpdate {
+    /// The level and trend before it (statsmodels).
+    #[default]
+    OldLevel,
+    /// The level after it (Origin and NAG).
+    NewLevel,
 }
 
 /// The smoothing model.
@@ -105,7 +129,9 @@ pub struct Smoothed {
     pub forecast: Vec<f64>,
     /// The damping factor (1 without damping).
     pub phi: f64,
-    /// The prediction interval of each forecast (NaN for the multiplicative season).
+    /// The level after each value; for Holt-Winters the level before it with its season, as Origin's "smoothed" values.
+    pub smoothed: Vec<f64>,
+    /// The prediction interval of each forecast.
     pub lower: Vec<f64>,
     pub upper: Vec<f64>,
     /// The initial states used: level, trend (0 for simple), then the `m` seasonals (T528).
@@ -137,6 +163,10 @@ pub enum SmoothError {
     BadDamping(f64),
     /// A confidence level outside (0, 1).
     BadConfidence(f64),
+    /// Initial states from this many first values, which are too few or more than the series has (T776).
+    BadFirstPoints(usize),
+    /// Initial states that need a season (T776).
+    NoSeason,
 }
 
 impl std::fmt::Display for SmoothError {
@@ -153,6 +183,12 @@ impl std::fmt::Display for SmoothError {
             SmoothError::BadDamping(v) => {
                 write!(f, "the damping factor must lie in (0, 1] and needs a trend (got {v})")
             }
+            SmoothError::BadFirstPoints(k) => write!(
+                f,
+                "the initial states cannot come from the first {k} values: simple smoothing needs 1, Holt 2, Holt-Winters \
+                 one more than a period, and not more than the series has"
+            ),
+            SmoothError::NoSeason => f.write_str("these initial states need a model with a season"),
             SmoothError::BadConfidence(v) => write!(f, "the confidence level must lie between 0 and 1 (got {v})"),
         }
     }
@@ -193,13 +229,13 @@ fn init_of(model: SmoothModel, m: usize, theta: &[f64]) -> (f64, f64, Vec<f64>) 
 
 /// The least-squares initial states of the multiplicative season (T529): Levenberg-Marquardt on the one-step errors,
 /// from the heuristic states (whose seasonals average 1), with a forward-difference Jacobian.
-fn estimated_mult(y: &[f64], m: usize, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
+fn estimated_mult(y: &[f64], m: usize, up: SeasonUpdate, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
     let model = SmoothModel::WintersMultiplicative;
     let (l0, b0, s0) = heuristic(y, model, m);
     let mut theta: Vec<f64> = [l0, b0].into_iter().chain(s0[..m - 1].iter().copied()).collect();
     let d = theta.len();
     let resid = |t: &[f64]| -> Option<Vec<f64>> {
-        let f = run_from(y, model, m, c, phi, 0, init_of(model, m, t))?.fitted;
+        let f = run_from(y, model, m, up, c, phi, 0, init_of(model, m, t))?.fitted;
         Some(y.iter().zip(&f).map(|(v, f)| v - f).collect())
     };
     let ss = |r: &[f64]| r.iter().map(|e| e * e).sum::<f64>();
@@ -253,16 +289,23 @@ fn estimated_mult(y: &[f64], m: usize, c: &[f64], phi: f64) -> Option<(f64, f64,
 
 /// The least-squares initial states of an additive model for the constants `c` and damping `phi` (T528), `None` when
 /// the normal equations are singular or a state stops being finite.
-fn estimated(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64) -> Option<(f64, f64, Vec<f64>)> {
+fn estimated(
+    y: &[f64],
+    model: SmoothModel,
+    m: usize,
+    up: SeasonUpdate,
+    c: &[f64],
+    phi: f64,
+) -> Option<(f64, f64, Vec<f64>)> {
     if model == SmoothModel::WintersMultiplicative {
-        return estimated_mult(y, m, c, phi);
+        return estimated_mult(y, m, up, c, phi);
     }
     let d = match model {
         SmoothModel::Simple => 1,
         SmoothModel::Holt => 2,
         _ => m + 1,
     };
-    let at = |theta: &[f64]| run_from(y, model, m, c, phi, 0, init_of(model, m, theta)).map(|r| r.fitted);
+    let at = |theta: &[f64]| run_from(y, model, m, up, c, phi, 0, init_of(model, m, theta)).map(|r| r.fitted);
     let zero = vec![0.0; d];
     let base = at(&zero)?;
     let mut cols = Vec::with_capacity(d);
@@ -281,25 +324,112 @@ fn estimated(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64) -> Op
     theta.iter().all(|v| v.is_finite()).then(|| init_of(model, m, &theta))
 }
 
-/// Runs the recursions with the constants `c` and damping `phi` from the heuristic initial states; `None` when a state
-/// stops being finite.
-fn run(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize) -> Option<Smoothed> {
-    run_from(y, model, m, c, phi, h, heuristic(y, model, m))
+/// Least squares of `y` on time 1..=n with an intercept for each of the `m` seasons and one slope: the slope and the
+/// intercepts. `m` is 1 for a plain line.
+fn grouped_line(y: &[f64], m: usize) -> (f64, Vec<f64>) {
+    // Within the groups the means drop out, which leaves a line through 0.
+    let mean = |k: usize, g: &dyn Fn(usize) -> f64| {
+        let i = (k..y.len()).step_by(m);
+        i.clone().map(g).sum::<f64>() / i.count() as f64
+    };
+    let time = |i: usize| (i + 1) as f64;
+    let (my, mt): (Vec<f64>, Vec<f64>) = (0..m).map(|k| (mean(k, &|i| y[i]), mean(k, &time))).unzip();
+    let (mut sty, mut stt) = (0.0, 0.0);
+    for (i, v) in y.iter().enumerate() {
+        let t = time(i) - mt[i % m];
+        sty += t * (v - my[i % m]);
+        stt += t * t;
+    }
+    let slope = if stt > 0.0 { sty / stt } else { 0.0 };
+    (slope, my.iter().zip(&mt).map(|(y, t)| y - slope * t).collect())
 }
 
-/// Runs the recursions with `init` as the states before the first value, or with the estimated ones (T528).
-fn run_init(y: &[f64], model: SmoothModel, m: usize, c: &[f64], phi: f64, h: usize, init: Init) -> Option<Smoothed> {
+/// Whether the initial states can be taken as `init` says, for a series that passed the other checks (T776).
+fn check_init(y: &[f64], model: SmoothModel, m: usize, init: Init) -> Result<(), SmoothError> {
     match init {
-        Init::Heuristic => run(y, model, m, c, phi, h),
-        Init::Estimated => run_from(y, model, m, c, phi, h, estimated(y, model, m, c, phi)?),
+        Init::Detrended if !model.seasonal() => Err(SmoothError::NoSeason),
+        Init::FirstPoints(k) if k != 0 => {
+            let need = match model {
+                SmoothModel::Simple => 1,
+                SmoothModel::Holt => 2,
+                _ => m + 1,
+            };
+            if k < need || k > y.len() { Err(SmoothError::BadFirstPoints(k)) } else { Ok(()) }
+        }
+        _ => Ok(()),
     }
 }
 
+/// The initial states from the first `k` values (T776; see [`Init::FirstPoints`]).
+fn from_first_points(y: &[f64], model: SmoothModel, m: usize, k: usize) -> (f64, f64, Vec<f64>) {
+    let y = if k == 0 { y } else { &y[..k] };
+    match model {
+        SmoothModel::Simple => (crate::util::mean(y), 0.0, Vec::new()),
+        SmoothModel::Holt => {
+            let (b, a) = grouped_line(y, 1);
+            (a[0], b, Vec::new())
+        }
+        _ => {
+            let (b, a) = grouped_line(y, m);
+            let l = crate::util::mean(&a);
+            let mult = model == SmoothModel::WintersMultiplicative;
+            (l, b, a.iter().map(|v| if mult { v / l } else { v - l }).collect())
+        }
+    }
+}
+
+/// The initial states from lines through the first period and the whole series (T776; see [`Init::Detrended`]).
+fn from_detrended(y: &[f64], model: SmoothModel, m: usize) -> (f64, f64, Vec<f64>) {
+    // Origin's page shifts multiplicative data up before the first line and back after it, which changes nothing.
+    let (b, a) = grouped_line(&y[..m.max(4)], 1);
+    let (slope, icpt) = grouped_line(y, 1);
+    let mult = model == SmoothModel::WintersMultiplicative;
+    let rest: Vec<f64> = y
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let line = icpt[0] + slope * (i + 1) as f64;
+            if mult { v / line } else { v - line }
+        })
+        .collect();
+    let season = (0..m)
+        .map(|k| {
+            let v: Vec<f64> = rest.iter().skip(k).step_by(m).copied().collect();
+            crate::util::mean(&v)
+        })
+        .collect();
+    (a[0], b, season)
+}
+
+/// Runs the recursions with the constants `c` and damping `phi` from the initial states that `init` names (T528, T776);
+/// `None` when a state stops being finite.
+#[allow(clippy::too_many_arguments)]
+fn run_init(
+    y: &[f64],
+    model: SmoothModel,
+    m: usize,
+    up: SeasonUpdate,
+    c: &[f64],
+    phi: f64,
+    h: usize,
+    init: Init,
+) -> Option<Smoothed> {
+    let start = match init {
+        Init::Heuristic => heuristic(y, model, m),
+        Init::Estimated => estimated(y, model, m, up, c, phi)?,
+        Init::FirstPoints(k) => from_first_points(y, model, m, k),
+        Init::Detrended => from_detrended(y, model, m),
+    };
+    run_from(y, model, m, up, c, phi, h, start)
+}
+
 /// Runs the recursions from the initial states `(l, b, s)`.
+#[allow(clippy::too_many_arguments)]
 fn run_from(
     y: &[f64],
     model: SmoothModel,
     m: usize,
+    up: SeasonUpdate,
     c: &[f64],
     phi: f64,
     h: usize,
@@ -311,6 +441,7 @@ fn run_from(
     let initial: Vec<f64> = [start.0, start.1].into_iter().chain(start.2.iter().copied()).collect();
     let (mut l, mut b, mut s) = start;
     let mut fitted = Vec::with_capacity(n);
+    let mut smoothed = Vec::with_capacity(n);
     let mut sse = 0.0;
     for (t, &v) in y.iter().enumerate() {
         let season = if model.seasonal() {
@@ -330,12 +461,14 @@ fn run_from(
             SmoothModel::WintersMultiplicative => a * v / season + (1.0 - a) * (l + phi * b),
         };
         if model.seasonal() {
-            s[t % m] = if mult {
-                gamma * v / (l + phi * b) + (1.0 - gamma) * season
-            } else {
-                gamma * (v - l - phi * b) + (1.0 - gamma) * season
-            };
+            let level = if up == SeasonUpdate::NewLevel { new_l } else { l + phi * b };
+            s[t % m] = gamma * if mult { v / level } else { v - level } + (1.0 - gamma) * season;
         }
+        smoothed.push(match model {
+            SmoothModel::WintersAdditive => l + season,
+            SmoothModel::WintersMultiplicative => l * season,
+            _ => new_l,
+        });
         if model != SmoothModel::Simple {
             b = beta * (new_l - l) + (1.0 - beta) * phi * b;
         }
@@ -361,6 +494,7 @@ fn run_from(
     Some(Smoothed {
         constants: c.to_vec(),
         fitted,
+        smoothed,
         sse,
         level: l,
         trend: b,
@@ -373,31 +507,37 @@ fn run_from(
     })
 }
 
-/// The prediction intervals of `s` at `confidence` (see the module notes); NaN for the multiplicative season.
-fn intervals(s: &mut Smoothed, model: SmoothModel, m: usize, confidence: f64) {
+/// The prediction intervals of `s` at `confidence` (see the module notes).
+fn intervals(s: &mut Smoothed, model: SmoothModel, m: usize, up: SeasonUpdate, confidence: f64) {
     let h = s.forecast.len();
-    if model == SmoothModel::WintersMultiplicative {
-        s.lower = vec![f64::NAN; h];
-        s.upper = vec![f64::NAN; h];
-        return;
-    }
     let n = s.fitted.len() as f64;
     let sigma2 = s.sse / n;
     let (a, beta, gamma) =
         (s.constants[0], s.constants.get(1).copied().unwrap_or(0.0), s.constants.get(2).copied().unwrap_or(0.0));
+    // y - l' is s + (1 - a) e.
+    let gamma = if up == SeasonUpdate::NewLevel { gamma * (1.0 - a) } else { gamma };
+    let mult = model == SmoothModel::WintersMultiplicative;
     let z = statrs::distribution::Normal::new(0.0, 1.0)
         .map(|d| statrs::distribution::ContinuousCDF::inverse_cdf(&d, 0.5 + confidence / 2.0))
         .unwrap_or(f64::NAN);
-    let (mut sum, mut damp) = (0.0, 0.0);
     s.lower.clear();
     s.upper.clear();
+    // The sums of c_j^2 over the steps j that are q past a full period.
+    let mut by_season = vec![0.0; if mult { m } else { 1 }];
+    let (mut sum, mut damp) = (0.0, 0.0);
     for k in 1..=h {
         if k > 1 {
             let j = k - 1;
             damp += s.phi.powi(j as i32);
-            let season = if model == SmoothModel::WintersAdditive && j % m == 0 { gamma } else { 0.0 };
+            let season = if model.seasonal() && j % m == 0 { gamma } else { 0.0 };
             let c = a * (1.0 + beta * damp) + season;
             sum += c * c;
+            let groups = by_season.len();
+            by_season[j % groups] += c * c;
+        }
+        if mult {
+            let at = |step: usize| s.seasonals[step % m];
+            sum = by_season.iter().enumerate().map(|(q, c)| c * (at(k + m - 1) / at(k + m - 1 - q)).powi(2)).sum();
         }
         let half = z * (sigma2 * (1.0 + sum)).sqrt();
         s.lower.push(s.forecast[k - 1] - half);
@@ -512,6 +652,18 @@ pub fn smooth_auto_init(
     confidence: f64,
     init: Init,
 ) -> Result<AutoSmoothed, SmoothError> {
+    smooth_auto_as(y, m, h, confidence, init, SeasonUpdate::OldLevel)
+}
+
+/// [`smooth_auto_init`] with the season updated as `up` says (T776). Initial states that a model cannot take leave it out.
+pub fn smooth_auto_as(
+    y: &[f64],
+    m: usize,
+    h: usize,
+    confidence: f64,
+    init: Init,
+    up: SeasonUpdate,
+) -> Result<AutoSmoothed, SmoothError> {
     let extra = |model: SmoothModel| if init == Init::Estimated { init_count(model, m) } else { 0 };
     let mut candidates = vec![
         (SmoothModel::Simple, Damping::None),
@@ -530,7 +682,7 @@ pub fn smooth_auto_init(
     let mut aics = Vec::new();
     let mut first_error = None;
     for (model, damping) in candidates {
-        match smooth_with_init(y, model, m, None, damping, h, confidence, init) {
+        match smooth_as(y, model, m, None, damping, h, confidence, init, up) {
             Ok(s) => {
                 let k = model.constants() + usize::from(damping != Damping::None) + extra(model);
                 let a = aic(&s, k);
@@ -591,6 +743,22 @@ pub fn smooth_with_init(
     confidence: f64,
     init: Init,
 ) -> Result<Smoothed, SmoothError> {
+    smooth_as(y, model, m, constants, damping, h, confidence, init, SeasonUpdate::OldLevel)
+}
+
+/// [`smooth_with_init`] with the season updated as `up` says (T776).
+#[allow(clippy::too_many_arguments)]
+pub fn smooth_as(
+    y: &[f64],
+    model: SmoothModel,
+    m: usize,
+    constants: Option<&[f64]>,
+    damping: Damping,
+    h: usize,
+    confidence: f64,
+    init: Init,
+    up: SeasonUpdate,
+) -> Result<Smoothed, SmoothError> {
     if !(confidence > 0.0 && confidence < 1.0) {
         return Err(SmoothError::BadConfidence(confidence));
     }
@@ -600,15 +768,17 @@ pub fn smooth_with_init(
         _ if model == SmoothModel::Simple => return Err(SmoothError::BadDamping(f64::NAN)),
         _ => {}
     }
-    let mut out = fit(y, model, m, constants, damping, h, init)?;
-    intervals(&mut out, model, m, confidence);
+    let mut out = fit(y, model, m, up, constants, damping, h, init)?;
+    intervals(&mut out, model, m, up, confidence);
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fit(
     y: &[f64],
     model: SmoothModel,
     m: usize,
+    up: SeasonUpdate,
     constants: Option<&[f64]>,
     damping: Damping,
     h: usize,
@@ -633,6 +803,7 @@ fn fit(
     {
         return Err(SmoothError::NotPositive(i));
     }
+    check_init(y, model, m, init)?;
     let k = model.constants();
     if let Some(c) = constants {
         if c.len() != k {
@@ -643,7 +814,7 @@ fn fit(
         }
         if damping != Damping::Fitted {
             let phi = if let Damping::Given(p) = damping { p } else { 1.0 };
-            return run_init(y, model, m, c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]));
+            return run_init(y, model, m, up, c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]));
         }
     }
     // The free coordinates: the constants unless given, then phi's when it is fitted.
@@ -661,7 +832,7 @@ fn fit(
     };
     let sse = |u: &[f64]| {
         let (c, phi) = split(u);
-        run_init(y, model, m, &c, phi, 0, init).map_or(f64::INFINITY, |s| s.sse)
+        run_init(y, model, m, up, &c, phi, 0, init).map_or(f64::INFINITY, |s| s.sse)
     };
     let grid = [0.1, 0.5, 0.9];
     let mut best = (vec![0.5; k], f64::INFINITY);
@@ -678,7 +849,7 @@ fn fit(
     // A last run from the best point settles it.
     let (p, _) = nelder_mead(&sse, &best.0);
     let (c, phi) = split(&p);
-    run_init(y, model, m, &c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]))
+    run_init(y, model, m, up, &c, phi, h, init).ok_or(SmoothError::BadConstant(c[0]))
 }
 
 #[cfg(test)]
@@ -803,7 +974,8 @@ mod tests {
         assert!(widths.windows(2).all(|p| p[1] > p[0]));
         let pos: Vec<f64> = (0..16).map(|i| 10.0 + f64::from(i % 4)).collect();
         let mul = smooth_with(&pos, SmoothModel::WintersMultiplicative, 4, None, Damping::None, 2, 0.95).unwrap();
-        assert!(mul.lower[0].is_nan());
+        // T776: a constant season with constants 0 has the same relative width at every step.
+        assert!(mul.lower[0] <= mul.forecast[0] && mul.upper[1] >= mul.forecast[1]);
     }
 
     #[test]

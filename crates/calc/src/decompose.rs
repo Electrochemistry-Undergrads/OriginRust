@@ -55,8 +55,13 @@ impl std::fmt::Display for DecomposeError {
 
 impl std::error::Error for DecomposeError {}
 
-/// Decomposes `y` with period `m`.
-pub fn decompose(y: &[f64], m: usize, model: DecomposeModel) -> Result<Decomposition, DecomposeError> {
+/// The centred moving average of `y` over a period of `m` points and `y` against it (the difference or the quotient);
+/// both are NaN for the first and last `floor(m / 2)` points.
+pub(crate) fn detrended_by_moving_average(
+    y: &[f64],
+    m: usize,
+    model: DecomposeModel,
+) -> Result<(Vec<f64>, Vec<f64>), DecomposeError> {
     if m < 2 {
         return Err(DecomposeError::BadPeriod(m));
     }
@@ -93,6 +98,13 @@ pub fn decompose(y: &[f64], m: usize, model: DecomposeModel) -> Result<Decomposi
             DecomposeModel::Multiplicative => v / t,
         })
         .collect();
+    Ok((trend, detrended))
+}
+
+/// Decomposes `y` with period `m`.
+pub fn decompose(y: &[f64], m: usize, model: DecomposeModel) -> Result<Decomposition, DecomposeError> {
+    let (trend, detrended) = detrended_by_moving_average(y, m, model)?;
+    let n = y.len();
     let mut indices: Vec<f64> = (0..m)
         .map(|k| {
             let vals: Vec<f64> = detrended.iter().skip(k).step_by(m).copied().filter(|v| v.is_finite()).collect();

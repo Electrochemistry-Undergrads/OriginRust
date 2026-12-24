@@ -1,4 +1,4 @@
-//! Statistics > Exponential Smoothing Forecast as a tool of `Project::analyze` (T374; Origin 2024b's Time Series
+//! Statistics > Time Series Analysis > Exponential Smoothing Forecast as a tool of `Project::analyze` (T374; Origin 2024b's Time Series
 //! Analysis app, not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::expsmooth`;
 //! `docs/spec/statistics.md` section 42 says what is computed and written.
 //!

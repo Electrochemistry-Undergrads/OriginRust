@@ -1,4 +1,4 @@
-//! Statistics > Seasonal Decomposition as a tool of `Project::analyze` (T370; Origin 2024b's Time Series Analysis
+//! Statistics > Time Series Analysis > Seasonal Decomposition as a tool of `Project::analyze` (T370; Origin 2024b's Time Series Analysis
 //! app, not in Origin 2016). The numerics are in `argos_calc::timeseries` (T776, Origin's method), `argos_calc::decompose`
 //! and `argos_calc::stl`;
 //! `docs/spec/statistics.md` section 40 says what is computed and written.

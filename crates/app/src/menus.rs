@@ -2311,11 +2311,22 @@ fn statistics_menu() -> Vec<Entry> {
         item("&Quantile Regression...", Cmd::Analyze(AnalysisKind::QuantReg)),
         item("&Change Point Analysis...", Cmd::Analyze(AnalysisKind::ChangePoint)),
         item("M&anhattan Plot...", Cmd::Analyze(AnalysisKind::Manhattan)),
-        item("Au&tocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
-        item("Seasonal Decomposit&ion...", Cmd::Analyze(AnalysisKind::Decompose)),
-        item("Stationarity Tests (ADF, &KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
-        item("E&xponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
-        item("ARIMA &Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth, ARIMA.
+        sub(
+            "T&ime Series Analysis",
+            vec![
+                item("Autocorrelation...", Cmd::Analyze(AnalysisKind::Acf)),
+                item("Stationarity Tests (ADF, KPSS)...", Cmd::Analyze(AnalysisKind::Stationarity)),
+                sep(),
+                item("Trend Analysis...", Cmd::Analyze(AnalysisKind::TrendAnalysis)),
+                item("Seasonal Decomposition...", Cmd::Analyze(AnalysisKind::Decompose)),
+                sep(),
+                item("Moving Average Smoothing...", Cmd::Analyze(AnalysisKind::MovingAverage)),
+                item("Exponential Smoothing Forecast...", Cmd::Analyze(AnalysisKind::ExpSmooth)),
+                sep(),
+                item("ARIMA Forecast...", Cmd::Analyze(AnalysisKind::Arima)),
+            ],
+        ),
         item("Random Forest (Machine Learnin&g)...", Cmd::Analyze(AnalysisKind::RandomForest)),
         item("Monte Carlo Simulation (Randomi&ze Inputs)...", Cmd::Analyze(AnalysisKind::MonteCarlo)),
         // T584: the assay tools (Origin 2027's assay apps) share one submenu, as the Statistics menu has no free

@@ -6,10 +6,10 @@ use argos_core::analysis::{
     AcfSpec, AdfTerms, ArimaSpec, BinRule, BinScatterSpec, CapabilitySpec, ChangeKind, ChangePenalty, ChangePointSpec,
     CoxSpec, Damping, DecomposeModel, DecomposeSpec, ExpSmoothSpec, FactorialDesignSpec, FactorialEffectsSpec,
     ForestTask, GLimits, KaplanMeierSpec, KmeansSpec, KpssNull, LifeDist, LifeDistArbitrarySpec, LifeDistSpec,
-    LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, PcaSpec, PivotBy, PivotPeriod,
-    PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind, RareChartSpec, RocSpec,
-    SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec, TDistribution,
-    TimePivotSpec, Tool, TurnbullSpec, WesternSpec,
+    LifeRegressionSpec, ManhattanSpec, MixtureDesignSpec, MixtureKind, MonteCarloSpec, MovingAverageSpec, PcaSpec,
+    PivotBy, PivotPeriod, PivotStat, QpcrCurveSpec, QpcrSpec, QuantRegSpec, RandomForestSpec, RareChartKind,
+    RareChartSpec, RocSpec, SmoothModel, SplitPlotDesignSpec, SplitPlotEffectsSpec, StabilitySpec, StationaritySpec,
+    TDistribution, TimePivotSpec, Tool, TrendAnalysisSpec, TrendModel, TurnbullSpec, WesternSpec,
 };
 use eframe::egui;
 
@@ -20,6 +20,20 @@ fn numbers(text: &str, what: &str) -> Result<Vec<f64>, String> {
         .filter(|t| !t.is_empty())
         .map(|t| t.parse::<f64>().map_err(|_| format!("the {what} '{t}' is not a number")))
         .collect()
+}
+
+/// The number of steps to forecast; 0 for none (T776).
+fn forecast_steps(ui: &mut egui::Ui, horizon: &mut usize) {
+    ui.horizontal(|ui| {
+        let mut on = *horizon > 0;
+        if ui.checkbox(&mut on, "Forecast").changed() {
+            *horizon = if on { 12 } else { 0 };
+        }
+        if on {
+            ui.label("Steps to forecast");
+            ui.add(egui::DragValue::new(horizon).range(1..=100_000));
+        }
+    });
 }
 
 /// What the windows keep between frames.
@@ -34,6 +48,8 @@ pub struct MultiOptions {
     manhattan: ManhattanSpec,
     acf: AcfSpec,
     decompose: DecomposeSpec,
+    trend_analysis: TrendAnalysisSpec,
+    moving_average: MovingAverageSpec,
     stationarity: StationaritySpec,
     expsmooth: ExpSmoothSpec,
     arima: ArimaSpec,
@@ -295,6 +311,8 @@ impl MultiOptions {
                 }
                 Ok(Tool::ExpSmooth(*s))
             }
+            AnalysisKind::TrendAnalysis => Ok(Tool::TrendAnalysis(self.trend_analysis)),
+            AnalysisKind::MovingAverage => Ok(Tool::MovingAverage(self.moving_average)),
             AnalysisKind::Decompose => {
                 if self.decompose.period < 2 {
                     return Err("the period must be at least 2".to_string());
@@ -990,15 +1008,59 @@ impl MultiOptions {
                     ui.radio_value(&mut s.init, SmoothInit::Heuristic, "From the first values");
                     ui.radio_value(&mut s.init, SmoothInit::Estimated, "Estimated");
                 });
+                // T776: the initial states of Origin's page.
+                ui.horizontal(|ui| {
+                    use argos_core::analysis::SmoothInit;
+                    let on = matches!(s.init, SmoothInit::FirstPoints(_));
+                    if ui.radio(on, "Regression on time (simple: the mean)").clicked() && !on {
+                        s.init = SmoothInit::FirstPoints(0);
+                    }
+                    if let SmoothInit::FirstPoints(k) = &mut s.init {
+                        let mut some = *k > 0;
+                        if ui.checkbox(&mut some, "Number of points to initialize").changed() {
+                            *k = if some { 4 } else { 0 };
+                        }
+                        if *k > 0 {
+                            ui.add(egui::DragValue::new(k).range(1..=1_000_000));
+                        }
+                    }
+                    let seasonal =
+                        s.auto || matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative);
+                    if !seasonal && s.init == SmoothInit::Detrended {
+                        s.init = SmoothInit::Heuristic;
+                    }
+                    if seasonal {
+                        ui.radio_value(&mut s.init, SmoothInit::Detrended, "Detrended data");
+                    }
+                });
                 if matches!(s.model, SmoothModel::WintersAdditive | SmoothModel::WintersMultiplicative) {
                     ui.horizontal(|ui| {
                         ui.label("Period (points per season)");
                         ui.add(egui::DragValue::new(&mut s.period).range(2..=10_000));
                     });
+                    // T776: Origin's form of the season, or statsmodels'.
+                    ui.horizontal(|ui| {
+                        use argos_core::analysis::SeasonUpdate;
+                        ui.label("Season updated against the level");
+                        ui.radio_value(&mut s.season, SeasonUpdate::NewLevel, "after the value");
+                        ui.radio_value(&mut s.season, SeasonUpdate::OldLevel, "before it");
+                    });
                 }
                 let mut fixed = s.constants.is_some();
                 if ui.checkbox(&mut fixed, "Fixed smoothing constants (otherwise fitted)").changed() {
                     s.constants = fixed.then_some([0.3, 0.1, 0.1]);
+                }
+                // T776: only these two forecast like an ARIMA model of so few constants.
+                let arima = matches!(s.model, SmoothModel::Simple | SmoothModel::Holt)
+                    && !s.auto
+                    && s.constants.is_none()
+                    && s.damping == Damping::None;
+                s.arima_constants &= arima;
+                if arima {
+                    ui.checkbox(
+                        &mut s.arima_constants,
+                        "Constants of the optimal ARIMA model (otherwise least squares)",
+                    );
                 }
                 if let Some(c) = &mut s.constants {
                     ui.horizontal(|ui| {
@@ -1039,6 +1101,9 @@ impl MultiOptions {
                     }
                 });
                 ui.checkbox(&mut s.graph, "Graph of the data, one-step forecasts and forecasts");
+                if s.graph {
+                    ui.checkbox(&mut s.plot_smoothed, "Draw the smoothed values instead of the one-step forecasts");
+                }
             }
             AnalysisKind::Stationarity => {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
@@ -1080,6 +1145,51 @@ impl MultiOptions {
                     }
                 });
             }
+            AnalysisKind::TrendAnalysis => {
+                ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
+                let s = &mut self.trend_analysis;
+                ui.horizontal(|ui| {
+                    ui.label("Model");
+                    ui.radio_value(&mut s.model, TrendModel::Linear, "Linear");
+                    ui.radio_value(&mut s.model, TrendModel::Quadratic, "Quadratic");
+                    ui.radio_value(&mut s.model, TrendModel::Exponential, "Exponential growth");
+                    ui.radio_value(&mut s.model, TrendModel::Logistic, "Logistic");
+                });
+                ui.label(match s.model {
+                    TrendModel::Linear => "y = Intercept + Slope t, t = 1 for the first value",
+                    TrendModel::Quadratic => "y = Intercept + B1 t + B2 t^2, t = 1 for the first value",
+                    TrendModel::Exponential => "y = B0 B1^t, t = 1 for the first value; the values must be above 0",
+                    TrendModel::Logistic => {
+                        "y = 1 / (B0 + B1 B2^t), t = 1 for the first value; the values must be above 0"
+                    }
+                });
+                forecast_steps(ui, &mut s.horizon);
+                ui.checkbox(&mut s.graph, "Graph of the data, the trend and the forecasts");
+            }
+            AnalysisKind::MovingAverage => {
+                ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
+                let s = &mut self.moving_average;
+                ui.horizontal(|ui| {
+                    ui.label("Moving average length");
+                    ui.add(egui::DragValue::new(&mut s.length).range(1..=1_000_000));
+                    ui.checkbox(&mut s.centre, "Centre");
+                });
+                forecast_steps(ui, &mut s.horizon);
+                if s.horizon > 0 {
+                    ui.horizontal(|ui| {
+                        ui.label("Level of the limits");
+                        let mut pct = s.confidence * 100.0;
+                        let edit = egui::DragValue::new(&mut pct).speed(0.1).range(50.0..=99.99).suffix(" %");
+                        if ui.add(edit).changed() {
+                            s.confidence = pct / 100.0;
+                        }
+                    });
+                }
+                ui.checkbox(&mut s.graph, "Graph of the data, the averages and the forecasts");
+                if s.graph {
+                    ui.checkbox(&mut s.plot_fits, "Draw the one-step forecasts instead of the averages");
+                }
+            }
             AnalysisKind::Decompose => {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
                 let s = &mut self.decompose;
@@ -1092,6 +1202,22 @@ impl MultiOptions {
                     ui.radio_value(&mut s.model, DecomposeModel::Additive, "Additive");
                     ui.radio_value(&mut s.model, DecomposeModel::Multiplicative, "Multiplicative");
                 });
+                // T776: Origin's method or the classical one.
+                if s.stl.is_none() {
+                    ui.horizontal(|ui| {
+                        ui.label("Method");
+                        ui.radio_value(&mut s.trend_line, true, "Trend line, medians per season");
+                        ui.radio_value(&mut s.trend_line, false, "Moving average, means per season");
+                    });
+                }
+                if s.trend_line && s.stl.is_none() {
+                    ui.horizontal(|ui| {
+                        ui.label("Components");
+                        ui.radio_value(&mut s.seasonal_only, false, "Trend plus seasonal");
+                        ui.radio_value(&mut s.seasonal_only, true, "Seasonal only");
+                    });
+                    forecast_steps(ui, &mut s.horizon);
+                }
                 // T498: STL (loess) instead of moving averages.
                 ui.horizontal(|ui| {
                     let mut on = s.stl.is_some();
@@ -1106,7 +1232,7 @@ impl MultiOptions {
                         ui.checkbox(&mut o.robust, "Robust");
                     }
                 });
-                ui.checkbox(&mut s.graph, "Data with trend, seasonal and residual graphs");
+                ui.checkbox(&mut s.graph, "Graphs of the data with the trend, the season and the residuals");
             }
             AnalysisKind::Acf => {
                 ui.label("Every chosen column is a series of its own, in row order; missing values are left out.");

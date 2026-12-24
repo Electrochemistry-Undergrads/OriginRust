@@ -169,15 +169,19 @@ pub enum AnalysisKind {
     TimePivot,
     /// Statistics > Manhattan Plot (T362; options in `multivariate_options.rs`).
     Manhattan,
-    /// Statistics > Autocorrelation (T363; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Autocorrelation (T363; options in `multivariate_options.rs`).
     Acf,
-    /// Statistics > Seasonal Decomposition (T370; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Trend Analysis (T776; options in `multivariate_options.rs`).
+    TrendAnalysis,
+    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776; options in `multivariate_options.rs`).
+    MovingAverage,
+    /// Statistics > Time Series Analysis > Seasonal Decomposition (T370; options in `multivariate_options.rs`).
     Decompose,
-    /// Statistics > Stationarity Tests (T372; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Stationarity Tests (T372; options in `multivariate_options.rs`).
     Stationarity,
-    /// Statistics > Exponential Smoothing Forecast (T374; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374; options in `multivariate_options.rs`).
     ExpSmooth,
-    /// Statistics > ARIMA Forecast (T376; options in `multivariate_options.rs`).
+    /// Statistics > Time Series Analysis > ARIMA Forecast (T376; options in `multivariate_options.rs`).
     Arima,
     /// Statistics > Random Forest (T377; options in `multivariate_options.rs`).
     RandomForest,
@@ -358,6 +362,8 @@ impl AnalysisKind {
             AnalysisKind::TimePivot => "Time Series Pivot...",
             AnalysisKind::Manhattan => "Manhattan Plot...",
             AnalysisKind::Acf => "Autocorrelation...",
+            AnalysisKind::TrendAnalysis => "Trend Analysis...",
+            AnalysisKind::MovingAverage => "Moving Average Smoothing...",
             AnalysisKind::Decompose => "Seasonal Decomposition...",
             AnalysisKind::Stationarity => "Stationarity Tests (ADF, KPSS)...",
             AnalysisKind::ExpSmooth => "Exponential Smoothing Forecast...",
@@ -480,6 +486,8 @@ impl AnalysisKind {
             "timepivot" => AnalysisKind::TimePivot,
             "manhattan" => AnalysisKind::Manhattan,
             "acf" => AnalysisKind::Acf,
+            "trendanalysis" => AnalysisKind::TrendAnalysis,
+            "movingaverage" => AnalysisKind::MovingAverage,
             "decompose" => AnalysisKind::Decompose,
             "stationarity" => AnalysisKind::Stationarity,
             "forecast" => AnalysisKind::ExpSmooth,
@@ -2476,6 +2484,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -3890,6 +3900,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -4108,6 +4120,8 @@ impl AnalysisDialog {
             | AnalysisKind::TimePivot
             | AnalysisKind::Manhattan
             | AnalysisKind::Acf
+            | AnalysisKind::TrendAnalysis
+            | AnalysisKind::MovingAverage
             | AnalysisKind::Decompose
             | AnalysisKind::Stationarity
             | AnalysisKind::ExpSmooth
@@ -4286,6 +4300,8 @@ impl AnalysisDialog {
             AnalysisKind::Arima => "Model a series by autoregression, differences and moving averages, and forecast it",
             AnalysisKind::ExpSmooth => "Smooth a series by level, trend and season, and forecast the next values",
             AnalysisKind::Stationarity => "Test whether a series wanders (a unit root) or stays about a level or trend",
+            AnalysisKind::TrendAnalysis => "Fit a trend curve to a series and make forecasts from it",
+            AnalysisKind::MovingAverage => "Smooth a series by the means of neighbouring values",
             AnalysisKind::Decompose => "Split a series into a trend, a repeating seasonal pattern and what is left",
             AnalysisKind::Acf => {
                 "See how a series correlates with itself at increasing lags, and whether that is more than noise"
@@ -4484,8 +4500,14 @@ impl AnalysisDialog {
             AnalysisKind::Stationarity => {
                 "An ADF and a KPSS row per column (statistic, lags, critical values, probability) in a new sheet"
             }
+            AnalysisKind::TrendAnalysis => {
+                "The coefficients and accuracy measures in a new sheet with the fit, the residuals and the forecasts, and a graph"
+            }
+            AnalysisKind::MovingAverage => {
+                "The accuracy measures in a new sheet with the averages, the one-step forecasts and the forecasts, and a graph"
+            }
             AnalysisKind::Decompose => {
-                "The seasonal indices in a new sheet with the trend, seasonal and residual columns, and three graphs"
+                "The coefficients, accuracy measures and seasonal indices in a new sheet with the parts of the series, and three graphs"
             }
             AnalysisKind::Acf => {
                 "One row per lag (ACF with bounds, PACF, Ljung-Box Q and probability) in a new sheet, and the ACF and PACF graphs"

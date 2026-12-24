@@ -1,4 +1,4 @@
-//! Statistics > Stationarity Tests as a tool of `Project::analyze` (T372; Origin 2024b's Time Series Analysis app,
+//! Statistics > Time Series Analysis > Stationarity Tests as a tool of `Project::analyze` (T372; Origin 2024b's Time Series Analysis app,
 //! not in Origin 2016, so the layout is Argos's own). The numerics are in `argos_calc::stationarity`;
 //! `docs/spec/statistics.md` section 41 says what is computed and written.
 //!

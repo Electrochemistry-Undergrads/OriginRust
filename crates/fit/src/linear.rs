@@ -16,7 +16,7 @@ use crate::bands::Bands;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::find_xy::{Line, SimpleLine};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
-use crate::residuals::{FitPoints, leverages};
+use crate::residuals::{EXACT, FitPoints};
 use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
@@ -229,10 +229,28 @@ impl FittedCurve {
     /// The points of the fit with their leverages, for [`crate::residuals`]; `weights` holds NaN where a point was
     /// left out.
     pub fn points(&self, xs: &[f64], weights: Vec<f64>) -> FitPoints {
-        let rows: Vec<Vec<f64>> = xs.iter().map(|&x| self.basis.gradient(x)).collect();
-        let free = rows.first().map_or(0, Vec::len);
-        let columns: Vec<Vec<f64>> = (0..free).map(|j| rows.iter().map(|r| r[j]).collect()).collect();
-        FitPoints { leverage: leverages(&columns, &weights), weights, free }
+        let columns = match &self.basis {
+            Basis::Centred { centre, spread, c, .. } => {
+                (0..c.len()).map(|k| xs.iter().map(|x| ((x - centre) / spread).powi(k as i32)).collect()).collect()
+            }
+            Basis::Scaled { scale, free, .. } => {
+                // The powers m, m + 1, ... of x span the same curves as x^m times the powers of the centred x, which
+                // stay apart when x is far from zero.
+                let used = |v: &(&f64, &f64)| v.1.is_finite();
+                let of_all: f64 = weights.iter().filter(|w| w.is_finite()).sum();
+                let mean = xs.iter().zip(&weights).filter(used).map(|(x, w)| x * w).sum::<f64>() / of_all;
+                let far = xs.iter().zip(&weights).filter(used).fold(0.0f64, |m, (x, _)| m.max((x - mean).abs()));
+                let spread = if far > 0.0 { far } else { 1.0 };
+                let first = free.first().copied().unwrap_or(0);
+                let apart = free.iter().enumerate().all(|(j, k)| *k == first + j);
+                let value = |x: f64, k: usize| match apart {
+                    true => (x / scale).powi(first as i32) * ((x - mean) / spread).powi((k - first) as i32),
+                    false => (x / scale).powi(k as i32),
+                };
+                free.iter().map(|&k| xs.iter().map(|&x| value(x, k)).collect()).collect::<Vec<Vec<f64>>>()
+            }
+        };
+        FitPoints::new(&columns, EXACT, weights)
     }
 
     /// Confidence and prediction bands of the fitted line or polynomial at the given x values,

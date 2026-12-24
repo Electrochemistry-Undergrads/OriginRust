@@ -44,7 +44,18 @@ From OriginLab's published pages; nothing was measured in Origin. The pages are 
   --residual-figure ...`; `residual_analysis` in the MCP tool `fit`.
 - Compare Models and Rank Models say AIC instead of AICc, and leave the small-sample term out from 40 points per
   parameter on. With fewer points the numbers are the same as before.
-- `argos fit --regress` now prints the warnings of the report.
+- `argos fit --regress` now prints the warnings of the report, and `--rows` works with it (it was ignored without a word);
+  `--x-range` is refused there.
+
+## Found in the review
+
+- Leverages dropped a parameter whose own part of the design was below 1e-8 without a word. On years as X the leverages of
+  a cubic summed to 3 instead of 4, and an outlier was missed. Now the powers of X are taken about their mean, linear
+  parameters are differentiated over a long step, and the limit follows the error of the derivatives. Checked in
+  scratch against 60-digit arithmetic (mpmath): Cubic, `poly:4` with a fixed intercept, two variables that differ by
+  1e-8, and Poly4 on 1990..2019 and 40..42 agree to 4e-6 or better. What cannot be told apart is left empty with a warning.
+- "No outliers" was reported when the studentized residuals were not defined.
+- The lack-of-fit test printed a sum of squares of 4e-25 for means that lie on the line. It is 0 now.
 
 ## Left
 

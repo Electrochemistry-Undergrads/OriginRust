@@ -61,6 +61,15 @@ cases = {
     "two_variables_fixed_intercept": linear(np.c_[x, z], y, 1.25),
 }
 
+# Polynomials and nearly equal variables far from zero. The designs span the same curves in columns that stay apart.
+xf = np.arange(2000.0, 2015.0)
+yf = np.array([3.1, 2.7, 3.6, 3.3, 4.1, 3.9, 4.6, 4.2, 5.3, 4.8, 5.1, 5.9, 5.2, 6.4, 9.0])
+zf = xf + 1e-8 * np.array([3, -13, 8, 4, -5, 11, -9, 1, 6, -14, 2, 12, -7, -3, 5])
+u = (xf - 2007) / 7
+cases["cubic_far"] = linear(np.vander(u, 4), yf)
+cases["quartic_far_fixed_intercept"] = linear(np.vander(u, 4) * (xf / 2014)[:, None], yf)
+cases["nearly_equal_variables"] = linear(np.c_[np.ones_like(u), u, (zf - xf) * 1e8], yf)
+
 xe = np.arange(12) * 0.5
 ye = 1 + 5 * np.exp(-xe / 1.7) + 0.12 * np.sin(5 * xe + 1)
 ye2 = 0.4 + 3 * np.exp(-xe / 1.7) + 0.1 * np.cos(4 * xe)
@@ -105,7 +114,7 @@ tests = {
 }
 
 out = {
-    "x": x, "y": y, "w": w, "z": z, "xe": xe, "ye": ye, "ye2": ye2, "cases": cases, "lack_of_fit": tests,
+    "x": x, "y": y, "w": w, "z": z, "xf": xf, "yf": yf, "zf": zf, "xe": xe, "ye": ye, "ye2": ye2, "cases": cases, "lack_of_fit": tests,
 }
 path = pathlib.Path(__file__).parent.parent / "crates/fit/tests/data/residuals_ref.json"
 number = lambda v: v.tolist() if hasattr(v, "tolist") else float(v)

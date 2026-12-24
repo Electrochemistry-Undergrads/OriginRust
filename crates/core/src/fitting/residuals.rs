@@ -204,7 +204,7 @@ pub struct ResidualOutcome {
     pub analysis: Analysis,
     /// The columns beside the data.
     pub columns: Vec<(ResidualColumn, ColumnId)>,
-    /// The outliers, when they were asked for (empty: there are none).
+    /// The outliers, when they were asked for and the studentized residuals are defined (empty: there are none).
     pub outliers: Option<Vec<Outlier>>,
     /// The sheet that lists them; none is made for an empty list.
     pub outlier_sheet: Option<usize>,
@@ -261,7 +261,8 @@ pub(super) fn prepare<'a>(
     }
     let points = points.unwrap_or_else(|| {
         let weights: Vec<f64> = report.fitted.iter().map(|v| if v.is_finite() { 1.0 } else { f64::NAN }).collect();
-        FitPoints { leverage: vec![f64::NAN; weights.len()], weights, free: report.stats.n_points - report.stats.dof }
+        let free = report.stats.n_points - report.stats.dof;
+        FitPoints { leverage: vec![f64::NAN; weights.len()], weights, free, rank: free }
     });
     let analysis = residuals::analyse(report, y, &points);
     if options.needs_design()
@@ -277,7 +278,8 @@ pub(super) fn prepare<'a>(
     } else {
         None
     };
-    let outliers = options.outliers.then(|| {
+    // Without studentized residuals the list would be empty, which means that there are none.
+    let outliers = (options.outliers && analysis.note.is_none()).then(|| {
         residuals::outliers(&analysis)
             .into_iter()
             .map(|i| Outlier {

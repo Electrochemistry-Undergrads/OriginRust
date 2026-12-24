@@ -15,7 +15,7 @@ use nalgebra::{DMatrix, DVector};
 
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics};
-use crate::residuals::{FitPoints, leverages};
+use crate::residuals::{EXACT, FitPoints};
 use crate::rounding::{above, coefficient, mean_and_spread, rounding_ss};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,7 +47,7 @@ pub fn points(xs: &[Vec<f64>], opts: &MultiOptions, report: &FitReport) -> FitPo
     if opts.fix_intercept.is_none() {
         columns.push(vec![1.0; weights.len()]);
     }
-    FitPoints { leverage: leverages(&columns, &weights), weights, free: columns.len() }
+    FitPoints::new(&columns, EXACT, weights)
 }
 
 /// Fits `y` on the columns `xs` (one slice per independent variable, all as long as `y`). `names`

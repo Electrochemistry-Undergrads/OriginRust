@@ -163,18 +163,71 @@ fn nonlinear_and_global_fits_match_the_analytic_derivatives() {
     f.check("two_decays_shared_t", &analyse(&g.datasets[1], &y2, &points[1]), x.len(), 1e-7);
 }
 
+/// Years on the X axis: the powers of X differ in a part of 1e-8 only, and still every parameter counts.
 #[test]
-fn too_many_parameters_still_have_leverages() {
-    // Two offsets: one of them adds nothing to the design.
+fn polynomials_far_from_zero_keep_every_parameter() {
+    let f = Reference::read();
+    let (x, y) = (f.list("xf"), f.list("yf"));
+    let every = |points: &FitPoints, free: usize| {
+        assert_eq!((points.free, points.rank), (free, free));
+        let sum = points.leverage.iter().sum::<f64>();
+        assert!((sum - free as f64).abs() < 1e-9, "{sum}");
+    };
+    let (r, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default()).unwrap();
+    let points = curve.points(&x, vec![1.0; x.len()]);
+    every(&points, 4);
+    f.check("cubic_far", &analyse(&r, &y, &points), 0, 1e-10);
+    let fixed = PolyOptions { fix_intercept: Some(0.0), ..Default::default() };
+    let (r, curve) = fit_polynomial_with_curve(&x, &y, 4, &fixed).unwrap();
+    let points = curve.points(&x, vec![1.0; x.len()]);
+    every(&points, 4);
+    f.check("quartic_far_fixed_intercept", &analyse(&r, &y, &points), 0, 1e-5);
+    // The same cubic by iteration, with numeric derivatives.
+    let func = library::get("Cubic").unwrap();
+    let r = fit(&func, &x, &y, &FitOptions::default()).unwrap();
+    let points = function_points(&func, &r, &x, vec![1.0; x.len()]);
+    every(&points, 4);
+    let a = analyse(&r, &y, &points);
+    f.check("cubic_far", &a, 0, 1e-5);
+    assert_eq!(outliers(&a), [14]);
+    // A quartic, whose smallest direction is 1e-10 of the largest.
+    let x: Vec<f64> = (1990..2020).map(f64::from).collect();
+    let y: Vec<f64> = x.iter().map(|v| 3.0 + 0.1 * (v - 1990.0) + 0.5 * (1.7 * v).sin()).collect();
+    let func = library::get("Poly4").unwrap();
+    let r = fit(&func, &x, &y, &FitOptions::default()).unwrap();
+    every(&function_points(&func, &r, &x, vec![1.0; x.len()]), 5);
+}
+
+#[test]
+fn nearly_equal_variables_keep_every_parameter() {
+    let f = Reference::read();
+    let y = f.list("yf");
+    let xs = vec![f.list("xf"), f.list("zf")];
+    let r = fit_multiple(&xs, &[], &y, &MultiOptions::default()).unwrap();
+    let points = argos_fit::multi::points(&xs, &MultiOptions::default(), &r);
+    assert_eq!((points.free, points.rank), (3, 3));
+    f.check("nearly_equal_variables", &analyse(&r, &y, &points), 0, 1e-5);
+}
+
+#[test]
+fn a_superfluous_parameter_leaves_the_leverages_empty_and_says_why() {
     let f = Reference::read();
     let (x, y) = (f.list("x"), f.list("y"));
     let func = library::get("Line").unwrap();
     let r = fit(&func, &x, &y, &FitOptions::default()).unwrap();
     let points = function_points(&func, &r, &x, vec![1.0; x.len()]);
     f.check("line", &analyse(&r, &y, &points), 0, 1e-6);
+    // Two offsets, and a column without any effect.
     let columns = [vec![1.0; x.len()], x.clone(), vec![3.0; x.len()], vec![0.0; x.len()]];
-    let h = argos_fit::residuals::leverages(&columns, &vec![1.0; x.len()]);
-    assert!((h.iter().sum::<f64>() - 2.0).abs() < 1e-12, "{h:?}");
+    let (h, rank) = argos_fit::residuals::leverages(&columns, &vec![1.0; x.len()], 0.0);
+    assert!(rank == 2 && h.iter().all(|v| v.is_nan()), "{h:?}");
+    let func = FitFunction::from_formula("two offsets", "a + b + c*x", &["a", "b", "c"]).unwrap();
+    let r = fit(&func, &x, &y, &FitOptions::default()).unwrap();
+    let points = function_points(&func, &r, &x, vec![1.0; x.len()]);
+    assert_eq!((points.free, points.rank), (3, 2));
+    let a = analyse(&r, &y, &points);
+    assert!(a.leverage.iter().chain(&a.studentized).chain(&a.cook).all(|v| v.is_nan()));
+    assert!(a.standardized.iter().all(|v| v.is_finite()) && a.note.unwrap().contains("depend on each other"));
 }
 
 #[test]
@@ -186,6 +239,11 @@ fn undefined_values_stay_empty_and_say_why() {
     let a = analyse(&r, &y, &points);
     assert!(a.standardized.iter().chain(&a.studentized).chain(&a.deleted).chain(&a.cook).all(|v| v.is_nan()));
     assert!(a.leverage.iter().all(|v| v.is_finite()) && a.note.unwrap().contains("only rounding"));
+    // The same for values that do not vary, whose sum of squares the fit sets to 0.
+    let y = [5.0; 6];
+    let (r, points) = line(&x, &y, &LinearOptions::default());
+    let a = analyse(&r, &y, &points);
+    assert!(a.standardized.iter().all(|v| v.is_nan()) && a.note.unwrap().contains("only rounding"));
     // No degrees of freedom.
     let (r, points) = line(&[1.0, 2.0], &[1.0, 5.0], &LinearOptions::default());
     let a = analyse(&r, &[1.0, 5.0], &points);
@@ -230,6 +288,19 @@ fn a_lack_of_fit_test_that_cannot_be_made_says_why() {
     let (a, b) = ([0.0, -0.0, 1.0, 1.0, 2.0], [1.0, 1.0, 1.0, 2.0, 2.0]);
     let l = lack_of_fit(&[&a, &b], &[1.0, 2.0, 3.0, 4.0, 5.0], &[0.0; 5], &w, 3).unwrap();
     assert_eq!((l.distinct, l.lack_df, l.pure_df, l.pure_ss), (4, 1, 1, 0.5));
+}
+
+/// Means that lie on the line but for rounding: the sum of squares is 0 and not 4e-25.
+#[test]
+fn a_lack_of_fit_that_is_only_rounding_is_zero() {
+    let x = [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0];
+    for offset in [0.0, 1000.0, 1e6] {
+        let y = [0.9, 1.1, 1.8, 2.2, 2.7, 3.3, 3.9, 4.1].map(|v| v + offset);
+        let (r, points) = line(&x, &y, &LinearOptions::default());
+        let l = lack_of_fit(&[&x], &y, &r.fitted, &points.weights, points.free).unwrap();
+        assert_eq!((l.lack_ss, l.lack_ms, l.f_value, l.prob_f), (0.0, 0.0, 0.0, 1.0), "offset {offset}");
+        assert!((l.pure_ss - 0.3).abs() < 1e-8);
+    }
 }
 
 #[test]

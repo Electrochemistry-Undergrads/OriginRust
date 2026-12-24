@@ -35,9 +35,15 @@ parameters:
 `argos_fit::residuals` (the numbers), `argos_core::fitting::residuals` (where they go), `FitRequest::residuals` and
 `MultiRegRequest::residuals`. Everything is off by default, so the measured report sheets are unchanged.
 
-- **Leverages** come from an orthogonal basis of the design matrix, not from `(F'F)^-1`, so a far origin, another unit or
-  a high order keeps the digits. A parameter that the others already span adds nothing. Nonlinear fits use the numeric
-  derivatives of the fit at the result.
+- **Leverages** come from an orthogonal basis of the design matrix, not from `(F'F)^-1`, and the powers of X are taken about
+  the mean of X, also with a fixed intercept. So a far origin (years), another unit or a high order keeps the digits.
+- **Nonlinear fits** use numeric derivatives at the result. A parameter in which the model is linear is differentiated
+  over a long step, which gives all digits; the others over a short one. The difference between two steps is taken as
+  the error of a derivative.
+- **Parameters that depend on each other**: when the own part of a parameter is less than 1000 times that error (1e-12 of
+  its size for the straight line, polynomials and multiple regression), the numbers cannot tell a superfluous parameter
+  from a badly determined one. Then the leverages, the studentized forms, Cook's distance, Atkinson's T and the outlier
+  list are left empty, with a warning. The standardized residuals stay.
 - **Cook's distance** is `RI^2 h / (p (1 - h))`, **Atkinson's T** `|RE| sqrt((n - p) / p * h / (1 - h))` (the usual
   definitions; the pages give none).
 - **Weights** (Argos's rule; the pages give the unweighted form only): `r_i` becomes `sqrt(w_i) r_i` in every quantity but
@@ -47,8 +53,9 @@ parameters:
 - **ROUT**: the points it left out are no part of the analysis.
 - **Not defined, and empty**: everything but the regular residual without degrees of freedom left, or when the residuals
   are only rounding; the studentized forms of a point with leverage 1 (the curve goes through it); the deleted form when
-  the other points lie on the curve. The lack-of-fit test needs a repeated X, more distinct X values than parameters and
-  scatter between the repeats. The report gives the reason as a warning.
+  the other points lie on the curve. Where no studentized residual is defined there is no outlier list and no row
+  Outliers (MCP: `null`); an empty list means that the test was made and found none. The lack-of-fit test needs a repeated X, more distinct X values than parameters and
+  scatter between the repeats; means that lie on the curve but for rounding give a sum of squares of 0. The report gives the reason as a warning.
 - **Straight line with X errors**: regular residuals, their plots and the three statistics only. **Surface fits**,
   implicit fits, Compare Models, Rank Models and Best Subsets have none of it.
 
@@ -71,13 +78,16 @@ with a click. What a kind of fit cannot have is greyed and says why.
 
 Command line: `argos fit FILE --residuals standardized,studentized,deleted,leverage,cook,atkinson --outliers --lack-of-fit
 --more-statistics --residual-plots independent,histogram,predicted,order,lag,normal|all --residual-type KIND
---separate-residual-plots --residual-figure FIGURE`, with `--regress` too. MCP: `residual_analysis` of the tool `fit`.
+--separate-residual-plots --residual-figure FIGURE`, with `--regress` too (there `--rows` chooses the rows; `--x-range` is
+refused, because a regression has several X columns). MCP: `residual_analysis` of the tool `fit`.
 
 ## Checks
 
 - `crates/fit/tests/residuals.rs` against statsmodels (`tools/fit-residuals-ref.py`; OLSInfluence and anova_lm): line, fixed
   intercept, weights, parabola, two variables, a nonlinear fit and a global fit with a shared parameter (analytic
-  derivatives), the lack-of-fit test, and the same data on a far origin and another scale.
+  derivatives), the lack-of-fit test, and the same data on a far origin and another scale. A cubic and a quartic with a
+  fixed intercept over the years 2000 to 2014, and two variables that differ by 1e-8: relative 1e-5 or better, and the
+  leverages sum to the number of parameters.
 - OriginLab's tutorial prints the regular and standardized residuals of a line through 11 points: they come out with
   the 5 decimals printed there, so `s` is taken with `n - 2` degrees of freedom. The input is Origin's sample file and is
   not in the repository.

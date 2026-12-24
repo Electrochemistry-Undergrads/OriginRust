@@ -331,8 +331,25 @@ fn a_perfect_fit_draws_no_transformed_residuals_and_says_why() {
     let o = fit(&mut p, y, FitModel::Linear, options);
     let r = o.residuals.unwrap();
     assert!(r.graphs.is_empty() && r.plot_sheet.is_none() && r.outlier_sheet.is_none());
-    assert_eq!(r.outliers.as_deref(), Some(&[][..]));
+    // No test was made, so there is no list: an empty one would mean that there are no outliers.
+    assert!(r.outliers.is_none());
+    assert!(statistics(&p, book, o.stats_sheet).iter().all(|row| !row.0.starts_with("Outliers")));
     assert!(o.report.warnings.iter().any(|w| w.contains("only rounding")), "{:?}", o.report.warnings);
+}
+
+#[test]
+fn a_superfluous_parameter_gives_a_warning_and_no_outlier_list() {
+    let (mut p, _, [_, y, _]) = project();
+    let model = FitModel::Formula { formula: "a + b + c*x".into(), params: ["a", "b", "c"].map(String::from).to_vec() };
+    let o = fit(&mut p, y, model, everything());
+    let r = o.residuals.unwrap();
+    assert!(r.outliers.is_none() && r.analysis.leverage.iter().all(|v| v.is_nan()));
+    assert_eq!(r.graphs.len(), 1);
+    assert!(
+        o.report.warnings.iter().any(|w| w.contains("depend on each other so strongly")),
+        "{:?}",
+        o.report.warnings
+    );
 }
 
 #[test]

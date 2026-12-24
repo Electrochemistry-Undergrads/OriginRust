@@ -157,13 +157,13 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 
 ## Measured through the library functions (2026-12-23)
 
-`tools/origin-ref/cases/linfit_lib.json` (131 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
+`tools/origin-ref/cases/linfit_lib.json` (143 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
 `ocmath_polynomial_fit` with no, direct and instrumental weighting, scaled and unscaled errors, levels 50 to
 99.9 %, fixed intercept and fixed slope, missing values, three and two points, X near 1e5, orders 1 to 5 and 9
 to 14. Values, errors, t, p, the statistics (the adjusted R-square with a fixed slope included) and the ANOVA
-table agree, except where a bullet here says otherwise. A second round added 28 of these, fits whose held value
-does worse than the total, or exactly as well (ids `worse_*`; four more through `fitlr` and `fitpoly` in
-`fitlin.json`). Rules these added:
+table agree, except where a bullet here says otherwise. Of the 143, 87 are the first round; 56 came later, fits
+whose held value does worse than the total, or exactly as well: 28 `worse_*` (four more through `fitlr` and
+`fitpoly` in `fitlin.json`), 16 `level*` and 12 `offset_*`. Rules these added:
 
 - **A fit worse than the total** (RSS above the total sum of squares, which needs a held intercept or slope):
   R-square (COD), r, the model sum of squares, F and Prob>F are blank. The straight line keeps its negative

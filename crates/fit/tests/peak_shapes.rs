@@ -417,6 +417,36 @@ fn resolution_uses_the_tangent_base_width() {
     assert!((r[1] - 3.0 / 2.4).abs() < 1e-15 && (r[0] - 4.0 / 1.5).abs() < 1e-15 && r[2].is_nan(), "{r:?}");
 }
 
+/// A rise far shorter than the decay (a fit gives that whenever the rise falls between two data points): the
+/// slope just behind the maximum is that of the decay, not of the rise.
+#[test]
+fn the_base_width_of_a_peak_with_a_very_sharp_rise() {
+    // tools/peak-base-width-ref.py (mpmath).
+    for (w, want) in [(2e-5, 2.0001666400857), (0.0006, 2.0043607056828), (0.0067, 2.0427165681016)] {
+        for (sign, xc) in [(1.0, 5.0), (-1.0, 5.0), (1.0, 4000.0)] {
+            let got = FittedPeak::new(PeakShape::GaussMod, &[sign * 3.0, xc, w, 2.0]).base_width();
+            assert!(close(got, want, 1e-6), "w = {w}, xc = {xc}: {got} instead of {want}");
+        }
+    }
+    // Pulse with P = 1 is exp(-u / t2) - exp(-u / a), 1/a = 1/t1 + 1/t2: steepest at the start and at
+    // 2 a t2 / (t2 - a) ln(t2 / a).
+    for t1 in [2e-4f64, 2e-6] {
+        let (t2, a) = (2.0f64, 1.0 / (1.0 / t1 + 0.5));
+        let u = 2.0 * a * t2 / (t2 - a) * (t2 / a).ln();
+        let (f, slope) = ((-u / t2).exp() - (-u / a).exp(), (-u / t2).exp() / t2 - (-u / a).exp() / a);
+        let want = u + f / slope;
+        let got = FittedPeak::new(PeakShape::Pulse, &[5.0, 3.0, t1, 1.0, t2]).base_width();
+        assert!(close(got, want, 1e-6), "t1 = {t1}: {got} instead of {want}");
+    }
+    // GCAS is steepest at a corner here, where its slope jumps (the same script).
+    let got = FittedPeak::new(PeakShape::Gcas, &[5.0, 3.0, 1.0, 0.1, 0.6]).base_width();
+    assert!(close(got, 4.545967045298, 1e-4), "{got}");
+    // A function of X itself at a large X has fewer digits.
+    let p = [2.46e6, 0.8 / 2.46e6, 3.0];
+    let got = FittedPeak::new(PeakShape::LogNormal, &p).base_width();
+    assert!(close(got, 3.2, 1e-4), "{got}");
+}
+
 #[test]
 fn preset_bounds_hold_the_peak_near_its_start() {
     let start = [PeakStart { center: 10.0, fwhm: 2.0, height: -4.0 }];

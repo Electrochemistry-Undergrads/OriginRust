@@ -249,17 +249,30 @@ impl FittedPeak {
         let side = |end: f64| {
             let length = (end - self.top).abs();
             let dir = (end - self.top).signum();
-            let d = 1e-4 * length;
-            let slope = |t: f64| {
-                let at = |v: f64| s * self.f(self.top + dir * v);
-                (8.0 * (at(t - d) - at(t + d)) - (at(t - 2.0 * d) - at(t + 2.0 * d))) / (12.0 * d)
-            };
+            let at = |v: f64| s * self.f(self.top + dir * v);
+            // The step stays small beside the way from the top, so that the slope behind a very sharp rise does
+            // not take in the rise. A plain difference is never steeper than the curve, also at a corner.
+            let step = |t: f64| (1e-4 * length).min(t / 25.0);
+            let slope = |t: f64| (at(t - step(t)) - at(t + step(t))) / (2.0 * step(t));
+            // Even steps, and below the first one steps of 10 % down to where the digits of X end.
+            let first = length / 400.0;
+            let digits = 1e5 * f64::EPSILON * self.top.abs();
+            let least = (1e-7 * length).max(25.0 * digits);
+            let near = std::iter::successors(Some(first / 1.1), |t| Some(t / 1.1)).take_while(|&t| t >= least);
             let best = (1..400)
-                .map(|k| length * f64::from(k) / 400.0)
+                .map(|k| first * f64::from(k))
+                .chain(near)
                 .max_by(|&a, &b| slope(a).total_cmp(&slope(b)))
                 .expect("the grid has points");
-            let t = golden(&slope, best - length / 400.0, best + length / 400.0);
-            t + s * self.f(self.top + dir * t) / slope(t)
+            let t = if best > first {
+                golden(&slope, best - first, best + first)
+            } else {
+                golden(&slope, best / 1.1, if best == first { 2.0 * first } else { best * 1.1 })
+            };
+            // The slope there with all its digits.
+            let d = (step(t) / 20.0).max(digits).min(step(t));
+            let steepest = (8.0 * (at(t - d) - at(t + d)) - (at(t - 2.0 * d) - at(t + 2.0 * d))) / (12.0 * d);
+            t + at(t) / steepest
         };
         let w = side(hi) + side(lo);
         if w > 0.0 && w.is_finite() { w } else { f64::NAN }

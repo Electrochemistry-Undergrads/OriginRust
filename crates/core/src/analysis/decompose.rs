@@ -1,6 +1,6 @@
-//! Statistics > Time Series Analysis > Seasonal Decomposition as a tool of `Project::analyze` (T370; Origin 2024b's Time Series Analysis
-//! app, not in Origin 2016). The numerics are in `argos_calc::timeseries` (T776, Origin's method), `argos_calc::decompose`
-//! and `argos_calc::stl`;
+//! Statistics > Time Series Analysis > Seasonal Decomposition as a tool of `Project::analyze` (T370; Origin 2024b's
+//! Time Series Analysis app, not in Origin 2016). The numerics are in `argos_calc::timeseries` (T776, Origin's method),
+//! `argos_calc::decompose` and `argos_calc::stl`;
 //! `docs/spec/statistics.md` section 40 says what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order; it must be complete in the chosen rows.
@@ -42,8 +42,8 @@ pub struct DecomposeSpec {
     pub graph: bool,
     /// Decompose by STL (T498, additive only) instead of the methods below.
     pub stl: Option<StlOptions>,
-    /// Origin's method (T776, default): medians per season and a straight trend line. Otherwise the classical one: means
-    /// per season and the moving average as the trend.
+    /// Origin's method (T776, default): medians per season and a straight trend line. Otherwise the classical one:
+    /// means per season and the moving average as the trend.
     pub trend_line: bool,
     /// Origin's method without a trend ("Seasonal Only").
     pub seasonal_only: bool,

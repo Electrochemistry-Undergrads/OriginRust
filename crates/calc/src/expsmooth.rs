@@ -18,19 +18,19 @@
 //! phi b) + (1 - gamma) s`, and the forecast `h` steps on is `l + (phi + ... + phi^h) b (+ s)`. `phi` is given (0 to
 //! 1) or fitted with the constants in [0.8, 0.98]; `phi = 1` is the undamped model.
 //!
-//! **Origin's forms** (T776, after OriginLab's algorithm pages of the Time Series Analysis app): the season updated from
-//! the new level ([`SeasonUpdate::NewLevel`]: `s' = gamma (y - l') + (1 - gamma) s` or `gamma y / l' + ...`), and two
-//! more initial states: [`Init::FirstPoints`] (the regression of the first `k` values on time, for Holt-Winters with an
-//! intercept per season) and [`Init::Detrended`] (a line through the first period, the seasonals from the series without
-//! its own line). [`Init::Heuristic`] is the app's "Averaging First Period".
+//! **Origin's forms** (T776, after OriginLab's algorithm pages of the Time Series Analysis app): the season updated
+//! from the new level ([`SeasonUpdate::NewLevel`]: `s' = gamma (y - l') + (1 - gamma) s` or `gamma y / l' + ...`), and
+//! two more initial states: [`Init::FirstPoints`] (the regression of the first `k` values on time, for Holt-Winters
+//! with an intercept per season) and [`Init::Detrended`] (a line through the first period, the seasonals from the
+//! series without its own line). [`Init::Heuristic`] is the app's "Averaging First Period".
 //!
 //! **Prediction intervals** (T427) of the additive models: in error-correction form the recursions are those of the
 //! additive-error state space models (`l' = l + phi b + a e`, `b' = phi b + a beta e`, `s' = s + gamma e`, `e` the
 //! one-step error), whose `h`-step forecast variance is `sigma^2 (1 + sum_{j<h} c_j^2)` with `c_j = a (1 + beta
 //! (phi + ... + phi^j)) + gamma [j a multiple of m]` (`beta`, `gamma` 0 where the model has none) and `sigma^2 =
-//! SSE / n`; the interval is the forecast `-+ z sigma_h`. With the season updated from the new level `gamma` is `gamma (1 -
-//! a)` there. The multiplicative season has no such closed form: its `c_j` are taken times `s_{h} / s_{h-j}`, the seasonals
-//! of the two steps, as in Origin's published formula (T776).
+//! SSE / n`; the interval is the forecast `-+ z sigma_h`. With the season updated from the new level `gamma` is `gamma
+//! (1 - a)` there. The multiplicative season has no such closed form: its `c_j` are taken times `s_{h} / s_{h-j}`, the
+//! seasonals of the two steps, as in Origin's published formula (T776).
 //!
 //! **Automatic model** (T513): every model the series allows (simple, Holt, damped Holt, and with a period additive,
 //! damped additive and, for values above 0, multiplicative Holt-Winters) is fitted and the one with the smallest `AIC =
@@ -655,7 +655,8 @@ pub fn smooth_auto_init(
     smooth_auto_as(y, m, h, confidence, init, SeasonUpdate::OldLevel)
 }
 
-/// [`smooth_auto_init`] with the season updated as `up` says (T776). Initial states that a model cannot take leave it out.
+/// [`smooth_auto_init`] with the season updated as `up` says (T776). Initial states that a model cannot take leave it
+/// out.
 pub fn smooth_auto_as(
     y: &[f64],
     m: usize,

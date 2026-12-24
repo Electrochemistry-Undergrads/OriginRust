@@ -1,7 +1,7 @@
 //! T776: the numbers printed in the report pictures of OriginLab's published tutorials of the Time Series Analysis app
-//! (decomposition, trend analysis, moving average, single and double exponential smoothing). The three series are public:
-//! the airline passengers of Box and Jenkins, the flow of the Nile at Aswan (Cobb 1978) and the electricity sales of
-//! South Australia in Hyndman and Athanasopoulos, "Forecasting: Principles and Practice" (`elecsales`).
+//! (decomposition, trend analysis, moving average, single and double exponential smoothing). The three series are
+//! public: the airline passengers of Box and Jenkins, the flow of the Nile at Aswan (Cobb 1978) and the electricity
+//! sales of South Australia in Hyndman and Athanasopoulos, "Forecasting: Principles and Practice" (`elecsales`).
 
 use argos_calc::decompose::DecomposeModel;
 use argos_calc::expsmooth::{Damping, Init, SeasonUpdate, SmoothModel, smooth_as};

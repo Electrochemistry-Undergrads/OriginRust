@@ -1233,8 +1233,8 @@ pub enum Tool {
     TimePivot(TimePivotSpec),
     /// Statistics > Manhattan Plot (T362, `docs/spec/statistics.md` section 33): group, position and p-value columns.
     Manhattan(ManhattanSpec),
-    /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and Ljung-Box of every
-    /// chosen column.
+    /// Statistics > Time Series Analysis > Autocorrelation (T363, `docs/spec/statistics.md` section 34): ACF, PACF and
+    /// Ljung-Box of every chosen column.
     Acf(AcfSpec),
     /// Statistics > Quality > Rare Event Chart (T364, `docs/spec/statistics.md` section 35): a G or T chart of
     /// every chosen column.
@@ -1268,22 +1268,22 @@ pub enum Tool {
     /// Statistics > Stability Study (T368, `docs/spec/statistics.md` section 38): time, response and, optionally,
     /// batch columns.
     Stability(StabilitySpec),
-    /// Statistics > Time Series Analysis > Seasonal Decomposition (T370, `docs/spec/statistics.md` section 40): trend, seasonal and
-    /// residual of every chosen column.
+    /// Statistics > Time Series Analysis > Seasonal Decomposition (T370, `docs/spec/statistics.md` section 40): trend,
+    /// seasonal and residual of every chosen column.
     Decompose(DecomposeSpec),
-    /// Statistics > Time Series Analysis > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and KPSS of every chosen
-    /// column.
+    /// Statistics > Time Series Analysis > Stationarity Tests (T372, `docs/spec/statistics.md` section 41): ADF and
+    /// KPSS of every chosen column.
     Stationarity(StationaritySpec),
-    /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42): simple, Holt or
-    /// Holt-Winters smoothing and forecasts of every chosen column.
+    /// Statistics > Time Series Analysis > Exponential Smoothing Forecast (T374, `docs/spec/statistics.md` section 42):
+    /// simple, Holt or Holt-Winters smoothing and forecasts of every chosen column.
     ExpSmooth(ExpSmoothSpec),
-    /// Statistics > Time Series Analysis > Trend Analysis (T776, `docs/spec/statistics.md` section 66): a line, a
+    /// Statistics > Time Series Analysis > Trend Analysis (T776, `docs/spec/statistics.md` section 56): a line, a
     /// parabola, exponential growth or a logistic curve through every chosen column over its rows.
     TrendAnalysis(TrendAnalysisSpec),
-    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776, `docs/spec/statistics.md` section 67).
+    /// Statistics > Time Series Analysis > Moving Average Smoothing (T776, `docs/spec/statistics.md` section 57).
     MovingAverage(MovingAverageSpec),
-    /// Statistics > Time Series Analysis > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q) by conditional least
-    /// squares and forecasts of every chosen column.
+    /// Statistics > Time Series Analysis > ARIMA Forecast (T376, `docs/spec/statistics.md` section 43): ARIMA(p, d, q)
+    /// by conditional least squares and forecasts of every chosen column.
     Arima(ArimaSpec),
     /// Statistics > Random Forest (T377, `docs/spec/statistics.md` section 44): predictor columns, then the
     /// response.

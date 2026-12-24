@@ -6530,7 +6530,8 @@ fn the_statistics_menu_grows_a_random_forest() {
     assert_eq!(h.state().doc.undo_label(), Some("Random forest"));
 }
 
-/// Statistics > Time Series Analysis > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one undo step.
+/// Statistics > Time Series Analysis > ARIMA Forecast... (T376): an AR(1) with mean, forecasts with bands, a graph, one
+/// undo step.
 #[test]
 fn the_statistics_menu_makes_an_arima_forecast() {
     let mut text = String::from("t,v\n");
@@ -6559,8 +6560,8 @@ fn the_statistics_menu_makes_an_arima_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("ARIMA forecast"));
 }
 
-/// Statistics > Time Series Analysis > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts and a graph, one undo
-/// step.
+/// Statistics > Time Series Analysis > Exponential Smoothing Forecast... (T374): fitted Holt smoothing, the forecasts
+/// and a graph, one undo step.
 #[test]
 fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     let mut text = String::from("t,v\n");
@@ -6586,7 +6587,8 @@ fn the_statistics_menu_makes_an_exponential_smoothing_forecast() {
     assert_eq!(h.state().doc.undo_label(), Some("Exponential smoothing forecast"));
 }
 
-/// Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet, one undo step.
+/// Statistics > Time Series Analysis > Stationarity Tests (ADF, KPSS)... (T372): an ADF and a KPSS row in a new sheet,
+/// one undo step.
 #[test]
 fn the_statistics_menu_runs_stationarity_tests() {
     let mut text = String::from("t,walk\n");
@@ -6610,7 +6612,8 @@ fn the_statistics_menu_runs_stationarity_tests() {
     assert_eq!(h.state().doc.undo_label(), Some("Stationarity tests"));
 }
 
-/// Statistics > Time Series Analysis > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo step.
+/// Statistics > Time Series Analysis > Seasonal Decomposition... (T370): the seasonal indices, three graphs, one undo
+/// step.
 #[test]
 fn the_statistics_menu_decomposes_a_series() {
     let pattern = [1.0, -2.0, 0.5, 0.5];
@@ -6636,7 +6639,8 @@ fn the_statistics_menu_decomposes_a_series() {
     assert_eq!(h.state().doc.undo_label(), Some("Seasonal decomposition"));
 }
 
-/// Statistics > Time Series Analysis > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF graphs, one undo step.
+/// Statistics > Time Series Analysis > Autocorrelation... (T363): one row per lag in a new sheet, the ACF and PACF
+/// graphs, one undo step.
 #[test]
 fn the_statistics_menu_computes_the_autocorrelation() {
     let mut text = String::from("t,v\n");
@@ -11222,6 +11226,7 @@ mod stats_fit_gadgets;
 mod stock_plots;
 mod swap_transpose;
 mod system_templates;
+mod time_series;
 #[path = "ui_tests/trendline.rs"]
 mod trendline;
 mod user_templates;

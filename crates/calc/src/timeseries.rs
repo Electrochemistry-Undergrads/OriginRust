@@ -1,4 +1,4 @@
-//! Tools of Origin's Time Series Analysis app (T776, `docs/spec/statistics.md` sections 40, 42, 66 and 67): the
+//! Tools of Origin's Time Series Analysis app (T776, `docs/spec/statistics.md` sections 40, 42, 56 and 57): the
 //! accuracy measures, trend analysis, decomposition by a trend line, moving average smoothing and the smoothing
 //! constants of the "optimal ARIMA" model.
 //!

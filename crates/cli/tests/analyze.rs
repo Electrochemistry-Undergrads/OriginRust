@@ -2614,7 +2614,7 @@ fn exponential_smoothing_forecast_runs_from_the_command_line() {
     assert!(!ok && err.contains("a model with a season"), "{err}");
 }
 
-/// Trend analysis and moving average smoothing (spec `statistics.md` sections 66 and 67, T776).
+/// Trend analysis and moving average smoothing (spec `statistics.md` sections 56 and 57, T776).
 #[test]
 fn trend_analysis_and_moving_averages_run_from_the_command_line() {
     let dir = scratch("timeseries");

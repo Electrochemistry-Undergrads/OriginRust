@@ -1,5 +1,6 @@
-//! Statistics > Time Series Analysis > Autocorrelation (ACF and PACF) as a tool of `Project::analyze` (T363; Origin 2024b's Time Series
-//! Analysis app, "inspect autocorrelation", not in Origin 2016, so the layout is Argos's own). The numerics are in
+//! Statistics > Time Series Analysis > Autocorrelation (ACF and PACF) as a tool of `Project::analyze` (T363; Origin
+//! 2024b's Time Series Analysis app, "inspect autocorrelation", not in Origin 2016, so the layout is Argos's own). The
+//! numerics are in
 //! `argos_calc::acf`; `docs/spec/statistics.md` section 34 says what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order with missing values left out.

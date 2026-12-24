@@ -1,6 +1,6 @@
 //! Trend Analysis and Moving Average Smoothing as tools of `Project::analyze` (T776), after Origin's Time Series
 //! Analysis app, and what they share with the decomposition and the exponential smoothing. The numerics are in
-//! `argos_calc::timeseries`; `docs/spec/statistics.md` sections 66 and 67 say what is computed and written.
+//! `argos_calc::timeseries`; `docs/spec/statistics.md` sections 56 and 57 say what is computed and written.
 //!
 //! Every chosen column is a series of its own, in row order; it must be complete in the chosen rows.
 

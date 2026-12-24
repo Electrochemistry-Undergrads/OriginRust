@@ -4263,8 +4263,8 @@ pub enum AnalyzeTool {
         #[arg(long)]
         no_graph: bool,
     },
-    /// Moving average smoothing of each --y column, with MAPE, MAD and MSD of the values against the mean of those before
-    /// them, forecasts with limits and a graph.
+    /// Moving average smoothing of each --y column, with MAPE, MAD and MSD of the values against the mean of those
+    /// before them, forecasts with limits and a graph.
     MovingAverage {
         #[command(flatten)]
         target: TargetArgs,
@@ -4308,8 +4308,8 @@ pub enum AnalyzeTool {
         #[arg(long, conflicts_with = "kpss_lags")]
         kpss_auto: bool,
     },
-    /// Seasonal decomposition of each --y column, additive or multiplicative: a straight trend line, the median index of
-    /// each season and the residual, with MAPE, MAD and MSD, forecasts and graphs (as Origin's app).
+    /// Seasonal decomposition of each --y column, additive or multiplicative: a straight trend line, the median index
+    /// of each season and the residual, with MAPE, MAD and MSD, forecasts and graphs (as Origin's app).
     Decompose {
         #[command(flatten)]
         target: TargetArgs,

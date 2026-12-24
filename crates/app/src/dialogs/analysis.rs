@@ -2356,7 +2356,7 @@ impl AnalysisDialog {
         }
     }
 
-    fn tool(&self) -> Result<Tool, String> {
+    pub fn tool(&self) -> Result<Tool, String> {
         if self.kind == AnalysisKind::PeakChain {
             match self.chain_baseline {
                 ChainBaselineKind::Als => self.chain_als.check()?,

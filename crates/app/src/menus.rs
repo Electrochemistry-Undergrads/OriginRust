@@ -2311,7 +2311,8 @@ fn statistics_menu() -> Vec<Entry> {
         item("&Quantile Regression...", Cmd::Analyze(AnalysisKind::QuantReg)),
         item("&Change Point Analysis...", Cmd::Analyze(AnalysisKind::ChangePoint)),
         item("M&anhattan Plot...", Cmd::Analyze(AnalysisKind::Manhattan)),
-        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth, ARIMA.
+        // T776: the tools of Origin's Time Series Analysis app, in its order: tests, transform and decompose, smooth,
+        // ARIMA.
         sub(
             "T&ime Series Analysis",
             vec![

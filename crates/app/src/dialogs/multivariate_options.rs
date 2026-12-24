@@ -30,8 +30,8 @@ fn forecast_steps(ui: &mut egui::Ui, horizon: &mut usize) {
             *horizon = if on { 12 } else { 0 };
         }
         if on {
-            ui.label("Steps to forecast");
-            ui.add(egui::DragValue::new(horizon).range(1..=100_000));
+            let name = ui.label("Steps to forecast").id;
+            ui.add(egui::DragValue::new(horizon).range(1..=100_000)).labelled_by(name);
         }
     });
 }
@@ -1021,7 +1021,8 @@ impl MultiOptions {
                             *k = if some { 4 } else { 0 };
                         }
                         if *k > 0 {
-                            ui.add(egui::DragValue::new(k).range(1..=1_000_000));
+                            let name = ui.label("Points").id;
+                            ui.add(egui::DragValue::new(k).range(1..=1_000_000)).labelled_by(name);
                         }
                     }
                     let seasonal =
@@ -1170,8 +1171,8 @@ impl MultiOptions {
                 ui.label("Every chosen column is a series of its own, in row order; it must have no missing values.");
                 let s = &mut self.moving_average;
                 ui.horizontal(|ui| {
-                    ui.label("Moving average length");
-                    ui.add(egui::DragValue::new(&mut s.length).range(1..=1_000_000));
+                    let name = ui.label("Moving average length").id;
+                    ui.add(egui::DragValue::new(&mut s.length).range(1..=1_000_000)).labelled_by(name);
                     ui.checkbox(&mut s.centre, "Centre");
                 });
                 forecast_steps(ui, &mut s.horizon);

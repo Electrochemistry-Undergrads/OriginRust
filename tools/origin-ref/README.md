@@ -154,6 +154,9 @@ The pieces:
 - **known**: `{"output": "reason"}` for a disagreement that is understood; it is reported as KNOWN, not FAIL, and
   reported again if it starts to match.
 - **note**: free text kept in the fixture.
+- **other_ending**: `{"why": "...", "outputs": {...}}`, a second whole set of Origin's own numbers, for a calculation
+  whose end the last bit of the data decides in Origin itself (show it: move the data by one bit and run Origin 50
+  times). Argos must give one of the two sets. Not for a difference that has another cause.
 - **recorded**: `{"source": "...", "outputs": {...}}` on a case: Origin's outputs are kept in the case file and the
   case is not run (for a measurement no script can make, such as a tool that works only through its dialog, whose
   numbers were read once by hand). The fixture gets status `ok` with those outputs.

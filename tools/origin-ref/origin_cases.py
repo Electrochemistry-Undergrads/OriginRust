@@ -425,7 +425,7 @@ def parse(argv):
         for c in s['cases']:
             key = f'{suite}/{c["id"]}'
             out = {k: c[k] for k in ('id', 'tool', 'book', 'args', 'tol', 'known', 'origin_only', 'expect', 'refusal',
-                                      'origin_expect', 'note') if k in c}
+                                      'origin_expect', 'note', 'other_ending') if k in c}
             if c.get('recorded'):
                 out['origin'] = {'status': 'ok', 'messages': [], 'outputs': c['recorded']['outputs'],
                                  'recorded': c['recorded'].get('source', '')}

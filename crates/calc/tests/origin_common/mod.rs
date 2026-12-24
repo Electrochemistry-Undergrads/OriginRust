@@ -117,7 +117,30 @@ pub struct Report {
 }
 
 /// Compares one case; returns the problems (empty = pass) and the known disagreements seen.
+///
+/// `"other_ending": {"why": ..., "outputs": {...}}` holds a second set of Origin's own numbers for a calculation whose
+/// end the last bit of the data decides in Origin itself. Argos must then give one of the two sets, whole.
 pub fn check_case(
+    case: &Value,
+    books: &BTreeMap<String, Book>,
+    run_tool: RunTool,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let first = check_one(case, books, run_tool);
+    let other = &case["other_ending"];
+    if first.0.is_empty() || !other.is_object() {
+        return first;
+    }
+    let mut case = case.clone();
+    case["origin"]["outputs"] = other["outputs"].clone();
+    let mut second = check_one(&case, books, run_tool);
+    if !second.0.is_empty() {
+        return first;
+    }
+    second.2.push(format!("Origin's other ending: {}", other["why"].as_str().unwrap_or("(no reason)")));
+    second
+}
+
+fn check_one(
     case: &Value,
     books: &BTreeMap<String, Book>,
     run_tool: RunTool,

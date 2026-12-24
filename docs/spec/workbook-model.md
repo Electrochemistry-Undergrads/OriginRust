@@ -1390,8 +1390,8 @@ Paste Link (13j0) and cell formulas (13u).
 
 Everything below is **Argos's choice**.
 
-**The window** is named after the clicked cell (`Insert Variables - [Book1]Sheet1!B3`) and lists names and values in
-groups. A fact without a value is not listed.
+**The window** is named after the clicked cell (`Insert Variables - [Book1]Sheet1!B3`; long book, sheet and column
+names are cut there) and lists names and values in groups. A fact without a value is not listed.
 
 | Group | Entries |
 |---|---|
@@ -1402,11 +1402,15 @@ groups. A fact without a value is not listed.
 | Imported File | File Name (after the last `/` or `\`), File Path, Importer; only for an imported workbook |
 | Names | the workbook's named single cells that hold a value, without the cell itself; no ranges and blocks |
 
-The list follows the project while the window is open. It shows the first line of a longer text, the tooltip shows all
-of it. Below it stand the text or number that will be replaced, whether the cell's formula or link goes, and the
-remark on the column's type (below). Insert or a double click on an entry writes it, closes the window and is one undo
-step, "Insert Variable". Only the clicked cell changes, also inside a larger selection. The entry is grey, with
-the reason, in a column calculated from a formula or by an analysis that recalculates.
+The list follows the project while the window is open. It shows the first line of a longer text, the tooltip shows
+more of it: at most 20 lines and 1,500 characters. Below it stand the text or number that will be replaced, whether the
+cell's formula or link goes, whether the grid shows the cell at all (outside the column's data range it is blank, and a
+graph, picture or sparkline in the cell covers the value), and the remarks on the column's type and on .opj files
+(below). The room for the remarks is always kept, so the list does not move when an entry is chosen. Insert or a double
+click on an entry writes it, closes the window and is one undo step, "Insert Variable". Only the clicked cell changes,
+also inside a larger selection. The menu entry is grey, with the reason, in a column calculated from a formula or by an
+analysis that recalculates; in a column that becomes one while the window is open, Insert is grey and the window says
+why. Escape closes the window, but first an open menu or a cell being edited, and not under a question.
 
 **What the list shows is what the cell gets**, and no other value of the column changes:
 
@@ -1424,8 +1428,18 @@ the reason, in a column calculated from a formula or by an analysis that recalcu
   work in the same way.
 - A link or formula of the cell ends. A row past the column's end lengthens the column with missing values.
 
-The result is an ordinary cell value: files, copy, sorting and older versions need nothing new. Project Path and File
-Path write a folder of this computer into the data, which goes along when the project is given to others.
+The result is an ordinary cell value: `.argos` files, copy, sorting and older versions need nothing new. **An .opj file**
+has two older limits that this list makes easy to meet, so the window names them unless the project is an `.argos`
+file:
+
+- A cell holds at most 252 bytes of text in Windows-1252. With a longer one, for example a long comment, saving leaves
+  the .opj as it is and writes the project only to the companion `.opj.argos`. The save says so too.
+- Argos writes a number, date or time format to the .opj only for an X or Y column of numbers alone. When such a column
+  gets a text, Origin shows its other numbers without the format, a date as its day number. The companion keeps the
+  format, and the save warns. Writing the format for Text & Numeric columns is a task of its own.
+
+Project Path and File Path write a folder of this computer into the data, which goes along when the project is given to
+others.
 
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
 

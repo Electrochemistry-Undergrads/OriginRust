@@ -27,7 +27,8 @@ a date, and a numeric column that gets a text keeps every number bit for bit.
 - Month and weekday columns are treated like date columns: an index would have shown as `Jan` or `Mon`.
 - A named date goes as a day into other date columns, but as text into a time column, which cannot show the day.
 - The sheet's long name and the column's comments are listed too.
-- The window also says when the cell's formula or link goes.
+- The window also says when the cell's formula or link goes, when the grid does not show the cell's value, and what an
+  .opj file does not hold: a text of more than 252 bytes, and the format of a numeric column that gets a text.
 
 ## Left
 
@@ -38,4 +39,7 @@ a date, and a numeric column that gets a text keeps every number bit for bit.
   keep them on the workbook.
 - The column's parameter rows as entries.
 - Project variables (B13); Insert Variables of Set Column Values; label cells.
+- The number or date format of a Text & Numeric column in .opj files.
+- A cell of a Text & Numeric column that is linked (T211) to a cell with a text such as `007` or `1e5` reads it as
+  typed and shows `7` or `100000`. This is the links code, not this window.
 - Whether Origin's Project Path is the folder or the whole file name, and its names of the entries.

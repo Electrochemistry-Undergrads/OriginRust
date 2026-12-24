@@ -3076,8 +3076,8 @@ fn formatted_text(ui: &mut egui::Ui, text: &str, color: Color32, f: &ResolvedSty
 const NOTE_POPUP_LINES: usize = 20;
 const NOTE_POPUP_CHARS: usize = 1500;
 
-/// The note as the hover popup shows it: cut to about 20 lines / 1,500 characters, ending with "…".
-fn popup_text(note: &str) -> String {
+/// The note (or a long value in Insert Variables) as the hover popup shows it: cut to about 20 lines / 1,500 characters, ending with "…".
+pub(crate) fn popup_text(note: &str) -> String {
     let mut out = String::new();
     for (i, line) in note.lines().enumerate() {
         let used = out.chars().count();

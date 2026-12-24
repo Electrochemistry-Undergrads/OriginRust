@@ -18,7 +18,10 @@ impl ArgosApp {
     pub(super) fn show_insert_variable(&mut self, ctx: &egui::Context) {
         let Some(d) = &mut self.insert_variable else { return };
         let (column, row) = (d.column, d.row);
-        match d.show(ctx, self.doc.project(), self.path.as_deref()) {
+        // Escape leaves a cell being edited, and nothing under a question.
+        let elsewhere =
+            self.pending.is_some() || self.books.values().any(|b| b.editing.is_some() || b.editing_label.is_some());
+        match d.show(ctx, self.doc.project(), self.path.as_deref(), elsewhere) {
             InsertVariableOutcome::Open => {}
             InsertVariableOutcome::Closed => self.insert_variable = None,
             InsertVariableOutcome::Gone => {
@@ -30,7 +33,7 @@ impl ArgosApp {
     }
 
     /// Writes the entry as the window showed it, as one undo step, and closes the window.
-    fn insert_variable_into(&mut self, column: ColumnId, row: usize, entry: &Entry) {
+    pub(super) fn insert_variable_into(&mut self, column: ColumnId, row: usize, entry: &Entry) {
         let Some(c) = self.doc.project().column(column) else { return };
         let name = c.short_name.clone();
         let gets_text = c.gets_text_from(&entry.value);

@@ -52,6 +52,9 @@ click). In page units (600 dpi):
 - Origin C's `Layout::InsertGraph` (the script route) places the graph by the current view; it is
   not the rule of the window and is not copied.
 
+Argos takes a press held still, or moved no more than 6 screen points, as a click, and places only
+with the primary button.
+
 Code: `LayoutPage::click_rect`, `drag_rect`, `layout_view::text_rect`.
 
 ## Menus (measured)
@@ -121,7 +124,7 @@ Argos sets Width, Height, Units and Color; OK and Apply are one undo step ("Layo
 properties"). Width and height are kept per page (half an inch to 200 inches). Items keep their
 places as fractions of the page. The point unit's values were not read.
 
-## Worksheets (measured; code `argos_plot::layout_sheet_svg`)
+## Worksheets (measured; code `layout_sheet_svg` in `crates/plot/src/sheet.rs`)
 
 Add Worksheet... lists every sheet of every workbook; a click or drag then places it. Origin draws
 the sheet's own window look from the top left corner of the box at a fixed scale, showing only the
@@ -129,10 +132,28 @@ whole columns and rows that fit; a larger box shows more cells, nothing is stret
 points: column name row 18; Long Name, Units, Comments, F(x)= and data rows 12 each (the label rows
 the sheet shows, empty or not); row heading column 64.8; default column 50.4; Arial 9. Column names
 read "A(X)", "B(Y)"; head fill (231,222,231), label cells (255,255,206), data grid (198,198,198),
-head lines black; labels centred, numbers and row headings right-aligned. Measured with a 1000 x
-1000 unit box (1 column, 4 data rows) and a 4000 x 3000 box (4 columns, 24 data rows), sheets of 2
-to 4 numeric columns. Not measured: columns of other widths, text columns, sheets with other label
-rows, a sheet with several X columns (Argos then writes "A(X1)" as its grid does).
+head lines black; labels centred, numbers and row headings right-aligned. First measured with a
+1000 x 1000 unit box (1 column, 4 data rows) and a 4000 x 3000 box (4 columns, 24 data rows).
+
+Which rows show (EMF exports of boxes of many sizes, `rows*/` in the scratch folder):
+
+- The rows are the sheet window's, blank ones too: `wks.nrows` of them (a new sheet has 32; data
+  beyond that adds rows). A new or 3-row sheet shows rows 1 to 18 in a 3600 x 2400 box and stops at
+  32 in a taller one; sheets with `wks.nrows` 10, 13, 14, 15, 16, 18, 20, 25, 31, 33, 40, 50 and
+  100 show that many. (Setting `wks.nrows` to 1, 2, 5 or 8 on a new book leaves it at 14.)
+- A label row shows only whole: heights 249/250, 349/350, 449/450 and 549/550 units add Long Name,
+  Units, Comments and F(x)=.
+- A data row shows when its bottom is inside the box (749/750, 849/850, 2449/2450 units). The
+  sheet's last row needs 2 units more, for its bottom line: it first shows 2 units past its exact
+  bottom with 14, 16 (Long Name and Units only), 17, 20, 32 and 40 rows.
+- Columns (not reproduced exactly): 1, 2, 4 and 8 default columns first show at widths of 956, 1376,
+  2210 and 3884 units, where the sizes above give 960, 1380, 2220 and 3900. Origin's column heads
+  are 205 to 213 device units apart in one export (50.4 pt would be 210), so its widths are rounded
+  to pixels. Argos keeps 50.4 pt, so it can leave out a last column that Origin shows when the box
+  is up to 16 units (2 pt) narrower than the nominal width.
+
+Not measured: columns of other widths, text columns, sheets with parameter rows, a sheet with
+several X columns (Argos then writes "A(X1)" as its grid does).
 
 ## Text (measured defaults; code `dialogs/layout_text.rs`)
 

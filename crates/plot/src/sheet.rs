@@ -297,6 +297,9 @@ fn sheet_image_scene(sheet: &Worksheet, selection: Option<&SheetImageSelection>)
     Ok(scene_of(&ops, (width, height), (0.0, 0.0), fonts))
 }
 
+/// Two page units (1/600 in) in points.
+const LAST_ROW_LINE_PT: f64 = 0.24;
+
 /// A worksheet on a layout page (T237), as Origin draws it in a box `size_pt` points large: the
 /// sheet's own window look from its top left corner, at a fixed scale, with only the whole columns
 /// and rows that fit the box. Nothing is stretched.
@@ -314,7 +317,12 @@ pub fn layout_sheet_svg(sheet: &Worksheet, size_pt: (f64, f64)) -> String {
             used <= size_pt.0 + 1e-6
         })
         .count();
-    let rows = table.rows_that_fit(size_pt.1 - table.head_height());
+    let body = size_pt.1 - table.head_height();
+    let mut rows = table.rows_that_fit(body);
+    // The sheet's last row also needs its bottom line, 2 page units (measured).
+    if rows == table.row_count() && rows > 0 && table.rows_that_fit(body - LAST_ROW_LINE_PT) < rows {
+        rows -= 1;
+    }
     let slot = argos_core::sheet_print::PageSlot { number: 1, rows: 0..rows, cols: 0..cols };
     let mut scene = scene_of(&table.draw_page(&slot, 1), (size_pt.0.max(0.1), size_pt.1.max(0.1)), (0.0, 0.0), fonts);
     scene.background = Color::TRANSPARENT;
@@ -387,6 +395,11 @@ mod tests {
             let five = layout_sheet_svg(&ws, (432.0, 288.0));
             assert!(texts(&five, "5") && !texts(&five, "6"), "{five}");
         }
+        // All 32 rows need 3752 units, not the 3750 of their heights; the first 31 show at their exact
+        // height.
+        let tall = |units: f64| layout_sheet_svg(&empty(Vec::new()), (432.0, units * 0.12));
+        assert!(!texts(&tall(3751.0), "32") && texts(&tall(3752.0), "32"));
+        assert!(texts(&tall(3650.0), "31") && !texts(&tall(3649.0), "31"));
         // 600 x 400 units (72 x 48 pt): the names, Long Name and Units.
         let head = layout_sheet_svg(&empty(Vec::new()), (72.0, 48.0));
         assert!(texts(&head, "Long Name") && texts(&head, "Units"), "{head}");

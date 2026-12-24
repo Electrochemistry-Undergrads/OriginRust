@@ -312,12 +312,15 @@ impl Levels<'_> {
         self.lo + j as f64 * (self.hi - self.lo) / self.major as f64
     }
 
-    /// The band a value is in: `Err(false)` below the scale, `Err(true)` above it.
+    /// The band a value is in: `Err(false)` below the scale, `Err(true)` above it. The ends of the scale are sums of
+    /// steps, so a value that is beyond one by its rounding only is in the scale: the lowest data value 0.3 is not
+    /// below an automatic lower end of 0.30000000000000004.
     pub fn band(&self, v: f64) -> Result<usize, bool> {
-        if v < self.lo {
+        let slack = if self.table.is_some() { 0.0 } else { (self.hi - self.lo) * 1e-11 };
+        if v < self.lo - slack {
             return Err(false);
         }
-        if v > self.hi {
+        if v > self.hi + slack {
             return Err(true);
         }
         let n = self.bands();

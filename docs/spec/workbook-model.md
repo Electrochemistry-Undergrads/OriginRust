@@ -1379,6 +1379,54 @@ They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
 linked to the cells (T756, graphing.md 17.11b).
 
+## 13j0a. Insert Variables... of a data cell (T820, 2026-12-24, from Origin's documentation, not measured)
+
+**Documented** (OriginLab's Insert Variables page and a worksheet tutorial): right-clicking a cell offers Insert
+Variables; its window lists workbook information, variables of the imported file, the project's name and path, and a
+sheet's or column's name or index; with the tick Insert as Link the cell follows the variable, without it the cell
+gets a fixed text or value. **Missing in Argos:** Insert as Link, because the text that Origin puts into the cell is not
+known, and the variables from a file's header, which Argos does not keep as such. A cell that follows another one has
+Paste Link (13j0) and cell formulas (13u).
+
+Everything below is **Argos's choice**.
+
+**The window** is named after the clicked cell (`Insert Variables - [Book1]Sheet1!B3`) and lists names and values in
+groups. A fact without a value is not listed.
+
+| Group | Entries |
+|---|---|
+| Project | Project Name (the file's name without its extension), Project Path (the whole path); only for a saved project |
+| Workbook | Short Name, Long Name, Comments |
+| Sheet | Sheet Name, Sheet Index (from 1), Long Name, Comments |
+| Column | Short Name, Column Index (from 1), Long Name, Units, Comments |
+| Imported File | File Name (after the last `/` or `\`), File Path, Importer; only for an imported workbook |
+| Names | the workbook's named single cells that hold a value, without the cell itself; no ranges and blocks |
+
+The list follows the project while the window is open. It shows the first line of a longer text, the tooltip shows all
+of it. Below it stand the text or number that will be replaced, whether the cell's formula or link goes, and the
+remark on the column's type (below). Insert or a double click on an entry writes it, closes the window and is one undo
+step, "Insert Variable". Only the clicked cell changes, also inside a larger selection. The entry is grey, with
+the reason, in a column calculated from a formula or by an analysis that recalculates.
+
+**What the list shows is what the cell gets**, and no other value of the column changes:
+
+- A text goes in as that text: line breaks stay, a text that begins with `=` makes no formula, and `007`, `1e5`, `nan`
+  or `inf` do not become numbers. Only a text that the column would show with the same characters as a number goes in
+  as the number (`2024` in a General column, not in one with two decimals).
+- A Numeric column that gets a text becomes Text & Numeric. Its numbers keep every bit, its format, masks and notes
+  stay, and calculations and plots read the text as missing. The window says so before, because point colours taken
+  from a column mean something else then: numbers count as colour numbers only in a Numeric column. A linked cell or
+  formula cell of the same column that gives a text, which the Numeric column could not show, shows it from then on.
+- An index or a named number goes in with all its digits, and the column's format shows it. In a date, time, month or
+  weekday column it goes in as text; it would show as some date. In a Text column everything is text.
+- A named date goes as the day into another date column, which shows it in its own format, and the list shows it so.
+  Into any other column it goes as the text it shows; the day number would mean nothing. Times, months and weekdays
+  work in the same way.
+- A link or formula of the cell ends. A row past the column's end lengthens the column with missing values.
+
+The result is an ordinary cell value: files, copy, sorting and older versions need nothing new. Project Path and File
+Path write a folder of this computer into the data, which goes along when the project is given to others.
+
 ## 13j. Find in Project (T95, measured 2026-11-16, Origin 2016)
 
 Edit > Find in Project... (F3; "Find in Project" on a graph's Edit menu) opens Origin's **Find** window

@@ -2821,13 +2821,18 @@ fn body_cell(
     response.context_menu(|ui| {
         let before = actions.len();
         let menu = menus::cell_menu_for(
-            noted.is_some(),
             (column.id, r),
-            cell_graph.is_some(),
-            cell_sparkline.is_some(),
-            cell_image,
-            cell_arrow.is_some(),
-            (look_of_cell.rich_text, look_of_cell.wrap, look_of_cell.float),
+            menus::CellState {
+                noted: noted.is_some(),
+                graph: cell_graph.is_some(),
+                sparkline: cell_sparkline.is_some(),
+                image: cell_image,
+                arrow: cell_arrow.is_some(),
+                rich_text: look_of_cell.rich_text,
+                wrap: look_of_cell.wrap,
+                float: look_of_cell.float,
+                calculated: column.calculated(),
+            },
         );
         menus::show_context(ui, &menu, &book_ctx(book_id, state), actions);
         // A note belongs to the right-clicked cell even inside a larger selection.

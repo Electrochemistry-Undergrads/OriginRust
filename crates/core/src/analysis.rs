@@ -4865,6 +4865,8 @@ impl Project {
                 c.formula_rows = None;
                 copy.columns.push(c);
             }
+            // The new sheet is the user's: Re-Import does not fill it (T98).
+            copy.forget_import();
             let b = self.workbook_mut(book).expect("checked above");
             b.sheets.push(copy);
             Ok((kept, b.sheets.len() - 1))

@@ -76,6 +76,9 @@ impl Project {
             .map(|&c| -> Result<Column, ProjectError> {
                 let (_, sheet, source) = self.locate(c).ok_or(ProjectError::NoSuchColumn(c))?;
                 let mut copy = source.clone();
+                // A copy is the user's column, not one Re-Import fills (T98).
+                copy.imported_sheet = None;
+                copy.made_up = false;
                 if parts.data
                     && parts.ignore_hidden_rows
                     && let Some(shown) = shown_by_sheet

@@ -472,6 +472,26 @@ pub struct ImportSource {
     /// Both sheet and column indices are zero-based. An empty map imports every column.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty", with = "import_column_indices")]
     pub excluded_columns: std::collections::BTreeMap<usize, Vec<usize>>,
+    /// What the last import of the file filled, sheet by sheet, for Re-Import (T98): a column the user added
+    /// beyond these is not the file's. Empty for a source saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imported: Vec<ImportedSheet>,
+}
+
+/// One sheet as the last import filled it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedSheet {
+    /// The sheet's name then (an Excel workbook's sheets are read again by these names).
+    pub name: String,
+    /// How many of its leading columns held data of the file.
+    pub columns: usize,
+    /// The user left this sheet unticked in the Re-Import window: it is not read again until ticked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skipped: bool,
+    /// How many columns of the import's own the last re-import left in the sheet (`made_up` ones do not
+    /// count); `None` means `columns`. Fewer now means one was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registered: Option<usize>,
 }
 
 // JSON object keys are strings. Decode them explicitly because a Workbook inside the
@@ -505,11 +525,33 @@ mod import_column_indices {
 
 impl ImportSource {
     pub fn new(path: impl Into<String>, importer: impl Into<String>) -> Self {
-        Self { path: path.into(), importer: importer.into(), options: None, excluded_columns: Default::default() }
+        Self {
+            path: path.into(),
+            importer: importer.into(),
+            options: None,
+            excluded_columns: Default::default(),
+            imported: Vec::new(),
+        }
     }
 }
 
 impl Workbook {
+    /// Notes in the source what an import filled, and marks the columns, when the source does not say yet.
+    pub(crate) fn record_imported(&mut self) {
+        let Some(source) = self.source.as_mut().filter(|s| s.imported.is_empty()) else { return };
+        for (k, sheet) in self.sheets.iter_mut().enumerate() {
+            source.imported.push(ImportedSheet {
+                name: sheet.name.clone(),
+                columns: sheet.columns.len(),
+                skipped: false,
+                registered: None,
+            });
+            for col in &mut sheet.columns {
+                col.imported_sheet = Some(k);
+            }
+        }
+    }
+
     /// Add Graph as Sheet (T190): a new sheet after the last one that shows graph `graph`, named
     /// `name` (or `name2`, `name3`, ... when a sheet has that name), made the active sheet. Returns its
     /// index.

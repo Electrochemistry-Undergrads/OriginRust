@@ -1736,26 +1736,125 @@ a comment and units typed on B and B plotted, then the file replaced by x,y,z,w 
 - B kept the comment and units the user typed (the file has none) and its long name from the header.
 
 Argos replaces values and file-supplied labels in the existing columns, keeping their IDs so graphs
-continue to use them. The status line reports extra file columns and existing columns emptied when
-the file grows narrower. The whole operation is one undo step ("Re-import").
+continue to use them. The status line reports extra file columns, emptied and added columns and sheets not
+read. The whole operation is one undo step ("Re-import").
+
+**Which columns and sheets (T98, measured 2026-12-23** with the Origin pool, `impasc` / `impexcel` /
+`reimport`; scripts and outputs `re-workspace/scratch/t98-reimport/out*`, local only). "Before" is what was
+typed or added between the import and the re-import.
+
+| Case | Origin |
+|---|---|
+| Text file 3 → 4 columns | 3 columns, the fourth not added |
+| Text file 3 → 4 columns, user columns D (values) and E (Auto formula `col(B)*2`) added | D and E untouched, E recalculated; the file's fourth column goes nowhere |
+| Text file 4 → 3 columns, long name, units, comment typed on D | D emptied; **long name cleared**, units and comment stay |
+| Text column with Set Values, Recalculate Auto or Manual (or typed in the F(x)= row) | `reimport` returns False, nothing changes |
+| Text column with Set Values, Recalculate None | data replaced, the formula text stays |
+| Excel file 3 → 4 columns | the fourth column **is added** (designation Y), also over an empty column the user added there |
+| Excel file 3 → 2 columns, a user column E and labels typed on C | C emptied, its labels stay; E untouched |
+| Excel file gains a sheet (at the end or second) | not added; the sheets of the import are read by name |
+| Excel book sheet renamed by the user | filled by position (the k-th sheet read into the k-th sheet) and renamed to the file's name |
+| Excel book sheet names swapped | the first becomes `One1` (the name is still held), the second `Two` |
+| Excel file loses the third sheet | `reimport` returns False; sheets one and two are read, the third is emptied |
+| Excel file renames the second sheet | returns False; only the first sheet is read, the second and third are emptied |
+| Excel file renames or loses the **first** sheet (P,Q,R → Z,Q,R; P,Q → Q; P,Q → X,Q; P → Z or New) | returns False; **every** sheet of the import is emptied and keeps its name and columns; nothing is read by position |
+| Text file deleted | returns False, data kept |
+| Excel file deleted | returns False and the **book's data is emptied** (Argos keeps the data: a deliberate difference) |
+
+**Narrower files, deleted sheets and columns, the user's columns** (same day, `r2/gen.py`, `held.py`, `v.py`,
+`i.py` and their `out_b`, `out_h`, `out_v`, `out_i`):
+
+| Case (p,q,r = the file's columns) | Origin |
+|---|---|
+| Text `delete col(2)`, `col(3)`, `col(1)`, or two of them | the file's columns are written **by position**, and columns are appended up to the count of the import, under the first free short names, designation Y |
+| The same, the file having only two columns | the third is appended, empty |
+| Excel `delete col`, file of the same width or wider | the same: by position, appended up to the file's width; a narrower file does not make a deleted column up |
+| Text 4 → 2 → `col(3)={7,8}` → 2 again | C emptied again: a text file keeps its count of 4 |
+| Excel 4 → 2 → `col(3)={7,8}` → 2 (also 5 → 3 → 3 with D) | **the typed values stay**: an Excel file keeps the latest count |
+| Excel 4 → 2 → 4 | C and D filled again |
+| Excel file loses sheet Q, values typed into Q's first column, re-imported again | emptied again (a lost sheet keeps its count); a column of the user's beyond it stays |
+| A sheet of the import deleted (first, middle, last; also with a new sheet in its place) | returns False, **nothing changes** |
+| Text book: the imported sheet deleted, another one there | returns False, nothing changes |
+| Sheets reordered (`page.reorder`), a new one added | each sheet still gets its own data |
+| All columns deleted | returns False (Origin adds one blank column) |
+| A user's column inserted between the file's, or swapped or moved among them, nothing deleted | returns True and **writes over it** |
+| A user's column first in the first sheet of the import (inserted or moved there) | returns False, nothing changes |
+| Excel: the user's columns first in a **later** sheet of the import (inserted or moved there, also empty) | returns True, **steps over them** and writes from the first column of the import |
+| A user's column added, then a column of the file's deleted, the user's now among the first N | returns False, nothing changes |
+| A column of the file's deleted, then a column added | returns True and writes over the new column |
+| A user's column moved first by `colswap` | returns True and writes over it |
+| Excel: 5 (or 4, 6, 3) → narrower, then a column of the file's deleted or a user's or emptied column moved first | returns False, nothing changes; deleting an emptied column is not refused |
+| Text `delete col(2)`, `reimport` (B made up at the end), then delete A, C or D | returns False, also after further plain re-imports: **a made-up column is not counted as the import's** |
+| The same, then delete the made-up B (alone or with A), add a column, or move columns of the import | returns True |
+| Excel, the same sequences | as after any import: the made-up column is one of the import's (deleting A is accepted; with a user's column among the first N it is refused) |
+| 4 columns, a user's column inserted second, `reimport` (D pushed to the fifth place), then delete the fifth | returns True: a column pushed past the end is the user's |
+| The same, then delete B or the inserted column, or move D first | returns False: a written-over column is the import's |
+| A column inserted second or fourth and deleted again, no `reimport` in between | returns False, nothing changes |
+
+N is the count of the import. **Known, not matched** (`r3/out*` and `r3/review`, 176 cases, 311 re-imports, compared
+value by value with Argos):
+
+- A column of the file's deleted, **then** a column added or inserted (and `colswap` to the front): Origin
+  writes over the user's column; Argos refuses, as it cannot tell this from the column added before the
+  deletion.
+- A column inserted **among** the file's and deleted again: Origin refuses; the book is as it was, and Argos
+  reads it.
+- Every column deleted: both refuse, but Origin also adds one blank column.
+- A lost sheet (`reimport` returns False though it empties the sheets): Argos does the same to the data and
+  says so in the status line, as one undo step.
+
+Also in Argos: a copy of a column or a sheet (Duplicate, Duplicate Without Data, a filter to a new sheet), and
+a sheet brought from another book, are the user's (not measured in Origin).
+
+Argos records what each import filled (`ImportSource::imported`: each sheet's name, column count, whether it
+was left unticked and how many columns of the import's own it holds), marks every column it fills with its
+sheet (`Column::imported_sheet`) and the ones a text re-import makes up (`Column::made_up`), which finds
+moved sheets and the user's columns (`Project::replace_book_data`, `Project::replace_book_sheets`,
+`Project::check_reimport`, `argos_io::import_file_again`). A source saved before this takes every column of
+the book as the file's and keeps the long names of the columns it empties. A project that keeps a book's data
+out of the file reads it again on opening without refusing, and warns of the sheets and columns the file no
+longer has and of the sheets left unticked, which are then empty. Other importers follow the text-file rules (not
+measured); CH Instruments files are read by `impASC` in Origin and follow them too.
+
+**Selected Range Only (`sel`).** Origin's X-Function help: it is for imports with Import Structure Only
+(impHDF5, impNITDM, impMDF ...), re-reading the selected range. For a text or Excel book `reimport sel:=1`
+(no range, `orng:=col(2)`, `orng:=[a]1!(2)[1:2]`) did exactly what `reimport` does. No menu item sets it.
+Argos has no structure-only import, so it has nothing to match and no `sel`.
 
 Since 2026-11-29, ASCII, CH Instruments and Excel imports save their reader options with
 the workbook source in `.argos`. Re-Import Directly and Auto Refresh reuse them, and older sources
-use the reader defaults. Re-Import... starts its file picker at the recorded path and applies the
-same settings to the chosen file. Origin documents reuse of saved options and an option-editing
-dialog for its second command. [OriginLab's reimport reference](https://docs.originlab.com/x-function/ref/reimport/)
+use the reader defaults.
 
 Both commands require an imported source: a book read from one data file by any importer (ASCII, CH
 Instruments, Excel, PDF tables and, since 2026-12-08, every other one: JCAMP-DX, WAV, SPC, NetCDF, EDF, ISF, Igor,
 MATLAB, SPE, mzXML, TDMS, OPUS, SPSS, FAMOS, KaleidaGraph, MDF, ABF, HEKA, HDF5, SigmaPlot, SAS, CDF, SIE, Prism,
 RPC III), read again by the automatic dispatch; a book taken from an Origin project (`.opj`, `.opju`) is not one
-file's data and has none. Re-Import... by changing options (T98, 2026-12-01, Origin's
-`dialog:=options`, not measured): for an ASCII or CH Instruments book, after the file is picked the import window
-(Import ASCII: impASC) opens on it with the book's saved reader settings, not `<last used>`; OK reads the file with
-the settings shown and replaces the book's data in the existing columns as Re-Import Directly does (one undo step,
-"Re-import"), keeping the new settings for the next re-import and Auto Refresh. Only the first file of the window's
-list is used; its Import Mode and plot choices do not apply. Excel books keep their saved settings (the Excel
-window is not offered). Selected Range Only for structure-only imports remains open.
+file's data and has none.
+
+**Re-Import... (`reimport dialog:=options`, measured 2026-12-23,** `dlg_asc`, `dlg_xl`, `dlg_menu_re`). No file
+dialog comes first: the reader's own window opens on the recorded file with the book's settings.
+
+- A text book: "ASCII: impASC". **Import Mode is greyed** at Replace Existing Data; Template Name `<default>`.
+- An Excel book: "Excel (XLS, XLSX, XLSM)...: impExcel": Recalculate (Manual, greyed), File Name (read-only),
+  File Info And Data Selection, 1st File Import Mode "Replace Existing Data", Multi-File "Start New Books",
+  Template Name `<default>`, Use Excel COM Component, ..., Output `[h](One!A:B,Two!A:B)!`, OK, Cancel. For a
+  book imported by LabTalk `impexcel` it showed "Invalid page!" with OK disabled, from the menu too.
+
+Argos: for a text, CH Instruments or Excel book the import window (Import ASCII: impASC / Import Excel) opens
+on the recorded file with the saved settings (the file dialog only when that file is gone, and for readers
+without a window); an Excel book's sheets of the import are ticked. Import Mode shows Replace Existing Data
+greyed, and the graph choice is greyed. For impASC that is Origin's; Origin's impExcel leaves 1st File Import
+Mode enabled, and Argos greys it there on purpose, since its re-import always replaces. OK reads the file with
+the settings shown and replaces the book's data by the rules above (one undo step, "Re-import"), keeping the
+new settings. Only the first file of the window's list is used. Data Connector > Change Subset... opens the
+same windows.
+
+**Sheets ticked differently in that window** (Argos's choice; Origin not measured). The ticked sheets go into
+the sheets of the import by name, then the others into the entries left over, so another sheet ticked in place
+of one takes its place. A sheet of the book left unticked keeps its data and is not read by Re-Import Directly
+until ticked again; ticked sheets the book has no place for are not read. The status line names both.
+The unchecked columns the book saved stay with their sheet's name, also when an earlier sheet is gone from the
+file.
 
 ## 13m. Folders: View Windows, Window > Folders, folder Properties (T100, measured 2026-11-16, Origin 2016)
 

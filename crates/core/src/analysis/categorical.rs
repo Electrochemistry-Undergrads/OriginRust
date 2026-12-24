@@ -73,6 +73,24 @@ fn chi_rows(names: &mut Vec<String>, values: &mut Vec<f64>, label: &str, c: &Chi
     values.extend([c.statistic, c.df, c.p]);
 }
 
+/// What the Cochran-Mantel-Haenszel note says about Breslow-Day's test.
+fn breslow_day_note(m: &argos_calc::Cmh) -> String {
+    let b = &m.breslow_day;
+    let test = match (b.statistic.is_nan(), b.p.is_nan()) {
+        (_, true) => "; no Breslow-Day test (an empty margin, or a common odds ratio of 1 or none)".to_string(),
+        (true, false) => format!("; Breslow-Day test has no statistic and shows p = {}", num(b.p)),
+        (false, false) => format!("; Breslow-Day test of equal odds ratios p = {}", num(b.p)),
+    };
+    if m.breslow_day_unreliable && !b.p.is_nan() {
+        format!(
+            "{test} (do not rely on it: a fitted count is 0, or the common odds ratio is 1, within rounding, so \
+             rounding error decides the number, as in Origin)"
+        )
+    } else {
+        test
+    }
+}
+
 pub(super) fn crosstab(
     spec: &CrosstabSpec,
     sheet: &Worksheet,
@@ -312,11 +330,7 @@ pub(super) fn crosstab(
                     num(m.corrected.statistic),
                     num(m.corrected.p),
                     num(m.odds_ratio),
-                    if m.breslow_day.p.is_nan() {
-                        "; no Breslow-Day test (an empty margin, or a common odds ratio of 1 or none)".to_string()
-                    } else {
-                        format!("; Breslow-Day test of equal odds ratios p = {}", num(m.breslow_day.p))
-                    }
+                    breslow_day_note(&m)
                 ));
             } else {
                 cmh_note = Some(format!(
@@ -491,8 +505,8 @@ mod tests {
         assert_eq!(column(&p, &r, "Total %").numeric().unwrap(), [12.5, 37.5, 37.5, 12.5]);
         assert!((value_of(&p, &r, "Pearson Chi-Square") - 2.0).abs() < 1e-12);
         assert_eq!(value_of(&p, &r, "Pearson DF"), 1.0);
-        assert!((value_of(&p, &r, "Fisher Two-sided Prob") - 18.0 / 70.0).abs() < 1e-8);
-        assert!((value_of(&p, &r, "Fisher Left-sided Prob") - 17.0 / 70.0).abs() < 1e-8);
+        assert!((value_of(&p, &r, "Fisher Two-sided Prob") - 34.0 / 70.0).abs() < 1e-12);
+        assert!((value_of(&p, &r, "Fisher Left-sided Prob") - 17.0 / 70.0).abs() < 1e-12);
         // Odds ratio (1 * 1) / (3 * 3) of control against treated, better against same.
         assert!((value_of(&p, &r, "Odds Ratio control|treated") - 1.0 / 9.0).abs() < 1e-12);
         assert!(value_of(&p, &r, "Relative Risk P(c1|r1)/P(c1|r2) LCL") < 1.0 / 3.0);

@@ -95,6 +95,7 @@ pub(crate) fn ad_p(family: Family, n: usize, a2: f64, shape: f64) -> GofP {
         // D'Agostino and Stephens, for estimated mean and standard deviation.
         Family::Normal | Family::Lognormal => {
             let z = a2 * (1.0 + 0.75 / n + 2.25 / (n * n));
+            // 153.467 = 5.709 / (2 * 0.0186): where the formula stops falling.
             if z >= 153.467 { GofP::Below(0.005) } else { GofP::Value(ad_normal_p(z)) }
         }
         Family::Exponential => {

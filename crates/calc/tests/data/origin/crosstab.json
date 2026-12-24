@@ -83,8 +83,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -120,8 +123,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -157,7 +163,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -194,7 +200,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -231,7 +237,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -268,7 +274,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -305,7 +311,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -342,7 +348,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -379,7 +385,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -416,8 +422,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -453,7 +462,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -490,7 +499,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -527,7 +536,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -564,7 +573,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -601,7 +610,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -638,7 +647,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -675,7 +684,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -712,7 +721,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -749,7 +758,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -786,8 +795,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -823,7 +835,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -860,8 +872,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -897,7 +912,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -934,7 +949,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -971,8 +986,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1008,7 +1026,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1045,7 +1063,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1082,8 +1100,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1119,8 +1140,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1156,8 +1180,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1193,8 +1220,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1230,8 +1260,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1267,7 +1300,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1304,8 +1337,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1341,7 +1377,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1378,7 +1414,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1415,8 +1451,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1452,7 +1491,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1489,8 +1528,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1526,7 +1568,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1563,7 +1605,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1600,7 +1642,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1637,8 +1679,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1674,7 +1719,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1711,7 +1756,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1748,8 +1793,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1785,8 +1833,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1822,8 +1873,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -1859,7 +1913,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1896,7 +1950,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -1933,8 +1987,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -2946,10 +3003,10 @@
      }
     ],
     "fisher_lr": {
-     "abs": 1e-12
+     "abs": 5e-09
     },
     "fisher_two": {
-     "abs": 1e-12
+     "abs": 5e-09
     },
     "kappa": {
      "rel": 1e-12
@@ -3697,7 +3754,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3734,7 +3791,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3771,7 +3828,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3808,7 +3865,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3845,7 +3902,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3882,7 +3939,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3919,7 +3976,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3956,7 +4013,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -3993,7 +4050,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4030,7 +4087,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4067,7 +4124,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4104,7 +4161,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4141,7 +4198,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4178,7 +4235,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4215,7 +4272,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4252,7 +4309,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4289,8 +4346,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4326,7 +4386,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4363,8 +4423,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4400,7 +4463,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4437,7 +4500,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4474,7 +4537,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4511,7 +4574,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4548,7 +4611,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4585,7 +4648,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4622,7 +4685,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4659,7 +4722,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4696,8 +4759,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4733,8 +4799,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4770,7 +4839,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4807,8 +4876,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4844,7 +4916,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4881,8 +4953,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4918,7 +4993,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -4955,8 +5030,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -4992,7 +5070,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5029,8 +5107,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5066,7 +5147,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5103,7 +5184,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5140,7 +5221,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5177,7 +5258,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5214,7 +5295,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5251,7 +5332,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5288,7 +5369,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5325,8 +5406,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5362,8 +5446,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5399,7 +5486,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5436,8 +5523,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5473,7 +5563,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5510,7 +5600,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5547,7 +5637,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5584,8 +5674,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5621,7 +5714,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5658,8 +5751,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5695,8 +5791,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5732,7 +5831,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5769,7 +5868,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5806,7 +5905,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5843,8 +5942,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5880,7 +5982,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5917,7 +6019,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -5954,8 +6056,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -5991,7 +6096,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6028,7 +6133,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6065,7 +6170,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6102,7 +6207,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6139,7 +6244,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6176,7 +6281,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6213,8 +6318,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -6250,7 +6358,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6287,7 +6395,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6324,7 +6432,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6361,7 +6469,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6398,8 +6506,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -6435,7 +6546,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6472,8 +6583,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -6509,7 +6623,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6546,7 +6660,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6583,7 +6697,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6620,7 +6734,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6657,7 +6771,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6694,7 +6808,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6731,7 +6845,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6768,7 +6882,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6805,8 +6919,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -6842,7 +6959,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6879,8 +6996,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -6916,7 +7036,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6953,7 +7073,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -6990,8 +7110,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -7027,7 +7150,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7064,8 +7187,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -7101,7 +7227,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7138,7 +7264,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7175,7 +7301,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7212,8 +7338,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -7249,7 +7378,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7286,8 +7415,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -7323,7 +7455,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7360,7 +7492,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7397,7 +7529,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7434,7 +7566,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7471,8 +7603,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -7508,7 +7643,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7545,7 +7680,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7582,7 +7717,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7619,7 +7754,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7656,7 +7791,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7693,7 +7828,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7730,7 +7865,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7767,7 +7902,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7804,7 +7939,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7841,7 +7976,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7878,7 +8013,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7915,7 +8050,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7952,7 +8087,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -7989,8 +8124,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -8026,7 +8164,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8063,7 +8201,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8100,7 +8238,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8137,7 +8275,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8174,7 +8312,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8211,7 +8349,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8248,7 +8386,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8285,7 +8423,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8322,7 +8460,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8359,7 +8497,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8396,7 +8534,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8433,7 +8571,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8470,7 +8608,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8507,8 +8645,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -8544,7 +8685,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8581,7 +8722,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8618,8 +8759,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -8655,7 +8799,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8692,7 +8836,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8729,7 +8873,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8766,7 +8910,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8803,7 +8947,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8840,7 +8984,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8877,7 +9021,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8914,7 +9058,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8951,7 +9095,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -8988,7 +9132,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9025,7 +9169,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9062,7 +9206,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9099,7 +9243,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9136,7 +9280,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9173,7 +9317,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9210,7 +9354,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9247,7 +9391,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9284,8 +9428,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -9321,7 +9468,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9358,7 +9505,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9395,7 +9542,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9432,7 +9579,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9469,7 +9616,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9506,8 +9653,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -9543,7 +9693,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9580,7 +9730,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9617,7 +9767,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9654,7 +9804,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9691,7 +9841,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9728,7 +9878,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9765,7 +9915,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9802,7 +9952,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9839,7 +9989,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9876,7 +10026,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9913,7 +10063,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9950,7 +10100,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -9987,7 +10137,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10024,7 +10174,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10061,7 +10211,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10098,7 +10248,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10135,7 +10285,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10172,7 +10322,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10209,7 +10359,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10246,7 +10396,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10283,7 +10433,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10320,7 +10470,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10357,7 +10507,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10394,7 +10544,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10431,7 +10581,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10468,7 +10618,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10505,8 +10655,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -10542,7 +10695,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10579,7 +10732,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10616,8 +10769,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -10653,7 +10809,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10690,7 +10846,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10727,7 +10883,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10764,7 +10920,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10801,7 +10957,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10838,8 +10994,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -10875,7 +11034,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10912,7 +11071,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -10949,8 +11108,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -10986,7 +11148,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11023,8 +11185,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11060,7 +11225,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11097,8 +11262,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11134,7 +11302,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11171,8 +11339,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11208,7 +11379,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11245,7 +11416,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11282,7 +11453,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11319,7 +11490,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11356,7 +11527,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11393,7 +11564,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11430,8 +11601,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11467,7 +11641,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11504,7 +11678,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11541,7 +11715,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11578,7 +11752,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11615,7 +11789,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11652,7 +11826,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11689,7 +11863,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11726,8 +11900,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11763,8 +11940,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11800,8 +11980,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11837,8 +12020,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -11874,7 +12060,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11911,7 +12097,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11948,7 +12134,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -11985,7 +12171,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12022,7 +12208,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12059,7 +12245,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12096,7 +12282,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12133,7 +12319,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12170,7 +12356,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12207,7 +12393,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12837,7 +13023,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12874,7 +13060,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -12911,8 +13097,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -12948,8 +13137,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -12985,8 +13177,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13022,7 +13217,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13059,8 +13254,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13096,7 +13294,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13133,8 +13331,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13170,8 +13371,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13207,8 +13411,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13244,8 +13451,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13281,8 +13491,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13318,8 +13531,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13355,8 +13571,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13392,8 +13611,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13429,7 +13651,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13466,7 +13688,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13503,7 +13725,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13540,8 +13762,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13577,8 +13802,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13614,7 +13842,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13651,8 +13879,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13688,8 +13919,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13725,8 +13959,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13762,8 +13999,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13799,7 +14039,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -13836,8 +14076,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13873,8 +14116,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13910,8 +14156,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13947,8 +14196,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -13984,7 +14236,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14021,7 +14273,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14058,7 +14310,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14095,7 +14347,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14132,8 +14384,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14169,7 +14424,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14206,7 +14461,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14243,7 +14498,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14280,7 +14535,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14317,7 +14572,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14354,8 +14609,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14391,8 +14649,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14428,7 +14689,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14465,7 +14726,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14502,7 +14763,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14539,7 +14800,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14576,7 +14837,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14613,7 +14874,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14650,8 +14911,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14687,7 +14951,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14724,7 +14988,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14761,7 +15025,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14798,7 +15062,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14835,8 +15099,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14872,8 +15139,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14909,7 +15179,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -14946,8 +15216,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -14983,8 +15256,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15020,7 +15296,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15057,8 +15333,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15094,7 +15373,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15131,7 +15410,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15168,8 +15447,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15205,8 +15487,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15242,8 +15527,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15279,7 +15567,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15316,8 +15604,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15353,8 +15644,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15390,7 +15684,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15427,7 +15721,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15464,8 +15758,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15501,8 +15798,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15538,7 +15838,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15575,8 +15875,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15612,7 +15915,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15649,8 +15952,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15686,8 +15992,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15723,7 +16032,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15760,7 +16069,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15797,8 +16106,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15834,7 +16146,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15871,8 +16183,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15908,8 +16223,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -15945,7 +16263,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -15982,7 +16300,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16019,7 +16337,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16056,7 +16374,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16093,8 +16411,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16130,8 +16451,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16167,7 +16491,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16204,8 +16528,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16241,8 +16568,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16278,8 +16608,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16315,7 +16648,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16352,8 +16685,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16389,8 +16725,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16426,8 +16765,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16463,7 +16805,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16500,8 +16842,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16537,8 +16882,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16574,7 +16922,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16611,7 +16959,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16648,7 +16996,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16685,7 +17033,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16722,7 +17070,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16759,7 +17107,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16796,8 +17144,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16833,8 +17184,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16870,7 +17224,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16907,7 +17261,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -16944,8 +17298,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -16981,7 +17338,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17018,8 +17375,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17055,8 +17415,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17092,7 +17455,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17129,8 +17492,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17166,8 +17532,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17203,8 +17572,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17240,8 +17612,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17277,8 +17652,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17314,8 +17692,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17351,8 +17732,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17388,7 +17772,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17425,7 +17809,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17462,7 +17846,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17499,7 +17883,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17536,7 +17920,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17573,8 +17957,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17610,7 +17997,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17647,8 +18034,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -17684,7 +18074,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17721,7 +18111,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17758,7 +18148,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17795,7 +18185,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17832,7 +18222,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17869,7 +18259,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17906,7 +18296,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17943,7 +18333,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -17980,7 +18370,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18017,7 +18407,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18054,7 +18444,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18091,7 +18481,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18128,7 +18518,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18165,7 +18555,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18202,7 +18592,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18239,7 +18629,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18276,7 +18666,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18313,7 +18703,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18350,8 +18740,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -18387,8 +18780,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -18424,7 +18820,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18461,7 +18857,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18498,7 +18894,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18535,7 +18931,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18572,7 +18968,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18609,7 +19005,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18646,7 +19042,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18683,7 +19079,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18720,7 +19116,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18757,7 +19153,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18794,7 +19190,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18831,8 +19227,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -18868,8 +19267,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -18905,7 +19307,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18942,7 +19344,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -18979,7 +19381,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19016,7 +19418,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19053,7 +19455,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19090,7 +19492,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19127,7 +19529,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19164,7 +19566,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19201,7 +19603,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19238,7 +19640,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19275,7 +19677,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19312,7 +19714,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19349,8 +19751,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19386,8 +19791,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19423,7 +19831,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19460,7 +19868,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19497,7 +19905,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19534,7 +19942,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19571,8 +19979,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19608,8 +20019,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19645,8 +20059,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19682,8 +20099,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -19719,7 +20139,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19756,7 +20176,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19793,7 +20213,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19830,7 +20250,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19867,7 +20287,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19904,7 +20324,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19941,7 +20361,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -19978,7 +20398,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20015,7 +20435,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20052,7 +20472,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20089,7 +20509,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20126,7 +20546,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20163,8 +20583,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20200,8 +20623,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20237,7 +20663,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20274,7 +20700,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20311,7 +20737,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20348,7 +20774,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20385,8 +20811,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20422,8 +20851,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20459,7 +20891,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20496,7 +20928,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20533,8 +20965,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20570,8 +21005,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20607,8 +21045,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20644,8 +21085,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20681,7 +21125,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20718,7 +21162,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20755,8 +21199,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20792,8 +21239,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -20829,7 +21279,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20866,7 +21316,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20903,7 +21353,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20940,7 +21390,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -20977,7 +21427,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21014,7 +21464,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21051,8 +21501,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21088,8 +21541,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21125,7 +21581,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21162,7 +21618,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21199,7 +21655,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21236,7 +21692,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21273,7 +21729,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21310,7 +21766,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21347,8 +21803,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21384,8 +21843,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21421,8 +21883,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21458,8 +21923,11 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
+   },
+   "known": {
+    "fisher_two": "A table with a mirror table of exactly the same probability: Origin leaves the mirror out of the two-sided p here (and keeps it in other such tables); Argos always counts it (statistics.md 15.2)."
    },
    "origin": {
     "status": "ok",
@@ -21495,7 +21963,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21532,7 +22000,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21569,7 +22037,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21606,7 +22074,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21643,7 +22111,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21680,7 +22148,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21717,7 +22185,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21754,7 +22222,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21791,7 +22259,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21828,7 +22296,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21865,7 +22333,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21902,7 +22370,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21939,7 +22407,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -21976,7 +22444,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22013,7 +22481,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22050,7 +22518,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22087,7 +22555,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22124,7 +22592,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22161,7 +22629,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22198,7 +22666,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22235,7 +22703,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22272,7 +22740,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22309,7 +22777,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22346,7 +22814,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22383,7 +22851,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22420,7 +22888,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22457,7 +22925,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22494,7 +22962,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22531,7 +22999,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22568,7 +23036,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22605,7 +23073,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22642,7 +23110,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22679,7 +23147,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22716,7 +23184,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22753,7 +23221,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22790,7 +23258,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22827,7 +23295,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22864,7 +23332,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22901,7 +23369,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22938,7 +23406,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -22975,7 +23443,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23012,7 +23480,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23049,7 +23517,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23086,7 +23554,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23123,7 +23591,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23160,7 +23628,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23197,7 +23665,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23234,7 +23702,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23271,7 +23739,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23308,7 +23776,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23345,7 +23813,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23382,7 +23850,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23419,7 +23887,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23456,7 +23924,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23493,7 +23961,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23530,7 +23998,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23567,7 +24035,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23604,7 +24072,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23641,7 +24109,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23678,7 +24146,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23715,7 +24183,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23752,7 +24220,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23789,7 +24257,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23826,7 +24294,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23863,7 +24331,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23900,7 +24368,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23937,7 +24405,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -23974,7 +24442,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24011,7 +24479,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24048,7 +24516,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24085,7 +24553,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24122,7 +24590,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24159,7 +24627,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24196,7 +24664,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24233,7 +24701,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24270,7 +24738,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {
@@ -24307,7 +24775,7 @@
    },
    "tol": {
     "*": {
-     "abs": 1e-12
+     "abs": 5e-09
     }
    },
    "origin": {

@@ -46,7 +46,6 @@ pub mod freq;
 pub mod fsd;
 pub mod graph_summary;
 pub mod hexbin;
-mod hypergeom;
 pub mod hypothesis;
 pub mod iir;
 pub mod integrate;

@@ -10,10 +10,11 @@
 //!   kappa_3x3_c: 0.3748101833534989 against 0.3748092614658085, 2.46e-6; Pearson p of the numeric 2 x 2:
 //!   0.18883007800059, where the exact value, which Origin's own kappa p-value gives, is 0.18883007821588), so no
 //!   tighter bound is honest.
-//! - Fisher left, right and two-sided: 1e-12 absolute. Origin's values are not exact hypergeometric sums (table
-//!   3,1,1,3: left 0.98571428574962 where the exact value is 0.98571428571428); Argos repeats Origin's arithmetic
-//!   (statistics.md 15.2) and agrees to 1e-15 on Windows, the margin being for another platform's `ln` and `exp`.
-//!   Where a mirror table of equal exact probability exists, Origin counts it in some tables and not in others.
+//! - Fisher left, right and two-sided: 5e-9 absolute. Origin's values are not exact hypergeometric sums (table
+//!   3,1,1,3: left 0.98571428574962 where the exact value is 0.98571428571428); the largest distance from Argos's
+//!   sums over the 594 Fisher tables of suite `crosstab` is 3.7e-9.
+//! - A mirror table of exactly the same probability: Origin counts it in the two-sided value of some tables and
+//!   not of others, by its rounding. Argos always counts it; the tables where Origin does not are listed below.
 
 #[path = "fixtures/origin_crosstab.rs"]
 mod fixtures;
@@ -34,16 +35,42 @@ fn abs(name: &str, what: &str, got: f64, want: f64, tol: f64) {
     assert!((got - want).abs() <= tol, "{name} {what}: got {got:e}, Origin {want:e}");
 }
 
+/// Tables of `FISHER` where Origin leaves the mirror table out of the two-sided value (a known difference,
+/// statistics.md 15.2).
+const MIRROR_LEFT_OUT: &[&str] = &[
+    "fisher_0",
+    "fisher_1",
+    "fisher_9",
+    "fisher_19",
+    "fisher_21",
+    "fisher_24",
+    "fisher_27",
+    "fisher_28",
+    "fisher_29",
+    "fisher_30",
+    "fisher_31",
+    "fisher_33",
+    "fisher_36",
+    "fisher_38",
+    "fisher_42",
+    "fisher_45",
+    "fisher_46",
+    "fisher_47",
+    "fisher_50",
+];
+
 #[test]
 fn fisher_matches_origin() {
     assert!(FISHER.len() >= 50);
     for c in FISHER {
         let f = table(c.table).fisher().unwrap();
-        abs(c.name, "left", f.p_less, c.left, 1e-12);
-        abs(c.name, "right", f.p_greater, c.right, 1e-12);
-        // Tables with a mirror table exactly as probable included: Origin counts it in some and not in others, and
-        // Argos follows each.
-        abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 1e-12);
+        abs(c.name, "left", f.p_less, c.left, 5e-9);
+        abs(c.name, "right", f.p_greater, c.right, 5e-9);
+        if MIRROR_LEFT_OUT.contains(&c.name) {
+            assert!(f.p_two_sided - c.two_sided > 1e-6, "{}: listed as a difference but agrees", c.name);
+        } else {
+            abs(c.name, "two-sided", f.p_two_sided, c.two_sided, 5e-9);
+        }
     }
 }
 
@@ -127,9 +154,9 @@ fn numeric_two_by_two_report_matches_origin() {
     rel("num2x2", "linear association p", l.p, NUM2X2_LINEAR_P, 5e-6);
     assert_eq!(l.df, 1.0);
     let f = t.fisher().unwrap();
-    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 1e-12);
-    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 1e-12);
-    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 1e-12);
+    abs("num2x2", "left", f.p_less, NUM2X2_FISHER_LEFT, 5e-9);
+    abs("num2x2", "right", f.p_greater, NUM2X2_FISHER_RIGHT, 5e-9);
+    abs("num2x2", "two-sided", f.p_two_sided, NUM2X2_FISHER_TWO, 5e-9);
     let k = t.kappa(0.05).unwrap();
     rel("num2x2", "kappa", k.value, NUM2X2_KAPPA, 1e-12);
     rel("num2x2", "kappa se", k.se, NUM2X2_KAPPA_SE, 1e-12);

@@ -751,18 +751,27 @@ warning is not a cell, so labels and warnings come from (a) only.
   table with a negative cell gets no Fisher test (a note says so), and a frequency column of text is refused.
 - Layer variable and Cochran-Mantel-Haenszel (Origin's `lay` and `cmh`; Argos: `--layer`, the last `--y` column, or
   the window's Layer list). The numbers are measured in Origin (suite `crosstab_cmh`, 2 x 2 tables in 2 to 5 layers,
-  zero cells, empty margins, alpha 0.01, 0.05 and 0.10). Two points differ from the usual textbook form, and Argos
-  follows Origin: the continuity correction is subtracted even where `|sum a - sum E(a)| < 1/2` (R leaves it out),
-  and Breslow-Day and Tarone show `--` where the common odds ratio is exactly 1 (two cases). Where
-  `sum ad/n` is 0 the common odds ratio is 0 and its limits, its `ln` and the SE are `--`; where `sum bc/n` is 0 the
-  odds ratio is `--` too (measured, cases `cmh_or_zero`, `cmh_bc_zero` and a sweep of 400 sets of small layers).
-  **Breslow-Day and empty margins (measured).** The count `A` that gives a layer the common odds ratio `psi` is the
-  root `(-B + sqrt(B^2 - 4 a C)) / (2 a)` (the other one if that is outside the bounds) of `a = 1 - psi`,
-  `B = n2 - m1 + psi (n1 + m1)`, `C = -psi n1 m1`, in double precision. A layer with an empty first row or column has
-  no statistic. A layer with an empty second row or column has `A` on its bound: the formula either hits it (no
-  statistic) or misses it by a rounding step, and the layer then adds about 0 to the sum. This reproduces
-  Breslow-Day and Tarone for 360 of the sweep's 400 sets; the others are the two known differences below and one set
-  (`cmh_bd_p_zero`) where Origin writes p 0 beside an empty statistic and Argos computes about 1e-31.
+  zero cells, empty margins, alpha 0.01, 0.05 and 0.10). One point differs from the usual textbook form, and Argos
+  follows Origin: the continuity correction is subtracted even where `|sum a - sum E(a)| < 1/2` (R leaves it out).
+  Where `sum ad/n` is 0 the common odds ratio is 0 and its limits, its `ln` and the SE are `--`; where `sum bc/n` is
+  0 the odds ratio is `--` too (measured, cases `cmh_or_zero`, `cmh_bc_zero`, `bd_or0_*`, `bd_ornone_*`).
+  **Breslow-Day and Tarone (measured).** With `psi` the common odds ratio (`sum ad/n / sum bc/n`, summed in the order
+  of the layers, the same bits as Origin's) and `q = 1 - psi`, each layer with margins `n1`, `n2` (rows) and `m1`
+  (first column) has, in double precision and with nothing checked or guarded:
+  `B = n2 - m1 + psi (n1 + m1)`, `C = -psi (n1 m1)`, `A = (-B + sqrt(B^2 - 4 q C)) / (2 q)`,
+  `V = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - (m1 - A)))`. Breslow-Day is `X = sum (a - A)^2 / V`, Tarone is
+  `X - (sum (a - A))^2 / sum V`. A finite value is shown with its chi-square p (1 for a negative value); `+inf` shows
+  `--` with p 0, `-inf` shows `--` with p 1, and NaN shows `--` with p `--`. There is no rule of its own for an empty
+  margin or for `psi = 1`: those outcomes are what this arithmetic gives. It reproduces both rows (statistic and p)
+  of all 2400 sets of one sweep and of 900 sets drawn with other designs after the rule was fixed (large counts, up to
+  8 layers, common odds ratio 0, undefined or next to 1; `re-workspace/scratch/tests2/bd`), 108 of which are in suite
+  `crosstab_cmh` (`bd_*`).
+  What follows from it, and Argos copies: with `psi` within rounding of 1 the root cancels, so the statistic can be any
+  number (`[[6,2,3,4],[9,8,6,2]]` has `psi = 1` exactly in real numbers and shows 6.179, p 0.0129, where the statistic
+  at `psi = 1` is 2.710); with a layer whose second row or column is empty, `A` lies on a bound and misses it by a
+  rounding step or not, giving about 0, a large or negative number, `--` with p 0 or 1, or a change of Tarone's value
+  in the fifth digit. Argos's note below the report says that the number should not be relied on where `psi` is 1
+  within 1e-7 or a fitted count is 0 within rounding.
   Known differences: a layer of exactly one case makes Origin show 0 for every number (Argos leaves the layer out);
   where no layer has a variance Origin shows `--` with a CMH p of 0 (Argos shows no block and a note). Built from the textbook definitions (Agresti, Categorical Data
   Analysis 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980) for a 2 x 2 table in each level of the layer
@@ -791,30 +800,17 @@ Statistic rows, in Origin's order:
 | Kappa, SE, LCL, UCL, Z, Prob>z, Prob>\|z\| | kappa `(po - pe)/(1 - pe)`; the SE shown is the Fleiss, Cohen and Everitt (1969) SE without assuming kappa = 0; LCL/UCL = kappa +- z SE; Z = kappa / SE0 with the null SE `sqrt(pe + pe^2 - sum p_i. p_.i (p_i. + p_.i)) / ((1 - pe) sqrt N)`; Prob>z the tail beyond \|Z\| (also for a negative kappa: T700, [[1,6],[5,2]] gives kappa -0.5714285714285714, Z -2.1602468994692865, Prob>z 0.015376780629637304), Prob>\|z\| twice that; `sig` sets the limits' level (sig 0.1: -0.92849148756662558 .. -0.21436565529051721). Only when the row and column levels are the same set | kappa_2x2_ab (0.3999999999999999, SE 0.12699606293110036, Z 2.886751345948128), kappa_3x3_a..c (0.44583333333333325, SE 0.0962569096106029, Z 4.762623415332559) and a_num2x2 (0.33628318584070793, SE 0.24055482110435694, Z 1.3140479210346592): 1e-12 relative |
 | Bowker ChiSquare, DF, Prob>ChiSq | `sum_{i<j} (n_ij - n_ji)^2/(n_ij + n_ji)`, df = `k (k - 1) / 2`, every pair counted even when empty (an empty pair adds nothing to the sum; T700: [[4,2,0],[3,5,1],[0,2,6]] gives 0.5333333333333333, df 3, p 0.91150951672251934, and [[4,0,0],[0,5,1],[0,2,6]] 0.3333333333333333, df 3), no continuity correction (McNemar for 2 x 2); same condition as kappa | a_num2x2: 0.2, df 1, p 0.65472085611274311; kappa_3x3_a..c: 0.5670995670995671, 4 and 3.111111111111111, all df 3 |
 
-**Fisher's two-sided rule.** Origin's numbers are not exact hypergeometric sums, and its two-sided value depends on
-that: a table exactly as probable as the observed one (the mirror of equal margins) is counted in some tables and not
-in others (of 15 mirror tables [[a,n-a],[n-a,a]] with N from 200 to 200000, Origin's value includes the mirror in
-some and leaves it out in others). The arithmetic is that of Origin's `nag_hypergeom_dist` (g01blc of
-`ONAG9_64.dll`, read with a disassembler), checked bit for bit against that function called from Origin C on 151
-mirror tables (point, lower and upper probability):
-- The table is turned so that the count looked at, `k`, is not above its expected count (the smaller cell of one
-  diagonal), with margins `l`, `m` and total `N`.
-- `ln P(X = k)` is the sum of the deviance terms `-count ln(count / expected)` of the four cells plus, for the margins,
-  the cells and `N`, the rest of `ln x!` from Stirling's series (above 2). Each logarithm `ln(1 + x)` with `x < 1` is
-  `x R_C((1 + x/2)^2, 1 + x)`, Carlson's integral by duplication until the deviation is below 0.00123; the
-  platform's `ln_1p` differs in the last bits and picks the other side of some ties.
-- A cumulative probability is `P(X = k)` times a sum of term ratios, taken on the side away from the mean (the ratios
-  are added until one is at most 1e-9) and complemented on the other side.
-- The opposite one-sided value is that side's cumulative probability plus `P(X = k)`.
-- Two-sided: with `P_obs = P(X <= k) - P(X <= k - 1)`, go down from the top of the support to the first count whose
-  `P(X <= j) - P(X <= j - 1)` is above `P_obs`; the p is `P(X <= k) + 1 - P(X <= j)`, or 1 if there is none.
-
-Left, right and two-sided of Argos agree with `crosstab` to 1e-15 on all Fisher tables of suite `crosstab`, among
-them 15 large mirror tables and 294 tables drawn after the rule was fixed (mirrors up to a half-total of 30000, tables
-with equal row or column totals, random tables). `ln` and `exp` are the platform's (checked on Windows only); a
-library that rounds them differently can move a mirror tie, so the tests hold these values to 1e-12.
-So the tea table 3,1,1,3 gives 18/70, not the textbook 34/70. scipy's `fisher_exact` differs from Argos only on such
-tied tables (`scipy_stats_compare.rs` skips the two-sided value there).
+**Fisher's two-sided p and mirror tables.** Argos's two-sided p is the textbook one: the sum over every table with the
+same margins that is no more probable than the observed one, a mirror table of exactly equal probability included (as
+R and scipy do). Origin's is the same except that it **leaves the mirror table out for some tables and keeps it for
+others**: in suite `crosstab` it leaves it out in 156 of the 473 tables that have one (every table where the two differ
+is such a table). The tea table 3,1,1,3 shows 18/70 = 0.257 in Origin and 34/70 = 0.486 in Argos. Which tables is
+decided by Origin's rounding, and no rule found by running Origin predicts it; the 156 cases are known differences.
+Origin's one-sided and two-sided values are not exact sums: over the 594 Fisher tables of the suite they are up to
+3.7e-9 from Argos's, and a value can exceed 1 (`[[0,1],[2,2]]` shows 1.00000000129702 right-sided; Argos clamps at 1).
+Provenance: an earlier commit of this work repeated the arithmetic of Origin's library, read with a disassembler, and
+so matched the mirror tables; it was taken out again (CONTRIBUTING.md forbids translating decompiled code), and the
+owner or lead has not ruled on it.
 
 **Warning about small expected counts** (measured on 40 tables, 26 of them random, and a 20 x 2 table). The footnote
 "Warning: K cell(s) with expected count(s) less than 5." does not count such cells: K is the number of rows, the
@@ -831,7 +827,7 @@ Argos writes a note and a one-row summary table (N, levels, Pearson, likelihood 
 and the four kappa/Bowker tables. Tolerances: 1e-12 relative for statistics, odds ratios, relative risks, kappa and
 Bowker; chi-square p-values 5e-6 relative (Origin's chi-square tail is noisy: Pearson p of a_num2x2 0.18883007800059
 where the exact value, which Origin's own kappa p gives, is 0.18883007821588; Bowker p of kappa_3x3_b (statistic 4, df 3) 0.26146445 against
-0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher values 1e-12 absolute, tied tables included (measured agreement 1e-15); the footnote's K exact. The level semantics are tested in
+0.26146413, 1.2e-6; kappa_3x3_c 0.3748101833534989 against 0.3748092614658085, 2.46e-6; the Yates p is compared absolutely at 5e-6); Fisher values 5e-9 absolute (measured distance up to 3.7e-9, see above), the mirror tables Origin leaves out listed as differences; the footnote's K exact. The level semantics are tested in
 `crates/core/src/analysis/categorical.rs`. The older agreement with scipy `chi2_contingency` and `fisher_exact` (1e-9
 on 9 tables, including zero cells) is kept (`scipy_stats_compare.rs`); `Fisher::odds_ratio` keeps scipy's convention
 (infinite for `b c = 0`) while the sheet's odds ratio follows Origin (`--`).
@@ -850,6 +846,7 @@ Dunnett and the one-way means-comparison tables:
 
 Cross tabulation:
 
+- Which mirror tables Origin's two-sided Fisher p leaves out (15.2).
 - A real column filter condition, and level limits above 1001.
 - A row range passed in another notation than `row:=col(1)[3:10]` (a range variable, the dialog; Argos ignores them
   all), and a text `--` against a blank cell (they merge here).
@@ -932,8 +929,13 @@ column (`Can't reject <Family>` when the p-value, or the bound shown, is above 0
 | `K-S modified test` (all five families) | `D = max_i abs(i/n - F(x_i))` against the ML-fitted distribution, the distance read only at the top of each step | a table of the scaled statistic `D*` (below), for any n |
 | `A-D test` (all five) | `A2 = -n - (1/n) sum (2i - 1) ln(F_i (1 - F_(n+1-i)))`, where a term whose product is 0 is left out (`1 - F` as rounded); normal and lognormal with the n - 1 SD, exponential with the mean, gamma and Weibull with the ML parameters | by family (below) |
 
-The p tables (`calc` `distfit_p.rs`; read from Origin's numerical library and confirmed by the sweeps). Between two
-critical values the p is interpolated linearly; below the first it is `>p`, from the last on `<=p`:
+The p tables (`calc` `distfit_p.rs`). Every knot below is determined by Origin's own output alone: inside each segment
+Origin's p is a straight line in the statistic (residual below 1e-13 over the sweeps' points), and the line's ends give
+the critical values to four digits (`re-workspace/scratch/tests2/bd/knots.py`, `adknots.py`; the gamma segments were
+filled with 44 more data sets, cases `kG*` of suite `distfit_sweep`). The Kolmogorov-Smirnov segment from 0.025 to 0.01 of the gamma
+has 3 points, the others at least 2. Some knots differ from the published tables (for example 0.995 where Stephens has
+0.955 for the normal at 0.025); Argos has Origin's. Between two critical values the p is interpolated linearly; below
+the first it is `>p`, from the last on `<=p`:
 
 | Family | `D*` | critical values of `D*` | p at each |
 |---|---|---|---|
@@ -944,7 +946,8 @@ critical values the p is interpolated linearly; below the first it is `>p`, from
 
 A-D p:
 - Normal and lognormal: the D'Agostino and Stephens formula on `z = A2 (1 + 0.75/n + 2.25/n^2)` (the Normality Test's
-  p); `<0.005` from `z = 153.467` (that bound is from the library only, no case reaches it).
+  p); `<0.005` from `z = 153.467 = 5.709 / (2 x 0.0186)`, where the formula stops falling (Origin gives a number at
+  `z = 107.75` and `<0.005` at 161.6 and above).
 - Exponential, `x = A2 (1 + 0.6/n)`: 0 above 10.03; above 0.95 `exp(0.731 - 3.009x + 0.15x^2)`; above 0.51
   `exp(0.9209 - 3.353x + 0.3x^2)`; above 0.26 `1 - exp(-6.1327 + 20.218x - 18.663x^2)`; else
   `1 - exp(-12.2204 + 67.459x - 110.3x^2)`.

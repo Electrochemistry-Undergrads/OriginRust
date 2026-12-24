@@ -9,8 +9,6 @@
 
 use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
 
-use crate::hypergeom::fisher_exact;
-
 /// A table of counts with the quantities derived from it. `counts[i][j]` is the count of row level `i` and
 /// column level `j`.
 #[derive(Debug, Clone, PartialEq)]
@@ -395,20 +393,53 @@ impl Crosstab {
         // A negative cell (a negative weight) has no hypergeometric distribution.
         let (a, b, c, d) = (cell(0, 0)?, cell(0, 1)?, cell(1, 0)?, cell(1, 1)?);
         let odds_ratio = if b > 0 && c > 0 { (a as f64 * d as f64) / (b as f64 * c as f64) } else { f64::INFINITY };
-        // X = the count in the first cell, hypergeometric with these margins.
-        let count = |v: usize| v as u64;
-        let (p_less, p_greater, p_two_sided) = fisher_exact(count(a), count(b), count(c), count(d));
+        let (p_less, p_greater, p_two_sided) = fisher_exact(a, b, c, d);
         Some(Fisher { odds_ratio, p_two_sided, p_less, p_greater })
     }
+}
+
+/// `(left, right, two-sided)` probabilities of the table `a b / c d`: `P(X <= a)`, `P(X >= a)` and the sum over
+/// every count no more probable than `a` (within 1 part in 1e7, so that a mirror table of equal probability is
+/// counted), with `X` the count of the first cell, hypergeometric with the table's margins. Origin leaves such a
+/// mirror table out of the two-sided value for some tables, which is not reproduced (statistics.md 15.2).
+fn fisher_exact(a: usize, b: usize, c: usize, d: usize) -> (f64, f64, f64) {
+    let lowest = a - a.min(d);
+    let highest = a + b.min(c);
+    let (row, col, n) = ((a + b) as f64, (a + c) as f64, (a + b + c + d) as f64);
+    // The weights are relative to the most probable count and follow from P(k + 1) / P(k), so that no factorial
+    // or logarithm of a large number enters.
+    let mode = (((row + 1.0) * (col + 1.0) / (n + 2.0)) as usize).clamp(lowest, highest);
+    let up = |k: usize| {
+        let k = k as f64;
+        (row - k) * (col - k) / ((k + 1.0) * (n - row - col + k + 1.0))
+    };
+    let mut weights = vec![0.0; highest - lowest + 1];
+    weights[mode - lowest] = 1.0;
+    for k in mode..highest {
+        weights[k + 1 - lowest] = weights[k - lowest] * up(k);
+    }
+    for k in (lowest..mode).rev() {
+        weights[k - lowest] = weights[k + 1 - lowest] / up(k);
+    }
+    // Added from the smallest, so that the tails do not lose their digits.
+    let sum = |part: &[f64]| {
+        let mut sorted = part.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        sorted.iter().sum::<f64>()
+    };
+    let total = sum(&weights);
+    let observed = weights[a - lowest];
+    let extreme: Vec<f64> = weights.iter().copied().filter(|w| *w <= observed * (1.0 + 1e-7)).collect();
+    let part = |x: &[f64]| (sum(x) / total).min(1.0);
+    (part(&weights[..=a - lowest]), part(&weights[a - lowest..]), part(&extreme))
 }
 
 /// The Cochran-Mantel-Haenszel analysis of a 2 x 2 table in each of K layers (strata): the test of no
 /// association given the layer, the Mantel-Haenszel common odds ratio with Robins-Breslow-Greenland limits, and
 /// Breslow-Day's test (with Tarone's correction) that the odds ratio is the same in every layer. Textbook
 /// definitions (Agresti, Categorical Data Analysis, 6.3; Robins, Breslow and Greenland 1986; Breslow and Day 1980);
-/// checked against R's `mantelhaen.test` example and against Origin's report (statistics.md 15.2: the CMH
-/// statistic, the common odds ratio with its limits, `ln` of it and its standard error, Breslow-Day and
-/// Tarone's version, to 1e-12 on seven designs).
+/// checked against R's `mantelhaen.test` example and against Origin's report (statistics.md 15.2, suite
+/// `crosstab_cmh`), whose Breslow-Day arithmetic is repeated as it is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cmh {
     /// `(|sum a - sum E(a)| - 1/2)^2 / sum Var(a)`, df 1: the one Origin shows. The correction is applied even
@@ -423,12 +454,14 @@ pub struct Cmh {
     /// Standard error of `ln` of the common odds ratio (the square root of the Robins-Breslow-Greenland variance;
     /// NaN where the estimate is 0 or infinite).
     pub log_odds_ratio_se: f64,
-    /// Breslow-Day's homogeneity test, df = layers - 1. Origin leaves the statistic and p empty (NaN here, the df
-    /// stays) when a layer has an empty first row or column, and for some with an empty second one (see
-    /// `breslow_day`), and so does this.
+    /// Breslow-Day's homogeneity test, df = layers - 1, as Origin computes it (see `breslow_day`). The statistic
+    /// is NaN where Origin shows `--`; the p beside it is then 0, 1 or NaN (`--`).
     pub breslow_day: ChiSquareTest,
     /// Breslow-Day with Tarone's correction `X - (sum (a - A))^2 / sum Var(A)` (the second row of Origin's pair).
     pub tarone: ChiSquareTest,
+    /// Breslow-Day's numbers are decided by rounding: a fitted count is 0, or the common odds ratio is 1, to
+    /// within rounding error. Origin shows them as they come out; a caller should say so.
+    pub breslow_day_unreliable: bool,
 }
 
 /// [`Cmh`] of `strata` (`[[a, b], [c, d]]` in each layer). `None` when a count is negative or not finite, when
@@ -471,18 +504,28 @@ pub fn cmh(strata: &[[[f64; 2]; 2]], alpha: f64) -> Option<Cmh> {
     let odds_ratio_limits =
         if usable { (odds_ratio * (-half).exp(), odds_ratio * half.exp()) } else { (f64::NAN, f64::NAN) };
     let df = (strata.len() - 1) as f64;
-    // Origin shows `--` for both where the common odds ratio is exactly 1.
-    let (bd, tarone) = if usable && odds_ratio != 1.0 { breslow_day(strata, odds_ratio) } else { None }
-        .unwrap_or((f64::NAN, f64::NAN));
-    let chi = |x: f64| ChiSquareTest { statistic: x, df, p: if x.is_nan() { f64::NAN } else { chi_square_sf(x, df) } };
+    let (bd, tarone, unreliable) = breslow_day(strata, odds_ratio);
+    // Origin shows `--` for a statistic that is not finite, with p 0 for plus infinity and 1 for minus infinity.
+    let homogeneity = |x: f64| ChiSquareTest {
+        statistic: if x.is_finite() { x } else { f64::NAN },
+        df,
+        p: if x.is_nan() {
+            f64::NAN
+        } else if x == f64::INFINITY {
+            0.0
+        } else {
+            chi_square_sf(x, df)
+        },
+    };
     Some(Cmh {
         corrected: ChiSquareTest { statistic: x_c, df: 1.0, p: chi_square_sf(x_c, 1.0) },
         uncorrected: ChiSquareTest { statistic: x_u, df: 1.0, p: chi_square_sf(x_u, 1.0) },
         odds_ratio,
         odds_ratio_limits,
         log_odds_ratio_se: se,
-        breslow_day: chi(bd),
-        tarone: chi(tarone),
+        breslow_day: homogeneity(bd),
+        tarone: homogeneity(tarone),
+        breslow_day_unreliable: unreliable,
     })
 }
 
@@ -493,41 +536,37 @@ impl Cmh {
     }
 }
 
-/// Breslow-Day statistic `sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer the
-/// common odds ratio `psi` (the root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)` between its bounds) and
-/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - m1 + A))`, and Tarone's corrected statistic (that minus
-/// `(sum (a - A))^2 / sum Var(A)`).
+/// Breslow-Day statistic `X = sum (a - A)^2 / Var(A)` with `A` the count of the first cell that gives the layer
+/// the common odds ratio `psi` (a root of `A (n2 - m1 + A) = psi (n1 - A)(m1 - A)`) and
+/// `Var(A) = 1 / (1/A + 1/(n1 - A) + 1/(m1 - A) + 1/(n2 - (m1 - A)))`, Tarone's corrected statistic
+/// `X - (sum (a - A))^2 / sum Var(A)`, and whether rounding decides them.
 ///
-/// `A` is taken from the quadratic formula in double precision, as Origin's numbers show (measured): a layer whose
-/// second row or column is empty has `A` on its bound, and the formula either hits it exactly (no statistic) or
-/// misses it by a rounding step (the layer then adds about nothing). An empty first row or column gives no
-/// statistic.
-fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> Option<(f64, f64)> {
+/// The arithmetic is measured (statistics.md 15.2) and deliberately unguarded: `A` is `(-B + sqrt(B^2 - 4qC)) / (2q)`
+/// with `q = 1 - psi`, not checked against its bounds, and the divisions are IEEE ones. An empty margin or a `psi`
+/// of 1 within rounding then gives infinities, NaN, a negative statistic or a statistic made of rounding error, as
+/// Origin's report has them. A layer of fewer than two cases is left out, as in the CMH sums.
+fn breslow_day(strata: &[[[f64; 2]; 2]], psi: f64) -> (f64, f64, bool) {
     let (mut x, mut dev, mut vars) = (0.0, 0.0, 0.0);
+    let mut unreliable = (psi - 1.0).abs() < 1e-7;
     for t in strata {
         let ([a, b], [c, d]) = (t[0], t[1]);
-        let (n1, n2, m1) = (a + b, c + d, a + c);
-        if n1 <= 0.0 || m1 <= 0.0 {
-            return None;
+        let n = a + b + c + d;
+        if n < 2.0 {
+            continue;
         }
-        let (lo, hi) = ((m1 - n2).max(0.0), n1.min(m1));
+        let (n1, n2, m1) = (a + b, c + d, a + c);
         let qa = 1.0 - psi;
         let qb = n2 - m1 + psi * (n1 + m1);
         let qc = -psi * (n1 * m1);
-        let root = (qb * qb - 4.0 * qa * qc).sqrt();
-        let slack = 1e-6 * hi.max(1.0);
-        let e = [(-qb + root) / (2.0 * qa), (-qb - root) / (2.0 * qa)]
-            .into_iter()
-            .find(|e| *e >= lo - slack && *e <= hi + slack)?;
-        let var = 1.0 / (1.0 / e + 1.0 / (n1 - e) + 1.0 / (m1 - e) + 1.0 / (n2 - m1 + e));
-        if !(var > 0.0 && var.is_finite()) {
-            return None;
-        }
-        x += (a - e).powi(2) / var;
+        let e = (-qb + (qb * qb - 4.0 * qa * qc).sqrt()) / (2.0 * qa);
+        let fitted = [e, n1 - e, m1 - e, n2 - (m1 - e)];
+        unreliable |= fitted.iter().any(|f| f.abs() <= 1e-9 * n);
+        let var = 1.0 / (1.0 / fitted[0] + 1.0 / fitted[1] + 1.0 / fitted[2] + 1.0 / fitted[3]);
+        x += (a - e) * (a - e) / var;
         dev += a - e;
         vars += var;
     }
-    Some((x, (x - dev * dev / vars).max(0.0)))
+    (x, x - dev * dev / vars, unreliable)
 }
 
 #[cfg(test)]
@@ -574,9 +613,9 @@ mod tests {
         // The tea-tasting table: 3 of 4 right each way.
         let t = Crosstab::new(vec![vec![3, 1], vec![1, 3]]).unwrap();
         let f = t.fisher().unwrap();
-        // Origin leaves the mirror table (16/70, as probable as this one) out here: 17/70 + 1/70.
-        assert!((f.p_two_sided - 18.0 / 70.0).abs() < 1e-8);
-        assert!((f.p_greater - 17.0 / 70.0).abs() < 1e-8);
+        // The mirror table (16/70, as probable as this one) is counted; Origin leaves it out here (18/70).
+        assert!((f.p_two_sided - 34.0 / 70.0).abs() < 1e-12);
+        assert!((f.p_greater - 17.0 / 70.0).abs() < 1e-12);
         assert!((f.odds_ratio - 9.0).abs() < 1e-12);
         let p = t.pearson();
         assert!((p.statistic - 2.0).abs() < 1e-12 && p.df == 1.0);

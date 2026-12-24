@@ -1458,7 +1458,7 @@ mod tests {
     fn distribution_and_special_functions_are_inserted_and_applied() {
         let mut h = search_harness();
         let formula = |h: &Harness<'static, SearchState>| h.state().dialog.as_ref().unwrap().fields.formula.clone();
-        let mut apply = |h: &mut Harness<'static, SearchState>, inserted: &str, arguments: &str, want: [f64; 3]| {
+        let apply = |h: &mut Harness<'static, SearchState>, inserted: &str, arguments: &str, want: [f64; 3]| {
             assert_eq!(formula(h), inserted);
             h.key_press(egui::Key::ArrowLeft);
             h.run_steps(2);
@@ -1480,10 +1480,15 @@ mod tests {
             ("Inverse distribution", "expinv", "1 - exp(-1), col(A)", [1.0, 0.25, 1.0 / 9.0]),
             ("Special", "lambertW", "col(A) * exp(col(A))", [1.0, 4.0, 9.0]),
         ] {
-            for label in ["Function", &format!("{group} ⏵"), name] {
+            for label in ["Function", &format!("{group} ⏵")] {
                 h.get_by_label(label).click();
                 h.run_steps(8);
             }
+            // A long group scrolls.
+            h.get_by_label(name).scroll_to_me();
+            h.run_steps(8);
+            h.get_by_label(name).click();
+            h.run_steps(8);
             apply(&mut h, &format!("{name}()"), arguments, want);
         }
 

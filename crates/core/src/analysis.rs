@@ -1105,7 +1105,7 @@ pub enum Tool {
     Stft(StftSpec),
     Ifft(IfftSpec),
     FftFilter(FftFilterSpec),
-    /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; documented, not measured; analysis-tools.md 17).
+    /// Signal Processing > IIR Filter (Origin's `dfilter`, OriginPro; compared with Origin in part, analysis-tools.md 17).
     IirFilter(IirSpec),
     /// Signal Processing > FIR Filter (Origin 2027's FIR Filter app; documented, not measured; analysis-tools.md 17).
     FirFilter(FirSpec),

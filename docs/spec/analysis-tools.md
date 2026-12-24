@@ -1594,7 +1594,7 @@ checked against `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tool
 
 ### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
 
-Origin facts (docs, not measured):
+Origin facts (from the documentation; what was measured is at the top of section 17):
 
 - The X-Function is `dfilter` (Pro), brief "Create and apply an IIR filter"; the command line example
   is `dfilter method:=cheby1 order:=5 sample:=1000 wn:=50 filtfilt:=1 coef:=[<input>]<new>;`. (The

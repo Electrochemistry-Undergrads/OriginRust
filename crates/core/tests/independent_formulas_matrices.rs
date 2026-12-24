@@ -4,8 +4,9 @@
 //! `scipy.ndimage`, `scipy.interpolate.griddata`, `numpy.fft.fft2`) and Python's `datetime`.
 //! None of these numbers is a measurement of Origin.
 
-use argos_core::matrix::MatrixSheet;
-use argos_core::matrix_convert::{scatter_to_matrix, xyz_to_matrix};
+use argos_calc::tricontour::TriMesh;
+use argos_core::matrix::{MatrixSheet, spaced};
+use argos_core::matrix_convert::xyz_to_matrix;
 use argos_core::matrix_image::{EdgeFilter, ImageOp};
 use argos_expr::{Expr, SimpleHost};
 use serde_json::Value;
@@ -323,23 +324,30 @@ fn scattered_gridding_matches_scipy_griddata_linear() {
     let mut bad = Vec::new();
     for case in fixture()["scatter"].as_array().unwrap() {
         let (c, r) = (case["c"].as_u64().unwrap() as usize, case["r"].as_u64().unwrap() as usize);
-        let m = scatter_to_matrix(&nums(&case["x"]), &nums(&case["y"]), &nums(&case["z"]), c, r, "m").unwrap();
+        let (x, y) = (nums(&case["x"]), nums(&case["y"]));
+        let mesh = TriMesh::new(&x, &y, &nums(&case["z"])).unwrap();
+        let range = |v: &[f64]| v.iter().fold((f64::MAX, f64::MIN), |r, &a| (r.0.min(a), r.1.max(a)));
+        let ((x1, x2), (y1, y2)) = (range(&x), range(&y));
+        let reader = mesh.reader();
+        let got: Vec<f64> = (0..c * r)
+            .map(|k| reader.at((spaced(x1, x2, k % c, c), spaced(y1, y2, k / c, r))).unwrap_or(f64::NAN))
+            .collect();
         let w = nums(&case["want"]["v"]);
         let tol = num(&case["tol"]);
         // Nodes on the hull itself may fall either way by rounding: allow those on the grid border.
         let border = |k: usize| k < c || k >= c * (r - 1) || k.is_multiple_of(c) || k % c == c - 1;
         let off: Vec<usize> = (0..w.len())
-            .filter(|&k| !close(m.values()[k], w[k], 0.0, tol))
-            .filter(|&k| !(border(k) && (w[k].is_nan() || m.values()[k].is_nan())))
+            .filter(|&k| !close(got[k], w[k], 0.0, tol))
+            .filter(|&k| !(border(k) && (w[k].is_nan() || got[k].is_nan())))
             .collect();
         if let Some(&k) = off.first() {
-            let missing = off.iter().filter(|&&k| m.values()[k].is_nan()).count();
+            let missing = off.iter().filter(|&&k| got[k].is_nan()).count();
             bad.push(format!(
                 "{}: {} of {} nodes differ ({missing} missing only in Argos), first {k}: {} want {}",
                 case["name"],
                 off.len(),
                 w.len(),
-                m.values()[k],
+                got[k],
                 w[k]
             ));
         }

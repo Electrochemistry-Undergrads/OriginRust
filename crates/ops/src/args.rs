@@ -5188,7 +5188,7 @@ pub struct PlotMatrixArgs {
     #[arg(long)]
     pub sheet: Option<String>,
     /// Plot XYZ worksheet columns instead of a matrix: X,Y,Z. XYZ points on a regular grid are
-    /// used as the grid; scattered points are triangulated (contour plots only). The default when
+    /// used as the grid; a contour of other points is drawn on their triangles. The default when
     /// the project has no matrix: the columns designated X, Y, Z, else the first three.
     #[arg(long, value_delimiter = ',', value_name = "X,Y,Z")]
     pub xyz: Vec<String>,
@@ -5214,6 +5214,16 @@ pub struct PlotMatrixArgs {
     /// Write the level on the lines.
     #[arg(long)]
     pub labels: bool,
+    /// A contour of XYZ columns: show the triangles between neighbouring points (Origin's Show Grid Lines).
+    #[arg(long)]
+    pub show_triangles: bool,
+    /// A contour of XYZ columns: show the data points.
+    #[arg(long)]
+    pub show_points: bool,
+    /// A contour of XYZ columns: draw only what is inside the outline through these two columns of the same
+    /// sheet (Origin's Custom Boundary). Default: up to the outermost points.
+    #[arg(long, value_delimiter = ',', value_name = "X,Y")]
+    pub boundary: Vec<String>,
     /// Leave out the colour scale.
     #[arg(long)]
     pub no_scale: bool,

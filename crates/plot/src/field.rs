@@ -8,13 +8,17 @@ use crate::fonts::TextMeasurer;
 use crate::plots::line_stroke;
 use crate::scene::{Anchor, Item, Stroke, line_to, move_to};
 use crate::text;
+use argos_calc::tricontour::LevelLine;
+use argos_core::contour_mesh::{ContourData, ContourMesh, ContourPlane};
 use argos_core::graph::{FieldKind, FieldPalette, FieldPlot, FieldSource, Font, LevelTable, Page, ScaleLabels};
 use argos_core::matrix::spaced;
-use argos_core::matrix_convert::{scatter_to_matrix, xyz_to_matrix};
+use argos_core::matrix_convert::xyz_to_matrix;
 use argos_core::{Color, Project};
 use std::collections::HashMap;
 
-/// The numbers of a field with the coordinates of its columns and rows.
+mod mesh;
+
+/// The numbers of a field with the coordinates of its columns and rows, or the triangles of scattered points.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FieldGrid {
     pub rows: usize,
@@ -30,6 +34,9 @@ pub(crate) struct FieldGrid {
     pub z_label: String,
     /// Blocks around the cell centres (a heat map) instead of contours.
     pub cells: bool,
+    /// A contour drawn on triangles: there are no rows and columns then, and the coordinates above are the range
+    /// of the points.
+    pub mesh: Option<Box<ContourMesh>>,
 }
 
 impl FieldGrid {
@@ -96,7 +103,8 @@ impl FieldGrid {
 
     fn z_range(&self) -> Option<(f64, f64)> {
         let mut r: Option<(f64, f64)> = None;
-        for &v in self.z.iter().filter(|v| v.is_finite()) {
+        let z = self.mesh.as_ref().map_or(&self.z, |m| &m.mesh.z);
+        for &v in z.iter().filter(|v| v.is_finite()) {
             r = Some(r.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))));
         }
         r
@@ -104,8 +112,8 @@ impl FieldGrid {
 }
 
 /// Reads the field's numbers from the project; `None` when the source is missing, empty, or XYZ
-/// columns that do not form a grid for a heat map.
-pub(crate) fn resolve(project: &Project, field: &FieldPlot) -> Option<FieldGrid> {
+/// columns that do not form a grid for a heat map or a surface for a contour. `plane` is the layer's.
+pub(crate) fn resolve(project: &Project, field: &FieldPlot, plane: ContourPlane) -> Option<FieldGrid> {
     let cells = field.kind == FieldKind::Cells;
     match &field.source {
         FieldSource::Matrix { window, sheet } => {
@@ -126,6 +134,7 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot) -> Option<FieldGrid>
                 y_label: s.y.title(),
                 z_label: s.z.title(),
                 cells,
+                mesh: None,
             })
         }
         FieldSource::Cells { columns, first_row, end_row, rows_along_x } => {
@@ -154,69 +163,60 @@ pub(crate) fn resolve(project: &Project, field: &FieldPlot) -> Option<FieldGrid>
                 y_label: String::new(),
                 z_label: String::new(),
                 cells,
+                mesh: None,
             })
         }
-        FieldSource::Ternary { a, b, c, z } => {
-            // Each point's compositions as fractions of their sum; then scattered points over
-            // the fractions of A and B (C is the rest), triangulated as for XYZ columns.
-            let (av, bv, cv, zs) =
-                (project.numeric(*a)?, project.numeric(*b)?, project.numeric(*c)?, project.numeric(*z)?);
-            let n = av.len().min(bv.len()).min(cv.len()).min(zs.len());
-            let (mut xs, mut ys, mut vs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
-            for k in 0..n {
-                let sum = av[k] + bv[k] + cv[k];
-                if sum.is_finite() && sum > 0.0 && zs[k].is_finite() {
-                    xs.push(av[k] / sum);
-                    ys.push(bv[k] / sum);
-                    vs.push(zs[k]);
-                }
-            }
-            let m = scatter_to_matrix(&xs, &ys, &vs, 0, 0, "").ok()?;
-            let label = |id| project.column(id).map(|c| c.axis_title()).unwrap_or_default();
-            Some(FieldGrid {
-                rows: m.rows,
-                cols: m.cols,
-                x_from: m.x_from,
-                x_to: m.x_to,
-                y_from: m.y_from,
-                y_to: m.y_to,
-                z: m.values().to_vec(),
-                x_label: label(*a),
-                y_label: label(*b),
-                z_label: label(*z),
-                cells,
-            })
-        }
-        FieldSource::Xyz { x, y, z } => {
-            let (xs, ys, zs) = (project.numeric(*x)?, project.numeric(*y)?, project.numeric(*z)?);
-            let m = match xyz_to_matrix(xs, ys, zs, "") {
-                Ok(m) => m,
-                Err(_) if !cells => scatter_to_matrix(xs, ys, zs, 0, 0, "").ok()?,
-                Err(_) => return None,
+        FieldSource::Xyz { x, y, z } | FieldSource::Ternary { a: x, b: y, z, .. } => {
+            let data = if cells {
+                let grid = xyz_to_matrix(project.numeric(*x)?, project.numeric(*y)?, project.numeric(*z)?, "").ok()?;
+                ContourData::Grid(Box::new(grid))
+            } else {
+                ContourData::read(project, field, plane).ok()?
             };
             let label = |id| project.column(id).map(|c| c.axis_title()).unwrap_or_default();
-            Some(FieldGrid {
-                rows: m.rows,
-                cols: m.cols,
-                x_from: m.x_from,
-                x_to: m.x_to,
-                y_from: m.y_from,
-                y_to: m.y_to,
-                z: m.values().to_vec(),
-                x_label: label(*x),
-                y_label: label(*y),
-                z_label: label(*z),
-                cells,
+            let (x_label, y_label, z_label) = (label(*x), label(*y), label(*z));
+            Some(match data {
+                ContourData::Grid(m) => FieldGrid {
+                    rows: m.rows,
+                    cols: m.cols,
+                    x_from: m.x_from,
+                    x_to: m.x_to,
+                    y_from: m.y_from,
+                    y_to: m.y_to,
+                    z: m.values().to_vec(),
+                    x_label,
+                    y_label,
+                    z_label,
+                    cells,
+                    mesh: None,
+                },
+                ContourData::Mesh(m) => FieldGrid {
+                    rows: 0,
+                    cols: 0,
+                    x_from: m.x.0,
+                    x_to: m.x.1,
+                    y_from: m.y.0,
+                    y_to: m.y.1,
+                    z: Vec::new(),
+                    x_label,
+                    y_label,
+                    z_label,
+                    cells,
+                    mesh: Some(m),
+                },
             })
         }
     }
 }
 
 /// The cells of a layer's heat map or contour plot (T189, the 2D Integrate gadget): each grid
-/// point's X, Y and Z (missing values left out), and the area one cell covers (|dX dY|). `None`
-/// for a layer without a field or with an empty one.
+/// point's X, Y and Z (missing values left out), and the area one cell covers (|dX dY|). A contour on
+/// triangles is read at evenly spaced places. `None` for a layer without a field or with an empty one.
 pub fn field_cells(project: &Project, layer: &argos_core::graph::Layer) -> Option<(Vec<[f64; 3]>, f64)> {
-    let grid = resolve(project, layer.field.as_ref()?)?;
+    let mut grid = resolve(project, layer.field.as_ref()?, ContourPlane::of(layer))?;
+    if let Some(m) = grid.mesh.take() {
+        (grid.cols, grid.rows, grid.z) = m.sample(0, 0);
+    }
     let dx = FieldGrid::step(grid.x_from, grid.x_to, grid.cols).abs();
     let dy = FieldGrid::step(grid.y_from, grid.y_to, grid.rows).abs();
     let cells = (0..grid.rows)
@@ -312,12 +312,15 @@ impl Levels<'_> {
         self.lo + j as f64 * (self.hi - self.lo) / self.major as f64
     }
 
-    /// The band a value is in: `Err(false)` below the scale, `Err(true)` above it.
+    /// The band a value is in: `Err(false)` below the scale, `Err(true)` above it. The ends of the scale are sums of
+    /// steps, so a value that is beyond one by its rounding only is in the scale: the lowest data value 0.3 is not
+    /// below an automatic lower end of 0.30000000000000004.
     pub fn band(&self, v: f64) -> Result<usize, bool> {
-        if v < self.lo {
+        let slack = if self.table.is_some() { 0.0 } else { (self.hi - self.lo) * 1e-11 };
+        if v < self.lo - slack {
             return Err(false);
         }
-        if v > self.hi {
+        if v > self.hi + slack {
             return Err(true);
         }
         let n = self.bands();
@@ -484,6 +487,9 @@ pub(crate) fn draw(
     if field.lines && field.kind == FieldKind::Contour {
         draw_lines(plots, field, grid, geom, &lv, env);
     }
+    if field.is_xyz_contour() {
+        mesh::draw_data(plots, field, grid, geom);
+    }
     if field.scale.visible && field.fill {
         draw_scale(overlay, field, grid, geom, &lv, env);
     }
@@ -496,7 +502,10 @@ pub(crate) fn draw_fill(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid
     {
         match field.kind {
             FieldKind::Cells => draw_cells(out, field, grid, geom, &lv),
-            FieldKind::Contour => draw_bands(out, field, grid, geom, &lv),
+            FieldKind::Contour => match &grid.mesh {
+                Some(m) => mesh::draw_bands(out, field, m, geom, &lv),
+                None => draw_bands(out, field, grid, geom, &lv),
+            },
         }
     }
 }
@@ -711,10 +720,15 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
         None => (1..lv.major).map(|j| (j, lv.major_level(j))).collect(),
     };
     for (j, level) in drawn {
-        let lines = level_lines(grid, level);
+        let lines = match &grid.mesh {
+            Some(m) => mesh::level_lines(m, level, geom),
+            None => {
+                let on_page = |(pts, closed): (Vec<P>, bool)| (pts.iter().map(|p| page(geom, *p)).collect(), closed);
+                level_lines(grid, level).into_iter().map(on_page).collect::<Vec<(Vec<P>, bool)>>()
+            }
+        };
         let mut best: Option<(f64, Vec<P>)> = None;
-        for (pts, closed) in &lines {
-            let page_pts: Vec<P> = pts.iter().map(|p| page(geom, *p)).collect();
+        for (page_pts, closed) in lines {
             if page_pts.len() < 2 || page_pts.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
                 continue;
             }
@@ -725,11 +739,11 @@ fn draw_lines(out: &mut Vec<Item>, field: &FieldPlot, grid: &FieldGrid, geom: &L
                     line_to(&mut d, p.0, p.1);
                 }
             }
-            if *closed {
+            if closed {
                 d.push('Z');
             }
             let mut length: f64 = page_pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
-            if *closed {
+            if closed {
                 let (a, b) = (page_pts[0], page_pts[page_pts.len() - 1]);
                 length += (a.0 - b.0).hypot(a.1 - b.1);
             }
@@ -1044,6 +1058,7 @@ mod tests {
             y_label: String::new(),
             z_label: String::new(),
             cells: false,
+            mesh: None,
         };
         let lines = level_lines(&grid, 5.0);
         assert_eq!(lines.len(), 1);

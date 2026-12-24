@@ -27,6 +27,7 @@ pub mod column;
 pub mod column_select;
 pub mod compplot;
 pub mod condformat;
+pub mod contour_mesh;
 pub mod copy_columns;
 pub mod data_markers;
 pub mod data_range;

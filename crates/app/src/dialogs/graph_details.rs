@@ -4,6 +4,7 @@
 //! * graph: Page, Text
 //! * layer: Layer Contents (the plots and "Add data to this graph"), Background (the colour behind
 //!   the frame), Size, Stack, Legend
+//! * contour of XYZ columns: Color Map/Contours, Contouring Info
 //! * plot: Group, Line (with Origin's Transparency and Fill Area Under Curve), Symbol, Drop Lines,
 //!   Label, Pattern (columns), Spacing (columns), Error Bar (when the plot has error bars); the
 //!   tabs, controls and defaults of Origin's are in graphing spec section 18
@@ -15,6 +16,7 @@ use argos_core::{Color, Column, ColumnId, Project};
 use eframe::egui::{self, DragValue};
 
 use super::details_box::FormPart;
+use super::details_contour as contour;
 use super::details_look as look;
 use super::graph_props::{
     Source, color_button, connect_name, dash_ui, font_ui, grid, group_box, section, symbol_name, tab_row,
@@ -25,6 +27,8 @@ use super::graph_props::{
 pub enum Node {
     Graph,
     Layer(usize),
+    /// The contour of XYZ columns that fills a layer.
+    Contour(usize),
     /// Layer index, plot index.
     Plot(usize, usize),
 }
@@ -54,6 +58,9 @@ pub enum DetailTab {
     HexBins,
     /// A 2D kernel density's Density tab (graphing spec 38).
     KernelDensity,
+    /// A contour's Color Map/Contours and Contouring Info tabs (matrices spec 6).
+    ColorMap,
+    ContouringInfo,
     /// A Parallel Plot or Parallel Index's Parallel tab (graphing spec 14.25).
     Parallel,
     /// A treemap's Layout tab (graphing spec 14.26).
@@ -76,6 +83,11 @@ pub enum DetailTab {
     Legend,
     Page,
     Text,
+}
+
+/// Whether the layer shows a contour of XYZ columns, which has a node of its own in the tree.
+pub(super) fn has_contour(layer: &Layer) -> bool {
+    layer.field.as_ref().is_some_and(FieldPlot::is_xyz_contour)
 }
 
 fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
@@ -103,6 +115,10 @@ fn tabs_for(node: Node, graph: &Graph) -> Vec<(DetailTab, &'static str, bool)> {
             tabs.push((DetailTab::Legend, "Legend", true));
             tabs
         }
+        Node::Contour(_) => vec![
+            (DetailTab::ColorMap, "Color Map/Contours", true),
+            (DetailTab::ContouringInfo, "Contouring Info", true),
+        ],
         Node::Plot(l, p) => {
             let plot = &graph.layers[l].plots[p];
             let mut tabs = vec![(DetailTab::Group, "Group", true)];
@@ -267,7 +283,10 @@ pub fn dialog_body(
 ) {
     // The node may have gone (a plot was removed).
     *node = match *node {
-        Node::Layer(l) | Node::Plot(l, _) if l >= graph.layers.len() => Node::Layer(graph.layers.len() - 1),
+        Node::Layer(l) | Node::Contour(l) | Node::Plot(l, _) if l >= graph.layers.len() => {
+            Node::Layer(graph.layers.len() - 1)
+        }
+        Node::Contour(l) if !has_contour(&graph.layers[l]) => Node::Layer(l),
         Node::Plot(l, p) if p >= graph.layers[l].plots.len() => Node::Layer(l),
         n => n,
     };
@@ -284,7 +303,7 @@ pub fn dialog_body(
                     .id_salt("details_tree")
                     .max_height(tree_h)
                     .auto_shrink([false, false])
-                    .show(ui, |ui| tree(ui, node, graph, names));
+                    .show(ui, |ui| tree(ui, node, graph, names, project));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label("Plot Type");
@@ -422,6 +441,14 @@ pub fn dialog_body(
                         }
                         _ => page_tab(ui, graph),
                     },
+                    Node::Contour(l) => {
+                        let layer = &mut graph.layers[l];
+                        if *tab == DetailTab::ContouringInfo {
+                            contour::contouring_info_tab(ui, layer, project, columns, numeric);
+                        } else if let Some(field) = layer.field.as_mut() {
+                            contour::color_map_tab(ui, field);
+                        }
+                    }
                     Node::Layer(l) => layer_tab(ui, *tab, graph, l, sources, add_from, spans),
                     Node::Plot(l, p) if *tab == DetailTab::Vector => {
                         vector_tab(ui, &mut graph.layers[l].plots[p], project);
@@ -440,7 +467,7 @@ pub fn dialog_body(
 }
 
 /// `names` are Origin's tree names of the plots ([`argos_core::Project::plot_data_name`]).
-fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<String>]) {
+fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<String>], project: &Project) {
     if ui.selectable_label(*node == Node::Graph, &graph.name).clicked() {
         *node = Node::Graph;
     }
@@ -451,6 +478,11 @@ fn tree(ui: &mut egui::Ui, node: &mut Node, graph: &mut Graph, names: &[Vec<Stri
                 *node = Node::Layer(l);
             }
             ui.indent(("tree_plots", l), |ui| {
+                if let Some(field) = graph.layers[l].field.as_ref().filter(|f| f.is_xyz_contour())
+                    && ui.selectable_label(*node == Node::Contour(l), contour::name(project, field)).clicked()
+                {
+                    *node = Node::Contour(l);
+                }
                 for p in 0..graph.layers[l].plots.len() {
                     ui.horizontal(|ui| {
                         let plot = &mut graph.layers[l].plots[p];

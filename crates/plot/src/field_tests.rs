@@ -306,3 +306,370 @@ fn a_ternary_contour_is_drawn_inside_the_triangle() {
         }
     }
 }
+
+/// A contour of scattered points on a smooth surface: the project, the graph and the points.
+fn scattered(template: FieldTemplate) -> (Project, WindowId, Vec<[f64; 3]>) {
+    let mut p = Project::new();
+    let book = p.add_workbook("scatter");
+    let pts: Vec<[f64; 3]> = (0..60)
+        .map(|i| {
+            let (a, b) = (f64::from(i * 17 % 60) / 60.0, f64::from(i * 23 % 59) / 59.0);
+            let (x, y) = (a * 4.0 + b * 0.03, b * 3.0 + a * a * 0.05);
+            [x, y, x * x / 4.0 - y * y / 3.0 + x * y / 8.0]
+        })
+        .collect();
+    let col = |p: &mut Project, d, k: usize| {
+        p.add_column(book, 0, d, ColumnData::numeric(pts.iter().map(|q| q[k]).collect()))
+    };
+    let (x, y, z) = (col(&mut p, Designation::X, 0), col(&mut p, Designation::Y, 1), col(&mut p, Designation::Z, 2));
+    let g = p.plot_xyz(template, x.unwrap(), y.unwrap(), z.unwrap()).unwrap();
+    (p, g, pts)
+}
+
+/// The filled paths and the stroked paths of the plots group, as page points of each closed or open piece.
+fn drawn(p: &Project, g: WindowId) -> (Vec<Vec<(f64, f64)>>, Vec<String>) {
+    let scene = layout::build_scene(p, g, &FixedMetrics).unwrap();
+    let (mut fills, mut lines) = (Vec::new(), Vec::new());
+    for item in &scene.layers[0].plots {
+        match item {
+            crate::scene::Item::Path { d, fill: Some(_), .. } => {
+                fills.extend(d.split('Z').filter(|s| !s.is_empty()).map(crate::hit::path_points));
+            }
+            crate::scene::Item::Path { d, .. } => lines.push(d.clone()),
+            _ => {}
+        }
+    }
+    (fills, lines)
+}
+
+fn field_of(p: &mut Project, g: WindowId) -> &mut argos_core::graph::FieldPlot {
+    p.graph_mut(g).unwrap().layers[0].field.as_mut().unwrap()
+}
+
+/// Twice the area is the cross product summed round the polygon.
+fn polygon_area(p: &[(f64, f64)]) -> f64 {
+    let turn = |a: (f64, f64), b: (f64, f64)| (a.0 - p[0].0) * (b.1 - p[0].1) - (b.0 - p[0].0) * (a.1 - p[0].1);
+    p.windows(2).map(|w| turn(w[0], w[1])).sum::<f64>() / 2.0
+}
+
+fn hull(mut p: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    p.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let half = |points: Vec<(f64, f64)>| {
+        let mut h: Vec<(f64, f64)> = Vec::new();
+        for q in points {
+            while let [.., a, b] = h[..] {
+                if (b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0) > 0.0 {
+                    break;
+                }
+                h.pop();
+            }
+            h.push(q);
+        }
+        h.pop();
+        h
+    };
+    let mut out = half(p.clone());
+    p.reverse();
+    out.extend(half(p));
+    out
+}
+
+#[test]
+fn scattered_points_are_filled_up_to_their_hull() {
+    let (p, g, pts) = scattered(FieldTemplate::ContourFill);
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let on_page: Vec<(f64, f64)> = pts.iter().map(|q| geom.data_to_page(q[0], q[1])).collect();
+    let want = polygon_area(&hull(on_page.clone())).abs();
+    let (fills, lines) = drawn(&p, g);
+    assert!(fills.iter().all(|f| polygon_area(f) >= 0.0), "all pieces run the same way round");
+    // The bands reach 5 % into the next one, so together they are a little more than the hull.
+    let filled: f64 = fills.iter().map(|f| polygon_area(f)).sum();
+    assert!(filled > want * 0.9999 && filled < want * 1.06, "{filled} of {want}");
+    // Every data point on the hull is a corner of what is filled.
+    for h in hull(on_page) {
+        assert!(fills.iter().flatten().any(|q| (q.0 - h.0).hypot(q.1 - h.1) < 0.01), "{h:?}");
+    }
+    // The end of the scale comes from the highest and the lowest point.
+    assert_eq!(lines.len(), 1, "the level lines only");
+}
+
+#[test]
+fn triangles_and_data_points_are_drawn_when_asked_for() {
+    let (mut p, g, pts) = scattered(FieldTemplate::ContourFill);
+    let (before, _) = drawn(&p, g);
+    field_of(&mut p, g).xyz.show_triangles = true;
+    let (_, lines) = drawn(&p, g);
+    assert_eq!(lines.len(), 2);
+    // Euler: n points with h on the hull have 3n - 3 - h sides.
+    let h = hull(pts.iter().map(|q| (q[0], q[1])).collect()).len();
+    assert_eq!(lines[1].matches('M').count(), 3 * pts.len() - 3 - h);
+    field_of(&mut p, g).xyz.show_points = true;
+    let (fills, _) = drawn(&p, g);
+    assert_eq!(fills.len(), before.len() + pts.len());
+}
+
+#[test]
+fn a_custom_boundary_cuts_the_fill_the_lines_and_the_triangles() {
+    let (mut p, g, _) = scattered(FieldTemplate::ContourFill);
+    let book = p.workbooks().next().unwrap().id;
+    // A chevron inside the hull; its area in data units is 3.
+    let (bx, by) = (vec![0.5, 2.0, 3.5, 3.5, 2.0, 0.5], vec![1.5, 0.5, 1.5, 2.5, 1.5, 2.5]);
+    let col =
+        |p: &mut Project, v: &[f64]| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+    let (x, y) = (col(&mut p, &bx), col(&mut p, &by));
+    let boundary = argos_core::graph::ContourBoundary { x: Some(x), y: None, z: None };
+    field_of(&mut p, g).xyz.boundary = Some(boundary);
+    field_of(&mut p, g).xyz.show_triangles = true;
+    // Half chosen, the boundary does nothing yet.
+    let (whole, _) = drawn(&p, g);
+    field_of(&mut p, g).xyz.boundary = Some(argos_core::graph::ContourBoundary { y: Some(y), ..boundary });
+    assert!(p.graph(g).unwrap().referenced_columns().ends_with(&[x, y]));
+    let (fills, lines) = drawn(&p, g);
+    let area = |f: &[Vec<(f64, f64)>]| f.iter().map(|f| polygon_area(f)).sum::<f64>();
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let corners: Vec<(f64, f64)> = bx.iter().zip(&by).map(|(x, y)| geom.data_to_page(*x, *y)).collect();
+    let want = polygon_area(&corners).abs();
+    assert!(area(&fills) > want * 0.9999 && area(&fills) < want * 1.06, "{} of {want}", area(&fills));
+    assert!(area(&whole) > 2.0 * want);
+    assert_eq!(lines.len(), 2);
+    for (x, y) in lines.iter().flat_map(|d| crate::hit::path_points(d)) {
+        let (x, y) = geom.page_to_data(x, y);
+        let low = 0.5 + (x - 2.0).abs() * 2.0 / 3.0;
+        assert!((0.499..=3.501).contains(&x) && y > low - 0.001 && y < low + 1.001, "({x}, {y})");
+    }
+    // The axes and the colour scale still show all the data.
+    let without = {
+        field_of(&mut p, g).xyz = Default::default();
+        crate::layout_geometry(&p, g).unwrap()[0].clone()
+    };
+    assert_eq!((without.x.min, without.x.max, without.y.min), (geom.x.min, geom.x.max, geom.y.min));
+}
+
+#[test]
+fn a_grid_with_a_gap_is_drawn_on_triangles_and_a_full_one_is_not() {
+    let grid = |skip: usize| {
+        let mut p = Project::new();
+        let book = p.add_workbook("xyz");
+        let rows: Vec<usize> = (0..30).filter(|k| *k != skip).collect();
+        let mut col = |d, f: &dyn Fn(usize) -> f64| {
+            p.add_column(book, 0, d, ColumnData::numeric(rows.iter().map(|k| f(*k)).collect())).unwrap()
+        };
+        let x = col(Designation::X, &|k| (k % 6) as f64);
+        let y = col(Designation::Y, &|k| (k / 6) as f64);
+        let z = col(Designation::Z, &|k| ((k % 6) * (k / 6)) as f64);
+        let g = p.plot_xyz(FieldTemplate::ContourFill, x, y, z).unwrap();
+        (p, g)
+    };
+    let mesh = |p: &Project, g| data::collect(p, &p.graph(g).unwrap().layers[0]).field.unwrap().mesh;
+    let (mut p, g) = grid(99);
+    assert!(mesh(&p, g).is_none());
+    // Its points can be shown without a change of the plot; showing triangles draws on them.
+    let (before, _) = drawn(&p, g);
+    field_of(&mut p, g).xyz.show_points = true;
+    let (after, _) = drawn(&p, g);
+    assert_eq!((after.len(), &after[..before.len()]), (before.len() + 30, &before[..]));
+    field_of(&mut p, g).xyz.show_triangles = true;
+    assert_eq!(mesh(&p, g).unwrap().mesh.triangles.len(), 40);
+    // Without the point in the middle the hole is filled from its neighbours.
+    let (p, g) = grid(14);
+    assert_eq!(mesh(&p, g).unwrap().mesh.points.len(), 29);
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let hole = geom.data_to_page(2.0, 2.0);
+    let near = |f: &Vec<(f64, f64)>| f.iter().any(|q| (q.0 - hole.0).hypot(q.1 - hole.1) < 40.0);
+    assert!(drawn(&p, g).0.iter().any(near));
+}
+
+#[test]
+fn values_beyond_the_levels_get_the_colours_of_the_ends_of_the_scale() {
+    let (mut p, g, _) = scattered(FieldTemplate::ContourFill);
+    let f = field_of(&mut p, g);
+    (f.levels.min, f.levels.max, f.scale.visible) = (Some(-1.0), Some(2.0), false);
+    let fills: Vec<String> = plots_group(&svg(&p, g)).into_iter().map(|(_, fill)| fill).collect();
+    assert_eq!((fills.first().unwrap().as_str(), fills[fills.len() - 2].as_str()), ("#000000", "#FFFFFF"), "{fills:?}");
+}
+
+#[test]
+fn a_surface_that_does_not_exist_is_refused() {
+    let mut p = Project::new();
+    let book = p.add_workbook("line");
+    let mut col = |v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+    let (a, b, two) = (col(vec![1.0, 2.0, 4.0]), col(vec![2.0, 4.0, 8.0]), col(vec![1.0, 3.0]));
+    let windows = p.graphs().count();
+    let e = p.plot_xyz(FieldTemplate::ContourFill, a, b, a).unwrap_err().to_string();
+    assert!(e.contains("line"), "{e}");
+    let e = p.plot_xyz(FieldTemplate::ContourLines, two, a, a).unwrap_err().to_string();
+    assert!(e.contains("at least three"), "{e}");
+    assert_eq!(p.graphs().count(), windows);
+}
+
+#[test]
+fn scattered_angles_and_radii_are_joined_where_they_stand_on_the_circle() {
+    // Points all round the circle, none on a grid; the value is the distance to the right.
+    let mut p = Project::new();
+    let book = p.add_workbook("polar");
+    let pts: Vec<(f64, f64)> =
+        (0..80).map(|i| (f64::from(i * 37 % 360) + f64::from(i) * 0.1, 0.5 + f64::from(i * 7 % 80) / 20.0)).collect();
+    let mut col = |v: Vec<f64>| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+    let t = col(pts.iter().map(|q| q.0).collect());
+    let r = col(pts.iter().map(|q| q.1).collect());
+    let z = col(pts.iter().map(|q| q.1 * q.0.to_radians().cos()).collect());
+    let g = p.plot_xyz_polar(t, r, z).unwrap();
+    field_of(&mut p, g).lines = true;
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let (fills, lines) = drawn(&p, g);
+    let on_page: Vec<(f64, f64)> = pts.iter().map(|q| geom.data_to_page(q.0, q.1)).collect();
+    let want = polygon_area(&hull(on_page)).abs();
+    let filled: f64 = fills.iter().map(|f| polygon_area(f)).sum();
+    assert!(filled > want * 0.9999 && filled < want * 1.06, "no wedge is left open: {filled} of {want}");
+    // The value is linear on the page (0 degrees is up), so the level lines are level.
+    for piece in lines[0].split('M').filter(|s| !s.is_empty()) {
+        let q = crate::hit::path_points(&format!("M{piece}"));
+        assert!(q.iter().all(|a| (a.1 - q[0].1).abs() < 0.05), "{q:?}");
+    }
+}
+
+#[test]
+fn a_ternary_boundary_takes_three_columns() {
+    let mut p = Project::new();
+    let book = p.add_workbook("ternary");
+    let mut col = |v: &[f64]| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+    let a = col(&[100.0, 0.0, 0.0, 60.0, 20.0]);
+    let b = col(&[0.0, 100.0, 0.0, 20.0, 50.0]);
+    let c = col(&[0.0, 0.0, 100.0, 20.0, 30.0]);
+    let z = col(&[1.0, 2.0, 3.0, 4.0, 5.0]);
+    // The triangle between the middles of the sides holds a quarter of the area.
+    let (ba, bb, bc) = (col(&[1.0, 0.0, 1.0]), col(&[1.0, 1.0, 0.0]), col(&[0.0, 1.0, 1.0]));
+    let g = p.plot_ternary_contour(a, b, c, z).unwrap();
+    let area = |p: &Project| drawn(p, g).0.iter().map(|f| polygon_area(f)).sum::<f64>();
+    let whole = area(&p);
+    field_of(&mut p, g).xyz.boundary =
+        Some(argos_core::graph::ContourBoundary { x: Some(ba), y: Some(bb), z: Some(bc) });
+    assert!((area(&p) / whole - 0.25).abs() < 0.01, "{} of {whole}", area(&p));
+}
+
+/// A contour of three columns: the project and the graph.
+fn contour_of(x: &[f64], y: &[f64], z: &[f64], polar: bool) -> (Project, WindowId) {
+    let mut p = Project::new();
+    let book = p.add_workbook("data");
+    let mut col = |v: &[f64]| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+    let (x, y, z) = (col(x), col(y), col(z));
+    let g = if polar { p.plot_xyz_polar(x, y, z) } else { p.plot_xyz(FieldTemplate::ContourFill, x, y, z) };
+    (p, g.unwrap())
+}
+
+/// The automatic lower end for values from 0.3 to 25 is 3 times 0.1, which is a little more than 0.3.
+#[test]
+fn a_plateau_at_the_lowest_value_has_the_lowest_colour() {
+    let pts: Vec<(f64, f64)> = (0..120).map(|i| (f64::from(i * 17 % 40) / 10.0, f64::from(i * 23 % 97))).collect();
+    let (x, y): (Vec<f64>, Vec<f64>) = pts.into_iter().unzip();
+    let z: Vec<f64> = x.iter().map(|x| if *x < 2.0 { 0.3 } else { 0.3 + 24.7 * (x - 2.0) / 1.9 }).collect();
+    let z: Vec<f64> = z.into_iter().map(|z| if z > 24.99 { 25.0 } else { z }).collect();
+    assert!(field::auto_range(0.3, 25.0).0 > 0.3);
+    let (mut p, g) = contour_of(&x, &y, &z, false);
+    field_of(&mut p, g).scale.visible = false;
+    let fills: Vec<String> = plots_group(&svg(&p, g)).into_iter().map(|(_, fill)| fill).collect();
+    assert_eq!(fills[0], "#0000FF", "{fills:?}");
+    assert!(!fills.iter().any(|f| f == "#000000" || f == "#FFFFFF"), "{fills:?}");
+    // The same on a heat map, whose cells take their colours one by one.
+    let (x, y): (Vec<f64>, Vec<f64>) = (0..12).map(|i| (f64::from(i % 4), f64::from(i / 4))).unzip();
+    let mut z = vec![0.3; 12];
+    z[11] = 25.0;
+    let (mut p, g) = contour_of(&x, &y, &z, false);
+    field_of(&mut p, g).kind = argos_core::graph::FieldKind::Cells;
+    field_of(&mut p, g).scale.visible = false;
+    let picture = svg(&p, g);
+    assert!(picture.contains("#0000FF"));
+    assert!(!plots_group(&picture).iter().any(|(_, fill)| fill == "#000000"));
+}
+
+/// 0.2 is in band 22 of 40 between -2 and 2, whose lower edge comes out as 0.20000000000000018.
+#[test]
+fn a_plateau_on_a_level_is_filled() {
+    let (x, y): (Vec<f64>, Vec<f64>) =
+        (0..150).map(|i| (f64::from(i * 17 % 50) / 10.0, f64::from(i * 23 % 97) / 10.0)).unzip();
+    let z: Vec<f64> = x
+        .iter()
+        .map(|&x| {
+            if x < 0.2 {
+                -2.0
+            } else if x > 4.7 {
+                2.0
+            } else {
+                0.2
+            }
+        })
+        .collect();
+    let (p, g) = contour_of(&x, &y, &z, false);
+    let on_page: Vec<_> = {
+        let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+        x.iter().zip(&y).map(|(x, y)| geom.data_to_page(*x, *y)).collect()
+    };
+    let want = polygon_area(&hull(on_page)).abs();
+    let filled: f64 = drawn(&p, g).0.iter().map(|f| polygon_area(f)).sum();
+    assert!(filled > want * 0.9999 && filled < want * 1.06, "{filled} of {want}");
+}
+
+/// Values with one decimal on levels in steps of 0.1: flat triangles and corners are on a level but for rounding.
+#[test]
+fn values_on_the_levels_leave_no_hole_with_or_without_a_boundary() {
+    let pts: Vec<(f64, f64)> =
+        (0..150).map(|i| (f64::from(i * 37 % 151) / 151.0 * 4.0, f64::from(i * 53 % 149) / 149.0 * 3.0)).collect();
+    let (x, y): (Vec<f64>, Vec<f64>) = pts.iter().copied().unzip();
+    let z: Vec<f64> = pts.iter().map(|q| ((q.0.sin() + 0.4 * q.1) * 5.0).round() / 5.0).collect();
+    let (mut p, g) = contour_of(&x, &y, &z, false);
+    let book = p.workbooks().next().unwrap().id;
+    let mut col = |v: &[f64]| p.add_column(book, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+    let (bx, by) = (vec![0.55, 3.45, 3.45, 0.55], vec![0.45, 0.45, 2.55, 2.55]);
+    let boundary = argos_core::graph::ContourBoundary { x: Some(col(&bx)), y: Some(col(&by)), z: None };
+    for (levels, boundary) in [(16, None), (16, Some(boundary)), (7, None), (7, Some(boundary)), (32, Some(boundary))] {
+        let f = field_of(&mut p, g);
+        (f.levels.major, f.levels.minor, f.xyz.boundary) = (levels, 1, boundary);
+        let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+        let (fills, _) = drawn(&p, g);
+        // Every place inside is in a piece: the turns of the pieces round it do not cancel out.
+        for (i, j) in (0..60).flat_map(|i| (0..45).map(move |j| (i, j))) {
+            let q =
+                geom.data_to_page(0.6 + f64::from(i) * 2.8 / 60.0 + 0.001, 0.5 + f64::from(j) * 2.0 / 45.0 + 0.0007);
+            let turns: i32 = fills
+                .iter()
+                .flat_map(|f| (0..f.len()).map(move |k| (f[k], f[(k + 1) % f.len()])))
+                .map(|(a, b)| {
+                    let side = (b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0);
+                    i32::from(a.1 <= q.1 && b.1 > q.1 && side > 0.0) - i32::from(b.1 <= q.1 && a.1 > q.1 && side < 0.0)
+                })
+                .sum();
+            assert!(turns != 0, "a hole at {q:?} with {levels} levels, {boundary:?}");
+        }
+    }
+}
+
+#[test]
+fn the_middle_of_a_polar_contour_below_the_radius_axis_stays_empty() {
+    // Radii from 10 to 15 all round the circle, a grid with one value missing.
+    let pts: Vec<(f64, f64)> =
+        (0..78).filter(|i| *i != 40).map(|i| (f64::from(i % 13) * 30.0, 10.0 + f64::from(i / 13))).collect();
+    let (t, r): (Vec<f64>, Vec<f64>) = pts.iter().copied().unzip();
+    let z: Vec<f64> = pts.iter().map(|q| q.1 + q.0.to_radians().cos()).collect();
+    let (mut p, g) = contour_of(&t, &r, &z, true);
+    let f = field_of(&mut p, g);
+    (f.lines, f.xyz.show_triangles, f.xyz.show_points) = (true, true, true);
+    let geom = &crate::layout_geometry(&p, g).unwrap()[0];
+    let map = geom.polar.unwrap();
+    let hole = geom.radius_unit(geom.y.min) * map.radius;
+    assert!(geom.y.min > 5.0 && hole > 30.0, "{}", geom.y.min);
+    let (fills, lines) = drawn(&p, g);
+    assert_eq!(lines.len(), 2);
+    let drawn_points = fills.iter().flatten().copied().chain(lines.iter().flat_map(|d| crate::hit::path_points(d)));
+    for (x, y) in drawn_points {
+        assert!((x - map.cx).hypot(y - map.cy) > hole - 2.0, "({x}, {y})");
+    }
+    // The ring between the hole and the triangles' border is full.
+    let filled: f64 = fills.iter().map(|f| polygon_area(f)).filter(|a| *a > 0.0).sum();
+    let hull = 12.0 / 2.0 * 0.5 * map.radius.powi(2) * (15.0 / geom.y.max).powi(2);
+    let want = hull - std::f64::consts::PI * hole * hole;
+    assert!(filled > want * 0.999 && filled < want * 1.06, "{filled} of {want}");
+    // With the axis from 0 the triangles go across the middle, as they do for X and Y.
+    p.graph_mut(g).unwrap().layers[0].y_axis.min = Some(0.0);
+    let filled: f64 = drawn(&p, g).0.iter().map(|f| polygon_area(f)).filter(|a| *a > 0.0).sum();
+    assert!(filled > hull * 0.999, "{filled} of {hull}");
+}

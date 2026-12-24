@@ -115,6 +115,25 @@ impl Project {
         self.windows.iter().map(|w| w.id()).filter(|id| !inside.contains(id)).collect()
     }
 
+    /// An empty project whose root folder is dated now: what every front end starts a new project with.
+    /// [`Project::new`] leaves the dates unknown, so that it gives the same value every time.
+    pub fn made_now() -> Project {
+        let mut p = Project::new();
+        p.date_new_project(now_day());
+        p
+    }
+
+    /// A copy without the folders' dates, to compare projects made or changed at different moments.
+    pub fn without_folder_dates(&self) -> Project {
+        fn clear(f: &mut Folder) {
+            (f.created, f.modified) = (None, None);
+            f.folders.iter_mut().for_each(clear);
+        }
+        let mut p = self.clone();
+        clear(&mut p.root);
+        p
+    }
+
     /// Gives the root folder its dates when it has none, for a project made just now.
     pub fn date_new_project(&mut self, now: f64) {
         if self.root.created.is_none() {

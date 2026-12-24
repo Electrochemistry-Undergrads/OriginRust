@@ -1707,9 +1707,13 @@ selected or renamed. [OriginLab's GUI guide](https://docs.originlab.com/tutorial
   disabled at the root and Next at the last folder. A held-out tree (B, A, A2, A1) agreed.
 - **Window...** is enabled when the folder itself holds a window; it closes this window and opens that
   window's Properties.
-- **Size** is `<figures><unit> ( N bytes )`: two decimals below 10, one below 100, none below 1000, else
-  `1.00E+03`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024, MB from 1048576; the figures' form follows the
-  unrounded value (99.967 reads `100.0KB`). Sizes between 1 and 10,918 bytes were not seen.
+- **Size** is `<figures><unit> ( N bytes )`; bytes (`0.00 bytes ( 0 bytes )`), KB = 1024 bytes. The
+  figures' form follows the unrounded value: two decimals below 10 (10,236 bytes read `10.00KB`), one
+  below 100 (99.967 reads `100.0KB`), none up to and including 1000 (1,023,488 and 1,024,000 bytes read
+  `1000KB`), above it `1.00E+03` (from 1,024,001 bytes). MB starts at 1025 KB, not 1024: 1,048,576 to
+  1,049,599 bytes read `1.02E+03KB`, 1,049,600 reads `1.00MB`. Exact byte counts were reached by
+  padding a column comment (`re-workspace/scratch/t95-t100/sz`). The smallest window seen is 8,304 bytes,
+  so where bytes become KB is not measured, nor where MB become GB; Argos uses the same 1025 there.
 - **Created / Modified** read `M/D/YYYY HH:MM`. `.opj` keeps both in each folder's 32-byte times record
   (f64 day numbers, local time, at byte 16 and 24; a patched file showed them as written); `.opju` folder
   records have the same layout in the sample projects (19 files; not checked against a newer Origin).
@@ -1730,7 +1734,9 @@ Apply (Apply greyed until something changes). `Folder::created`, `modified` and 
 after an edit that changes the folders or the set of windows; loading does not change it. A renamed folder
 is recognised by its place among its siblings, so one edit that both renamed one and added another would
 not date the renamed one. **Size differs from Origin's**: it is the bytes of Argos's own description and cell values of
-every window below. Projects saved before this have no dates (blank). Restricted in Viewer is greyed:
+every window below. Projects saved before this have no dates (blank; an
+edit that stamps a folder gives it Modified alone, its Created being unknown). A new project is dated by
+whoever makes it (window, MCP, command line: `Project::made_now`). Restricted in Viewer is greyed:
 there is no viewer.
 
 ## 13n. Pivot Table (T124, 2026-11-17; measured against Origin 2016 in T276, 2026-11-21)

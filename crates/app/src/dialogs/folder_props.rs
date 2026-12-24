@@ -71,18 +71,19 @@ fn children_at<'a>(tree: &'a mut Vec<TreeNode>, path: &[usize]) -> Option<&'a mu
 }
 
 /// Origin's way of writing a size: three figures and the unit, then the whole count of bytes
-/// (`10.9KB ( 11,167 bytes )`; measured on 46 distinct folder sizes in Origin 2016). The figures are written with
-/// as many decimals as the unrounded value asks for, so 99.967 reads `100.0` and 1002.47 `1.00E+03`.
+/// (`10.9KB ( 11,167 bytes )`; measured in Origin 2016). The figures are written with as many decimals as
+/// the unrounded value asks for, so 99.967 reads `100.0`; above 1000 they are `1.00E+03`, and the next
+/// unit starts at 1025 of the smaller one (measured for KB to MB, assumed for the other units).
 pub fn format_size(bytes: u64) -> String {
     let (mut value, mut unit) = (bytes as f64, "bytes");
     for bigger in ["KB", "MB", "GB"] {
-        if value < 1024.0 {
+        if value < 1025.0 {
             break;
         }
         value /= 1024.0;
         unit = bigger;
     }
-    let figures = if value >= 1000.0 {
+    let figures = if value > 1000.0 {
         let text = format!("{value:.2E}");
         match text.split_once('E') {
             Some((m, e)) => format!("{m}E+{:0>2}", e),
@@ -519,12 +520,27 @@ mod tests {
             (110_527, "108KB"),
             (1_008_527, "985KB"),
             (1_022_527, "999KB"),
+            (1_023_487, "999KB"),
+            (1_023_488, "1000KB"),
+            (1_023_999, "1000KB"),
+            (1_024_000, "1000KB"),
+            (1_024_001, "1.00E+03KB"),
             (1_026_527, "1.00E+03KB"),
             (1_030_527, "1.01E+03KB"),
             (1_048_527, "1.02E+03KB"),
+            (1_048_575, "1.02E+03KB"),
+            (1_048_576, "1.02E+03KB"),
+            (1_049_599, "1.02E+03KB"),
+            (1_049_600, "1.00MB"),
             (1_052_527, "1.00MB"),
             (2_010_527, "1.92MB"),
             (10_010_527, "9.55MB"),
+            (10_236, "10.00KB"),
+            (10_240, "10.0KB"),
+            (102_399, "100.0KB"),
+            (102_400, "100KB"),
+            (10_480_517, "9.99MB"),
+            (10_485_760, "10.0MB"),
             (20_010_527, "19.1MB"),
             (80_010_527, "76.3MB"),
             (166_136_041, "158MB"),

@@ -495,7 +495,7 @@ impl ArgosApp {
         let startup_dirs = startup.mcp_dirs.clone().unwrap_or_default();
         let recent_path = startup.recent_path.clone();
         let mut app = ArgosApp {
-            doc: Document::new(new_project()),
+            doc: Document::new(Project::made_now()),
             path: None,
             jump_after_open: None,
             jump_now: None,
@@ -4850,7 +4850,7 @@ impl ArgosApp {
     fn do_pending(&mut self, pending: Pending, ctx: &egui::Context) {
         match pending {
             Pending::New => {
-                self.doc.replace(new_project());
+                self.doc.replace(Project::made_now());
                 self.path = None;
                 self.recovered_from = None;
                 self.reset_views();
@@ -4868,7 +4868,8 @@ impl ArgosApp {
             Pending::Sample => {
                 let name = self.pending_sample.take().unwrap_or_default();
                 match argos_core::samples::sample_project(&name) {
-                    Some(project) => {
+                    Some(mut project) => {
+                        project.date_new_project(argos_core::folder_info::now_day());
                         self.doc.replace(project);
                         self.path = None;
                         self.recovered_from = None;
@@ -11110,13 +11111,6 @@ fn panel_data<'a>(
 /// The project's name as the explorer's root shows it: the file's, or UNTITLED.
 fn project_name_of(path: Option<&Path>) -> String {
     path.and_then(|p| p.file_stem()).map_or_else(|| "UNTITLED".to_string(), |s| s.to_string_lossy().into_owned())
-}
-
-/// An empty project whose root folder is dated now.
-fn new_project() -> Project {
-    let mut p = Project::new();
-    p.date_new_project(argos_core::folder_info::now_day());
-    p
 }
 
 /// Theme Organizer's Apply Now on a graph (T102): an axis theme goes to every axis of every layer, a

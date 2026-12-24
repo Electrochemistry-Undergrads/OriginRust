@@ -45,9 +45,9 @@ Statuses: ✓ done, ◐ partial, ✗ missing. Priorities: P0 is the owner's dail
 
 | | Done ✓ | Partial ◐ | Missing ✗ | Total |
 |---|---|---|---|---|
-| All rows | 71 | 186 | 5 | 262 |
+| All rows | 72 | 185 | 5 | 262 |
 | P0 | 40 | 63 | 0 | 103 |
-| P1 and P2 together | 31 | 123 | 5 | 159 |
+| P1 and P2 together | 32 | 122 | 5 | 159 |
 
 By priority alone: 103 rows are P0, 87 are P1 and 72 are P2.
 
@@ -217,7 +217,7 @@ Cross-cutting findings:
 |---|---|---|---|---|---|
 | Smooth: Savitzky-Golay, adjacent average, weighted, percentile, FFT filter | Signal Processing > Smooth | `calc/smooth.rs`, checked against Origin; boundary options; Preview pane with Auto Preview in the shared analysis frame; Recalculate Auto or Manual | ✓ |  | P0 |
 | Smooth: LOWESS, LOESS, binomial | Smooth dialog | Lowess, Loess (span or points) and binomial (order) as measured in Origin, dialog and CLI | ✓ | | P1 |
-| FFT and inverse FFT | fft1, ifft1 | FFT window, `analyze fft`, `Tool::Fft`: Origin's columns, windows, corrections, one- and two-sided, shift, unwrap, MSA/SSA/TISA (analysis-tools 15); IFFT window, `analyze ifft` (15.1) | ◐ | no complex input column, no windows in IFFT, no result graphs (the FFT gadget draws the spectrum of a graph's curve) | P1 |
+| FFT and inverse FFT | fft1, ifft1 | FFT window, `analyze fft`, `Tool::Fft`: Origin's columns, windows, corrections, one- and two-sided, shift, unwrap, MSA/SSA/TISA, complex signals, result graphs on request (analysis-tools 15); IFFT window, `analyze ifft`: windows, or undo the window of the FFT (15.1); both recalculate | ✓ | no Gaussian and Kaiser windows, no complex column in the result; result graphs are off by default and windows of their own, not a sheet of the book (the FFT gadget draws the spectrum of a graph's curve) | P1 |
 | FFT filters | low, high, band pass, block, notch | FFT Filters window, `analyze fft-filter`, `Tool::FftFilter`: the six types with Origin's automatic values (analysis-tools 15.2) | ✓ | checked against Origin | P1 |
 | Envelope | envelope | Envelope window, `analyze envelope`, `Tool::Envelope`: upper, lower or both, natural spline through the extremes found with `npts` points on each side, Origin's report columns (analysis-tools 13.2) | ✓ | checked against Origin | P2 |
 | Coherence | cohere | Coherence window, `analyze coherence`, `Tool::Coherence`: Welch-style segment averaging with nine windows, FFT and window length, overlap and interval; each input against a second signal (analysis-tools 13.3) | ✓ | checked against Origin; no result graph | P2 |

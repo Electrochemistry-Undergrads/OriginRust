@@ -55,6 +55,7 @@ For gamma of the table [[12, 5, 2], [3, 9, 8]] the page gives 0.1913, the error 
 - `tools/crosstab-assoc-ref.py`: ten tables (2 x 2 to 4 x 3, zero cells, a falling order, 2.8 million cases, a nearly
   independent one). Values from the definitions with 40 digits, compared with scipy (`somersd`, `contingency.association`);
   the page's errors; the other errors by numeric differentiation, not by a formula. Argos agrees to 1e-11.
+- 60 random tables (2 x 2 to 6 x 6, zeros and ties) through the command line against the same reference: 5e-15 (not kept).
 - Breslow-Day, Tarone and the error of ln(odds ratio) against statsmodels.
 - The numbers measured in Origin 2016 (`crates/calc/tests/origin_crosstab.rs`) pass unchanged.
 

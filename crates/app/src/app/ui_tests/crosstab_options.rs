@@ -62,7 +62,7 @@ fn a_layer_gives_its_own_tables_and_the_ticked_measures() {
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "OK closes the window");
     let measure = |row: &str, value: &str| at(&h, "D = u", "Measure of Association", row, value);
-    close(measure("Gamma", "Estimate"), 0.72438162544169611);
+    close(measure("Gamma", "Estimate"), 0.7243816254416961);
     close(measure("Gamma", "SE"), 0.19126185819400863);
     close(measure("Gamma", "Asymptotic SE"), 0.14894654495661904);
     close(measure("Cramer's V", "Estimate"), 0.5094962867042444);

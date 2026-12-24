@@ -247,9 +247,9 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
     parity(
         &dir,
         "crosstab",
-        &["A", "C", "D"],
+        &["A", "D", "E"],
         json!({"contingency": true, "association": ["gamma", "lambda"], "contribution": true}),
-        &["crosstab", "--y", "A,C,D", "--contingency", "--association", "gamma,lambda", "--contribution"],
+        &["crosstab", "--y", "A,D,E", "--contingency", "--association", "gamma,lambda", "--contribution"],
     );
     parity(&dir, "graphsummary", &["B", "C"], json!({"level": 90.0}), &["graphsummary", "--y", "B,C", "--level", "90"]);
     parity(&dir, "corr", &["A", "B", "C"], json!({"spearman": true}), &["corr", "--y", "A,B,C", "--spearman"]);

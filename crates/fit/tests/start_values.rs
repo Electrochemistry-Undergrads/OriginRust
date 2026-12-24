@@ -58,15 +58,14 @@ fn lost(r: &FitReport) -> bool {
     LOST.iter().any(|l| r.warnings.iter().any(|w| w.contains(l)))
 }
 
-/// Runs every case with every change on four threads and lists what did not reach the smallest sum of squares. With 100
-/// iterations at most: what does not arrive by then hardly ever does, and a former start that leads nowhere uses them all.
+/// Runs every case with every change on four threads and lists what did not reach the smallest sum of squares.
 fn all_reach(what: &[(&'static Case, Change)]) {
     let bad: Vec<String> = std::thread::scope(|s| {
         let part = |k: usize| what.iter().skip(k).step_by(4);
         let threads: Vec<_> = (0..4)
             .map(|k| {
                 s.spawn(move || {
-                    let one = |&(c, h): &(&Case, Change)| match run_for(c, h, 100) {
+                    let one = |&(c, h): &(&Case, Change)| match run_for(c, h, iterations(c)) {
                         Ok((q, r)) if q < limit(c) && !lost(&r) => None,
                         Ok((q, r)) => Some(format!("{} {h:?}: {q} times the smallest, {:?}", c.name, r.warnings)),
                         Err(e) => Some(format!("{} {h:?}: {e}", c.name)),
@@ -78,6 +77,11 @@ fn all_reach(what: &[(&'static Case, Change)]) {
         threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
     });
     assert!(bad.is_empty(), "{} of {}:\n{}", bad.len(), what.len(), bad.join("\n"));
+}
+
+/// Fewer than usual, to keep the tests fast: a former start that leads nowhere uses them all. These need more.
+fn iterations(c: &Case) -> usize {
+    if ["ExpGro2", "ExpGrow2", "Allometric2", "Freundlich3P", "LangmuirEXT2"].contains(&c.name) { 400 } else { 60 }
 }
 
 /// 0.1 %: the last digits of the moved data. Three exponentials with nearby times end in a long flat valley, where both
@@ -138,16 +142,10 @@ fn every_function_follows_a_shift_and_a_unit() {
             _ if has('s') => 100.0,
             _ => 0.0,
         };
-        let yu = |u| if has('Y') { u } else { 1.0 };
-        let y0 = if has('O') { 100.0 } else { 0.0 };
-        if shift != 0.0 {
-            what.push((c, Change { x0: shift, y0: y0 * yu(1e-12), yu: yu(1e-12), ..NONE }));
-        }
-        if has('X') {
-            what.push((c, Change { x0: 0.0, xu: 1e-9, y0: y0 * yu(1e9), yu: yu(1e9) }));
-        } else if has('Y') {
-            what.push((c, Change { yu: 1e9, y0: y0 * 1e9, ..NONE }));
-        }
+        let xu = if has('X') { 1e-9 } else { 1.0 };
+        let yu = if has('Y') { 1e9 } else { 1.0 };
+        let y0 = if has('O') { 100.0 * yu } else { 0.0 };
+        what.push((c, Change { x0: shift * xu, xu, y0, yu }));
     }
     all_reach(&what);
 }

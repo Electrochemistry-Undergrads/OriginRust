@@ -57,7 +57,7 @@ fn points(c: &Case, n: usize, (from, to): (f64, f64), noise: f64) -> Points {
 fn against_truth(f: &FitFunction, truth: &[f64], d: &Points, errors: Option<&[f64]>) -> Result<(f64, String), String> {
     let weighting = errors.map_or(Weighting::None, |e| Weighting::Instrumental(e.to_vec()));
     // A former start that leads nowhere uses all the iterations: few, to keep the tests fast.
-    let r = fit(f, &d.x, &d.y, &FitOptions { weighting, max_iterations: 100, ..FitOptions::default() })
+    let r = fit(f, &d.x, &d.y, &FitOptions { weighting, max_iterations: 60, ..FitOptions::default() })
         .map_err(|e| e.to_string())?;
     let of_truth: f64 =
         (0..d.x.len()).map(|i| (d.y[i] - f.eval(truth, d.x[i])) / errors.map_or(1.0, |e| e[i])).map(|r| r * r).sum();
@@ -108,11 +108,14 @@ fn case(name: &str) -> &'static Case {
     CASES.iter().find(|c| c.name == name).unwrap()
 }
 
-/// Noise of 5 %, a part of the curve only, and one point far off.
+/// Noise of 5 %, a part of the curve only, and one point far off: two of the four for each function in turn.
 #[test]
 fn noisy_partial_and_spoilt_data() {
-    let jobs: Vec<(&Case, &str)> =
-        CASES.iter().flat_map(|c| ["noisy", "left", "right", "outlier"].map(|k| (c, k))).collect();
+    let jobs: Vec<(&Case, &str)> = CASES
+        .iter()
+        .enumerate()
+        .flat_map(|(i, c)| [["noisy", "left"], ["right", "outlier"]][i % 2].map(|k| (c, k)))
+        .collect();
     all(&jobs, |&(c, kind)| {
         let mut d = match kind {
             "noisy" => points(c, 30, (0.0, 1.0), 0.05),

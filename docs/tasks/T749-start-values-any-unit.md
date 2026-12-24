@@ -31,7 +31,7 @@ values after one step without a warning, and Power1 at 1.7e9 ended as a flat lin
   the size of the data, with the linear parameters solved for each. Data far from zero or in an extreme unit are also
   fitted moved or rescaled where an amplitude has to take up the change, and the result is turned back.
 - `crates/fit/src/choose.rs`: the choice is made after fitting. The former start is always one of the candidates, so no fit
-  ends above the one it gives. Held and typed values, bounds and weights count in every candidate; with a value typed for
+  ends above the one it gives (it is given up only when it is hopelessly behind a fit that leaves nothing but noise). Held and typed values, bounds and weights count in every candidate; with a value typed for
   every parameter nothing is searched. More than 200 points are thinned for the comparison.
 - The hand-written guesses, among them those that follow Origin, are the same to the last digit at ordinary places and
   units, and their functions start from them at once. DoseResp, Exponential, Hill and ExpAssoc get a second guess where the

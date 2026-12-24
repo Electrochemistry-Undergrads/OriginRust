@@ -63,6 +63,8 @@ pub(super) struct Look {
     pub title: Option<String>,
     /// Draw no legend (Origin's principal component graphs have none).
     pub no_legend: bool,
+    /// The legend at the top left, clear of the forecasts at the right end of a series (T776).
+    pub legend_left: bool,
     pub overlay: Option<Overlay>,
 }
 

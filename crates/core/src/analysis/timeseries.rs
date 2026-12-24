@@ -193,7 +193,7 @@ pub(super) fn run_trend(spec: &TrendAnalysisSpec, inputs: &[Input<'_>]) -> Resul
             plots.push(plot(fx, fx + 1, PlotKind::LineSymbol, "Forecast"));
         }
         if spec.graph {
-            graphs.push(graph_of(plots, &input.x_name, &input.name, Look::default()));
+            graphs.push(graph_of(plots, &input.x_name, &input.name, Look { legend_left: true, ..Default::default() }));
         }
     }
     Ok(finish(table, on_sheet, notes, graphs))
@@ -249,11 +249,12 @@ pub(super) fn run_moving(spec: &MovingAverageSpec, inputs: &[Input<'_>]) -> Resu
             {
                 on_sheet.push(column_of(name, u, &comment, Designation::Y, values));
                 let label = if k == 0 { name.to_string() } else { format!("{name} limit") };
-                plots.push(plot(fx, fx + 1 + k, PlotKind::LineSymbol, &label));
+                let kind = if k == 0 { PlotKind::LineSymbol } else { PlotKind::Line };
+                plots.push(plot(fx, fx + 1 + k, kind, &label));
             }
         }
         if spec.graph {
-            graphs.push(graph_of(plots, &input.x_name, &input.name, Look::default()));
+            graphs.push(graph_of(plots, &input.x_name, &input.name, Look { legend_left: true, ..Default::default() }));
         }
     }
     Ok(finish(table, on_sheet, notes, graphs))
@@ -313,6 +314,8 @@ mod tests {
         assert_eq!(column(&p, book, "Smoothed")[1..], [1.5, 2.5, 4.0]);
         let plots = super::super::dist::plot_columns(&p, out.new_graph.unwrap());
         assert_eq!((plots.len(), plots[1].1.as_str()), (5, "Smoothed"));
+        let legend = &p.graph(out.new_graph.unwrap()).unwrap().layers[0].legend;
+        assert_eq!(legend.position, crate::graph::LegendPosition::TopLeft, "clear of the forecasts");
         let out = run(&mut p, MovingAverageSpec { centre: true, plot_fits: true, horizon: 0, ..spec });
         assert_eq!(column(&p, book, "Smoothed")[1..3], [2.0, 3.25]);
         let plots = super::super::dist::plot_columns(&p, out.new_graph.unwrap());

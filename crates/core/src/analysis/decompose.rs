@@ -155,7 +155,7 @@ fn run_line(spec: &DecomposeSpec, inputs: &[Input<'_>]) -> Result<Output, Analys
                 let plots = vec![plot(x, y, PlotKind::LineSymbol, name)];
                 graph_of(plots, &input.x_name, name, Look { no_legend: true, ..Default::default() })
             };
-            graphs.push(graph_of(main, &input.x_name, &input.name, Look::default()));
+            graphs.push(graph_of(main, &input.x_name, &input.name, Look { legend_left: true, ..Default::default() }));
             let panels = vec![
                 panel(data, &input.name),
                 panel(detrended, "Detrended"),

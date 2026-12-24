@@ -75,7 +75,7 @@ fn moving_average_smoothing_has_its_length_centre_forecasts_and_curve() {
     let (sheet, smoothed) = result_column(&h, "Smoothed");
     assert!(sheet.starts_with("MASmooth"), "{sheet}");
     assert!(smoothed[1].is_nan() && smoothed[2].is_finite(), "centred: {smoothed:?}");
-    let y: Vec<f64> = column(&h, "B");
+    let (_, y) = result_column(&h, "v");
     let last = y[12..].iter().sum::<f64>() / 4.0;
     let (_, forecast) = result_column(&h, "Forecast");
     let (_, upper) = result_column(&h, "Upper 95%");

@@ -1710,6 +1710,9 @@ fn apply_look(l: &mut crate::graph::Layer, look: &dist::Look, ids: &[ColumnId]) 
     if look.no_legend {
         l.legend.visible = false;
     }
+    if look.legend_left {
+        l.legend.position = crate::graph::LegendPosition::TopLeft;
+    }
     if look.cross_lines {
         l.x_axis.additional_line = Some(0.0);
         l.y_axis.additional_line = Some(0.0);

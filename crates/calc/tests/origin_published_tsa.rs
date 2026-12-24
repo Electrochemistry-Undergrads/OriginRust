@@ -93,9 +93,9 @@ fn single_smoothing_of_the_nile() {
     .unwrap();
     let a = accuracy(&NILE, &s.fitted);
     for (got, want) in [
-        (a.rmsd(), 145.587469066849707),
-        (a.mad, 114.765283419193963),
-        (a.msd, 21195.71114929092073),
+        (a.rmsd(), 145.587_469_066_849_7),
+        (a.mad, 114.765_283_419_193_96),
+        (a.msd, 21_195.711_149_290_92),
         (a.mape, 13.123692281105546),
     ] {
         assert!((got / want - 1.0).abs() < 1e-14, "{got} against {want}");

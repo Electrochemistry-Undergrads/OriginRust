@@ -221,7 +221,7 @@ pub(super) fn run(spec: &ExpSmoothSpec, inputs: &[Input<'_>]) -> Result<Output, 
                 y_scale: ScaleKind::Linear,
                 x_title: input.x_name.clone(),
                 y_title: input.name.clone(),
-                look: Default::default(),
+                look: dist::Look { legend_left: true, ..Default::default() },
             });
         }
     }

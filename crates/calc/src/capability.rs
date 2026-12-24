@@ -1,22 +1,19 @@
-//! Process capability with normal and nonnormal models (Origin 2027's Quality improvement apps add nonnormal
-//! capability; Argos has no Origin 2016 capability window to copy, so nothing here is measured in Origin;
-//! `docs/spec/statistics.md` section 36).
+//! Process capability with normal and nonnormal models, by the definitions OriginLab publishes for its Statistical
+//! Process Control app ("Algorithm for Capability Analysis", "Algorithm for Data Transformation"; T775). They are
+//! documented, not measured in Origin 2016, which has no such window; `docs/spec/statistics.md` section 36 says what the
+//! numbers printed in OriginLab's tutorials confirm.
 //!
-//! - **Normal**: the within standard deviation is `R bar / d2` from the ranges of complete subgroups of `n` (a
-//!   short last subgroup is left out of it), or, for `n = 1`, the mean moving range of two over `d2(2) =
-//!   1.128379`; the overall one is the sample standard deviation. `Cp = (USL - LSL) / 6 s_w`, `CPL = (mean - LSL)
-//!   / 3 s_w`, `CPU = (USL - mean) / 3 s_w`, `Cpk = min(CPL, CPU)`, and `Pp`, `PPL`, `PPU`, `Ppk` the same with the
-//!   overall deviation. The expected parts per million outside are the normal tails with either deviation.
-//! - **Lognormal or Weibull** (maximum likelihood): the percentile (ISO 22514) method, with `x_lo`, `x_med` and
-//!   `x_hi` the fitted quantiles at 0.00135, 0.5 and 0.99865: `Pp = (USL - LSL) / (x_hi - x_lo)`, `PPL = (x_med -
-//!   LSL) / (x_med - x_lo)`, `PPU = (USL - x_med) / (x_hi - x_med)`, `Ppk = min(PPL, PPU)`; the expected parts
-//!   per million are the fitted tails. The within indices are not defined (NaN).
-//!
-//! - **Box-Cox** (T419): the values (all above 0) and the limits are transformed by `y = (x^lambda - 1) / lambda`
-//!   (`ln x` for `lambda = 0`), `lambda` given or the maximum-likelihood one, which maximizes the profile
-//!   log-likelihood `(lambda - 1) sum ln x - n/2 ln(variance of y with divisor n)` over [-5, 5]; then the normal
-//!   indices of the transformed values against the transformed limits. A limit at or below 0 that has no transform is
-//!   left out.
+//! - **Normal**: the within deviation is the pooled one of the subgroups or the mean moving range of single values (other
+//!   methods: [`WithinSigma`]), the overall one the sample standard deviation. With the tolerance `K` (6): `Cp = (USL -
+//!   LSL) / K s`, `CPL = (mean - LSL) / (K/2) s`, `CPU = (USL - mean) / (K/2) s`, `Cpk = min(CPL, CPU)`, and `Pp`, `PPL`,
+//!   `PPU`, `Ppk` the same with the overall deviation. `CCpk` is `Cpk` about the target. `Z.LSL = (mean - LSL) / s`,
+//!   `Z.USL = (USL - mean) / s`, and `Z.Bench` is the normal point of the whole share outside.
+//! - **Lognormal or Weibull** (maximum likelihood): `PPL` and `PPU` are a third of the normal points of the shares below
+//!   the limits, or come from the percentiles (ISO 22514; [`NonnormalMethod`]). The within indices are not defined (NaN).
+//! - **Box-Cox** (T419): the values (all above 0) and the limits are transformed by `x^lambda` (`ln x` for `lambda = 0`),
+//!   `lambda` given or estimated ([`boxcox_lambda`]); then the normal indices on that scale. A limit at or below 0 that
+//!   has no transform is left out. CPL, PPL and Z.LSL belong to the lower limit of the original scale, also for a
+//!   `lambda` below 0, which turns the scale round.
 //! - **Johnson** (T461): for each `z` of 0.25, 0.26, ..., 1.25 the sample quantiles at the normal probabilities of
 //!   `-3z, -z, z, 3z` (Hyndman-Fan type 5) give `m = x(3z) - x(z)`, `n = x(-z) - x(-3z)`, `p = x(z) - x(-z)`, and
 //!   Slifker and Shapiro's percentile fit picks the family by `mn/p^2`: above 1 the unbounded SU, `gamma + eta
@@ -24,20 +21,27 @@
 //!   1e-3 of 1 the lognormal SL, `gamma + eta ln(x - epsilon)`. Of the fits that transform every value, the one whose
 //!   transformed values have the largest Anderson-Darling normality p-value is kept; values and limits are transformed
 //!   (a limit outside the family's range is left out) and the normal indices are those of the transformed values.
-//! - **Cpm** (T419) with a target `T` and both limits: `(USL - LSL) / 6 sqrt(s^2 + (mean - T)^2)` with the overall
-//!   deviation, on the Box-Cox scale for that model; not defined for the lognormal and Weibull models.
+//! - **Cpm** (T419) with a target `T`: `min(T - LSL, USL - T) / (K/2) sqrt(sum (x - T)^2 / n)`, with one limit that
+//!   limit's side alone; for a target in the middle this is `(USL - LSL) / K sqrt(...)`. Not defined for the lognormal
+//!   and Weibull models.
+//! - **Intervals** (T425, T522, T775): `Cp`, `Pp` and `Cpm` by the chi-square distribution of the deviation, `Cpk` and `Ppk`
+//!   by a normal approximation, `Z.Bench` and the parts per million by the delta method or the noncentral t distribution
+//!   (see `bench`).
 //!
-//! - **Intervals** (T425) of the overall indices at a confidence level `1 - a` (normal and Box-Cox models, on that
-//!   scale): `Pp` exactly, `Pp sqrt(chi2(a/2, n - 1) / (n - 1))` to `Pp sqrt(chi2(1 - a/2, n - 1) / (n - 1))`;
-//!   `Ppk` by Bissell's normal approximation, `Ppk -+ z(1 - a/2) sqrt(1 / 9n + Ppk^2 / 2(n - 1))`.
-//!
-//! Either specification limit may be missing; the indices that need it are then NaN. Checked against scipy in
-//! `crates/calc/tests/capability_reference.rs` (made by `tools/capability-ref.py`).
+//! Either specification limit may be missing; the indices that need it are then NaN. Checked against numpy and scipy in
+//! `crates/calc/tests/capability_definitions_reference.rs` (made by `tools/capability-definitions-ref.py`) and others
+//! there.
 
-use crate::distfit::{Family, cdf, estimate, quantile, sf};
-use crate::qc;
+use crate::distfit::{Family, estimate, quantile};
 use crate::util::spread;
-use statrs::distribution::{ChiSquared, ContinuousCDF, Normal};
+use statrs::distribution::{ContinuousCDF, Normal};
+
+mod bench;
+mod sigma;
+
+pub use bench::Bench;
+use bench::Level;
+pub use sigma::{MAX_RANGE, between_sd, c4, c4_successive, subgroup_sd, successive_sd};
 
 /// The distribution the data are taken to follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -177,38 +181,111 @@ pub fn johnson_fit(values: &[f64]) -> Option<JohnsonFit> {
     best
 }
 
-/// How the within standard deviation is estimated (T523).
+/// How the within standard deviation is estimated (T523, T775).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WithinSigma {
-    /// R bar / d2 of complete subgroups, or the mean moving range of two over d2(2) for individual values.
+    /// The pooled deviation for subgroups, the mean moving range for single values: what the numbers printed in
+    /// OriginLab's tutorials were made with.
+    #[default]
+    Auto,
+    /// Subgroups: the mean range over d2, weighted for unequal sizes. Single values: the mean moving range over d2.
+    Ranges,
+    /// The pooled standard deviation of the subgroups, over c4 unless that is off.
+    Pooled,
+    /// The mean standard deviation of the subgroups over c4, weighted for unequal sizes (T596); without c4 their plain
+    /// mean.
+    Sbar,
+    /// Single values: the median moving range over d4.
+    MedianRange,
+    /// Single values: the root of half the mean squared successive difference, over c4' unless that is off.
+    Mssd,
+}
+
+impl WithinSigma {
+    /// The method that [`WithinSigma::Auto`] stands for.
+    pub fn resolve(self, single_values: bool) -> WithinSigma {
+        match self {
+            WithinSigma::Auto if single_values => WithinSigma::Ranges,
+            WithinSigma::Auto => WithinSigma::Pooled,
+            other => other,
+        }
+    }
+}
+
+/// How the deviation of the subgroup means is estimated for a between/within analysis (T775).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BetweenSigma {
+    /// The mean moving range of the means over d2.
     #[default]
     Ranges,
-    /// The pooled standard deviation of the subgroups over c4 (subgroups of 2 or more).
-    Pooled,
-    /// S bar: the mean subgroup standard deviation over c4 (T596; subgroups of 2 or more; weighted for unequal sizes,
-    /// see [`sbar_of_groups`]).
-    Sbar,
+    /// Their median moving range over d4.
+    MedianRange,
+    /// The root of half their mean squared successive difference.
+    Mssd,
+}
+
+/// How the indices of a fitted lognormal or Weibull distribution are computed (T775).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NonnormalMethod {
+    /// From the normal points of the shares below the limits.
+    #[default]
+    ZScore,
+    /// From the 0.135, 50 and 99.865 percentiles (ISO 22514).
+    Iso,
 }
 
 /// Choices beyond the model (T419).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CapOptions {
-    /// Box-Cox: this lambda instead of the maximum-likelihood one.
+    /// Box-Cox: this lambda instead of the estimated one.
     pub lambda: Option<f64>,
-    /// The target for Cpm.
+    /// Box-Cox: the estimated lambda is rounded to the nearest multiple of 0.5 (T775).
+    pub round_lambda: bool,
+    /// The target for Cpm, CCpk and the test of the mean.
     pub target: Option<f64>,
-    /// The confidence level of the Pp and Ppk intervals (T425), 0.95 by default.
+    /// The confidence level of the intervals (T425), 0.95 by default.
     pub confidence: f64,
     /// The within standard deviation (T523).
     pub within: WithinSigma,
-    /// Lower confidence bounds only (T525): each interval's lower end is the one-sided bound at the level (the lower
-    /// end of the two-sided interval at `2 confidence - 1`), the upper end NaN. Needs a level above 0.5.
+    /// The number of neighbours in a moving range, 2 to 25 (T775).
+    pub moving_range: usize,
+    /// The between/within analysis: Cp, Cpk and what belongs to them use the deviation between and within the subgroups
+    /// instead of the within one (T775).
+    pub between: Option<BetweenSigma>,
+    /// The pooled, S bar and MSSD within deviations are divided by their unbiasing constants (T775).
+    pub unbias_within: bool,
+    /// The overall deviation is divided by c4 (T775).
+    pub unbias_overall: bool,
+    /// The multiplier of the sigma tolerance: `Cp = (USL - LSL) / (tolerance * s)` (T775).
+    pub tolerance: f64,
+    /// A known mean and within deviation in place of the estimates (T775; the normal model only).
+    pub mean: Option<f64>,
+    pub sigma: Option<f64>,
+    /// The method of the lognormal and Weibull models (T775).
+    pub nonnormal: NonnormalMethod,
+    /// One-sided bounds only (T525): the lower ends of the indices and Z values, and the upper ends of the parts per
+    /// million, each at the confidence level; the other ends are NaN. Needs a level above 0.5.
     pub one_sided: bool,
 }
 
 impl Default for CapOptions {
     fn default() -> Self {
-        CapOptions { lambda: None, target: None, confidence: 0.95, within: WithinSigma::Ranges, one_sided: false }
+        CapOptions {
+            lambda: None,
+            round_lambda: true,
+            target: None,
+            confidence: 0.95,
+            within: WithinSigma::Auto,
+            moving_range: 2,
+            between: None,
+            unbias_within: true,
+            unbias_overall: false,
+            tolerance: 6.0,
+            mean: None,
+            sigma: None,
+            nonnormal: NonnormalMethod::ZScore,
+            one_sided: false,
+        }
     }
 }
 
@@ -247,6 +324,10 @@ pub struct Capability {
     pub sd_overall: f64,
     /// NaN for a nonnormal model.
     pub sd_within: f64,
+    /// The deviation between the subgroups (T775; NaN without a between/within analysis).
+    pub sd_between: f64,
+    /// The deviation behind Cp and Cpk: the within one, or the between/within one.
+    pub sd_potential: f64,
     /// The fitted parameters: `[mean, sd]`, `[log mean, log sd]` or `[shape, scale]`. Box-Cox adds lambda, the geometric
     /// mean of the values and the mean and sd of the transformed values over it; Johnson its transformation.
     pub params: Vec<f64>,
@@ -254,6 +335,8 @@ pub struct Capability {
     pub cpl: f64,
     pub cpu: f64,
     pub cpk: f64,
+    /// Cpk about the target, or the middle of the limits without one, or the mean with one limit (T775).
+    pub ccpk: f64,
     pub pp: f64,
     pub ppl: f64,
     pub ppu: f64,
@@ -262,8 +345,10 @@ pub struct Capability {
     pub expected_overall: Ppm,
     /// NaN for a nonnormal model.
     pub expected_within: Ppm,
-    /// Cpm with the target (NaN without a target or a limit, or for the lognormal and Weibull models).
+    /// Cpm with the target (NaN without a target, or for the lognormal and Weibull models).
     pub cpm: f64,
+    /// The p-value of the t test of the mean against the target (T775; NaN where Cpm is).
+    pub p_target: f64,
     /// The Box-Cox lambda (NaN for the other models).
     pub lambda: f64,
     /// The Johnson transformation (T461; `None` for the other models).
@@ -272,9 +357,8 @@ pub struct Capability {
     pub pp_ci: (f64, f64),
     /// The confidence interval of Ppk (T425).
     pub ppk_ci: (f64, f64),
-    /// The degrees of freedom of the within sigma (T522; NaN for the lognormal and Weibull models): those of a
-    /// chi-square with the same relative variance (see [`within_df`]), or `sum (n_i - 1)` for the pooled deviation
-    /// (T523).
+    /// The degrees of freedom of [`Capability::sd_potential`] (T522, T775; NaN for the lognormal and Weibull models and
+    /// for a given deviation).
     pub within_df: f64,
     /// The confidence interval of Cp (T522; chi-square with [`Capability::within_df`] degrees of freedom).
     pub cp_ci: (f64, f64),
@@ -282,6 +366,12 @@ pub struct Capability {
     pub cpk_ci: (f64, f64),
     /// The confidence interval of Cpm (T522; Boyles's chi-square, NaN without Cpm).
     pub cpm_ci: (f64, f64),
+    /// The benchmark Z values and the limits of the parts per million, with the deviation of Cp and with the overall one
+    /// (T775).
+    pub bench_within: Bench,
+    pub bench_overall: Bench,
+    /// The method of the within deviation; `None` when it was given or for the lognormal and Weibull models.
+    pub within: Option<WithinSigma>,
 }
 
 /// Why the capability could not be computed.
@@ -290,8 +380,13 @@ pub enum CapabilityError {
     NoLimits,
     LimitsReversed,
     TooFewValues,
-    BadSubgroup(usize),
+    BadSubgroup,
+    /// A subgroup too large for the constants of its range (T775).
+    GroupTooLarge(usize),
+    BadMovingRange(usize),
     NoSpread,
+    /// The within deviation is 0 although the values vary (T775).
+    NoWithinSpread,
     NoFit(String),
     /// Box-Cox needs every value above 0.
     NotPositive,
@@ -303,6 +398,12 @@ pub enum CapabilityError {
     NoJohnson,
     /// The pooled within deviation needs subgroups of 2 or more (T523).
     PooledNeedsSubgroups,
+    /// The median moving range and the MSSD are for single values (T775).
+    NeedsSingleValues,
+    BetweenNeedsSubgroups,
+    BadTolerance,
+    BadHistorical,
+    HistoricalModel,
     /// The subgroup sizes do not add up to the values (T587).
     GroupsMismatch,
 }
@@ -312,9 +413,29 @@ impl std::fmt::Display for CapabilityError {
         match self {
             CapabilityError::NoLimits => f.write_str("give a lower or an upper specification limit"),
             CapabilityError::LimitsReversed => f.write_str("the lower specification limit must be below the upper"),
-            CapabilityError::TooFewValues => f.write_str("at least 2 values (and one complete subgroup) are needed"),
-            CapabilityError::BadSubgroup(n) => {
-                write!(f, "the subgroup size must be 1 to {} (got {n})", qc::MAX_GROUP)
+            CapabilityError::TooFewValues => {
+                f.write_str("there are too few values (at least 2, and as many as a moving range spans)")
+            }
+            CapabilityError::BadSubgroup => f.write_str("the subgroup size must be 1 or more"),
+            CapabilityError::GroupTooLarge(n) => {
+                write!(f, "the mean range takes subgroups of up to {MAX_RANGE} values (one has {n})")
+            }
+            CapabilityError::BadMovingRange(n) => {
+                write!(f, "a moving range spans 2 to {MAX_RANGE} values (got {n})")
+            }
+            CapabilityError::NoWithinSpread => f.write_str("the within deviation is 0: choose another method for it"),
+            CapabilityError::NeedsSingleValues => {
+                f.write_str("the median moving range and the MSSD are for single values, without subgroups")
+            }
+            CapabilityError::BetweenNeedsSubgroups => {
+                f.write_str("the between/within analysis needs 2 or more subgroups of 2 or more values")
+            }
+            CapabilityError::BadTolerance => f.write_str("the tolerance must be a number of sigmas above 0"),
+            CapabilityError::BadHistorical => {
+                f.write_str("the historical mean must be a number and the historical deviation one above 0")
+            }
+            CapabilityError::HistoricalModel => {
+                f.write_str("a historical mean or deviation goes with the normal model")
             }
             CapabilityError::NoSpread => f.write_str("the values do not vary"),
             CapabilityError::NoFit(e) => write!(f, "the distribution could not be fitted: {e}"),
@@ -430,40 +551,35 @@ fn mean_log(x: &[f64]) -> f64 {
     crate::util::mean(&x.iter().map(|v| v.ln()).collect::<Vec<_>>())
 }
 
-/// The profile log-likelihood of `lambda` for values above 0 whose geometric mean is 1 (up to a constant).
-fn boxcox_llf(x: &[f64], lambda: f64) -> f64 {
-    let n = x.len() as f64;
-    let y: Vec<f64> = x.iter().map(|v| boxcox(*v, lambda)).collect();
-    let mean = crate::util::mean(&y);
-    let var = y.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n;
-    if var > 0.0 { -n / 2.0 * var.ln() } else { f64::NEG_INFINITY }
-}
-
-/// The maximum-likelihood Box-Cox lambda of values above 0, searched in [-5, 5]: the best of a grid of 0.05, then a
-/// golden-section search around it.
-pub fn boxcox_lambda(x: &[f64]) -> f64 {
-    let centre = mean_log(x);
-    let x = &x.iter().map(|v| (v.ln() - centre).exp()).collect::<Vec<_>>()[..];
-    let grid = (-100..=100).map(|i| f64::from(i) * 0.05);
-    let best = grid.fold((0.0, f64::NEG_INFINITY), |(bl, bv), l| {
-        let v = boxcox_llf(x, l);
-        if v > bv { (l, v) } else { (bl, bv) }
-    });
-    let (mut a, mut b) = ((best.0 - 0.05).max(-5.0), (best.0 + 0.05).min(5.0));
+/// The Box-Cox lambda of values above 0 by OriginLab's published "Algorithm for Data Transformation": the one in [-5, 5]
+/// that leaves the least deviation of the values `(x^lambda - 1) / (lambda G^(lambda - 1))` with the geometric mean `G`,
+/// found by golden section search over that whole range. The deviation is the pooled one of the subgroups, or for single
+/// values the mean moving range of two.
+pub fn boxcox_lambda(x: &[f64], sizes: Option<&[usize]>) -> f64 {
+    let centre = mean_log(x).exp();
+    let logs: Vec<f64> = x.iter().map(|v| ln_ratio(*v, centre)).collect();
+    let deviation = |lambda: f64| {
+        let y: Vec<f64> = logs.iter().map(|l| boxcox_of_log(*l, lambda)).collect();
+        match sizes {
+            Some(sizes) => sigma::groups(&y, sizes).map(spread).sum::<f64>(),
+            None => y.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>(),
+        }
+    };
+    let (mut a, mut b) = (-5.0, 5.0);
     let g = (5f64.sqrt() - 1.0) / 2.0;
     let (mut c, mut d) = (b - g * (b - a), a + g * (b - a));
-    let (mut fc, mut fd) = (boxcox_llf(x, c), boxcox_llf(x, d));
-    while b - a > 1e-12 {
+    let (mut fc, mut fd) = (deviation(c), deviation(d));
+    while b - a > 1e-9 {
         if fc > fd {
-            b = d;
-            (d, fd) = (c, fc);
-            c = b - g * (b - a);
-            fc = boxcox_llf(x, c);
-        } else {
             a = c;
             (c, fc) = (d, fd);
             d = a + g * (b - a);
-            fd = boxcox_llf(x, d);
+            fd = deviation(d);
+        } else {
+            b = d;
+            (d, fd) = (c, fc);
+            c = b - g * (b - a);
+            fc = deviation(c);
         }
     }
     (a + b) / 2.0
@@ -478,151 +594,24 @@ fn normal() -> Normal {
     Normal::new(0.0, 1.0).expect("the standard normal")
 }
 
-/// The largest value minus the smallest; 0 for values that are equal up to rounding.
-fn range(g: &[f64]) -> f64 {
-    if spread(g) <= 0.0 {
-        return 0.0;
+/// The interval `index * sqrt(chi2(p, nu) / nu)`, or its lower end alone.
+fn chi_interval(index: f64, nu: f64, level: Level) -> (f64, f64) {
+    if !index.is_finite() || !nu.is_finite() {
+        return (f64::NAN, f64::NAN);
     }
-    let (lo, hi) = g.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
-    hi - lo
+    let at = |p: f64| index * (crate::tails::chi2_point(nu, p).0 / nu).sqrt();
+    let (a, b) = (at(level.tail()), at(1.0 - level.tail()));
+    // An index below 0 (a target outside the limits) turns the ends round.
+    (a.min(b), if level.one_sided { f64::NAN } else { a.max(b) })
 }
 
-/// The within standard deviation: `R bar / d2` of complete subgroups of `n`, or the mean moving range of two
-/// over `d2(2)` for `n = 1`. `None` without a complete subgroup.
-pub fn within_sd(x: &[f64], n: usize) -> Option<f64> {
-    let ranges: Vec<f64> =
-        if n == 1 { x.windows(2).map(range).collect() } else { x.chunks_exact(n).map(range).collect() };
-    if ranges.is_empty() {
-        return None;
+/// Bissell's interval `index -+ z sqrt(1 / (n h^2) + index^2 / 2 nu)` with `h` half the tolerance, or its lower end alone.
+fn normal_interval(index: f64, n: f64, half_tolerance: f64, nu: f64, level: Level) -> (f64, f64) {
+    if !index.is_finite() || !nu.is_finite() {
+        return (f64::NAN, f64::NAN);
     }
-    let rbar = ranges.iter().sum::<f64>() / ranges.len() as f64;
-    Some(rbar / qc::d2(n.max(2))?)
-}
-
-/// The pooled within standard deviation (T523): the values cut into subgroups of `m` in row order (a short last one
-/// kept), `s_p = sqrt(sum over subgroups of sum (x - subgroup mean)^2 / d)` with `d = sum (n_i - 1)`, divided by
-/// `c4(d + 1)` so that it is unbiased for normal data. Returns the estimate and `d`; `None` when `d` is 0 or `m` is 1.
-pub fn pooled_sd(x: &[f64], m: usize) -> Option<(f64, f64)> {
-    if m < 2 {
-        return None;
-    }
-    let (mut ss, mut d) = (0.0, 0usize);
-    for g in x.chunks(m) {
-        ss += spread(g);
-        d += g.len() - 1;
-    }
-    if d == 0 {
-        return None;
-    }
-    let df = d as f64;
-    Some(((ss / df).sqrt() / c4(df + 1.0), df))
-}
-
-/// The within sigma of subgroups of the given sizes from their ranges (T587): `sum f_i R_i / d2(n_i) / sum f_i` with
-/// `f_i = d2(n_i)^2 / d3(n_i)^2` (the inverse relative variance of `R_i / d2`, so equal sizes give `R bar / d2`), and
-/// `sum f_i / 2` degrees of freedom (Patnaik, as [`within_df`]). Subgroups of one value are left out.
-pub fn ranges_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), CapabilityError> {
-    let (mut num, mut den, mut at) = (0.0, 0.0, 0);
-    for &m in sizes {
-        let g = &x[at..at + m];
-        at += m;
-        if m < 2 {
-            continue;
-        }
-        let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return Err(CapabilityError::BadSubgroup(m)) };
-        let f = d2 * d2 / (d3 * d3);
-        num += f * range(g) / d2;
-        den += f;
-    }
-    if den == 0.0 {
-        return Err(CapabilityError::TooFewValues);
-    }
-    Ok((num / den, den / 2.0))
-}
-
-/// The S bar within sigma of subgroups of the given sizes (T596): `sum h_i s_i / c4(n_i) / sum h_i` with
-/// `h_i = c4(n_i)^2 / (1 - c4(n_i)^2)`, the inverse relative variance of the unbiased `s_i / c4(n_i)` (equal sizes give
-/// S bar / c4), and `sum h_i / 2` degrees of freedom (the chi-square with that relative variance). Subgroups of one value
-/// are left out.
-pub fn sbar_of_groups(x: &[f64], sizes: &[usize]) -> Result<(f64, f64), CapabilityError> {
-    let (mut num, mut den, mut at) = (0.0, 0.0, 0);
-    for &m in sizes {
-        let g = &x[at..at + m];
-        at += m;
-        if m < 2 {
-            continue;
-        }
-        let s = (spread(g) / (m - 1) as f64).sqrt();
-        let c = c4(m as f64);
-        let h = c * c / (1.0 - c * c);
-        num += h * s / c;
-        den += h;
-    }
-    if den == 0.0 {
-        return Err(CapabilityError::PooledNeedsSubgroups);
-    }
-    Ok((num / den, den / 2.0))
-}
-
-/// The pooled within sigma of subgroups of the given sizes over c4 and its `sum (n_i - 1)` degrees of freedom (T587);
-/// `None` without a subgroup of two values or more.
-pub fn pooled_of_groups(x: &[f64], sizes: &[usize]) -> Option<(f64, f64)> {
-    let (mut ss, mut d, mut at) = (0.0, 0usize, 0);
-    for &m in sizes {
-        let g = &x[at..at + m];
-        at += m;
-        if m == 0 {
-            continue;
-        }
-        ss += spread(g);
-        d += m - 1;
-    }
-    (d > 0).then(|| {
-        let df = d as f64;
-        ((ss / df).sqrt() / c4(df + 1.0), df)
-    })
-}
-
-/// The unbiasing constant c4 of a standard deviation from `n` values: `sqrt(2 / (n - 1)) G(n / 2) / G((n - 1) / 2)`.
-pub fn c4(n: f64) -> f64 {
-    use statrs::function::gamma::ln_gamma;
-    (2.0 / (n - 1.0)).sqrt() * (ln_gamma(n / 2.0) - ln_gamma((n - 1.0) / 2.0)).exp()
-}
-
-/// The degrees of freedom of the within sigma of `n` values (T522): `nu` such that the estimate's relative variance is
-/// that of a sample standard deviation with `nu` degrees of freedom, `Var(s_hat) / sigma^2 = 1 / (2 nu)`. For `k`
-/// complete subgroups of `m` the ranges are independent: `nu = k d2^2 / (2 d3^2)` (Patnaik; about Duncan's
-/// `0.9 k (m - 1)`). For the moving ranges of two of `n` values (`r = n - 1` of them) neighbours share a value: the
-/// correlation of `|Z1|` and `|Z2|` for normals of correlation -1/2 is `rho = (sqrt(3)/2 + pi/12 - 1) / (pi/2 - 1)`, so
-/// `Var(MR bar) = d3^2 sigma^2 (r + 2 (r - 1) rho) / r^2` and `nu = r^2 d2^2 / (2 d3^2 (r + 2 (r - 1) rho))` (about
-/// `0.60 (n - 1)`). NaN when there is no range.
-pub fn within_df(n: usize, subgroup: usize) -> f64 {
-    let m = subgroup.max(2);
-    let (Some(d2), Some(d3)) = (qc::d2(m), qc::d3(m)) else { return f64::NAN };
-    let ratio = d2 * d2 / (2.0 * d3 * d3);
-    if subgroup == 1 {
-        let r = n.saturating_sub(1) as f64;
-        if r < 1.0 {
-            return f64::NAN;
-        }
-        let pi = std::f64::consts::PI;
-        let rho = (3f64.sqrt() / 2.0 + pi / 12.0 - 1.0) / (pi / 2.0 - 1.0);
-        r * r * ratio / (r + 2.0 * (r - 1.0) * rho)
-    } else {
-        let k = (n / subgroup) as f64;
-        if k < 1.0 { f64::NAN } else { k * ratio }
-    }
-}
-
-/// The chi-square interval `index * sqrt(chi2(p, nu) / nu)` at both ends.
-fn chi_interval(index: f64, nu: f64, confidence: f64) -> (f64, f64) {
-    let a = 1.0 - confidence;
-    match ChiSquared::new(nu) {
-        Ok(chi) if index.is_finite() => {
-            (index * (chi.inverse_cdf(a / 2.0) / nu).sqrt(), index * (chi.inverse_cdf(1.0 - a / 2.0) / nu).sqrt())
-        }
-        _ => (f64::NAN, f64::NAN),
-    }
+    let half = level.z() * (1.0 / (n * half_tolerance.powi(2)) + index * index / (2.0 * nu)).sqrt();
+    (index - half, if level.one_sided { f64::NAN } else { index + half })
 }
 
 /// The capability of the finite `values` (in row order) against the limits.
@@ -636,110 +625,113 @@ pub fn capability(
     capability_with(values, lsl, usl, subgroup, model, CapOptions::default())
 }
 
-/// The normal indices of `x` (transformed values for Box-Cox) against the limits on the same scale.
-fn normal_capability(
-    x: &[f64],
+/// Values and limits on one scale: the original one, or that of a transformation to normal values.
+struct Scaled<'a> {
+    x: &'a [f64],
     lsl: Option<f64>,
     usl: Option<f64>,
-    subgroup: usize,
-    observed: Ppm,
     target: Option<f64>,
-    confidence: f64,
-    within: WithinSigma,
-    sizes: Option<&[usize]>,
-) -> Result<Capability, CapabilityError> {
-    let n = x.len();
-    let mean = crate::util::mean(x);
-    let sd_overall = (spread(x) / (n - 1) as f64).sqrt();
-    if sd_overall <= 0.0 {
+    /// The sizes of the subgroups; `None` for single values.
+    sizes: Option<&'a [usize]>,
+}
+
+/// The normal indices of the values against the limits.
+fn normal_capability(s: &Scaled<'_>, observed: Ppm, o: &CapOptions) -> Result<Capability, CapabilityError> {
+    let x = s.x;
+    let n = x.len() as f64;
+    let sample_mean = crate::util::mean(x);
+    let sample_sd = (spread(x) / (n - 1.0)).sqrt();
+    if sample_sd <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }
-    let (lo, hi) = (lsl.unwrap_or(f64::NAN), usl.unwrap_or(f64::NAN));
-    let (sd_within, given_df) = match (sizes, within) {
-        (Some(s), WithinSigma::Ranges) => ranges_of_groups(x, s)?,
-        (Some(s), WithinSigma::Pooled) => pooled_of_groups(x, s).ok_or(CapabilityError::TooFewValues)?,
-        (None, WithinSigma::Ranges) => (within_sd(x, subgroup).ok_or(CapabilityError::TooFewValues)?, f64::NAN),
-        (None, WithinSigma::Pooled) => pooled_sd(x, subgroup).ok_or(CapabilityError::PooledNeedsSubgroups)?,
-        (Some(s), WithinSigma::Sbar) => sbar_of_groups(x, s)?,
-        (None, WithinSigma::Sbar) => {
-            if subgroup < 2 {
-                return Err(CapabilityError::PooledNeedsSubgroups);
-            }
-            // Complete subgroups only, as for R bar.
-            let sizes = vec![subgroup; x.len() / subgroup];
-            sbar_of_groups(&x[..sizes.len() * subgroup], &sizes)?
-        }
+    let mean = o.mean.unwrap_or(sample_mean);
+    let sd_overall = if o.unbias_overall { sample_sd / sigma::c4(n) } else { sample_sd };
+    let how = o.within.resolve(s.sizes.is_none());
+    let (sd_within, mut within_df) = match (o.sigma, s.sizes) {
+        // A given deviation has no degrees of freedom, and so no intervals.
+        (Some(given), _) => (given, f64::NAN),
+        (None, Some(sizes)) => sigma::subgroup_sd(x, sizes, how, o.unbias_within)?,
+        (None, None) => sigma::successive_sd(x, how, o.moving_range, o.unbias_within)?,
     };
-    if sd_within <= 0.0 {
-        return Err(CapabilityError::NoSpread);
+    let (mut sd_between, mut potential) = (f64::NAN, sd_within);
+    if let Some(between) = o.between {
+        let sizes = s.sizes.ok_or(CapabilityError::BetweenNeedsSubgroups)?;
+        let (sb, df) = sigma::between_sd(x, sizes, sd_within, between, o.moving_range, o.unbias_within)?;
+        sd_between = sb;
+        potential = sd_within.hypot(sb);
+        within_df = if o.sigma.is_some() { f64::NAN } else { df };
     }
-    let indices = |s: f64| {
-        let lower = (mean - lo) / (3.0 * s);
-        let upper = (hi - mean) / (3.0 * s);
-        ((hi - lo) / (6.0 * s), lower, upper, min_of(lower, upper))
+    if potential <= 0.0 {
+        return Err(CapabilityError::NoWithinSpread);
+    }
+    let (lo, hi) = (s.lsl.unwrap_or(f64::NAN), s.usl.unwrap_or(f64::NAN));
+    let (whole, half) = (o.tolerance, o.tolerance / 2.0);
+    let level = Level { confidence: o.confidence, one_sided: o.one_sided };
+    let side = |d: f64| ((mean - lo) / d, (hi - mean) / d);
+    let indices = |d: f64| {
+        let (zl, zu) = side(d);
+        ((hi - lo) / (whole * d), zl / half, zu / half, min_of(zl, zu) / half)
     };
-    let (cp, cpl, cpu, cpk) = indices(sd_within);
+    let (cp, cpl, cpu, cpk) = indices(potential);
     let (pp, ppl, ppu, ppk) = indices(sd_overall);
-    let tails = |s: f64| {
-        Ppm::of(lsl.map_or(0.0, |l| normal().cdf((l - mean) / s)), usl.map_or(0.0, |u| normal().sf((u - mean) / s)))
+    // The nearer limit from `m`, over half the tolerance and the deviation `d`.
+    let nearest = |m: f64, d: f64| min_of(m - lo, hi - m) / (half * d);
+    let centre = match (s.target, s.lsl.is_some() && s.usl.is_some()) {
+        (Some(t), _) => t,
+        (None, true) => lo + (hi - lo) / 2.0,
+        (None, false) => sample_mean,
     };
-    let cpm = target.map_or(f64::NAN, |t| (hi - lo) / (6.0 * (sd_overall.powi(2) + (mean - t).powi(2)).sqrt()));
-    let (pp_ci, ppk_ci) = intervals(pp, ppk, n, confidence);
-    // The within indices (T522): chi-square and Bissell with the within sigma's degrees of freedom; Cpm by Boyles.
-    let within_df = if within != WithinSigma::Ranges || sizes.is_some() { given_df } else { within_df(n, subgroup) };
-    let cp_ci = chi_interval(cp, within_df, confidence);
-    let cpk_ci = if within_df.is_finite() && cpk.is_finite() {
-        let half = normal().inverse_cdf(1.0 - (1.0 - confidence) / 2.0)
-            * (1.0 / (9.0 * n as f64) + cpk * cpk / (2.0 * within_df)).sqrt();
-        (cpk - half, cpk + half)
-    } else {
-        (f64::NAN, f64::NAN)
+    let (mut cpm, mut cpm_ci, mut p_target) = (f64::NAN, (f64::NAN, f64::NAN), f64::NAN);
+    if let Some(t) = s.target {
+        let off = sample_mean - t;
+        // sum (x - T)^2 / n about the mean: the sum of squares there, and the distance of the mean.
+        cpm = nearest(t, (spread(x) / n).sqrt().hypot(off));
+        let a2 = (off / sd_overall).powi(2);
+        cpm_ci = chi_interval(cpm, n * (1.0 + a2).powi(2) / (1.0 + 2.0 * a2), level);
+        p_target = crate::hypothesis::ttest_one(x, t, crate::hypothesis::Tail::Two, 0.05).map_or(f64::NAN, |r| r.p);
+    }
+    let bench_of = |d: f64, nu: f64| {
+        let (zl, zu) = side(d);
+        bench::bench(zl, zu, n, nu, level)
     };
-    let cpm_ci = match target {
-        Some(t) if cpm.is_finite() => {
-            let d2 = ((mean - t) / sd_overall).powi(2);
-            let nu = n as f64 * (1.0 + d2).powi(2) / (1.0 + 2.0 * d2);
-            chi_interval(cpm, nu, confidence)
-        }
-        _ => (f64::NAN, f64::NAN),
+    let expected_of = |d: f64| {
+        let (zl, zu) = side(d);
+        bench::expected(zl, zu)
     };
     Ok(Capability {
-        n,
+        n: x.len(),
         mean,
         sd_overall,
         sd_within,
+        sd_between,
+        sd_potential: potential,
         params: vec![mean, sd_overall],
         cp,
         cpl,
         cpu,
         cpk,
+        ccpk: nearest(centre, potential),
         pp,
         ppl,
         ppu,
         ppk,
         observed,
-        expected_overall: tails(sd_overall),
-        expected_within: tails(sd_within),
+        expected_overall: expected_of(sd_overall),
+        expected_within: expected_of(potential),
         cpm,
+        p_target,
         lambda: f64::NAN,
         johnson: None,
-        pp_ci,
-        ppk_ci,
+        pp_ci: chi_interval(pp, n - 1.0, level),
+        ppk_ci: normal_interval(ppk, n, half, n - 1.0, level),
         within_df,
-        cp_ci,
-        cpk_ci,
+        cp_ci: chi_interval(cp, within_df, level),
+        cpk_ci: normal_interval(cpk, n, half, within_df, level),
         cpm_ci,
+        bench_within: bench_of(potential, within_df),
+        bench_overall: bench_of(sd_overall, n - 1.0),
+        within: if o.sigma.is_some() { None } else { Some(how) },
     })
-}
-
-/// The intervals of Pp (chi-square, exact for normal data) and Ppk (Bissell) at `confidence` from `n` values.
-fn intervals(pp: f64, ppk: f64, n: usize, confidence: f64) -> ((f64, f64), (f64, f64)) {
-    let df = (n - 1) as f64;
-    let a = 1.0 - confidence;
-    let Ok(chi) = ChiSquared::new(df) else { return ((f64::NAN, f64::NAN), (f64::NAN, f64::NAN)) };
-    let pp_ci = (pp * (chi.inverse_cdf(a / 2.0) / df).sqrt(), pp * (chi.inverse_cdf(1.0 - a / 2.0) / df).sqrt());
-    let half = normal().inverse_cdf(1.0 - a / 2.0) * (1.0 / (9.0 * n as f64) + ppk * ppk / (2.0 * df)).sqrt();
-    (pp_ci, (ppk - half, ppk + half))
 }
 
 /// The smaller of two indices, the other one when either is missing.
@@ -751,7 +743,8 @@ fn min_of(a: f64, b: f64) -> f64 {
     }
 }
 
-/// [`capability`] with a Box-Cox lambda and a Cpm target (T419).
+/// [`capability`] with options. The values are cut into subgroups of `subgroup` in row order (a short last one is kept);
+/// 1 means single values.
 pub fn capability_with(
     values: &[f64],
     lsl: Option<f64>,
@@ -760,14 +753,19 @@ pub fn capability_with(
     model: CapModel,
     options: CapOptions,
 ) -> Result<Capability, CapabilityError> {
-    capability_impl(values, lsl, usl, subgroup, model, options, None)
+    if subgroup == 0 {
+        return Err(CapabilityError::BadSubgroup);
+    }
+    let n = values.iter().filter(|v| v.is_finite()).count();
+    let mut sizes = vec![subgroup; n / subgroup];
+    if !n.is_multiple_of(subgroup) {
+        sizes.push(n % subgroup);
+    }
+    capability_grouped(values, lsl, usl, &sizes, model, options)
 }
 
 /// [`capability_with`] with subgroups of the given sizes (T587): `sizes` partitions the finite `values` in order (a
-/// subgroup ID column's consecutive runs). The within sigma is then, for ranges, the weighted mean of `R_i / d2(n_i)`
-/// with weights `f_i = d2(n_i)^2 / d3(n_i)^2` (subgroups of 1 left out, more than 10 refused) with `sum f_i / 2`
-/// degrees of freedom, or the pooled deviation over c4 with `sum (n_i - 1)` (see [`ranges_of_groups`],
-/// [`pooled_of_groups`]).
+/// subgroup ID column's consecutive runs). Sizes of 1 only are single values.
 pub fn capability_grouped(
     values: &[f64],
     lsl: Option<f64>,
@@ -776,51 +774,10 @@ pub fn capability_grouped(
     model: CapModel,
     options: CapOptions,
 ) -> Result<Capability, CapabilityError> {
-    capability_impl(values, lsl, usl, 0, model, options, Some(sizes))
-}
-
-fn capability_impl(
-    values: &[f64],
-    lsl: Option<f64>,
-    usl: Option<f64>,
-    subgroup: usize,
-    model: CapModel,
-    options: CapOptions,
-    sizes: Option<&[usize]>,
-) -> Result<Capability, CapabilityError> {
-    if !options.one_sided {
-        return capability_two_sided(values, lsl, usl, subgroup, model, options, sizes);
-    }
-    // One-sided lower bounds at 1 - a are the lower ends of the two-sided intervals at 1 - 2a (T525).
-    if !(options.confidence > 0.5 && options.confidence < 1.0) {
-        return Err(CapabilityError::BadConfidence);
-    }
-    let two = CapOptions { confidence: 2.0 * options.confidence - 1.0, ..options };
-    let mut c = capability_two_sided(values, lsl, usl, subgroup, model, two, sizes)?;
-    for ci in [&mut c.pp_ci, &mut c.ppk_ci, &mut c.cp_ci, &mut c.cpk_ci, &mut c.cpm_ci] {
-        ci.1 = f64::NAN;
-    }
-    Ok(c)
-}
-
-/// [`capability_with`] with two-sided intervals, and the subgroup sizes of [`capability_grouped`] if given.
-fn capability_two_sided(
-    values: &[f64],
-    lsl: Option<f64>,
-    usl: Option<f64>,
-    subgroup: usize,
-    model: CapModel,
-    options: CapOptions,
-    sizes: Option<&[usize]>,
-) -> Result<Capability, CapabilityError> {
-    let target = options.target.filter(|t| t.is_finite());
-    let confidence = options.confidence;
-    let within = options.within;
-    if !(confidence > 0.0 && confidence < 1.0) {
-        return Err(CapabilityError::BadConfidence);
-    }
+    check(model, &options)?;
     let lsl = lsl.filter(|v| v.is_finite());
     let usl = usl.filter(|v| v.is_finite());
+    let target = options.target.filter(|t| t.is_finite());
     if lsl.is_none() && usl.is_none() {
         return Err(CapabilityError::NoLimits);
     }
@@ -829,36 +786,24 @@ fn capability_two_sided(
     {
         return Err(CapabilityError::LimitsReversed);
     }
-    if sizes.is_none() && !(1..=qc::MAX_GROUP).contains(&subgroup) {
-        return Err(CapabilityError::BadSubgroup(subgroup));
-    }
     let x: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
-    if let Some(s) = sizes
-        && s.iter().sum::<usize>() != x.len()
-    {
+    let n = x.len();
+    if sizes.iter().sum::<usize>() != n {
         return Err(CapabilityError::GroupsMismatch);
     }
-    let n = x.len();
     if n < 2 {
         return Err(CapabilityError::TooFewValues);
     }
-    let mean = crate::util::mean(&x);
-    let sd_overall = (spread(&x) / (n - 1) as f64).sqrt();
-    if sd_overall <= 0.0 {
+    if spread(&x) <= 0.0 {
         return Err(CapabilityError::NoSpread);
     }
-    let lo = lsl.unwrap_or(f64::NAN);
-    let hi = usl.unwrap_or(f64::NAN);
+    let sizes = sizes.iter().any(|m| *m > 1).then_some(sizes);
     let observed = Ppm::of(
         lsl.map_or(0.0, |l| x.iter().filter(|v| **v < l).count() as f64 / n as f64),
         usl.map_or(0.0, |u| x.iter().filter(|v| **v > u).count() as f64 / n as f64),
     );
-    let nan_ppm = Ppm { below: f64::NAN, above: f64::NAN, total: f64::NAN };
     match model {
-        CapModel::Normal => {
-            let both = lsl.and(usl).and(target);
-            normal_capability(&x, lsl, usl, subgroup, observed, both, confidence, within, sizes)
-        }
+        CapModel::Normal => normal_capability(&Scaled { x: &x, lsl, usl, target, sizes }, observed, &options),
         CapModel::BoxCox => {
             if x.iter().any(|v| *v <= 0.0) {
                 return Err(CapabilityError::NotPositive);
@@ -866,22 +811,27 @@ fn capability_two_sided(
             let lambda = match options.lambda {
                 Some(l) if l.is_finite() => l,
                 Some(_) => return Err(CapabilityError::BadLambda),
-                None => boxcox_lambda(&x),
+                None => {
+                    let l = boxcox_lambda(&x, sizes);
+                    if options.round_lambda { (2.0 * l).round() / 2.0 + 0.0 } else { l }
+                }
             };
             let centre = mean_log(&x).exp();
             let near = |v: f64| boxcox_of_log(ln_ratio(v, centre), lambda);
-            let t = |v: f64| Some(near(v)).filter(|y| y.is_finite());
+            let t = |v: f64| (v >= 0.0).then(|| near(v)).filter(|y| y.is_finite());
             let y: Vec<f64> = x.iter().map(|v| near(*v)).collect();
-            let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
-            let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
-            // The indices do not depend on the factor and the shift; the mean and the deviations do. The curve is drawn
-            // with the mean and deviation before them.
+            let (l, u) = (lsl.and_then(t), usl.and_then(t));
+            let scaled = Scaled { x: &y, lsl: l, usl: u, target: target.and_then(t), sizes };
+            let mut c = normal_capability(&scaled, observed, &options)?;
+            // The indices do not depend on a factor and a shift; the mean and the deviations do. They are those of
+            // x^lambda = g^lambda (1 + lambda y), or of ln x = ln g + y. The curve is drawn with those of y.
             let near_params = [centre, c.mean, c.sd_overall];
-            let factor = (lambda * centre.ln()).exp();
-            c.mean = factor * c.mean + boxcox(centre, lambda);
-            c.sd_overall *= factor;
-            c.sd_within *= factor;
+            let power = (lambda * centre.ln()).exp();
+            let factor = if lambda == 0.0 { 1.0 } else { power * lambda.abs() };
+            c.mean = if lambda == 0.0 { centre.ln() + c.mean } else { power * (1.0 + lambda * c.mean) };
+            for d in [&mut c.sd_overall, &mut c.sd_within, &mut c.sd_between, &mut c.sd_potential] {
+                *d *= factor;
+            }
             c.params = vec![c.mean, c.sd_overall, lambda];
             c.params.extend(near_params);
             c.lambda = lambda;
@@ -891,9 +841,9 @@ fn capability_two_sided(
             let fit = johnson_fit(&x).ok_or(CapabilityError::NoJohnson)?;
             let t = |v: f64| Some(fit.transform(v)).filter(|y| y.is_finite());
             let y: Vec<f64> = x.iter().map(|v| fit.transform(*v)).collect();
-            let (tl, tu) = (lsl.and_then(t), usl.and_then(t));
-            let tt = target.and_then(t).filter(|_| tl.is_some() && tu.is_some());
-            let mut c = normal_capability(&y, tl, tu, subgroup, observed, tt, confidence, within, sizes)?;
+            let (l, u) = (lsl.and_then(t), usl.and_then(t));
+            let scaled = Scaled { x: &y, lsl: l, usl: u, target: target.and_then(t), sizes };
+            let mut c = normal_capability(&scaled, observed, &options)?;
             let code = match fit.family {
                 JohnsonFamily::Bounded => 0.0,
                 JohnsonFamily::Lognormal => 1.0,
@@ -904,151 +854,357 @@ fn capability_two_sided(
             Ok(c)
         }
         CapModel::Lognormal | CapModel::Weibull => {
-            let family = if model == CapModel::Lognormal { Family::Lognormal } else { Family::Weibull };
-            let params = estimate(family, &x).map_err(|e| CapabilityError::NoFit(e.to_string()))?;
-            let q = |p: f64| quantile(family, &params, p);
-            let (x_lo, x_med, x_hi) = (q(alpha()), q(0.5), q(1.0 - alpha()));
-            let ppl = (x_med - lo) / (x_med - x_lo);
-            let ppu = (hi - x_med) / (x_hi - x_med);
-            let expected_overall =
-                Ppm::of(lsl.map_or(0.0, |l| cdf(family, &params, l)), usl.map_or(0.0, |u| sf(family, &params, u)));
-            Ok(Capability {
-                n,
-                mean,
-                sd_overall,
-                sd_within: f64::NAN,
-                params,
-                cp: f64::NAN,
-                cpl: f64::NAN,
-                cpu: f64::NAN,
-                cpk: f64::NAN,
-                pp: (hi - lo) / (x_hi - x_lo),
-                ppl,
-                ppu,
-                ppk: min_of(ppl, ppu),
-                observed,
-                expected_overall,
-                expected_within: nan_ppm,
-                cpm: f64::NAN,
-                lambda: f64::NAN,
-                johnson: None,
-                pp_ci: (f64::NAN, f64::NAN),
-                ppk_ci: (f64::NAN, f64::NAN),
-                within_df: f64::NAN,
-                cp_ci: (f64::NAN, f64::NAN),
-                cpk_ci: (f64::NAN, f64::NAN),
-                cpm_ci: (f64::NAN, f64::NAN),
-            })
+            nonnormal_capability(&x, lsl, usl, observed, model, options.nonnormal)
         }
     }
+}
+
+/// Refuses options that have no meaning.
+fn check(model: CapModel, o: &CapOptions) -> Result<(), CapabilityError> {
+    if !(o.confidence > if o.one_sided { 0.5 } else { 0.0 } && o.confidence < 1.0) {
+        return Err(CapabilityError::BadConfidence);
+    }
+    if !(o.tolerance.is_finite() && o.tolerance > 0.0) {
+        return Err(CapabilityError::BadTolerance);
+    }
+    if !(2..=sigma::MAX_RANGE).contains(&o.moving_range) {
+        return Err(CapabilityError::BadMovingRange(o.moving_range));
+    }
+    if o.mean.is_some() || o.sigma.is_some() {
+        if model != CapModel::Normal {
+            return Err(CapabilityError::HistoricalModel);
+        }
+        if o.mean.is_some_and(|m| !m.is_finite()) || o.sigma.is_some_and(|s| !(s.is_finite() && s > 0.0)) {
+            return Err(CapabilityError::BadHistorical);
+        }
+    }
+    Ok(())
+}
+
+/// The logarithms of the shares of the fitted distribution below and above `v`.
+fn ln_shares(model: CapModel, params: &[f64], v: f64) -> (f64, f64) {
+    if v <= 0.0 {
+        return (f64::NEG_INFINITY, 0.0);
+    }
+    if model == CapModel::Lognormal {
+        let z = (v.ln() - params[0]) / params[1];
+        return (bench::ln_sf(-z), bench::ln_sf(z));
+    }
+    let ln_h = params[0] * ln_ratio(v, params[1]);
+    let h = ln_h.exp();
+    // ln(1 - e^-h), which is ln h for a small h.
+    let below = if h < 1e-8 { ln_h - h / 2.0 } else { (-(-h).exp_m1()).ln() };
+    (below, -h)
+}
+
+/// The overall indices of a fitted lognormal or Weibull distribution.
+fn nonnormal_capability(
+    x: &[f64],
+    lsl: Option<f64>,
+    usl: Option<f64>,
+    observed: Ppm,
+    model: CapModel,
+    method: NonnormalMethod,
+) -> Result<Capability, CapabilityError> {
+    let family = if model == CapModel::Lognormal { Family::Lognormal } else { Family::Weibull };
+    let params = estimate(family, x).map_err(|e| CapabilityError::NoFit(e.to_string()))?;
+    let lower = lsl.map_or((f64::NEG_INFINITY, 0.0), |v| ln_shares(model, &params, v));
+    let upper = usl.map_or((0.0, f64::NEG_INFINITY), |v| ln_shares(model, &params, v));
+    let (pp, ppl, ppu) = match method {
+        NonnormalMethod::ZScore => {
+            // The normal points of the shares. A limit that no value of the distribution can pass has none.
+            let zl = Some(-bench::z_of(lower.1, lower.0)).filter(|z| lsl.is_some() && z.is_finite());
+            let zu = Some(bench::z_of(upper.1, upper.0)).filter(|z| usl.is_some() && z.is_finite());
+            let (zl, zu) = (zl.unwrap_or(f64::NAN), zu.unwrap_or(f64::NAN));
+            ((zu + zl) / 6.0, zl / 3.0, zu / 3.0)
+        }
+        NonnormalMethod::Iso => {
+            let (lo, hi) = (lsl.unwrap_or(f64::NAN), usl.unwrap_or(f64::NAN));
+            let q = |p: f64| quantile(family, &params, p);
+            let (x_lo, x_med, x_hi) = (q(alpha()), q(0.5), q(1.0 - alpha()));
+            ((hi - lo) / (x_hi - x_lo), (x_med - lo) / (x_med - x_lo), (hi - x_med) / (x_hi - x_med))
+        }
+    };
+    let (out, inside) = bench::outside(lower, upper);
+    let z_bench = Some(bench::z_of(out, inside)).filter(|z| z.is_finite()).unwrap_or(f64::NAN);
+    let none = (f64::NAN, f64::NAN);
+    Ok(Capability {
+        n: x.len(),
+        mean: crate::util::mean(x),
+        sd_overall: (spread(x) / (x.len() - 1) as f64).sqrt(),
+        sd_within: f64::NAN,
+        sd_between: f64::NAN,
+        sd_potential: f64::NAN,
+        params,
+        cp: f64::NAN,
+        cpl: f64::NAN,
+        cpu: f64::NAN,
+        cpk: f64::NAN,
+        ccpk: f64::NAN,
+        pp,
+        ppl,
+        ppu,
+        ppk: min_of(ppl, ppu),
+        observed,
+        expected_overall: Ppm::of(lower.0.exp(), upper.1.exp()),
+        expected_within: Ppm { below: f64::NAN, above: f64::NAN, total: f64::NAN },
+        cpm: f64::NAN,
+        p_target: f64::NAN,
+        lambda: f64::NAN,
+        johnson: None,
+        pp_ci: none,
+        ppk_ci: none,
+        within_df: f64::NAN,
+        cp_ci: none,
+        cpk_ci: none,
+        cpm_ci: none,
+        bench_within: Bench::EMPTY,
+        bench_overall: Bench { z_lsl: 3.0 * ppl, z_usl: 3.0 * ppu, z_bench, ..Bench::EMPTY },
+        within: None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn s_bar_is_the_mean_subgroup_deviation_over_c4() {
-        let x: Vec<f64> = (0..24).map(|i| 10.0 + (f64::from(i) * 1.37).sin() + 0.1 * f64::from(i % 5)).collect();
-        let o = CapOptions { within: WithinSigma::Sbar, ..Default::default() };
-        let c = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
-        let sbar: f64 = x
-            .chunks(4)
-            .map(|g| {
-                let m = g.iter().sum::<f64>() / 4.0;
-                (g.iter().map(|v| (v - m).powi(2)).sum::<f64>() / 3.0).sqrt()
-            })
-            .sum::<f64>()
-            / 6.0;
-        assert!((c.sd_within - sbar / c4(4.0)).abs() < 1e-12);
-        let h = c4(4.0).powi(2) / (1.0 - c4(4.0).powi(2));
-        assert!((c.within_df - 6.0 * h / 2.0).abs() < 1e-9);
-        let g = capability_grouped(&x, Some(7.0), Some(13.0), &[4; 6], CapModel::Normal, o).unwrap();
-        assert!((g.sd_within - c.sd_within).abs() < 1e-12);
-        assert!(capability_with(&x, Some(7.0), Some(13.0), 1, CapModel::Normal, o).is_err());
+    fn waves(n: usize) -> Vec<f64> {
+        (0..n).map(|i| 10.0 + (i as f64 * 1.37).sin() + 0.1 * (i % 5) as f64).collect()
+    }
+
+    fn pooled_range(within: WithinSigma) -> CapOptions {
+        CapOptions { within, ..Default::default() }
     }
 
     #[test]
-    fn equal_groups_are_the_subgroup_size_and_unequal_ones_are_weighted() {
-        let x: Vec<f64> = (0..24).map(|i| 10.0 + (f64::from(i) * 1.37).sin() + 0.1 * f64::from(i % 5)).collect();
-        for within in [WithinSigma::Ranges, WithinSigma::Pooled] {
-            let o = CapOptions { within, ..Default::default() };
+    fn s_bar_is_the_mean_subgroup_deviation_over_c4() {
+        let x = waves(24);
+        let o = pooled_range(WithinSigma::Sbar);
+        let c = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
+        let sbar: f64 = x.chunks(4).map(|g| (spread(g) / 3.0).sqrt()).sum::<f64>() / 6.0;
+        assert!((c.sd_within - sbar / c4(4.0)).abs() < 1e-12);
+        assert!((c.within_df - 0.94 * 18.0).abs() < 1e-12);
+        let plain = CapOptions { unbias_within: false, ..o };
+        let c = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, plain).unwrap();
+        assert!((c.sd_within - sbar).abs() < 1e-12);
+        let one = capability_with(&x, Some(7.0), Some(13.0), 1, CapModel::Normal, o);
+        assert_eq!(one.unwrap_err(), CapabilityError::PooledNeedsSubgroups);
+    }
+
+    #[test]
+    fn a_short_last_subgroup_counts_and_large_ones_have_no_range() {
+        let x = waves(26);
+        let sizes = [4, 4, 4, 4, 4, 4, 2];
+        for within in [WithinSigma::Ranges, WithinSigma::Pooled, WithinSigma::Sbar] {
+            let o = pooled_range(within);
             let a = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
-            let b = capability_grouped(&x, Some(7.0), Some(13.0), &[4; 6], CapModel::Normal, o).unwrap();
-            assert!((a.sd_within - b.sd_within).abs() < 1e-12 && (a.within_df - b.within_df).abs() < 1e-9);
-            assert!((a.cp_ci.0 - b.cp_ci.0).abs() < 1e-12);
+            let b = capability_grouped(&x, Some(7.0), Some(13.0), &sizes, CapModel::Normal, o).unwrap();
+            assert_eq!(a, b);
         }
-        // Unequal sizes 3, 5, 4, 2, 6, 4: the weighted range estimate by hand.
-        let sizes = [3, 5, 4, 2, 6, 4];
-        let (sd, df) = ranges_of_groups(&x, &sizes).unwrap();
-        let (mut num, mut den, mut at) = (0.0, 0.0, 0);
-        for &m in &sizes {
-            let g = &x[at..at + m];
-            at += m;
-            let r =
-                g.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - g.iter().cloned().fold(f64::INFINITY, f64::min);
-            let (d2, d3) = (qc::d2(m).unwrap(), qc::d3(m).unwrap());
-            num += d2 * r / (d3 * d3);
-            den += (d2 / d3).powi(2);
-        }
-        assert!((sd - num / den).abs() < 1e-12 && (df - den / 2.0).abs() < 1e-12);
-        let wrong = capability_grouped(&x, Some(7.0), Some(13.0), &[4, 4], CapModel::Normal, CapOptions::default());
+        let (wrong, o) = (&[4, 4], CapOptions::default());
+        let wrong = capability_grouped(&x, Some(7.0), Some(13.0), wrong, CapModel::Normal, o);
         assert_eq!(wrong.unwrap_err(), CapabilityError::GroupsMismatch);
-        assert!(ranges_of_groups(&x, &[12, 12]).is_err(), "a subgroup of more than 10");
+        let ranges = pooled_range(WithinSigma::Ranges);
+        let large = capability_with(&x, Some(7.0), None, 26, CapModel::Normal, ranges);
+        assert_eq!(large.unwrap_err(), CapabilityError::GroupTooLarge(26));
+        assert!(capability_with(&x, Some(7.0), None, 26, CapModel::Normal, o).is_ok(), "pooled");
+        // Subgroups of one value each are single values.
+        let single = capability_grouped(&x, Some(7.0), None, &[1; 26], CapModel::Normal, o).unwrap();
+        assert_eq!(single, capability(&x, Some(7.0), None, 1, CapModel::Normal).unwrap());
+        assert_eq!(single.within, Some(WithinSigma::Ranges));
     }
 
     #[test]
     fn normal_indices_from_moving_ranges_and_subgroups() {
         let x = [10.0, 12.0, 11.0, 13.0, 12.0, 14.0];
         let c = capability(&x, Some(5.0), Some(20.0), 1, CapModel::Normal).unwrap();
-        // Moving ranges 2, 1, 2, 1, 2: mean 1.6.
-        let sw = 1.6 / std::f64::consts::FRAC_2_SQRT_PI;
-        assert!((c.sd_within - sw).abs() < 1e-6, "{}", c.sd_within);
+        // Moving ranges 2, 1, 2, 1, 2: mean 1.6, median 2, squares 14.
+        assert!((c.sd_within - 1.6 / 1.128).abs() < 1e-12, "{}", c.sd_within);
         assert!((c.cp - 15.0 / (6.0 * c.sd_within)).abs() < 1e-12);
         assert!((c.cpk - (12.0 - 5.0) / (3.0 * c.sd_within)).abs() < 1e-12, "the lower side is nearer");
-        assert_eq!(c.observed.total, 0.0);
-        // Subgroups of 4: one complete group (range 3), the last two values left out of the within estimate.
-        let c = capability(&x, None, Some(13.5), 4, CapModel::Normal).unwrap();
-        assert!((c.sd_within - 3.0 / 2.058751).abs() < 1e-12);
-        assert!(c.cp.is_nan() && c.cpl.is_nan() && c.cpk == c.cpu);
+        assert_eq!((c.observed.total, c.within_df), (0.0, 5.0));
+        assert!((c.bench_within.z_lsl - 3.0 * c.cpl).abs() < 1e-12);
+        let at = |o| capability_with(&x, Some(5.0), Some(20.0), 1, CapModel::Normal, o).unwrap();
+        assert!((at(pooled_range(WithinSigma::MedianRange)).sd_within - 2.0 / 0.954).abs() < 1e-12);
+        let raw = CapOptions { unbias_within: false, ..pooled_range(WithinSigma::Mssd) };
+        assert!((at(raw).sd_within - 1.4f64.sqrt()).abs() < 1e-12);
+        // Moving ranges of three: 2, 2, 2, 2.
+        let three = CapOptions { moving_range: 3, ..Default::default() };
+        assert!((at(three).sd_within - 2.0 / 1.693).abs() < 1e-12 && at(three).within_df == 4.0);
+        // A tolerance of 3 sigmas doubles every index and leaves the Z values.
+        let narrow = at(CapOptions { tolerance: 3.0, ..Default::default() });
+        assert!((narrow.cpk - 2.0 * c.cpk).abs() < 1e-12 && (narrow.pp - 2.0 * c.pp).abs() < 1e-12);
+        assert_eq!(narrow.bench_within.z_bench, c.bench_within.z_bench);
+        // One limit.
+        let c = capability(&x, None, Some(13.5), 3, CapModel::Normal).unwrap();
+        assert!(c.cp.is_nan() && c.cpl.is_nan() && c.cpk == c.cpu && c.ccpk == c.cpu);
         assert!((c.observed.above - 1e6 / 6.0).abs() < 1e-6);
+        assert!((c.bench_within.z_bench - 3.0 * c.cpu).abs() < 1e-12);
     }
 
     #[test]
-    fn box_cox_with_lambda_one_is_the_normal_capability_shifted_and_cpm_follows_the_target() {
+    fn a_given_mean_and_deviation_take_the_place_of_the_estimates() {
+        let x = waves(20);
+        let o = CapOptions { mean: Some(10.5), sigma: Some(0.5), ..Default::default() };
+        let c = capability_with(&x, Some(8.0), Some(12.0), 1, CapModel::Normal, o).unwrap();
+        assert_eq!((c.mean, c.sd_within, c.within), (10.5, 0.5, None));
+        assert!((c.cpu - 1.0).abs() < 1e-12 && (c.cp - 4.0 / 3.0).abs() < 1e-12);
+        assert!(c.cp_ci.0.is_nan() && c.bench_within.z_bench_ci.0.is_nan() && c.pp_ci.0.is_finite());
+        for (o, e) in [
+            (CapOptions { sigma: Some(0.0), ..Default::default() }, CapabilityError::BadHistorical),
+            (CapOptions { tolerance: 0.0, ..Default::default() }, CapabilityError::BadTolerance),
+            (CapOptions { moving_range: 26, ..Default::default() }, CapabilityError::BadMovingRange(26)),
+        ] {
+            assert_eq!(capability_with(&x, Some(8.0), None, 1, CapModel::Normal, o), Err(e));
+        }
+        let r = capability_with(&x, Some(8.0), None, 1, CapModel::Weibull, o);
+        assert_eq!(r, Err(CapabilityError::HistoricalModel));
+    }
+
+    #[test]
+    fn between_and_within_add_up() {
+        let x = waves(24);
+        let o = CapOptions { between: Some(BetweenSigma::Ranges), ..Default::default() };
+        let c = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
+        assert!((c.sd_potential - c.sd_within.hypot(c.sd_between)).abs() < 1e-12);
+        assert!((c.cp - 1.0 / c.sd_potential).abs() < 1e-12);
+        let one = capability_with(&x, Some(7.0), Some(13.0), 1, CapModel::Normal, o);
+        assert_eq!(one.unwrap_err(), CapabilityError::BetweenNeedsSubgroups);
+        // Equal subgroup means: nothing between them.
+        let x = [1.0, 3.0, 0.0, 4.0, 1.5, 2.5];
+        let c = capability_with(&x, Some(-5.0), Some(9.0), 2, CapModel::Normal, o).unwrap();
+        assert_eq!((c.sd_between, c.sd_potential), (0.0, c.sd_within));
+    }
+
+    #[test]
+    fn a_within_deviation_of_zero_is_refused() {
+        // More than half the neighbours are equal.
+        let x = [1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0];
+        let o = pooled_range(WithinSigma::MedianRange);
+        let r = capability_with(&x, Some(0.0), None, 1, CapModel::Normal, o);
+        assert_eq!(r, Err(CapabilityError::NoWithinSpread));
+    }
+
+    #[test]
+    fn box_cox_with_lambda_one_is_the_normal_capability_and_cpm_follows_the_target() {
         let x = [10.0, 12.0, 11.0, 13.0, 12.0, 14.0];
         let n = capability(&x, Some(5.0), Some(20.0), 1, CapModel::Normal).unwrap();
         let opts = CapOptions { lambda: Some(1.0), target: Some(12.0), ..Default::default() };
         let b = capability_with(&x, Some(5.0), Some(20.0), 1, CapModel::BoxCox, opts).unwrap();
-        // lambda = 1 shifts values and limits by 1: the same indices.
-        for (u, v) in
-            [(n.cp, b.cp), (n.cpk, b.cpk), (n.ppk, b.ppk), (n.expected_overall.total, b.expected_overall.total)]
-        {
+        for (u, v) in [
+            (n.cp, b.cp),
+            (n.cpk, b.cpk),
+            (n.ppk, b.ppk),
+            (n.expected_overall.total, b.expected_overall.total),
+            (n.mean, b.mean),
+            (n.sd_overall, b.sd_overall),
+        ] {
             assert!((u - v).abs() < 1e-9, "{u} {v}");
         }
-        assert!((b.mean - (n.mean - 1.0)).abs() < 1e-12 && b.lambda == 1.0 && b.params[2] == 1.0);
-        let m = 12.0;
-        let cpm = 15.0 / (6.0 * (n.sd_overall.powi(2) + (n.mean - m).powi(2)).sqrt());
-        assert!((b.cpm - cpm).abs() < 1e-12, "{} {cpm}", b.cpm);
+        assert!(b.lambda == 1.0 && b.params[2] == 1.0);
+        // sum (x - 12)^2 = 10; the target is nearer to the lower limit.
+        let root = (10f64 / 6.0).sqrt();
         let n2 = capability_with(&x, Some(5.0), Some(20.0), 1, CapModel::Normal, opts).unwrap();
-        assert!((n2.cpm - cpm).abs() < 1e-12 && n.cpm.is_nan());
-        // One limit: no Cpm.
-        assert!(capability_with(&x, Some(5.0), None, 1, CapModel::Normal, opts).unwrap().cpm.is_nan());
+        assert!((n2.cpm - 7.0 / (3.0 * root)).abs() < 1e-12 && n.cpm.is_nan());
+        assert!((b.cpm - n2.cpm).abs() < 1e-12, "{} {}", b.cpm, n2.cpm);
+        assert!((n2.ccpk - 7.0 / (3.0 * n2.sd_within)).abs() < 1e-12);
+        let upper = capability_with(&x, None, Some(20.0), 1, CapModel::Normal, opts).unwrap();
+        assert!((upper.cpm - 8.0 / (3.0 * root)).abs() < 1e-12);
+        // A target outside the limits: below 0, and the interval the right way round.
+        let out = CapOptions { target: Some(3.0), ..opts };
+        let c = capability_with(&x, Some(5.0), Some(20.0), 1, CapModel::Normal, out).unwrap();
+        assert!(c.cpm < 0.0 && c.cpm_ci.0 < c.cpm && c.cpm < c.cpm_ci.1);
         // lambda 0 is the log; a lower limit of 0 has no log and is left out.
         let opts = CapOptions { lambda: Some(0.0), target: None, ..Default::default() };
         let b = capability_with(&x, Some(0.0), Some(20.0), 1, CapModel::BoxCox, opts).unwrap();
         assert!(b.cpl.is_nan() && b.cpk == b.cpu && b.expected_overall.below == 0.0);
+        assert!((b.mean - x.iter().map(|v| f64::ln(*v)).sum::<f64>() / 6.0).abs() < 1e-12);
+        // Below 0 the scale runs the other way: the deviations stay above 0.
+        let opts = CapOptions { lambda: Some(-1.0), ..opts };
+        let b = capability_with(&x, Some(5.0), Some(20.0), 1, CapModel::BoxCox, opts).unwrap();
+        assert!(
+            b.sd_overall > 0.0 && b.ppl > 0.0 && (b.mean - x.iter().map(|v| 1.0 / v).sum::<f64>() / 6.0).abs() < 1e-12
+        );
         assert!((boxcox(2.0, 1e-300) - 2f64.ln()).abs() < 1e-15);
     }
 
     #[test]
-    fn the_box_cox_lambda_of_lognormal_values_is_near_zero() {
-        let x: Vec<f64> = (1..=40).map(|i| (f64::from(i) / 41.0 - 0.5).exp().powi(3)).collect();
-        // exp of a uniform grid cubed: the logs are evenly spread, so lambda is near 0 (not exactly: not normal).
-        let l = boxcox_lambda(&x);
-        assert!(l.abs() < 0.5, "{l}");
-        let best = boxcox_llf(&x, l);
-        assert!(boxcox_llf(&x, l + 1e-4) < best && boxcox_llf(&x, l - 1e-4) < best);
+    fn the_box_cox_lambda_leaves_the_least_deviation_and_is_rounded() {
+        let x: Vec<f64> = uniforms(60, 9).iter().map(|u| (0.5 * normal().inverse_cdf(*u)).exp()).collect();
+        let g = mean_log(&x).exp();
+        let ranges = |l: f64| {
+            let z: Vec<f64> = x.iter().map(|v| boxcox(v / g, l)).collect();
+            z.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>()
+        };
+        let l = boxcox_lambda(&x, None);
+        let best = ranges(l);
+        assert!((-500..=500).all(|i| ranges(f64::from(i) * 0.01) >= best - 1e-12), "{l}");
+        let at = |round_lambda| {
+            let o = CapOptions { round_lambda, ..Default::default() };
+            capability_with(&x, None, Some(5.0), 1, CapModel::BoxCox, o).unwrap().lambda
+        };
+        assert_eq!((at(false), at(true)), (l, (2.0 * l).round() / 2.0 + 0.0));
+        // In subgroups the pooled deviation is what is made small.
+        let sizes = [5; 12];
+        let pooled =
+            |l: f64| x.chunks(5).map(|c| spread(&c.iter().map(|v| boxcox(v / g, l)).collect::<Vec<_>>())).sum::<f64>();
+        let l = boxcox_lambda(&x, Some(&sizes));
+        assert!((-500..=500).all(|i| pooled(f64::from(i) * 0.01) >= pooled(l) - 1e-12), "{l}");
+    }
+
+    #[test]
+    fn nonnormal_indices_by_both_methods() {
+        let x: Vec<f64> = uniforms(80, 4).iter().map(|u| (0.3 * normal().inverse_cdf(*u)).exp()).collect();
+        let at = |lsl, usl, model, nonnormal| {
+            let o = CapOptions { nonnormal, ..Default::default() };
+            capability_with(&x, lsl, usl, 1, model, o).unwrap()
+        };
+        // The normal points of a lognormal distribution are the logarithms in units of its deviation.
+        let c = at(Some(0.4), Some(2.5), CapModel::Lognormal, NonnormalMethod::ZScore);
+        let (m, s) = (c.params[0], c.params[1]);
+        assert!(
+            (c.ppu - (2.5f64.ln() - m) / (3.0 * s)).abs() < 1e-12
+                && (c.ppl - (m - 0.4f64.ln()) / (3.0 * s)).abs() < 1e-12
+        );
+        assert!((c.pp - (c.ppl + c.ppu) / 2.0).abs() < 1e-12);
+        let share = c.expected_overall.total / 1e6;
+        assert!((c.bench_overall.z_bench - normal().inverse_cdf(1.0 - share)).abs() < 1e-6);
+        for model in [CapModel::Lognormal, CapModel::Weibull] {
+            // At the 99.865 percentile both methods give 1.
+            let o = at(None, Some(3.0), model, NonnormalMethod::Iso);
+            let family = if model == CapModel::Weibull { Family::Weibull } else { Family::Lognormal };
+            let q = quantile(family, &o.params, 1.0 - alpha());
+            for method in [NonnormalMethod::ZScore, NonnormalMethod::Iso] {
+                assert!((at(None, Some(q), model, method).ppk - 1.0).abs() < 1e-9, "{model:?} {method:?}");
+            }
+            // No value lies below 0: such a limit has no normal point.
+            let c = at(Some(0.0), Some(q), model, NonnormalMethod::ZScore);
+            assert!(c.ppl.is_nan() && c.pp.is_nan() && c.ppk == c.ppu && c.expected_overall.below == 0.0);
+        }
+        // Far out the share is 0 but its normal point is not lost.
+        let c = at(None, Some(1e30), CapModel::Lognormal, NonnormalMethod::ZScore);
+        assert!((c.ppu - (1e30f64.ln() - m) / (3.0 * s)).abs() < 1e-9 && c.expected_overall.above == 0.0);
+    }
+
+    #[test]
+    fn one_sided_bounds_give_one_end_of_each_interval() {
+        let x = waves(40);
+        let o = CapOptions { one_sided: true, target: Some(10.0), ..Default::default() };
+        let two = CapOptions { confidence: 0.9, one_sided: false, ..o };
+        for (lsl, usl) in [(Some(7.0), Some(13.0)), (None, Some(13.0)), (Some(7.0), None)] {
+            let c = capability_with(&x, lsl, usl, 1, CapModel::Normal, o).unwrap();
+            let t = capability_with(&x, lsl, usl, 1, CapModel::Normal, two).unwrap();
+            // At 1 - a the lower end is that of the two-sided interval at 1 - 2 a.
+            assert!((c.ppk_ci.0 - t.ppk_ci.0).abs() < 1e-12 && c.ppk_ci.1.is_nan());
+            assert!((c.cpm_ci.0 - t.cpm_ci.0).abs() < 1e-12 && c.cpm_ci.1.is_nan());
+            for (b, t) in [(c.bench_within, t.bench_within), (c.bench_overall, t.bench_overall)] {
+                assert!(b.z_bench_ci.0 < b.z_bench && b.z_bench_ci.1.is_nan() && b.total_ci.0.is_nan());
+                // The exact bound of a single limit lies near the approximate one, and goes with its parts per million.
+                assert!((b.z_bench_ci.0 - t.z_bench_ci.0).abs() < 0.1, "{b:?} {t:?}");
+                let above = 1e6 * normal().sf(b.z_bench_ci.0);
+                assert!((b.total_ci.1 / above - 1.0).abs() < 1e-9);
+            }
+        }
     }
 
     #[test]
@@ -1119,8 +1275,10 @@ mod tests {
         let x = [1.0, 2.0, 3.0];
         assert_eq!(capability(&x, None, None, 1, CapModel::Normal), Err(CapabilityError::NoLimits));
         assert_eq!(capability(&x, Some(3.0), Some(1.0), 1, CapModel::Normal), Err(CapabilityError::LimitsReversed));
-        assert_eq!(capability(&x, Some(0.0), None, 0, CapModel::Normal), Err(CapabilityError::BadSubgroup(0)));
-        assert_eq!(capability(&x, Some(0.0), None, 4, CapModel::Normal), Err(CapabilityError::TooFewValues));
+        assert_eq!(capability(&x, Some(0.0), None, 0, CapModel::Normal), Err(CapabilityError::BadSubgroup));
+        assert_eq!(capability(&x[..1], Some(0.0), None, 1, CapModel::Normal), Err(CapabilityError::TooFewValues));
+        let wide = CapOptions { moving_range: 4, ..Default::default() };
+        assert_eq!(capability_with(&x, Some(0.0), None, 1, CapModel::Normal, wide), Err(CapabilityError::TooFewValues));
         assert_eq!(capability(&[2.0; 4], Some(0.0), None, 1, CapModel::Normal), Err(CapabilityError::NoSpread));
         assert!(capability(&[-1.0, 2.0, 3.0], Some(0.0), None, 1, CapModel::Weibull).is_err());
         assert_eq!(

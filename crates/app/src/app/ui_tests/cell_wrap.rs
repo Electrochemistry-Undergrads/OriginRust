@@ -61,9 +61,17 @@ fn painted(h: &Harness<'static, ArgosApp>, start: &str) -> Vec<(Vec<String>, egu
             _ => {}
         }
     }
-    let mut out = Vec::new();
+    let mut drawn = Vec::new();
     for clipped in &h.output().shapes {
-        walk(&clipped.shape, start, clipped.clip_rect, &mut out);
+        walk(&clipped.shape, start, clipped.clip_rect, &mut drawn);
+    }
+    // A floating text is drawn once in each cell it reaches: one text, visible in all of those.
+    let mut out: Vec<(Vec<String>, egui::Pos2, egui::Rect)> = Vec::new();
+    for (rows, at, clip) in drawn {
+        match out.iter_mut().find(|t| t.0 == rows && t.1 == at) {
+            Some(t) => t.2 = t.2.union(clip),
+            None => out.push((rows, at, clip)),
+        }
     }
     out
 }
@@ -402,9 +410,9 @@ fn floating_text_never_ends_unmarked() {
     stopped(&h, "a filled neighbour");
     menu(&mut h, "Edit", "Undo");
     assert_eq!(painted(&h, "several")[0], whole);
-    // So would a selected column, but not the frame of one selected cell.
+    // A selected column does not stop it (Origin, 2026-12-24), nor does one selected cell.
     click_text(&mut h, "C(Y1)");
-    stopped(&h, "a selected neighbour");
+    assert_eq!(painted(&h, "several")[0], whole, "a selected neighbour");
     click_text(&mut h, "short");
     assert_eq!(painted(&h, "several")[0], whole);
     // Nor does it run over a cell that holds something.

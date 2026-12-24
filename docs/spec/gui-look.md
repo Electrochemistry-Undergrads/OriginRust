@@ -721,6 +721,15 @@ block replaces it.
   text is still too wide for its cell and the empty ones, "###" fills all of them with # signs.
   Text with spaces stayed on one line in rows of the standard height with Wrap Text on.
   Centered and right-aligned running text were not settled.
+- *Running on under a selection and with a fill* (screen captures of 2026-12-24, columns of width 6,
+  in `re-workspace/scratch/t59-cells/review3/`). With one cell of the text's column selected, its
+  whole column or the neighbour column, the text runs on as without a selection, in the selection's
+  inverted colours over the selected cells; a dragged block was not captured. A cell with a fill and
+  a text colour (one case) and one with a fill alone (one case) run on too, and the fill goes with
+  the text over the cells it reaches. In Argos the selected cells keep the selection's black with
+  the text in white, where Origin also inverts the fill (cyan shows red). A fill set by script on an
+  empty neighbour did not show in two captures and the text ran on over it (the fill was not read
+  back); in Argos a filled empty cell still stops the text.
 - *Disable Editing.* Typing, double click and type, and F2 and type leave the value. Delete,
   Ctrl+V, Delete of a block and a LabTalk assignment change it.
 - *Format/Display/Digits of one cell.* They change what the cell draws, not the column, and not
@@ -1495,9 +1504,10 @@ cell's height to see the effect
   of its own would read as another number.
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
   Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
-  where the room is used up (in "…" with Ellipsis "..." or None, in # signs otherwise; T59): at a cell that is not empty, has a fill, is in the selected block or is
-  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A cell
-  that is selected in a block, or has both a fill and a text colour, does not float.
+  where the room is used up (in "…" with Ellipsis "..." or None, in # signs otherwise; T59): at a cell that is not empty, has a fill or is
+  being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A
+  selection does not stop it, and a cell's own fill goes with its text (T59, Running on under a
+  selection and with a fill).
 - **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has Rich
   Text and Float (T59) and greys Wrap Text.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.

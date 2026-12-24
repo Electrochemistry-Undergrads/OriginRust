@@ -201,3 +201,76 @@ fn a_size_outside_1_to_255_is_not_taken() {
     click(&mut h, "Cancel");
     assert!(sheet(&h).cell_formats.is_empty());
 }
+
+/// Each time `text` was painted: whether in the selection's white, and the part of the screen it
+/// was clipped to.
+fn painted_parts(h: &Harness<'static, ArgosApp>, text: &str) -> Vec<(bool, egui::Rect)> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|c| match &c.shape {
+            egui::Shape::Text(t) if t.galley.text() == text => {
+                Some((t.override_text_color == Some(egui::Color32::WHITE), c.clip_rect))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The text in B is painted in two cells, B's own and C beside it, white where `white` says.
+fn assert_runs_on(h: &Harness<'static, ArgosApp>, white: [bool; 2], what: &str) {
+    let mut parts = painted_parts(h, TEXT);
+    parts.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
+    assert_eq!(parts.iter().map(|p| p.0).collect::<Vec<_>>(), white, "{what}: {parts:?}");
+    assert!(parts[0].1.right() <= parts[1].1.left() + 1.0, "{what}: {parts:?}");
+    assert!(!painted(h).iter().any(|t| hashes(t)), "{what}: {:?}", painted(h));
+}
+
+#[test]
+fn a_selection_does_not_stop_text_running_on() {
+    // Origin (2026-12-24): text runs on over empty cells whether its own column, the neighbour's or
+    // a block of them is selected.
+    let text = ColumnData::text(vec![TEXT.into()]);
+    let mut h = narrow("cfmt-selected", text, "", CellFormat::default());
+    assert_runs_on(&h, [false, false], "no selection");
+    click_text(&mut h, "B(Y1)");
+    settle(&mut h);
+    assert_runs_on(&h, [true, false], "its column");
+    click_text(&mut h, "C(Y1)");
+    settle(&mut h);
+    assert_runs_on(&h, [false, true], "the neighbour's column");
+    click_text(&mut h, "B(Y1)");
+    h.input_mut().modifiers = egui::Modifiers::SHIFT;
+    click_text(&mut h, "C(Y1)");
+    h.input_mut().modifiers = egui::Modifiers::NONE;
+    settle(&mut h);
+    assert_runs_on(&h, [true, true], "both columns");
+}
+
+#[test]
+fn a_cells_fill_goes_with_its_text_over_the_empty_neighbour() {
+    // Origin (2026-12-24): a cell with a fill and a text colour runs on too, fill and all.
+    let fill = argos_core::color::Color::rgb(0, 255, 255);
+    let green = argos_core::color::Color::rgb(0, 255, 0);
+    let change = CellFormat { fill: Some(fill), text_color: Some(green), ..Default::default() };
+    let h = narrow("cfmt-fill-run", ColumnData::text(vec![TEXT.into()]), "", change);
+    assert_runs_on(&h, [false, false], "fill and text colour");
+    let cyan = egui::Color32::from_rgb(0, 255, 255);
+    let filled =
+        h.output().shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::Rect(r) if r.fill == cyan)).count();
+    assert_eq!(filled, 2, "B's own cell and C");
+}
+
+#[test]
+fn text_runs_on_from_a_frozen_column_into_a_selected_one() {
+    // The frozen columns are drawn over the finished table, so they draw the whole run-on.
+    let text = ColumnData::text(vec![TEXT.into()]);
+    let mut h = narrow("cfmt-frozen-run", text, "", CellFormat::default());
+    let book = project(&h).workbooks().next().unwrap().id;
+    h.state_mut().doc.apply("Freeze", |p| p.workbook_mut(book).unwrap().sheet_mut().frozen.columns = 2);
+    settle(&mut h);
+    assert_runs_on(&h, [false, false], "frozen");
+    click_text(&mut h, "C(Y1)");
+    settle(&mut h);
+    assert_runs_on(&h, [false, true], "frozen, the neighbour's column selected");
+}

@@ -9,5 +9,6 @@ at its own cell; [T753](T753-cell-wrap-text.md) repaired that and tests what is 
 
 ## Left
 
-- Float in print and image export; grid lines under the floating text are still drawn.
+- Float in print and image export; grid lines under the floating text are still drawn where the
+  cell has no fill.
 - Measuring Origin's float rules (right-aligned text, numbers).

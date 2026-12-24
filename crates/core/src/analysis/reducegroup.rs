@@ -130,12 +130,15 @@ pub(super) fn run(
             });
         }
         if r.outside > 0 {
-            let why = if opts.method == GroupMethod::Reference {
-                "have no reference value"
-            } else {
-                "lie outside the X ranges"
+            let one = r.outside == 1;
+            let why = match (opts.method == GroupMethod::Reference, one) {
+                (true, true) => "it has no reference value",
+                (true, false) => "they have no reference value",
+                (false, true) => "it lies outside the X ranges",
+                (false, false) => "they lie outside the X ranges",
             };
-            notes.push(format!("{}: {} points left out: they {why}", inp.short, r.outside));
+            let points = if one { "point" } else { "points" };
+            notes.push(format!("{}: {} {points} left out: {why}", inp.short, r.outside));
         }
         let first_rows: Vec<usize> = r.first_row.iter().flatten().map(|i| inp.first + i).collect();
         out.push((
@@ -347,8 +350,7 @@ mod tests {
         let format = datetime::parse("2022-02-02 01:05:30", datetime::DateOrder::Mdy).unwrap().format;
         p.column_mut(a).unwrap().format = format;
         let y = p.add_column(book, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0, 4.0, 5.0])).unwrap();
-        let mut spec = ReduceByGroupSpec::default();
-        spec.options = GroupReduceOptions {
+        let options = GroupReduceOptions {
             method: GroupMethod::Increment,
             increment: parse_x_length("1hour"),
             start: parse_x_value("2022-02-02 01:00"),
@@ -356,6 +358,7 @@ mod tests {
             divide: GroupDivide::BinningX,
             ..Default::default()
         };
+        let mut spec = ReduceByGroupSpec { options, ..Default::default() };
         for output in [OutputTarget::NextToInput, OutputTarget::NewSheet] {
             let r = p.analyze_to(&req(y, spec.clone()), &output).unwrap();
             let c = p.column(r.new_columns[0]).unwrap();

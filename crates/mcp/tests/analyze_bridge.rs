@@ -296,6 +296,30 @@ fn bridged_tools_give_the_numbers_of_the_command_line() {
         json!({"imaginary": "C", "window": "hamming", "undo_window": true, "graphs": ["real"]}),
         &["ifft", "--y", "B", "--imaginary", "C", "--window", "hamming", "--undo-window", "--graphs", "real"],
     );
+    // T801: Reduce by Group through the generated options.
+    parity(
+        &dir,
+        "reduce_group",
+        &["B"],
+        json!({"step": 0.07, "divide": "binning", "x_min": 0.1, "x_max": 0.9, "merge_x": "center", "merge_y": "sd"}),
+        &[
+            "reduce-group",
+            "--y",
+            "B",
+            "--step",
+            "0.07",
+            "--divide",
+            "binning",
+            "--x-min",
+            "0.1",
+            "--x-max",
+            "0.9",
+            "--merge-x",
+            "center",
+            "--merge-y",
+            "sd",
+        ],
+    );
     parity(&dir, "polygon_area", &["A"], json!({}), &["polygon-area", "--y", "A"]);
     parity(&dir, "xyz_area", &["A", "B", "C"], json!({}), &["xyz-area", "--y", "A,B,C"]);
     parity(&dir, "hilbert", &["A"], json!({}), &["hilbert", "--y", "A"]);

@@ -12,7 +12,7 @@
 //!   tighter bound is honest.
 //! - Fisher left, right and two-sided: 5e-9 absolute. Origin's values are not exact hypergeometric sums (table
 //!   3,1,1,3: left 0.98571428574962 where the exact value is 0.98571428571428); the largest distance from Argos's
-//!   sums over the 594 Fisher tables of suite `crosstab` is 3.7e-9.
+//!   sums over the 595 Fisher tables of suite `crosstab` is 3.7e-9.
 //! - A mirror table of exactly the same probability: Origin counts it in the two-sided value of some tables and
 //!   not of others, by its rounding. Argos always counts it; the tables where Origin does not are listed below.
 

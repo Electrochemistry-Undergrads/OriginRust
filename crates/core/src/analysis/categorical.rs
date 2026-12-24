@@ -765,6 +765,17 @@ mod tests {
         assert_eq!(column(&p, &r, "Total").numeric().unwrap(), [26.0, 28.0, 54.0]);
         // Without the switch, the fourth column is too many.
         assert!(p.analyze(&request(&ids, Tool::Crosstab(CrosstabSpec::default()))).is_err());
+        // A common odds ratio of 1 within rounding: Origin's number is shown, with a warning beside it.
+        let counts = [6.0, 2.0, 3.0, 4.0, 9.0, 8.0, 6.0, 2.0];
+        let (mut p, ids) = project(vec![
+            text(&["r", "r", "s", "s", "r", "r", "s", "s"]),
+            text(&["x", "y", "x", "y", "x", "y", "x", "y"]),
+            ColumnData::numeric(counts.to_vec()),
+            text(&["k", "k", "k", "k", "l", "l", "l", "l"]),
+        ]);
+        let r = p.analyze(&request(&ids, Tool::Crosstab(spec))).unwrap();
+        assert!(close(value_of(&p, &r, "Breslow-Day Chi-Square"), 6.178968253968254, 1e-12));
+        assert!(r.notes.iter().any(|n| n.contains("do not rely on it")), "{:?}", r.notes);
         // A larger table gets a note instead of the analysis.
         let (mut p, ids) =
             project(vec![text(&["a", "b", "c", "a"]), text(&["x", "y", "x", "y"]), text(&["k", "k", "l", "l"])]);

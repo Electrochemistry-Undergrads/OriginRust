@@ -806,8 +806,8 @@ R and scipy do). Origin's is the same except that it **leaves the mirror table o
 others**: in suite `crosstab` it leaves it out in 156 of the 473 tables that have one (every table where the two differ
 is such a table). The tea table 3,1,1,3 shows 18/70 = 0.257 in Origin and 34/70 = 0.486 in Argos. Which tables is
 decided by Origin's rounding, and no rule found by running Origin predicts it; the 156 cases are known differences.
-Origin's one-sided and two-sided values are not exact sums: over the 594 Fisher tables of the suite they are up to
-3.7e-9 from Argos's, and a value can exceed 1 (`[[0,1],[2,2]]` shows 1.00000000129702 right-sided; Argos clamps at 1).
+Origin's one-sided and two-sided values are not exact sums: over the 595 Fisher tables of the suite they are up to
+3.7e-9 from Argos's, and a value can exceed 1 (`[[0,1],[2,2]]` shows 1.00000000129702 right-sided, case `fisher_above_one`; Argos clamps at 1).
 Provenance: an earlier commit of this work repeated the arithmetic of Origin's library, read with a disassembler, and
 so matched the mirror tables; it was taken out again (CONTRIBUTING.md forbids translating decompiled code), and the
 owner or lead has not ruled on it.

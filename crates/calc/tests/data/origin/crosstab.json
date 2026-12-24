@@ -24791,6 +24791,43 @@
      ]
     }
    }
+  },
+  {
+   "id": "fisher_above_one",
+   "tool": "ct_fisher",
+   "book": "t2",
+   "args": {
+    "table": [
+     [
+      0,
+      1
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    "id": "fisher_above_one",
+    "origin_opts": ""
+   },
+   "tol": {
+    "*": {
+     "abs": 5e-09
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "fisher_lr": [
+      0.599999999481192,
+      1.00000000129702
+     ],
+     "fisher_two": [
+      1.0
+     ]
+    }
+   }
   }
  ]
 }

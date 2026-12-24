@@ -160,6 +160,63 @@ fn style_schema() -> Value {
             ),
             ("treemap_depth", n("Treemaps: the number of levels shown, 1 or more (default: all).")),
             ("treemap_gap", n("Treemaps: gap between rectangles in pt, 0 to 20 (default 1.5).")),
+            ("box_style", t("string", "Box charts: box (default), none, i, diamond or notched.")),
+            (
+                "box_range",
+                t(
+                    "string",
+                    "Box charts: what the box reaches over: 25-75 (default), 10-25-75-90, sd[:FACTOR], se[:FACTOR], constant:VALUE or perc:P (P and 100 - P).",
+                ),
+            ),
+            (
+                "whisker_range",
+                t(
+                    "string",
+                    "Box charts: what the whiskers reach over: outlier[:FACTOR] (default, 1.5 interquartile ranges), none, 10-90, 5-95, 1-99, min-max, sd[:FACTOR], se[:FACTOR], constant:VALUE, perc:P or ci[:LEVEL].",
+                ),
+            ),
+            (
+                "box_width",
+                t(
+                    "string",
+                    "Box charts: percent of the full width (default 100), size (by the number of values) or size:PERCENT per value.",
+                ),
+            ),
+            (
+                "box_bar",
+                t(
+                    "string",
+                    "Box charts: bars in place of the boxes, their height mean, n, median, min, max, sum, sd, se or geomean; none for boxes.",
+                ),
+            ),
+            (
+                "box_error",
+                t(
+                    "string",
+                    "Box charts with box_bar: the error bar: sd (default) or another range of whisker_range, geosd, geose or geoci; + or - before it draws one half alone.",
+                ),
+            ),
+            (
+                "box_percentiles",
+                t(
+                    "string",
+                    "Box charts: the percentiles with a symbol, any of max,99,median,1,min and one P (P and 100 - P).",
+                ),
+            ),
+            (
+                "box_outliers",
+                t(
+                    "string",
+                    "Box charts: the values outside the whiskers: all (default), none or extreme (extreme values with a star).",
+                ),
+            ),
+            (
+                "box_connect",
+                t(
+                    "string",
+                    "Box charts: lines from box to box, any of mean, median and percentiles, such as mean,25,75; none takes them away.",
+                ),
+            ),
             ("interval_error", t("string", "Interval plots: error bar on each column's mean, ci (default), sd or se.")),
             (
                 "interval_level",

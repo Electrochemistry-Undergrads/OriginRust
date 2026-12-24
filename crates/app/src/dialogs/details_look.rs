@@ -241,7 +241,7 @@ fn symbol_rows(ui: &mut egui::Ui, id: &str, name: &str, shape: &mut SymbolShape,
 }
 
 /// A colour that can be left out; it starts as `start`.
-fn optional_color(ui: &mut egui::Ui, color: &mut Option<Color>, label: &str, start: Color) {
+pub(super) fn optional_color(ui: &mut egui::Ui, color: &mut Option<Color>, label: &str, start: Color) {
     ui.horizontal(|ui| {
         let mut on = color.is_some();
         if ui.checkbox(&mut on, label).changed() {

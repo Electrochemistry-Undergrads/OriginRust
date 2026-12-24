@@ -93,6 +93,7 @@ pub struct CellFormatDialog {
     /// What the sheet had when the window opened or Apply was last pressed.
     base: Edit,
     fonts: Vec<String>,
+    number_picked: data_controls::Picked,
     text_custom: Option<custom::Picker>,
     fill_custom: Option<custom::Picker>,
 }
@@ -131,6 +132,7 @@ impl CellFormatDialog {
             base: shown.clone(),
             shown,
             fonts: installed_fonts(),
+            number_picked: None,
             text_custom: None,
             fill_custom: None,
         })
@@ -202,7 +204,7 @@ impl CellFormatDialog {
                         &mut self.shown.ellipsis,
                     );
                     if numbers {
-                        data_controls::number_controls(ui, &mut self.shown.number);
+                        data_controls::number_controls(ui, &mut self.shown.number, &mut self.number_picked);
                     }
                     ui.label("Font");
                     let shown = if self.shown.font.is_empty() { "Default" } else { self.shown.font.as_str() };

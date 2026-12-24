@@ -23,6 +23,37 @@ fn channel(h: &mut Harness<'static, ArgosApp>, label: &str, value: &str) {
 }
 
 #[test]
+fn a_typed_rgb_value_above_255_shows_255_and_takes_the_value_mod_256() {
+    // Origin (2026-12-23): 10, 20, 300 is the colour (10, 20, 44) until another field is edited.
+    let mut h = start_sheet("worksheet-rgb-over");
+    let b = sheet(&h).column_by_name("B").unwrap().id;
+    custom(&mut h, false);
+    for (label, value) in [("Red", "10"), ("Green", "20"), ("Blue", "300")] {
+        channel(&mut h, label, value);
+    }
+    let field = |h: &Harness<'static, ArgosApp>, label: &str| {
+        h.get_by_label(&format!("Worksheet color: {label}")).accesskit_node().value().unwrap()
+    };
+    assert_eq!(field(&h, "Blue"), "255");
+    assert_eq!(field(&h, "Luminance"), "27");
+    channel(&mut h, "Green", "30");
+    assert_eq!(field(&h, "Luminance"), "133", "blue is 255 again");
+    // Rewriting the field puts the caret at its start, as in Origin: "007" reads as 70.
+    click(&mut h, "Worksheet color: Blue");
+    ctrl(&mut h, egui::Key::A);
+    for digit in ["0", "0", "7"] {
+        h.event(egui::Event::Text(digit.into()));
+        settle(&mut h);
+    }
+    assert_eq!(field(&h, "Blue"), "70");
+    for (label, value) in [("Green", "20"), ("Blue", "300")] {
+        channel(&mut h, label, value);
+    }
+    click(&mut h, "OK");
+    assert_eq!(sheet(&h).cell_format_at(b, 1).text_color, Some(argos_core::Color::rgb(10, 20, 44)));
+}
+
+#[test]
 fn worksheet_hsl_text_draft_changes_only_the_captured_cell_and_undoes_once() {
     let mut h = start_sheet("worksheet-hsl-text");
     let b = sheet(&h).column_by_name("B").unwrap().id;

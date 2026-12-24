@@ -712,9 +712,15 @@ block replaces it.
   Wrap Text on, Float and Disable Editing off, Ellipsis ###, Merge None, Text & Numeric,
   Decimal:1000, Default Decimal Digits. The window for a label cell was not measured.
 - *Font Size.* 1 to 255. 201 and 255 are accepted; 0, 256 and 300 go back to the previous value.
-- *Ellipsis* (column of width 6). None cuts the value with no mark (over an empty neighbour the
-  text of a cell without Float ran on), "..." ends it with three dots, "###" (the default, numbers
-  and text) fills the cell with # signs.
+- *Ellipsis* (column of width 6). Beside a filled cell, None cuts the value with no mark, "..."
+  ends it with three dots and "###" (the default, numbers and text) fills the cell with # signs.
+- *Running on* (new sheet, so Wrap Text on and left-aligned text; both cell Float settings). A
+  number never leaves its cell: with "###" it is # signs with Float on or off, Wrap Text on or
+  off, neighbour empty or not. Text runs on over empty neighbours with Float off too, under all
+  three Ellipsis choices; beside a filled cell it follows Ellipsis, Float on or off. When the
+  text is still too wide for its cell and the empty ones, "###" fills all of them with # signs.
+  Text with spaces stayed on one line in rows of the standard height with Wrap Text on.
+  Centered and right-aligned running text were not settled.
 - *Disable Editing.* Typing, double click and type, and F2 and type leave the value. Delete,
   Ctrl+V, Delete of a block and a LabTalk assignment change it.
 - *Format/Display/Digits of one cell.* They change what the cell draws, not the column, and not
@@ -728,10 +734,17 @@ block replaces it.
   command, so the native order (text colour included) could not be measured here.
 - *Colors dialog, Custom tab* (40 typed HSL triples and 22 typed RGB colours, 34 of them not
   used to find the rule; all match). The six fields run 0..255, take digits only (a minus sign
-  is ignored) and turn a larger number into 255. HSL to RGB: each of H, S, L counts as
+  is ignored) and show a larger number as 255. HSL to RGB: each of H, S, L counts as
   `min(v + 0.5, 255) / 255` (saturation 0 is a gray of L), standard HSL, and each channel is
   `floor(v * 255)`. RGB to HSL is standard HSL of `x / 255` times 255, rounded; a gray has hue 0
   and saturation 0. Raw captures are local in `re-workspace/scratch/t59-cells/`.
+- *RGB values above 255* (8 sequences used to find the rule, 14 held out; all match, a leading
+  zero in one of the first held-out ones having refined it). After each key, a field whose text is
+  not the plain number from 0 to 255 is rewritten (no leading zeros, 255 for more) and the caret
+  goes to the start. A number above 255 still gives the colour n mod 256 while the field shows
+  255 (10, 20, 300 is (10,20,44), and the HSL fields follow that colour), until another field is
+  changed, when the shown 255 counts. An HSL field takes the 255 it shows (Luminance 500 and
+  3001 give white, Hue 300 and Saturation 300 act as 255). So "007" typed into a field reads 70.
 
 Argos's Format Cells has Rich Text, Float, Disable Editing, Ellipsis and Display/Digits in that
 order, greys Allow Enter, Wrap Text, Dynamic Merge and Format, keeps Bold, Italic, Underline,
@@ -739,8 +752,10 @@ Horizontal and Clear Formats as its own additions, and takes sizes 1..255 (0 is 
 Known differences: Display has no Custom; Decimal:1,000 takes only a number of places; a date,
 time, month or weekday column keeps its own format (Origin showed 2.46E+06 for a numeric per-cell
 format on a date, which is not copied); Ellipsis "..." is the plain cut Argos had before; an
-unset Ellipsis draws # in the grid only, not in print, image or plot-sheet output. A cell with Wrap Text or Float keeps its earlier cut with "...". Ellipsis None cuts at the cell
-edge and does not run over an empty neighbour.
+unset Ellipsis draws # in the grid only, not in print, image or plot-sheet output. In the grid,
+an unset or "###" Ellipsis follows the running-on rule above for left-aligned cells (text runs on
+with Set Data Style > Float off as well; numbers never). "..." and None keep Argos's earlier
+behaviour: text runs on only with Float. Wrap Text in Argos puts text on several lines (T753).
 
 Origin 2016 worksheet-toolbar measurements (Windows, 2026-11-15, synthetic two-column
 worksheet): selecting A1 shows Default: Arial and 9 pt. Bold and Italic change only A1; choosing
@@ -816,7 +831,7 @@ not a fresh Native field-bound or HSL-edit measurement. The conversion follows t
 The worksheet Font Color and Fill Color **Custom...** dialogs retain their RGB and
 HTML fields and add Hue, Saturation and Luminance fields. Argos accepts whole numbers
 0..255 and converts as measured on 2026-12-23 (top of this section). In the two worksheet
-choosers the fields take digits only and a larger number becomes 255. The compact layout is
+choosers and Format Cells the fields behave as Origin's do above 255 (top of this section). The compact layout is
 Argos's own.
 The last edited valid RGB, HTML or HSL form updates the other forms. An invalid active
 draft disables OK, Enter and Add to Custom; a valid edit in another form or a saved
@@ -1480,11 +1495,11 @@ cell's height to see the effect
   of its own would read as another number.
 - **Float.** Wrap Text wins when both are on: OriginLab documents no order for the two. Float stays set.
   Until this task Float set its switch but the text was still cut at its own cell. It now runs on, and ends
-  in "…" where the room is used up: at a cell that is not empty, has a fill, is in the selected block or is
+  where the room is used up (in "…" with Ellipsis "..." or None, in # signs otherwise; T59): at a cell that is not empty, has a fill, is in the selected block or is
   being edited, at the edge of the window, and at the last frozen column once the sheet is scrolled. A cell
   that is selected in a block, or has both a fill and a text colour, does not float.
-- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has none of
-  the three.
+- **Clear Formats** takes the switch off, as it does Rich Text and Float. The Format Cells window has Rich
+  Text and Float (T59) and greys Wrap Text.
 - **Excel.** Export writes the cell's `wrapText` alignment. Excel import reads no cell formats.
 - Print and worksheet image export show one line, as for Rich Text and Float.
 

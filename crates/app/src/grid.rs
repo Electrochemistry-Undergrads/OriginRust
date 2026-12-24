@@ -2726,7 +2726,21 @@ fn body_cell(
     let wrapped = wraps(&look_of_cell, column, r) && !text.is_empty();
     // Nor does text in a colour made for its own cell's background, which could not be read beside it.
     let own_ground = look == Look::Dark || (look_of_cell.fill.is_some() && look_of_cell.text_color.is_some());
-    let float_room = if look_of_cell.float && !wrapped && !own_ground && left_aligned && !text.is_empty() {
+    // Format Cells > Ellipsis, unset or "###" (Origin, measured 2026-12-23): a number never runs on,
+    // whatever Float says, and text runs on over empty neighbours even without Float.
+    let hashes = look_of_cell.ellipsis == Ellipsis::Hashes;
+    let text_data = !numeric || is_text_cell;
+    let may_run_on =
+        if hashes { text_data && (look_of_cell.float || !look_of_cell.rich_text) } else { look_of_cell.float };
+    // Whether one line is too wide for `room` pixels.
+    let too_wide = |ui: &egui::Ui, room: f32| text_width(ui, &text, &look_of_cell) > room - CELL_TEXT_PAD;
+    let float_room = if may_run_on
+        && !wrapped
+        && !own_ground
+        && left_aligned
+        && !text.is_empty()
+        && (look_of_cell.float || too_wide(ui, rect.width()))
+    {
         float_room(sheet, position, r, state, state.view_right - rect.right())
     } else {
         0.0
@@ -2741,15 +2755,15 @@ fn body_cell(
             formatted_text(ui, &text, color, &look_of_cell);
         }
     };
-    // Format Cells > Ellipsis: what one line too wide for its cell shows. Float and Rich Text
-    // cells have their own ways.
+    // Format Cells > Ellipsis: what one line too wide for its cell, and for the empty cells it may
+    // run over, shows. Wrapped and Rich Text cells have their own ways.
     let cut = !wrapped
         && !wraps(&look_of_cell, column, r)
-        && float_room <= 0.0
+        && (float_room <= 0.0 || hashes)
         && !look_of_cell.rich_text
         && look_of_cell.ellipsis != Ellipsis::Dots
         && !text.is_empty()
-        && text_width(ui, &text, &look_of_cell) > rect.width() - CELL_TEXT_PAD;
+        && too_wide(ui, rect.width() + float_room);
     if wrapped {
         wrapped_text(ui, rect, ("wrapped", column.id.0, r), &text, color, &look_of_cell);
     } else if float_room > 0.0 {
@@ -2759,7 +2773,11 @@ fn body_cell(
         let mut beside = ui.new_child(UiBuilder::new().max_rect(reach).id_salt("float").layout(layout));
         let clip = ui.clip_rect();
         beside.set_clip_rect(clip.union(Rect::from_min_max(clip.min, Pos2::new(reach.right(), clip.max.y))));
-        one_line(&mut beside);
+        if cut {
+            overflowing_text(&mut beside, reach, &text, color, &look_of_cell);
+        } else {
+            one_line(&mut beside);
+        }
         ui.expand_to_include_rect(beside.min_rect().intersect(rect));
     } else if cut {
         overflowing_text(ui, rect, &text, color, &look_of_cell);

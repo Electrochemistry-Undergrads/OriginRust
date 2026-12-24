@@ -91,14 +91,20 @@ pub(super) fn text_controls(
     ui.end_row();
 }
 
+/// Display, Digits and the number of digits as they were picked in the open window.
+pub(super) type Picked = Option<(usize, usize, u8)>;
+
 /// Format, Display and Digits. The choice is stored only once one of them is changed.
-pub(super) fn number_controls(ui: &mut egui::Ui, format: &mut Option<NumberFormat>) {
+pub(super) fn number_controls(ui: &mut egui::Ui, format: &mut Option<NumberFormat>, picked: &mut Picked) {
     ui.label("Format");
     ui.add_enabled_ui(false, |ui| {
         egui::ComboBox::from_id_salt("cell_format_kind").selected_text("Text & Numeric").show_ui(ui, |_| {});
     });
     ui.end_row();
-    let (mut display, mut digits, mut n) = parts(*format);
+    // Two choices may give one format (Scientific with n significant digits is n - 1 places), so
+    // what was picked is shown for as long as it stands for the format.
+    let stands = |&(display, digits, n): &(usize, usize, u8)| *format == Some(number_format(display, digits, n));
+    let (mut display, mut digits, mut n) = picked.filter(stands).unwrap_or_else(|| parts(*format));
     let before = (display, digits, n);
     ui.label("Display");
     let combo =
@@ -127,6 +133,7 @@ pub(super) fn number_controls(ui: &mut egui::Ui, format: &mut Option<NumberForma
         ui.end_row();
     }
     if (display, digits, n) != before {
+        *picked = Some((display, digits, n));
         *format = Some(number_format(display, digits, n));
     }
 }

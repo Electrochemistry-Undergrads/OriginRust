@@ -1,5 +1,6 @@
 //! Eight-bit HSL chooser coordinates, separate from saved RGB colours.
 use argos_core::Color;
+use eframe::egui;
 
 fn byte(value: f64) -> u8 {
     (value * 255.0).round().clamp(0.0, 255.0) as u8
@@ -50,13 +51,38 @@ pub(crate) fn to_rgb([hue, saturation, luminance]: [u8; 3]) -> Color {
     Color::rgb(channel(h + 1.0 / 3.0), channel(h), channel(h - 1.0 / 3.0))
 }
 
-/// What a number field of Origin's Colors dialog holds after typing: digits only (a minus sign
-/// or a letter is not accepted), and a number above 255 becomes 255. An empty field stays empty.
-pub(crate) fn limit_field(text: &mut String) {
+/// What a number field of Origin's Colors dialog holds after a change (measured 2026-12-23):
+/// digits only (a minus sign or a letter is not accepted), no leading zeros, and 255 for a larger
+/// number. An empty field stays empty. `Some(n mod 256)` when the number was larger than 255: an
+/// RGB field then shows 255 but its colour takes this value until another field is changed. An HSL
+/// field takes the 255 it shows.
+pub(crate) fn limit_field(text: &mut String) -> Option<u8> {
     text.retain(|c| c.is_ascii_digit());
-    if !text.is_empty() && text.parse::<u8>().is_err() {
-        *text = "255".to_string();
+    if text.is_empty() {
+        return None;
     }
+    let (value, over) = text.bytes().fold((0_u32, false), |(value, over), digit| {
+        let next = value * 10 + u32::from(digit - b'0');
+        (next % 256, over || next > 255)
+    });
+    let shown = if over { 255 } else { value };
+    *text = shown.to_string();
+    over.then_some(value as u8)
+}
+
+/// `limit_field` for the text field `id` that just changed. Where Origin rewrites what was typed,
+/// its caret goes back to the start, so the next digit lands in front.
+pub(crate) fn limit_typed(ctx: &egui::Context, id: egui::Id, text: &mut String) -> Option<u8> {
+    let typed: String = text.chars().filter(char::is_ascii_digit).collect();
+    let over = limit_field(text);
+    if *text != typed
+        && let Some(mut state) = egui::TextEdit::load_state(ctx, id)
+    {
+        let start = egui::text::CCursorRange::one(egui::text::CCursor::default());
+        state.cursor.set_char_range(Some(start));
+        state.store(ctx, id);
+    }
+    over
 }
 
 #[cfg(test)]
@@ -153,11 +179,52 @@ mod tests {
 
     #[test]
     fn a_typed_field_keeps_digits_only_and_stops_at_255() {
-        // Origin: 256 and 300 become 255, "-5" becomes 5, "-7" becomes 7.
+        // Origin: 256 and 300 show 255, "-5" becomes 5, leading zeros go.
         for (typed, kept) in [("256", "255"), ("300", "255"), ("-5", "5"), ("-7", "7"), ("999999", "255"), ("", "")] {
             let mut text = typed.to_string();
             limit_field(&mut text);
             assert_eq!(text, kept, "{typed:?}");
+        }
+    }
+
+    #[test]
+    fn typed_digits_give_origins_field_and_colour_value() {
+        // Each character goes in at the caret, which returns to the start when the field is
+        // rewritten. The values are what Origin's swatch and HSL fields showed.
+        for (typed, value) in [
+            ("300", 44),
+            ("500", 244),
+            ("999", 231),
+            ("256", 0),
+            ("70000", 255),
+            ("99999999999", 39),
+            ("3001", 231),
+            ("1234567", 87),
+            ("2600", 255),
+            ("40012", 207),
+            ("5123", 183),
+            ("777", 9),
+            ("10300", 255),
+            ("03000", 3),
+            ("0300", 3),
+            ("007", 70),
+            ("05", 5),
+            ("050", 5),
+            ("0012", 120),
+            ("30", 30),
+        ] {
+            let (mut text, mut caret, mut colour) = (String::new(), 0, 0);
+            for digit in typed.chars() {
+                text.insert(caret, digit);
+                caret += 1;
+                let before = text.clone();
+                let over = limit_field(&mut text);
+                if text != before {
+                    caret = 0;
+                }
+                colour = over.unwrap_or_else(|| text.parse().unwrap());
+            }
+            assert_eq!(colour, value, "{typed}");
         }
     }
 }

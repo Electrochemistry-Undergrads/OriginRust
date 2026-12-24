@@ -409,7 +409,12 @@ pub(super) fn run(
                 counts[(((v - lo) / w) as usize).min(bins - 1)] += 1.0;
             }
             let centers: Vec<f64> = (0..bins).map(|i| lo + (i as f64 + 0.5) * w).collect();
-            let top = counts.iter().copied().fold(0.0, f64::max);
+            // The limit lines reach over the bars, and over the curves of the normal model, which have a finite top.
+            let mut top = counts.iter().copied().fold(0.0, f64::max);
+            if spec.model == CapModel::Normal {
+                let sd = c.sd_overall.min(c.sd_potential);
+                top = top.max(x.len() as f64 * w * fitted_density(spec.model, &[c.mean, sd], c.mean));
+            }
             let first = on_sheet.len();
             on_sheet.push(column_of("Bin center", &label, Designation::X, centers));
             on_sheet.push(column_of("Count", &label, Designation::Y, counts));

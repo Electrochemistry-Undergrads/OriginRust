@@ -8389,13 +8389,16 @@ Argos (this slice):
   `FORMAT_VERSION` unchanged). `LayerScale` stores a kind, an optional title and an optional manual position. A scale describes the
   first visible plot of its layer that has `color_from` (colour) or `size_from` (bubble); there is no Map setting.
   A scale whose layer has no such plot draws nothing and takes no room.
-- Automatic placement: right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
+- Placement of a colour scale added by Graph > New Color Scale or the legend: the page's top left corner, without
+  resizing or moving the layer (`LayerScale::page_corner`, measured 27b). Other scales (bubble, the CLI's colour scale,
+  files made before 27b; a horizontal one is at the corner too, 27b): right of the frame, side by side in the order they were added, each in a slot of the width the hexbin
   colour scale takes (`hexbin::scale_reserve`; the bubble scale 6 pt less than that plus its widest circle), the
   room added to the layer's label edges (`layer_scale::reserve`). Not drawn on polar and ternary layers.
-- Colour scale: Origin's level bar (`hexbin::draw_level_bar`, measured T80, 27a): ten equal blocks, black at the
+- Colour scale (`plot/src/color_scale.rs`, measured T80, 27a to 27c): ten equal blocks, black at the
   bottom, the eight symbol levels from red up to blue, light grey at the top, and nine labels at the block
-  boundaries, the level bounds `lo + k (hi - lo) / 8` over `plots::z_range` with 4 significant digits. No title
-  unless one is given (Origin shows none); before T80 a 64-strip blue-to-red ramp titled with the Z column.
+  boundaries, the level bounds `lo + k (hi - lo) / 8` over the rounded range of 27c, with 4 significant digits.
+  No title unless Title > Show is on or a title text is given; before T80 a 64-strip blue-to-red ramp titled with
+  the Z column. The settings of Color Scale Control (27b) are kept in `LayerScale::settings`.
 - Bubble scale: four circles of the plot's symbol style, sized as the symbols are (`BUBBLE_MIN_PT` to
   `BUBBLE_MAX_PT`, linear in Z) at Z = lo + k * step, smallest at the top, labels with two decimals in the Y tick font,
   titled with the Z column; one circle when all values are equal. The step follows the measured 14.16 rule: `(hi -
@@ -8406,7 +8409,8 @@ Argos (this slice):
   colour (size) mapped plot. One undo step each ("Add color scale", "Add bubble scale"). Graph > New Bubble Scale
   (listed in ui-command-map) is not in Argos's menu.
 - Selecting: a click picks a scale (`ObjectKind::Scale(i)`, rank of the legend), Delete or its context menu removes
-  it ("Delete scale"), a double click opens Plot Details. Selection JSON: `{"kind": "scale", "index": n}`.
+  it ("Delete scale"); a double click or the context menu's **Properties...** opens **Color Scale Control** for a
+  colour scale (27b) and Plot Details for a bubble scale. Selection JSON: `{"kind": "scale", "index": n}`.
 - Moving (2026-11-29): drag either scale with the Pointer. The selection outline previews the move.
   Release saves its top-left as fractions of the layer frame in one Undo step. Esc cancels the drag.
   Argos keeps the existing side slots reserved to hold the plot frame steady during the move. OriginLab
@@ -8414,7 +8418,8 @@ Argos (this slice):
   [Color scales](https://docs.originlab.com/origin-help/colorscale/) and [bubble scales](https://docs.originlab.com/origin-help/bubblescale/).
 - Titles (2026-12-01, Argos controls; native dialog parity unmeasured): the scale context menu's
   **Edit Title...** opens **Scale Title**. **Use mapped column name** keeps the existing automatic
-  title (`None`). Unticking it uses the entered text, including an empty string to hide the title.
+  title (`None`). Unticking it uses the entered text, including an empty string to hide the title; OK with a changed,
+  non-empty text shows it even when Title > Show was unticked in Color Scale Control.
   OK saves only that scale's title in one **Edit scale title** Undo step; unchanged OK adds no step.
   Cancel, Esc and closing the window discard the draft. A document revision change closes the
   editor to prevent its indices from addressing a replacement scale or layer. Saved projects and
@@ -8433,9 +8438,8 @@ Argos (this slice):
   `--no-legend` hides the ordinary legend independently.
   Omitting the flag keeps existing template defaults. The MCP plot tool's `options.color_scale`
   uses the same request. This adds no CLI bubble-scale control or colour-map settings.
-- Open: a properties dialog (orientation, levels, labels, background, nested layout), a
-  Map link to a chosen plot, scales for other plot kinds (hexbin, sunburst, waterfall, parallel keep drawing their
-  own), the real default colour map.
+- Open: the bubble scale's properties and layout, a Map link to a chosen plot, scales for other plot kinds (hexbin,
+  sunburst, waterfall, parallel keep drawing their own).
 
 ### 27a. Measured in Origin 2016 (T80, 2026-12-15)
 
@@ -8447,15 +8451,90 @@ blue (8 and 9); the scale `SPECTRUM1` had, from the bottom, black, those eight c
 1.000 to 9.000 at the boundaries and no title. Z 0..100 gave the labels 0.000, 12.50, 25.00, ..., 100.0, Z 1..2
 1.000, 1.125, ..., 2.000, and three points with Z 3, 7, 4 the labels 3.000 to 7.000 in steps of 0.5 with the symbols
 red, blue and yellow: always eight equal levels between the smallest and largest Z. From a script on Origin's hidden
-window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10), which is not
-the menu's placement; where the menu puts it stays unmeasured, and Argos keeps its slot right of the frame. A bubble
+window the scale lands at the page's top left corner (`Spectrum1.x1` -2.62, `y1` 11.6 on axes 0..10); the menu puts it
+there too (27b). A bubble
 plot (plot 193) gets its bubble scale `BUBBLELEGEND1` when it is made (right of the frame near the top, title the Z
 column, labels 1.00, 3.66, 6.32, 8.98, as 14.16), and `Bubble -s` then adds no second one.
 
 T737 (`tools/origin-ref/color-scale-suite3.lines.txt`): with every Z equal to 4 the symbols were green (the middle
-level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %); Argos widens the same way (a
-zero to -1..1, its own choice). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
+level) and the scale ran from 3.6 to 4.4 (labels 3.600 to 4.400: the value -/+ 10 %, rounded as in 27c); Argos does
+the same (all zeros give -1..1, as Origin does). A row with a missing Z (Z 1, 2, --, 4, 5) was drawn as a black symbol (the colour
 below the levels), not left out; Argos does the same.
+
+### 27b. The menu's placement and the Color Scale Control (T80, measured in Origin)
+
+Raw pictures, control dumps and format trees: `re-workspace/scratch/t80-scale/`.
+
+**Placement.** Graph > New Color Scale on a scatter (clicked on screen) puts the object at the page's top left corner:
+`Spectrum1.left` 0, `top` 0, `width` 1000, `height` 2000 page units on a 6432 x 4923 page (600 dpi), `x1` -2.6179,
+`y1` 11.6134, `dx` 2.2784, `dy` 5.6609 (the same numbers as `Spectrum -s`), attached to the layer (`attach` 0). The
+layer and the legend do not move. In a 1200 x 900 export the bar covers x 0 to 50 px, ten blocks of 37.4 px, ticks
+from 50 to 64 px, labels from about 70 px. In the Graph menu the entry stands between New Table... and New Bubble
+Scale. A contour template's own scale is elsewhere (left 5143, top 558, width 1142, height 3534 page units, 14 pt
+labels in `*4`, the title "Color Scale Title" shown). The legend's Add Color Scale was not measured separately.
+
+**Color Scale Control** (double click on the scale; title `Color Scale Control - Layer 1`; OK, Cancel, Apply, Apply
+grey until something changes). Pages: Levels, Labels, Layout (opens first), Title, Line and Ticks with Right and Left
+(Left grey while there are no ticks on the left).
+
+| Page | Controls (default marked *) |
+|---|---|
+| Layout | Background: None*, Black Line, Shadow, Dark Marble, White Out, Black Out. Layout: Joined*, Separated. Arrangement: Auto*, Vertical, Horizontal. Reverse Order (ticked). Show Labels on Opposite Side. Follow Graph's Standard Font Size Setting (ticked). Gap between Symbols 80 (only when Separated). Size and Label Offset in % of font height: Color Bar Thickness 200, Label Offset from Bar Edge 30, Label Side Offset from Center 0. |
+| Levels | Hide Head and Tail Levels (off). Greyed: Show on (All Major Levels, Partial Total Levels*, Custom Levels), One Major Tick Per Levels 1, Minor Ticks Type By Counts* / By Custom Positions, Count 0. A note: levels are based on the Level column of the Colormap tab. |
+| Labels | Label Form Value*, Range (a new, Joined scale shows Value; after switching to Separated it shows Range). Display: Auto (ticked); Type Numeric* and nine others; Display Decimal:1000, Scientific:10^3, Engineering:1k, Decimal:1,000, Scientific:1E3, Custom*; Custom Format `*4` (list `*3 .4 2.2 P*3 S.4 E.3 L.2 ##+## #+##M`); Divide by Factor, Prefix, Suffix. Format: Color, Rotate (<auto>, 0*, 45 to 270), Wrap Text, Alignment (Center*, Center between Ticks, Next to Ticks). Font: Auto, Size 12, Bold, Italic, Underline. |
+| Title | Show (off for a new scale; the rest grey while off). Title `%(?R,@LM)`. Position Top*, Bottom, Left, Right. Rotate <auto>*. Color Black. Font Auto, Size 22, Bold, Italic, Underline. |
+| Line and Ticks | Use Same Options for Right and Left (off). Show Line and Ticks on Right (ticked), on Left (off); both grey and unticked when Separated. Show Border (ticked), Border Color Black, Border Thickness 1 (0.2, 0.5, 1, 1.5, 2, 3, 4, 5). |
+| Right | Line Color Black, Thickness 1. Major Ticks Style In & Out, In, Out*, None; Length 8 (3, 5, 8, 10, 15). Minor Ticks Style In*, Length <auto>. |
+
+Pictures of the settings (set through the format tree, then exported): Background Black Line draws a black box round
+the object with the bar about 18 px (of 1200) inside, Shadow a white box with a black shadow to the right and below,
+Dark Marble a grey bevelled box, White Out and Black Out a white or black fill. Separated: each block has its own
+border and the label stands at the block's middle with that block's lower bound (the black block has none); gap 200 at
+1200 px wide gives gaps of about 26 px between blocks of 14 px; the gap is that percentage of a block's length
+(80 gives blocks of 21.7 px every 39 px, 200 blocks of 13.3 px every 40 px on a bar of 373 px). The labels are 12 pt
+where the axis tick labels are 18 pt, the title 22 pt. Reverse Order off puts the smallest value at the top.
+Horizontal: the bar lies at the top of the object box, as long as the object is wide, labels below, and with Reverse
+Order on the smallest is at the right. Hide Head and Tail: eight blocks fill the length, nine labels at their
+boundaries. Thickness 400 doubles the width; ticks In point inward. Show Labels on Opposite Side and the Title's
+position did not change the exported picture through the tree, so both are **not measured in pictures**.
+
+**The line.** A side with Show Line and Ticks on has a line along the bar's edge over its whole length (the black and
+grey blocks included), with the ticks on it: it is there with Show Border off, with Tick Style None and in the Separated
+layout. A side with the line off has no ticks either; the labels keep the tick's room while its Style is not None.
+The Separated layout draws the stored choices too (set through the format tree, pictures `t80-scale/w/var3-*.png`):
+the default has the right line and ticks, a left side switched on has both, a right side switched off has neither,
+although the dialog shows both boxes grey and unticked there. What the dialog's OK stores for them is not measured.
+
+Argos draws these as described (the dialog keeps the stored choices while it greys the two boxes, and shows Label Form
+greyed as Value or Range). A horizontal scale that would stand in the slot right of the frame (the CLI's, a file from
+before 27b) stands at the page's top left corner instead, at Origin's size, and takes no room: Argos's choice, since the
+narrow slot cannot hold it. Choices not measured: the title's place for each Position, the labels on the opposite
+side, Label Offset's scale beyond 30 %, Dark
+Marble (a flat grey box). Controls Argos cannot honour are grey in the dialog. The dialog's OK and Apply are one
+"Color scale properties" undo step; a change to the document closes it.
+
+### 27c. The default colour map's range (T80, measured in Origin)
+
+A new colour-mapped scatter and a new contour plot take the same range (`layer.cmap.zmin`, `zmax`; 240 random and
+fixed ranges gave identical ends, and 7 constant matrices the same ends as constant columns). The scatter has 8 major
+and 0 minor levels, the contour 8 and 5. Above the levels a scatter is #C6C6C6 and a contour white; below both black.
+
+Equal values `v` are first widened to `v - 0.1 |v|` and `v + 0.1 |v|`, and that pair is rounded as data is (123.45
+gives 111.1 to 135.8, 1234.5 gives 1111 to 1358); all zeros give -1 to 1.
+
+Let `s` be the span of the data, `x = s / 128`, `e = floor(log10 x)`, `m = x / 10^e`. The quantum is `q = 5 x 10^(e-1)`
+for `m` < 1.5, `10^e` for `m` < 3, `2 x 10^e` for `m` < 7, else `5 x 10^e`: 1 for spans from 192 to 384, 2 to 896,
+5 to 1920, 10 from there (the thresholds were found to the last digit, at three scales). The low end is the minimum
+rounded down to a multiple of `q`. The high end is the maximum rounded up, kept when it is a multiple already, and
+also kept when it is below zero, less than `q / 2` under the next multiple and that multiple is not zero: a maximum
+between `-q` and 0 always goes up to 0 (-250 to -0.2 gives -250 to 0).
+
+`plot/src/field.rs::auto_range` rounds the quotients as double precision gives them, without a tolerance. It
+reproduces all 36 matrix cases and 542 of the 551 ranges of `tools/origin-ref/cases/cmap_range.json`. The other 9
+are known disagreements, all among the ends written as whole multiples of `q` in decimal that no binary number holds
+exactly: Origin keeps some and moves others by one quantum (1.19 to 4.38 keeps 1.19 although 1.19 / 0.01 is
+118.99999999999999; -3.38 to -0.7 ends at -0.69). No variant of the quotient, a tolerance, or rounding to 14 to 17
+digits reproduced all of them (`t80-scale/w/var2.py`, `var6.py`, `var7.py`); a tolerance of 1e-9 fails 27 of the 551.
 
 ## 28. Batch plotting: Window > Duplicate (Batch Plotting) (T99, measured 2026-11-16, Origin 2016)
 

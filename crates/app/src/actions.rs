@@ -1375,6 +1375,12 @@ pub enum Action {
         line: usize,
     },
     /// Edits the title of an existing colour or bubble scale.
+    /// Properties of a colour or bubble scale: the Color Scale Control, or Plot Details for a bubble scale.
+    ScaleProperties {
+        graph: WindowId,
+        layer: usize,
+        scale: usize,
+    },
     EditScaleTitle {
         graph: WindowId,
         layer: usize,

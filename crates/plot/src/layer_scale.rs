@@ -1,23 +1,24 @@
 //! Colour scales and bubble scales of a layer (T80, graphing spec 27): the objects behind Graph > New
 //! Color Scale and the legend's Add Color Scale / Add Bubble Scale.
 //!
-//! A colour scale is the bar the hexbin, sunburst and waterfall plots draw (`hexbin::draw_color_bar`) over
-//! the smallest to the largest Z of the layer's colour mapped plot. A bubble scale is Origin's measured
+//! A colour scale is drawn by [`crate::color_scale`] over the colour map's levels of the layer's colour mapped
+//! plot. Graph > New Color Scale puts it at the page's top left corner, leaving the layer alone, as Origin
+//! does; a scale without that flag (the CLI's) stands in a slot right of the frame. A bubble scale is Origin's measured
 //! size legend: four circles, the smallest Z and three equal steps up to the largest, labelled with two
-//! decimals, titled with the Z column. Where Origin puts them by default, and their other options, were
-//! not measured: Argos stacks them right of the frame until they are moved.
+//! decimals, titled with the Z column.
 
 use crate::LayerGeometry;
+use crate::color_scale::Place;
 use crate::data::PlotData;
 use crate::fonts::TextMeasurer;
-use crate::hexbin::{BAR_GAP_PT, LABEL_GAP_PT, scale_reserve};
+use crate::hexbin::{BAR_GAP_PT, BAR_W_PT, LABEL_GAP_PT, scale_reserve};
 use crate::hit;
 use crate::plots::{BUBBLE_MAX_PT, BUBBLE_MIN_PT, symbol_item, symbol_path, z_fraction, z_range};
 use crate::scene::{Anchor, Item, ItemList, ObjectKind, SceneObject};
 use crate::text::{self, ASCENT, DESCENT};
 use argos_core::Project;
-use argos_core::graph::Layer;
-use argos_core::layer_scale::{LayerScale, LayerScaleKind};
+use argos_core::graph::{Layer, Page};
+use argos_core::layer_scale::{LayerScale, LayerScaleKind, ScaleArrangement};
 
 /// Circles of a bubble scale.
 const BUBBLES: usize = 4;
@@ -35,7 +36,18 @@ fn slot_width(kind: LayerScaleKind, size: f64) -> f64 {
 /// The side slots still reserve room after a scale is moved, keeping the plot frame in place.
 pub(crate) fn reserve(layer: &Layer, pds: &[PlotData]) -> f64 {
     let size = layer.y_axis.tick_font.size_pt;
-    layer.scales.iter().filter(|s| drawable(layer, s.kind, pds).is_some()).map(|s| slot_width(s.kind, size)).sum()
+    layer
+        .scales
+        .iter()
+        .filter(|s| !at_page_corner(s) && drawable(layer, s.kind, pds).is_some())
+        .map(|s| slot_width(s.kind, size))
+        .sum()
+}
+
+/// A scale that stands at the page's top left corner and takes no room of the layer: one added from the menu,
+/// and a horizontal colour scale of any origin, which does not fit the narrow slot right of the frame.
+fn at_page_corner(s: &LayerScale) -> bool {
+    s.page_corner || (s.kind == LayerScaleKind::Color && s.settings.arrangement == ScaleArrangement::Horizontal)
 }
 
 /// The plot data a scale of `kind` describes and its Z range, when the scale can be drawn: the plot's Z
@@ -52,24 +64,35 @@ fn drawable<'a, 'b>(
         LayerScaleKind::Bubble => pd.size_z,
     }?;
     let (lo, hi) = z_range(z, pd);
-    (lo.is_finite() && hi.is_finite()).then_some((pd, (lo, hi)))
-}
-
-/// The title: the scale's own, or the name of the Z column of the plot for a bubble scale. A colour scale has none
-/// unless one is given: Origin 2016's New Color Scale shows no title (measured T80).
-fn title_of(project: &Project, layer: &Layer, s: &LayerScale) -> Option<String> {
-    if let Some(t) = &s.title {
-        return Some(t.clone());
-    }
-    if s.kind == LayerScaleKind::Color {
+    if !(lo.is_finite() && hi.is_finite()) {
         return None;
     }
-    let plot = LayerScale::plot_of(layer, s.kind)?;
-    let id = match s.kind {
-        LayerScaleKind::Color => plot.color_from?,
-        LayerScaleKind::Bubble => plot.size_from?,
+    let range = match kind {
+        LayerScaleKind::Color => crate::plots::color_levels(lo, hi),
+        LayerScaleKind::Bubble => (lo, hi),
     };
-    Some(project.column(id).map(|c| c.display_name().to_string()).unwrap_or_default())
+    Some((pd, range))
+}
+
+/// The title: the scale's own, or the name of the Z column of the plot. A colour scale shows none unless Title >
+/// Show is on or a title text is set: Origin's New Color Scale shows no title (measured T80).
+fn title_of(project: &Project, layer: &Layer, s: &LayerScale) -> Option<String> {
+    if s.kind == LayerScaleKind::Color && !s.shows_title() {
+        return None;
+    }
+    let name = || {
+        let plot = LayerScale::plot_of(layer, s.kind)?;
+        let id = match s.kind {
+            LayerScaleKind::Color => plot.color_from?,
+            LayerScaleKind::Bubble => plot.size_from?,
+        };
+        Some(project.column(id).map(|c| c.display_name().to_string()).unwrap_or_default())
+    };
+    match &s.title {
+        // `%(?R,@LM)` in a title is the name of the mapped column, as in Origin's default title.
+        Some(t) => Some(t.replace("%(?R,@LM)", &name().unwrap_or_default())),
+        None => name(),
+    }
 }
 
 /// Draws the scales of a layer into its overlay and records each as a pickable object.
@@ -82,6 +105,7 @@ pub(crate) fn draw(
     index: usize,
     pds: &[PlotData],
     geom: &LayerGeometry,
+    page: &Page,
     m: &dyn TextMeasurer,
 ) {
     if geom.polar.is_some() || geom.ternary.is_some() {
@@ -92,25 +116,45 @@ pub(crate) fn draw(
     let mut measured = Vec::new();
     for (k, s) in layer.scales.iter().enumerate() {
         let Some((pd, (lo, hi))) = drawable(layer, s.kind, pds) else { continue };
-        let title = title_of(project, layer, s).unwrap_or_default();
-        let draw_at = |items: &mut Vec<Item>, shift| match s.kind {
-            LayerScaleKind::Color => crate::hexbin::draw_level_bar(items, layer, geom, m, &title, (lo, hi), shift),
-            LayerScaleKind::Bubble => draw_bubbles(items, layer, pd, geom, m, &title, (lo, hi), shift),
+        let title = title_of(project, layer, s);
+        let draw_at = |items: &mut Vec<Item>, shift: (f64, f64)| match s.kind {
+            LayerScaleKind::Color => {
+                let set = &s.settings;
+                let place = if at_page_corner(s) {
+                    Place::page_corner(page, set)
+                } else {
+                    let f = geom.frame;
+                    Place { x: f.x + f.w + BAR_GAP_PT, y: f.y, length: f.h, thickness: BAR_W_PT }
+                };
+                let from = items.len();
+                crate::color_scale::draw(items, layer, page, m, set, title.as_deref(), (lo, hi), &place, shift);
+                let back = crate::color_scale::background(&items[from..], page, m, set);
+                items.splice(from..from, back);
+            }
+            LayerScaleKind::Bubble => {
+                draw_bubbles(items, layer, pd, geom, m, title.as_deref().unwrap_or_default(), (lo, hi), shift)
+            }
+        };
+        let bounds_at_origin = |measured: &mut Vec<Item>| {
+            measured.clear();
+            draw_at(measured, (0.0, 0.0));
+            measured.iter().filter_map(|item| hit::item_bounds(item, m)).reduce(hit::union)
         };
         let shift = if let Some((x, y)) = s.position.filter(|(x, y)| x.is_finite() && y.is_finite()) {
-            measured.clear();
-            draw_at(&mut measured, (0.0, 0.0));
-            let Some(b) = measured.iter().filter_map(|item| hit::item_bounds(item, m)).reduce(hit::union) else {
-                continue;
-            };
+            let Some(b) = bounds_at_origin(&mut measured) else { continue };
             let f = geom.frame;
             (f.x + x * f.w - b.x, f.y + y * f.h - b.y)
+        } else if at_page_corner(s) {
+            let Some(b) = bounds_at_origin(&mut measured) else { continue };
+            (-b.x, -b.y)
         } else {
             (offset, 0.0)
         };
         let start = out.len();
         draw_at(out, shift);
-        offset += slot_width(s.kind, size);
+        if !at_page_corner(s) {
+            offset += slot_width(s.kind, size);
+        }
         hit::record(objects, out, start, ObjectKind::Scale(k), index, ItemList::Overlay, &[], m);
     }
 }

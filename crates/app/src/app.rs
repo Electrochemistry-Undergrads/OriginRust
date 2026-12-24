@@ -67,6 +67,7 @@ pub(crate) struct GadgetPrefs {
     pub di: crate::gadget::DiffInterp,
     pub starting: bool,
 }
+use crate::dialogs::color_scale_control::ColorScaleControl;
 use crate::dialogs::error_bars::{ErrorBarsDialog, Outcome as ErrorBarsOutcome};
 use crate::dialogs::export::{ExportDialog, ExportOutcome};
 use crate::dialogs::export_excel::ExcelExportDialog;
@@ -288,6 +289,7 @@ pub struct ArgosApp {
     apply_formats: Option<crate::format_clip_ui::ApplyFormats>,
     straight_line_dialog: Option<StraightLineDialog>,
     scale_title_dialog: Option<ScaleTitleDialog>,
+    color_scale_control: Option<ColorScaleControl>,
     comparison_plot: Option<ComparisonPlotDialog>,
     multi_y: Option<MultiYDialog>,
     set_values: Option<SetValuesDialog>,
@@ -545,6 +547,7 @@ impl ArgosApp {
             apply_formats: None,
             straight_line_dialog: None,
             scale_title_dialog: None,
+            color_scale_control: None,
             comparison_plot: None,
             multi_y: None,
             set_values: None,
@@ -4116,6 +4119,13 @@ impl ArgosApp {
             }
             Action::EditStraightLine { graph, layer, line } => {
                 self.straight_line_dialog = StraightLineDialog::edit(&self.doc, graph, layer, line);
+            }
+            Action::ScaleProperties { graph, layer, scale } => {
+                self.color_scale_control = ColorScaleControl::edit(&self.doc, graph, layer, scale);
+                if self.color_scale_control.is_none() {
+                    let tab = crate::dialogs::graph_props::PropsTab::Plots;
+                    self.apply(Action::GraphProperties { graph, layer, tab, plot: None }, ctx);
+                }
             }
             Action::EditScaleTitle { graph, layer, scale } => {
                 self.scale_title_dialog = ScaleTitleDialog::edit(&self.doc, graph, layer, scale);
@@ -8894,6 +8904,7 @@ impl ArgosApp {
             || self.apply_formats.is_some()
             || self.straight_line_dialog.is_some()
             || self.scale_title_dialog.is_some()
+            || self.color_scale_control.is_some()
             || self.comparison_plot.is_some()
             || self.multi_y.is_some()
             || self.set_values.is_some()
@@ -9469,6 +9480,11 @@ impl ArgosApp {
             && !d.show(ctx, &mut self.doc)
         {
             self.straight_line_dialog = None;
+        }
+        if let Some(d) = &mut self.color_scale_control
+            && !d.show(ctx, &mut self.doc)
+        {
+            self.color_scale_control = None;
         }
         if let Some(d) = &mut self.scale_title_dialog
             && !d.show(ctx, &mut self.doc)

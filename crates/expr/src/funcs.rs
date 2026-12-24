@@ -72,6 +72,8 @@ pub(crate) enum Func {
     Cell,
     /// A string function (`left`, `mid`, `text`, ...).
     Str(StrFn),
+    /// A sum given to `date` or `time`: not a function that a formula can name.
+    DateArg,
 }
 
 pub(crate) enum Resolved {
@@ -112,7 +114,7 @@ pub(crate) fn resolve(name: &str, argc: usize) -> Resolved {
 
 fn arity(f: Func) -> (usize, usize) {
     match f {
-        Func::U(_) | Func::Agg(_) => (1, 1),
+        Func::U(_) | Func::Agg(_) | Func::DateArg => (1, 1),
         Func::B(_) => (2, 2),
         Func::MinMax { .. } => (1, usize::MAX),
         Func::IfElse => (3, 3),

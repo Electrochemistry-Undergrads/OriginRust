@@ -152,6 +152,61 @@
     5.0,
     null
    ]
+  },
+  "rvr": {
+   "A": [
+    1234567.0,
+    -7654321.5,
+    42.0,
+    0.125,
+    9.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    0.333333333333,
+    1.23456789e-05,
+    100000.0,
+    999999.5,
+    null
+   ],
+   "D": [
+    1000000000000000.0,
+    1e+16,
+    1e+21,
+    -1e-07,
+    0.3333333333333333
+   ]
+  },
+  "rvt": {
+   "A": [
+    999999999999999.0,
+    1.0,
+    500000000000000.0,
+    500000000000000.0,
+    7000000000000000.0,
+    -9500000000000000.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "rvw": {
+   "A": [
+    null,
+    null,
+    null
+   ]
   }
  },
  "cases": [
@@ -26189,6 +26244,542 @@
       "Azeta",
       "Agh",
       "Aij"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(A)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1234567",
+      "cd-6419754.5",
+      "ef-6419712.5",
+      "gh-6419712.375",
+      "ij-6419703.375"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(A)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(A))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-8888888.5",
+      "cd7654363.5",
+      "ef-41.875",
+      "gh8.875",
+      "ij"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(C)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(C))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab0.333333333333",
+      "cd0.3333456790119",
+      "ef100000.333345679",
+      "gh1099999.83334568",
+      "ij--"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(C)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(C))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab-0.3333209876541",
+      "cd99999.999987654",
+      "ef899999.5",
+      "gh--",
+      "ij"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(D)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(D))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1000000000000000",
+      "cd1.1E16",
+      "ef1.000011E21",
+      "gh1.000011E21",
+      "ij1.000011E21"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(D)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(D))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab9E15",
+      "cd9.9999E20",
+      "ef-1E21",
+      "gh0.333333433333333",
+      "ij"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+col(A)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+col(A)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1.23457E6",
+      "cd-7.65432E6",
+      "ef42",
+      "gh0.125",
+      "ij9"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(col(A)/3)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A)/3)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab411522.333333333",
+      "cd-2139918.16666667",
+      "ef-2139904.16666667",
+      "gh-2139904.125",
+      "ij-2139901.125"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(col(A)*1e-12)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A)*1e-12)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1.234567E-6",
+      "cd-6.4197545E-6",
+      "ef-6.4197125E-6",
+      "gh-6.419712375E-6",
+      "ij-6.419703375E-6"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+(1>0?sum(col(A)):0)",
+   "tool": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+(1>0?sum(col(A)):0)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "ab1234567",
+      "cd-6419754.5",
+      "ef-6419712.5",
+      "gh-6419712.375",
+      "ij-6419703.375"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendedsumaround1e15",
+   "tool": "formula",
+   "book": "rvt",
+   "args": {
+    "f": "col(B)$+sum(col(A))",
+    "t": 3,
+    "n": 6,
+    "texts": {
+     "B": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "a999999999999999",
+      "b1000000000000000",
+      "c1.5E15",
+      "d2E15",
+      "e9E15",
+      "f-500000000000000"
+     ]
+    }
+   }
+  },
+  {
+   "id": "appendeddiffaround1e15",
+   "tool": "formula",
+   "book": "rvt",
+   "args": {
+    "f": "col(B)$+diff(col(A))",
+    "t": 3,
+    "n": 6,
+    "texts": {
+     "B": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "a-999999999999998",
+      "b499999999999999",
+      "c0",
+      "d6.5E15",
+      "e-1.65E16",
+      "f"
+     ]
+    }
+   }
+  },
+  {
+   "id": "literal-ledlen('q'+col(A)$)",
+   "tool": "formula",
+   "book": "rvw",
+   "args": {
+    "f": "len(\"q\"+col(A)$)",
+    "t": 2,
+    "n": 3,
+    "texts": {
+     "A": [
+      "pear",
+      "ab",
+      "c"
+     ]
+    },
+    "fq": "len(%(q$)q%(q$)+col(A)$)"
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives the source text of a join that a literal starts, inside a function; Argos joins"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      10.0,
+      10.0,
+      10.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "literal-ledupper('q'+col(A)$)",
+   "tool": "formula",
+   "book": "rvw",
+   "args": {
+    "f": "upper(\"q\"+col(A)$)",
+    "t": 2,
+    "n": 3,
+    "texts": {
+     "A": [
+      "pear",
+      "ab",
+      "c"
+     ]
+    },
+    "fq": "upper(%(q$)q%(q$)+col(A)$)",
+    "text": true
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin gives the source text of a join that a literal starts, inside a function; Argos joins"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      "\"Q\"+OC4_A$",
+      "\"Q\"+OC4_A$",
+      "\"Q\"+OC4_A$"
      ]
     }
    }

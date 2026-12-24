@@ -142,6 +142,16 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
   Windows two-digit-year setting; whether the pivot moves with the date or a setting was not measured.
 - `date` and `time` ignore a minus sign in front of a column: `time(29, -col(B), 0)` adds B minutes
   (`0-col(B)` and `-col(B)*1` subtract them). So does a join: `col(B)$+-col(A)` adds `col(A)`.
+- `date` and `time` read an argument that is a column as its six-digit text (`time(col(A),0,0)` of 1234567 is
+  that of 1234570, and of 1.4999999 that of 1.5), and a sum that **starts** with a column, `sum()` or `diff()` as a
+  join of such texts, like the one after a text (below): `col(A)+45` is `col(A)`, `col(A)-1` and `45+col(A)` are
+  numbers, and `col(A)+col(B)` of 1 and 10 is **110**. Numbers, `max()`, `min()`, `count()` and other calculations
+  add nothing; a later column, `sum()`, `diff()`, `col(B)[i]` or a group that starts with a column is joined; with
+  `mean`, `total`, `median`, `stddev` or `stddevp` among the terms (also in arithmetic, not inside another
+  function) the sum is made of numbers. Fixtures: `joined *`, `held-out *` and `column text *` in `expr_date.json`.
+  **Not found** (`known`): arithmetic over a column before a column (`col(A)*1+col(C)` is `col(C)` in Origin,
+  `col(C)-1+col(B)` is `col(B)`; Argos adds them), and a group whose first term is such a calculation
+  (`col(C)+(col(B)*1+col(A))` joins `col(A)` in Origin, not in Argos).
 - A `+` with a text on the left depends on whether that text has a value in every row (it reads a column
   as a whole: `col(B)$`, `upper(col(B))`, `text(col(A))`, `"x"+col(B)$`) or not (`"v="`, `col(B)[1]$`,
   `col(B)[i]$`, `upper("ab")`):
@@ -153,7 +163,8 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
     is `vuw` and the cell; after a number, as in `"v"+col(A)+col(B)$`, it stays empty);
   - after a text of the first kind a column read bare (also `-col(A)`, `col(A)[i+1]`) is appended as
     its cell (`col(B)$+col(A)` is `ab1`; `--` for a missing number), `sum()` and `diff()` as their values
-    (`--` for a missing one, nothing past the last; `diff` has one value less than its column), and any
+    in 15 significant digits (`ab1234567`, where the cell would be `1.23457E6`; `E` form below 0.001 and above
+    1e15; `--` for a missing one, nothing past the last; `diff` has one value less than its column), and any
     other number adds nothing (`col(B)$+col(A)*1` is `ab`);
   - `col(B)$+(y1+y2)` is `col(B)$+y1+y2` only when `y1` is a text with a value of its own (`"x"`, `"x"+"y"`,
     `col(B)[1]$`, `upper("q")`, `text(col(C))`): `col(B)$+("x"+col(A))` is `abx1`. Otherwise the parentheses
@@ -179,8 +190,11 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
   `col(B)==upper("kiwi")` is 1), and the column is **empty** when the left side is a text calculated over
   columns (`col(B)$+col(A)`, `col(B)$+"z"`, `upper(col(B))`, `text(col(A))`), or a constant beside one
   (`5==col(B)$+col(A)`). So `col(B)$+col(A)==col(B)$+col(A)` is empty.
-- An ordered comparison (`<`, `<=`, `>`, `>=`) with a text compares numbers (a `$` read is the number it
-  spells, a calculated text is missing). It is **empty** when the left side is a text of the first kind,
+- An ordered comparison (`<`, `<=`, `>`, `>=`) with a text compares numbers. Only the `$` read of a whole
+  column has one: the number of its cell, in full (`col(C)<=col(C)$` of 1/3 is 1); a `?:` takes the chosen
+  branch. Every other text is missing (-1.23456789e-300) whatever digits it holds: a literal (`col(A)>"3"` is
+  `col(A)>-1.23456789e-300`), `col(A)[1]$`, `col(A)[i]$`, a label, `text()`, `upper()`, a join, and a text cell
+  (also a number typed through `$`, which Origin keeps as a text). It is **empty** when the left side is a text of the first kind,
   or a constant (text or number) beside a text: `col(B)$<col(B)$` and `5<col(B)$` are empty,
   `col(A)<col(B)$+col(A)` is not.
   These are measured on a whole formula, also in parentheses and under arithmetic. Inside `?:`, `&&`, `||`,
@@ -218,7 +232,12 @@ session):
   the function. A comparison reads such a function as missing; Argos compares its text.
 
 - A join that starts with a literal and goes on with a number or a column, inside a function argument
-  (`len("v="+col(A))` is 9), gets the source text of the join in Origin; Argos gives missing.
+  (`len("v="+col(A))` is 9, `upper("q"+col(A)$)` is `"Q"+Book_A$`), gets the source text of the join in
+  Origin. Argos gives missing for a number or a column read bare, and the joined text for a text column.
+- `min` or `max` of one value that has no value of its own in every row (`max(col(A)[1])`, `max(i)`,
+  `max(mean(col(A)))`, `max(5)`) is empty in Origin; Argos gives the value.
+- Inside an ordered comparison Origin also reads a `$` column as its number in arithmetic and after a number
+  (`col(A)>col(B)$*1`, `col(A)>col(C)+col(B)$`); Argos reads a missing value there.
 
 - A `?:` with a text branch gives nothing in Origin's column formulas (`col(C)>0?"y":"n"` is empty), except
   on the right of a `+` after a text (above);

@@ -152,6 +152,61 @@
     5,
     null
    ]
+  },
+  "rvr": {
+   "A": [
+    1234567,
+    -7654321.5,
+    42,
+    0.125,
+    9
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "C": [
+    0.333333333333,
+    1.23456789e-05,
+    100000,
+    999999.5,
+    null
+   ],
+   "D": [
+    1000000000000000.0,
+    1e+16,
+    1e+21,
+    -1e-07,
+    0.3333333333333333
+   ]
+  },
+  "rvt": {
+   "A": [
+    999999999999999,
+    1,
+    500000000000000.0,
+    500000000000000.0,
+    7000000000000000.0,
+    -9500000000000000.0
+   ],
+   "B": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "rvw": {
+   "A": [
+    null,
+    null,
+    null
+   ]
   }
  },
  "profiles": {
@@ -32069,6 +32124,619 @@
     "r": {
      "text": true
     }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(A))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(C))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(C)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(C))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(D)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(D))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+diff(D)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+diff(col(D))",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+col(A)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(col(A)/3)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A)/3)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+sum(col(A)*1e-12)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+sum(col(A)*1e-12)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedcol(B)$+(1>0?sum(col(A)):0)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvr",
+   "args": {
+    "f": "col(B)$+(1>0?sum(col(A)):0)",
+    "t": 5,
+    "n": 5,
+    "texts": {
+     "B": [
+      "ab",
+      "cd",
+      "ef",
+      "gh",
+      "ij"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(B)[1]$=\"ab\";",
+    "col(B)[2]$=\"cd\";",
+    "col(B)[3]$=\"ef\";",
+    "col(B)[4]$=\"gh\";",
+    "col(B)[5]$=\"ij\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 5,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendedsumaround1e15",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvt",
+   "args": {
+    "f": "col(B)$+sum(col(A))",
+    "t": 3,
+    "n": 6,
+    "texts": {
+     "B": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "col(B)[1]$=\"a\";",
+    "col(B)[2]$=\"b\";",
+    "col(B)[3]$=\"c\";",
+    "col(B)[4]$=\"d\";",
+    "col(B)[5]$=\"e\";",
+    "col(B)[6]$=\"f\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 6,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "appendeddiffaround1e15",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvt",
+   "args": {
+    "f": "col(B)$+diff(col(A))",
+    "t": 3,
+    "n": 6,
+    "texts": {
+     "B": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+     ]
+    },
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "col(B)[1]$=\"a\";",
+    "col(B)[2]$=\"b\";",
+    "col(B)[3]$=\"c\";",
+    "col(B)[4]$=\"d\";",
+    "col(B)[5]$=\"e\";",
+    "col(B)[6]$=\"f\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 6,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   }
+  },
+  {
+   "id": "literal-ledlen('q'+col(A)$)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvw",
+   "args": {
+    "f": "len(\"q\"+col(A)$)",
+    "t": 2,
+    "n": 3,
+    "texts": {
+     "A": [
+      "pear",
+      "ab",
+      "c"
+     ]
+    },
+    "fq": "len(%(q$)q%(q$)+col(A)$)"
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "col(A)[1]$=\"pear\";",
+    "col(A)[2]$=\"ab\";",
+    "col(A)[3]$=\"c\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 3
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives the source text of a join that a literal starts, inside a function; Argos joins"
+   }
+  },
+  {
+   "id": "literal-ledupper('q'+col(A)$)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvw",
+   "args": {
+    "f": "upper(\"q\"+col(A)$)",
+    "t": 2,
+    "n": 3,
+    "texts": {
+     "A": [
+      "pear",
+      "ab",
+      "c"
+     ]
+    },
+    "fq": "upper(%(q$)q%(q$)+col(A)$)",
+    "text": true
+   },
+   "pre": [
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "csetvalue col:=col(2) formula:=\"char(34)$\";",
+    "string q$ = col(2)[1]$;",
+    "wks.ncols = 1;",
+    "wks.ncols = 2;",
+    "col(A)[1]$=\"pear\";",
+    "col(A)[2]$=\"ab\";",
+    "col(A)[3]$=\"c\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 1,
+     "row": 0,
+     "n": 3,
+     "text": true
+    }
+   },
+   "tol": {
+    "r": {
+     "text": true
+    }
+   },
+   "known": {
+    "r": "Origin gives the source text of a join that a literal starts, inside a function; Argos joins"
    }
   }
  ]

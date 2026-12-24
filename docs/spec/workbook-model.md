@@ -869,7 +869,10 @@ Date/Time values..., Arbitrary set of Text&Numeric values... are Origin's X-Func
   made after the rule was fixed all agree. Not measured: text typed into the window itself (LabTalk strips the quotes
   around an argument that starts and ends with one, so every text was measured with `z ` before it), line breaks, a
   tab inside a group (the dump splits its columns at tabs), and `%(...)` or `$(...)`, which LabTalk substitutes before
-  `patternT` sees them.
+  `patternT` sees them. Also not covered: a text that holds both a double quote and `+`. None of the 4892 measured
+  texts does, and through LabTalk `patternT` writes nothing for such a text (`z +"'a b`, `z + "1{"`, `z +"a" b`;
+  `z + 1{` and `z "1{"` are written), so "all agree" and "Nothing is refused" say nothing about them; Argos splits
+  them by the rule above.
 - **Windows** (measured 2026-12-12 and captured again 2026-12-14 by opening the three X-Function windows with
   `tools/origin-ref/origin-dialog.ps1 -Command 'patternN irng:=col(3) -d;'` (also `patternD`, `patternT`) on a 5-row
   and a 20-row sheet; control lists (`*.controls.txt`) and pictures (`*.png`), local only, in

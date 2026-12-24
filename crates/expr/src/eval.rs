@@ -333,6 +333,8 @@ enum C<'h> {
     U(F1, Box<C<'h>>),
     B(F2, Box<C<'h>>, Box<C<'h>>),
     MinMax(bool, Vec<C<'h>>),
+    /// The number that the texts of the parts, one after another, read as (see [`date_argument`]).
+    Joined(Vec<Piece<'h>>),
     Agg {
         kind: Agg,
         col: Col<'h>,
@@ -708,6 +710,7 @@ fn build_inner<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<
             }
             Func::IfElse => C::Cond(b(&args[0])?, b(&args[1])?, b(&args[2])?),
             Func::Na => C::Num(NA),
+            Func::DateArg => date_argument(host, seeds, &args[0])?,
             Func::N(f, _) => C::N(f, args.iter().map(|a| build(host, seeds, a)).collect::<Result<Vec<_>, _>>()?),
             Func::Clock { date_only } => {
                 let now = host.now();
@@ -832,7 +835,7 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             // of `x`, the first of equal ones. The ref cells are short (`1E10`), `x` is written in
             // full (`10000000000`); a missing value is `--`.
             let text = texts.as_ref().and_then(|r| host.text_cell(r, row));
-            let x = text.unwrap_or_else(|| text::format_precision(ev(host, x, row), 14));
+            let x = text.unwrap_or_else(|| text::format_precision(ev(host, x, row), 15));
             lookup(host, &x, refs, result)
         }
         C::CellAt(r, c) => {
@@ -843,6 +846,12 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             host.cell(&ColumnRef::Index(c as usize), r as usize - 1).unwrap_or(NA)
         }
         C::Vector { .. } => vector_value(host, c, row).unwrap_or(NA),
+        C::Joined(pieces) => {
+            let mut text = String::new();
+            join_pieces(host, pieces, row, &mut text);
+            // A missing cell before the first number is as if it were not there (`--1` is 1).
+            text.trim_start_matches("--").parse().unwrap_or(NA)
+        }
         C::AggBlock { kind, cols, first, last } => {
             let mut all = Vec::new();
             for col in cols {
@@ -878,6 +887,119 @@ fn ev_inner(host: &dyn Host, c: &C<'_>, row: usize) -> f64 {
             }
         }
     }
+}
+
+/// One part of a [`C::Joined`].
+enum Piece<'h> {
+    Value(C<'h>),
+    Choice(C<'h>, Vec<Piece<'h>>, Vec<Piece<'h>>),
+}
+
+fn join_pieces(host: &dyn Host, pieces: &[Piece<'_>], row: usize, out: &mut String) {
+    for piece in pieces {
+        match piece {
+            Piece::Value(c) => {
+                let x = match c {
+                    C::Vector { .. } => vector_value(host, c, row),
+                    _ => Some(ev(host, c, row)),
+                };
+                out.extend(x.map(text::format_general));
+            }
+            Piece::Choice(c, a, b) => {
+                let chosen = if truthy(ev(host, c, row)) { a } else { b };
+                grow_stack(|| join_pieces(host, chosen, row, out));
+            }
+        }
+    }
+}
+
+fn unsigned(mut n: &Node) -> &Node {
+    while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &n.kind {
+        n = a;
+    }
+    n
+}
+
+/// The parts of a sum, left to right.
+fn terms<'a>(mut n: &'a Node, out: &mut Vec<&'a Node>) {
+    let first = out.len();
+    while let Kind::Binary(BinOp::Add, a, b) = &n.kind {
+        out.push(b);
+        n = a;
+    }
+    out.push(n);
+    out[first..].reverse();
+}
+
+/// A statistic of a column that the arithmetic of `n` reads itself, not through a function.
+fn reads_statistic(n: &Node) -> bool {
+    grow_stack(|| match &n.kind {
+        Kind::Call { func: Func::Agg(kind), .. } => {
+            matches!(kind, Agg::Sum | Agg::Mean | Agg::Median | Agg::Sd | Agg::Sdp)
+        }
+        Kind::Unary(_, a) => reads_statistic(a),
+        Kind::Binary(_, a, b) => reads_statistic(a) || reads_statistic(b),
+        _ => false,
+    })
+}
+
+/// The column, `sum` or `diff` that `n` adds to a join, if it is one.
+fn joined_column(n: &Node) -> Option<&Node> {
+    match &unsigned(n).kind {
+        Kind::Col { .. } | Kind::Call { func: Func::Vec(VecFn::Cumsum | VecFn::Diff), .. } => Some(unsigned(n)),
+        Kind::Text(inner) if matches!(inner.kind, Kind::Col { .. }) => Some(inner),
+        _ => None,
+    }
+}
+
+/// What the term `n` after the first column of a date's sum joins to it, as after a text ([`appended`]).
+fn pieces<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, out: &mut Vec<Piece<'h>>) -> Result<(), ExprError> {
+    if let Some(column) = joined_column(n) {
+        out.push(Piece::Value(build(host, seeds, column)?));
+        return Ok(());
+    }
+    let n = unsigned(n);
+    match &n.kind {
+        Kind::Index { base, idx } if matches!(base.kind, Kind::Col { .. }) && uses_row(idx) => {
+            out.push(Piece::Value(build(host, seeds, base)?));
+        }
+        Kind::Binary(BinOp::Add, ..) => {
+            let mut parts = Vec::new();
+            terms(n, &mut parts);
+            if joined_column(parts[0]).is_some() {
+                for part in parts {
+                    grow_stack(|| pieces(host, seeds, part, out))?;
+                }
+            }
+        }
+        Kind::Cond(c, a, b) => {
+            let c = build(host, seeds, &condition_of_appended(c)?)?;
+            let branch = |n: &Node| {
+                let mut out = Vec::new();
+                grow_stack(|| pieces(host, seeds, n, &mut out)).map(|()| out)
+            };
+            out.push(Piece::Choice(c, branch(a)?, branch(b)?));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// An argument of `date` or `time` that is a whole column, or a sum starting with one (measured). Origin reads the
+/// column as its text, of six digits (1234567 is 1234570), and joins the sum as texts: `col(A)+45` is `col(A)`, and
+/// `col(A)+col(B)` of 1 and 10 is 110. With a statistic among the terms the sum is made of numbers.
+fn date_argument<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node) -> Result<C<'h>, ExprError> {
+    let mut parts = Vec::new();
+    terms(n, &mut parts);
+    let Some(head) = joined_column(parts[0]) else { return build(host, seeds, n) };
+    if parts.iter().any(|p| reads_statistic(p)) {
+        return build(host, seeds, n);
+    }
+    let mut joined = vec![Piece::Value(build(host, seeds, head)?)];
+    for part in &parts[1..] {
+        pieces(host, seeds, part, &mut joined)?;
+    }
+    Ok(C::Joined(joined))
 }
 
 /// The value of `sum` or `diff` (`c` is a `C::Vector`) in `row`; `None` past the last one.
@@ -972,8 +1094,6 @@ enum V<'h> {
     Num(C<'h>),
     /// A number as the text it is written as; a text as it is.
     AsText(Box<V<'h>>),
-    /// The number that a text reads as, or a missing value.
-    AsNumber(Box<V<'h>>),
     /// The values of `sum` or `diff` joined after a text: nothing past the last value.
     Appended(C<'h>),
     /// A piece that a join inside a function argument or a comparison leaves out of the first row.
@@ -1071,13 +1191,8 @@ fn build_v_inner<'h>(
             match text_comparison(*op, x, y).expect("a comparison of texts") {
                 Comparison::Nothing => V::Num(C::Num(NA)),
                 Comparison::Numbers => {
-                    // Only a text as written is read as a number; a calculated one is missing.
-                    let number = |n: &Node| -> Result<Box<V<'h>>, ExprError> {
-                        if !is_str(n) {
-                            return b(n, false);
-                        }
-                        let text = arg(n, true)?;
-                        Ok(Box::new(if written_as_text(n) { V::AsNumber(text) } else { V::Num(C::Num(NA)) }))
+                    let number = |n: &Node| {
+                        if is_str(n) { compared_number(host, seeds, n, nested).map(Box::new) } else { b(n, false) }
                     };
                     V::Bin(*op, number(x)?, number(y)?)
                 }
@@ -1178,6 +1293,7 @@ fn build_v_inner<'h>(
             }
             Func::U(f) => V::U(f, arg(&args[0], false)?),
             Func::B(f) => V::B(funcs::power_for(f, host.fitting_power()), arg(&args[0], false)?, arg(&args[1], false)?),
+            Func::DateArg => V::Num(build(host, seeds, n)?),
             Func::N(f, _) => V::N(f, list(args)?),
             Func::MinMax { max } => V::MinMax(max, list(args)?),
             Func::IfElse => V::Cond(b(&args[0], false)?, b(&args[1], free)?, b(&args[2], free)?),
@@ -1188,6 +1304,29 @@ fn build_v_inner<'h>(
         | Kind::Range { .. }
         | Kind::Label { text: false, .. }
         | Kind::Parameter { text: false, .. } => build(host, seeds, n).map(V::Num)?,
+    })
+}
+
+/// A text as an operand of a comparison of numbers (measured). Only the `$` read of a whole column has a number, the
+/// number of its cell in full: a literal, a label, `col(A)[1]$`, `text()`, a join and a text cell are missing,
+/// whatever digits they hold. A `?:` takes the chosen branch.
+fn compared_number<'h>(host: &'h dyn Host, seeds: &Cell<u64>, n: &Node, nested: bool) -> Result<V<'h>, ExprError> {
+    let branch = |n: &Node| {
+        grow_stack(|| {
+            if is_str(n) {
+                compared_number(host, seeds, n, nested).map(Box::new)
+            } else {
+                build_v(host, seeds, n, false, nested).map(Box::new)
+            }
+        })
+    };
+    Ok(match &n.kind {
+        Kind::Text(inner) if matches!(inner.kind, Kind::Col { .. }) => V::Num(build(host, seeds, inner)?),
+        Kind::Cond(c, x, y) => V::Cond(Box::new(build_v(host, seeds, c, false, nested)?), branch(x)?, branch(y)?),
+        Kind::Call { func: Func::IfElse, args } => {
+            V::Cond(Box::new(build_v(host, seeds, &args[0], false, nested)?), branch(&args[1])?, branch(&args[2])?)
+        }
+        _ => V::Num(C::Num(NA)),
     })
 }
 
@@ -1387,17 +1526,13 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
             Value::Num(x) => Value::Text(text::format_general(x)),
             text => text,
         },
-        V::AsNumber(a) => match ev_v(host, a, row) {
-            Value::Text(s) => Value::Num(s.trim().parse().unwrap_or(f64::NAN)),
-            number => number,
-        },
         V::Appended(c) => {
-            // A missing value within the values is `--`, as a missing cell is.
+            // A missing value within the values is `--`, as a missing cell is; the others are written in full.
             let x = match c {
                 C::Vector { .. } => vector_value(host, c, row),
                 _ => Some(ev(host, c, row)),
             };
-            Value::Text(x.map_or_else(String::new, text::format_general))
+            Value::Text(x.map_or_else(String::new, |x| text::format_precision(x, 15)))
         }
         V::NotFirst(a) => {
             if row == 0 {
@@ -1409,7 +1544,7 @@ fn ev_v_inner(host: &dyn Host, v: &V<'_>, row: usize) -> Value {
         V::Lookup(x, refs, result) => {
             let x = match ev_v(host, x, row) {
                 Value::Text(t) => t,
-                Value::Num(x) => text::format_precision(x, 14),
+                Value::Num(x) => text::format_precision(x, 15),
             };
             Value::Num(lookup(host, &x, refs, result))
         }

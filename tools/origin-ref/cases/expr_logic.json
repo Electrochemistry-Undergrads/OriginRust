@@ -71,6 +71,52 @@
    "A": [
     1
    ]
+  },
+  "rvq": {
+   "A": [
+    -3,
+    null,
+    2.5,
+    100,
+    0,
+    -0.5,
+    7
+   ],
+   "B": [
+    1,
+    3,
+    7,
+    10,
+    11,
+    null,
+    null
+   ]
+  },
+  "rvd": {
+   "A": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "B": [
+    4,
+    9,
+    8,
+    null
+   ],
+   "C": [
+    0.3333333333333333,
+    1234567.5,
+    0.6666666666666666,
+    1e-07
+   ],
+   "D": [
+    null,
+    null,
+    null,
+    null
+   ]
   }
  },
  "profiles": {
@@ -2561,6 +2607,1467 @@
      "rel": 1e-14,
      "abs": 0
     }
+   }
+  },
+  {
+   "id": "quoted'3'>col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "\"3\">col(A)",
+    "t": 3,
+    "n": 7,
+    "fq": "%(q$)3%(q$)>col(A)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)>'3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)>\"3\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)>%(q$)3%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<='100'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<=\"100\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<=%(q$)100%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<'-5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<\"-5\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<%(q$)-5%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(B)<'8'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(B)<\"8\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(B)<%(q$)8%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted'1e9'>col(B)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "\"1e9\">col(B)",
+    "t": 3,
+    "n": 7,
+    "fq": "%(q$)1e9%(q$)>col(B)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(B)>'5'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(B)>\"5\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(B)>%(q$)5%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted'7'<=col(B)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "\"7\"<=col(B)",
+    "t": 3,
+    "n": 7,
+    "fq": "%(q$)7%(q$)<=col(B)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted'3'>=col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "\"3\">=col(A)",
+    "t": 3,
+    "n": 7,
+    "fq": "%(q$)3%(q$)>=col(A)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<'abc'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<\"abc\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<%(q$)abc%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<('3')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<(\"3\")",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<(%(q$)3%(q$))"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted('3')<col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "(\"3\")<col(A)",
+    "t": 3,
+    "n": 7,
+    "fq": "(%(q$)3%(q$))<col(A)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<'3'+'4'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<\"3\"+\"4\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<%(q$)3%(q$)+%(q$)4%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<upper('3')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<upper(\"3\")",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<upper(%(q$)3%(q$))"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)*1<'3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)*1<\"3\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)*1<%(q$)3%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted(col(A)<'3')*10",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "(col(A)<\"3\")*10",
+    "t": 3,
+    "n": 7,
+    "fq": "(col(A)<%(q$)3%(q$))*10"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<'3'&&col(A)>'-100'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<\"3\"&&col(A)>\"-100\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<%(q$)3%(q$)&&col(A)>%(q$)-100%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedabs(col(A)<'3')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "abs(col(A)<\"3\")",
+    "t": 3,
+    "n": 7,
+    "fq": "abs(col(A)<%(q$)3%(q$))"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<(col(B)>0?'3':'5')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<(col(B)>0?\"3\":\"5\")",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)<(col(B)>0?%(q$)3%(q$):%(q$)5%(q$))"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<col(B)[L]$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<col(B)[L]$",
+    "t": 3,
+    "n": 7
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)<text(3)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)<text(3)",
+    "t": 3,
+    "n": 7
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quotedcol(A)>='3'",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "col(A)>=\"3\"",
+    "t": 3,
+    "n": 7,
+    "fq": "col(A)>=%(q$)3%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "quoted'-5'>col(A)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvq",
+   "args": {
+    "f": "\"-5\">col(A)",
+    "t": 3,
+    "n": 7,
+    "fq": "%(q$)-5%(q$)>col(A)"
+   },
+   "pre": [
+    "wks.ncols = 2;",
+    "wks.ncols = 3;",
+    "csetvalue col:=col(3) formula:=\"char(34)$\";",
+    "string q$ = col(3)[1]$;",
+    "wks.ncols = 2;",
+    "wks.ncols = 3;"
+   ],
+   "sheet": {
+    "r": {
+     "col": 2,
+     "row": 0,
+     "n": 7
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(B)$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(B)[i]$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(B)[i]$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>(col(B)$)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>(col(B)$)",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(C)<=col(C)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(C)<=col(C)$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(C)>=col(C)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(C)>=col(C)$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(B)[1]$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(B)[1]$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(B)[1]$<col(A)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(B)[1]$<col(A)",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)<col(B)$+''",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)<col(B)$+\"\"",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    },
+    "fq": "col(A)<col(B)$+%(q$)%(q$)"
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "csetvalue col:=col(5) formula:=\"char(34)$\";",
+    "string q$ = col(5)[1]$;",
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)<text(col(B))",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)<text(col(B))",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)<'3'+col(B)",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)<\"3\"+col(B)",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    },
+    "fq": "col(A)<%(q$)3%(q$)+col(B)"
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "csetvalue col:=col(5) formula:=\"char(34)$\";",
+    "string q$ = col(5)[1]$;",
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>(col(A)>6?col(B)$:'3')",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>(col(A)>6?col(B)$:\"3\")",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    },
+    "fq": "col(A)>(col(A)>6?col(B)$:%(q$)3%(q$))"
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "csetvalue col:=col(5) formula:=\"char(34)$\";",
+    "string q$ = col(5)[1]$;",
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>(col(A)>6?'3':col(B))",
+   "tool": "formula",
+   "profile": "quoted",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>(col(A)>6?\"3\":col(B))",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    },
+    "fq": "col(A)>(col(A)>6?%(q$)3%(q$):col(B))"
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "csetvalue col:=col(5) formula:=\"char(34)$\";",
+    "string q$ = col(5)[1]$;",
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>%(col(B)[1]$)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>%(col(B)[1]$)",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(D)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(D)$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "a number typed through $ stays a text in Origin, which a comparison reads as missing; the harness holds it as a number"
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(D)",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(D)",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "a number typed through $ stays a text in Origin, which a comparison reads as missing; the harness holds it as a number"
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(B)$*1",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(B)$*1",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads a $ column as its number in arithmetic inside a comparison; Argos reads it as missing"
+   }
+  },
+  {
+   "id": "dollarcol(A)>col(C)+col(B)$",
+   "tool": "formula",
+   "profile": "formula",
+   "book": "rvd",
+   "args": {
+    "f": "col(A)>col(C)+col(B)$",
+    "t": 5,
+    "n": 4,
+    "texts": {
+     "D": [
+      "4",
+      "9.5",
+      "8",
+      "x"
+     ]
+    }
+   },
+   "pre": [
+    "wks.ncols = 4;",
+    "wks.ncols = 5;",
+    "col(D)[1]$=\"4\";",
+    "col(D)[2]$=\"9.5\";",
+    "col(D)[3]$=\"8\";",
+    "col(D)[4]$=\"x\";"
+   ],
+   "sheet": {
+    "r": {
+     "col": 4,
+     "row": 0,
+     "n": 4
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-14,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads a $ column as its number in arithmetic inside a comparison; Argos reads it as missing"
    }
   }
  ]

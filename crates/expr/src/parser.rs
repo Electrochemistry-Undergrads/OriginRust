@@ -18,7 +18,7 @@
 use crate::ast::{ColumnLabel, ColumnRef, Kind, Node, UnOp, WorksheetRef};
 use crate::error::ExprError;
 use crate::eval::grow_stack;
-use crate::funcs::{Agg, BinOp, Func, Resolved, resolve};
+use crate::funcs::{Agg, BinOp, Func, Resolved, VecFn, resolve};
 use crate::lexer::{Tok, Token, lex};
 use crate::text::StrFn;
 
@@ -441,7 +441,7 @@ impl Parser {
                 // `date` and `time` ignore a minus sign in front of a column (measured: `time(29, -col(B), 0)`
                 // adds the minutes of B), which `-col(B)*1` or `0-col(B)` do not.
                 if matches!(canonical, "date" | "time") {
-                    args = args.into_iter().map(unsigned_column).collect();
+                    args = args.into_iter().map(date_argument).collect::<Result<_, _>>()?;
                 }
                 // `min(col(A))`, and `min(abs(col(A)))`, are column statistics, not the identity.
                 if let Func::MinMax { max } = func
@@ -546,6 +546,31 @@ pub(crate) fn reads_whole_column(n: &Node) -> bool {
         Kind::Call { args, .. } => args.iter().any(reads_whole_column),
         _ => false,
     })
+}
+
+/// An argument of `date` or `time`. A column, or a sum that starts with one, loses its signs and is marked, so
+/// that it is read as Origin reads it (see `date_argument` in `eval.rs`).
+fn date_argument(n: Node) -> Result<Node, ExprError> {
+    let mut inner = &n;
+    while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &inner.kind {
+        inner = a;
+    }
+    let mut head = inner;
+    while let Kind::Binary(BinOp::Add, a, _) = &head.kind {
+        head = a;
+        while let Kind::Unary(UnOp::Neg | UnOp::Plus, a) = &head.kind {
+            head = a;
+        }
+    }
+    let column = matches!(
+        head.kind,
+        Kind::Col { .. } | Kind::Text(_) | Kind::Call { func: Func::Vec(VecFn::Cumsum | VecFn::Diff), .. }
+    );
+    if !column || matches!(inner.kind, Kind::Call { .. }) {
+        return Ok(unsigned_column(n));
+    }
+    let pos = inner.pos();
+    Node::new(Kind::Call { func: Func::DateArg, args: vec![inner.clone()] }, pos)
 }
 
 /// `-col(A)`, however many minus signs, as `col(A)`; anything else as it is.

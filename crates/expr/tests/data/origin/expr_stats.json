@@ -165,6 +165,31 @@
     1.0,
     -1e+16
    ]
+  },
+  "rvm": {
+   "A": [
+    5.0,
+    6.0,
+    7.0,
+    8.0
+   ]
+  },
+  "rvk": {
+   "A": [
+    1.00000000000001,
+    1.0,
+    1.5
+   ],
+   "B": [
+    null,
+    null,
+    null
+   ],
+   "C": [
+    10.0,
+    20.0,
+    30.0
+   ]
   }
  },
  "cases": [
@@ -20423,6 +20448,226 @@
       0.0,
       0.0,
       0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemax(col(A)[1])",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "max(col(A)[1])",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemin(col(A)[3])",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "min(col(A)[3])",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemax(col(A)[i])",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "max(col(A)[i])",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemax(i)",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "max(i)",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemax(mean(col(A)))",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "max(mean(col(A)))",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "onevaluemax(col(A)[1]+0)",
+   "tool": "formula",
+   "book": "rvm",
+   "args": {
+    "f": "max(col(A)[1]+0)",
+    "t": 2,
+    "n": 4
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin gives missing for min/max of one value that is not a column; Argos gives the value"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "lookup-digits",
+   "tool": "formula",
+   "book": "rvk",
+   "args": {
+    "f": "lookup(col(A),col(B),col(C))",
+    "t": 4,
+    "n": 3,
+    "texts": {
+     "B": [
+      "0z",
+      "1.!",
+      "2z"
+     ]
+    }
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-12,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      20.0,
+      10.0,
+      20.0
      ]
     }
    }

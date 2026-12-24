@@ -77,6 +77,50 @@
     null,
     null
    ]
+  },
+  "dj": {
+   "A": [
+    5.0,
+    6.0,
+    7.0
+   ],
+   "B": [
+    10.0,
+    20.0,
+    30.0
+   ],
+   "C": [
+    1.0,
+    3.0,
+    7.0
+   ],
+   "D": [
+    1.5,
+    -3.0,
+    null
+   ],
+   "E": [
+    1234567.0,
+    1.2e-05,
+    1.23456789
+   ],
+   "F": [
+    null,
+    2.0,
+    3.0
+   ]
+  },
+  "tx": {
+   "A": [
+    1234567.0,
+    1.4999999,
+    2.4999999999
+   ],
+   "B": [
+    null,
+    null,
+    null
+   ]
   }
  },
  "cases": [
@@ -5904,6 +5948,3396 @@
       -0.001388888888888889,
       0.005555555555555556,
       0.0006944444444444445
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(A)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2453371.0,
+      2453736.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+1990)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+1990,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+2000)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+2000,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+i)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+i,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+45+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+45+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate((col(C)+45))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date((col(C)+45),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate((col(C))+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date((col(C))+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(45))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(45),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)*2+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)*2+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452640.0,
+      2454101.0,
+      2457023.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)-1+2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)-1+2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      2453005.0,
+      2454466.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+1-2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+1-2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2452275.0,
+      2453736.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(45+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(45+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2431821.0,
+      2432551.0,
+      2434012.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(1+col(C)+2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(1+col(C)+2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2453005.0,
+      2453736.0,
+      2455197.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(abs(col(C))+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(abs(col(C))+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      2453005.0,
+      2454466.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(i+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(i+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      2452640.0,
+      2453005.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)[1]+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)[1]+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      2452275.0,
+      2452275.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)[i]+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)[i]+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      2453005.0,
+      2454466.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(sum(col(C))+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(sum(col(C))+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2453005.0,
+      2455562.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate((col(C)+45)*1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date((col(C)+45)*1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2431821.0,
+      2432551.0,
+      2434012.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(-col(C)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(-col(C)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate((col(C)*2)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date((col(C)*2)+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452640.0,
+      2454101.0,
+      2457023.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)*2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)*2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)*col(B)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)*col(B)+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455562.0,
+      2437300.0,
+      1798125.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(abs(col(C)+45))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(abs(col(C)+45),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2431821.0,
+      2432551.0,
+      2434012.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(1*col(C)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(1*col(C)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2431821.0,
+      2432551.0,
+      2434012.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(A)+col(A))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+col(A),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2435108.0,
+      2439126.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(A)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433647.0,
+      2438030.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455562.0,
+      2463598.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+1+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+1+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)+col(A))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)+col(A),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2124652.0,
+      2892027.0,
+      4389886.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(col(B)+1))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(col(B)+1),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(1+col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(1+col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+sum(col(C)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+sum(col(C)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455562.0,
+      2463963.0,
+      1980746.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)[1])",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)[1],1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)[i])",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)[i],1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+abs(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+abs(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+mean(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+mean(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459215.0,
+      2459945.0,
+      2461406.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+i*1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+i*1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+-col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+-col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)-col(B)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)-col(B)+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(-col(C)+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(-col(C)+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+0.5)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+0.5,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(D)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(D)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      null,
+      2451544.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(E)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(E)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      2451544.0,
+      2451910.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(E)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(E)+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      2451544.0,
+      2451910.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(F)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(F)+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2459945.0,
+      2465059.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(F)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(F)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2452275.0,
+      2452640.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(A)+col(E))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+col(E),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      null,
+      2451544.0,
+      2440952.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+total(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+total(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2437300.0,
+      2438030.0,
+      2439491.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+max(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+max(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+mean(col(B))+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+mean(col(B))+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2439126.0,
+      2439856.0,
+      2441317.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(B)+mean(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)+mean(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2462867.0,
+      2467250.0,
+      2435839.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(mean(col(B))+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(mean(col(B))+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459215.0,
+      2459945.0,
+      2461406.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(mean(col(B))))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(mean(col(B))),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459215.0,
+      2459945.0,
+      2461406.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+count(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+count(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+median(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+median(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459215.0,
+      2459945.0,
+      2461406.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+stddev(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+stddev(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455562.0,
+      2456293.0,
+      2457754.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+stddevp(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+stddevp(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2454832.0,
+      2455562.0,
+      2457023.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(A)+total(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(A)+total(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2439126.0,
+      2440222.0,
+      2442048.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(1+mean(col(B))))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(1+mean(col(B))),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459580.0,
+      2460310.0,
+      2461771.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+abs(mean(col(B))))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+abs(mean(col(B))),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+2*total(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+2*total(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1765254.0,
+      1765984.0,
+      1767445.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(i>0?col(B):1))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(i>0?col(B):1),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(i>0?1:col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(i>0?1:col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+(col(A)>0?col(B):1))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(col(A)>0?col(B):1),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)$+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)$+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)$+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)$+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+col(F))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(F),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2463232.0,
+      2441683.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(F)+col(F))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(F)+col(F),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451544.0,
+      2459580.0,
+      2463598.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+sum(col(B))+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+sum(col(B))+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1841589.0,
+      1998643.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(sum(col(C))+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(sum(col(C))+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2453005.0,
+      2455562.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(wcol(3)+45)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(wcol(3)+45,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(3)+col(2))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(3)+col(2),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(-(col(C)+45))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(-(col(C)+45),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(int(col(C)+45))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(int(col(C)+45),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2431821.0,
+      2432551.0,
+      2434012.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(col(C)+1,0,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(col(C)+1,0,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.041666666666666664,
+      0.125,
+      0.2916666666666667
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(col(C)+col(B),0,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(col(C)+col(B),0,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      4.583333333333333,
+      13.333333333333334,
+      30.416666666666668
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(col(C)+col(C),0,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(col(C)+col(C),0,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.4583333333333333,
+      1.375,
+      3.2083333333333335
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(col(E)+45,0,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(col(E)+45,0,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      51440.416666666664,
+      0.0,
+      0.041666666666666664
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(1,col(C)+1,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(1,col(C)+1,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.042361111111111106,
+      0.04375,
+      0.04652777777777778
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedtime(1,0,col(C)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(1,0,col(C)+1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.04167824074074074,
+      0.041701388888888885,
+      0.041747685185185186
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(2020,col(C)+1,1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(2020,col(C)+1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458909.0,
+      2459031.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(2020,1,col(C)+10)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(2020,1,col(C)+10)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2458849.0,
+      2458851.0,
+      2458855.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(2020,col(C)+col(C),1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(2020,col(C)+col(C),1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2459154.0,
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "id": "joineddate(col(C)+2000,col(C)+1,col(C)+10)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+2000,col(C)+1,col(C)+10)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452701.0,
+      2454288.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "joinedyear(date(col(A)+45,1,1))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "year(date(col(A)+45,1,1))",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2005.0,
+      2006.0,
+      2007.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(B)+col(C)+5)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(B)+col(C)+5,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1757949.0,
+      1795203.0,
+      1833188.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(A)+sum(col(C)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+sum(col(C)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433647.0,
+      2438395.0,
+      1980746.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(A)+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(A)+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457023.0,
+      2464693.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(B)+i+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(B)+i+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1757949.0,
+      1795203.0,
+      1833188.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(B)+max(col(A)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)+max(col(A)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+(col(B)+col(C))+1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(col(B)+col(C))+1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2123191.0,
+      2890931.0,
+      4389886.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(A)+median(col(C)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+median(col(C)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2454466.0,
+      2454832.0,
+      2455197.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+(col(A)+1)+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(col(A)+1)+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2272575.0,
+      3043237.0,
+      4544384.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(sum(col(A))+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(sum(col(A))+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433647.0,
+      1762332.0,
+      1789360.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+diff(col(A)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+diff(col(A)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455562.0,
+      2462867.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(-col(A)+-col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(-col(A)+-col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433647.0,
+      2438030.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate((col(C)+col(A))+2)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date((col(C)+col(A))+2,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457023.0,
+      2464693.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(B)*1+col(A))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(B)*1+col(A),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457023.0,
+      2464693.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(F)+col(A))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(F)+col(A),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2453371.0,
+      2461041.0,
+      2465059.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(A)+(i<0?col(B):col(C)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+(i<0?col(B):col(C)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433647.0,
+      2438030.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)$+col(A)$)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)$+col(A)$,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457023.0,
+      2464693.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(D)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(D)+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2452275.0,
+      null,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+abs(col(A))+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+abs(col(A))+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(A)+stddev(col(B)))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(A)+stddev(col(B)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457388.0,
+      2458484.0,
+      2460310.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+count(col(A))+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+count(col(A))+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(B)+2+col(A)+3)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(B)+2+col(A)+3,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1759410.0,
+      1796299.0,
+      1833188.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(A)-1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(A)-1,1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2453371.0,
+      2454466.0,
+      2456293.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(C)+col(A)[2]+col(B))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+col(A)[2]+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      1761236.0,
+      1837936.0,
+      1987686.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outtime(col(C)+col(A)+1,0,0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(col(C)+col(A)+1,0,0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.625,
+      1.5,
+      3.2083333333333335
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outtime(0,col(B)+col(C),0)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "time(0,col(B)+col(C),0)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.07013888888888889,
+      0.14097222222222222,
+      0.21319444444444444
+     ]
+    }
+   }
+  },
+  {
+   "id": "held-outdate(col(A)+col(C),col(C)+5,col(C)+col(C))",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)+col(C),col(C)+5,col(C)+col(C))",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin writes the constant 2451323.4653704 for an impossible date; Argos gives missing"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2433657.0,
+      2451323.4653704,
+      2451323.4653704
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(col(A),0,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(col(A),0,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      51440.416666666664,
+      0.08333333333333333,
+      0.125
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(col(A)+45,0,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(col(A)+45,0,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      51440.416666666664,
+      0.08333333333333333,
+      0.125
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(col(A)+col(B),0,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(col(A)+col(B),0,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(-col(A),0,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(-col(A),0,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      51440.416666666664,
+      0.08333333333333333,
+      0.125
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(col(A)*1,0,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(col(A)*1,0,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      51440.291666666664,
+      0.041666666666666664,
+      0.08333333333333333
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(0,col(A)+1,0)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(0,col(A)+1,0)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      857.3402777777778,
+      0.001388888888888889,
+      0.0020833333333333333
+     ]
+    }
+   }
+  },
+  {
+   "id": "columntexttime(0,0,col(A)+1)",
+   "tool": "formula",
+   "book": "tx",
+   "args": {
+    "f": "time(0,0,col(A)+1)",
+    "t": 3,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      14.28900462962963,
+      1.736111111111111e-05,
+      2.8935185185185183e-05
+     ]
+    }
+   }
+  },
+  {
+   "id": "unfounddate(col(C)+(col(B)*1+col(A)),1,1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)+(col(B)*1+col(A)),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads a calculation over columns before a column, and a group in a sum, otherwise; rule not found"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2457023.0,
+      2464693.0,
+      2443144.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "unfounddate(col(A)*1+col(C),1,1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(A)*1+col(C),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads a calculation over columns before a column, and a group in a sum, otherwise; rule not found"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2451910.0,
+      2452640.0,
+      2454101.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "unfounddate(col(C)-1+col(B),1,1)",
+   "tool": "formula",
+   "book": "dj",
+   "args": {
+    "f": "date(col(C)-1+col(B),1,1)",
+    "t": 7,
+    "n": 3
+   },
+   "tol": {
+    "r": {
+     "rel": 1e-15,
+     "abs": 0
+    }
+   },
+   "known": {
+    "r": "Origin reads a calculation over columns before a column, and a group in a sum, otherwise; rule not found"
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "r": [
+      2455197.0,
+      2458849.0,
+      2462502.0
      ]
     }
    }

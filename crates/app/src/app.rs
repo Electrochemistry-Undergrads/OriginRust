@@ -9495,6 +9495,8 @@ impl ArgosApp {
                     self.fit = None;
                     // Show the parameters; a graph made for the fit opens as its own tab.
                     self.show_sheet(outcome.book, outcome.param_sheet);
+                    // The residual plots open now, behind the graph that is focused next.
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(outcome.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9506,6 +9508,7 @@ impl ArgosApp {
                     self.fit = None;
                     let first = &multi.outcomes[0];
                     self.show_sheet(first.book, multi.summary_sheet.unwrap_or(first.param_sheet));
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(first.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9527,7 +9530,9 @@ impl ArgosApp {
                 FitMoreOutcome::Multiple(o) => {
                     self.fit_more = None;
                     self.show_sheet(o.book, o.param_sheet);
-                    self.logs.result(o.message.clone(), fit_report_lines(&o.report));
+                    let mut lines = fit_report_lines(&o.report);
+                    lines.extend(crate::dialogs::fit_residuals::result_lines(o.residuals.as_deref()));
+                    self.logs.result(o.message.clone(), lines);
                     self.panels.reveal(PanelId::Results);
                     self.say(o.message);
                 }
@@ -10700,6 +10705,17 @@ impl ArgosApp {
                         self.focus(book);
                     }
                 }
+                // The same window on the page Residual Plots.
+                "fit-residuals" => {
+                    let book = project.workbooks().next().map(|b| b.id);
+                    if let (Some(book), Some(kind)) = (book, FitKind::from_name(arg)) {
+                        self.fit = FitDialog::new(self.doc.project(), book, None, kind);
+                        if let Some(d) = &mut self.fit {
+                            d.open_residual_plots();
+                        }
+                        self.focus(book);
+                    }
+                }
                 "fitmore" => {
                     let book = project.workbooks().next().map(|b| b.id);
                     if let (Some(book), Some(kind)) = (book, FitMoreKind::from_name(arg)) {
@@ -10814,6 +10830,7 @@ fn fit_lines(outcome: &argos_core::fitting::FitOutcome) -> Vec<String> {
     let mut lines = fit_report_lines(&outcome.report);
     let at = lines.iter().position(|l| l.starts_with("  Note: ")).unwrap_or(lines.len());
     lines.splice(at..at, outcome.derived.iter().map(|(name, value)| format!("  {name} = {}", n(*value))));
+    lines.extend(crate::dialogs::fit_residuals::result_lines(outcome.residuals.as_deref()));
     lines
 }
 

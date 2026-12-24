@@ -102,6 +102,9 @@ impl Project {
                 request.tolerance
             )));
         }
+        if !request.residuals.is_empty() {
+            return Err(FitRequestError::BadOption("the residual analysis is not available for a surface fit".into()));
+        }
         if request.bands != BandChoice::None {
             return Err(FitRequestError::BadOption(
                 "confidence and prediction bands are not available for a surface fit".into(),
@@ -380,6 +383,7 @@ impl Project {
             curve_sheet,
             find_x_sheet: None,
             find_y_sheet: None,
+            residuals: None,
             fitted_column: fitted_id,
             residual_column: residual_id,
             curve_x,

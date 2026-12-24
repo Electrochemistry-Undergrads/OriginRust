@@ -2,6 +2,7 @@
 //! Compare Models and Rank Models. Each is a small window that picks columns (or functions) and
 //! runs the tool on OK; a problem is shown in the window, which stays open.
 
+use super::fit_residuals::{Allowed, ResidualControls};
 use super::frame::{DialogButton, button_row};
 use crate::buttons::PushButton as _;
 use argos_core::analysis::RowRange;
@@ -84,6 +85,8 @@ pub struct FitMoreDialog {
     /// independent variable.
     x_choices: Vec<(ColumnId, String, bool)>,
     fix_intercept: bool,
+    /// Multiple regression: the residual analysis.
+    residuals: ResidualControls,
     intercept: f64,
     /// Compare: the two models (indexes into `models`).
     models: Vec<(String, FitModel)>,
@@ -153,6 +156,7 @@ impl FitMoreDialog {
             y_choices,
             x_choices,
             fix_intercept: false,
+            residuals: Default::default(),
             intercept: 0.0,
             models,
             model_a: 0,
@@ -231,6 +235,7 @@ impl FitMoreDialog {
                 let mut req = MultiRegRequest::new(self.y, xs);
                 req.fix_intercept = self.fix_intercept.then_some(self.intercept);
                 req.confidence_level = self.confidence / 100.0;
+                req.residuals = self.residuals.options(Allowed::Everything);
                 doc.edit("Multiple Linear Regression", |p| p.fit_multiple_regression(&req))
                     .map(|o| FitMoreOutcome::Multiple(Box::new(o)))
             }
@@ -367,6 +372,9 @@ impl FitMoreDialog {
                             ui.checkbox(&mut self.fix_intercept, "Fix intercept at");
                             ui.add_enabled(self.fix_intercept, egui::DragValue::new(&mut self.intercept).speed(0.1));
                         });
+                        ui.collapsing("Quantities", |ui| self.residuals.quantities_ui(ui, Allowed::Everything));
+                        ui.collapsing("Residual Analysis", |ui| self.residuals.columns_ui(ui, Allowed::Everything));
+                        ui.collapsing("Residual Plots", |ui| self.residuals.plots_ui(ui, Allowed::Everything));
                     }
                     FitMoreKind::Compare => {
                         egui::Grid::new("fit_more_models").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
@@ -454,7 +462,7 @@ impl FitMoreDialog {
                             }
                         });
                         let n = self.functions.iter().filter(|f| f.2).count();
-                        ui.weak(format!("{n} function(s) chosen (in all categories). Ranked by AICc."));
+                        ui.weak(format!("{n} function(s) chosen (in all categories). Ranked by AIC."));
                     }
                 }
                 if let Some(p) = &self.problem {

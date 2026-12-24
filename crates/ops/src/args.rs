@@ -247,11 +247,11 @@ pub struct FitArgs {
     /// Mallows Cp, AIC and BIC; the table goes to a new sheet BestSubsets<n>.
     #[arg(long, requires = "regress")]
     pub best_subsets: bool,
-    /// Compare --model with this model (a model as for --model) on the first Y column: AICc,
+    /// Compare --model with this model (a model as for --model) on the first Y column: AIC,
     /// Akaike weights, BIC and the F-test.
     #[arg(long, value_name = "MODEL", conflicts_with_all = ["rank", "global"])]
     pub compare: Option<String>,
-    /// Rank these built-in functions on the first Y column by AICc (comma-separated names).
+    /// Rank these built-in functions on the first Y column by AIC (comma-separated names).
     #[arg(long, value_delimiter = ',', value_name = "FUNCTIONS", conflicts_with = "global")]
     pub rank: Vec<String>,
     /// Do not scale the parameter errors by sqrt(reduced chi-square) (Origin's default is to scale;
@@ -312,6 +312,8 @@ pub struct FitArgs {
     /// With --find-x or --find-y: add the 95 % confidence limits.
     #[arg(long)]
     pub find_ci: bool,
+    #[command(flatten)]
+    pub residual: crate::fit_residuals::ResidualArgs,
     /// Y columns to fit, comma-separated short or long names; each is fitted on its own
     /// (default: the columns a plot of the sheet would show).
     #[arg(short, long, value_delimiter = ',')]

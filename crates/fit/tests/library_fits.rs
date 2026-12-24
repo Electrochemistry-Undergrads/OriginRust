@@ -226,6 +226,9 @@ fn run_table(scale: f64) {
             let err = if t == 0.0 { g.abs() } else { ((g - t) / t).abs() };
             assert!(err < c.tol, "{label}, {}: got {g}, true {t}", names[k]);
         }
+        // The residual analysis finds every fitted parameter in the numeric derivatives.
+        let points = argos_fit::residuals::function_points(&f, &r, &x, vec![1.0; x.len()]);
+        assert_eq!(points.rank, points.free, "{label}");
     }
 }
 

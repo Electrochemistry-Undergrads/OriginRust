@@ -40,6 +40,7 @@ mod fill_inclusive;
 mod fill_sidelines;
 mod fit_datasets;
 mod fit_find_xy;
+mod fit_residuals;
 mod format_bar_rest;
 mod format_clip;
 mod format_clip_persistence;
@@ -1264,7 +1265,9 @@ fn the_fit_window_has_origins_tabs_pages_and_lower_panel() {
     for tab in ["Settings", "Code", "Parameters", "Bounds"] {
         h.get_by_label(tab);
     }
-    for page in ["Function Selection", "Data Selection", "Fitted Curves", "Find X/Y", "Advanced", "Output"] {
+    for page in
+        ["Function Selection", "Data Selection", "Fitted Curves", "Residual Plots", "Find X/Y", "Advanced", "Output"]
+    {
         h.get_by_label(page);
     }
     for tab in ["Fit Curve", "Residual", "Formula", "Messages"] {

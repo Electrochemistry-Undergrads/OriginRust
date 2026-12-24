@@ -395,6 +395,13 @@ pub(super) fn init_for(name: &str) -> Option<InitFn> {
             let low = first.min(last);
             vec![low, first.max(last), x_at_half(x, y), sign * log_slope(x, y), low]
         }),
+        "AbsoluteIC50" => Arc::new(|x, y| {
+            // The same on a concentration axis. The lower level as the baseline makes it the usual half-way point.
+            let (first, last) = sigmoid_levels(x, y);
+            let sign = if first > last { -1.0 } else { 1.0 };
+            let low = first.min(last);
+            vec![low, low, first.max(last), x_at_half(x, y), sign * hill_slope(x, y)]
+        }),
         "EC50Shift" => Arc::new(|x, y| {
             let (a1, a2) = sigmoid_levels(x, y);
             vec![a1, a2, x_at_half(x, y), 1.0, hill_slope(x, y)]

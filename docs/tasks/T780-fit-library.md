@@ -27,7 +27,7 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 - ExpGrow3Dec2, Giddings, PearsonIV, SquareWave, SquareWaveMod and FraserSuzuki can be fitted.
 - X = 0 gives the limit of the formula, also where the written formula divides by X. Tight-binding inhibition and ligand
   depletion keep their digits with much inhibitor or ligand. Giddings does not overflow.
-- 43 of them find their starting values in the data. The others start at 1.
+- 44 of them find their starting values in the data. The others start at 1, and each is defined there.
 - Simulate Curve and the Organizer draw a curve with the shape of the function: the values of the published sample curves,
   or Argos's own where those show nothing.
 - The windows show the equation of a function that is computed by code. Before, they said "(computed in code)"; this also
@@ -43,8 +43,9 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 - The same test file: names, order, categories and bounds; the area of PearsonIV and Giddings; limits (X = 0, a3 = 0, equal
   rates, no inhibitor, very large arguments); relations between functions (DoseResp5P with s = 1 is DoseResp, full and
   partial inhibition, the two forms of a pair); derived parameters; the shown formula against the code.
-- `crates/fit/tests/library_fits.rs`: 46 fits of the 43 functions with starting values, on noisy data at three sizes of y,
-  give the true parameters back.
+- `crates/fit/tests/library_fits.rs`: 48 fits of the 44 functions with starting values, on noisy data at three sizes of y,
+  give the true parameters back. Another test starts a fit of every added function on its own sample curve: none is
+  refused because the formula has no value there (AbsoluteIC50 was, with every parameter at 1).
 - The curves of `argos simulate --plot` were compared by eye with the sample curves of the pages. Curves read off the
   pictures decided the doubtful enzyme formulas.
 - `crates/core/src/fit_marks.rs`, `crates/cli/tests/fit.rs`, `crates/cli/tests/simulate.rs`,
@@ -62,7 +63,7 @@ NoncompetitivePartial and NoncompetitivePartial2, NormalCDF, PearsonIV, ThermDen
 
 ## What is left
 
-- Starting values from the data for the other 64 functions. Most of them have a concentration that the user must hold.
+- Starting values from the data for the other 63 functions. Most of them have a concentration that the user must hold.
 - Newer Origin also lists some older functions a second time in the new categories (Boltzmann and DoseResp in Dose Response
   for example). In Argos a function has one category.
 - Functions with two independent or two dependent variables (HillBurk, Helix, Line3, LineExp, GaussianLorentz) and implicit

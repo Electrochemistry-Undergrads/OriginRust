@@ -204,6 +204,8 @@ const DOCUMENTED: &[Case] = &[
     held("DoseRespEC", &[-6.0, 20.0, 2.0, 92.0, 0.8], &["A1", "A2"], &["F"], (-9.0, -1.0), 60, 0.3, 0.05),
     held("DoseRespShift", &[-5.0, 5.0, 2.0, 92.0, 0.8], &["A1", "A2"], &["ratio"], (-9.0, -1.0), 60, 0.3, 0.05),
     held("DoseRespAbsIC50", &[2.0, 92.0, -5.0, -0.8, 1.0], &["A1", "A2", "B"], &["B"], (-9.0, -1.0), 60, 0.3, 0.08),
+    held("AbsoluteIC50", &[1.0, 3.0, 33.0, 2.0, -1.2], &["B", "Bt", "Tp"], &["B"], (0.0, 30.0), 80, 0.02, 0.05),
+    held("AbsoluteIC50", &[1.0, 3.0, 33.0, 2.0, 1.5], &["B", "Bt", "Tp"], &["B"], (0.0, 30.0), 80, 0.02, 0.05),
     held("EC50Shift", &[1.0, 9.0, 2.0, 2.0, 3.0], &["Bt", "Tp"], &["r"], (0.0, 20.0), 60, 0.02, 0.05),
     held("ECanything", &[4.0, 80.0, 2.0, 30.0, 2.0], &["Bt", "Tp"], &["F"], (0.0, 20.0), 60, 0.05, 0.05),
     case("LogisticRichard5", &[1.0, 10.0, 3.0, 3.0, 1.5], &["Bt", "Tp"], 0.0, 15.0, 200, 0.002, 0.08),
@@ -339,6 +341,19 @@ fn gaussian_fits_a_small_current_peak_like_gauss_and_gaussamp() {
         let xc = r.param("xc").unwrap().value;
         assert!((xc - 0.45).abs() < 0.005, "{name}: xc {xc}");
         assert!(r.stats.r_squared > 0.99, "{name}: R2 {}", r.stats.r_squared);
+    }
+}
+
+/// With every parameter at 1 the formula of AbsoluteIC50 is 0/0, so a fit without typed values was always refused.
+#[test]
+fn every_documented_function_is_defined_where_its_fit_starts() {
+    for info in library::list() {
+        let Some(s) = library::sample(&info.name) else { continue };
+        let f = library::get(&info.name).unwrap();
+        let x: Vec<f64> = (0..40).map(|i| s.from + (s.to - s.from) * f64::from(i) / 39.0).collect();
+        let y: Vec<f64> = x.iter().map(|&x| f.eval(&s.params, x)).collect();
+        let start = fit(&f, &x, &y, &FitOptions { max_iterations: 1, ..FitOptions::default() });
+        assert!(start.is_ok(), "{}: {}", info.name, start.err().unwrap());
     }
 }
 

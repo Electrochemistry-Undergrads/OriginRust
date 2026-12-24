@@ -1,6 +1,6 @@
 # Nonlinear curve fitting
 
-Summary. `argos-fit` fits a model `y = f(x; p)` to points by minimising the (weighted) sum of squared residuals with a Levenberg-Marquardt iteration, with optional bounds and fixed parameters, and returns the same `FitReport` as linear fitting. The built-in functions (206 of Origin's 237 that have one independent variable and a usable formula), user-defined formulas and imported `.FDF` files all become one `FitFunction`. Numbers are compared with Origin (section 6): same iteration counts, differences below 5e-10.
+Summary. `argos-fit` fits a model `y = f(x; p)` to points by minimising the (weighted) sum of squared residuals with a Levenberg-Marquardt iteration, with optional bounds and fixed parameters, and returns the same `FitReport` as linear fitting. The built-in functions (298 of one variable: those of Origin 2016's files with a usable formula and 101 from OriginLab's published function reference), user-defined formulas and imported `.FDF` files all become one `FitFunction`. Numbers are compared with Origin (section 6): same iteration counts, differences below 5e-10.
 
 Sources: Origin's public documentation on nonlinear curve fit, the FDF files (parameter lists, bounds, formulas), and runs of Origin on data we generated (section 6). Everything below is written in our own words.
 
@@ -82,7 +82,7 @@ Origin's files compute starting values with helper routines that are not in the 
 - Line, Parabola, Cubic, Poly: least squares. Allometric1 and Power: fit in logarithms.
 - Sine: offset is the mean, amplitude half the range, half-period from the strongest Fourier component, centre from the position of the maximum.
 
-For 43 of the 107 functions of T780 (`documented.rs`, `init_for`): sigmoids from the levels and the 25 % and 75 % crossings, total binding from the line through the last third of the points, two decays by peeling the slow one off, growth curves from the plateau and a straight line, FraserSuzuki, Giddings and PearsonIV from the peak estimate. Concentrations, ratios and the percent `F` that the user knows start at 1 (F at 50) and are to be typed and held; the pages of these functions ask for that. The other functions start at 1.
+For 44 of the 107 functions of T780 (`documented.rs`, `init_for`): sigmoids from the levels and the 25 % and 75 % crossings, total binding from the line through the last third of the points, two decays by peeling the slow one off, growth curves from the plateau and a straight line, FraserSuzuki, Giddings and PearsonIV from the peak estimate. Concentrations, ratios and the percent `F` that the user knows start at 1 (F at 50) and are to be typed and held; the pages of these functions ask for that. AbsoluteIC50 and DoseRespAbsIC50 start with the baseline `B` at the lower level; one curve does not tell `B` and the IC50 apart, so `B` is to be typed and held too. The other functions start at 1.
 
 Gaussian has parameters (y0, xc, A, w) with `A` the area and `w` the FWHM: its guess is `A = area`, `w = FWHM`. Every guess was checked against its function's parameter order and conventions (FWHM or sigma, area or height).
 

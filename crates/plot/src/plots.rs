@@ -1605,6 +1605,14 @@ fn draw_error_band(out: &mut Vec<Item>, pd: &PlotData, geom: &LayerGeometry) {
 pub(crate) const BUBBLE_MIN_PT: f64 = 2.0;
 pub(crate) const BUBBLE_MAX_PT: f64 = 20.0;
 
+/// The levels of a new colour-mapped plot over the Z values `z`: see [`color_levels`]. `None` when there is no
+/// number.
+pub fn color_map_range(z: &[f64]) -> Option<(f64, f64)> {
+    let (lo, hi) =
+        z.iter().filter(|v| v.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)));
+    lo.is_finite().then(|| color_levels(lo, hi))
+}
+
 /// The colour of a colour mapped symbol at `t` in 0..1: blue, cyan, green, yellow, red (a stand-in:
 /// Origin's default colour map was not measured).
 pub(crate) fn map_color(t: f64) -> argos_core::Color {
@@ -1621,20 +1629,13 @@ pub(crate) fn map_color(t: f64) -> argos_core::Color {
     )
 }
 
-/// The levels of a colour-mapped plot's colour map: Origin 2016's rounded range of the smallest and largest Z (the
-/// same as a contour plot's, graphing 27c). Equal values are widened by 10 % of the value (Z 4: 3.6 to 4.4, T737); a
-/// zero gets -1 to 1 (Argos's choice, not measured).
+/// The levels of a colour-mapped plot's colour map: Origin's rounded range of the smallest and largest Z, the same as
+/// a contour plot's (graphing 27c), equal values included.
 pub(crate) fn color_levels(lo: f64, hi: f64) -> (f64, f64) {
-    if hi > lo {
-        crate::field::auto_range(lo, hi)
-    } else if lo != 0.0 {
-        (lo - 0.1 * lo.abs(), lo + 0.1 * lo.abs())
-    } else {
-        (-1.0, 1.0)
-    }
+    crate::field::auto_range(lo, hi)
 }
 
-/// Origin 2016's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels between the
+/// Origin's colours of colour-mapped symbols (measured T80, graphing 27a): eight equal levels between the
 /// bounds of [`color_levels`], red for the lowest, then orange, yellow, yellow-green, green, cyan, azure and blue; a level holds
 /// its lower bound and the last one also the largest Z.
 pub(crate) const SYMBOL_LEVELS: [argos_core::Color; 8] = [

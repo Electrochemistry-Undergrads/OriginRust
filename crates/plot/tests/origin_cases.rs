@@ -19,10 +19,11 @@ fn contour_range(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(Outputs::from([("lo".to_string(), vec![lo]), ("step".to_string(), vec![(hi - lo) / 48.0])]))
 }
 
-/// The levels of a new colour-mapped plot: the same rounded range a contour plot's colour scale covers.
+/// The levels of a new colour-mapped scatter: the rounded range a contour plot's colour scale covers, and for
+/// equal values the range widened by 10 % and rounded the same way.
 fn cmap_range(book: &Book) -> Result<Outputs, String> {
     let z = book.0.get("C").ok_or("no Z column")?;
-    let (lo, hi) = argos_plot::contour_scale_range(z).ok_or("no number")?;
+    let (lo, hi) = argos_plot::color_map_range(z).ok_or("no number")?;
     Ok(Outputs::from([("lo".to_string(), vec![lo]), ("hi".to_string(), vec![hi])]))
 }
 

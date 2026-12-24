@@ -26,6 +26,7 @@ pub use layout_render::{
     layout_item_aspect, layout_shape_svg, layout_text_svg, render_layout_emf, render_layout_image, render_layout_item,
     render_layout_raster, render_layout_svg,
 };
+pub use plots::color_map_range;
 mod color_scale;
 mod fill;
 mod fonts;

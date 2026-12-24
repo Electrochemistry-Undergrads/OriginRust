@@ -252,8 +252,9 @@ of a heat map's X axis are written rotated by 90 degrees. Ticks: the step neares
 - Range of the scale: a quantum `q` of 1, 2 or 5 times a power of ten is picked from the span of the data (the rule
   of graphing 27c: 1 for spans from 192 to 384, 2 to 896, 5 to 1920, 10 from there, the same in every decade). The
   lowest level is the data minimum rounded down to a multiple of `q`; the highest level is the data maximum rounded up
-  to a multiple of `q`, or the maximum itself when it already is one (within 1e-9) or is below zero and less than
-  `q / 2` under the next one.
+  to a multiple of `q`, or the maximum itself when it already is one or is below zero, less than `q / 2` under the next
+  one and that one is not zero. The quotients are taken without a tolerance, and equal values are first widened by 10 %
+  of the value (all zeros give -1 to 1); known disagreements and the sweeps are in graphing 27c.
   Measured on more than twenty data ranges (for example -4.9615..9.9410 gives -5..9.95, 0.1235..0.8765 gives 0.122..0.878,
   13.37..98.76 gives 13.2..98.8, -73.1..12.9 gives -73.2..13, -99123..200456 gives -100000..201000, 0..7.3 stays,
   0.1235..43.12 gives 0..43.2). The user can set both ends instead.

@@ -105,18 +105,17 @@ pub(crate) fn ln_normal_lower(z: f64) -> f64 {
     if z > 0.0 { (-normal_upper(z)).ln_1p() } else { -0.5 * z * z + (0.5 * erfcx(-z * FRAC_1_SQRT_2)).ln() }
 }
 
-/// `P(a < Z < b)` for `a <= b`, with its digits for a narrow interval and far out in a tail.
-pub(crate) fn normal_between(a: f64, b: f64) -> f64 {
+/// `P(a < Z < a + width)`, with its digits for a narrow interval and far out in a tail.
+pub(crate) fn normal_interval(a: f64, width: f64) -> f64 {
+    let b = a + width;
     if a > 0.0 {
-        return normal_between(-b, -a);
+        return normal_interval(-b, width);
     }
-    if b > 0.0 {
-        return 0.5 * (normal_central(b) + normal_central(-a));
+    if width * (1.0 - a) < 2.0 {
+        let half = 0.5 * width;
+        return gauss(&|t| normal_density(a + half + t), -half, half);
     }
-    if (b - a) * (1.0 - a) < 2.0 {
-        return gauss(&normal_density, a, b);
-    }
-    normal_upper(-b) - normal_upper(-a)
+    if b > 0.0 { 0.5 * (normal_central(b) + normal_central(-a)) } else { normal_upper(-b) - normal_upper(-a) }
 }
 
 /// The normal density at `z`.
@@ -188,25 +187,25 @@ pub(crate) fn normal_point(p: f64) -> f64 {
 /// `zeta(k) - 1` for `k` = 2, 3, ...
 const ZETA_LESS_1: [f64; 27] = [
     0.644_934_066_848_226_4,
-    0.202_056_903_159_594_28,
+    0.202_056_903_159_594_3,
     0.082_323_233_711_138_19,
-    0.036_927_755_143_369_926,
+    0.036_927_755_143_369_93,
     0.017_343_061_984_449_14,
     0.008_349_277_381_922_827,
-    0.004_077_356_197_944_339_4,
+    0.004_077_356_197_944_34,
     0.002_008_392_826_082_214_4,
     0.000_994_575_127_818_085_3,
     0.000_494_188_604_119_464_6,
     0.000_246_086_553_308_048_3,
     0.000_122_713_347_578_489_15,
     0.000_061_248_135_058_704_83,
-    0.000_030_588_236_307_020_493,
-    0.000_015_282_259_408_651_872,
+    0.000_030_588_236_307_020_49,
+    0.000_015_282_259_408_651_87,
     7.637_197_637_899_762e-6,
-    3.817_293_264_999_839_8e-6,
-    1.908_212_716_553_938_9e-6,
+    3.817_293_264_999_84e-6,
+    1.908_212_716_553_939e-6,
     9.539_620_338_727_962e-7,
-    4.769_329_867_878_064_5e-7,
+    4.769_329_867_878_064e-7,
     2.384_505_027_277_33e-7,
     1.192_199_259_653_110_7e-7,
     5.960_818_905_125_948e-8,
@@ -336,12 +335,12 @@ pub(crate) fn gamma_tails(a: f64, x: f64) -> Tails {
     if a > 1e6 {
         if below {
             // The density integrated from x downward, relative to its value there.
-            let slope = (a - 1.0) / x - 1.0;
+            let slope = (a - x - 1.0) / x;
             let bend = (a - 1.0) / (x * x);
             let g = |s: f64| slope * s - (a - 1.0) * ln_1p_less(-s / x);
             return Tails::from_lower(weight * (a / x) * falling_integral(g, slope, bend, x));
         }
-        let slope = 1.0 - (a - 1.0) / x;
+        let slope = (x - a + 1.0) / x;
         let g = |s: f64| slope * s - (a - 1.0) * ln_1p_less(s / x);
         return Tails::from_upper(weight * (a / x) * falling_integral(g, slope, (a - 1.0) / (x * x), f64::INFINITY));
     }
@@ -385,7 +384,7 @@ fn nonzero(v: f64) -> f64 {
 /// growing. Used for parameters above a million, where series and continued fractions need too many terms.
 fn falling_integral(g: impl Fn(f64) -> f64, slope: f64, bend: f64, end: f64) -> f64 {
     const DEPTH: f64 = 42.0;
-    let slope = slope.max(0.0);
+    let (slope, bend) = (slope.max(0.0), bend.max(0.0));
     let mut far = 2.0 * DEPTH / (slope + (slope * slope + 2.0 * bend * DEPTH).sqrt());
     while far < end && g(far) < DEPTH - 4.0 {
         far *= 1.3;

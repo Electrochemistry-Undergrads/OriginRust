@@ -9,11 +9,11 @@ use crate::dist_integral::{
     bivariate_normal, landau, landau_point, landau_shift, noncentral_beta, noncentral_chi2, noncentral_t,
     studentized_range, studentized_range_point,
 };
-use crate::funcs::{Func, NA};
+use crate::funcs::{Func, NA, lgamma};
 use crate::numeric::{
     Tails, beta_point_logit, beta_tails, beta_weight, binomial_weight, exp_square, from_logit, gamma_density,
-    gamma_point, gamma_tails, normal_between, normal_central, normal_density, normal_point, normal_tails, normal_upper,
-    poisson_weight, solve_tail,
+    gamma_point, gamma_tails, normal_central, normal_density, normal_interval, normal_point, normal_tails,
+    normal_upper, poisson_weight, solve_tail,
 };
 use std::f64::consts::PI;
 
@@ -185,7 +185,7 @@ fn folded_normal(x: f64, mu: f64, sigma: f64) -> Tails {
         return Tails { lower: 0.0, upper: 1.0 };
     }
     let (a, b) = ((-x - mu) / sigma, (x - mu) / sigma);
-    Tails { lower: normal_between(a, b), upper: normal_upper(-a) + normal_upper(b) }
+    Tails { lower: normal_interval(a, 2.0 * x / sigma), upper: normal_upper(-a) + normal_upper(b) }
 }
 
 fn folded_normal_density(x: f64, mu: f64, sigma: f64) -> f64 {
@@ -300,7 +300,9 @@ fn t_both(t: f64, df: f64) -> Tails {
     let r = t / df.sqrt();
     let square = r * r;
     if square.is_infinite() {
-        return Tails { lower: 0.0, upper: 1.0 };
+        // The tail is a power of x = 1 / r^2, which itself is below the smallest number.
+        let ln_weight = lgamma(0.5 * df + 1.0) + lgamma(0.5) - lgamma(0.5 * df + 0.5);
+        return Tails::from_lower((-df * r.abs().ln() - ln_weight).exp());
     }
     beta_tails(0.5 * df, 0.5, 1.0 / (1.0 + square), square / (1.0 + square))
 }

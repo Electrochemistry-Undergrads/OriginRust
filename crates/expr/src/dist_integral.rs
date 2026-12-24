@@ -3,7 +3,7 @@
 
 use crate::numeric::{
     Tails, adaptive, beta_tails, beta_weight, gamma_tails, line_integral, ln_chi_scale_density, ln_normal_lower,
-    normal_between, normal_density, normal_upper, panels, poisson_weight, solve_tail,
+    normal_density, normal_interval, normal_upper, panels, poisson_weight, solve_tail,
 };
 use std::f64::consts::{FRAC_PI_2, LN_2, PI, TAU};
 
@@ -34,38 +34,35 @@ fn landau_reach(d: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
-/// The tails and the density of the standard Landau distribution (the stable law with exponent 1 and skewness 1) at `z`.
+/// The tails and the density of the standard Landau distribution (the stable law with exponent 1 and skewness 1) at `z`:
+/// averages over the angle of `exp(-G)`, `1 - exp(-G)` and `G exp(-G)` with `G = g exp(landau_exponent)`.
 pub(crate) fn landau(z: f64) -> (Tails, f64) {
     let ln_g = LN_2 - PI.ln() - 1.0 - FRAC_PI_2 * z;
-    let g = ln_g.exp();
-    if g > 750.0 {
+    if ln_g > 6.62 {
         return (Tails { lower: 0.0, upper: 1.0 }, 0.0);
     }
-    // exp(-g exp(d)) is done where g (exp(d) - 1) = 45. Below the transition exp(d) = 1 / g the rest falls as exp(d).
-    let end = landau_reach((45.0 / g).ln_1p());
+    let g = ln_g.exp();
+    // exp(-G) is done where G is 45 above its start. Below the transition at G = 1 the rest falls as exp(d).
+    let end = landau_reach(if ln_g < -30.0 { 45f64.ln() - ln_g } else { (45.0 / g).ln_1p() });
     let transition = landau_reach((-ln_g).max(0.0));
     let start = (transition - 45.0).max(0.0);
     let count = (end - start).ceil().max(8.0) as u32;
     let area = |r: f64| 1.0 / ((1.0 + r) * (1.0 + r));
-    let scale = (-g).exp();
-    let density = FRAC_PI_2
-        * scale
-        * panels(
-            |r| {
-                let rest = landau_exponent(r).exp_m1();
-                g * (1.0 + rest) * (-g * rest).exp() * area(r)
-            },
-            start,
-            end,
-            count,
-        );
+    let full = |r: f64| (ln_g + landau_exponent(r)).exp();
     let tails = if transition < 1.0 {
-        Tails::from_lower(scale * panels(|r| (-g * landau_exponent(r).exp_m1()).exp() * area(r), 0.0, end, count))
+        // exp(-G) relative to its start, which can be very small.
+        let rest = |r: f64| (-g * landau_exponent(r).exp_m1()).exp() * area(r);
+        Tails::from_lower((-g).exp() * panels(rest, 0.0, end, count))
     } else {
-        let near = panels(|r| -(-g * landau_exponent(r).exp()).exp_m1() * area(r), start, end, count);
-        Tails::from_upper(near + 1.0 / (1.0 + end))
+        Tails::from_upper(panels(|r| -(-full(r)).exp_m1() * area(r), start, end, count) + 1.0 / (1.0 + end))
     };
-    (tails, density)
+    let density = if transition < 1.0 {
+        let rest = |r: f64| full(r) * (-g * landau_exponent(r).exp_m1()).exp() * area(r);
+        (-g).exp() * panels(rest, 0.0, end, count)
+    } else {
+        panels(|r| full(r) * (-full(r)).exp() * area(r), start, end, count)
+    };
+    (tails, FRAC_PI_2 * density)
 }
 
 /// The point of the standard Landau distribution with `p` below it.
@@ -96,7 +93,7 @@ fn normal_range(w: f64, k: f64, upper: bool) -> f64 {
             let below = normal_upper(w - z);
             all.powf(n) * -(n * (-below / all).ln_1p()).exp_m1()
         } else if w < 0.05 {
-            normal_between(z - w, z).powf(n)
+            normal_interval(z - w, w).powf(n)
         } else if z > w {
             (normal_upper(z - w) - normal_upper(z)).powf(n)
         } else {
@@ -123,14 +120,35 @@ pub(crate) fn studentized_range(q: f64, df: f64, k: f64) -> f64 {
 pub(crate) fn studentized_range_point(p: f64, df: f64, k: f64) -> f64 {
     let upper = p > 0.5;
     let target = if upper { 1.0 - p } else { p };
-    // The solver works on ln q, where both tails are nearly straight; the slope is taken from two values.
-    let tail = |u: f64| range_tail(u.exp(), df, k, upper);
-    let u = solve_tail(target, 1.2, !upper, |u| {
-        let h = 1e-4;
-        let (a, b) = (tail(u - h), tail(u + h));
-        (tail(u), (b - a).abs() / (2.0 * h))
-    });
-    u.exp()
+    // The secant method on the logarithms of q and of the tail, where the curve is nearly straight, inside a bracket.
+    let off = |u: f64| range_tail(u.exp(), df, k, upper).ln() - target.ln();
+    let (mut a, mut b) = (1.0, 1.2);
+    let (mut off_a, mut off_b) = (off(a), off(b));
+    let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+    for _ in 0..100 {
+        for (u, d) in [(a, off_a), (b, off_b)] {
+            if (d > 0.0) == upper {
+                lo = lo.max(u);
+            } else {
+                hi = hi.min(u);
+            }
+        }
+        let mut next = b - off_b * (b - a) / (off_b - off_a);
+        if !(next > lo && next < hi && (next - b).abs() < 3.0) {
+            next = match (lo.is_finite(), hi.is_finite()) {
+                (true, true) => 0.5 * (lo + hi),
+                (true, false) => lo + 1.0,
+                _ => hi - 1.0,
+            };
+        }
+        (a, off_a) = (b, off_b);
+        (b, off_b) = (next, off(next));
+        // The next step would be far below the rounding.
+        if off_b == 0.0 || (b - a).abs() < 1e-9 * (1.0 + b.abs()) || hi - lo < 1e-15 {
+            break;
+        }
+    }
+    b.exp()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -192,7 +210,7 @@ pub(crate) fn bivariate_normal(h: f64, k: f64, rho: f64) -> f64 {
         return lower(h.min(k));
     }
     // P(-k < X <= h), the whole probability for the correlation -1.
-    let opposite = || if h > -k { normal_between(-k, h) } else { 0.0 };
+    let opposite = || if h > -k { normal_interval(-k, h + k) } else { 0.0 };
     if rho == -1.0 {
         return opposite();
     }

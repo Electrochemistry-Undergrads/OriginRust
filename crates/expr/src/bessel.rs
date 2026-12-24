@@ -13,8 +13,8 @@ use std::f64::consts::{FRAC_PI_4, PI, SQRT_2};
 // J and Y
 // ---------------------------------------------------------------------------------------------
 
-/// Orders above this with an argument of the same size would need as many steps.
-const LARGEST_ORDER: f64 = 1e7;
+/// The fractions need about as many steps as the argument is large; above this the function gives up.
+const LARGEST: f64 = 1e7;
 
 /// `sin(pi t)` and `cos(pi t)`.
 fn sin_cos_pi(t: f64) -> (f64, f64) {
@@ -23,13 +23,13 @@ fn sin_cos_pi(t: f64) -> (f64, f64) {
 
 /// `J_n(x)` and `Y_n(x)` for a real order `n >= 0` and `x > 0`.
 fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
-    if x > 30.0 && x > 0.5 * n * n {
+    if x > 30.0 && x > 0.2 * n * n {
         return hankel(n, x);
     }
     if n > x && n * (0.5 * x).ln() - lgamma(n + 1.0) < -760.0 {
         return (0.0, f64::NEG_INFINITY);
     }
-    if n > LARGEST_ORDER {
+    if n.max(x) > LARGEST {
         return (NA, NA);
     }
     let steps = if x < 2.0 { (n + 0.5).floor() } else { (n - x + 1.5).floor().max(0.0) };
@@ -39,9 +39,10 @@ fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
     // The quotient J'/J at the order n, with the sign of J (Lentz's method).
     let mut sign = 1.0;
     let mut h = (n / x).max(1e-300);
-    let (mut b, mut c, mut d) = (2.0 * n / x, h, 0.0);
-    for _ in 0..200_000_000u32 {
-        b += 2.0 / x;
+    let (mut c, mut d) = (h, 0.0);
+    for k in 1..200_000_000u32 {
+        // Not by adding 2 / x, whose rounding would pile up.
+        let b = 2.0 * (n + f64::from(k)) / x;
         d = b - d;
         c = b - 1.0 / c;
         d = if d == 0.0 { 1e300 } else { 1.0 / d };
@@ -59,11 +60,11 @@ fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
     }
     // Down to the order m, where Y is computed too.
     let top = sign * 1e-300;
-    let (mut j, mut dj, mut v) = (top, h * top, n / x);
-    for _ in 0..steps {
-        let next = v * j + dj;
-        v -= 1.0 / x;
-        dj = v * next - j;
+    let (mut j, mut dj) = (top, h * top);
+    for k in 0..steps {
+        let at = n - f64::from(k);
+        let next = at / x * j + dj;
+        dj = (at - 1.0) / x * next - j;
         j = next;
     }
     if j == 0.0 {
@@ -139,7 +140,7 @@ const RECIPROCAL_GAMMA: [f64; 21] = [
     -2.056_338_416_977_607e-7,
     6.116_095_104_481_416e-9,
     5.002_007_644_469_223e-9,
-    -1.181_274_570_487_020_1e-9,
+    -1.181_274_570_487_02e-9,
     1.043_426_711_691_100_5e-10,
     7.782_263_439_905_071e-12,
     -3.696_805_618_642_206e-12,
@@ -181,7 +182,7 @@ fn temme(m: f64, x: f64) -> (f64, f64) {
 /// `p + iq`, the logarithmic derivative of `J + iY`, for `x >= 2`.
 fn steed(m: f64, x: f64) -> (f64, f64) {
     // K = a1 / (b1 + a2 / (b2 + ...)) with a_k = (k - 1/2)^2 - m^2 and b_k = 2 (x + i k), from the far end.
-    let terms = 30 + (400.0 / x) as u32;
+    let terms = 30 + (400.0 / x + m.abs()) as u32;
     let (mut re, mut im) = (0.0, 0.0);
     for k in (1..=terms).rev() {
         let k = f64::from(k);
@@ -341,7 +342,7 @@ pub(crate) enum Airy {
 }
 
 /// `Ai(0)` and `-Ai'(0)`.
-const AIRY_START: (f64, f64) = (0.355_028_053_887_817_24, 0.258_819_403_792_806_8);
+const AIRY_START: (f64, f64) = (0.355_028_053_887_817_2, 0.258_819_403_792_806_8);
 
 pub(crate) fn airy(kind: Airy, x: f64) -> f64 {
     let root3 = 3f64.sqrt();

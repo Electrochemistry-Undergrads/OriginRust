@@ -144,7 +144,7 @@ fn polygamma(x: f64, k: f64) -> f64 {
         return NA;
     }
     let order = k as u32;
-    let sign = if order % 2 == 0 { -1.0 } else { 1.0 };
+    let sign = if order.is_multiple_of(2) { -1.0 } else { 1.0 };
     if x < 0.0 {
         // psi_k(1 - x) (-1)^k - psi_k(x) = pi d^k/dx^k cot(pi x), a polynomial in the cotangent.
         let c = sin_pi(x + 0.5) / sin_pi(x);

@@ -901,11 +901,20 @@ fitted as Origin fits them as far as that is known (below).
 | Normal | `Location mu`, `Scale sigma` | mean; SD with **divisor n - 1** (data A: 1.05007; divisor n would be 1.00537) | `mu` +- z s / sqrt(n) with z the normal quantile (not t); `sigma` x exp(+-z / sqrt(2n - 3)) |
 | Lognormal | `Location mu`, `Scale sigma` (of ln x) | mean and SD (n - 1) of ln x | the same on ln x |
 | Exponential | `Mean theta` (one row) | mean | theta x exp(+-z / sqrt(n)) (not chi-square) |
-| Gamma | `Shape alpha`, `Scale theta` | maximum likelihood | Wald on the log scale: p x exp(+-z se(p) / p), `se` from the inverse information matrix |
+| Gamma | `Shape alpha`, `Scale theta` | maximum likelihood | Wald on the log scale: p x exp(+-z se(p) / p), `se` from the **pseudo**-inverse information matrix (below) |
 | Weibull | `Scale alpha`, then `Shape beta` (**scale first**) | maximum likelihood | the same, with the **observed** information matrix of (scale, shape) (the expected one does not fit) |
 
 z is 1.959963984540054 (1.96 gives the fifth decimal wrong in the sigma limits). The gamma information matrix is
-`n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). For `n = 2`
+`n [[psi1(k), 1/theta], [1/theta, k/theta^2]]` (observed and expected agree at the maximum). Origin inverts it as a
+pseudo-inverse (measured, 119 gamma fits: shapes 2.4 to 3e11, numbers of 1e-6 to 1e9; `re-workspace/scratch/tests2/glim`):
+**when the smaller eigenvalue is at most `2 eps` (4.4e-16) times the larger one it is dropped** (between 4.1e-16 and
+4.8e-16 in the sweep). One parameter then gets the error of a one-parameter fit and the other one of nearly 0: for
+the usual case `se(ln theta) = 1/sqrt(n k)` and shape limits equal to the shape. It depends on the size of the
+numbers, not only on their spread: 3 numbers near 10 from a shape of about 2500 (`10.48, 10.1794, 10.5425`: shape
+4277.944, both limits 4277.944), numbers near 1e-6 already at a shape of 4.9, numbers near 1e9 at any small shape.
+The Weibull's matrix is inverted in full (54 cases, scales 1e-12 to 1e12). Where the matrix is nearly but not quite
+cut (shapes of about 2000 up to the cut), Origin's gamma limits are 3e-7 to 7e-6 relative off the ones of an exact
+trigamma; Argos has the exact ones (known case `distfit_edge/lim_tri_gamm`). For `n = 2`
 `2n - 3 = 1` and the limits still exist (case `n2`); below that Argos gives no limit (NaN). All 29 parameter rows of
 the 15 measured cases of `origin_distfit.rs` agree to the printed decimals; what is not reproduced for constant and
 nearly constant data is listed under "Equal numbers" below.
@@ -986,9 +995,15 @@ residue is the sigma, and every test is made against it as for any data (0.1 x7:
 **Nearly constant data.** Numbers that differ only by rounding are not the equal case: the normal and lognormal
 sigma, limits, modified K-S and A-D are those of any data (reproduced on 104 near-constant cases, read exactly).
 Not reproduced there: the plain K-S row of some of them (Origin's D is then not the distance to the reported sigma);
-the Weibull, where Origin can report its starting value `1.2 / s`, or nothing, and Argos solves the likelihood
-equations; and the gamma, where below a spread of about 1e-7 of the value Origin shows the flat result above and
-Argos refuses the gamma as having no spread.
+and the Weibull, where Origin can report its starting value `1.2 / s`, or nothing, and Argos solves the likelihood
+equations.
+
+The gamma of close numbers is fitted whenever `s = ln(mean) - mean(ln x)` is above 0, however small (41 numbers
+1e6 +- 8: shape 4.5e10, Origin and Argos both report a fit), and is the flat result above when `s` is 0 or below.
+From a shape of about 1e9 (coefficient of variation about 3e-5) `s` is left with few correct digits, and Origin's and
+Argos's shapes differ by what its last bits decide: up to 1.1e-5 relative in the sweep for 3 numbers, up to 1.6e-4
+for 41 numbers near 1e6 (A2 then by 5e-4; known case `distfit_edge/lim_m8_gamm`); other sets of the same kind agree to
+2e-7. Which summation of Origin's gives its bits is not known.
 
 A 0 among the data of an exponential fit drops its terms from A2, which can then be negative with p 1 (measured:
 `0, 0, 1, 2, 0.5` gives -3.12323). One difference is kept, and it is not rare: Origin's Weibull report is empty for some data that Argos
@@ -1006,8 +1021,8 @@ columns with the comment "Argos extra, not an Origin output", one row per fit; `
 SD with divisor n, where the likelihood is largest, not at the n - 1 SD the report shows, which would favour the gamma and
 Weibull in near ties), and the note that names the family with the lowest AIC. Origin has no such
 output. The SD is computed scaled by the largest deviation so that squares neither underflow nor overflow; the fit
-never panics and always terminates, and `cdf` returns NaN for parameters outside its domain. For the gamma a shape
-above 1e10 (coefficient of variation below about 1e-5) is taken as no spread.
+never panics and always terminates, and `cdf` returns NaN for parameters outside its domain. A gamma with a shape of
+1e9 and above has its CDF from Wilson and Hilferty's normal approximation (good to about 1 / shape).
 
 **Representation in the code.** `calc::dist_estimate` is unchanged: the maximum likelihood estimates (SD with divisor n,
 Weibull as `[shape, scale]`), which `prob_plot_params` and `quantile` of the probability plot (16.2a) rely on.
@@ -1125,7 +1140,8 @@ Still unmeasured against Origin (the Distribution Fit):
 
 - The text of the refusal messages (a dialog opens in script mode, no screenshot was taken), and the default tick marks
   of the Distribution Fit window.
-- The A-D `<0.005` bound of the normal and lognormal (no case reaches it).
+- Where exactly the A-D p of the normal and lognormal turns into `<0.005`: between `z = 107.75` (a number) and 161.6
+  (`<0.005`, case `distfit_sweep/z1_n`); Argos switches at 153.467 (16.1).
 - The descriptive-statistics, quantile and title tables of the report (measured as text in `facts.md` F2; not built); the
   significance level option, grouping, discrete families (binomial, Poisson) and the other distributions of Origin's
   list; the dialog screenshots (titles, option labels, menu order).

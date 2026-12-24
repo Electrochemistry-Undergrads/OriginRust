@@ -1,6 +1,6 @@
 {
  "suite": "distfit_edge",
- "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog).",
+ "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog). The lim_ cases are the parameter limits of a gamma with a large shape or very small or very large numbers (the pseudo-inverse of the information matrix), and one Weibull with small numbers (full inverse).",
  "note": "Made by tools/origin-ref/origin_cases.py from cases/distfit_edge.json. Do not edit by hand.",
  "books": {
   "c6": {
@@ -3268,6 +3268,155 @@
     444.0,
     444.0,
     444.0
+   ]
+  },
+  "lim_rev3": {
+   "A": [
+    10.48,
+    10.1794,
+    10.5425
+   ]
+  },
+  "lim_u13": {
+   "A": [
+    10.1,
+    10.166666666666666,
+    10.233333333333333,
+    10.299999999999999,
+    10.366666666666667,
+    10.433333333333334,
+    10.5,
+    10.566666666666666,
+    10.633333333333333,
+    10.7,
+    10.766666666666666,
+    10.833333333333332,
+    10.9
+   ]
+  },
+  "lim_full": {
+   "A": [
+    9.760436043884315,
+    10.0,
+    10.239563956115685
+   ]
+  },
+  "lim_small": {
+   "A": [
+    4.804418613318244e-07,
+    1e-06,
+    1.5195581386681756e-06
+   ]
+  },
+  "lim_large": {
+   "A": [
+    500000000.0,
+    1000000000.0,
+    1500000000.0
+   ]
+  },
+  "lim_tri": {
+   "A": [
+    9.738883516066453,
+    10.0,
+    10.261116483933549
+   ]
+  },
+  "lim_m9": {
+   "A": [
+    999991.0,
+    999991.45,
+    999991.9,
+    999992.35,
+    999992.8,
+    999993.25,
+    999993.7,
+    999994.15,
+    999994.6,
+    999995.05,
+    999995.5,
+    999995.95,
+    999996.4,
+    999996.85,
+    999997.3,
+    999997.75,
+    999998.2,
+    999998.65,
+    999999.1,
+    999999.55,
+    1000000.0,
+    1000000.45,
+    1000000.9,
+    1000001.35,
+    1000001.8,
+    1000002.25,
+    1000002.7,
+    1000003.15,
+    1000003.6,
+    1000004.05,
+    1000004.5,
+    1000004.95,
+    1000005.4,
+    1000005.85,
+    1000006.3,
+    1000006.75,
+    1000007.2,
+    1000007.65,
+    1000008.1,
+    1000008.55,
+    1000009.0
+   ]
+  },
+  "lim_m8": {
+   "A": [
+    999992.0,
+    999992.4,
+    999992.8,
+    999993.2,
+    999993.6,
+    999994.0,
+    999994.4,
+    999994.8,
+    999995.2,
+    999995.6,
+    999996.0,
+    999996.4,
+    999996.8,
+    999997.2,
+    999997.6,
+    999998.0,
+    999998.4,
+    999998.8,
+    999999.2,
+    999999.6,
+    1000000.0,
+    1000000.4,
+    1000000.8,
+    1000001.2,
+    1000001.6,
+    1000002.0,
+    1000002.4,
+    1000002.8,
+    1000003.2,
+    1000003.6,
+    1000004.0,
+    1000004.4,
+    1000004.8,
+    1000005.2,
+    1000005.6,
+    1000006.0,
+    1000006.4,
+    1000006.8,
+    1000007.2,
+    1000007.6,
+    1000008.0
+   ]
+  },
+  "lim_wsmall": {
+   "A": [
+    8.77525512860841e-07,
+    1e-06,
+    1.085732140997411e-06
    ]
   }
  },
@@ -11592,6 +11741,1187 @@
      ],
      "ad_dec": [
       "Reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_rev3_gamm",
+   "tool": "distfit",
+   "book": "lim_rev3",
+   "args": {
+    "id": "lim_rev3_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      4277.9442440338,
+      0.0024312222740721
+     ],
+     "lo": [
+      4277.9442440337,
+      0.0023895215944595
+     ],
+     "hi": [
+      4277.9442440338,
+      0.002473650692109
+     ],
+     "ks_stat": [
+      0.32723855981899
+     ],
+     "ks_p": [
+      0.84709784876896
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.25199767954187
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.42812978449947
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_u13_gamm",
+   "tool": "distfit",
+   "book": "lim_u13",
+   "args": {
+    "id": "lim_u13_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      1771.1485350701,
+      0.0059283565393257
+     ],
+     "lo": [
+      821.14076873867,
+      0.0027482093848005
+     ],
+     "hi": [
+      3820.2550070673,
+      0.012788476544671
+     ],
+     "ks_stat": [
+      0.088144367688449
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.095498702336659
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.19177973634948
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_full_gamm",
+   "tool": "distfit",
+   "book": "lim_full",
+   "args": {
+    "id": "lim_full_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      2613.0718600684,
+      0.0038269135085087
+     ],
+     "lo": [
+      2613.0718600683,
+      0.0037431292577833
+     ],
+     "hi": [
+      2613.0718600686,
+      0.0039125731421521
+     ],
+     "ks_stat": [
+      0.17470162568831
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.22360838625413
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.24551291513204
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_small_gamm",
+   "tool": "distfit",
+   "book": "lim_small",
+   "args": {
+    "id": "lim_small_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      4.9280972225528,
+      2.0291807463206e-07
+     ],
+     "lo": [
+      4.9280972225528,
+      1.2188321869572e-07
+     ],
+     "hi": [
+      4.9280972225528,
+      3.3782948508421e-07
+     ],
+     "ks_stat": [
+      0.2357974396077
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.23517859074854
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.26136840134798
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_large_gamm",
+   "tool": "distfit",
+   "book": "lim_large",
+   "args": {
+    "id": "lim_large_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      5.3752094836885,
+      186039260.9878
+     ],
+     "lo": [
+      3.3742329630205,
+      186039260.9878
+     ],
+     "hi": [
+      8.5627985115974,
+      186039260.9878
+     ],
+     "ks_stat": [
+      0.23319654629996
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.23474182597533
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.2600397898519
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_tri_gamm",
+   "tool": "distfit",
+   "book": "lim_tri",
+   "args": {
+    "id": "lim_tri_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "known": {
+    "lo": "Full-rank limits close to the rank cut: Origin's differ by 3e-7 to 7e-6 from the ones computed with an exact trigamma (statistics.md 16.1).",
+    "hi": "Full-rank limits close to the rank cut: Origin's differ by 3e-7 to 7e-6 from the ones computed with an exact trigamma (statistics.md 16.1)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      2199.4165687737,
+      0.0045466603016343
+     ],
+     "lo": [
+      443.97362190482,
+      0.00091762065991583
+     ],
+     "hi": [
+      10895.767235544,
+      0.022527958230968
+     ],
+     "ks_stat": [
+      0.17470609673557
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.22366298400749
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.24551851121429
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_m9_gamm",
+   "tool": "distfit",
+   "book": "lim_m9",
+   "args": {
+    "id": "lim_m9_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      35254881852.704,
+      2.8364866011409e-05
+     ],
+     "lo": [
+      35254881852.704,
+      2.8364819770441e-05
+     ],
+     "hi": [
+      35254881852.704,
+      2.8364912252452e-05
+     ],
+     "ks_stat": [
+      0.066448747485875
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.069218348118596
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.47005198020199
+     ],
+     "ad_p": [
+      0.24995157124038
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_m8_gamm",
+   "tool": "distfit",
+   "book": "lim_m8",
+   "args": {
+    "id": "lim_m8_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "known": {
+    "est": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "lo": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "hi": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "km_stat": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "ad_stat": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "ad_p": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1)."
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Shape alpha",
+      "Scale theta"
+     ],
+     "est": [
+      44636027461.876,
+      2.2403427385067e-05
+     ],
+     "lo": [
+      44636027461.876,
+      2.2403394926635e-05
+     ],
+     "hi": [
+      44636027461.876,
+      2.2403459843547e-05
+     ],
+     "ks_stat": [
+      0.066448721341846
+     ],
+     "ks_p": [
+      1.0
+     ],
+     "ks_dec": [
+      "Can't reject Gamma"
+     ],
+     "km_stat": [
+      0.069262151008717
+     ],
+     "km_p": [
+      ">0.25"
+     ],
+     "km_dec": [
+      "Can't reject Gamma"
+     ],
+     "ad_stat": [
+      0.47058887012811
+     ],
+     "ad_p": [
+      0.24945136323468
+     ],
+     "ad_dec": [
+      "Can't reject Gamma"
+     ]
+    }
+   }
+  },
+  {
+   "id": "lim_wsmall_weib",
+   "tool": "distfit",
+   "book": "lim_wsmall",
+   "args": {
+    "id": "lim_wsmall_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
+   },
+   "tol": {
+    "*": {
+     "abs": 6e-06,
+     "rel": 2e-07
+    },
+    "pname": {
+     "abs": 0,
+     "text": true
+    },
+    "ks_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "km_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "km_dec": {
+     "abs": 0,
+     "text": true
+    },
+    "ad_p": {
+     "abs": 6e-06,
+     "rel": 2e-07,
+     "text": true
+    },
+    "ad_dec": {
+     "abs": 0,
+     "text": true
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "pname": [
+      "Scale alpha",
+      "Shape beta"
+     ],
+     "est": [
+      1.0264431147708e-06,
+      13.996425673212
+     ],
+     "lo": [
+      9.425636089615e-07,
+      5.5463426913566
+     ],
+     "hi": [
+      1.1177871263471e-06,
+      35.320560327264
+     ],
+     "ks_stat": [],
+     "ks_p": [],
+     "ks_dec": [],
+     "km_stat": [
+      0.22784388077101
+     ],
+     "km_p": [
+      ">0.1"
+     ],
+     "km_dec": [
+      "Can't reject Weibull"
+     ],
+     "ad_stat": [
+      0.25018515416626
+     ],
+     "ad_p": [
+      ">=0.25"
+     ],
+     "ad_dec": [
+      "Can't reject Weibull"
      ]
     }
    }

@@ -230,9 +230,10 @@ fn fit_with_timeout(fam: Family, data: Vec<f64>) -> Result<DistFit, FitError> {
 }
 
 #[test]
-fn numbers_that_differ_by_rounding_only_have_no_spread() {
-    // The gamma statistic ln(mean) - mean(ln x) is zero or slightly negative here; the shape equation used to
-    // loop for ever (first two) or the fit panicked in statrs (third).
+fn numbers_that_differ_by_rounding_only_never_stop_the_fit() {
+    // The gamma statistic ln(mean) - mean(ln x) is zero, slightly negative or a rounding residue here; the shape
+    // equation used to loop for ever (first two) or the fit panicked in statrs (third). Where the statistic is not
+    // positive Origin reports the flat result of equal numbers, and so does Argos.
     let cases: [Vec<f64>; 4] = [
         vec![1.0, 1.0000000000000002, 1.0],
         vec![0.1 + 0.2, 0.3, 0.3],
@@ -240,13 +241,25 @@ fn numbers_that_differ_by_rounding_only_have_no_spread() {
         vec![5.0, 5.0 + 1e-9, 5.0, 5.0 + 3e-9, 5.0],
     ];
     for data in cases {
-        assert_eq!(fit_with_timeout(Family::Gamma, data.clone()), Err(FitError::NoSpread), "{data:?}");
+        let r = fit_with_timeout(Family::Gamma, data.clone()).unwrap_or_else(|e| panic!("{data:?}: {e}"));
+        assert!(r.params[0].is_nan() || r.params[0] > 1e10, "{data:?}: {:?}", r.params);
         // the other families neither hang nor panic
         for fam in Family::ALL {
             let _ = fit_with_timeout(fam, data.clone());
         }
     }
     assert!(dist_estimate(Family::Gamma, &[1.0, 1.0000000000000002, 1.0]).is_err());
+}
+
+#[test]
+fn close_numbers_do_not_stop_any_family() {
+    // 41 numbers 1e6 +- 8, a gamma shape of 4e10: Origin reports a fit for them, and a refusal of one family stops
+    // the whole Distribution Fit.
+    let data: Vec<f64> = (0..41).map(|i| 1e6 - 8.0 + 0.4 * f64::from(i)).collect();
+    for fam in Family::ALL {
+        let r = fit_with_timeout(fam, data.clone()).unwrap_or_else(|e| panic!("{fam:?}: {e}"));
+        assert!(r.params.iter().all(|p| p.is_finite()), "{fam:?}: {:?}", r.params);
+    }
 }
 
 #[test]

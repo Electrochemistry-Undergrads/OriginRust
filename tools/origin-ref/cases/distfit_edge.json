@@ -1,6 +1,6 @@
 {
  "suite": "distfit_edge",
- "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog).",
+ "about": "Distribution Fit of constant data (6 x 4.0, 3 x 2.5, 6 x 0) and of a single number, one family at a time, with every report row read (parameters and limits, plain K-S, modified K-S, A-D). Where Origin prints a number the report cell is compared; `--` and empty cells read as missing. The Weibull runs use the modified K-S and A-D rows only (the plain K-S with the Weibull opens a dialog). The lim_ cases are the parameter limits of a gamma with a large shape or very small or very large numbers (the pseudo-inverse of the information matrix), and one Weibull with small numbers (full inverse).",
  "books": {
   "c6": {
    "A": [
@@ -3267,6 +3267,155 @@
     444.0,
     444.0,
     444.0
+   ]
+  },
+  "lim_rev3": {
+   "A": [
+    10.48,
+    10.1794,
+    10.5425
+   ]
+  },
+  "lim_u13": {
+   "A": [
+    10.1,
+    10.166666666666666,
+    10.233333333333333,
+    10.299999999999999,
+    10.366666666666667,
+    10.433333333333334,
+    10.5,
+    10.566666666666666,
+    10.633333333333333,
+    10.7,
+    10.766666666666666,
+    10.833333333333332,
+    10.9
+   ]
+  },
+  "lim_full": {
+   "A": [
+    9.760436043884315,
+    10.0,
+    10.239563956115685
+   ]
+  },
+  "lim_small": {
+   "A": [
+    4.804418613318244e-07,
+    1e-06,
+    1.5195581386681756e-06
+   ]
+  },
+  "lim_large": {
+   "A": [
+    500000000.0,
+    1000000000.0,
+    1500000000.0
+   ]
+  },
+  "lim_tri": {
+   "A": [
+    9.738883516066453,
+    10.0,
+    10.261116483933549
+   ]
+  },
+  "lim_m9": {
+   "A": [
+    999991.0,
+    999991.45,
+    999991.9,
+    999992.35,
+    999992.8,
+    999993.25,
+    999993.7,
+    999994.15,
+    999994.6,
+    999995.05,
+    999995.5,
+    999995.95,
+    999996.4,
+    999996.85,
+    999997.3,
+    999997.75,
+    999998.2,
+    999998.65,
+    999999.1,
+    999999.55,
+    1000000.0,
+    1000000.45,
+    1000000.9,
+    1000001.35,
+    1000001.8,
+    1000002.25,
+    1000002.7,
+    1000003.15,
+    1000003.6,
+    1000004.05,
+    1000004.5,
+    1000004.95,
+    1000005.4,
+    1000005.85,
+    1000006.3,
+    1000006.75,
+    1000007.2,
+    1000007.65,
+    1000008.1,
+    1000008.55,
+    1000009.0
+   ]
+  },
+  "lim_m8": {
+   "A": [
+    999992.0,
+    999992.4,
+    999992.8,
+    999993.2,
+    999993.6,
+    999994.0,
+    999994.4,
+    999994.8,
+    999995.2,
+    999995.6,
+    999996.0,
+    999996.4,
+    999996.8,
+    999997.2,
+    999997.6,
+    999998.0,
+    999998.4,
+    999998.8,
+    999999.2,
+    999999.6,
+    1000000.0,
+    1000000.4,
+    1000000.8,
+    1000001.2,
+    1000001.6,
+    1000002.0,
+    1000002.4,
+    1000002.8,
+    1000003.2,
+    1000003.6,
+    1000004.0,
+    1000004.4,
+    1000004.8,
+    1000005.2,
+    1000005.6,
+    1000006.0,
+    1000006.4,
+    1000006.8,
+    1000007.2,
+    1000007.6,
+    1000008.0
+   ]
+  },
+  "lim_wsmall": {
+   "A": [
+    8.77525512860841e-07,
+    1e-06,
+    1.085732140997411e-06
    ]
   }
  },
@@ -7027,6 +7176,482 @@
     "ad_stat": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
     "ad_p": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1).",
     "ad_dec": "Gamma of 257 numbers 444: ln(mean) - mean(ln x) is a residue of 2e-14, and Origin reports the fit of that (shape 2.3e13) where for most equal numbers it shows the flat result, as Argos does; when it does which is not known (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "lim_rev3_gamm",
+   "tool": "distfit",
+   "book": "lim_rev3",
+   "pre": [],
+   "sheet_name": "DFlim_rev3_gamm",
+   "args": {
+    "id": "lim_rev3_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_u13_gamm",
+   "tool": "distfit",
+   "book": "lim_u13",
+   "pre": [],
+   "sheet_name": "DFlim_u13_gamm",
+   "args": {
+    "id": "lim_u13_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_full_gamm",
+   "tool": "distfit",
+   "book": "lim_full",
+   "pre": [],
+   "sheet_name": "DFlim_full_gamm",
+   "args": {
+    "id": "lim_full_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_small_gamm",
+   "tool": "distfit",
+   "book": "lim_small",
+   "pre": [],
+   "sheet_name": "DFlim_small_gamm",
+   "args": {
+    "id": "lim_small_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_large_gamm",
+   "tool": "distfit",
+   "book": "lim_large",
+   "pre": [],
+   "sheet_name": "DFlim_large_gamm",
+   "args": {
+    "id": "lim_large_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_tri_gamm",
+   "tool": "distfit",
+   "book": "lim_tri",
+   "pre": [],
+   "sheet_name": "DFlim_tri_gamm",
+   "args": {
+    "id": "lim_tri_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "known": {
+    "lo": "Full-rank limits close to the rank cut: Origin's differ by 3e-7 to 7e-6 from the ones computed with an exact trigamma (statistics.md 16.1).",
+    "hi": "Full-rank limits close to the rank cut: Origin's differ by 3e-7 to 7e-6 from the ones computed with an exact trigamma (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "lim_m9_gamm",
+   "tool": "distfit",
+   "book": "lim_m9",
+   "pre": [],
+   "sheet_name": "DFlim_m9_gamm",
+   "args": {
+    "id": "lim_m9_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "lim_m8_gamm",
+   "tool": "distfit",
+   "book": "lim_m8",
+   "pre": [],
+   "sheet_name": "DFlim_m8_gamm",
+   "args": {
+    "id": "lim_m8_gamm",
+    "opts": "dist.norm:=0 dist.gamma:=1 ks:=1 ksmod:=1 ad:=1",
+    "fams": [
+     "Gamma"
+    ],
+    "ks_fams": [
+     "Gamma"
+    ],
+    "km_fams": [
+     "Gamma"
+    ],
+    "ad_fams": [
+     "Gamma"
+    ],
+    "kmp_fams": [
+     "Gamma"
+    ],
+    "kmd_fams": [
+     "Gamma"
+    ],
+    "adp_fams": [
+     "Gamma"
+    ],
+    "nP": 2,
+    "nG": 3,
+    "r_ks": [
+     0
+    ],
+    "r_km": [
+     1
+    ],
+    "r_ad": [
+     2
+    ],
+    "r_kmp": [
+     1
+    ],
+    "r_kmd": [
+     1
+    ],
+    "r_adp": [
+     2
+    ]
+   },
+   "known": {
+    "est": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "lo": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "hi": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "km_stat": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "ad_stat": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1).",
+    "ad_p": "The shape of numbers this close together is set by the last bits of ln(mean) - mean(ln x); Origin's and Argos's differ there, and the estimates, limits and tests move with it (statistics.md 16.1)."
+   }
+  },
+  {
+   "id": "lim_wsmall_weib",
+   "tool": "distfit",
+   "book": "lim_wsmall",
+   "pre": [],
+   "sheet_name": "DFlim_wsmall_weib",
+   "args": {
+    "id": "lim_wsmall_weib",
+    "opts": "dist.norm:=0 dist.wb:=1 ks:=0 ksmod:=1 ad:=1",
+    "fams": [
+     "Weibull"
+    ],
+    "ks_fams": [],
+    "km_fams": [
+     "Weibull"
+    ],
+    "ad_fams": [
+     "Weibull"
+    ],
+    "kmp_fams": [
+     "Weibull"
+    ],
+    "kmd_fams": [
+     "Weibull"
+    ],
+    "adp_fams": [
+     "Weibull"
+    ],
+    "nP": 2,
+    "nG": 2,
+    "r_ks": [],
+    "r_km": [
+     0
+    ],
+    "r_ad": [
+     1
+    ],
+    "r_kmp": [
+     0
+    ],
+    "r_kmd": [
+     0
+    ],
+    "r_adp": [
+     1
+    ]
    }
   }
  ]

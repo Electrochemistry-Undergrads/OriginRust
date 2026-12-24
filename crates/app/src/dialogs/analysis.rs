@@ -4143,9 +4143,7 @@ impl AnalysisDialog {
             AnalysisKind::PropTestTwo => "Compare the proportions of two samples, from counts you type in",
             AnalysisKind::PoissonOne => "Test the rate of a Poisson count against a value, from counts you type in",
             AnalysisKind::PoissonTwo => "Compare the rates of two Poisson counts, from counts you type in",
-            AnalysisKind::Anova => {
-                "One-way analysis of variance; every column is a group, or a factor column names the groups"
-            }
+            AnalysisKind::Anova => "One-way analysis of variance of the means of several groups",
             AnalysisKind::Histogram => "Count the values of the input columns in bins",
             AnalysisKind::Binning2D => "Count the points of two variables in a grid of X and Y bins",
             AnalysisKind::DiscreteFreq => "Count how often each distinct value, text or number, occurs",

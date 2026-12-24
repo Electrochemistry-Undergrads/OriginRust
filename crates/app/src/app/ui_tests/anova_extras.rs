@@ -77,8 +77,8 @@ fn a_factor_column_gives_the_groups_and_the_ticked_tables_are_added() {
     assert_eq!(sheet.columns[0].text().unwrap(), NAMES);
     close(&of(&h, "Levene's Test (Absolute Deviations)", "F Value"), 0, 5.841719290924015);
     close(&of(&h, "Levene's Test (Squared Deviations)", "F Value"), 0, 3.656387465770453);
-    close(&of(&h, "Brown-Forsythe Test", "Prob>F"), 0, 0.0074296784022406041);
-    let (ssm, sse) = (47.238483954451349_f64, 207.79455952380954);
+    close(&of(&h, "Brown-Forsythe Test", "Prob>F"), 0, 0.007429678402240604);
+    let (ssm, sse) = (47.23848395445135_f64, 207.79455952380954);
     close(&of(&h, "Effect Size", "Cohen's f"), 0, (ssm / sse).sqrt());
     assert_eq!(of(&h, "Power Analysis", "Sample Size").numeric().unwrap(), [23.0, 50.0, 100.0, 200.0]);
     close(&of(&h, "Power Analysis", "Power"), 1, 0.6907067638619799);
@@ -100,9 +100,9 @@ fn without_equal_variances_the_window_gives_welchs_test_and_games_howell() {
     assert!(is_disabled(&h, "Actual Power") && is_disabled(&h, "Hypothetical Power"), "Welch's test has no power here");
     click(&mut h, "OK");
     assert!(h.state().analysis.is_none(), "the ticked but grey box does not stop the run");
-    close(&of(&h, "Test", "F"), 0, 3.4566392031733814);
-    close(&of(&h, "Test", "Denominator DF"), 0, 9.548036417549571);
-    close(&of(&h, "Games-Howell comparison", "Prob"), 2, 0.072909805766264935);
+    close(&of(&h, "Test", "F"), 0, 3.4566392031733812);
+    close(&of(&h, "Test", "Denominator DF"), 0, 9.548036417549572);
+    close(&of(&h, "Games-Howell comparison", "Prob"), 2, 0.07290980576626493);
     let (_, f) = result_column(&h, "F");
     assert_eq!(f.len(), 1, "no ANOVA table beside it");
     // None leaves the comparison out.

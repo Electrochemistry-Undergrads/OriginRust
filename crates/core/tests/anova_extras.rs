@@ -103,9 +103,9 @@ fn the_one_way_report_gets_the_blocks_that_are_switched_on_after_its_own() {
     let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(spec)).unwrap();
     assert_eq!(format!("{:?}", &sheet[..plain.len()]), format!("{plain:?}"), "the old columns stay as they are");
     for (test, f, prob) in [
-        (EqualVarianceTest::LeveneAbsolute, 5.841719290924015, 0.0052834306326027576),
-        (EqualVarianceTest::LeveneSquared, 3.656387465770453, 0.031024428850323611),
-        (EqualVarianceTest::BrownForsythe, 5.390919400812432, 0.0074296784022406041),
+        (EqualVarianceTest::LeveneAbsolute, 5.841719290924015, 0.005283430632602758),
+        (EqualVarianceTest::LeveneSquared, 3.656387465770453, 0.03102442885032361),
+        (EqualVarianceTest::BrownForsythe, 5.390919400812432, 0.007429678402240604),
     ] {
         assert_eq!(of(&sheet, test.label(), "DF"), [3.0, 19.0]);
         close(of(&sheet, test.label(), "F Value")[0], f);
@@ -113,7 +113,7 @@ fn the_one_way_report_gets_the_blocks_that_are_switched_on_after_its_own() {
         assert!(of(&sheet, test.label(), "F Value")[1].is_nan());
     }
     assert!(notes.iter().any(|n| n.starts_with("Brown-Forsythe") && n.contains("are significantly different")));
-    let (ssm, sse) = (47.238483954451349, 207.79455952380954);
+    let (ssm, sse) = (47.23848395445135, 207.79455952380954);
     close(of(&sheet, "Effect Size", "Eta-squared")[0], ssm / (ssm + sse));
     close(of(&sheet, "Effect Size", "Cohen's f")[0], (ssm / sse).sqrt());
     close(of(&sheet, "Effect Size", "Omega-squared")[0], (ssm - 3.0 * sse / 19.0) / (ssm + sse + sse / 19.0));
@@ -212,19 +212,19 @@ fn welchs_report_replaces_the_table_and_makes_a_comparison_plot() {
     };
     let (sheet, notes) = run(&mut p, book, &ids, Tool::Anova(spec.clone())).unwrap();
     assert!(!sheet.iter().any(|c| c.0 == "Source" || c.0 == "Statistic"));
-    close(of(&sheet, "Test", "F")[0], 3.4566392031733814);
-    close(of(&sheet, "Test", "Denominator DF")[0], 9.548036417549571);
+    close(of(&sheet, "Test", "F")[0], 3.4566392031733812);
+    close(of(&sheet, "Test", "Denominator DF")[0], 9.548036417549572);
     close(of(&sheet, "Test", "Prob>F")[0], 0.0615206734109971);
     let block = "Games-Howell comparison";
-    close(of(&sheet, block, "MeanDiff")[2], -3.2761904761904763);
+    close(of(&sheet, block, "MeanDiff")[2], -3.276190476190476);
     close(of(&sheet, block, "DF")[2], 6.156841112728063);
-    close(of(&sheet, block, "Prob")[2], 0.072909805766264935);
-    close(of(&sheet, block, "UCL")[2], -3.2761904761904763 + 3.6087791405635734);
+    close(of(&sheet, block, "Prob")[2], 0.07290980576626493);
+    close(of(&sheet, block, "UCL")[2], -3.276190476190476 + 3.6087791405635734);
     assert!(notes[0].contains("equal variances not assumed") && notes.iter().any(|n| n.starts_with("Effect size")));
     let at = p.workbook(book).unwrap().sheets.len() - 1;
     let pairs = read_pairs(&p.workbook(book).unwrap().sheets[at]).unwrap();
     assert_eq!(pairs.len(), 6);
-    close(pairs[2].p, 0.072909805766264935);
+    close(pairs[2].p, 0.07290980576626493);
     p.comparison_plot(book, at, &ComparisonPlotOptions::default()).unwrap();
 
     let none = AnovaSpec { comparison: None, ..spec.clone() };

@@ -540,6 +540,15 @@ pub enum Action {
         column: ColumnId,
         row: usize,
     },
+    /// A drag or double click on the border of a row number (T819): the sheet's new row heights and the heights
+    /// kept after a smaller font, under this name in the undo list.
+    SetRowSizes {
+        book: WindowId,
+        sheet: usize,
+        sizes: argos_core::worksheet_row_sizes::RowSizes,
+        font_sizes: argos_core::worksheet_row_sizes::RowSizes,
+        label: &'static str,
+    },
     /// A data cell's Insert Variables...: its window (T820).
     InsertVariable {
         column: ColumnId,

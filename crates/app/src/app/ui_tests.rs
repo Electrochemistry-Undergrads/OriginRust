@@ -79,6 +79,7 @@ mod offset_multipliers;
 mod parallel;
 mod recent;
 mod recent_lists;
+mod row_height_drag;
 mod rug;
 mod save_window;
 mod set_multiple;

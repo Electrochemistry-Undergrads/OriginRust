@@ -18,6 +18,9 @@ use egui_extras::{Column as TableColumn, TableBuilder};
 use std::collections::HashMap;
 use std::ops::Range;
 
+pub(crate) mod row_fit;
+mod row_resize;
+
 /// Conditional-format styles with what they were evaluated for.
 struct CondCache {
     revision: u64,
@@ -151,6 +154,8 @@ pub struct BookUi {
     head_drag: Option<HeadDrag>,
     /// True while a drag that started on a row number is going on.
     row_drag: bool,
+    /// The border of a row number that is dragged or was double clicked (T819).
+    row_edge: row_resize::RowEdge,
     /// The active cell inside a block of several cells (where typing starts and Enter and Tab
     /// move within the block); `None` means the cell where the block started.
     active: Option<(usize, usize)>,
@@ -263,6 +268,7 @@ impl BookUi {
         self.dragging = false;
         self.head_drag = None;
         self.row_drag = false;
+        self.row_edge = Default::default();
         self.active = None;
         self.editing = None;
         self.editing_label = None;
@@ -1239,6 +1245,18 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
         state.head_drag = None;
         state.row_drag = false;
     }
+    let edges = row_resize::Rows {
+        book: book_id,
+        index: sheet_index,
+        sheet,
+        shown: shown.as_deref(),
+        now: row_heights,
+        fonts: &layout.font_rows,
+        frozen: nf_rows,
+        body,
+        head: header_height,
+    };
+    row_resize::step(ui, doc, &edges, state, actions);
     // While dragging, the pointer counts as being in the cell area even when it is outside.
     let cells_area = Rect::from_min_max(
         Pos2::new(body.left() + 1.0, body.top() + header_height + 1.0),
@@ -1339,7 +1357,8 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
                             let offset = if top < state.v_offset {
                                 top
                             } else if bottom > state.v_offset + view {
-                                bottom - view
+                                // The top of a row higher than the view stays in view.
+                                (bottom - view).min(top)
                             } else {
                                 state.v_offset
                             };
@@ -1468,6 +1487,7 @@ pub fn show(ui: &mut egui::Ui, doc: &Document, book_id: WindowId, state: &mut Bo
     if nf_rows > 0 || frozen_w > 0.0 {
         frozen_dividers(ui, output.inner_rect, frozen_w, if nf_rows > 0 { Some(header_total) } else { None });
     }
+    row_resize::finish(ui, &edges, state, actions);
     // The wheel over the head and the frozen rows scrolls the body (only the sideways part of it
     // belongs to the horizontal area that holds the head).
     if nf_rows > 0 && !fits_height {
@@ -2512,6 +2532,11 @@ fn row_header_cell(
     {
         state.select_rows(anchor, r);
     }
+    // The border at its bottom sets the row's height (T819), but not while all rows share the window's height.
+    let edge = (!state.fit_to_window).then(|| row_resize::edge(ui, rect, r, state));
+    // A click there on one of several selected rows leaves them selected, so that a double click fits them all.
+    let on_edge = edge.as_ref().is_some_and(egui::Response::clicked);
+    let response = edge.map_or(response.clone(), |edge| response | edge);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(5.0);
         header_text(ui, &(r + 1).to_string(), text_color, &style);
@@ -2523,6 +2548,7 @@ fn row_header_cell(
                 let anchor = *anchor;
                 state.select_rows(anchor, r);
             }
+            _ if on_edge && selected => {}
             _ => state.select_rows(r, r),
         }
         state.focus_grid = true;

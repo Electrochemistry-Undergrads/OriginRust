@@ -141,6 +141,7 @@ use std::path::{Path, PathBuf};
 mod graph_paste_link;
 mod insert_variable;
 mod no_data;
+mod row_height;
 mod select_columns;
 
 pub const APP_NAME: &str = "Argos";
@@ -3691,6 +3692,9 @@ impl ArgosApp {
                     });
                     ctx.request_repaint();
                 }
+            }
+            Action::SetRowSizes { book, sheet, sizes, font_sizes, label } => {
+                self.set_row_sizes(book, sheet, sizes, font_sizes, label);
             }
             Action::FormatCellsDialog(book) => match self.format_target(book) {
                 Ok(target) => self.cell_format = CellFormatDialog::new(&self.doc, book, target),

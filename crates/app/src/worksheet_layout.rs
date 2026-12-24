@@ -8,6 +8,8 @@ use eframe::egui::{self, FontId};
 
 pub struct Layout {
     pub rows: RowHeights,
+    /// What the fonts of each row need, without any set or kept height: the least a drag makes of it (T819).
+    pub font_rows: RowHeights,
     pub saved_fitted_rows: Option<RowHeights>,
     pub labels: Vec<f32>,
     column_header_height: f32,
@@ -43,9 +45,10 @@ impl Layout {
         let measure = |font: ResolvedStyle<'_>| height(ctx, font, base);
         let row_header_shown = sheet.view.row_header && sheet.view.header_measurements.row_width != Some(0);
         let row_header_height = if row_header_shown { measure(sheet.font_defaults.row_header_style()) } else { base };
+        let font_rows = RowHeights::new(sheet, index, row_header_height, measure);
         let rows = fixed_row_height(sheet)
             .map_or_else(
-                || RowHeights::new(sheet, index, row_header_height, measure).with_minimums(&sheet.font_row_sizes, 1.0),
+                || font_rows.clone().with_minimums(&sheet.font_row_sizes, 1.0),
                 |height| RowHeights::constant(f64::from(height)),
             )
             .with_sizes(&sheet.row_sizes, 1.0);
@@ -53,7 +56,7 @@ impl Layout {
             Some(shown) => rows.shown(shown),
             None => rows,
         };
-        let rows = display(rows);
+        let (rows, font_rows) = (display(rows), display(font_rows));
         let saved_fitted_rows = sheet
             .view
             .fitted_cells
@@ -93,7 +96,7 @@ impl Layout {
         } else {
             0.0
         };
-        Self { rows, saved_fitted_rows, labels, column_header_height }
+        Self { rows, font_rows, saved_fitted_rows, labels, column_header_height }
     }
 
     pub fn column_header_height(&self) -> f32 {

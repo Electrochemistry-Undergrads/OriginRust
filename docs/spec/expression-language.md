@@ -110,7 +110,7 @@ A time less than half a millisecond before midnight counts as 0:00 for `hour`, `
 
 ### Measured sweep of the functions (T08, 2026-12-22 and 2026-12-23)
 
-2509 column formulas in eight files (`tools/origin-ref/cases/expr_*.json`, fixtures under
+3731 column formulas in nine files (`tools/origin-ref/cases/expr_*.json`, fixtures under
 `crates/expr/tests/data/origin/`, test `crates/expr/tests/origin_cases.rs`) compare the functions
 above with Origin on ordinary, edge and missing arguments. Each is a real column formula (`csetvalue`, the
 F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in script
@@ -145,7 +145,12 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
 - A `+` with a text on the left depends on whether that text has a value in every row (it reads a column
   as a whole: `col(B)$`, `upper(col(B))`, `text(col(A))`, `"x"+col(B)$`) or not (`"v="`, `col(B)[1]$`,
   `col(B)[i]$`, `upper("ab")`):
-  - a text on the right is appended to either;
+  - after a text of the first kind a text on the right is appended. After one of the second kind it is
+    appended when it is of the first kind itself (`col(B)[1]$+(col(B)$+"u")`), or is written without
+    parentheses and is a literal or a cell (`"v"+"u"`, `col(B)[1]$+col(B)[2]$`). In parentheses
+    (`"v"+("u")`, `"v"+("u"+"w")`, `col(B)[1]$+("u"+col(C))`) or from a function (`col(B)[1]$+upper("u")`)
+    the cell is empty, unless a later part of the same join is of the first kind (`"v"+("u"+"w")+col(B)$`
+    is `vuw` and the cell; after a number, as in `"v"+col(A)+col(B)$`, it stays empty);
   - after a text of the first kind a column read bare (also `-col(A)`, `col(A)[i+1]`) is appended as
     its cell (`col(B)$+col(A)` is `ab1`; `--` for a missing number), `sum()` and `diff()` as their values
     (`--` for a missing one, nothing past the last; `diff` has one value less than its column), and any
@@ -165,8 +170,22 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
   - after a text of the second kind a number, a bare column or a `?:` makes the cell empty (`"v="+col(A)`,
     `"v="+2`).
 
-  A number or a bare column before a text is empty too (`col(B)+col(B)$`). `==` and `!=` of texts ignore
-  case; `==` of two bare columns compares numbers.
+  A number or a bare column before a text is empty too (`col(B)+col(B)$`).
+- `==` and `!=` compare texts, ignoring case, when one side is a text as written: without one pair of outer
+  parentheses it starts with a quote (`"x"+col(A)`) or ends with `$` (`col(B)$`, `col(B)$+col(B)$`,
+  `upper(col(B))+col(B)$`). A number on the other side, written out or calculated over columns, is then
+  compared as its text (`col(A)$==col(A)` is 1); a single cell (`col(A)[1]`) equals no text.
+- Otherwise `==` and `!=` compare numbers, where a text is missing (`col(B)==col(B)$+col(A)` is 1,
+  `col(B)==upper("kiwi")` is 1), and the column is **empty** when the left side is a text calculated over
+  columns (`col(B)$+col(A)`, `col(B)$+"z"`, `upper(col(B))`, `text(col(A))`), or a constant beside one
+  (`5==col(B)$+col(A)`). So `col(B)$+col(A)==col(B)$+col(A)` is empty.
+- An ordered comparison (`<`, `<=`, `>`, `>=`) with a text compares numbers (a `$` read is the number it
+  spells, a calculated text is missing). It is **empty** when the left side is a text of the first kind,
+  or a constant (text or number) beside a text: `col(B)$<col(B)$` and `5<col(B)$` are empty,
+  `col(A)<col(B)$+col(A)` is not.
+  These are measured on a whole formula, also in parentheses and under arithmetic. Inside `?:`, `&&`, `||`,
+  `==` or a function, Origin gives nothing or 1 depending on the place (`known` cases).
+  Fixtures: `expr_joins.json`.
 - `char(0)`, also of a missing value, is the character that ends a text: `char(col(D))$+"x"` is empty
   where D is missing and `"z"+char(col(D))$+col(B)$` is `z`.
 - `diff` of a calculation gives nothing when the calculation at its far left stands in parentheses:
@@ -188,7 +207,15 @@ F(x) label row; a double quote is passed in with `%(q$)`). Assigning a column in
   under a half the two differ at every length. Neither 15 or 16 digit pre-rounding, scaling in binary,
   nor digit extraction reproduces Origin. The fixtures keep such values as `known`.
 
-Measured and not copied (all `known` cases):
+Measured and not copied (all `known` cases, or left out of the fixtures where the value depends on the
+session):
+
+- A formula of constants only that starts or ends with a quote often gets its own source as the text:
+  `"kiwi"=="kiwi"` is `kiwi"=="kiwi`, `("v"+"u")+"w"` is `("v"+"u")+"w"`, with internal names for cells
+  (`OC1_B[1]$`). Other comparisons of two constants are empty (`col(B)[1]$==col(B)[1]$`). Argos gives the
+  value.
+- A join with a text function of constants alone (`"v"+upper("a")`) is empty; Argos fills it, as it fills
+  the function. A comparison reads such a function as missing; Argos compares its text.
 
 - A join that starts with a literal and goes on with a number or a column, inside a function argument
   (`len("v="+col(A))` is 9), gets the source text of the join in Origin; Argos gives missing.
@@ -217,7 +244,7 @@ Origin measured with `tools/origin-ref/run-labtalk-lines.ps1` (probes `re-worksp
 | `col(A)$ + "n=" + len(col(A)$)` | `Hellon=`: a number joined to a text adds nothing | same |
 | `col(A) + col(B)`, `col(A) + 1` on text cells | missing (text is missing in arithmetic) | same |
 | `col(A)` alone (or as a `?:` branch) | copies the cell, text included | same: the column becomes Text & Numeric |
-| `col(A)$ == col(B)$`, `col(A) == "Hello"` | 1 or 0 | same; a text never equals a number |
+| `col(A)$ == col(B)$`, `col(A) == "Hello"` | 1 or 0 | same; a number is compared as the text it is written as (below, "Measured sweep") |
 | `col(A)$ < col(B)$` | missing | same |
 | `left(s,n)`, `right(s,n)` | first and last n characters; n = 0 or negative gives an empty text | same |
 | `mid(s,start,n)`, `mid(s,start)` | 1-based; start below 1 counts as 1 (`mid(s,0,3)` is `mid(s,1,3)`); without n, to the end | same |

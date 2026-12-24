@@ -540,6 +540,11 @@ pub enum Action {
         column: ColumnId,
         row: usize,
     },
+    /// A data cell's Insert Variables...: its window (T820).
+    InsertVariable {
+        column: ColumnId,
+        row: usize,
+    },
     /// Name a data cell, or rows `row..=last` of its column (T400), for formulas, one undo step (T396).
     SetCellName {
         column: ColumnId,

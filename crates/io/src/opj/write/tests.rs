@@ -521,3 +521,37 @@ fn filter_links_are_named_in_the_warnings() {
     let out = write(&p).unwrap();
     assert!(out.warnings.iter().any(|w| w.contains("2 analysis result")), "{:?}", out.warnings);
 }
+
+/// T820: what Insert Variables says before a text goes into a cell is what the writer does.
+#[test]
+fn the_limits_told_before_a_text_goes_into_a_cell_are_those_of_the_file() {
+    use argos_core::datetime::DatePattern;
+    use argos_core::format::NumberFormat;
+    for (text, fits) in [("x".repeat(252), true), ("\u{b5}".repeat(252), true), ("x".repeat(253), false)] {
+        let mut p = project_of(vec![book(
+            "B",
+            "",
+            vec![sheet("S", vec![column("A", Designation::Y, ColumnData::mixed_numbers(vec![1.0]))])],
+        )]);
+        let c = p.workbooks().next().unwrap().sheets[0].columns[0].id;
+        p.insert_cell_value(c, 0, &argos_core::insert_variable::Inserted::Text(text.clone())).unwrap();
+        assert_eq!((cell_holds(&text), write(&p).is_ok()), (fits, fits), "{} characters", text.chars().count());
+    }
+    for (format, role, loses) in [
+        (NumberFormat::General, Designation::Y, false),
+        (NumberFormat::Decimal(2), Designation::Y, true),
+        (NumberFormat::Date(DatePattern::default()), Designation::X, true),
+        (NumberFormat::Decimal(2), Designation::Z, false),
+    ] {
+        let mut a = column("A", role, nums(&[2_460_432.0, 2_460_433.0]));
+        a.format = format;
+        let mut p = project_of(vec![book("B", "", vec![sheet("S", vec![a])])]);
+        let read = |p: &Project| read_back(&write(p).unwrap().bytes).workbooks[0].sheets[0].columns[0].format;
+        let before = read(&p);
+        let a = &p.workbooks().next().unwrap().sheets[0].columns[0];
+        assert_eq!(text_drops_format(a), loses, "{format:?} {role:?}");
+        let id = a.id;
+        p.insert_cell_value(id, 1, &argos_core::insert_variable::Inserted::Text("run 7".into())).unwrap();
+        assert_eq!(before != read(&p), loses, "{format:?} {role:?}");
+    }
+}

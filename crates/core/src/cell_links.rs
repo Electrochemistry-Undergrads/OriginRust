@@ -389,7 +389,10 @@ mod tests {
         assert!(!p.refresh_cell_links(), "nothing changes the second time");
         let c = p.column(target).unwrap();
         assert_eq!(c.numeric().unwrap()[0], 2.5);
-        assert!(c.numeric().unwrap().get(1).is_none_or(|v| v.is_nan()), "text into a numeric column is a missing value");
+        assert!(
+            c.numeric().unwrap().get(1).is_none_or(|v| v.is_nan()),
+            "text into a numeric column is a missing value"
+        );
         p.column_mut(a).unwrap().set_cell_text(1, "9");
         assert!(p.refresh_cell_links());
         assert_eq!(p.column(target).unwrap().numeric().unwrap()[0], 9.0);

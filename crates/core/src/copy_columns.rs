@@ -530,11 +530,29 @@ mod tests {
             let own = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![1.0, 3.0, 2.0])).unwrap();
             let far = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
             p.set_column_values_with(far, "[Book1]Sheet1!col(B)*2", None, RecalcMode::Auto).unwrap();
-            (k, own, far)
+            p.workbook_mut(k).unwrap().sheets[0].set_note(far, 0, "beside 20");
+            let own_twice = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+            p.set_column_values_with(own_twice, "col(A)*2", None, RecalcMode::Manual).unwrap();
+            (k, own, far, own_twice)
         });
         doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.1, true)).unwrap();
         assert_eq!(doc.project().numeric(other.1).unwrap(), [3.0, 2.0, 1.0]);
         assert_eq!(doc.project().numeric(other.2).unwrap(), [40.0, 60.0, 80.0]);
+        assert_eq!(doc.project().workbook(other.0).unwrap().sheets[0].note(other.2, 0), Some("beside 20"));
+        assert_eq!(doc.project().numeric(other.3).unwrap(), [6.0, 4.0, 2.0]);
+        // Sorting by it would give an order that it does not show; sorted alone it goes with the column it reads.
+        let before = doc.project().clone();
+        for refused in [
+            doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.2, true)),
+            doc.edit("sort", |p| p.sort_range(other.0, 0, other.3, &[other.3], false)),
+            doc.edit("sort", |p| p.sort_columns(other.0, 0, &[other.3], false)),
+        ] {
+            let said = refused.unwrap_err().to_string();
+            assert!(said.contains("is calculated from"), "{said}");
+        }
+        assert!(doc.project() == &before);
+        doc.edit("sort", |p| p.sort_columns(other.0, 0, &[other.1, other.3], false)).unwrap();
+        assert_eq!(doc.project().numeric(other.1).unwrap(), [1.0, 2.0, 3.0]);
     }
 
     /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the

@@ -1733,6 +1733,10 @@ pub enum AnalysisError {
         "column {column} mirrors {source_column}, so its rows cannot be sorted or filtered here; sort or filter {sheet} instead, or first choose Stop Mirroring in the column's properties"
     )]
     Mirror { column: String, source_column: String, sheet: String },
+    #[error(
+        "column {column} is calculated from columns whose rows would not move, so it cannot be sorted here; sort the columns its formula reads instead"
+    )]
+    CalculatedKey { column: String },
     #[error("{0}")]
     Condition(String),
 }
@@ -4753,17 +4757,15 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
-        self.check_no_mirror_leaves_its_source(ws, columns)?;
+        let moving = self.columns_that_move(ws, columns, &[key])?;
         let n = ws.row_count();
         let order = sort_order_in_rows(&key_col.data, n, descending, rows);
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
-        for c in &mut ws.columns {
-            if columns.is_empty() || columns.contains(&c.id) {
-                c.reorder_rows(&order, n);
-            }
+        for c in ws.columns.iter_mut().filter(|c| moving.contains(&c.id)) {
+            c.reorder_rows(&order, n);
         }
-        ws.notes_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
-        ws.formats_reorder_rows(&|c| columns.is_empty() || columns.contains(&c), &order, n);
+        ws.notes_reorder_rows(&|c| moving.contains(&c), &order, n);
+        ws.formats_reorder_rows(&|c| moving.contains(&c), &order, n);
         // The rows moved, so a filter is applied again to the new order.
         let _ = self.reapply_row_filter(book, sheet);
         Ok(())
@@ -4794,14 +4796,17 @@ impl Project {
         for c in columns {
             ws.column(*c).ok_or(AnalysisError::NoSuchColumn(*c))?;
         }
-        if !columns.is_empty() {
-            self.check_no_mirror_leaves_its_source(ws, columns)?;
+        if columns.is_empty() {
+            return Ok(());
         }
+        // A calculated column follows the ones it reads, each of which has an order of its own here.
+        let mut moving = self.columns_that_move(ws, columns, columns)?;
+        moving.retain(|c| !ws.column(*c).is_some_and(|c| c.is_locked()) || self.formula_sources(*c).is_empty());
         let n = ws.row_count();
         let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
         let mut orders = Vec::new();
         for c in &mut ws.columns {
-            if columns.contains(&c.id) {
+            if moving.contains(&c.id) {
                 let order = sort_order_in_rows(&c.data, n, descending, rows.clone());
                 c.reorder_rows(&order, n);
                 orders.push((c.id, order));
@@ -4834,9 +4839,7 @@ impl Project {
     ) -> Result<(usize, usize), AnalysisError> {
         let expr = Expr::parse(condition).map_err(|e| AnalysisError::Condition(e.to_string()))?;
         let ws = self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(AnalysisError::NoSuchSheet)?;
-        if !to_new_sheet {
-            self.check_no_mirror_leaves_its_source(ws, &[])?;
-        }
+        let moving = if to_new_sheet { Default::default() } else { self.columns_that_move(ws, &[], &[])? };
         let n = ws.row_count();
         let values =
             crate::formula::eval_on_sheet(&expr, ws, n).map_err(|e| AnalysisError::Condition(e.to_string()))?;
@@ -4867,11 +4870,11 @@ impl Project {
             Ok((kept, b.sheets.len() - 1))
         } else {
             let ws = &mut self.workbook_mut(book).expect("checked above").sheets[sheet];
-            for c in &mut ws.columns {
+            for c in ws.columns.iter_mut().filter(|c| moving.contains(&c.id)) {
                 c.reorder_rows(&keep, n);
             }
-            ws.notes_reorder_rows(&|_| true, &keep, n);
-            ws.formats_reorder_rows(&|_| true, &keep, n);
+            ws.notes_reorder_rows(&|c| moving.contains(&c), &keep, n);
+            ws.formats_reorder_rows(&|c| moving.contains(&c), &keep, n);
             Ok((kept, sheet))
         }
     }

@@ -2,13 +2,13 @@
 //! graph's labels, T756) can follow their cells after the edit.
 //!
 //! Every operation that moves rows tells the sheet's notes (`notes_insert_rows`, `notes_delete_rows`,
-//! `notes_reorder_rows`), which move what stands in the cells (see `cell_rows.rs`) and write the move down here. [`crate::Document`] takes the moves of all sheets
-//! after each edit; nothing is saved with the project.
+//! `notes_reorder_rows`), which move what stands in the cells (see `cell_rows.rs`) and write the move down here.
+//! [`crate::Document`] takes the moves of all sheets after each edit; nothing is saved with the project.
 
 use crate::ids::ColumnId;
 use crate::project::{Project, Window};
 use crate::worksheet::Worksheet;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -163,20 +163,6 @@ impl Moves {
 }
 
 impl Project {
-    /// A calculated column that was sorted or filtered along with others, but not with the columns its formula reads,
-    /// has the values of other rows (T821): it is calculated again.
-    pub(crate) fn recalculate_moved_columns(&mut self, moves: &Moves) {
-        let apart = |c: &ColumnId| {
-            self.column(*c).is_some_and(crate::column::Column::is_locked)
-                && moves.followed(self, *c) != moves.of_column(*c)
-                && !self.formula_sources(*c).is_empty()
-        };
-        let columns: HashSet<ColumnId> = moves.of.keys().copied().filter(|c| apart(c)).collect();
-        if !columns.is_empty() {
-            self.recalculate_columns(&columns);
-        }
-    }
-
     /// Takes the row moves noted on the sheets since the last call.
     pub(crate) fn take_row_moves(&mut self) -> Moves {
         let mut entries: Vec<Entry> = Vec::new();

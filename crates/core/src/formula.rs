@@ -909,12 +909,6 @@ impl Project {
         recalc_project(self, &HashSet::new(), &force, &HashSet::new(), &HashSet::new())
     }
 
-    /// Works out these calculated columns anew (marks them pending when they are Manual), and what reads them.
-    pub(crate) fn recalculate_columns(&mut self, columns: &HashSet<ColumnId>) {
-        let none = HashSet::new();
-        recalc_project(self, &none, &none, &none, columns);
-    }
-
     /// Brings recalculating columns up to date after an edit that turned `before` into `self`:
     /// columns whose data, names, label metadata or formats differ are the changes. Does nothing when no column in the
     /// project recalculates. Used by [`crate::Document`], which calls it inside the undo step of

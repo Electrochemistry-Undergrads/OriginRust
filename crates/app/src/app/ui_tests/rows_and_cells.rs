@@ -22,7 +22,7 @@ fn fill_replace_and_clear_end_a_cell_formula() {
     type Write = fn(&mut Harness<'static, ArgosApp>, argos_core::WindowId, &egui::Context);
     let writes: [(Write, &str); 3] = [
         (|h, book, ctx| h.state_mut().apply(Action::Cells { book, op: CellOp::Fill("8".into()) }, ctx), "8"),
-        (|h, book, ctx| h.state_mut().apply(Action::Cells { book, op: CellOp::Clear }, ctx), ""),
+        (|h, book, ctx| h.state_mut().apply(Action::Cells { book, op: CellOp::Clear }, ctx), "--"),
         (
             |h, _, _| {
                 settle(h);

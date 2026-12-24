@@ -2214,13 +2214,6 @@ impl ArgosApp {
         }
     }
 
-    /// Opens the graphs with the residual plots of a fit.
-    fn open_residual_graphs(&mut self, residuals: Option<&argos_core::fitting::ResidualOutcome>) {
-        for g in residuals.into_iter().flat_map(|r| &r.graphs) {
-            self.focus(*g);
-        }
-    }
-
     /// A change from a graph's Data menu tools. A column that a formula keeps up to date refuses it, as the
     /// worksheet refuses a typed value.
     fn data_edit(&mut self, edit: DataEdit) {
@@ -9502,7 +9495,8 @@ impl ArgosApp {
                     self.fit = None;
                     // Show the parameters; a graph made for the fit opens as its own tab.
                     self.show_sheet(outcome.book, outcome.param_sheet);
-                    self.open_residual_graphs(outcome.residuals.as_deref());
+                    // The residual plots open now, behind the graph that is focused next.
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(outcome.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9514,9 +9508,7 @@ impl ArgosApp {
                     self.fit = None;
                     let first = &multi.outcomes[0];
                     self.show_sheet(first.book, multi.summary_sheet.unwrap_or(first.param_sheet));
-                    for o in &multi.outcomes {
-                        self.open_residual_graphs(o.residuals.as_deref());
-                    }
+                    self.sync_windows();
                     if let Some(g) = new_graph.or(first.graphs.first().copied()) {
                         self.focus(g);
                     }
@@ -9538,7 +9530,6 @@ impl ArgosApp {
                 FitMoreOutcome::Multiple(o) => {
                     self.fit_more = None;
                     self.show_sheet(o.book, o.param_sheet);
-                    self.open_residual_graphs(o.residuals.as_deref());
                     let mut lines = fit_report_lines(&o.report);
                     lines.extend(crate::dialogs::fit_residuals::result_lines(o.residuals.as_deref()));
                     self.logs.result(o.message.clone(), lines);

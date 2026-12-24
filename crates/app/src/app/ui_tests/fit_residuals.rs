@@ -80,7 +80,7 @@ fn the_fit_window_writes_residual_columns_tests_and_plots_in_one_step() {
     assert!((statistic(&h, "FitLinear1Stats", "Root-MSE (SD)") - 0.631205).abs() < 1e-6);
     let names = sheet_names(&h);
     assert!(names.contains(&"FitOutliers1".to_string()) && names.contains(&"FitResidual1".to_string()), "{names:?}");
-    // One graph with five panels beside the graph of the fit, both open and the fit in front.
+    // One graph with five panels beside the graph of the data and the fit, both open and the fit in front.
     let graphs: Vec<_> = project(&h).graphs().map(|g| (g.id, g.layers.len())).collect();
     assert_eq!(graphs.len(), 2, "{graphs:?}");
     let panels = graphs.iter().find(|g| g.1 == 5).expect("five panels").0;
@@ -91,7 +91,7 @@ fn the_fit_window_writes_residual_columns_tests_and_plots_in_one_step() {
     assert_eq!(title.as_deref(), Some("Studentized Residual"));
     menu(&mut h, "Edit", "Undo Fit");
     assert_eq!(project(&h).workbooks().next().unwrap().sheets, before.workbooks().next().unwrap().sheets);
-    assert_eq!(project(&h).graphs().count(), 0);
+    assert_eq!(project(&h).graphs().count(), before.graphs().count());
 }
 
 #[test]
@@ -149,6 +149,7 @@ fn a_global_fit_has_no_lack_of_fit_test() {
 fn multiple_regression_has_the_same_controls() {
     let mut h = start(vec![runs_file("residuals-mr")]);
     menu_path(&mut h, &["Analysis", "Fitting", "Multiple Linear Regression..."]);
+    let graphs = project(&h).graphs().count();
     let s = &project(&h).workbooks().next().unwrap().sheets[0];
     let x = [s.columns[0].id, s.columns[2].id];
     h.state_mut().fit_more.as_mut().unwrap().choose_x_for_test(&x);
@@ -167,6 +168,6 @@ fn multiple_regression_has_the_same_controls() {
     assert!(statistic(&h, "FitMR1Stats", "Root-MSE (SD)") > 0.0);
     assert!(columns(&h).contains(&"Standardized Residual of signal".to_string()), "{:?}", columns(&h));
     // A graph for each of the two variables and one normal probability plot.
-    assert_eq!(project(&h).graphs().count(), 3);
+    assert_eq!(project(&h).graphs().count(), graphs + 3);
     assert!(project(&h).graphs().all(|g| h.state().workspace.contains(g.id)));
 }

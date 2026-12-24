@@ -1,11 +1,12 @@
-//! FFT of a real signal as Origin's Analysis > Signal Processing > FFT > FFT (`fft1`, measured;
+//! FFT of a real or complex signal as Origin's Analysis > Signal Processing > FFT > FFT (`fft1`, measured;
 //! `docs/spec/analysis-tools.md` 15): frequency, real and imaginary parts, magnitude, amplitude,
 //! phase, power and dB.
 
 use rustfft::{FftPlanner, num_complex::Complex};
+use serde::{Deserialize, Serialize};
 
 /// The window applied before the transform. All are symmetric over the `N` points.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum FftWindow {
     #[default]
     Rectangle,
@@ -18,7 +19,7 @@ pub enum FftWindow {
 }
 
 /// The factor that makes up for the window (Origin's Window Correction).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum WindowCorrection {
     None,
     /// `N / sum(w)`: amplitudes as without a window.
@@ -29,7 +30,7 @@ pub enum WindowCorrection {
 }
 
 /// How the power is normalized (Origin's power density normalization).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum PowerNorm {
     /// Mean square amplitude: `|X|^2 / N^2`.
     #[default]
@@ -41,7 +42,8 @@ pub enum PowerNorm {
 }
 
 /// Options of [`fft_spectrum`], with Origin's defaults.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FftOptions {
     /// Sampling interval: the frequency step is `1 / (N * interval)`.
     pub interval: f64,
@@ -49,7 +51,7 @@ pub struct FftOptions {
     pub correction: WindowCorrection,
     /// Divide the real and imaginary parts and the magnitude by `N`.
     pub normalize: bool,
-    /// All `N` frequencies instead of 0 to the Nyquist frequency.
+    /// All `N` frequencies instead of 0 to the Nyquist frequency (always for a complex signal).
     pub two_sided: bool,
     /// Two-sided only: negative frequencies first, so that 0 is in the middle.
     pub shift: bool,
@@ -91,26 +93,61 @@ pub struct FftResult {
     pub db: Vec<f64>,
 }
 
-/// The window values for `n` points.
+/// The window values for `n` points. They are never negative; Bartlett, Hanning and Blackman are exactly 0 at
+/// both ends, and one point has the weight 1.
 pub fn fft_window(window: FftWindow, n: usize) -> Vec<f64> {
+    if n == 1 {
+        return vec![1.0];
+    }
     let m = n.saturating_sub(1) as f64;
     let c = m / 2.0;
-    let cos = |k: f64, i: f64| if m > 0.0 { (k * std::f64::consts::PI * i / m).cos() } else { 1.0 };
+    // 1 - cos(2 pi i / m), without cancellation near the ends.
+    let one_minus_cos = |i: usize| 2.0 * (std::f64::consts::PI * i.min(n - 1 - i) as f64 / m).sin().powi(2);
     (0..n)
-        .map(|i| {
-            let i = i as f64;
+        .map(|k| {
+            let i = k as f64;
             match window {
                 FftWindow::Rectangle => 1.0,
                 FftWindow::Welch => 1.0 - ((i - c) / ((m + 2.0) / 2.0)).powi(2),
-                FftWindow::Triangular => 1.0 - ((i - c) / ((m + 1.0) / 2.0)).abs(),
-                FftWindow::Bartlett if m > 0.0 => 1.0 - ((i - c) / c).abs(),
-                FftWindow::Bartlett => 1.0,
-                FftWindow::Hanning => 0.5 - 0.5 * cos(2.0, i),
-                FftWindow::Hamming => 0.54 - 0.46 * cos(2.0, i),
-                FftWindow::Blackman => 0.42 - 0.5 * cos(2.0, i) + 0.08 * cos(4.0, i),
+                // Half width N/2 for an even and (N+1)/2 for an odd N (documented; the even one also measured).
+                FftWindow::Triangular => 1.0 - ((i - c) / n.div_ceil(2) as f64).abs(),
+                FftWindow::Bartlett => 1.0 - ((i - c) / c).abs(),
+                FftWindow::Hanning => 0.5 * one_minus_cos(k),
+                FftWindow::Hamming => 0.08 + 0.46 * one_minus_cos(k),
+                // 0.42 - 0.5 cos a + 0.08 cos 2a = (1 - cos a) (0.34 - 0.16 cos a)
+                FftWindow::Blackman => one_minus_cos(k) * (0.18 + 0.16 * one_minus_cos(k)),
             }
         })
         .collect()
+}
+
+/// The factor of `correction` for the window values `w` (1 for a window that is 0 everywhere).
+fn window_factor(correction: WindowCorrection, w: &[f64]) -> f64 {
+    let n = w.len() as f64;
+    let f = match correction {
+        WindowCorrection::None => 1.0,
+        WindowCorrection::Amplitude => n / w.iter().sum::<f64>(),
+        WindowCorrection::Power => (n / w.iter().map(|v| v * v).sum::<f64>()).sqrt(),
+    };
+    if f.is_finite() { f } else { 1.0 }
+}
+
+/// What a transform can hold as rounding noise in each point: 16 double precision steps of its largest value. The
+/// largest error found was 8 steps (lengths 1 to 100003, primes included, against extended precision).
+fn rounding_noise(transform: &[Complex<f64>]) -> f64 {
+    16.0 * f64::EPSILON * transform.iter().map(|c| c.norm()).fold(0.0, f64::max)
+}
+
+/// The phase in degrees, above -180 to 180. A part that is only rounding noise counts as 0, so a value that is 0 has
+/// the phase 0 and a negative real one 180, whatever the noise.
+fn phase_degrees(re: f64, im: f64, noise: f64) -> f64 {
+    if im.abs() > noise {
+        im.atan2(re).to_degrees()
+    } else if re < -noise {
+        180.0
+    } else {
+        0.0
+    }
 }
 
 /// The FFT of `y` with Origin's outputs.
@@ -122,19 +159,31 @@ pub fn fft_window(window: FftWindow, n: usize) -> Vec<f64> {
 /// frequencies come first, else the frequencies run up to `(N-1) / (N * interval)`. The phase is
 /// unwrapped in row order.
 pub fn fft_spectrum(y: &[f64], o: &FftOptions) -> FftResult {
-    let n = y.len();
+    fft_spectrum_complex(y, None, o)
+}
+
+/// [`fft_spectrum`] of the signal `re + i im` (`im` as long as `re`). A signal whose imaginary part is not 0 everywhere
+/// has a spectrum of its own at the negative frequencies, so it is always two-sided (Origin's `<auto>` spectrum type,
+/// documented).
+pub fn fft_spectrum_complex(re: &[f64], im: Option<&[f64]>, o: &FftOptions) -> FftResult {
+    let n = re.len();
     if n == 0 {
         return FftResult::default();
     }
+    let im = im.filter(|v| v.iter().any(|x| *x != 0.0));
+    let o = &FftOptions { two_sided: o.two_sided || im.is_some(), ..*o };
     let w = fft_window(o.window, n);
-    let corr = match o.correction {
-        WindowCorrection::None => 1.0,
-        WindowCorrection::Amplitude => n as f64 / w.iter().sum::<f64>(),
-        WindowCorrection::Power => (n as f64 / w.iter().map(|v| v * v).sum::<f64>()).sqrt(),
-    };
-    let corr = if corr.is_finite() { corr } else { 1.0 };
-    let mut buf: Vec<Complex<f64>> = y.iter().zip(&w).map(|(v, w)| Complex::new(v * w * corr, 0.0)).collect();
-    FftPlanner::<f64>::new().plan_fft_forward(n).process(&mut buf);
+    let corr = window_factor(o.correction, &w);
+    let part = |v: &[f64], i: usize| v.get(i).copied().unwrap_or(0.0) * w[i] * corr;
+    let mut buf: Vec<Complex<f64>> =
+        (0..n).map(|i| Complex::new(part(re, i), im.map_or(0.0, |v| part(v, i)))).collect();
+    let mut planner = FftPlanner::<f64>::new();
+    if o.science {
+        planner.plan_fft_inverse(n).process(&mut buf);
+    } else {
+        planner.plan_fft_forward(n).process(&mut buf);
+    }
+    let noise = rounding_noise(&buf);
     let nf = n as f64;
     let order: Vec<usize> = if !o.two_sided {
         (0..=n / 2).collect()
@@ -148,18 +197,17 @@ pub fn fft_spectrum(y: &[f64], o: &FftOptions) -> FftResult {
     let mut r = FftResult::default();
     for (row, &k) in order.iter().enumerate() {
         let x = buf[k];
-        let im = if o.science { -x.im } else { x.im };
         let mag = x.norm();
         let scale = if o.normalize { nf } else { 1.0 };
         let signed = if o.two_sided && o.shift && k > n / 2 { k as f64 - nf } else { k as f64 };
         r.frequency.push(signed / (nf * o.interval));
         r.real.push(x.re / scale);
-        r.imaginary.push(im / scale);
+        r.imaginary.push(x.im / scale);
         r.magnitude.push(mag / scale);
         let doubled = !o.two_sided && row != 0;
         let amp = mag / nf * if doubled && row != last { 2.0 } else { 1.0 };
         r.amplitude.push(amp);
-        r.phase.push(im.atan2(x.re).to_degrees());
+        r.phase.push(phase_degrees(x.re, x.im, noise));
         // Measured: for an odd N Origin's last one-sided power row is four times the plain power.
         let factor = match (doubled, row == last && !n.is_multiple_of(2)) {
             (false, _) => 1.0,
@@ -202,12 +250,14 @@ fn unwrap_degrees(phase: &mut [f64]) {
         } else {
             delta
         };
-        phase[i] = prev + step;
+        // Whole turns only: adding up the steps would add up their rounding errors too.
+        phase[i] = p + 360.0 * ((prev + step - p) / 360.0).round();
     }
 }
 
 /// Options of [`ifft_spectrum`], with Origin's defaults.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct IfftOptions {
     /// Sampling interval of the input (its frequency step): the time step is `1 / (N * interval)`.
     pub interval: f64,
@@ -217,11 +267,24 @@ pub struct IfftOptions {
     pub unwrap: bool,
     /// The +1 (science) sign of the forward transform, so the inverse uses -1.
     pub science: bool,
+    /// Multiplies the rows of the input as they are given (Origin's Window; documented, not measured).
+    pub window: FftWindow,
+    pub correction: WindowCorrection,
+    /// Take `window` and `correction` as those of the forward transform instead, and divide the result by them.
+    pub undo_window: bool,
 }
 
 impl Default for IfftOptions {
     fn default() -> Self {
-        IfftOptions { interval: 1.0, shift: true, unwrap: true, science: false }
+        IfftOptions {
+            interval: 1.0,
+            shift: true,
+            unwrap: true,
+            science: false,
+            window: FftWindow::Rectangle,
+            correction: WindowCorrection::Amplitude,
+            undo_window: false,
+        }
     }
 }
 
@@ -238,13 +301,17 @@ pub struct IfftResult {
 }
 
 /// The inverse FFT of the spectrum `re + i im` (`im` missing: 0), as Origin's FFT > IFFT
-/// (`ifft1`, measured): `x_n = (1/N) sum X_k e^(2 pi i k n / N)`.
+/// (`ifft1`, measured): `x_n = (1/N) sum X_k e^(2 pi i k n / N)`. Where a window to undo is 0, the value is lost and
+/// the row is missing (NaN).
 pub fn ifft_spectrum(re: &[f64], im: Option<&[f64]>, o: &IfftOptions) -> IfftResult {
     let n = re.len();
     if n == 0 {
         return IfftResult::default();
     }
-    let at = |k: usize| Complex::new(re[k], im.and_then(|v| v.get(k)).copied().unwrap_or(0.0));
+    let w = fft_window(o.window, n);
+    let corr = window_factor(o.correction, &w);
+    let weight = |k: usize| if o.undo_window { 1.0 } else { w[k] * corr };
+    let at = |k: usize| Complex::new(re[k], im.and_then(|v| v.get(k)).copied().unwrap_or(0.0)) * weight(k);
     // A shifted spectrum holds frequency k at row (k - (N/2 + 1)) mod N.
     let mut buf: Vec<Complex<f64>> =
         (0..n).map(|k| if o.shift { at((k + n - (n / 2 + 1) % n) % n) } else { at(k) }).collect();
@@ -254,15 +321,18 @@ pub fn ifft_spectrum(re: &[f64], im: Option<&[f64]>, o: &IfftOptions) -> IfftRes
     } else {
         planner.plan_fft_inverse(n).process(&mut buf);
     }
+    let noise = rounding_noise(&buf) / n as f64;
     let nf = n as f64;
     let mut r = IfftResult::default();
     for (i, c) in buf.iter().enumerate() {
-        let c = c / nf;
+        let lost = if o.undo_window { w[i] * corr } else { 1.0 };
+        let (c, noise) =
+            if lost > 0.0 { (c / nf / lost, noise / lost) } else { (Complex::new(f64::NAN, f64::NAN), 0.0) };
         r.time.push(i as f64 / (nf * o.interval));
         r.real.push(c.re);
         r.imaginary.push(c.im);
         r.amplitude.push(c.norm());
-        r.phase.push(c.im.atan2(c.re).to_degrees());
+        r.phase.push(if lost > 0.0 { phase_degrees(c.re, c.im, noise) } else { f64::NAN });
     }
     if o.unwrap {
         unwrap_degrees(&mut r.phase);

@@ -1452,6 +1452,45 @@ pub enum ComparisonFactorArg {
     Cells,
 }
 
+/// The weights of the descriptive statistics.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum WeightMethodArg {
+    /// The columns of --weights hold the weights.
+    Direct,
+    /// The columns of --weights hold errors; the weight is 1/error².
+    Instrumental,
+    /// The weight is 1/value, without a weight column.
+    Statistical,
+}
+
+/// The divisor of the variance of weighted or unweighted data, by Origin's names.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum DivisorArg {
+    /// N - 1.
+    Df,
+    /// N.
+    N,
+    /// Sum of weights - 1.
+    Wdf,
+    /// Sum of weights.
+    Ws,
+    /// Sum of weights - sum of squared weights / sum of weights.
+    Wvr,
+}
+
+impl DivisorArg {
+    pub fn of(self) -> argos_core::analysis::VarianceDivisor {
+        use argos_core::analysis::VarianceDivisor as D;
+        match self {
+            Self::Df => D::Df,
+            Self::N => D::N,
+            Self::Wdf => D::Wdf,
+            Self::Ws => D::Ws,
+            Self::Wvr => D::Wvr,
+        }
+    }
+}
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TTestKindArg {
     /// Each column against --mean.
@@ -1808,6 +1847,24 @@ pub enum FftWindowArg {
     Blackman,
 }
 
+/// Graphs of an FFT result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FftGraphArg {
+    /// The amplitude above the phase.
+    AmplitudePhase,
+    /// The power above the phase.
+    PowerPhase,
+    /// Both parts in one panel.
+    RealImaginary,
+    Real,
+    Imaginary,
+    Magnitude,
+    Amplitude,
+    Phase,
+    Power,
+    Db,
+}
+
 /// FFT window correction.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum FftCorrectionArg {
@@ -2107,6 +2164,10 @@ pub enum AnalyzeTool {
     Fft {
         #[command(flatten)]
         target: TargetArgs,
+        /// The column with the imaginary part of the signal (without it the signal is real). A complex signal gives a
+        /// two-sided spectrum.
+        #[arg(long)]
+        imaginary: Option<String>,
         /// Sampling interval; by default the X step of the column (1 without an X column).
         #[arg(long)]
         interval: Option<f64>,
@@ -2120,6 +2181,9 @@ pub enum AnalyzeTool {
         /// All frequencies instead of 0 to the Nyquist frequency.
         #[arg(long)]
         two_sided: bool,
+        /// Insist on 0 to the Nyquist frequency (the default for a real signal): refused for a complex one.
+        #[arg(long, conflicts_with = "two_sided")]
+        one_sided: bool,
         /// Two-sided: keep the FFT order instead of putting zero in the middle.
         #[arg(long)]
         no_shift: bool,
@@ -2130,6 +2194,9 @@ pub enum AnalyzeTool {
         science: bool,
         #[arg(long, value_enum, default_value_t = FftPowerArg::Msa)]
         power: FftPowerArg,
+        /// Make these graphs of each result, comma-separated.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// The inverse FFT of each column as the real part of a spectrum (Origin's Signal Processing >
     /// FFT > IFFT): time, real, imaginary, amplitude and phase in a new sheet.
@@ -2150,6 +2217,19 @@ pub enum AnalyzeTool {
         /// The +1 sign convention of the forward transform.
         #[arg(long)]
         science: bool,
+        /// Multiply the rows of the spectrum by this window before the transform; with --undo-window the window that
+        /// the FFT used.
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Rectangle)]
+        window: FftWindowArg,
+        #[arg(long, value_enum, default_value_t = FftCorrectionArg::Amplitude)]
+        correction: FftCorrectionArg,
+        /// Divide the result by the window and correction of the FFT, to get the original signal back. Rows where the
+        /// window is 0 (the ends of Bartlett, Hanning and Blackman) are lost and stay missing.
+        #[arg(long)]
+        undo_window: bool,
+        /// Make these graphs of each result, comma-separated: amplitude-phase, real, imaginary, amplitude or phase.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// Filter each column in the frequency domain (Origin's Signal Processing > FFT Filters), the
     /// result beside it. Frequencies left out take Origin's automatic values.
@@ -2797,14 +2877,18 @@ pub enum AnalyzeTool {
         fit_shapes: Vec<PeakFitKind>,
     },
     /// Descriptive statistics of each column. By default N, missing, mean, SD, SEM, sum, minimum, quartiles
-    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean.
+    /// and maximum; --all adds IQR, variance, skewness, kurtosis, CV and the confidence limits of the mean, --add
+    /// any other quantity (mode, geometric mean, sums of squares, ...).
     Stats {
         #[command(flatten)]
         target: TargetArgs,
         /// Also IQR, variance, skewness, kurtosis, coefficient of variation and confidence limits.
         #[arg(long)]
         all: bool,
-        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits.
+        /// Add these quantities (comma separated): iqr, variance, skewness, kurtosis, cv, limits (of the mean), uss and
+        /// css (uncorrected and corrected sum of squares), meanabsdev, sd2, sd3 (SD times 2 and 3), geomean, geosd,
+        /// mode, sumweights, harmonic, indexmin, indexmax, range, mad (median absolute deviation), robustcv; every for
+        /// all of them.
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Confidence level of the limits of the mean.
@@ -2813,6 +2897,14 @@ pub enum AnalyzeTool {
         /// Percentiles in percent (comma separated, for example 5,95): one column each, P5, P95, ...
         #[arg(long, value_delimiter = ',')]
         percentiles: Vec<f64>,
+        /// Weight columns (comma separated): one for every data column, in the same order, or one for all of them.
+        #[arg(long, value_delimiter = ',', value_name = "COLUMNS")]
+        weights: Vec<String>,
+        #[arg(long, value_enum, default_value_t = WeightMethodArg::Direct)]
+        weight_method: WeightMethodArg,
+        /// The divisor of the variance.
+        #[arg(long, value_enum, default_value_t = DivisorArg::Df)]
+        divisor: DivisorArg,
     },
     /// t-test: each column against a hypothesized mean (one-sample), two columns against each other
     /// (two-sample, equal variances unless --unequal) or two columns as pairs. The result goes to a
@@ -3200,7 +3292,8 @@ pub enum AnalyzeTool {
         #[command(flatten)]
         target: TargetArgs,
         /// Add these quantities (comma separated): sem, min, max, n, sum, q1, median, q3 (the row's quartiles, as
-        /// Origin's rowquantiles).
+        /// Origin's rowquantiles), missing, and the quantities of the stats tool but for limits and sumweights
+        /// (variance, cv, geomean, mode, mad, range, indexmin, ...; an index counts the chosen columns).
         #[arg(long, value_delimiter = ',')]
         add: Vec<String>,
         /// Leave out the mean and the standard deviation.

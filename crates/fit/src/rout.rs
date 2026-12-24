@@ -94,9 +94,15 @@ pub fn rout(
     let mut values: Vec<f64> = first.params.iter().map(|p| p.value).collect();
     let mut resid = first.residuals.clone();
     let mut rounds = 0;
+    // Points on the curve but for rounding do not scatter by less than that, or the largest rounding would be an outlier.
+    let rounding = 2.0 * f64::EPSILON * y.iter().filter(|v| v.is_finite()).fold(0.0, |m, v| v.abs().max(m));
+    let scale = |resid: &[f64]| {
+        let s = rsdr(resid, k);
+        if s < rounding { rounding } else { s }
+    };
     for _ in 0..200 {
         rounds += 1;
-        let s = rsdr(&resid, k);
+        let s = scale(&resid);
         if s.is_nan() || s <= 0.0 {
             break;
         }
@@ -112,7 +118,7 @@ pub fn rout(
             break;
         }
     }
-    let s = rsdr(&resid, k);
+    let s = scale(&resid);
     let out = outliers(&resid, s, k, q);
     let y_kept: Vec<f64> = y.iter().enumerate().map(|(i, v)| if out.contains(&i) { f64::NAN } else { *v }).collect();
     let mut report = fit(&started(func, &values), x, &y_kept, opts)?;

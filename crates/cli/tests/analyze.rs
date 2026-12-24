@@ -472,6 +472,52 @@ fn ifft_of_two_columns() {
     assert!(row0.starts_with("0,5,2,"), "{row0}");
 }
 
+/// T765: a complex signal, the graphs, and an inverse that undoes the window.
+#[test]
+fn a_complex_signal_through_fft_and_back() {
+    let dir = scratch("fft-complex");
+    let path = dir.join("iq.csv");
+    let rows = [(1.0, 0.5), (3.0, -1.0), (-2.0, 2.0), (4.0, 0.0), (0.0, 3.0)];
+    let text: String = rows.iter().enumerate().map(|(i, (a, b))| format!("{},{a},{b}\n", i as f64 * 0.5)).collect();
+    std::fs::write(&path, format!("t,re,im\n{text}")).unwrap();
+    let (file, project) = (path.to_str().unwrap(), dir.join("fft.argos"));
+    let fft = ["analyze", "fft", file, "--y", "re", "--imaginary", "im", "--window", "hanning"];
+    let (ok, out, err) =
+        argos(&[&fft[..], &["--graphs", "amplitude-phase,db", "--save", project.to_str().unwrap()]].concat());
+    assert!(ok, "{err}");
+    assert!(out.contains("FFT of B + i C") || out.contains("FFT1"), "{out}");
+    let sheet = dir.join("back.csv");
+    let (ok, out, err) = argos(&[
+        "analyze",
+        "ifft",
+        project.to_str().unwrap(),
+        "--sheet",
+        "FFT1",
+        "--y",
+        "Real",
+        "--imaginary",
+        "Imaginary",
+        "--window",
+        "hanning",
+        "--undo-window",
+        "--export",
+        sheet.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.contains("rows 1 and 5 of the result are missing"), "{out}");
+    let text = std::fs::read_to_string(&sheet).unwrap();
+    for (i, line) in text.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).enumerate() {
+        let v: Vec<Option<f64>> = line.split(',').map(|c| c.parse().ok()).collect();
+        assert!((v[0].unwrap() - i as f64 * 0.5).abs() < 1e-12, "{text}");
+        match (v[1], v[2]) {
+            (Some(a), Some(b)) => assert!((a - rows[i].0).abs() < 1e-12 && (b - rows[i].1).abs() < 1e-12, "{text}"),
+            _ => assert!(i == 0 || i == 4, "{text}"),
+        }
+    }
+    let (ok, _, err) = argos(&[&fft[..], &["--one-sided"]].concat());
+    assert!(!ok && err.contains("needs a real signal"), "{err}");
+}
+
 #[test]
 fn fft_filter_adds_a_column() {
     let dir = scratch("fft-filter");
@@ -3340,6 +3386,49 @@ fn stats_percentiles_add_one_column_each() {
     assert!(out.contains("P5") && out.contains("P97.5"), "{out}");
     let (ok, _, err) = argos(&["analyze", "stats", file, "--y", "untreated", "--percentiles", "101"]);
     assert!(!ok && err.contains("between 0 and 100"), "{err}");
+}
+
+#[test]
+fn stats_and_rowstats_take_every_quantity_weights_and_a_divisor() {
+    // T763.
+    let dir = scratch("stats-weights");
+    let path = dir.join("weights.csv");
+    std::fs::write(&path, "a,b,w,e\n1,10,1,1\n2,20,1,2\n4,40,2,0\n").unwrap();
+    let file = path.to_str().unwrap();
+    let export = dir.join("out.csv");
+    let table = |extra: &[&str]| -> Vec<(String, String)> {
+        let mut args = vec!["analyze", "stats", file, "--export", export.to_str().unwrap()];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(ok, "{args:?}: {err}");
+        let text = std::fs::read_to_string(&export).unwrap();
+        let (first, last) = (text.lines().next().unwrap(), text.lines().last().unwrap());
+        first.split(',').map(str::to_string).zip(last.split(',').map(str::to_string)).collect()
+    };
+    let value = |t: &[(String, String)], name: &str| -> f64 {
+        t.iter().find(|c| c.0 == name).unwrap_or_else(|| panic!("{name}: {t:?}")).1.parse().unwrap()
+    };
+    let t = table(&["--y", "a", "--add", "every", "--weights", "w", "--divisor", "ws"]);
+    assert_eq!((value(&t, "Mean"), value(&t, "Sum of Weights"), value(&t, "Index of Maximum")), (2.75, 4.0, 3.0));
+    assert!((value(&t, "Variance") - 6.75 / 4.0).abs() < 1e-14);
+    let t = table(&["--y", "a", "--add", "css,geomean", "--weight-method", "statistical"]);
+    assert!((value(&t, "Mean") - 3.0 / 1.75).abs() < 1e-14 && (value(&t, "Geometric Mean") - 2.0).abs() < 1e-14);
+    for (extra, part) in [
+        (&["--weights", "e", "--weight-method", "instrumental"][..], "row 3: an error of 0"),
+        (&["--weight-method", "instrumental"][..], "needs the columns with the errors"),
+        (&["--weights", "w", "--weight-method", "statistical"][..], "leave the weight columns out"),
+        (&["--weights", "w,e,w"][..], "3 weight column(s) for 2 data column(s)"),
+    ] {
+        let mut args = vec!["analyze", "stats", file, "--y", "a,b"];
+        args.extend_from_slice(extra);
+        let (ok, _, err) = argos(&args);
+        assert!(!ok && err.contains(part), "{part}: {err}");
+    }
+    let (ok, out, err) = argos(&["analyze", "rowstats", file, "--y", "a,b,w", "--add", "range,indexmax,missing"]);
+    assert!(ok, "{err}");
+    assert!(out.contains("Range") && out.contains("Index of Maximum"), "{out}");
+    let (ok, _, err) = argos(&["analyze", "rowstats", file, "--y", "a,b", "--add", "sumweights"]);
+    assert!(!ok && err.contains("unknown quantity") && !err.contains("sumweights, "), "{err}");
 }
 
 #[test]

@@ -2,8 +2,9 @@
 //! bivariate normal. Each is an integral or a sum of positive terms, so small probabilities keep their digits.
 
 use crate::numeric::{
-    Tails, adaptive, beta_tails, beta_weight, gamma_tails, line_integral, ln_chi_scale_density, ln_normal_lower,
-    normal_density, normal_interval, normal_upper, panels, poisson_weight, solve_tail,
+    Tails, adaptive, beta_tails, beta_weight, gamma_tails, line_integral, line_integral_with_step,
+    ln_chi_scale_density, ln_normal_lower, normal_density, normal_interval, normal_upper, panels, poisson_weight,
+    solve_tail,
 };
 use std::f64::consts::{FRAC_PI_2, LN_2, PI, TAU};
 
@@ -158,8 +159,20 @@ pub(crate) fn studentized_range_point(p: f64, df: f64, k: f64) -> f64 {
 /// `P(T <= t)` of the non-central t distribution: the normal probability of `t U - delta` averaged over
 /// `U = sqrt(chi-square / df)`.
 pub(crate) fn noncentral_t(t: f64, df: f64, delta: f64) -> f64 {
+    if t * delta > 0.0 && delta.abs() > 10.0 && t.abs() > (0.5 * delta.abs()).max(10.0 * (2.0 * df).sqrt()) {
+        // The other order: the probability that U is above (z + delta) / t, averaged over the normal z. It is the
+        // smoother one for a large t.
+        let share = |z: f64| {
+            let u = ((z + delta) / t).max(0.0);
+            let tails = gamma_tails(0.5 * df, 0.5 * df * u * u);
+            if t > 0.0 { tails.upper } else { tails.lower }
+        };
+        return (line_integral(|z| -0.5 * z * z + share(z).ln(), 0.0) / TAU.sqrt()).min(1.0);
+    }
+    // The normal probability goes from 0 to 1 within 1 / delta of the place where t U = delta.
+    let step = if t * delta > 0.0 { (0.7 / delta.abs()).min(0.1) } else { 0.1 };
     let density = ln_chi_scale_density(df);
-    line_integral(|s| density(s) + ln_normal_lower(t * s.exp() - delta), 0.0).min(1.0)
+    line_integral_with_step(|s| density(s) + ln_normal_lower(t * s.exp() - delta), 0.0, step).min(1.0)
 }
 
 /// The sum over `j` of the Poisson probability of `j` at the mean `half` times `term(j)`. The terms fall with `j`;
@@ -168,6 +181,10 @@ fn poisson_mixture(half: f64, term: impl Fn(f64) -> f64, step: impl Fn(f64) -> f
     // Far enough above the mean that the weight is below 1e-20 of the largest.
     let mut j = (half + 10.0 * half.sqrt() + 40.0).floor();
     let mut weight = poisson_weight(j, half);
+    while j > half && weight < 1e-30 {
+        j -= 1.0;
+        weight = poisson_weight(j, half);
+    }
     let mut value = term(j);
     let mut sum = 0.0;
     loop {
@@ -179,7 +196,7 @@ fn poisson_mixture(half: f64, term: impl Fn(f64) -> f64, step: impl Fn(f64) -> f
         j -= 1.0;
         value += step(j);
         // Below the mean the weights fall faster and faster, and no term is above 1.
-        if j < half && weight * (j + 1.0) < 1e-18 * sum {
+        if j < half && (weight == 0.0 || weight * (j + 1.0) < 1e-18 * sum) {
             break;
         }
     }
@@ -205,6 +222,8 @@ pub(crate) fn noncentral_beta(x: f64, y: f64, a: f64, b: f64, lambda: f64) -> f6
 /// `P(X <= h, Y <= k)` with the correlation `rho`: Plackett's integral over the correlation, started at the independent
 /// case for a positive `rho` and at the opposite case for a negative one, so that only positive parts are added.
 pub(crate) fn bivariate_normal(h: f64, k: f64, rho: f64) -> f64 {
+    // Beyond this the probability of one variable is 0 or 1 to the last digit.
+    let (h, k) = (h.clamp(-40.0, 40.0), k.clamp(-40.0, 40.0));
     let lower = |z: f64| normal_upper(-z);
     if rho == 1.0 {
         return lower(h.min(k));

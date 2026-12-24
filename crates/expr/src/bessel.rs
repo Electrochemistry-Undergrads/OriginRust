@@ -35,6 +35,18 @@ fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
     let steps = if x < 2.0 { (n + 0.5).floor() } else { (n - x + 1.5).floor().max(0.0) };
     let m = n - steps;
     let steps = steps as u32;
+    // Y grows with the order, so it goes up without loss.
+    let up = |mut y: f64, mut y_next: f64| {
+        for k in 0..steps {
+            (y, y_next) = (y_next, 2.0 * (m + f64::from(k) + 1.0) / x * y_next - y);
+        }
+        if y.is_nan() { f64::NEG_INFINITY } else { y }
+    };
+    if x < 1e-9 {
+        // The first term of the series is all of J.
+        let (y, y_next) = temme(m, x);
+        return ((0.5 * x).powf(n) / gamma(n + 1.0), up(y, y_next));
+    }
 
     // The quotient J'/J at the order n, with the sign of J (Lentz's method).
     let mut sign = 1.0;
@@ -72,7 +84,7 @@ fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
     }
     let f = dj / j;
     let wronskian = 2.0 / (PI * x);
-    let (jm, mut y, mut y_next) = if x < 2.0 {
+    let (jm, y, y_next) = if x < 2.0 {
         let (y, y_next) = temme(m, x);
         let dy = m / x * y - y_next;
         (wronskian / (dy - f * y), y, y_next)
@@ -83,16 +95,7 @@ fn bessel_jy(n: f64, x: f64) -> (f64, f64) {
         let y = g * jm;
         (jm, y, m / x * y - p * y - q * jm)
     };
-    // Y grows with the order, so it goes up without loss.
-    for k in 0..steps {
-        let after = 2.0 * (m + f64::from(k) + 1.0) / x * y_next - y;
-        y = y_next;
-        y_next = after;
-    }
-    if y.is_nan() {
-        y = f64::NEG_INFINITY;
-    }
-    (top * (jm / j), y)
+    (top * (jm / j), up(y, y_next))
 }
 
 /// The expansion for an argument large beside the order.
@@ -117,7 +120,7 @@ fn hankel(n: f64, x: f64) -> (f64, f64) {
     let (sin, cos) = x.sin_cos();
     let (s, c) = sin_cos_pi((0.5 * n) % 2.0 + 0.25);
     let (cos, sin) = (cos * c + sin * s, sin * c - cos * s);
-    let height = (2.0 / (PI * x)).sqrt();
+    let height = (2.0 / PI / x).sqrt();
     (height * (p * cos - q * sin), height * (p * sin + q * cos))
 }
 

@@ -8,6 +8,8 @@ fn limit(name: &str) -> f64 {
     match name {
         // scipy's own numbers are good to about this.
         "srangecdf" | "srangeinv" => 1e-9,
+        // The phase of the waves is about the power 3/2 of the argument, so its rounding counts more.
+        n if n.starts_with("airy") => 1e-11,
         _ => 1e-12,
     }
 }

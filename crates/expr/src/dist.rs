@@ -17,12 +17,12 @@ use crate::numeric::{
 };
 use std::f64::consts::PI;
 
-/// A function of a fixed number of numbers; a missing one gives a missing result.
+/// A function of a fixed number of numbers; a missing or infinite one gives a missing result.
 macro_rules! with_numbers {
     (|$($a:ident),+| $body:expr) => {
         |v: &[f64]| {
             let &[$($a),+] = v else { return $crate::funcs::NA };
-            if v.iter().any(|a| a.is_nan()) { $crate::funcs::NA } else { $body }
+            if v.iter().any(|a| !a.is_finite()) { $crate::funcs::NA } else { $body }
         }
     };
 }
@@ -34,7 +34,7 @@ macro_rules! with_tail {
         |v: &[f64]| {
             let &[$($a),+, ref rest @ ..] = v else { return NA };
             let $tail = rest.first().map(|c| c.trunc());
-            if v.iter().any(|a| a.is_nan()) { NA } else { $body }
+            if v.iter().any(|a| !a.is_finite()) { NA } else { $body }
         }
     };
 }
@@ -122,6 +122,18 @@ pub(crate) static TABLE: &[(&str, Func)] = &[
 // ---------------------------------------------------------------------------------------------
 // Domains and tail codes
 // ---------------------------------------------------------------------------------------------
+
+/// Above this a shape, a number of degrees of freedom or a count gives a missing value: whole numbers and the tails
+/// lose their digits there.
+const LARGEST: f64 = 1e15;
+
+/// The largest non-centrality; the sums need about twenty times its square root of terms.
+const LARGEST_LAMBDA: f64 = 1e10;
+
+/// A shape parameter or a number of degrees of freedom.
+fn shape_ok(v: f64) -> bool {
+    v > 0.0 && v <= LARGEST
+}
 
 fn positive(v: f64) -> Option<f64> {
     (v > 0.0).then_some(v)
@@ -215,25 +227,25 @@ fn folded_normal_point(p: f64, mu: f64, sigma: f64) -> f64 {
 // ---------------------------------------------------------------------------------------------
 
 fn gamma_cdf(x: f64, shape: f64, scale: f64) -> Option<Tails> {
-    (x >= 0.0 && shape > 0.0 && scale > 0.0).then(|| gamma_tails(shape, x / scale))
+    (x >= 0.0 && shape_ok(shape) && scale > 0.0).then(|| gamma_tails(shape, x / scale))
 }
 
 fn gamma_pdf(x: f64, shape: f64, scale: f64) -> f64 {
-    if x > 0.0 && shape > 0.0 && scale > 0.0 { gamma_density(shape, x / scale) / scale } else { NA }
+    if x > 0.0 && shape_ok(shape) && scale > 0.0 { gamma_density(shape, x / scale) / scale } else { NA }
 }
 
 fn gamma_inverse(p: f64, shape: f64, scale: f64) -> f64 {
-    if (0.0..1.0).contains(&p) && shape > 0.0 && scale > 0.0 { gamma_point(shape, p) * scale } else { NA }
+    if (0.0..1.0).contains(&p) && shape_ok(shape) && scale > 0.0 { gamma_point(shape, p) * scale } else { NA }
 }
 
 fn poisson_cdf(k: f64, lambda: f64) -> f64 {
     let k = k.trunc();
-    if k >= 0.0 && lambda >= 0.0 { gamma_tails(k + 1.0, lambda).upper } else { NA }
+    if (0.0..=LARGEST).contains(&k) && lambda >= 0.0 { gamma_tails(k + 1.0, lambda).upper } else { NA }
 }
 
 fn poisson_density(k: f64, lambda: f64) -> f64 {
     let k = k.trunc();
-    if k >= 0.0 && lambda > 0.0 { poisson_weight(k, lambda) } else { NA }
+    if (0.0..=LARGEST).contains(&k) && lambda > 0.0 { poisson_weight(k, lambda) } else { NA }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -241,11 +253,11 @@ fn poisson_density(k: f64, lambda: f64) -> f64 {
 // ---------------------------------------------------------------------------------------------
 
 fn beta_cdf(x: f64, a: f64, b: f64) -> Option<Tails> {
-    (share(x) && a > 0.0 && b > 0.0).then(|| beta_tails(a, b, x, 1.0 - x))
+    (share(x) && shape_ok(a) && shape_ok(b)).then(|| beta_tails(a, b, x, 1.0 - x))
 }
 
 fn beta_density(x: f64, a: f64, b: f64) -> f64 {
-    if !share(x) || !(a > 0.0 && b > 0.0) {
+    if !share(x) || !(shape_ok(a) && shape_ok(b)) {
         return NA;
     }
     // At an end the density is 0, the other parameter, or infinite.
@@ -268,7 +280,7 @@ fn beta_density(x: f64, a: f64, b: f64) -> f64 {
 }
 
 fn beta_point(p: f64, a: f64, b: f64) -> f64 {
-    if !share(p) || !(a > 0.0 && b > 0.0) {
+    if !share(p) || !(shape_ok(a) && shape_ok(b)) {
         NA
     } else if p == 0.0 || p == 1.0 {
         p
@@ -277,16 +289,22 @@ fn beta_point(p: f64, a: f64, b: f64) -> f64 {
     }
 }
 
+/// `m f / (m f + n)` and `n / (m f + n)`, the argument of the beta distribution that belongs to an F ratio.
+fn f_shares(f: f64, m: f64, n: f64) -> (f64, f64) {
+    let r = f * m / n;
+    (1.0 / (1.0 + 1.0 / r), 1.0 / (1.0 + r))
+}
+
 /// The tails of the F distribution at `f >= 0`.
 pub(crate) fn f_tails(f: f64, m: f64, n: f64) -> Option<Tails> {
-    (f >= 0.0 && m > 0.0 && n > 0.0).then(|| {
-        let r = f * (m / n);
-        beta_tails(0.5 * m, 0.5 * n, r / (1.0 + r), 1.0 / (1.0 + r))
+    (f >= 0.0 && shape_ok(m) && shape_ok(n)).then(|| {
+        let (x, y) = f_shares(f, m, n);
+        beta_tails(0.5 * m, 0.5 * n, x, y)
     })
 }
 
 fn f_point(p: f64, m: f64, n: f64) -> f64 {
-    if !(0.0..1.0).contains(&p) || !(m > 0.0 && n > 0.0) {
+    if !(0.0..1.0).contains(&p) || !(shape_ok(m) && shape_ok(n)) {
         NA
     } else if p == 0.0 {
         0.0
@@ -308,7 +326,7 @@ fn t_both(t: f64, df: f64) -> Tails {
 }
 
 fn t_side(t: f64, df: f64, code: Option<f64>) -> f64 {
-    if t.is_nan() || df.is_nan() || df < 1.0 {
+    if t.is_nan() || !(1.0..=LARGEST).contains(&df) {
         return NA;
     }
     let both = t_both(t, df);
@@ -322,7 +340,7 @@ fn t_side(t: f64, df: f64, code: Option<f64>) -> f64 {
 }
 
 fn t_point(p: f64, df: f64) -> f64 {
-    if !inside(p) || df.is_nan() || df < 1.0 {
+    if !inside(p) || !(1.0..=LARGEST).contains(&df) {
         return NA;
     }
     if p == 0.5 {
@@ -336,7 +354,7 @@ fn t_point(p: f64, df: f64) -> f64 {
 
 fn binomial_cdf(k: f64, n: f64, p: f64) -> f64 {
     let (k, n) = (k.trunc(), n.trunc());
-    if k < 0.0 || k > n || !inside(p) {
+    if k < 0.0 || k > n || n > LARGEST || !inside(p) {
         NA
     } else if k == n {
         1.0
@@ -347,13 +365,13 @@ fn binomial_cdf(k: f64, n: f64, p: f64) -> f64 {
 
 fn binomial_density(k: f64, n: f64, p: f64) -> f64 {
     let (k, n) = (k.trunc(), n.trunc());
-    if k < 0.0 || k > n || n < 1.0 || !share(p) { NA } else { binomial_weight(k, n, p, 1.0 - p) }
+    if k < 0.0 || k > n || !(1.0..=LARGEST).contains(&n) || !share(p) { NA } else { binomial_weight(k, n, p, 1.0 - p) }
 }
 
 /// The probability of at most `k` marked ones among `l` drawn from `n`, of which `m` are marked.
 fn hypergeometric_cdf(k: f64, m: f64, n: f64, l: f64) -> f64 {
     let (k, m, n, l) = (k.trunc(), m.trunc(), n.trunc(), l.trunc());
-    if n < 0.0 || m < 0.0 || l < 0.0 || m > n || l > n {
+    if !(0.0..=LARGEST).contains(&n) || m < 0.0 || l < 0.0 || m > n || l > n {
         return NA;
     }
     let (first, last) = ((m + l - n).max(0.0), m.min(l));
@@ -482,33 +500,48 @@ fn landau_inverse(p: f64, mu: f64, sigma: f64) -> f64 {
     located(p, mu, sigma, |p| landau_point(p) + landau_shift(sigma))
 }
 
+/// 200 groups is Argos's own limit; the integral takes longer the more there are.
+fn range_ok(df: f64, group: f64) -> bool {
+    (1.0..=LARGEST).contains(&df) && (2.0..=200.0).contains(&group)
+}
+
 fn studentized_range_cdf(q: f64, df: f64, group: f64) -> f64 {
     let group = group.trunc();
-    if q > 0.0 && df >= 1.0 && group >= 2.0 { studentized_range(q, df, group) } else { NA }
+    if q > 0.0 && range_ok(df, group) { studentized_range(q, df, group) } else { NA }
 }
 
 fn studentized_range_inverse(p: f64, df: f64, group: f64) -> f64 {
     let group = group.trunc();
-    if inside(p) && df >= 1.0 && group >= 2.0 { studentized_range_point(p, df, group) } else { NA }
+    if inside(p) && range_ok(df, group) { studentized_range_point(p, df, group) } else { NA }
 }
 
+fn lambda_ok(lambda: f64) -> bool {
+    (0.0..=LARGEST_LAMBDA).contains(&lambda)
+}
+
+/// The integral reaches further out the fewer degrees of freedom there are, so it stops at 0.01 of them. A large
+/// `delta` needs small steps.
 fn noncentral_t_cdf(t: f64, df: f64, delta: f64) -> f64 {
-    if df > 0.0 { noncentral_t(t, df, delta) } else { NA }
+    if (0.01..=LARGEST).contains(&df) && delta.abs() <= 1e5 { noncentral_t(t, df, delta) } else { NA }
 }
 
 fn noncentral_chi2_cdf(x: f64, df: f64, lambda: f64) -> f64 {
-    let valid = x >= 0.0 && df >= 0.0 && lambda >= 0.0 && df + lambda > 0.0;
+    let valid = x >= 0.0 && (0.0..=LARGEST).contains(&df) && lambda_ok(lambda) && df + lambda > 0.0;
     if valid { noncentral_chi2(x, df, lambda) } else { NA }
 }
 
 fn noncentral_beta_cdf(x: f64, a: f64, b: f64, lambda: f64) -> f64 {
-    if share(x) && a > 0.0 && b > 0.0 && lambda >= 0.0 { noncentral_beta(x, 1.0 - x, a, b, lambda) } else { NA }
+    if share(x) && shape_ok(a) && shape_ok(b) && lambda_ok(lambda) {
+        noncentral_beta(x, 1.0 - x, a, b, lambda)
+    } else {
+        NA
+    }
 }
 
 fn noncentral_f_cdf(f: f64, m: f64, n: f64, lambda: f64) -> f64 {
-    if f > 0.0 && m > 0.0 && n > 0.0 && lambda >= 0.0 {
-        let r = f * (m / n);
-        noncentral_beta(r / (1.0 + r), 1.0 / (1.0 + r), 0.5 * m, 0.5 * n, lambda)
+    if f > 0.0 && shape_ok(m) && shape_ok(n) && lambda_ok(lambda) {
+        let (x, y) = f_shares(f, m, n);
+        noncentral_beta(x, y, 0.5 * m, 0.5 * n, lambda)
     } else {
         NA
     }

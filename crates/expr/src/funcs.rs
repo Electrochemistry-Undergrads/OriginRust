@@ -652,6 +652,11 @@ pub(crate) fn bessel_j0(x: f64) -> f64 {
 }
 
 pub(crate) fn bessel_j1(x: f64) -> f64 {
+    if x.abs() < 0.1 {
+        // The integral has an absolute error of 1e-16, which is much beside a small value.
+        let q = 0.25 * x * x;
+        return 0.5 * x * (1.0 - q * (0.5 - q * (1.0 / 12.0 - q * (1.0 / 144.0 - q / 2880.0))));
+    }
     bessel(1, x)
 }
 

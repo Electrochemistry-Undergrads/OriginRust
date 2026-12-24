@@ -114,11 +114,15 @@ fn log_gamma(x: f64) -> f64 {
 }
 
 fn incomplete_gamma(a: f64, x: f64) -> f64 {
-    if a > 0.0 && x >= 0.0 { gamma_tails(a, x).lower } else { NA }
+    if a > 0.0 && a <= 1e15 && x >= 0.0 { gamma_tails(a, x).lower } else { NA }
 }
 
 fn incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
-    if a > 0.0 && b > 0.0 && (0.0..=1.0).contains(&x) { beta_tails(a, b, x, 1.0 - x).lower } else { NA }
+    if a > 0.0 && b > 0.0 && a.max(b) <= 1e15 && (0.0..=1.0).contains(&x) {
+        beta_tails(a, b, x, 1.0 - x).lower
+    } else {
+        NA
+    }
 }
 
 /// `B_2, B_4, ...`
@@ -308,8 +312,11 @@ fn fresnel(x: f64) -> (f64, f64) {
 /// How small the spread of the arguments must get before the series; its first neglected term is the sixth power.
 const NARROW: f64 = 1e-3;
 
+/// Sums of larger arguments leave the range of numbers.
+const LARGEST: f64 = 1e300;
+
 fn elliptic_rf(x: f64, y: f64, z: f64) -> f64 {
-    if x.min(y).min(z) < 0.0 || x + y <= 0.0 || x + z <= 0.0 || y + z <= 0.0 {
+    if !(x.min(y).min(z) >= 0.0 && x.max(y).max(z) <= LARGEST) || x + y <= 0.0 || x + z <= 0.0 || y + z <= 0.0 {
         return NA;
     }
     let (mut x, mut y, mut z) = (x, y, z);
@@ -321,14 +328,15 @@ fn elliptic_rf(x: f64, y: f64, z: f64) -> f64 {
             let (e2, e3) = (a * b - c * c, a * b * c);
             return (1.0 - e2 / 10.0 + e3 / 14.0 + e2 * e2 / 24.0 - 3.0 * e2 * e3 / 44.0) / mean.sqrt();
         }
-        let shift = (x * y).sqrt() + (x * z).sqrt() + (y * z).sqrt();
+        let (rx, ry, rz) = (x.sqrt(), y.sqrt(), z.sqrt());
+        let shift = rx * ry + rx * rz + ry * rz;
         (x, y, z) = (0.25 * (x + shift), 0.25 * (y + shift), 0.25 * (z + shift));
     }
 }
 
 /// For a negative `y` the Cauchy principal value.
 fn elliptic_rc(x: f64, y: f64) -> f64 {
-    if x.is_nan() || y.is_nan() || x < 0.0 || y == 0.0 {
+    if !(0.0..=LARGEST).contains(&x) || y == 0.0 || y.is_nan() || y.abs() > LARGEST {
         return NA;
     }
     if y < 0.0 {
@@ -341,7 +349,7 @@ fn elliptic_rc(x: f64, y: f64) -> f64 {
         if s.abs() < NARROW {
             return (1.0 + s * s * (0.3 + s * (1.0 / 7.0 + s * (0.375 + s * 9.0 / 22.0)))) / mean.sqrt();
         }
-        let shift = 2.0 * (x * y).sqrt() + y;
+        let shift = 2.0 * x.sqrt() * y.sqrt() + y;
         (x, y) = (0.25 * (x + shift), 0.25 * (y + shift));
     }
 }
@@ -356,7 +364,7 @@ fn third_kind_series(a: f64, b: f64, c: f64, d: f64) -> f64 {
 }
 
 fn elliptic_rd(x: f64, y: f64, z: f64) -> f64 {
-    if x.min(y) < 0.0 || x + y <= 0.0 || z <= 0.0 {
+    if x.min(y) < 0.0 || x + y <= 0.0 || z <= 0.0 || x.max(y).max(z) > LARGEST {
         return NA;
     }
     let (mut x, mut y, mut z) = (x, y, z);
@@ -368,8 +376,9 @@ fn elliptic_rd(x: f64, y: f64, z: f64) -> f64 {
         if a.abs().max(b.abs()).max(c.abs()) < NARROW {
             return 3.0 * sum + share * third_kind_series(a, b, c, c) / (mean * mean.sqrt());
         }
-        let shift = (x * y).sqrt() + (x * z).sqrt() + (y * z).sqrt();
-        sum += share / (z.sqrt() * (z + shift));
+        let (rx, ry, rz) = (x.sqrt(), y.sqrt(), z.sqrt());
+        let shift = rx * ry + rx * rz + ry * rz;
+        sum += share / (rz * (z + shift));
         share *= 0.25;
         (x, y, z) = (0.25 * (x + shift), 0.25 * (y + shift), 0.25 * (z + shift));
     }
@@ -377,7 +386,13 @@ fn elliptic_rd(x: f64, y: f64, z: f64) -> f64 {
 
 /// For a negative `p` the Cauchy principal value.
 fn elliptic_rj(x: f64, y: f64, z: f64, p: f64) -> f64 {
-    if x.min(y).min(z) < 0.0 || x + y <= 0.0 || x + z <= 0.0 || y + z <= 0.0 || p == 0.0 {
+    if !(x.min(y).min(z) >= 0.0 && x.max(y).max(z) <= LARGEST)
+        || x + y <= 0.0
+        || x + z <= 0.0
+        || y + z <= 0.0
+        || p == 0.0
+        || p.abs() > LARGEST
+    {
         return NA;
     }
     if p < 0.0 {
@@ -400,8 +415,9 @@ fn elliptic_rj(x: f64, y: f64, z: f64, p: f64) -> f64 {
         if a.abs().max(b.abs()).max(c.abs()).max(d.abs()) < NARROW {
             return 6.0 * sum + share * third_kind_series(a, b, c, d) / (mean * mean.sqrt());
         }
-        let shift = (x * y).sqrt() + (x * z).sqrt() + (y * z).sqrt();
-        let (rx, ry, rz, rp) = (x.sqrt(), y.sqrt(), z.sqrt(), p.sqrt());
+        let (rx, ry, rz) = (x.sqrt(), y.sqrt(), z.sqrt());
+        let shift = rx * ry + rx * rz + ry * rz;
+        let rp = p.sqrt();
         let (dx, dy, dz) = (rp + rx, rp + ry, rp + rz);
         // The factors are ordered so that neither tiny nor huge arguments leave the range of numbers.
         let e = (p - x) / dx / dx * ((p - y) / dy / dy) * ((p - z) / dz / dz);

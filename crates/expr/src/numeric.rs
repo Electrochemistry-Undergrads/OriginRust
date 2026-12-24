@@ -17,7 +17,8 @@ pub(crate) struct Tails {
 
 impl Tails {
     pub fn from_lower(lower: f64) -> Self {
-        let lower = lower.min(1.0);
+        // Not `min`, which would turn a missing value into 1.
+        let lower = if lower > 1.0 { 1.0 } else { lower };
         Tails { lower, upper: 1.0 - lower }
     }
 
@@ -315,6 +316,9 @@ pub(crate) fn gamma_tails(a: f64, x: f64) -> Tails {
     if x <= 0.0 {
         return Tails { lower: 0.0, upper: 1.0 };
     }
+    if x == f64::INFINITY {
+        return Tails { lower: 1.0, upper: 0.0 };
+    }
     if a <= 0.5 && x < 1.0 {
         // P = c (1 + a s) with c = x^a / Gamma(1 + a) and s the sum of (-x)^n / ((a + n) n!).
         let ln_c = a * x.ln() - ln_gamma_1p(a);
@@ -332,6 +336,9 @@ pub(crate) fn gamma_tails(a: f64, x: f64) -> Tails {
     }
     let below = x < a + 1.0 && (a > 0.5 || x < 1.0);
     let weight = poisson_weight(a, x);
+    if weight == 0.0 {
+        return if below { Tails { lower: 0.0, upper: 1.0 } } else { Tails { lower: 1.0, upper: 0.0 } };
+    }
     if a > 1e6 {
         if below {
             // The density integrated from x downward, relative to its value there.
@@ -352,9 +359,6 @@ pub(crate) fn gamma_tails(a: f64, x: f64) -> Tails {
             sum += term;
         }
         return Tails::from_lower(weight * sum);
-    }
-    if weight == 0.0 {
-        return Tails { lower: 1.0, upper: 0.0 };
     }
     // Legendre's continued fraction, summed by Lentz's method.
     let mut b = x + 1.0 - a;
@@ -386,7 +390,10 @@ fn falling_integral(g: impl Fn(f64) -> f64, slope: f64, bend: f64, end: f64) -> 
     const DEPTH: f64 = 42.0;
     let (slope, bend) = (slope.max(0.0), bend.max(0.0));
     let mut far = 2.0 * DEPTH / (slope + (slope * slope + 2.0 * bend * DEPTH).sqrt());
-    while far < end && g(far) < DEPTH - 4.0 {
+    for _ in 0..200 {
+        if far >= end || g(far) >= DEPTH - 4.0 {
+            break;
+        }
         far *= 1.3;
     }
     panels(|s| (-g(s)).exp(), 0.0, far.min(end), 12)
@@ -421,6 +428,17 @@ pub(crate) fn binomial_weight(k: f64, n: f64, p: f64, q: f64) -> f64 {
     let rest = stirling_rest(n) - stirling_rest(k) - stirling_rest(n - k);
     let far = deviance(k, n * p) + deviance(n - k, n * q);
     (n / (TAU * k * (n - k))).sqrt() * (rest - far).exp()
+}
+
+/// `ln B(a, b)`, also for a small `a` beside a large `b`, where the logarithms of the gamma functions nearly cancel.
+fn ln_beta(a: f64, b: f64) -> f64 {
+    use crate::funcs::lgamma;
+    let (a, b) = (a.min(b), a.max(b));
+    if b < 10.0 {
+        return lgamma(a) + lgamma(b) - lgamma(a + b);
+    }
+    let far = (b - 0.5) * (a / b).ln_1p() + a * (a + b).ln() - a;
+    lgamma(a) - far + stirling_rest(b) - stirling_rest(a + b)
 }
 
 /// The regularized incomplete beta function `I_x(a, b)` and its complement, for `a, b > 0` and `y = 1 - x`, both of
@@ -556,8 +574,7 @@ pub(crate) fn beta_point_logit(a: f64, b: f64, p: f64) -> f64 {
     let target = if lower { p } else { 1.0 - p };
     // Next to the ends the tail is a power, x^a / (a B(a, b)), also where x itself is below the smallest number.
     let power = |a: f64, b: f64| {
-        let ln = |v: f64| crate::funcs::lgamma(v);
-        let u = (target.ln() + ln(a + 1.0) + ln(b) - ln(a + b)) / a;
+        let u = (target.ln() + a.ln() + ln_beta(a, b)) / a;
         (u + (1.0 + b).ln() < -40.0).then_some(u)
     };
     if let Some(u) = if lower { power(a, b) } else { power(b, a).map(|u| -u) } {
@@ -615,7 +632,8 @@ pub(crate) fn adaptive(f: impl Fn(f64) -> f64, a: f64, b: f64) -> f64 {
     fn refine(f: &impl Fn(f64) -> f64, a: f64, b: f64, whole: f64, scale: f64, depth: u32) -> f64 {
         let mid = 0.5 * (a + b);
         let (left, right) = (gauss(f, a, mid), gauss(f, mid, b));
-        if depth == 0 || (left + right - whole).abs() <= 1e-15 * scale.max(left + right) {
+        let off = (left + right - whole).abs();
+        if depth == 0 || off.is_nan() || off <= 1e-15 * scale.max(left + right) {
             return left + right;
         }
         refine(f, a, mid, left, scale, depth - 1) + refine(f, mid, b, right, scale, depth - 1)
@@ -631,6 +649,11 @@ pub(crate) fn adaptive(f: impl Fn(f64) -> f64, a: f64, b: f64) -> f64 {
 /// The integral over the whole line of `exp(g)` for a smooth `g` with one maximum that falls at least linearly on both
 /// sides. The trapezoidal rule converges exponentially there; its step is fitted to the width of the peak.
 pub(crate) fn line_integral(g: impl Fn(f64) -> f64, near: f64) -> f64 {
+    line_integral_with_step(g, near, 0.1)
+}
+
+/// The same with a step of at most `coarsest`, for a curve that turns within a shorter distance beside its peak.
+pub(crate) fn line_integral_with_step(g: impl Fn(f64) -> f64, near: f64, coarsest: f64) -> f64 {
     // The top: first walked up to, then found by golden sections.
     let mut step = if g(near + 0.5) >= g(near) { 0.5 } else { -0.5 };
     let (mut m, mut behind) = (near, near - step);
@@ -671,10 +694,10 @@ pub(crate) fn line_integral(g: impl Fn(f64) -> f64, near: f64) -> f64 {
         }
         w
     };
-    let h = (0.5 * half_width(1.0).min(half_width(-1.0))).min(0.1);
+    let h = (0.5 * half_width(1.0).min(half_width(-1.0))).min(coarsest);
     let mut sum = 1.0;
     for sign in [-1.0, 1.0] {
-        for k in 1..200_000 {
+        for k in 1..4_000_000 {
             let term = (g(m + sign * h * f64::from(k)) - top).exp();
             sum += term;
             if term < 1e-18 {

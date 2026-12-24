@@ -166,6 +166,34 @@ pub fn run(tool: &str, book: &Book, args: &Value) -> Option<Result<Outputs, Stri
         "subtract_ref" | "mathtool_ref" => curve_ref_outputs(book, args),
         "mathtool_const" => curve_const_outputs(book, args),
         "normalize" => normalize_outputs(book, args),
+        "dfilter" => dfilter_outputs(book, args),
         _ => return None,
     })
+}
+
+/// IIR Filter at Fs 100 Hz with the dialog's ripple (1 dB) and attenuation (80 dB): the filtered signal of column A.
+fn dfilter_outputs(book: &Book, args: &Value) -> Result<Outputs, String> {
+    use argos_calc::{FilterResponse, IirMethod, iir_filter, sosfilt, sosfiltfilt};
+    let y = book.0.get("A").ok_or("no column A")?;
+    let text = |k: &str| args[k].as_str().ok_or(format!("no {k}"));
+    let (response, wn) = match text("type")? {
+        "low" => (FilterResponse::LowPass, vec![arg_f64(args, "wn")?]),
+        "high" => (FilterResponse::HighPass, vec![arg_f64(args, "wn")?]),
+        "bandpass" => (FilterResponse::BandPass, vec![arg_f64(args, "wn1")?, arg_f64(args, "wn2")?]),
+        _ => (FilterResponse::BandStop, vec![arg_f64(args, "wn1")?, arg_f64(args, "wn2")?]),
+    };
+    let method = match text("method")? {
+        "butter" => IirMethod::Butterworth,
+        "cheby1" => IirMethod::Chebyshev1,
+        "cheby2" => IirMethod::Chebyshev2,
+        _ => IirMethod::Elliptic,
+    };
+    let order = args["order"].as_u64().ok_or("no order")? as usize;
+    let wn: Vec<f64> = wn.iter().map(|f| f / 50.0).collect();
+    let f = iir_filter(order, &wn, response, method, 1.0, 80.0).map_err(|e| e.to_string())?;
+    let out = match args["filtfilt"].as_u64() {
+        Some(1) => sosfiltfilt(&f.sos, y).map_err(|e| e.to_string())?,
+        _ => sosfilt(&f.sos, y, None),
+    };
+    Ok(Outputs::from([("y".to_string(), out)]))
 }

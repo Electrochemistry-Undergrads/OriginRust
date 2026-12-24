@@ -412,6 +412,24 @@
     2.3,
     2.9
    ]
+  },
+  "worse": {
+   "A": [
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0
+   ],
+   "B": [
+    3.1,
+    4.9,
+    7.2,
+    8.8,
+    11.3,
+    12.7
+   ]
   }
  },
  "cases": [
@@ -2174,6 +2192,126 @@
      "e1": null,
      "c3": -0.2999999999999992,
      "e3": null
+    }
+   }
+  },
+  {
+   "id": "worse-fitlr-slope",
+   "tool": "fitlr",
+   "book": "worse",
+   "args": {
+    "fix_slope": -5.0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "a": 25.5,
+     "b": -5.0,
+     "aerr": 5.320964824791333,
+     "r": null,
+     "pts": 6.0
+    }
+   }
+  },
+  {
+   "id": "worse-fitlr-int",
+   "tool": "fitlr",
+   "book": "worse",
+   "args": {
+    "fix_intercept": -30.0
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "a": -30.0,
+     "b": 9.147252747252749,
+     "berr": 1.5673220761925317,
+     "r": null,
+     "pts": 6.0
+    }
+   }
+  },
+  {
+   "id": "worse-fitpoly-int",
+   "tool": "fitpoly",
+   "book": "worse",
+   "args": {
+    "fix_intercept": -30.0,
+    "order": 1
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "AdjRSq": null,
+     "RSqCOD": null,
+     "N": 6.0,
+     "c1": -30.0,
+     "c2": 9.14725274725275,
+     "e2": 1.5673220761925333
+    }
+   }
+  },
+  {
+   "id": "worse-fitpoly2-int",
+   "tool": "fitpoly",
+   "book": "worse",
+   "args": {
+    "fix_intercept": 40.0,
+    "order": 2
+   },
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   },
+   "origin": {
+    "status": "ok",
+    "messages": [],
+    "outputs": {
+     "AdjRSq": null,
+     "RSqCOD": null,
+     "N": 6.0,
+     "c1": 40.0,
+     "c2": -21.698660714285726,
+     "e2": 4.6529936083870655
     }
    }
   }

@@ -393,16 +393,18 @@ checked in `statistics.md` section 1). Which quantities Origin's dialog ticks by
 (its `DescStats` window cannot be driven from a script); the default stays the eleven columns Argos always
 had. Not done: mode, geometric mean, trimmed mean and the other quantities of the Origin dialog.
 
-**Percentiles (T244, 2026-11-20/22, not measured: Origin was not installed).** The window's Percentiles (%)
+**Percentiles (T244; rule measured 2026-12-23).** The window's Percentiles (%)
 box (numbers from 0 to 100 separated by spaces, commas or semicolons), `argos analyze stats --percentiles
 5,97.5` and the MCP `statistics` option `percentiles` add one column per value, headed `P5`, `P97.5`, ... in
-the order given, after the other quantities and before the confidence limits, in the data's unit. Each is the
-quartile rule above applied to p = value / 100 (`argos_calc::quantile_origin`), so P25, P50 and P75 equal Q1,
-Median and Q3; whether Origin's Custom Percentile option uses the same rule for other p, and its column
-names, were not compared. A value outside 0 to 100 is refused. Origin 2016 offers custom percentiles only in that
-window: from LabTalk (2026-12-02, `re-workspace/scratch/t244/p1`, `p2`, local) there is no `percentile` X-Function,
-`quantiles` takes no custom percents, and `percentile()` / `prctile()` are not functions (they return a missing
-value), so the rule for other p stays Argos's until the window is measured by hand.
+the order given, after the other quantities and before the confidence limits, in the data's unit. The rule is
+that of Origin's `ocmath_percentiles` with its interpolation method 0, "empirical distribution function with
+averaging" (`argos_calc::percentile_origin`): with `h = n * percent / 100` (computed in this order: 7 % of 100
+points is exactly 7), the mean of the sorted points `h` and `h + 1` where `h` is whole, else the point
+`ceil(h)`; 0 gives the minimum and 100 the maximum. 25, 50 and 75 give the quartiles and median measured above
+(`quantile_origin`). Case file `percentiles.json` (25 cases of 33 percents: n = 1 to 100, ties, missing values),
+exact to 1e-13. The box itself cannot be reached from a script (no `percentile` X-Function, `quantiles` takes no
+custom percents, `percentile()` and `prctile()` are not functions), so that the window uses method 0 by default
+rests on the quartiles of its report; its column names were not compared. A value outside 0 to 100 is refused.
 
 ## 9. Curve math: subtract a reference curve and simple math (`subtract_ref`, `mathtool`)
 
@@ -1630,18 +1632,19 @@ window's Output still writes them to a sheet of their own. Command line:
 
 ## 17. IIR Filter and FIR Filter (`dfilter`, the FIR Filter app; T55)
 
-Nothing in this section was measured in Origin: no Origin was available, and neither tool has a
-reference script in `tools/origin-ref/` yet. The facts below are from Origin's help pages and the File
-Exchange page of the FIR app, quoted as paraphrase [W:x-function/ref/dfilterpro,
-W:x-function/ref/dfilterapply, W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm,
-W:tutorials/iir-filter, fileExchange fid=1077]. Everything Origin does not say is Argos's choice, labelled
-"Argos's choice, unmeasured". The numbers of the designs and the outputs are checked against
-`scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1), not
-against Origin.
+The IIR filter's output was compared with Origin's `dfilter` on 2026-12-23 (`tools/origin-ref/cases/dfilter.json`,
+Fs 100 Hz, order 4, all four methods and responses): low and high pass in one pass agree (1e-9). Two differences
+are kept as known cases for T802: for band pass and band stop Origin's order is the total number of poles (half of it
+per edge), and its forward-backward filtering treats the ends differently from `sosfiltfilt`. The FIR Filter app is
+not in Origin 2016. Everything else below comes from Origin's help pages and the File Exchange page of the FIR app,
+quoted as paraphrase [W:x-function/ref/dfilterpro, W:x-function/ref/dfilterapply,
+W:origin-help/iir-filter-dialog, W:origin-help/iir-filter-algorithm, W:tutorials/iir-filter, fileExchange
+fid=1077]; what Origin does not say is Argos's choice, labelled "Argos's choice, unmeasured". The designs are also
+checked against `scipy.signal` (`crates/calc/tests/scipy_filters.rs`, from `tools/iir-fir-ref.py`, scipy 1.18.1).
 
 ### 17.1 IIR Filter (OriginPro, Analysis > Signal Processing > IIR Filter)
 
-Origin facts (docs, not measured):
+Origin facts (from the documentation; what was measured is at the top of section 17):
 
 - The X-Function is `dfilter` (Pro), brief "Create and apply an IIR filter"; the command line example
   is `dfilter method:=cheby1 order:=5 sample:=1000 wn:=50 filtfilt:=1 coef:=[<input>]<new>;`. (The

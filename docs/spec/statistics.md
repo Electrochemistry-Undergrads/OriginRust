@@ -156,8 +156,8 @@ between 100 and 101 (11 values of n from 101 to 149 follow the second form). Thi
 probability where that is small and is larger than it in the body (0.97 against 0.86 for n = 40, exactly 1 for
 small D), which is what the earlier 70-run fixture showed and the rule could not explain: the `K-S test` row of the
 distribution fit uses the same p (n = 200, lognormal D = 0.04301: Origin 0.94731, this rule 0.94748 with D rounded
-to five digits). `df` is n. `kstest` answers for 3 numbers (it refuses 2); n above 250 was not measured: a
-case file sends the numbers as one LabTalk line and Origin ends the session on lines of about 2500 characters.
+to five digits). `df` is n. `kstest` answers for 3 numbers (it refuses 2). Above 250 (`ksbig.json`, 2026-12-23: four shapes each at
+n = 249, 250, 251, 252, 300, 400, 500, 999, 1000, 1001, 2000 and 3000) both p-values follow the same rules.
 
 **Lilliefors p.** With `pdw(d, n)` the Dallal and Wilkinson approximation (n above 100: d times `(n/100)^0.49`
 and n = 100): `p = pdw` where that is at most 0.1. Above 0.1 Origin interpolates linearly in d through three
@@ -3151,23 +3151,67 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
 - Not built: tolerances (input spreads) as controls, correlations other than through normal scores (rank
   correlations as given, Iman-Conover).
 
-## 52 Cox proportional hazards (T408, Origin 2026b; not measured)
+## 52 Cox proportional hazards (T408; compared with Origin's `phm_Cox` on 2026-12-23)
 
-Origin 2026b's reliability and survival tools add Cox regression, which Origin 2016 does not have, so this is
-Argos's own. Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
+Origin 2016 has Cox regression (Statistics > Survival Analysis > Cox Proportional Hazards, X-Function `phm_Cox`, which
+runs from a script); this section said it did not. Measured (`tools/origin-ref/cases/cox.json`, 167 cases: one to
+three covariates, tied times, no and heavy censoring, missing values, 4 to 200 cases, 60 with skewed, long-tailed
+covariates, and 71 with a covariate value 1e3 to 4e9 away from the rest, with no more failures than covariates, or
+separated; all agree except where listed below):
+
+- Tied times by Breslow's rule. A case with a missing time, status or covariate is left out.
+- **The stopping rule**: Newton's method from 0 ends at the first iterate whose deviance `D = -2 ln L` differs from the
+  one before by less than `5e-6 (1 + D)`, and the estimates, covariance, -2 ln L and baseline are all taken there. The
+  constant lies between 4.5e-6 and 6.49e-6 by the measured cases, and four cases picked on both sides of 5e-6 before
+  Origin ran agreed. It is up to about 1e-5 (relative) short of the maximum; Argos's tool stops at the same place.
+- The report: total, events and censored cases; -2 ln L; the likelihood-ratio chi-square with its degrees of freedom;
+  per covariate the estimate, standard error, Wald chi-square, its p and the hazard ratio (4 decimals); the
+  covariance and correlation matrices. The survival sheet holds the survival and cumulative hazard at the covariate
+  means at each failure time.
+- **Separated data** (a covariate, or a combination of covariates, orders the failures completely or in part, so that
+  the likelihood has no maximum): Origin reports the iterate the rule reaches. Its standard error is no sign of this
+  (1335 on the case `separated`; reviewers' data sets gave 122 and 243). Argos refuses the fit (a kept difference).
+  With no failure Origin writes an empty report and Argos refuses; a constant covariate is refused by both, and so are
+  covariates that are redundant.
+- **Few failures**: there need not be more failures than covariates. Argos fits from one failure on (Argos refused
+  these before); only separation decides.
+- **How Argos tells separation** (its own test, not Origin's; not read off the iterates): there is a maximum unless
+  some direction `d` has `d'(x_i - x_j) >= 0` for every failure `i` and case `j` of its risk set, `> 0` for one. A small
+  linear program (one row per covariate) decides this in whole numbers, without rounding, each value taken as the
+  shortest decimal that reads back to it (so `0.3` and `0.1` are in the ratio 3, as written; values computed with
+  rounding are taken as stored, so a tie that holds only before rounding does not count). Checked, not as part of the
+  test suite, against a floating-point linear program on 80000 random data sets of 5 to 80 cases, among them one
+  continuous covariate and up to five binary ones, counts near 5000 with binary covariates, and partly separated binary
+  designs (all answered when there is a maximum, all refused when separated; 10617 separated), and again on the earlier
+  20000 (6120 separated, all refused) and on 6000 sets with values up to 1e12 whose truth was found in exact arithmetic
+  (4310 with a maximum, 1690 separated, all of them refused). Of those 4310, 3 are not answered when Newton's method is
+  run on to the maximum (`argos_calc::cox::cox`; two or three covariates with values 1e9 to 1e12 away, where the
+  information matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give
+  Origin's numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`). The test
+  takes 0.6 s on 100000 cases with three covariates.
+- **Far-out values and very steep fits**: 600 further data sets (values 1e4 to 4e9 away, two such values, few failures;
+  `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They differ from Origin in estimates only
+  where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms Argos), an error message (1), standard
+  error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the log hazard spans more than 1400 across a
+  covariate) are of the first kind; in one of them only the survival at the last time differs (Origin 1, numpy and Argos
+  0). Where the survival at the means is 1 or 0 at several times, the order of its rows is not compared.
+- A hazard ratio or limit beyond the largest double is missing in both.
+- Origin 2016's report has no hazard ratio limits, score test, strata, Efron's ties, residuals or
+  proportional-hazards test; Argos's are its own.
+
+Statistics > Survival Analysis > Cox Proportional Hazards... (`Tool::Cox`, `argos analyze cox --y
 COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|efron] [--strata] [--at V[,V..]]
 [--residuals] [--ph-test] [--no-graph]`,
 `argos_calc::cox`): the chosen columns are
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`
 maximizes Breslow's partial likelihood (tied failure times share one risk set) by Newton's method from 0, halving a
-step until the likelihood rises; a covariate that separates the failures (`|b| * range > 25`) is refused as not
-converging. Standard errors come from the inverse of the information at the fit, z = b / SE with normal two-sided
+step until the likelihood rises; separated failures (above) are refused as not converging. Standard errors come from the inverse of the information at the fit, z = b / SE with normal two-sided
 probabilities, hazard ratios `exp(b)` with the interval `exp(b +- z SE)`. The likelihood-ratio, Wald and score tests
 of all coefficients = 0 use chi-square with one degree of freedom per covariate. The result sheet `CoxN` has one row
 per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lower and HR upper (the level in the
 name), then Time and Survival at the means: Breslow's baseline survival at the covariate means as steps, which the
-graph plots. The notes give the cases, events, log-likelihoods and the three tests. Checked against numpy/scipy
+graph plots. The notes give the cases, events, log-likelihoods and the three tests. At the maximum, checked against numpy/scipy
 (`tools/cox-ref.py`, `crates/calc/tests/cox_reference.rs`: 70 rows with ties, three covariates and one) to 1e-8.
 **Efron's ties** (T445; `--ties efron`, the window's "Tied times"): at a time with `d` tied failures the `l`-th of them
 (`l = 0..d-1`) sees the risk-set sums minus `l/d` of the tied failures' own sums, in the likelihood, gradient and
@@ -3347,3 +3391,27 @@ Not verified or not done:
   deviations; those are compared with an absolute tolerance.
 - The app window was checked with automated click tests, not looked at by the owner.
 - Section 15: Dunnett and the one-way comparison table layout are measured against Origin 2016 (repeated-measures Dunnett; the independent one-way Dunnett is an Argos extension); the cross tabulation is checked against scipy, not Origin.
+
+## What Origin 2016 cannot measure (checked 2026-12-23)
+
+Looked up in the X-Functions this Origin installs (589 names, Origin C folders not counted as tools): none of the
+features below has one. Do not try to measure them again here; their numbers are checked against scipy,
+statsmodels or the definition.
+
+| Feature | Sections | Note |
+| --- | --- | --- |
+| Poisson rate tests | 27 | |
+| Stem-and-leaf plot, binned scatter, Manhattan plot, time series pivot | 28, 31 to 33 | |
+| Quantile regression, change point analysis, random forest | 29, 30, 44 | |
+| Autocorrelation tool, seasonal decomposition, ADF and KPSS, exponential smoothing, ARIMA | 34, 40 to 43 | `corr1` gives a cross-correlation only |
+| Rare event charts, process capability, stability study, acceptance sampling | 35, 36, 38, 39 | |
+| Two-level factorial, mixture and split-plot designs | 45, 45a, 46 | |
+| Arbitrary censoring, life data regression, Turnbull estimate, censored distribution overview | 37, 47 to 49, 53 | `weibullfit` (right-censored Weibull fit) does exist and is not yet compared |
+| qPCR, western blot, Monte Carlo | 50, 51, 54 | |
+| FIR Filter app | analysis-tools 17.2 | `dfilter` designs IIR filters only here |
+| EC50 marks, ROUT | fitting | |
+| Independent-groups Dunnett | 15 | |
+| Custom percentiles from a script | analysis-tools 8 | the library function was measured instead |
+| ROC curve from a script | 19 | the dialog was measured |
+
+Cox proportional hazards is **not** in this table: Origin 2016 has it (section 52).

@@ -30,25 +30,27 @@ pub struct Stats {
     pub cv: f64,
 }
 
-/// Origin's quartile rule on an ascending sorted slice: the point at the (1-based) position
-/// `n p + 1/2` (Hazen rule); where that position is not a multiple of one half it is rounded to
-/// the nearest whole position. Positions that fall between two points average them.
-/// `p` is 0.25, 0.5 or 0.75; for other `p` the same rule is applied.
+/// Origin's quantile rule on an ascending sorted slice (empirical distribution function with averaging): with
+/// `h = n p`, the mean of the points `h` and `h + 1` (1-based) where `h` is a whole number, else the point
+/// `ceil(h)`. `p` is a fraction (0.25, 0.5, 0.75 for the quartiles); for a percent use [`percentile_origin`].
 pub fn quantile_origin(sorted: &[f64], p: f64) -> f64 {
+    at_position(sorted, sorted.len() as f64 * p)
+}
+
+/// [`quantile_origin`] for a percent from 0 to 100. The position is `n * percent / 100`, in that order, as
+/// Origin's `ocmath_percentiles` computes it: 7 percent of 100 points is exactly 7 (100 * 0.07 is not), and
+/// 7.000000000000001 percent is already past it.
+pub fn percentile_origin(sorted: &[f64], percent: f64) -> f64 {
+    at_position(sorted, sorted.len() as f64 * percent / 100.0)
+}
+
+fn at_position(sorted: &[f64], h: f64) -> f64 {
     let n = sorted.len();
-    if n == 0 {
+    if n == 0 || h.is_nan() {
         return f64::NAN;
     }
-    let nf = n as f64;
-    let lower = |p: f64| {
-        let pos = nf * p + 0.5;
-        if (pos * 2.0).fract() != 0.0 { pos.round() } else { pos }
-    };
-    let pos = if p > 0.5 { nf + 1.0 - lower(1.0 - p) } else { lower(p) };
-    let pos = pos.clamp(1.0, nf);
-    let lo = pos.floor() as usize;
-    let hi = pos.ceil() as usize;
-    (sorted[lo - 1] + sorted[hi - 1]) / 2.0
+    let point = |k: f64| sorted[(k.max(1.0) as usize).min(n) - 1];
+    if h.fract() == 0.0 { (point(h) + point(h + 1.0)) / 2.0 } else { point(h.ceil()) }
 }
 
 /// The confidence limits of the mean at `level` (for example 0.95): `mean -/+ t * sem` with the quantile

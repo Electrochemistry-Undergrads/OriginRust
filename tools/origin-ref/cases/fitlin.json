@@ -412,6 +412,24 @@
     2.3,
     2.9
    ]
+  },
+  "worse": {
+   "A": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "B": [
+    3.1,
+    4.9,
+    7.2,
+    8.8,
+    11.3,
+    12.7
+   ]
   }
  },
  "cases": [
@@ -2072,6 +2090,114 @@
     }
    },
    "note": "three points, three parameters"
+  },
+  {
+   "id": "worse-fitlr-slope",
+   "tool": "fitlr",
+   "book": "worse",
+   "args": {
+    "fix_slope": -5.0
+   },
+   "origin": [
+    "fitlr iy:=(1,2) fixslope:=1 slope:=-5;",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@aerr} = fitlr.aerr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "worse-fitlr-int",
+   "tool": "fitlr",
+   "book": "worse",
+   "args": {
+    "fix_intercept": -30.0
+   },
+   "origin": [
+    "fitlr iy:=(1,2) fixint:=1 intercept:=-30;",
+    "{@a} = fitlr.a;",
+    "{@b} = fitlr.b;",
+    "{@berr} = fitlr.berr;",
+    "{@r} = fitlr.r;",
+    "{@pts} = fitlr.pts;"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "pts": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "worse-fitpoly-int",
+   "tool": "fitpoly",
+   "book": "worse",
+   "args": {
+    "fix_intercept": -30.0,
+    "order": 1
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=1 coef:=cv err:=ev fixint:=1 intercept:=-30;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
+  },
+  {
+   "id": "worse-fitpoly2-int",
+   "tool": "fitpoly",
+   "book": "worse",
+   "args": {
+    "fix_intercept": 40.0,
+    "order": 2
+   },
+   "origin": [
+    "fitpoly iy:=(1,2) polyorder:=2 coef:=cv err:=ev fixint:=1 intercept:=40;",
+    "{@AdjRSq} = fitpoly.AdjRSq;",
+    "{@RSqCOD} = fitpoly.RSqCOD;",
+    "{@N} = fitpoly.N;",
+    "{@c1} = cv[1];",
+    "{@c2} = cv[2];",
+    "{@e2} = ev[2];"
+   ],
+   "tol": {
+    "*": {
+     "rel": 1e-09,
+     "abs": 0
+    },
+    "N": {
+     "rel": 0,
+     "abs": 0
+    }
+   }
   }
  ]
 }

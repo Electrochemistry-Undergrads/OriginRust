@@ -1932,6 +1932,24 @@ pub enum FftWindowArg {
     Blackman,
 }
 
+/// Graphs of an FFT result.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+pub enum FftGraphArg {
+    /// The amplitude above the phase.
+    AmplitudePhase,
+    /// The power above the phase.
+    PowerPhase,
+    /// Both parts in one panel.
+    RealImaginary,
+    Real,
+    Imaginary,
+    Magnitude,
+    Amplitude,
+    Phase,
+    Power,
+    Db,
+}
+
 /// FFT window correction.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum FftCorrectionArg {
@@ -2281,6 +2299,10 @@ pub enum AnalyzeTool {
     Fft {
         #[command(flatten)]
         target: TargetArgs,
+        /// The column with the imaginary part of the signal (without it the signal is real). A complex signal gives a
+        /// two-sided spectrum.
+        #[arg(long)]
+        imaginary: Option<String>,
         /// Sampling interval; by default the X step of the column (1 without an X column).
         #[arg(long)]
         interval: Option<f64>,
@@ -2294,6 +2316,9 @@ pub enum AnalyzeTool {
         /// All frequencies instead of 0 to the Nyquist frequency.
         #[arg(long)]
         two_sided: bool,
+        /// Insist on 0 to the Nyquist frequency (the default for a real signal): refused for a complex one.
+        #[arg(long, conflicts_with = "two_sided")]
+        one_sided: bool,
         /// Two-sided: keep the FFT order instead of putting zero in the middle.
         #[arg(long)]
         no_shift: bool,
@@ -2304,6 +2329,9 @@ pub enum AnalyzeTool {
         science: bool,
         #[arg(long, value_enum, default_value_t = FftPowerArg::Msa)]
         power: FftPowerArg,
+        /// Make these graphs of each result, comma-separated.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// The inverse FFT of each column as the real part of a spectrum (Origin's Signal Processing >
     /// FFT > IFFT): time, real, imaginary, amplitude and phase in a new sheet.
@@ -2324,6 +2352,19 @@ pub enum AnalyzeTool {
         /// The +1 sign convention of the forward transform.
         #[arg(long)]
         science: bool,
+        /// Multiply the rows of the spectrum by this window before the transform; with --undo-window the window that
+        /// the FFT used.
+        #[arg(long, value_enum, default_value_t = FftWindowArg::Rectangle)]
+        window: FftWindowArg,
+        #[arg(long, value_enum, default_value_t = FftCorrectionArg::Amplitude)]
+        correction: FftCorrectionArg,
+        /// Divide the result by the window and correction of the FFT, to get the original signal back. Rows where the
+        /// window is 0 (the ends of Bartlett, Hanning and Blackman) are lost and stay missing.
+        #[arg(long)]
+        undo_window: bool,
+        /// Make these graphs of each result, comma-separated: amplitude-phase, real, imaginary, amplitude or phase.
+        #[arg(long, value_enum, value_delimiter = ',', value_name = "KINDS")]
+        graphs: Vec<FftGraphArg>,
     },
     /// Filter each column in the frequency domain (Origin's Signal Processing > FFT Filters), the
     /// result beside it. Frequencies left out take Origin's automatic values.

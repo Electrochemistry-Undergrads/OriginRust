@@ -138,7 +138,7 @@ pub use dunnett::{dunnett_cdf, dunnett_critical, dunnett_loadings, dunnett_p};
 pub use envelope::{Envelope, EnvelopeError, EnvelopeOptions, EnvelopeType, envelope, extreme_points, natural_spline};
 pub use fft::{
     FftFilterOptions, FftFilterType, FftOptions, FftResult, FftWindow, IfftOptions, IfftResult, PowerNorm,
-    WindowCorrection, fft_filter, fft_spectrum, fft_window, ifft_spectrum,
+    WindowCorrection, fft_filter, fft_spectrum, fft_spectrum_complex, fft_window, ifft_spectrum,
 };
 pub use fir::{
     FirFilter, FirMethod, FirSpec, FirWindow, MAX_FIR_ORDER, MagnitudeUnit, firls, firwin, kaiser_beta, kaiserord,

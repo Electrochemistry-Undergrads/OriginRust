@@ -86,6 +86,7 @@ pub use dist::{DistFitSpec, ProbPlotKind, ProbPlotSpec};
 pub use doe::{FactorialDesignSpec, FactorialEffectsSpec, SplitPlotDesignSpec, SplitPlotEffectsSpec};
 pub use estimation_size::{EstimationGoal, EstimationSpec};
 pub use expsmooth::{Damping, ExpSmoothSpec, SmoothInit, SmoothModel};
+pub use fft::{FftGraphKind, FftSpec, IfftSpec};
 pub use forest::{ForestTask, RandomForestSpec};
 pub use lifedist::{CoxSpec, LifeDist, LifeDistArbitrarySpec, LifeDistSpec, LifeRegressionSpec, TurnbullSpec};
 pub use manhattan::ManhattanSpec;
@@ -397,27 +398,6 @@ fn next_crossing_number(sheet: &Worksheet) -> usize {
         .filter_map(|c| c.long_name.strip_prefix("CrossingX")?.parse::<usize>().ok())
         .max()
         .map_or(1, |n| n + 1)
-}
-
-/// What [`Tool::Fft`] does (Origin's Signal Processing > FFT > FFT, `fft1`, measured;
-/// analysis-tools.md 15).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct FftSpec {
-    pub options: FftOptions,
-    /// Take the sampling interval from the input's X column (its mean step; 1 without X) instead of
-    /// `options.interval`.
-    pub auto_interval: bool,
-}
-
-/// What [`Tool::Ifft`] does (Origin's Signal Processing > FFT > IFFT, `ifft1`, measured;
-/// analysis-tools.md 15.1): the input columns are real parts of a spectrum.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct IfftSpec {
-    /// The imaginary part, row by row with the input; none: 0.
-    pub imaginary: Option<ColumnId>,
-    pub options: IfftOptions,
-    /// Take the sampling interval (the frequency step) from the input's X column.
-    pub auto_interval: bool,
 }
 
 /// What [`Tool::Decimate`] does (Origin's Signal Processing > Decimation, `decimate`, measured;
@@ -2888,6 +2868,7 @@ mod dist;
 mod doe;
 mod estimation_size;
 mod expsmooth;
+mod fft;
 mod filters;
 mod forest;
 mod lifedist;
@@ -3184,6 +3165,8 @@ impl Project {
         let mut more_xy_graphs: Vec<dist::XyGraph> = Vec::new();
         // The graphs of a graphical summary (three layers each).
         let mut summary_graphs: Vec<summary::SummaryGraph> = Vec::new();
+        // The result graphs of an FFT or IFFT.
+        let mut fft_graphs: Vec<fft::FftGraph> = Vec::new();
 
         match &request.tool {
             Tool::TwoWayAnova(spec) => {
@@ -3958,35 +3941,10 @@ impl Project {
                 }
             }
             Tool::Fft(spec) => {
-                for inp in &inputs {
-                    let y = signal_values(inp.ys(), &inp.short)?;
-                    let mut o = spec.options;
-                    if spec.auto_interval {
-                        o.interval = auto_interval(inp.xs());
-                    }
-                    if !(o.interval.is_finite() && o.interval > 0.0) {
-                        return Err(AnalysisError::BadOption(format!("{} is not a usable interval", o.interval)));
-                    }
-                    let r = calc::fft_spectrum(&y, &o);
-                    let note = format!("FFT of {}{}", inp.short, inp.range_note());
-                    let mut col = |designation, name: &str, units: &str, data: Vec<f64>| {
-                        on_sheet.push(SheetColumn {
-                            designation,
-                            long_name: name.into(),
-                            units: units.into(),
-                            comments: note.clone(),
-                            data: ColumnData::numeric(data),
-                        })
-                    };
-                    col(Designation::X, "Frequency", "", r.frequency);
-                    col(Designation::Y, "Real", "", r.real);
-                    col(Designation::Y, "Imaginary", "", r.imaginary);
-                    col(Designation::Y, "Magnitude", "", r.magnitude);
-                    col(Designation::Y, "Amplitude", &inp.units, r.amplitude);
-                    col(Designation::Y, "Phase", "Degrees", r.phase);
-                    col(Designation::Y, "Power", "", r.power);
-                    col(Designation::Y, "dB", "dB", r.db);
-                }
+                let out = fft::run_fft(spec, self, request.rows, &inputs)?;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                fft_graphs = out.graphs;
             }
             Tool::FftFilter(spec) => {
                 for inp in &inputs {
@@ -4223,54 +4181,10 @@ impl Project {
                 }
             }
             Tool::Ifft(spec) => {
-                let imaginary = match spec.imaginary {
-                    Some(id) => {
-                        let (_, _, c) = self.locate(id).ok_or(AnalysisError::NoSuchColumn(id))?;
-                        let v = c.numeric().ok_or_else(|| AnalysisError::NotNumeric(c.short_name.clone()))?;
-                        Some((c.short_name.clone(), v.to_vec()))
-                    }
-                    None => None,
-                };
-                for inp in &inputs {
-                    let re = signal_values(inp.ys(), &inp.short)?;
-                    let im: Option<Vec<f64>> = match &imaginary {
-                        Some((name, v)) => {
-                            let rows = v.get(inp.first..).unwrap_or(&[]);
-                            let part: Vec<f64> = (0..re.len()).map(|i| rows.get(i).copied().unwrap_or(0.0)).collect();
-                            if part.iter().any(|x| !x.is_finite()) {
-                                return Err(AnalysisError::BadOption(format!("column {name} has missing values")));
-                            }
-                            Some(part)
-                        }
-                        None => None,
-                    };
-                    let mut o = spec.options;
-                    if spec.auto_interval {
-                        o.interval = auto_interval(inp.xs());
-                    }
-                    if !(o.interval.is_finite() && o.interval > 0.0) {
-                        return Err(AnalysisError::BadOption(format!("{} is not a usable interval", o.interval)));
-                    }
-                    let r = calc::ifft_spectrum(&re, im.as_deref(), &o);
-                    let note = match &imaginary {
-                        Some((name, _)) => format!("IFFT of {} + i {name}{}", inp.short, inp.range_note()),
-                        None => format!("IFFT of {}{}", inp.short, inp.range_note()),
-                    };
-                    let mut col = |designation, name: &str, units: &str, data: Vec<f64>| {
-                        on_sheet.push(SheetColumn {
-                            designation,
-                            long_name: name.into(),
-                            units: units.into(),
-                            comments: note.clone(),
-                            data: ColumnData::numeric(data),
-                        })
-                    };
-                    col(Designation::X, "Time", "", r.time);
-                    col(Designation::Y, "Real", "", r.real);
-                    col(Designation::Y, "Imaginary", "", r.imaginary);
-                    col(Designation::Y, "Amplitude", "", r.amplitude);
-                    col(Designation::Y, "Phase", "Degrees", r.phase);
-                }
+                let out = fft::run_ifft(spec, self, request.rows, &inputs)?;
+                on_sheet = out.on_sheet;
+                notes = out.notes;
+                fft_graphs = out.graphs;
             }
             Tool::Hilbert => {
                 for inp in &inputs {
@@ -4908,8 +4822,9 @@ impl Project {
         for plan in &more_xy_graphs {
             more_graphs.push(self.xy_graph(&sheet_column_ids, plan));
         }
-        for plan in &summary_graphs {
-            let id = self.summary_graph(&sheet_column_ids, plan);
+        let mut made: Vec<WindowId> = summary_graphs.iter().map(|g| self.summary_graph(&sheet_column_ids, g)).collect();
+        made.extend(fft_graphs.iter().map(|g| self.fft_graph(&sheet_column_ids, g)).collect::<Vec<_>>());
+        for id in made {
             if new_graph.is_none() {
                 new_graph = Some(id);
             } else {
@@ -6110,7 +6025,7 @@ mod tests {
         assert!((f[5] - 5.0 / 11.0).abs() < 1e-12);
         // The mean of 0..10 is 5.
         assert!((rs.columns[4].numeric().unwrap()[0] - 5.0).abs() < 1e-12);
-        let bad = FftSpec { options: FftOptions { interval: 0.0, ..Default::default() }, auto_interval: false };
+        let bad = FftSpec { options: FftOptions { interval: 0.0, ..Default::default() }, ..Default::default() };
         assert!(matches!(p.analyze(&request(&[ramp], Tool::Fft(bad))), Err(AnalysisError::BadOption(_))));
     }
 
@@ -6118,13 +6033,18 @@ mod tests {
     fn the_inverse_fft_of_an_fft_gives_the_signal_back() {
         let (mut p, book, _, ramp) = sample();
         let two_sided = FftOptions { two_sided: true, ..Default::default() };
-        let r = p.analyze(&request(&[ramp], Tool::Fft(FftSpec { options: two_sided, auto_interval: true }))).unwrap();
+        let r = p
+            .analyze(&request(
+                &[ramp],
+                Tool::Fft(FftSpec { options: two_sided, auto_interval: true, ..Default::default() }),
+            ))
+            .unwrap();
         let sheet = r.new_sheet.unwrap();
         let (real, imag) = {
             let rs = &p.workbook(book).unwrap().sheets[sheet];
             (rs.columns[1].id, rs.columns[2].id)
         };
-        let spec = IfftSpec { imaginary: Some(imag), options: IfftOptions::default(), auto_interval: true };
+        let spec = IfftSpec { imaginary: Some(imag), auto_interval: true, ..Default::default() };
         let r = p.analyze(&request(&[real], Tool::Ifft(spec))).unwrap();
         let rs = &p.workbook(book).unwrap().sheets[r.new_sheet.unwrap()];
         let names: Vec<&str> = rs.columns.iter().map(|c| c.long_name.as_str()).collect();

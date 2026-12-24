@@ -473,7 +473,8 @@ pub fn prefs_window(
                         let points = egui::DragValue::new(&mut o.smooth).range(1..=200);
                         field(ui, "Smooth Points", linear, points);
                         let points = egui::DragValue::new(&mut o.smooth_area).range(1..=50);
-                        field(ui, &format!("Smooth Points on {step}ing Area").replace("eing", "ing"), true, points);
+                        let area = if rising { "Rising" } else { "Falling" };
+                        field(ui, &format!("Smooth Points on {area} Area"), true, points);
                         let percent = egui::DragValue::new(&mut o.tolerance).speed(0.01).range(0.0..=100.0);
                         field(ui, "Tolerance (Percentage)", !triangle && !typed, percent);
                         let bins = egui::DragValue::new(&mut o.bins).range(3..=100_000);

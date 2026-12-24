@@ -59,7 +59,7 @@ fn worksheet_size_and_color_keep_data_undo_and_no_ops() {
     assert_eq!(column(&h, "B"), [2.5, 4.5, 6.5, 8.5]);
     let revision = h.state().doc.revision();
     let formatted = project(&h).clone();
-    for text in ["20", "-1", "3", "97", "NaN", "inf", "bad"] {
+    for text in ["20", "-1", "0.5", "256", "NaN", "inf", "bad"] {
         enter_size(&mut h, text);
         assert_eq!(h.state().doc.revision(), revision, "input {text}");
         assert_eq!(project(&h), &formatted);

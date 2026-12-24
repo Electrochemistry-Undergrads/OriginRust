@@ -349,7 +349,7 @@ impl<'a> SheetTable<'a> {
         }
         let right = (c + 1..end).map(|i| (i, &self.sheet.columns[self.cols[i]]));
         let filled = |_: usize, column: &Column| self.cell_style(column, row).fill.is_some();
-        cell_text::float_room(self.sheet, row, right, f64::INFINITY, filled, |i, _| widths[i])
+        cell_text::float_room(self.sheet, row, right, (f64::INFINITY, f64::INFINITY), filled, |i, _| widths[i])
     }
 
     pub fn column_count(&self) -> usize {
@@ -615,7 +615,8 @@ impl<'a> SheetTable<'a> {
                 if self.picture && column.data_range.is_some_and(|d| !d.contains(self.rows[r])) {
                     continue;
                 }
-                let text = self.sheet.view.data_text(column, self.rows[r], false);
+                let st = self.cell_style(column, self.rows[r]);
+                let text = st.data_text(&self.sheet.view, column, self.rows[r], false);
                 if text.is_empty() {
                     continue;
                 }
@@ -623,7 +624,6 @@ impl<'a> SheetTable<'a> {
                     && column.data.text_cell(self.rows[r]).is_none();
                 let (cx, cw) = (xs[k], within(xs[k], widths[c], area_w));
                 let default = if numeric { Align::Right } else { Align::Left };
-                let st = self.cell_style(column, self.rows[r]);
                 let size = cell_size(&st);
                 // Text with a switch on is clipped to its cell when its type is higher than the row.
                 if st.rich_text || st.wrap || st.float {
@@ -1141,6 +1141,9 @@ mod tests {
             rich_text: None,
             float: None,
             wrap: None,
+            read_only: None,
+            ellipsis: None,
+            number: None,
         }
     }
 

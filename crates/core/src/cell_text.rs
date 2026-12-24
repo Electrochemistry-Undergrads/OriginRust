@@ -36,12 +36,13 @@ pub fn floats(style: &ResolvedStyle<'_>, column: &Column, row: usize) -> bool {
 
 /// How far a floating cell's text may run on: the widths of the columns to its `right`, nearest first,
 /// whose cell in `row` is empty and holds no graph, picture, sparkline or arrow, up to the first one that
-/// is not, that is hidden from the text (`covered`), or that starts beyond `limit`.
+/// is not, that is hidden from the text (`covered`), or that starts beyond `limit`. No
+/// further cell is taken once there are `need` pixels or points.
 pub fn float_room<'a>(
     sheet: &Worksheet,
     row: usize,
     right: impl Iterator<Item = (usize, &'a Column)>,
-    limit: f64,
+    (limit, need): (f64, f64),
     covered: impl Fn(usize, &Column) -> bool,
     width: impl Fn(usize, &Column) -> f64,
 ) -> f64 {
@@ -52,7 +53,7 @@ pub fn float_room<'a>(
             && sheet.cell_image(c.id, row).is_none()
             && sheet.cell_sparkline(c.id, row).is_none()
             && sheet.cell_arrow(c.id, row).is_none();
-        if room >= limit || !empty || covered(at, c) {
+        if room >= limit || room >= need || !empty || covered(at, c) {
             break;
         }
         room += width(at, c);

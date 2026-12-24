@@ -24,6 +24,9 @@ fn start_wrap(tag: &str, height: Option<u16>) -> (Harness<'static, ArgosApp>, ar
     edit_sheet(&mut h, |s| {
         s.columns[1].data = ColumnData::text(vec![LONG.into(), "short".into(), String::new(), String::new()]);
         s.columns[1].width = Some(10);
+        // These tests look at where a plain line is cut, which Origin's default "###" would hide.
+        let cut = CellFormat { ellipsis: Some(argos_core::cellformat::Ellipsis::Dots), ..Default::default() };
+        s.apply_cell_format(FormatTarget::cells(vec![s.columns[1].id, s.columns[2].id], 0, Some(3)), cut);
         if let Some(px) = height {
             s.row_sizes.replace(0..4, vec![RowHeight { rows: 0..4, pixels: NonZeroU16::new(px).unwrap() }]);
         }
@@ -58,9 +61,17 @@ fn painted(h: &Harness<'static, ArgosApp>, start: &str) -> Vec<(Vec<String>, egu
             _ => {}
         }
     }
-    let mut out = Vec::new();
+    let mut drawn = Vec::new();
     for clipped in &h.output().shapes {
-        walk(&clipped.shape, start, clipped.clip_rect, &mut out);
+        walk(&clipped.shape, start, clipped.clip_rect, &mut drawn);
+    }
+    // A floating text is drawn once in each cell it reaches: one text, visible in all of those.
+    let mut out: Vec<(Vec<String>, egui::Pos2, egui::Rect)> = Vec::new();
+    for (rows, at, clip) in drawn {
+        match out.iter_mut().find(|t| t.0 == rows && t.1 == at) {
+            Some(t) => t.2 = t.2.union(clip),
+            None => out.push((rows, at, clip)),
+        }
     }
     out
 }
@@ -399,9 +410,9 @@ fn floating_text_never_ends_unmarked() {
     stopped(&h, "a filled neighbour");
     menu(&mut h, "Edit", "Undo");
     assert_eq!(painted(&h, "several")[0], whole);
-    // So would a selected column, but not the frame of one selected cell.
+    // A selected column does not stop it (Origin, 2026-12-24), nor does one selected cell.
     click_text(&mut h, "C(Y1)");
-    stopped(&h, "a selected neighbour");
+    assert_eq!(painted(&h, "several")[0], whole, "a selected neighbour");
     click_text(&mut h, "short");
     assert_eq!(painted(&h, "several")[0], whole);
     // Nor does it run over a cell that holds something.

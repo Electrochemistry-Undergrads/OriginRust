@@ -5,6 +5,7 @@
 //! corner menu"): a new sheet has Long Name, Units, Comments, F(x)=, Row Labels, both headers and both
 //! grids ticked. The switches belong to the sheet.
 
+use crate::format::NumberFormat;
 use crate::{Column, Worksheet};
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
@@ -234,7 +235,12 @@ impl SheetView {
 
     /// The presented value of a data cell. Literal text survives a missing-value display change.
     pub fn data_text(&self, column: &Column, row: usize, blank_by_default: bool) -> String {
-        let text = column.shown_text(row);
+        self.data_text_as(column, row, column.format, blank_by_default)
+    }
+
+    /// [`SheetView::data_text`] with another number format (a cell's own format).
+    pub fn data_text_as(&self, column: &Column, row: usize, format: NumberFormat, blank_by_default: bool) -> String {
+        let text = column.shown_text_as(row, format);
         if self.show_missing_as_blank.unwrap_or(blank_by_default)
             && text == "--"
             && column.data.is_numeric()

@@ -590,6 +590,9 @@ mod tests {
                 rich_text: None,
                 float: None,
                 wrap: None,
+                read_only: None,
+                ellipsis: None,
+                number: None,
             },
         );
         ws

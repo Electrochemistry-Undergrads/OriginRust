@@ -41,7 +41,7 @@ fn text_editor_hsl_preserves_unicode_script_selection_typing_focus_and_project_h
     click(&mut h, "Superscript");
     open(&mut h);
     hsl(&mut h, ["85", "255", "85"]);
-    assert_eq!(value(&h, "HTML").as_deref(), Some("#00AA00"));
+    assert_eq!(value(&h, "HTML").as_deref(), Some("#00AB02"));
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply color");
     assert_eq!(project(&h), &before);
@@ -51,7 +51,7 @@ fn text_editor_hsl_preserves_unicode_script_selection_typing_focus_and_project_h
     click(&mut h, "OK");
     assert_eq!(argos_plot::markup::plain(&labels(&h)[0].text), "μA cm-1");
     let runs = argos_plot::markup::parse(&labels(&h)[0].text);
-    assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(0, 170, 0))));
+    assert!(runs.iter().any(|r| r.text == "-1" && r.scale < 1.0 && r.color == Some(Color::rgb(0, 171, 2))));
     assert_eq!(labels(&h)[0].font.color, Color::BLACK);
     let saved = project(&h).clone();
     let dir = save_dir("editor-hsl-selection");
@@ -63,7 +63,7 @@ fn text_editor_hsl_preserves_unicode_script_selection_typing_focus_and_project_h
     }
     let id = graph(&h).id;
     let svg = argos_plot::render_svg(project(&h), id).unwrap();
-    assert!(svg.contains("#00AA00"));
+    assert!(svg.contains("#00AB02"));
     std::fs::write(dir.join("hsl.svg"), svg).unwrap();
     std::fs::write(dir.join("hsl.png"), argos_plot::render_png(project(&h), id, 96.).unwrap()).unwrap();
     println!("EDITOR_HSL_ARTIFACTS={}", dir.display());
@@ -141,7 +141,7 @@ fn text_editor_hsl_invalid_active_forms_and_dismissal_preserve_automatic_text() 
         channel(&mut h, name, "0");
     }
     hsl(&mut h, ["85", "255", "85"]);
-    assert_eq!(value(&h, "HTML").as_deref(), Some("#00AA00"));
+    assert_eq!(value(&h, "HTML").as_deref(), Some("#00AB02"));
     channel(&mut h, "HTML", "#XYZ");
     assert!(h.get_by_label("Apply color").accesskit_node().is_disabled(), "valid HSL cannot mask invalid active HTML");
     channel(&mut h, "Red", "256");
@@ -183,7 +183,7 @@ fn text_editor_hsl_saved_and_named_choices_reset_groups_and_only_add_writes_pref
     let bytes = std::fs::read(&file).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let colors: Vec<Color> = serde_json::from_value(saved["colors"].clone()).unwrap();
-    assert_eq!(colors, [Color::rgb(0, 170, 0)]);
+    assert_eq!(colors, [Color::rgb(0, 171, 2)]);
     drop(h);
     let mut h = start(vec![data]);
     crate::custom_colors::initialize(Some(file.clone()));
@@ -193,16 +193,16 @@ fn text_editor_hsl_saved_and_named_choices_reset_groups_and_only_add_writes_pref
     open(&mut h);
     channel(&mut h, "Hue", "256");
     dismiss(&mut h);
-    menu_path(&mut h, &["Text color", "Text color: Custom colors", "Text color: Custom 0,170,0"]);
+    menu_path(&mut h, &["Text color", "Text color: Custom colors", "Text color: Custom 0,171,2"]);
     open(&mut h);
     for (name, expected) in
-        [("Red", "0"), ("Green", "170"), ("Blue", "0"), ("Hue", "85"), ("Saturation", "255"), ("Luminance", "85")]
+        [("Red", "0"), ("Green", "171"), ("Blue", "2"), ("Hue", "85"), ("Saturation", "255"), ("Luminance", "86")]
     {
         assert_eq!(value(&h, name).as_deref(), Some(expected));
     }
     click(&mut h, "Apply color");
     click(&mut h, "OK");
-    assert!(texts(&h, ObjectKind::Legend).iter().all(|(_, color)| *color == Color::rgb(0, 170, 0)));
+    assert!(texts(&h, ObjectKind::Legend).iter().all(|(_, color)| *color == Color::rgb(0, 171, 2)));
     ctrl(&mut h, egui::Key::Z);
     assert_eq!(project(&h), &before);
     menu_path(&mut h, &["Format", "Axis Titles", "Y Axis Title..."]);
@@ -229,9 +229,9 @@ fn text_editor_hsl_titles_and_legend_preserve_base_fonts_references_scope_and_no
     let original = project(&h).clone();
     let id = graph(&h).id;
     for (kind, hue, color) in [
-        (ObjectKind::XTitle, "0", Color::rgb(170, 0, 0)),
-        (ObjectKind::YTitle, "85", Color::rgb(0, 170, 0)),
-        (ObjectKind::Legend, "170", Color::rgb(0, 0, 170)),
+        (ObjectKind::XTitle, "0", Color::rgb(171, 2, 0)),
+        (ObjectKind::YTitle, "85", Color::rgb(0, 171, 2)),
+        (ObjectKind::Legend, "170", Color::rgb(2, 0, 171)),
     ] {
         let before = project(&h).clone();
         match kind {

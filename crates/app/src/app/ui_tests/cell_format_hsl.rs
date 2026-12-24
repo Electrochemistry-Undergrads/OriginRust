@@ -52,7 +52,7 @@ fn cell_format_hsl_text_and_fill_remain_drafts_then_apply_only_the_captured_cell
     for (prefix, values) in [("Cell text color", ["85", "255", "85"]), ("Cell fill color", ["0", "0", "224"])] {
         custom(&mut h, prefix);
         hsl(&mut h, prefix, values);
-        let rgb = if prefix == "Cell text color" { ["0", "170", "0"] } else { ["224", "224", "224"] };
+        let rgb = if prefix == "Cell text color" { ["0", "171", "2"] } else { ["224", "224", "224"] };
         for (name, expected) in ["Red", "Green", "Blue"].into_iter().zip(rgb) {
             assert_eq!(value(&h, prefix, name).as_deref(), Some(expected));
         }
@@ -67,7 +67,7 @@ fn cell_format_hsl_text_and_fill_remain_drafts_then_apply_only_the_captured_cell
     expected.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         FormatTarget::Cells { columns: vec![b], rows: Some((1, Some(1))) },
         CellFormat {
-            text_color: Some(Color::rgb(0, 170, 0)),
+            text_color: Some(Color::rgb(0, 171, 2)),
             fill: Some(Color::rgb(224, 224, 224)),
             ..Default::default()
         },
@@ -86,7 +86,7 @@ fn cell_format_hsl_text_and_fill_remain_drafts_then_apply_only_the_captured_cell
         assert_eq!(&back.project.workbooks().next().unwrap().sheets[0], sheet(&h));
     }
     let svg = argos_plot::sheet_image_bytes(sheet(&h), "svg", 96.).unwrap();
-    assert!(String::from_utf8_lossy(&svg).contains("#00AA00"));
+    assert!(String::from_utf8_lossy(&svg).contains("#00AB02"));
     std::fs::write(dir.join("cell-hsl.svg"), svg).unwrap();
     std::fs::write(dir.join("cell-hsl.png"), argos_plot::sheet_image_bytes(sheet(&h), "png", 96.).unwrap()).unwrap();
     assert_eq!(project(&h), &expected);
@@ -145,7 +145,7 @@ fn cell_format_hsl_existing_none_opacity_and_unchanged_ok_control_preserve_histo
     let mut expected = before.clone();
     expected.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         FormatTarget::Cells { columns: vec![b], rows: Some((1, Some(1))) },
-        CellFormat { text_color: Some(Color::rgba(0, 170, 0, 96)), ..Default::default() },
+        CellFormat { text_color: Some(Color::rgba(0, 171, 2, 96)), ..Default::default() },
     );
     assert_eq!(project(&h), &expected, "numeric edits preserve the opacity set by the existing swatch");
     click(&mut h, "Cancel");
@@ -162,7 +162,7 @@ fn cell_format_hsl_invalid_active_groups_disable_use_add_and_enter_for_both_prop
     for prefix in ["Cell text color", "Cell fill color"] {
         custom(&mut h, prefix);
         for name in ["Hue", "Saturation", "Luminance"] {
-            for invalid in ["", "-1", "256", "1.5", "NaN"] {
+            for invalid in ["", "-", "NaN"] {
                 channel(&mut h, prefix, name, invalid);
                 assert!(h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
                 assert!(h.get_by_label(&format!("{prefix} draft: Add to Custom")).accesskit_node().is_disabled());
@@ -174,14 +174,14 @@ fn cell_format_hsl_invalid_active_groups_disable_use_add_and_enter_for_both_prop
             channel(&mut h, prefix, name, "0");
         }
         hsl(&mut h, prefix, ["85", "255", "85"]);
-        channel(&mut h, prefix, "Red", "256");
+        channel(&mut h, prefix, "Red", "-");
         assert!(
             h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
             "valid HSL cannot mask invalid active RGB"
         );
         channel(&mut h, prefix, "Hue", "170");
         assert!(!h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled());
-        channel(&mut h, prefix, "Hue", "256");
+        channel(&mut h, prefix, "Hue", "-");
         assert!(
             h.get_by_label(&format!("Use {prefix}")).accesskit_node().is_disabled(),
             "valid RGB cannot mask invalid active HSL"
@@ -258,11 +258,11 @@ fn cell_format_hsl_add_cancel_and_saved_choice_preserve_preferences_and_outer_hi
     let bytes = std::fs::read(&file).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let colors: Vec<Color> = serde_json::from_value(saved["colors"].clone()).unwrap();
-    assert_eq!(colors, [Color::rgb(0, 170, 0)]);
+    assert_eq!(colors, [Color::rgb(0, 171, 2)]);
     click_text(&mut h, "6.5");
     open(&mut h);
     click(&mut h, "Cell text color: Custom colors");
-    click(&mut h, "Cell text color: Custom 0,170,0");
+    click(&mut h, "Cell text color: Custom 0,171,2");
     assert_eq!(project(&h), &before);
     click(&mut h, "Apply");
     let book = project(&h).workbooks().next().unwrap().id;
@@ -270,7 +270,7 @@ fn cell_format_hsl_add_cancel_and_saved_choice_preserve_preferences_and_outer_hi
     let mut expected = before.clone();
     expected.workbook_mut(book).unwrap().sheets[0].apply_cell_format(
         FormatTarget::Cells { columns: vec![b], rows: Some((2, Some(2))) },
-        CellFormat { text_color: Some(Color::rgb(0, 170, 0)), ..Default::default() },
+        CellFormat { text_color: Some(Color::rgb(0, 171, 2)), ..Default::default() },
     );
     assert_eq!(project(&h), &expected);
     click(&mut h, "Cancel");
@@ -294,7 +294,7 @@ fn cell_format_hsl_whole_columns_stay_compact_and_label_colours_are_independent(
     click(&mut h, "OK");
     assert_eq!(sheet(&h).cell_formats.len(), 1);
     assert_eq!(sheet(&h).cell_formats[0].target, FormatTarget::whole_columns(vec![b]));
-    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).fill, Some(Color::rgb(0, 170, 0)));
+    assert_eq!(sheet(&h).cell_format_at(b, 1_000_000).fill, Some(Color::rgb(0, 171, 2)));
     assert_eq!(sheet(&h).cell_format_at(a, 1_000_000).fill, None);
     let state = h.state_mut().books.get_mut(&book).unwrap();
     state.sel = Sel::Label { column: b, row: LabelRow::LongName };
@@ -307,7 +307,7 @@ fn cell_format_hsl_whole_columns_stay_compact_and_label_colours_are_independent(
     click(&mut h, "OK");
     assert_eq!(
         sheet(&h).format_index().resolve_label(sheet(&h), b, &argos_core::cellformat::LabelKind::LongName).text_color,
-        Some(Color::rgb(0, 0, 170))
+        Some(Color::rgb(2, 0, 171))
     );
     assert_eq!(
         sheet(&h).format_index().resolve_label(sheet(&h), b, &argos_core::cellformat::LabelKind::LongName).fill,

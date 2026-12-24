@@ -1246,16 +1246,8 @@ fn appends_to_constant(x: &Node, y: &Node) -> bool {
             _ => false,
         })
     }
-    // A quoted text holding a `%()` is lowered to a join in parentheses; it is still one text.
-    fn interpolated(n: &Node) -> bool {
-        grow_stack(|| match &n.kind {
-            Kind::Once(_) => true,
-            Kind::Binary(BinOp::Add, a, b) => interpolated(a) || interpolated(b),
-            _ => false,
-        })
-    }
     let function = matches!(y.kind, Kind::Call { func: Func::Str(_), .. });
-    whole_text(y) || (y.parens == u8::from(interpolated(y)) && (!function || of_constants(x) && of_constants(y)))
+    whole_text(y) || (y.parens == 0 && (!function || of_constants(x) && of_constants(y)))
 }
 
 /// How a comparison with a text on either side is made.

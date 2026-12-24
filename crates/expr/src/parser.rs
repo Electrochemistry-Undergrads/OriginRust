@@ -307,6 +307,11 @@ impl Parser {
                     Node::new(Kind::Var { name, pos: t.pos }, t.pos)
                 }
             }
+            Tok::LGroup => {
+                let inner = self.ternary()?;
+                self.expect(Tok::RParen, &format!("to close the '(' opened at offset {}", t.pos))?;
+                Ok(inner)
+            }
             Tok::LParen => {
                 let mut inner = self.ternary()?;
                 self.expect(Tok::RParen, &format!("to close the '(' opened at offset {}", t.pos))?;

@@ -495,7 +495,7 @@ impl ArgosApp {
         let startup_dirs = startup.mcp_dirs.clone().unwrap_or_default();
         let recent_path = startup.recent_path.clone();
         let mut app = ArgosApp {
-            doc: Document::default(),
+            doc: Document::new(new_project()),
             path: None,
             jump_after_open: None,
             jump_now: None,
@@ -4850,7 +4850,7 @@ impl ArgosApp {
     fn do_pending(&mut self, pending: Pending, ctx: &egui::Context) {
         match pending {
             Pending::New => {
-                self.doc.replace(Project::new());
+                self.doc.replace(new_project());
                 self.path = None;
                 self.recovered_from = None;
                 self.reset_views();
@@ -5828,23 +5828,47 @@ impl ArgosApp {
         }
     }
 
-    /// Folder Properties: OK renames the folder and keeps its comments, one undo step.
+    /// Folder Properties: OK and Apply give the folder its name, comments and User Tree, one undo step;
+    /// Previous and Next also make that folder the active one.
     fn show_folder_props(&mut self, ctx: &egui::Context) {
-        use crate::dialogs::folder_props::FolderOutcome;
+        use crate::dialogs::folder_props::{FolderOutcome, FolderPropsDialog};
+        let root_name = explorer::root_label(self.doc.project(), &project_name_of(self.path.as_deref()));
         let Some(d) = &mut self.folder_props else { return };
-        match d.show(ctx, self.doc.project()) {
+        match d.show(ctx, self.doc.project(), &root_name) {
             FolderOutcome::Open => {}
             FolderOutcome::Closed => self.folder_props = None,
-            FolderOutcome::Set { path, name, comments } => {
-                self.folder_props = None;
+            FolderOutcome::Set { path, name, comments, user_tree, close } => {
+                if close {
+                    self.folder_props = None;
+                }
                 self.doc.apply("Folder properties", |p| {
                     if let Some(f) = explorer::folder_at_mut(&mut p.root, &path) {
                         if !path.is_empty() && !name.trim().is_empty() {
                             f.name = name.trim().to_string();
                         }
                         f.comments = comments;
+                        f.user_tree = user_tree;
                     }
                 });
+                // the fields show what the folder now has (a trimmed name, say)
+                if let Some(d) = &mut self.folder_props
+                    && let Some(f) = explorer::folder_at(&self.doc.project().root, &d.path)
+                {
+                    d.name = f.name.clone();
+                }
+            }
+            FolderOutcome::Go(path) => {
+                if let Some(f) = explorer::folder_at(&self.doc.project().root, &path) {
+                    let tab = d.tab;
+                    let mut next = FolderPropsDialog::new(path.clone(), f);
+                    next.tab = tab;
+                    self.folder_props = Some(next);
+                    self.panels.explorer.folder = path;
+                }
+            }
+            FolderOutcome::Window(id) => {
+                self.folder_props = None;
+                self.apply(Action::RenameWindow(id), ctx);
             }
         }
     }
@@ -11078,13 +11102,21 @@ fn panel_data<'a>(
     path: &Option<PathBuf>,
     props: &Option<GraphPropsDialog>,
 ) -> PanelData<'a> {
-    let project_name = path
-        .as_ref()
-        .and_then(|p| p.file_stem())
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "UNTITLED".to_string());
+    let project_name = project_name_of(path.as_deref());
     let props_plot = props.as_ref().filter(|d| Some(d.graph) == active).map(GraphPropsDialog::selected_plot);
     PanelData { project: doc.project(), active, project_name, props_plot, logs }
+}
+
+/// The project's name as the explorer's root shows it: the file's, or UNTITLED.
+fn project_name_of(path: Option<&Path>) -> String {
+    path.and_then(|p| p.file_stem()).map_or_else(|| "UNTITLED".to_string(), |s| s.to_string_lossy().into_owned())
+}
+
+/// An empty project whose root folder is dated now.
+fn new_project() -> Project {
+    let mut p = Project::new();
+    p.date_new_project(argos_core::folder_info::now_day());
+    p
 }
 
 /// Theme Organizer's Apply Now on a graph (T102): an axis theme goes to every axis of every layer, a

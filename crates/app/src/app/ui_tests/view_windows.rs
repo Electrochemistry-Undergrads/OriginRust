@@ -79,3 +79,81 @@ fn the_title_follows_the_active_subfolder_and_its_ancestors() {
     click(&mut h, "UNTITLED");
     assert_eq!(h.state().shown_title, "Argos - UNTITLED *");
 }
+
+#[test]
+fn folder_properties_walks_the_folders_and_applies_without_closing() {
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    // made in this order: B, then A, then a folder in B
+    for (parent, name) in [(vec![], "B"), (vec![], "A"), (vec![0], "Deep")] {
+        h.state_mut().apply(Action::NewFolder(parent.clone()), &ctx);
+        let name = name.to_string();
+        h.state_mut().doc.apply("name", |p| {
+            let f = explorer::folder_at_mut(&mut p.root, &parent).expect("the parent");
+            f.folders.last_mut().expect("the new folder").name = name;
+        });
+    }
+    let root = &project(&h).root;
+    assert!(root.created.is_some() && root.folders.iter().all(|f| f.created.is_some() && f.modified.is_some()));
+
+    h.state_mut().apply(Action::FolderProperties(Vec::new()), &ctx);
+    settle(&mut h);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        click(&mut h, "Next >>");
+        let path = h.state().folder_props.as_ref().expect("open").path.clone();
+        assert_eq!(h.state().panels.explorer.folder, path);
+        seen.push(path);
+    }
+    assert_eq!(seen, [vec![0], vec![0, 0], vec![1]]);
+    click(&mut h, "<< Previous");
+    assert_eq!(h.state().folder_props.as_ref().expect("open").path, [0, 0]);
+
+    h.state_mut().folder_props.as_mut().expect("open").comments = "kept".into();
+    settle(&mut h);
+    click(&mut h, "Apply");
+    assert!(h.state().folder_props.is_some(), "Apply leaves the window open");
+    assert_eq!(project(&h).root.folders[0].folders[0].comments, "kept");
+}
+
+#[test]
+fn folder_properties_leads_to_a_window_it_holds_and_edits_the_user_tree() {
+    use crate::dialogs::folder_props::{NodeEdit, Tab};
+    let mut h = start(vec![]);
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::NewFolder(Vec::new()), &ctx);
+    settle(&mut h);
+    h.state_mut().apply(Action::FolderProperties(vec![0]), &ctx);
+    settle(&mut h);
+    {
+        let d = h.state_mut().folder_props.as_mut().expect("open");
+        d.tab = Tab::UserTree;
+        d.open_node(NodeEdit::AddTree(Vec::new()));
+        let node = d.node.as_mut().expect("the node window");
+        (node.name, node.label) = ("1bad".into(), String::new());
+        d.apply_node();
+        assert!(d.node.is_some() && d.user_tree.is_empty(), "a name must start with a letter");
+        d.node.as_mut().expect("still open").name = "sec".into();
+        d.apply_node();
+        d.open_node(NodeEdit::AddNode(vec![0]));
+        d.node.as_mut().expect("the node window").name = "val".into();
+        d.apply_node();
+        d.user_tree[0].children[0].value = "seven".into();
+    }
+    settle(&mut h);
+    click(&mut h, "OK");
+    let tree = &project(&h).root.folders[0].user_tree;
+    assert_eq!((tree[0].name.as_str(), tree[0].children[0].value.as_str()), ("sec", "seven"));
+
+    // Window...: the properties of the window in the folder take the folder's place
+    h.state_mut().apply(Action::NewWorkbook, &ctx);
+    settle(&mut h);
+    let book = project(&h).windows[0].id();
+    h.state_mut().apply(Action::MoveWindow { window: book, folder: vec![0] }, &ctx);
+    h.state_mut().apply(Action::FolderProperties(vec![0]), &ctx);
+    h.state_mut().folder_props.as_mut().expect("open").tab = Tab::Properties;
+    settle(&mut h);
+    click(&mut h, "Window...");
+    assert!(h.state().folder_props.is_none());
+    assert_eq!(h.state().rename.as_ref().expect("Window Properties").window, book);
+}

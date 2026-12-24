@@ -1,7 +1,7 @@
 # Plan: closing the "Not available in Argos yet" list
 
 Written 2026-11-15 at the owner's request, against `main` at `dec7374` (documentation recovery baseline). This is the order in which
-agents work through the 49 greyed items of [greyed-items.md](greyed-items.md) and the other open
+agents work through the 50 greyed items of [greyed-items.md](greyed-items.md) and the other open
 work. Read [HANDOFF.md](../../HANDOFF.md) first, then this file, then **one** brief.
 
 ## The owner's priorities
@@ -225,7 +225,7 @@ Backlog packages: write the brief first (step 3 above).
 - **B16** needs an ADR first (which language, how it reaches the document; T18 "embedded language").
   Argos already exposes its commands through the CLI and the MCP server (ADR 0011, 0013).
 
-## Not planned (`N`, 10 items)
+## Not planned (`N`, 11 items)
 
 These stay grey until the owner asks for them: OLE and Office links (Insert New Object, Links,
 Update Client, Add Word Bookmarks to Analysis Template), Quick Help, Smart Hint Log, and the

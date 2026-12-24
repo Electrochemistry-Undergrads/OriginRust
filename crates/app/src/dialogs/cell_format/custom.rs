@@ -63,6 +63,7 @@ impl Picker {
                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: {name}"))
                 });
                 if response.changed() {
+                    hsl::limit_field(&mut self.draft.channels[index]);
                     self.hsl_active = false;
                     self.draft.rgb_edited();
                     self.sync_hsl();
@@ -76,6 +77,7 @@ impl Picker {
                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("{prefix}: {name}"))
                 });
                 if response.changed() {
+                    hsl::limit_field(&mut self.hsl_channels[index]);
                     self.hsl_active = true;
                     if let Some(color) = self.color() {
                         self.draft = html::Draft::new(color);

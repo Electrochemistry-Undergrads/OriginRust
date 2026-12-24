@@ -25,22 +25,38 @@ pub(crate) fn from_rgb(color: Color) -> [u8; 3] {
     [byte(hue), byte(saturation), byte(light)]
 }
 
+/// Origin's Colors dialog (measured 2026-12-23, 40 typed triples): each typed coordinate
+/// counts as the middle of its step, `min(value + 0.5, 255) / 255`, and each channel is cut off,
+/// not rounded. Saturation 0 is a gray of the luminance.
 pub(crate) fn to_rgb([hue, saturation, luminance]: [u8; 3]) -> Color {
-    let h = (f64::from(hue) / 255.0).rem_euclid(1.0) * 6.0;
-    let s = f64::from(saturation) / 255.0;
-    let l = f64::from(luminance) / 255.0;
-    let chroma = (1.0 - (2.0 * l - 1.0).abs()) * s;
-    let secondary = chroma * (1.0 - (h.rem_euclid(2.0) - 1.0).abs());
-    let (r, g, b) = match h as u8 {
-        0 => (chroma, secondary, 0.0),
-        1 => (secondary, chroma, 0.0),
-        2 => (0.0, chroma, secondary),
-        3 => (0.0, secondary, chroma),
-        4 => (secondary, 0.0, chroma),
-        _ => (chroma, 0.0, secondary),
+    let middle = |v: u8| (f64::from(v) + 0.5).min(255.0) / 255.0;
+    let (h, l) = (middle(hue), middle(luminance));
+    let s = if saturation == 0 { 0.0 } else { middle(saturation) };
+    let high = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let low = 2.0 * l - high;
+    let channel = |h: f64| {
+        let h = h.rem_euclid(1.0);
+        let value = if h < 1.0 / 6.0 {
+            low + (high - low) * h * 6.0
+        } else if h < 0.5 {
+            high
+        } else if h < 2.0 / 3.0 {
+            low + (high - low) * (2.0 / 3.0 - h) * 6.0
+        } else {
+            low
+        };
+        (value * 255.0).floor().clamp(0.0, 255.0) as u8
     };
-    let offset = l - chroma / 2.0;
-    Color::rgb(byte(r + offset), byte(g + offset), byte(b + offset))
+    Color::rgb(channel(h + 1.0 / 3.0), channel(h), channel(h - 1.0 / 3.0))
+}
+
+/// What a number field of Origin's Colors dialog holds after typing: digits only (a minus sign
+/// or a letter is not accepted), and a number above 255 becomes 255. An empty field stays empty.
+pub(crate) fn limit_field(text: &mut String) {
+    text.retain(|c| c.is_ascii_digit());
+    if !text.is_empty() && text.parse::<u8>().is_err() {
+        *text = "255".to_string();
+    }
 }
 
 #[cfg(test)]
@@ -58,24 +74,90 @@ mod tests {
     }
 
     #[test]
-    fn worksheet_hsl_primary_hues_and_wrap_use_the_same_byte_scale() {
-        for (hue, rgb) in [(0, [170, 0, 0]), (85, [0, 170, 0]), (170, [0, 0, 170]), (255, [170, 0, 0])] {
-            assert_eq!(to_rgb([hue, 255, 85]), Color::rgb(rgb[0], rgb[1], rgb[2]));
+    fn hsl_to_rgb_reproduces_every_triple_typed_into_origins_colors_dialog() {
+        for (hsl, rgb) in [
+            ([10, 200, 100], [179, 60, 21]),
+            ([200, 33, 77], [81, 67, 87]),
+            ([85, 255, 127], [0, 255, 2]),
+            ([170, 128, 64], [32, 31, 97]),
+            ([43, 77, 201], [216, 217, 185]),
+            ([0, 255, 128], [255, 4, 1]),
+            ([255, 255, 128], [255, 1, 1]),
+            ([21, 255, 128], [255, 129, 1]),
+            ([127, 254, 129], [4, 254, 254]),
+            ([128, 1, 128], [127, 129, 129]),
+            ([77, 0, 90], [90, 90, 90]),
+            ([200, 0, 255], [255, 255, 255]),
+            ([33, 180, 0], [0, 0, 0]),
+            ([33, 180, 255], [255, 255, 255]),
+            ([99, 99, 99], [60, 138, 87]),
+            ([255, 129, 128], [192, 64, 64]),
+            ([128, 255, 128], [1, 249, 255]),
+            ([5, 129, 128], [192, 80, 64]),
+            ([165, 77, 202], [186, 189, 218]),
+            ([24, 37, 48], [55, 49, 41]),
+            ([187, 29, 109], [107, 96, 122]),
+            ([19, 44, 222], [228, 222, 216]),
+            ([214, 35, 123], [140, 106, 139]),
+            ([46, 217, 30], [51, 56, 4]),
+            ([63, 114, 31], [31, 45, 17]),
+            ([203, 25, 113], [120, 102, 124]),
+            ([23, 68, 148], [177, 151, 119]),
+            ([214, 73, 60], [77, 43, 76]),
+            ([157, 92, 52], [33, 44, 71]),
+            ([96, 190, 49], [12, 86, 32]),
+            ([32, 30, 105], [118, 112, 92]),
+            ([254, 218, 160], [241, 79, 81]),
+            ([238, 232, 185], [248, 122, 171]),
+            ([153, 127, 92], [46, 82, 138]),
+            ([124, 41, 153], [136, 170, 167]),
+            ([253, 175, 229], [247, 211, 213]),
+            ([0, 255, 127], [255, 3, 0]),
+            ([254, 200, 128], [227, 29, 31]),
+            ([42, 255, 128], [254, 255, 1]),
+            ([212, 77, 3], [4, 2, 4]),
+        ] {
+            assert_eq!(to_rgb(hsl), Color::rgb(rgb[0], rgb[1], rgb[2]), "{hsl:?}");
         }
-        // Quantized display coordinates cannot replace an unedited exact RGB seed.
-        let color = Color::rgb(32, 128, 224);
-        assert_eq!(to_rgb(from_rgb(color)), Color::rgb(32, 127, 224));
     }
 
     #[test]
-    fn worksheet_hsl_achromatic_and_lightness_endpoints_are_hue_independent() {
-        for hue in [0, 17, 85, 128, 170, 255] {
-            for level in [0, 1, 51, 128, 254, 255] {
-                assert_eq!(to_rgb([hue, 0, level]), Color::rgb(level, level, level));
-            }
-            assert_eq!(to_rgb([hue, 255, 0]), Color::rgb(0, 0, 0));
-            assert_eq!(to_rgb([hue, 255, 255]), Color::rgb(255, 255, 255));
+    fn rgb_to_hsl_reproduces_every_colour_typed_into_origins_colors_dialog() {
+        for (rgb, hsl) in [
+            ([64, 192, 192], [128, 129, 128]),
+            ([255, 10, 20], [253, 255, 133]),
+            ([7, 10, 20], [160, 123, 14]),
+            ([255, 255, 254], [43, 255, 255]),
+            ([1, 0, 0], [0, 255, 1]),
+            ([10, 20, 30], [149, 128, 20]),
+            ([200, 100, 50], [14, 153, 125]),
+            ([128, 128, 129], [170, 1, 129]),
+            ([17, 34, 51], [149, 128, 34]),
+            ([32, 128, 224], [149, 193, 128]),
+            ([147, 37, 60], [246, 152, 92]),
+            ([214, 84, 175], [225, 156, 149]),
+            ([77, 250, 215], [119, 241, 163]),
+            ([20, 39, 160], [164, 198, 90]),
+            ([174, 179, 254], [167, 249, 214]),
+            ([233, 35, 47], [252, 209, 134]),
+            ([138, 242, 33], [64, 227, 138]),
+            ([31, 158, 228], [143, 200, 130]),
+            ([90, 90, 90], [0, 0, 90]),
+            ([255, 0, 1], [255, 255, 128]),
+            ([0, 0, 0], [0, 0, 0]),
+            ([254, 255, 255], [128, 255, 255]),
+        ] {
+            assert_eq!(from_rgb(Color::rgb(rgb[0], rgb[1], rgb[2])), hsl, "{rgb:?}");
         }
-        assert_eq!(from_rgb(Color::rgb(51, 51, 51)), [0, 0, 51]);
+    }
+
+    #[test]
+    fn a_typed_field_keeps_digits_only_and_stops_at_255() {
+        // Origin 2016: 256 and 300 become 255, "-5" becomes 5, "-7" becomes 7.
+        for (typed, kept) in [("256", "255"), ("300", "255"), ("-5", "5"), ("-7", "7"), ("999999", "255"), ("", "")] {
+            let mut text = typed.to_string();
+            limit_field(&mut text);
+            assert_eq!(text, kept, "{typed:?}");
+        }
     }
 }

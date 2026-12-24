@@ -16,6 +16,7 @@ pub mod info;
 pub mod peak_options;
 pub mod pick;
 pub mod plot;
+mod plot_box;
 pub mod plot_kde2d;
 pub mod read;
 pub mod render;

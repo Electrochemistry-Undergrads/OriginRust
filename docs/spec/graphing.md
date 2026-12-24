@@ -3330,6 +3330,7 @@ Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; 
 
 - **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size, first edge, end) overrides the automatic bins.
 - **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the Hazen rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
+- The ranges, shapes, percentile symbols, connect lines and bars that can be chosen for a box chart: 14.36 (T783).
 - **Not done:** grouped box charts and the data points beside the box need the Group and Subject designations and categorical columns of T10 (`worksheet-ops`); a worksheet with a grouping column is plotted today as one box per Y column only. The Y axis of the box chart follows the automatic rule of T20 (Origin: -5 to 40 for data 1 to 30; Argos -2 to 32); the Y limit of a histogram from 4 is 4.5 as in Origin.
 - `.opj`: both are written as plain columns of their data and the save warns.
 
@@ -4248,6 +4249,81 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   first set column with a warning.
 - Not done: list-style input (a column of members per set), sorting and limiting choices, colouring by set or
   degree, axes with ticks for the two bar charts, Origin's Plot Details.
+
+### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
+
+What the boxes and whiskers of a box chart stand for, their shape, the symbols at percentiles, the outliers, the lines
+from box to box, and bars in place of the boxes. The defaults are the box chart measured in Origin 2016 (14.15), and a
+chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:origin-help/pd-dialog-box-tab],
+[W:origin-help/pd-dialog-percentile-tab], [W:origin-help/pd-dialog-boxchartconline-tab],
+[W:origin-help/pd-dialog-boxchartoutliers-tab], [W:origin-help/pd-dialog-spacing-tab], [W:origin-help/interval-plot],
+[W:origin-help/create-box-chart] and their pictures.
+
+- **Files:** `BoxLook::form` (`argos_core::box_form::BoxForm`; a file without it opens with the defaults, and the
+  defaults are not written), numbers `argos_calc::boxstats`, drawing `crates/plot/src/box_plot.rs`, controls
+  `crates/app/src/dialogs/details_box.rs`. Every box chart of a layer has the same form: one box is one plot, and the
+  controls and options change all of them (`box_form::set_form`). The Fill Box, Data Points and Mean settings of T746
+  stay per plot.
+- **Ranges.** Of the values without the missing ones, with their mean, SD (n - 1), SE = SD / sqrt(n) and the quartiles
+  by the rule of 14.15:
+
+  | Range | From, to | Box | Whisker | Error bar |
+  |---|---|---|---|---|
+  | None | no whiskers | | yes | yes |
+  | SD, SE | mean -/+ coef x SD or SE | yes | yes | yes |
+  | 25%~75% | the quartiles (default of the box) | yes | | |
+  | 10%, 25%, 75%, 90% | the 10th to the 90th percentile, lines at the quartiles | yes | | |
+  | 10%~90%, 5%~95%, 1%~99% | the percentiles | | yes | yes |
+  | Outlier | the outermost values within coef (1.5) interquartile ranges of the quartiles (default of the whisker) | | yes | yes |
+  | Min-Max | the lowest and highest value | | yes | yes |
+  | Constant | mean -/+ coef | yes | yes | yes |
+  | Custom percentile | P and 100 - P | yes | yes | yes |
+  | Confidence interval | mean -/+ t x SE at the probability (95 %) | | yes | yes |
+  | Geometric SD, SE, confidence interval | the same on the logarithms: geometric mean x/÷ the factor | | | yes |
+
+  The Outlier range uses the quartiles whatever the box reaches over (read off the published picture of a box of
+  mean -/+ 3 SE).
+- **Style.** Box; No Box (whiskers, lines and symbols only; the whisker can be drawn on one side); I-shaped (the
+  horizontal lines of the box, the whisker runs through); Diamond; Notched, always from the first to the third quartile,
+  with a notch at median -/+ 1.58 x IQR / sqrt(n) that takes 3/8 of the width on each side (read off the published
+  picture). A notch longer than the box folds back past its end.
+- **Lines and symbols.** Median line (not for a notched box) and mean line; symbols at the maximum, 99 %, the median,
+  1 %, the minimum and at P and 100 - P; the mean symbol; the crosses at the ends of Outlier and Min-Max whiskers, which
+  Origin 2016 draws, can be left out.
+- **Outliers** are the values outside the whiskers (or the error bar). Values more than 3 interquartile ranges below the
+  first or above the third quartile can have a shape and a colour of their own.
+- **Width** in percent of 0.8 of the box spacing (the measured box is 100 %; the published pictures of 20, 40, 50 and
+  80 % fit), or by the number of values: the largest sample 100 %, or a factor in percent for each value, never above
+  100 %. The caps are 0.1 of the spacing as measured, or a percent of the box width.
+- **Connect lines** join the means, the medians or percentiles of the boxes that follow each other; a column without
+  numbers is passed over. The automatic Y axis reaches them. In a grouped box chart they join the boxes of one subgroup, or without "Connect within
+  Subgroup" all boxes from left to right.
+- **Bars** (Type Bar) as high as the mean, N, median, minimum, maximum, sum, SD, SE or geometric mean, from 0. The error
+  bar stands on the top of the bar, as the page describes it: Plus above the top, Minus below it, Both on both sides. SD,
+  SE, Constant and the confidence interval are a distance (half the range of the table) from the top of the bar. The
+  other ranges stay at their places among the data, and a half that would end on the wrong side of the top is not drawn
+  (the 90th percentile lies below the bar of the maximum). N, sum, SD and SE are not on the scale of the data: such a bar
+  starts without an error bar, takes only the four ranges that are a distance, and has no outliers and no connect lines.
+- **Axis.** An automatic Y axis reaches everything that is drawn of a box. The brackets of a comparison plot
+  (`docs/spec/statistics.md`, section 23) stand above it.
+- **Logarithmic axis.** A quartile, percentile, whisker end or outlier at or below zero cannot be shown, and the part that
+  ends there is left out, as before. An end that is computed as a distance (the mean less an SD, the notch) is drawn to
+  the end of the axis.
+- **Window:** Plot Details > Box, Percentile, Outliers and Connect Lines. **CLI and MCP:** `--box-style`, `--box-range`,
+  `--whisker-range`, `--box-width`, `--box-bar`, `--box-error`, `--box-percentiles`, `--box-outliers` and
+  `--box-connect` with `-t box` or `-t grouped-box`, with `--graph` for a graph that is there, and with `argos export`;
+  the `plot` tool's style has the same names with `_`.
+- **Not measured** (Argos's choices): everything above except the defaults, and in particular: 10-25-75-90 draws the box
+  from 10 to 90 %; Constant is about the mean; the diamond is widest halfway up and its median line ends at its edge; a
+  whisker that ends inside the box starts at the middle; the crosses only for Outlier and Min-Max; bars stand on 0; which
+  error bars are a distance and which are places among the data; no error bar at first on bars of N, sum, SD and SE; bars
+  have no percentile symbols and no outliers until asked; what a logarithmic axis leaves out and what it cuts;
+  the scale of the width by sample size; connect lines lie in front of the boxes; choosing another range sets its factor
+  back.
+- **Not done:** the types that show data beside or in place of the box, binned data points, box width and X position from
+  column label rows, labels of the boxes, Connect Data Points, line styles of the whiskers, caps, median and mean of their
+  own, a legend of the parts of a box, the interval plot themes. An imported `.opj` box chart keeps the defaults: the
+  places of these settings in the file are not known.
 
 ## 15. Multi-panel graphs (P0, GP-PAN-01)
 
@@ -9752,7 +9828,7 @@ usual values, so that new graphs and older `.argos` files draw as before.
 | `PlotDecor.colors` | a colour list taken row by row, by the number or the text in a column, or by levels |
 | `PlotDecor.size_per_value` | symbol size in points per unit of the size column |
 | `FillUnderMode::ToNextPlot` (T746) | Plot Details > Line, Fill to next data plot: the area between a plot and the next one of its layer; the last has none |
-| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own |
+| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own. `BoxLook.form` (T783): 14.36 |
 | `PlotDecor.distribution_curve` (T746) | Plot Details > Distribution of a histogram: a normal or lognormal curve fitted to the values, scaled to counts |
 | `BarSpacing.by_group` | only columns of one group stand side by side; another column takes the whole room |
 | `HistogramStyle.gap_pct`, `ErrorStyle` colour, width, `band`, `minus_column` | gap between bins; errors with their own look, as a band, or with another column for the lower half |

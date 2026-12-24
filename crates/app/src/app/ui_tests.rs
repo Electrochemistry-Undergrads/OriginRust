@@ -1165,7 +1165,7 @@ fn the_fit_window_fits_with_errors_in_x_and_y() {
     };
     let mut h = start(vec![decays_file("fitodr")]);
     let book = project(&h).workbooks().next().unwrap().id;
-    let a = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("a").unwrap().id;
+    let a = project(&h).workbooks().next().unwrap().sheets[0].column_by_name("B").unwrap().id;
     h.state_mut().doc.apply("Add errors", |p| {
         let ids = [p.new_column_id(), p.new_column_id()];
         let ws = &mut p.workbook_mut(book).unwrap().sheets[0];
@@ -1199,11 +1199,11 @@ fn the_fit_window_fits_with_errors_in_x_and_y() {
     let rout = "Robust fit, leave out outliers (ROUT)";
     click(&mut h, "Parameters");
     click(&mut h, rout);
-    click(&mut h, "Done");
+    click(&mut h, "Fit");
     let problem = h.state().fit.as_ref().map(|d| d.problem_for_test().unwrap_or_default());
     assert!(problem.as_ref().is_some_and(|p| p.contains("ROUT does not work")), "{problem:?}");
     click(&mut h, rout);
-    click(&mut h, "Done");
+    click(&mut h, "Fit");
     assert!(h.state().fit.is_none());
     let sheet = |h: &Harness<'static, ArgosApp>, name: &str| {
         project(h).workbooks().next().unwrap().sheets.iter().find(|s| s.name == name).cloned().unwrap()

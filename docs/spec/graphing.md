@@ -8709,40 +8709,90 @@ toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the
 `integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
 passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
 
-## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07)
+## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07; settings and output T788, 2026-12-24)
 
-Measured in Origin (the gadget's X-Function with its dialog opened and read control by control, and the
-graph it draws exported as a picture) on synthetic ramps. It reuses the Integrate gadget's range.
+Two sources. **Measured** in Origin on synthetic ramps (the gadget's X-Function with its dialog opened and read control
+by control, and the graph it draws exported as a picture). **Published**: OriginLab's pages
+[The Rise Time Gadget](https://docs.originlab.com/origin-help/gadget-risetime/),
+[addtool_rise_time](https://docs.originlab.com/x-function/ref/addtool_rise_timepro/) and the tutorials
+[Rise Time Gadget](https://docs.originlab.com/tutorials/risetime-gadget/) and
+[Rise Time](https://docs.originlab.com/tutorials/risetime/), with the results and graphs in their pictures.
 
-- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers. Origin first
-  shows a settings window; Argos has none. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave
-  0.6 to 4.6). The range is shaded light yellow.
-- **Origin's settings (dialog, tabs ROI Box, Rise Range, Quantities, Output To, Display on Graph, Advanced):**
-  Tool Rise Time or Fall Time; Method Linear Search (others: Histogram, Largest Triangle); high and low state
-  level, each Auto (default) or typed; rise range From 10 % to 90 % of the step height; the quantities VMin,
-  VMax, dV, VrefMin, VrefMax, dVref, T1, T2, dT, Velocity, MaxVelocity, noise levels; output to the Script
-  Window, Results Log or the worksheet; on the graph the State Level, Rise Time and Rise Range indicators;
-  Advanced: Low and High Level Determine (Average or Maximal Mean), smoothing points 50, tolerance 0.03 %.
-  Argos keeps the defaults (10 %, 90 %, Linear Search, Auto levels) and none of these are editable.
-- **What it measures** (`argos_calc::risetime::rise_time`), inside the range (the first unbroken run of rows
-  whose X lies in it):
-  - The state levels are the plateaus, not the extremes: on a curve with a plateau of 12 after an overshoot to
-    14 and a base of 2, Origin reported levels 2 and 12 (rise range 8). Argos takes the mean of the fullest of
-    100 equal Y bins in the lower half and in the upper half of the range (Origin's exact rule, "Average", is
-    not known).
-  - The reference levels are 10 % and 90 % of the step height above the low state.
-  - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - A missing point inside the step is skipped and the line joins its neighbours (T748, own rule, as in the level
-    crossings and the integral).
-  - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
-    2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.
-- **What it draws:** red lines at the two state levels across the range (Origin draws the state levels; Argos
-  also draws the reference levels), red filled squares at the two crossings, and the labels "Rise Time=1.6"
-  and "Rise Range=8" (six significant digits) above the range, or "Rise Time: no step in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
-- **Not measured:** Fall Time on a falling curve through Origin, the Histogram and Largest Triangle methods,
-  Maximal Mean, typed state levels, the output sheet columns and Results Log text (they cannot be read through
-  automation; the Origin session shared with other runs made GUI pictures unreliable).
+- **Opening (measured):** on the selected plot of the active layer, or its first visible plot of numbers. The settings
+  window comes first; Cancel leaves no gadget. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave 0.6 to
+  4.6) and is shaded light yellow. It is Origin's ROI box without its Y extent and works as the Integrate gadget's range.
+- **Measured results, kept as tests:** a ramp from 0 to 10 over x = 2 to 4 gave the time 1.6 (crossings 2.2 and 3.8) and the
+  rise range 8; the same ramp from 2 to 12 with an overshoot to 14 gave the state levels 2 and 12, 1.6 and 8.
+- **Settings window and Preferences...** (`crates/app/src/gadget_rise.rs`; tabs, names, order and defaults as published):
+  - ROI Box: X Scale From and To, Fixed (Prevent moving by ROI), Tool, Method.
+  - Rise Range or Fall Range: High and Low State Level, each Auto (shows the level found) or typed; From (%) 10 and
+    To (%) 90 of the step height.
+  - Quantities: Dataset Identifier, VMin, VMax, VrefMin, VrefMax, T1, T2 and dT on; dV, dVref, Velocity, MaxVelocity, e1 and
+    e2 off.
+  - Output To: Results Log and Append to Worksheet, both on (own choice: Origin's default is its Script Window only, which
+    Argos does not have).
+  - Display on Graph: State Level on, Rise Time and Rise Range off.
+  - Advanced: Low and High Level Determine, Smooth Points 50 (1 to 200), Smooth Points on Rising Area 1 (1 to 50),
+    Tolerance 0.03, Number of Bins 256, Noise Level Unit.
+  - A line under the tabs shows the result of the settings as they stand (own addition). OK applies them to the open gadget. They
+    are view settings: no undo step, not saved with the project, as for the other gadgets.
+- **What it measures** (`argos_calc::risetime::rise_time`), inside the range (the first unbroken run of rows whose X lies in
+  it). Points without a number are left out and the line joins their neighbours (T748, own rule). X that runs downwards
+  is read from its small end.
+  - **Tool:** Rise Time, Fall Time, or Auto (own, the default): a rise when the range does not end lower than it starts.
+    Origin's list has no Auto and starts with Rise Time.
+  - **Linear Search, Average** (default): the curve is smoothed by adjacent averaging over Smooth Points; the state levels are the
+    means of the first 1 % and of the last 1 % of the points (at least one point; `n / 100` rounded down).
+  - **Linear Search, Maximal Mean:** the smallest and the largest value of the smoothed curve. Low and High Level Determine
+    are chosen apart.
+  - **Which rows the smoothing sees (inferred from the published pictures):** the rows of the range, with a window that shrinks
+    evenly at its ends, as `smooth` does with boundary None. Below 200 points the Average levels are then the first
+    and the last value themselves. The tutorial's printed VMin -0.22525 is the single low sample at time 415 of a base
+    with noise near 0.1, and the high level 3.77 in its picture is the single low sample at 480; a mean of 50 points
+    around time 415 would not be below about 0. Both measured ramps come out right with this rule too. (Until T788 the levels were the fullest of 100 bins.)
+  - **Histogram:** equal bins from the smallest to the largest value; the mean of the values in the fullest bin of the
+    lower 40 % of the bins, and of the upper 40 %. No smoothing. Of equally full bins the outermost counts (own rule).
+  - **Largest Triangle:** the Y of the point farthest above and of the point farthest below the line from the first to
+    the last point. No smoothing and no typed levels. With no point off the line the levels are the end values.
+  - **Reference levels:** low + From % and low + To % of the step height.
+  - **Crossings:** straight interpolation between neighbouring points: the first crossing of the far reference level, and the
+    last crossing of the near one before it. A noise peak that touches the near level earlier is therefore not the
+    start. The help page's printed run agrees: T1 is 759.13545, although the curve in its picture reaches 1.22 at time
+    752, above the printed VrefMin 1.20935. (Until T788 the first crossing counted; on a clean step it is the same one.)
+  - **Smooth Points on Rising Area:** the crossings and the velocities are taken on the curve smoothed with that many
+    points.
+  - **T1, T2, dT:** the times at the low and at the high reference level, so T1 is after T2 in a fall; dT is their distance.
+  - **Velocity** = dVref / dT. **MaxVelocity** = the steepest segment of the curve between the crossings, in the direction of the
+    step (own reading of "maximum derivative value between T1 and T2"). Both are positive; missing for a step
+    without width.
+  - **e1, e2** (own reading of "noise level at the baseline region"): the standard deviation of the points before and after the step, on
+    its low and on its high side, or that in percent of the step height.
+  - **Tolerance** (own reading of "any level below this will be treated as noise"): for Linear Search and Histogram a step
+    lower than this percentage of the Y extent of the range counts as no step.
+  - **Refusals** are named in the label: too few points, no step, no rise or no fall between the reference levels.
+- **What it draws** (published pictures): the two state levels in red across the range; with Rise Range the two reference
+  levels, with Rise Time the two crossing times, in blue across the whole frame; red squares with a black edge at the crossings;
+  the labels "Rise Time=1.6" and "Rise Range=8" (Fall Time, Fall Range) with up to five decimals, as Origin prints
+  26.53487. Numbers below 0.01 get six significant digits (own rule).
+- **New Output:**
+  - A row in the sheet Result of a workbook with the long name `<graph>-QkRiseTime` (published name), one undo step. The
+    columns have the names of the quantities, such as "Rise Time(dT)". A later output with other quantities, or of a fall
+    after a rise, adds the columns it needs and leaves the other cells empty (own rule).
+  - A block in the Results Log with the published layout: "Results of Rise Time", then a line for each quantity.
+- **Menu (published list):** New Output, New Output for All Curves (N) and for All Layers (L) (each visible plot of numbers, over
+  the same place on the page; plots without a step are named in a message), Go to Report Worksheet, Change Data (the plots of the
+  layer), Expand to Full Plot(s) Range, Fix ROI Position, Preferences..., Delete (Esc). Grey: Output to Clipboard,
+  Save Theme..., Save as <default>, Load Theme.
+- **How it was checked:** the measured ramps; `tools/rise-time-ref.py`, the published algorithm written apart in numpy, on noisy
+  steps for every method, rise and fall (`crates/calc/tests/rise_time_reference.rs`, 1e-9); the two printed result blocks
+  of Origin's pages (levels to reference levels, crossings and time). Their data are a sample file of Origin
+  that the pages do not hold, so the levels themselves are not reproduced.
+- **Not measured:** the window of the smoothing (inferred, above) and whether the first and last 1 % are rounded down; equally full
+  bins, and whether a bin counts with its middle or with the mean of its values; the exact meaning of the tolerance, the noise levels and
+  MaxVelocity; the sheet after a change of the quantities; which part of another layer an output for all layers reads.
+- **Not done:** the indicator's size, symbol and colours, the fill colour, Show Tool Name, a typed result sheet name, the
+  forms of the dataset identifier, When Graph Scale Changes, themes. The gadget has no command of its own in the CLI or
+  MCP, as the other gadgets.
 
 ## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, measured in part 2026-12-07)
 

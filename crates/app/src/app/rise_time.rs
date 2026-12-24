@@ -49,6 +49,8 @@ impl ArgosApp {
     /// Opens the Preferences window with the settings of the gadget.
     pub(super) fn open_rise_prefs(&mut self, graph: WindowId, starting: bool) {
         let Some(g) = self.rise_gadget(graph).copied() else { return };
+        // A settings window another gadget left open.
+        self.gadget_prefs = None;
         self.rise_prefs = Some(RisePrefs {
             graph,
             from: g.x0.min(g.x1),

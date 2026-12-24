@@ -75,6 +75,8 @@ pub enum LabelRow {
     Sparklines,
     /// The Categories row (T187): the categories of a categorical column, read-only.
     Categories,
+    /// The Filter row (T92): the worksheet filter's condition, read-only.
+    Filter,
     /// A user parameter row, by name.
     Param(String),
 }

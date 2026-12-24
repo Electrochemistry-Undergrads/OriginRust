@@ -306,3 +306,56 @@ fn the_categories_row_lists_a_categorical_columns_categories() {
 fn grid_has_text(h: &Harness<'static, ArgosApp>, text: &str) -> bool {
     h.query_all_by_value(text).next().is_some()
 }
+
+#[test]
+fn the_filter_switch_shows_the_worksheet_filters_condition() {
+    let mut h = start(vec![data_file("corner-filter")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let b = column_id(&h, "B");
+    let book = project(&h).locate(b).unwrap().0.id;
+    // Off on a new sheet; the switch shows an empty row below F(x)=.
+    assert!(h.query_by_label("Filter").is_none());
+    let corner = egui::pos2(text_pos(&h, "Long Name").x, text_pos(&h, "A(X1)").y);
+    right_click_at(&mut h, corner);
+    menu_entry(&h, "Filter").click();
+    settle(&mut h);
+    assert!(text_pos(&h, "Filter").y > text_pos(&h, "F(x)=").y);
+    assert!(h.query_by_label("B Filter").is_some());
+    assert_eq!(h.state().doc.undo_label(), Some("Worksheet view"));
+    let ctx = h.ctx.clone();
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("Filter").is_none());
+    // Adding a filter shows the row with the condition under the column it reads.
+    h.state_mut().doc.apply("Filter rows", |p| p.set_row_filter(book, 0, "col(B) > 3").unwrap());
+    settle(&mut h);
+    assert!(h.query_by_label("col(B) > 3").is_some());
+    // The cell is copied but not edited.
+    h.query_by_label("B Filter").unwrap().click();
+    settle(&mut h);
+    let row = LabelRow::Filter;
+    assert_eq!(cells(&h), Sel::Label { column: b, row });
+    h.event(egui::Event::Text("x".into()));
+    settle(&mut h);
+    assert!(h.state().books[&book].editing_label.is_none());
+    h.state_mut().apply(Action::Cells { book, op: CellOp::Clear }, &ctx);
+    h.state_mut().apply(Action::Cells { book, op: CellOp::Copy(CopyKind::Plain) }, &ctx);
+    assert_eq!(h.state().copied, "col(B) > 3");
+    assert_eq!(h.state().doc.undo_label(), Some("Filter rows"));
+    // A disabled filter says so; a hidden row leaves the filter in place; the sheet keeps both.
+    h.state_mut().apply(Action::ToggleRowFilter(book), &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("(OFF)col(B) > 3").is_some());
+    h.state_mut().apply(Action::Sheet { book, op: SheetOp::ToggleView(ViewSwitch::Filter) }, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("(OFF)col(B) > 3").is_none());
+    let path = data_file("corner-filter-roundtrip").with_extension("argos");
+    assert!(h.state_mut().save_to(path.clone()));
+    let mut reopened = start(vec![path]);
+    show_window(&mut reopened, "Book1 - sample.csv");
+    let sheet = project(&reopened).locate(b).unwrap().1;
+    assert!(!sheet.view.filter_row && sheet.filter.is_some());
+    h.state_mut().apply(Action::Undo, &ctx);
+    settle(&mut h);
+    assert!(h.query_by_label("(OFF)col(B) > 3").is_some());
+}

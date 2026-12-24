@@ -3,17 +3,20 @@
 //! For a library function without a hand-written guess (and for a few guesses that only work for data near zero) shapes
 //! of the size of the data are tried: places and widths are parts of the X range or of the peak found in the data,
 //! rates one over a width, exponents plain numbers. Every parameter in which the function is linear is solved by least
-//! squares for each trial, so no unit of Y enters. The trial with the smallest sum of squares starts the fit. Moving
-//! the data or changing their unit changes every trial in the same way, and the same one wins. See
+//! squares for each trial, so no unit of Y enters. Moving the data or changing their unit changes every trial in the same
+//! way. A parameter that is held, or whose starting value was typed, is known: it has that value in every trial, and the
+//! others are solved with it. The best few different trials are fitted, and `choose.rs` takes the one that ends best. See
 //! `docs/spec/fitting.md`, section 5.
 
-use std::sync::Arc;
-
-use crate::library::{PeakGuess, min_max, peak_guess, sine_guess, sorted};
-use crate::nlsf::{FitFunction, FitOptions, Fitter, InitFn};
+use crate::choose::Starts;
+use crate::library::{PeakGuess, min_max, peak_guess_way, sine_guess};
+use crate::nlsf::{FitFunction, FitOptions, Fitter};
 
 /// Points used to compare trials; more are thinned out.
 const POINTS: usize = 200;
+
+/// Trials that are fitted for a while.
+const KEPT: usize = 8;
 
 /// How the trial values of one parameter are found.
 #[derive(Clone, Copy)]
@@ -46,12 +49,21 @@ enum Try {
 }
 
 /// The data as the trials see them.
-struct Data {
+#[derive(Clone)]
+pub(crate) struct Data {
     /// Sorted by x; all points.
     x: Vec<f64>,
     y: Vec<f64>,
+    /// The square roots of the weights.
+    sw: Vec<f64>,
+    /// The values of the parameters that are held or were typed.
+    known: Vec<Option<f64>>,
     lo: f64,
     span: f64,
+    /// Zero and unit of the powers of x in a closed solution: those of the data, or 0 and 1 where one of its
+    /// coefficients is known.
+    zero: f64,
+    unit: f64,
     /// Largest |x|.
     big: f64,
     /// Smallest positive x (1 without one).
@@ -60,19 +72,45 @@ struct Data {
 }
 
 impl Data {
-    fn new(x: &[f64], y: &[f64]) -> Option<Data> {
+    pub(crate) fn new(func: &FitFunction, x: &[f64], y: &[f64], sw: &[f64]) -> Option<Data> {
         if x.is_empty() {
             return None;
         }
-        let (x, y) = sorted(x, y);
+        let mut order: Vec<usize> = (0..x.len()).collect();
+        order.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+        let sorted = |v: &[f64]| order.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        let (x, y, sw) = (sorted(x), sorted(y), sorted(sw));
         let (lo, hi) = (x[0], x[x.len() - 1]);
         let span = hi - lo;
         if !(span > 0.0 && span.is_finite()) {
             return None;
         }
+        let known: Vec<Option<f64>> = func.params.iter().map(|p| Some(p.initial).filter(|v| v.is_finite())).collect();
+        let (zero, unit) = if known.iter().any(Option::is_some) { (0.0, 1.0) } else { (lo, span) };
         let small = x.iter().copied().find(|v| *v > 0.0).unwrap_or(1.0);
-        let peak = peak_guess(&x, &y);
-        Some(Data { big: lo.abs().max(hi.abs()), x, y, lo, span, small, peak })
+        let peak = peak_guess_way(&x, &y, None);
+        Some(Data { big: lo.abs().max(hi.abs()), x, y, sw, known, lo, span, zero, unit, small, peak })
+    }
+
+    /// The data without the points that hardly count (a hundredth of the middle weight), or `None` if there are none. One
+    /// far outlier with an honest large error would else decide the peak and the closed solutions, which know no weights.
+    fn without_light_points(&self) -> Option<Data> {
+        let mut middle = self.sw.clone();
+        middle.sort_by(f64::total_cmp);
+        let least = 0.1 * middle[middle.len() / 2];
+        let keep: Vec<usize> = (0..self.sw.len()).filter(|&i| self.sw[i] >= least).collect();
+        if keep.len() == self.sw.len() || keep.len() < 3 {
+            return None;
+        }
+        let take = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        let (x, y, sw) = (take(&self.x), take(&self.y), take(&self.sw));
+        let peak = peak_guess_way(&x, &y, None);
+        Some(Data { x, y, sw, peak, ..self.clone() })
+    }
+
+    /// The trial values `t` of parameter `j`, or the one that is known.
+    fn or_known(&self, j: usize, t: &[f64]) -> Vec<f64> {
+        self.known[j].map_or_else(|| t.to_vec(), |v| vec![v])
     }
 
     fn at(&self, t: f64) -> f64 {
@@ -104,10 +142,10 @@ impl Data {
     }
 
     /// The points on which trials are compared: all, or evenly thinned with extra points around the peak.
-    fn points(&self) -> (Vec<f64>, Vec<f64>) {
+    pub(crate) fn points(&self) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let n = self.x.len();
         if n <= POINTS {
-            return (self.x.clone(), self.y.clone());
+            return (self.x.clone(), self.y.clone(), self.sw.clone());
         }
         let near = |t: f64| self.x.partition_point(|v| *v < self.peak.xc + t * self.peak.fwhm).min(n - 1);
         let (a, b) = (near(-2.0), near(2.0));
@@ -118,7 +156,8 @@ impl Data {
             .collect();
         idx.sort_unstable();
         idx.dedup();
-        (idx.iter().map(|&i| self.x[i]).collect(), idx.iter().map(|&i| self.y[i]).collect())
+        let take = |v: &[f64]| idx.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        (take(&self.x), take(&self.y), take(&self.sw))
     }
 }
 
@@ -174,17 +213,32 @@ pub(crate) fn solve(columns: &[Vec<f64>], b: &[f64], rank: f64) -> Vec<f64> {
     c
 }
 
+/// [`solve`] in which some coefficients are known.
+fn solve_known(columns: &[Vec<f64>], b: &[f64], known: &[Option<f64>]) -> Vec<f64> {
+    let mut rest = b.to_vec();
+    for (c, v) in columns.iter().zip(known) {
+        if let Some(v) = v {
+            rest.iter_mut().zip(c).for_each(|(r, c)| *r -= v * c);
+        }
+    }
+    let open: Vec<Vec<f64>> = columns.iter().zip(known).filter(|k| k.1.is_none()).map(|k| k.0.clone()).collect();
+    let mut found = solve(&open, &rest, RANK).into_iter();
+    known.iter().map(|k| k.or_else(|| found.next()).unwrap_or(0.0)).collect()
+}
+
 /// Fills in the parameters of `p` that are NaN by linear least squares, within their bounds, and gives the sum of
 /// squares of the whole. `None` where the function is not defined at every point.
-fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64]) -> Option<f64> {
+fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64], sw: &[f64]) -> Option<f64> {
+    // Already times the square roots of the weights.
     let values = |p: &[f64]| -> Option<Vec<f64>> {
-        x.iter().map(|&x| Some(func.eval(p, x)).filter(|v| v.is_finite())).collect()
+        x.iter().zip(sw).map(|(&x, w)| Some(w * func.eval(p, x)).filter(|v| v.is_finite())).collect()
     };
+    let y: Vec<f64> = y.iter().zip(sw).map(|(y, w)| y * w).collect();
     let mut open: Vec<usize> = (0..p.len()).filter(|&j| p[j].is_nan()).collect();
     for &j in &open {
         p[j] = 0.0;
     }
-    for (v, s) in p.iter_mut().zip(&func.params) {
+    for (v, s) in p.iter_mut().zip(&func.params).filter(|(_, s)| !s.fixed) {
         *v = v.max(s.lower.unwrap_or(f64::NEG_INFINITY)).min(s.upper.unwrap_or(f64::INFINITY));
     }
     if p.iter().any(|v| !v.is_finite()) {
@@ -216,37 +270,55 @@ fn complete(func: &FitFunction, p: &mut [f64], x: &[f64], y: &[f64]) -> Option<f
         }
         open.retain(|j| !out.contains(j));
     }
-    let cost = values(p)?.iter().zip(y).map(|(f, y)| (y - f) * (y - f)).sum::<f64>();
+    let cost = values(p)?.iter().zip(&y).map(|(f, y)| (y - f) * (y - f)).sum::<f64>();
     cost.is_finite().then_some(cost)
 }
 
-/// The trial with the smallest sum of squares. NaN in a trial stands for a linear parameter.
-fn best(func: &FitFunction, d: &Data, trials: impl IntoIterator<Item = Vec<f64>>) -> Option<Vec<f64>> {
-    let (x, y) = d.points();
-    let mut best: Option<(f64, Vec<f64>)> = None;
-    for mut p in trials {
-        if let Some(cost) = complete(func, &mut p, &x, &y)
-            && best.as_ref().is_none_or(|b| cost < b.0)
-        {
-            best = Some((cost, p));
+/// The best trials that differ from each other, by their sums of squares. NaN in a trial stands for a linear parameter.
+fn kept(func: &FitFunction, d: &Data, trials: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
+    let (x, y, sw) = d.points();
+    // The shapes: the parameters that a trial sets.
+    let mut all: Vec<(f64, Vec<f64>, Vec<f64>)> = Vec::new();
+    for shape in trials {
+        let mut p = shape.clone();
+        if let Some(cost) = complete(func, &mut p, &x, &y, &sw) {
+            all.push((cost, shape, p));
         }
     }
-    best.map(|b| b.1)
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let spread: Vec<f64> = (0..func.params.len())
+        .map(|j| {
+            let (lo, hi) = all.iter().map(|t| t.1[j]).fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            hi - lo
+        })
+        .collect();
+    let mut out: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
+    for (_, shape, p) in all {
+        let differs = |other: &[f64]| shape.iter().zip(other).zip(&spread).any(|((a, b), s)| (a - b).abs() > 0.2 * s);
+        if out.iter().all(|(o, _)| differs(o)) {
+            out.push((shape, p));
+            if out.len() == KEPT {
+                break;
+            }
+        }
+    }
+    out.into_iter().map(|o| o.1).collect()
 }
 
 /// Varies the lengths `which` one by one by factors that shrink, with all other parameters solved each time. Three
 /// exponentials lie in a long flat valley, along which the fit itself, changing all parameters at once, only crawls.
 fn refined(func: &FitFunction, d: &Data, start: Vec<f64>, which: &[usize]) -> Vec<f64> {
-    let (x, y) = d.points();
+    let (x, y, sw) = d.points();
     let cost_of = |p: &[f64]| {
-        let mut q: Vec<f64> = p.iter().enumerate().map(|(j, v)| if which.contains(&j) { *v } else { NAN }).collect();
-        complete(func, &mut q, &x, &y).map(|c| (c, q))
+        let keep = |j: usize| which.contains(&j) || d.known[j].is_some();
+        let mut q: Vec<f64> = p.iter().enumerate().map(|(j, v)| if keep(j) { *v } else { NAN }).collect();
+        complete(func, &mut q, &x, &y, &sw).map(|c| (c, q))
     };
     let Some(mut now) = cost_of(&start) else { return start };
     let mut factor = 1.4f64;
     for _ in 0..300 {
         let before = now.clone();
-        for &j in which {
+        for &j in which.iter().filter(|&&j| d.known[j].is_none()) {
             for f in [factor, 1.0 / factor] {
                 let mut p = now.1.clone();
                 p[j] *= f;
@@ -274,11 +346,13 @@ fn refined(func: &FitFunction, d: &Data, start: Vec<f64>, which: &[usize]) -> Ve
     now.1
 }
 
-/// Every combination of the trial values of the parameters.
-fn combinations(kinds: &[Try], d: &Data) -> Vec<Vec<f64>> {
+/// Every combination of the trial values of the parameters; those in `known` have one value only.
+fn combinations(kinds: &[Try], d: &Data, known: &[Option<f64>]) -> Vec<Vec<f64>> {
     let mut all: Vec<Vec<f64>> = vec![Vec::new()];
-    for &kind in kinds {
+    for (j, &kind) in kinds.iter().enumerate() {
+        let known = known.get(j).copied().flatten();
         let values: Vec<f64> = match kind {
+            _ if known.is_some() => known.into_iter().collect(),
             Try::Linear => vec![f64::NAN],
             Try::Same(_) => Vec::new(),
             Try::At(t) | Try::MinusAt(t) | Try::Width(t) | Try::Rate(t) | Try::Size(t) | Try::PerSize(t) => {
@@ -292,7 +366,10 @@ fn combinations(kinds: &[Try], d: &Data) -> Vec<Vec<f64>> {
         all = all
             .iter()
             .flat_map(|p| {
-                let same = if let Try::Same(k) = kind { vec![p[k]] } else { values.clone() };
+                let same = match kind {
+                    Try::Same(k) if known.is_none() => vec![p[k]],
+                    _ => values.clone(),
+                };
                 same.into_iter().map(move |v| p.iter().copied().chain([v]).collect())
             })
             .collect();
@@ -359,30 +436,29 @@ fn plan(name: &str) -> Option<Plan> {
         "Pow2P3" => grid(&[PerBetween(&[0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.3]), Number(&[0.2, 0.5, 1.0, 2.0, 4.0])]),
         "BlNeld" => Some(Plan::Own(|_, d| {
             let mut out = Vec::new();
-            for c in [0.3, 0.7, 1.5, 3.0] {
-                for f in [0.5, 1.0, 1.7, 2.5] {
+            for c in d.or_known(2, &[0.3, 0.7, 1.5, 3.0]) {
+                for &f in &d.or_known(3, &[0.5, 1.0, 1.7, 2.5]) {
                     out.extend(power_of_y(d, c, |x| x.powf(f)).map(|(a, b)| vec![a, b, c, f]));
                 }
             }
             out
         })),
         "BlNeldSmp" => Some(Plan::Own(|_, d| {
-            [0.2, 0.4, 0.7, 1.0, 1.5, 2.5, 4.0, -0.5, -1.0, -2.0]
-                .iter()
-                .filter_map(|&c| {
-                    let (a, b) = power_of_y(d, c, |x| (x - d.lo) / d.span)?;
-                    Some(vec![a - b * (d.lo / d.span), b / d.span, c])
+            d.or_known(2, &[0.2, 0.4, 0.7, 1.0, 1.5, 2.5, 4.0, -0.5, -1.0, -2.0])
+                .into_iter()
+                .filter_map(|c| {
+                    let (a, b) = power_of_y(d, c, |x| (x - d.zero) / d.unit)?;
+                    Some(vec![a - b * (d.zero / d.unit), b / d.unit, c])
                 })
                 .collect()
         })),
         "FarazdaghiHarris" => Some(Plan::Own(|_, d| {
-            EXPONENTS.iter().filter_map(|&c| power_of_y(d, 1.0, |x| x.powf(c)).map(|(a, b)| vec![a, b, c])).collect()
+            let c = d.or_known(2, EXPONENTS).into_iter();
+            c.filter_map(|c| power_of_y(d, 1.0, |x| x.powf(c)).map(|(a, b)| vec![a, b, c])).collect()
         })),
         "LangmuirEXT2" => Some(Plan::Own(|_, d| {
-            EXPONENTS
-                .iter()
-                .filter_map(|&c| power_of_y(d, 1.0, |x| x.powf(c)).map(|(a, b)| vec![a, b, c + 1.0]))
-                .collect()
+            let c = d.known[2].map_or_else(|| EXPONENTS.to_vec(), |v| vec![v - 1.0]).into_iter();
+            c.filter_map(|c| power_of_y(d, 1.0, |x| x.powf(c)).map(|(a, b)| vec![a, b, c + 1.0])).collect()
         })),
         "LangmuirEXT1" => Some(Plan::Own(|_, d| {
             let mut out = Vec::new();
@@ -420,23 +496,35 @@ fn plan(name: &str) -> Option<Plan> {
         }
         "Exp2PMod1" => grid(&[Linear, Rate(BOTH_RATES)]),
         "Exp2PMod2" => Some(Plan::Own(|_, d| {
-            let c = log_line(d, &[|_| 1.0, |u| u]);
-            vec![vec![c[0] - c[1] * (d.lo / d.span), c[1] / d.span]]
+            let c = log_line(d, &[|_| 1.0, |u| u], &d.known);
+            vec![vec![c[0] - c[1] * (d.zero / d.unit), c[1] / d.unit]]
         })),
         "ExpGrowth" => Some(Plan::Own(|_, d| {
-            let c = log_line(d, &[|_| 1.0, |u| u]);
-            let k = c[1] / d.span;
-            vec![vec![d.lo - c[0] / k, k]]
+            let c = log_line(d, &[|_| 1.0, |u| u], &[None, d.known[1]]);
+            let k = c[1] / d.unit;
+            vec![vec![d.zero - c[0] / k, k]]
         })),
         "Exp3P2" => Some(Plan::Own(|_, d| {
-            let c = log_line(d, &[|_| 1.0, |u| u, |u| u * u]);
+            let c = log_line(d, &[|_| 1.0, |u| u, |u| u * u], &d.known);
             vec![shifted_square(d, c[0], c[1], c[2]).to_vec()]
         })),
-        "Exp3P1" => Some(Plan::Own(|_, d| log_poles(d).into_iter().map(|(_, b, p)| vec![NAN, b, -p]).collect())),
-        "Exp3P1Md" => Some(Plan::Own(|_, d| log_poles(d).into_iter().map(|(a, b, p)| vec![a, b, -p]).collect())),
+        "Exp3P1" => Some(Plan::Own(|_, d| {
+            log_poles(d, None, d.known[1], d.known[2].map(|v| -v))
+                .into_iter()
+                .map(|(_, b, p)| vec![NAN, b, -p])
+                .collect()
+        })),
+        "Exp3P1Md" => Some(Plan::Own(|_, d| {
+            log_poles(d, d.known[0], d.known[1], d.known[2].map(|v| -v))
+                .into_iter()
+                .map(|(a, b, p)| vec![a, b, -p])
+                .collect()
+        })),
         "VFT" => Some(Plan::Own(|_, d| {
             let ten = std::f64::consts::LN_10;
-            log_poles(d).into_iter().map(|(a, b, p)| vec![a / ten, b / ten, p]).collect()
+            let known = |j: usize| d.known[j].map(|v| v * ten);
+            let all = log_poles(d, known(0), known(1), d.known[2]);
+            all.into_iter().map(|(a, b, p)| vec![a / ten, b / ten, p]).collect()
         })),
         "ExpGro3" => Some(Plan::Own(|_, d| {
             let mut out = Vec::new();
@@ -515,18 +603,18 @@ fn plan(name: &str) -> Option<Plan> {
         "SRichards1" => Some(Plan::Own(|_, d| {
             // The same curves as SRichards2, with the centre moved.
             let Some(f) = crate::library::get("SRichards2") else { return Vec::new() };
-            let (x, y) = d.points();
-            combinations(&[Linear, At(INSIDE), Number(&[0.4, 1.3, 2.0, 3.0]), Rate(STEEP)], d)
+            let (x, y, sw) = d.points();
+            combinations(&[Linear, At(INSIDE), Number(&[0.4, 1.3, 2.0, 3.0]), Rate(STEEP)], d, &[])
                 .into_iter()
                 .filter_map(|mut p| {
-                    complete(&f, &mut p, &x, &y)?;
+                    complete(&f, &mut p, &x, &y, &sw)?;
                     let (a, xc, m, k) = (p[0], p[1], p[2], p[3]);
                     Some(vec![a, xc + ((m - 1.0).abs().ln() + (1.0 - m) * a.ln()) / k, m, k])
                 })
                 .collect()
         })),
         "Richards" => Some(Plan::Own(|_, d| {
-            combinations(&[Linear, At(INSIDE), Rate(BOTH_STEEP), Number(&[-0.4, -1.0, -2.5])], d)
+            combinations(&[Linear, At(INSIDE), Rate(BOTH_STEEP), Number(&[-0.4, -1.0, -2.5])], d, &[])
                 .into_iter()
                 .map(|p| vec![NAN, -p[2] * p[1], p[2], p[3]])
                 .collect()
@@ -775,10 +863,10 @@ fn plan(name: &str) -> Option<Plan> {
             a.extend(BEFORE.iter().map(|&t| -d.at(t)));
             a.into_iter().map(|a| vec![a]).collect()
         })),
-        "Holliday" => Some(Plan::Own(|_, d| holliday(d).into_iter().map(|c| c.to_vec()).collect())),
-        "Holliday1" => {
-            Some(Plan::Own(|_, d| holliday(d).into_iter().map(|[a, b, c]| vec![1.0 / a, b / a, c / a]).collect()))
-        }
+        "Holliday" => Some(Plan::Own(|_, d| holliday(d, &d.known).into_iter().map(|c| c.to_vec()).collect())),
+        "Holliday1" => Some(Plan::Own(|_, d| {
+            holliday(d, &[None; 3]).into_iter().map(|[a, b, c]| vec![1.0 / a, b / a, c / a]).collect()
+        })),
         "Nelder" => Some(Plan::Own(|_, d| {
             let mut out = Vec::new();
             for &t in BEFORE {
@@ -791,7 +879,7 @@ fn plan(name: &str) -> Option<Plan> {
             out
         })),
         "Rational5" => Some(Plan::Own(|_, d| {
-            let u: Vec<f64> = d.x.iter().map(|x| (x - d.lo) / d.span).collect();
+            let u: Vec<f64> = d.x.iter().map(|x| (x - d.zero) / d.unit).collect();
             let mut den = vec![1.0; u.len()];
             let mut out = Vec::new();
             for _ in 0..6 {
@@ -846,8 +934,8 @@ fn power_of_y(d: &Data, c: f64, g: impl Fn(f64) -> f64) -> Option<(f64, f64)> {
             b.push(y);
         }
     }
-    let s = solve(&[u, v], &b, RANK);
     let unit = if c == 1.0 { 1.0 / top } else { top.powf(-c) };
+    let s = solve_known(&[u, v], &b, &[0, 1].map(|j| d.known[j].map(|v| v / unit)));
     (s[0] * unit + s[1] * unit).is_finite().then_some((s[0] * unit, s[1] * unit))
 }
 
@@ -856,7 +944,7 @@ fn over_y(d: &Data, terms: &[fn(f64) -> f64]) -> Vec<Vec<f64>> {
     let points: Vec<(f64, f64)> = d.x.iter().copied().zip(d.y.iter().copied()).filter(|p| p.0 != 0.0).collect();
     let columns: Vec<Vec<f64>> =
         terms.iter().map(|t| points.iter().map(|&(x, y)| y * y * t(x) / x).collect()).collect();
-    vec![solve(&columns, &points.iter().map(|p| p.1).collect::<Vec<f64>>(), RANK)]
+    vec![solve_known(&columns, &points.iter().map(|p| p.1).collect::<Vec<f64>>(), &d.known)]
 }
 
 /// `(C, B, k)` of `y = C + B exp(-k (x - first x))` for each rate.
@@ -884,25 +972,28 @@ fn logistics(d: &Data) -> Vec<(f64, f64, f64)> {
     out
 }
 
-/// The coefficients of `ln y = sum_k c_k terms[k](u)`, u from 0 to 1 over the X range, weighted so that the errors are
+/// The coefficients of `ln y = sum_k c_k terms[k](u)`, u = (x - zero) / unit, weighted so that the errors are
 /// those of y.
-fn log_line(d: &Data, terms: &[fn(f64) -> f64]) -> Vec<f64> {
+fn log_line(d: &Data, terms: &[fn(f64) -> f64], known: &[Option<f64>]) -> Vec<f64> {
     let points: Vec<(f64, f64)> =
-        d.x.iter().map(|x| (x - d.lo) / d.span).zip(d.y.iter().copied()).filter(|p| p.1 > 0.0).collect();
+        d.x.iter().map(|x| (x - d.zero) / d.unit).zip(d.y.iter().copied()).filter(|p| p.1 > 0.0).collect();
     let top = points.iter().fold(0.0f64, |m, p| m.max(p.1));
     let columns: Vec<Vec<f64>> = terms.iter().map(|t| points.iter().map(|&(u, y)| y / top * t(u)).collect()).collect();
-    solve(&columns, &points.iter().map(|&(_, y)| y / top * y.ln()).collect::<Vec<f64>>(), RANK)
+    solve_known(&columns, &points.iter().map(|&(_, y)| y / top * y.ln()).collect::<Vec<f64>>(), known)
 }
 
 /// `(a, b, pole)` of `ln y = a + b / (x - pole)` for poles before and behind the data.
-fn log_poles(d: &Data) -> Vec<(f64, f64, f64)> {
+fn log_poles(d: &Data, a: Option<f64>, b: Option<f64>, pole: Option<f64>) -> Vec<(f64, f64, f64)> {
+    let known = [a, b.map(|v| v / d.span)];
     let points: Vec<(f64, f64)> = d.x.iter().copied().zip(d.y.iter().copied()).filter(|p| p.1 > 0.0).collect();
     let top = points.iter().fold(0.0f64, |m, p| m.max(p.1));
     let b: Vec<f64> = points.iter().map(|p| p.1 / top * p.1.ln()).collect();
-    pole_places(d)
+    let places = pole.map_or_else(|| pole_places(d).collect(), |v| vec![v]);
+    places
+        .into_iter()
         .map(|pole| {
             let near = points.iter().map(|p| p.1 / top * d.span / (p.0 - pole)).collect();
-            let c = solve(&[points.iter().map(|p| p.1 / top).collect(), near], &b, RANK);
+            let c = solve_known(&[points.iter().map(|p| p.1 / top).collect(), near], &b, &known);
             (c[0], c[1] * d.span, pole)
         })
         .collect()
@@ -928,16 +1019,16 @@ fn poles(d: &Data, level: bool) -> Vec<(f64, f64, f64)> {
 }
 
 /// `1 / y` as a parabola in x, weighted so that the errors are those of y.
-fn holliday(d: &Data) -> Vec<[f64; 3]> {
-    let row = |j: i32| d.x.iter().zip(&d.y).map(|(x, y)| y * y * ((x - d.lo) / d.span).powi(j)).collect::<Vec<f64>>();
-    let c = solve(&[row(0), row(1), row(2)], &d.y, RANK);
+fn holliday(d: &Data, known: &[Option<f64>]) -> Vec<[f64; 3]> {
+    let row = |j: i32| d.x.iter().zip(&d.y).map(|(x, y)| y * y * ((x - d.zero) / d.unit).powi(j)).collect::<Vec<f64>>();
+    let c = solve_known(&[row(0), row(1), row(2)], &d.y, known);
     vec![shifted_square(d, c[0], c[1], c[2])]
 }
 
-/// The coefficients in x of `a + b u + c u^2`, u from 0 to 1 over the X range.
+/// The coefficients in x of `a + b u + c u^2`, u = (x - zero) / unit.
 fn shifted_square(d: &Data, a: f64, b: f64, c: f64) -> [f64; 3] {
-    let u0 = d.lo / d.span;
-    [a - b * u0 + c * u0 * u0, (b - 2.0 * c * u0) / d.span, c / d.span / d.span]
+    let u0 = d.zero / d.unit;
+    [a - b * u0 + c * u0 * u0, (b - 2.0 * c * u0) / d.unit, c / d.unit / d.unit]
 }
 
 /// The middle value of `f` over the points, for a function with one parameter that each point gives by itself.
@@ -991,44 +1082,54 @@ fn saw_teeth(_: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
     out
 }
 
-/// The routine that starts `func`, or `None` for a function without trials.
-fn trials_for(func: &FitFunction) -> Option<InitFn> {
-    let plan = plan(&func.name)?;
-    let func = func.clone();
-    Some(Arc::new(move |x, y| {
-        let Some(d) = Data::new(x, y) else { return vec![f64::NAN; func.params.len()] };
-        let trials = match &plan {
-            Plan::Grid(kinds) => combinations(kinds, &d),
-            Plan::Own(f) => f(&func, &d),
-        };
-        let start = best(&func, &d, trials);
-        let start = if func.name == "ExpGro3" { start.map(|p| refined(&func, &d, p, &[2, 4, 6])) } else { start };
-        start.unwrap_or_else(|| vec![f64::NAN; func.params.len()])
-    }))
+/// Whether the function has trials.
+pub(crate) fn has_trials(name: &str) -> bool {
+    plan(name).is_some()
 }
 
-/// The routine that starts the library function `func`: `near`, its hand-written guess, if there is one, else the
-/// trials. A function in which other parameters must take up a shift or a unit (the amplitude of an exponential takes up
-/// `exp(x0 / t)`, that of a power `unit^-P`) is first fitted to the data moved to zero or put in the unit of their range,
-/// where the parameters can be varied one by one; the result is turned back.
-pub(crate) fn init_for(func: &FitFunction, near: Option<InitFn>) -> Option<InitFn> {
-    let trials = trials_for(func);
-    let usual = near.or_else(|| trials.clone())?;
-    let Some(carry) = carry(&func.name) else { return Some(usual) };
-    // Its two phases start equal and only part when the data begin at 0. This start does not follow Origin's, so it may
-    // change for data near zero as well.
-    let any_shift = func.name == "ExpAssoc";
-    let func = func.clone();
-    Some(Arc::new(move |x, y| {
-        let Some(frame) = Data::new(x, y).and_then(|d| Frame::new(carry, d, any_shift)) else { return usual(x, y) };
-        let first = trials.as_ref().unwrap_or(&usual);
-        frame.start(&func, first).unwrap_or_else(|| usual(x, y))
-    }))
+/// The parameter of the function `name` that is an offset of X beside amplitudes that can take over its part.
+pub(crate) fn free_offset(name: &str) -> Option<usize> {
+    match carry(name)? {
+        Carry::Shift(parts) => parts.iter().position(|p| *p == Part::Free),
+        _ => None,
+    }
+}
+
+/// The best few different trials of the function `name`, whose parameters are those of `func`.
+pub(crate) fn trials(name: &str, func: &FitFunction, d: &Data) -> Vec<Vec<f64>> {
+    let Some(plan) = plan(name) else { return Vec::new() };
+    let make = |d: &Data| match &plan {
+        Plan::Grid(kinds) => combinations(kinds, d, &d.known),
+        Plan::Own(f) => f(func, d),
+    };
+    let mut all = make(d);
+    if let Some(d) = d.without_light_points() {
+        all.extend(make(&d));
+    }
+    let by_peak = match &plan {
+        Plan::Grid(kinds) => kinds.iter().any(|k| matches!(k, Try::Peak(_) | Try::PeakWidth(_))),
+        Plan::Own(_) => matches!(name, "CCE" | "ConsGaussian" | "HVL" | "SchulzFlory" | "Weibull3"),
+    };
+    if by_peak {
+        // A peak with only one side in the data looks like one that points the other way.
+        let way = d.peak.height < 0.0;
+        all.extend(make(&Data { peak: peak_guess_way(&d.x, &d.y, Some(way)), ..d.clone() }));
+    }
+    for p in &mut all {
+        p.iter_mut().zip(&d.known).for_each(|(p, k)| *p = k.unwrap_or(*p));
+    }
+    let mut best = kept(func, d, all);
+    if name == "ExpGro3"
+        && let Some(first) = best.first_mut()
+    {
+        *first = refined(func, d, first.clone(), &[2, 4, 6]);
+    }
+    best
 }
 
 /// How the parameters of a function change when its data are moved or rescaled.
 #[derive(Clone, Copy)]
-enum Carry {
+pub(crate) enum Carry {
     /// A shift of X, for each parameter in order.
     Shift(&'static [Part]),
     /// A shift of X by the second argument, for parameters that take it up together.
@@ -1044,7 +1145,7 @@ enum Carry {
 
 /// What a shift of X does to one parameter.
 #[derive(Clone, Copy, PartialEq)]
-enum Part {
+pub(crate) enum Part {
     /// Linear, solved anew.
     Solve,
     Keep,
@@ -1055,7 +1156,7 @@ enum Part {
     Free,
 }
 
-fn carry(name: &str) -> Option<Carry> {
+pub(crate) fn carry(name: &str) -> Option<Carry> {
     use Part::*;
     Some(match name {
         "ExpDec1" | "ExpGro1" | "Exponential" | "Asymptotic1" | "Asymptotic2" | "Asymptotic5" | "Asymptotic7"
@@ -1107,10 +1208,11 @@ fn carry(name: &str) -> Option<Carry> {
     })
 }
 
-/// Data moved by `x0` and `y0` and divided by `xu` and `yu`.
-struct Frame {
+/// Data moved by `x0` and `y0` and divided by `xu` and `yu`. In functions in which other parameters must take up a shift
+/// or a unit (the amplitude of an exponential takes up `exp(x0 / t)`, that of a power `unit^-P`) the parameters can only
+/// be varied one by one there.
+pub(crate) struct Frame {
     carry: Carry,
-    d: Data,
     x0: f64,
     y0: f64,
     xu: f64,
@@ -1120,49 +1222,111 @@ struct Frame {
 impl Frame {
     /// `None` for data near zero in a usual unit, whose fit starts directly; with `any_shift` only for data that begin
     /// at 0.
-    fn new(carry: Carry, d: Data, any_shift: bool) -> Option<Frame> {
+    pub(crate) fn new(carry: Carry, x: &[f64], y: &[f64], any_shift: bool) -> Option<Frame> {
         let unusual = |v: f64| !(1e-3..=1e3).contains(&v);
-        let (bottom, top) = min_max(&d.y);
-        let x0 = if any_shift { d.lo } else { origin(d.lo, d.span) };
+        let ((lo, hi), (bottom, top)) = (min_max(x), min_max(y));
+        let span = hi - lo;
+        if !(span > 0.0 && span.is_finite()) {
+            return None;
+        }
+        let x0 = if any_shift { lo } else { origin(lo, span) };
         let y0 = if bottom.abs() > 10.0 * (top - bottom) { bottom } else { 0.0 };
-        let big = bottom.abs().max(top.abs());
+        let (far, big) = (lo.abs().max(hi.abs()), bottom.abs().max(top.abs()));
         let (x0, y0, xu, yu) = match carry {
             Carry::Shift(_) | Carry::Turn(_) => (x0 != 0.0).then_some((x0, 0.0, 1.0, 1.0)),
             Carry::Ratio(..) => (x0 != 0.0 || y0 != 0.0).then_some((x0, y0, 1.0, 1.0)),
-            Carry::Power(_) => (x0 != 0.0 || unusual(d.span)).then_some((d.lo, 0.0, d.span, 1.0)),
-            Carry::Nelder => (unusual(d.big) || unusual(big)).then_some((0.0, 0.0, d.big, big)),
+            Carry::Power(_) => (x0 != 0.0 || unusual(span)).then_some((lo, 0.0, span, 1.0)),
+            Carry::Nelder => (unusual(far) || unusual(big)).then_some((0.0, 0.0, far, big)),
         }?;
-        Some(Frame { carry, d, x0, y0, xu, yu })
+        Some(Frame { carry, x0, y0, xu, yu })
     }
 
-    fn start(&self, func: &FitFunction, first: &InitFn) -> Option<Vec<f64>> {
-        let x: Vec<f64> = self.d.x.iter().map(|x| (x - self.x0) / self.xu).collect();
-        let y: Vec<f64> = self.d.y.iter().map(|y| (y - self.y0) / self.yu).collect();
+    /// The values of the moved data for the parameters that are known, or `None` where one of them would have to change
+    /// with others that are not.
+    fn known(&self, func: &FitFunction, d: &Data) -> Option<Vec<Option<f64>>> {
+        let any = d.known.iter().any(Option::is_some);
+        match self.carry {
+            Carry::Shift(parts) => {
+                let offset = parts.contains(&Part::Free);
+                d.known
+                    .iter()
+                    .zip(parts)
+                    .enumerate()
+                    .map(|(j, (&known, part))| match (known, part) {
+                        (None, Part::Free) => Some(Some(0.0)),
+                        (None, _) => Some(None),
+                        (Some(v), Part::Place | Part::Free) => Some(Some(v - self.x0)),
+                        (Some(v), Part::Keep) => Some(Some(v)),
+                        // An amplitude stays the same if an offset of X moves with the data.
+                        (Some(v), Part::Solve) => (offset || is_offset(func, j)).then_some(Some(v)),
+                    })
+                    .collect()
+            }
+            Carry::Power(i) => d
+                .known
+                .iter()
+                .enumerate()
+                .map(|(j, &known)| match known {
+                    Some(_) if j == i + 1 => None,
+                    Some(v) if j == i => Some(Some((v - self.x0) / self.xu)),
+                    v => Some(v),
+                })
+                .collect(),
+            _ => (!any).then(|| vec![None; d.known.len()]),
+        }
+    }
+
+    /// The fit to the moved data, turned back.
+    pub(crate) fn start(&self, starts: &Starts, func: &FitFunction, d: &Data) -> Option<Vec<f64>> {
+        let known = self.known(func, d)?;
+        let x: Vec<f64> = d.x.iter().map(|x| (x - self.x0) / self.xu).collect();
+        let y: Vec<f64> = d.y.iter().map(|y| (y - self.y0) / self.yu).collect();
         let mut inner = func.clone();
-        inner.init = Some(first.clone());
-        if let Carry::Shift(parts) = self.carry {
-            for (s, _) in inner.params.iter_mut().zip(parts).filter(|(_, part)| **part == Part::Free) {
-                (s.initial, s.fixed) = (0.0, true);
+        for (j, (s, known)) in inner.params.iter_mut().zip(known).enumerate() {
+            (s.initial, s.fixed) = known.map_or((f64::NAN, false), |v| (v, true));
+            if let Carry::Shift(parts) = self.carry {
+                match parts[j] {
+                    Part::Keep => {}
+                    Part::Place | Part::Free => {
+                        s.lower = s.lower.map(|v| v - self.x0);
+                        s.upper = s.upper.map(|v| v - self.x0);
+                    }
+                    Part::Solve => (s.lower, s.upper) = (None, None),
+                }
             }
         }
-        let mut fit = Fitter::new(&inner, &x, &y, &FitOptions::default()).ok()?;
-        for _ in 0..FitOptions::default().max_iterations {
-            if fit.step().converged {
-                break;
+        let opts = FitOptions::default();
+        let mut p = inner.start_vector(&starts.pick(&inner, (&x, &y, &d.sw), &opts, false));
+        // Many points: the thinned ones to the end, all of them for a few steps.
+        let (tx, ty, tw) = d.points();
+        let moved = |v: &[f64], v0: f64, unit: f64| v.iter().map(|v| (v - v0) / unit).collect::<Vec<f64>>();
+        let (tx, ty) = (moved(&tx, self.x0, self.xu), moved(&ty, self.y0, self.yu));
+        let many = tx.len() < x.len();
+        let all: (&[f64], &[f64], &[f64]) = (&x, &y, &d.sw);
+        for (at, limit) in [
+            ((&tx[..], &ty[..], &tw[..]), if many { opts.max_iterations } else { 0 }),
+            (all, if many { 5 } else { opts.max_iterations }),
+        ] {
+            let mut fit = Fitter::from_start(&inner, at, &opts, p)?;
+            for _ in 0..limit {
+                if fit.step().converged {
+                    break;
+                }
             }
+            p = fit.params().to_vec();
         }
-        let mut p = fit.params().to_vec();
         match self.carry {
             Carry::Shift(parts) => {
                 // The lengths of the exponentials are the parameters that stay.
                 let shortest = p.iter().zip(parts).filter(|(_, k)| **k == Part::Keep);
                 let shortest = shortest.fold(f64::INFINITY, |m, (v, _)| m.min(v.abs()));
+                let held = d.known.iter().zip(parts).any(|(v, part)| v.is_some() && *part == Part::Solve);
                 for (v, part) in p.iter_mut().zip(parts) {
                     match part {
                         Part::Solve => *v = f64::NAN,
                         Part::Keep => {}
                         Part::Place => *v += self.x0,
-                        Part::Free => *v = if self.x0.abs() < 600.0 * shortest { 0.0 } else { self.x0 },
+                        Part::Free => *v = if self.x0.abs() < 600.0 * shortest && !held { 0.0 } else { self.x0 },
                     }
                 }
             }
@@ -1181,7 +1345,20 @@ impl Frame {
                 p[1] *= self.yu.powf(-p[2]) * self.xu.powf(-p[3]);
             }
         }
-        complete(func, &mut p, &self.d.x, &self.d.y)?;
+        p.iter_mut().zip(&d.known).for_each(|(p, k)| *p = k.unwrap_or(*p));
+        complete(func, &mut p, &d.x, &d.y, &d.sw)?;
         Some(p)
     }
+}
+
+/// Whether parameter `j` only moves the whole curve up and down, so that a shift of X leaves it alone.
+fn is_offset(func: &FitFunction, j: usize) -> bool {
+    let mut p = vec![1.0; func.params.len()];
+    let mut change = |x: f64| {
+        p[j] = 0.0;
+        let zero = func.eval(&p, x);
+        p[j] = 1.0;
+        func.eval(&p, x) - zero
+    };
+    [0.0, 0.3, 0.7, 1.5].iter().all(|&x| (change(x) - 1.0).abs() < 1e-9)
 }

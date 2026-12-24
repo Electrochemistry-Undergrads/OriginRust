@@ -18,6 +18,7 @@ use std::sync::Arc;
 use argos_expr::{Expr, Host};
 use nalgebra::{DMatrix, DVector};
 
+use crate::choose::Starts;
 use crate::dist::{f_upper_p, t_critical, t_two_sided_p};
 use crate::report::{Anova, FitError, FitReport, FitStatus, Parameter, Statistics, Weighting};
 
@@ -107,6 +108,8 @@ pub struct FitFunction {
     pub x2_name: Option<String>,
     /// Starting values from the data of a surface fit; used instead of `init`.
     pub init2: Option<InitFn2>,
+    /// How a library function finds its starting values; `init` must be there too (without it nothing is guessed).
+    pub(crate) starts: Option<Starts>,
 }
 
 impl std::fmt::Debug for FitFunction {
@@ -147,6 +150,7 @@ impl FitFunction {
             init: None,
             x2_name: None,
             init2: None,
+            starts: None,
         })
     }
 
@@ -190,6 +194,7 @@ impl FitFunction {
             init: None,
             x2_name: Some("y".to_string()),
             init2: None,
+            starts: None,
         })
     }
 
@@ -204,6 +209,7 @@ impl FitFunction {
             init: None,
             x2_name: None,
             init2: None,
+            starts: None,
         }
     }
 
@@ -231,6 +237,22 @@ impl FitFunction {
             p.fixed = true;
         }
         self
+    }
+
+    /// The values a fit starts from: the typed one, else that of `guess`, else 1, each within its bounds.
+    pub(crate) fn start_vector(&self, guess: &[f64]) -> Vec<f64> {
+        self.params
+            .iter()
+            .enumerate()
+            .map(|(j, s)| {
+                let guessed = guess.get(j).copied().filter(|g| g.is_finite()).unwrap_or(1.0);
+                let v = if s.initial.is_finite() { s.initial } else { guessed };
+                if s.fixed {
+                    return v;
+                }
+                v.max(s.lower.unwrap_or(f64::NEG_INFINITY)).min(s.upper.unwrap_or(f64::INFINITY))
+            })
+            .collect()
     }
 
     /// The model value at `x` for the given parameter values (in `params` order). NaN if the
@@ -552,32 +574,15 @@ impl<'a> Fitter<'a> {
 
         // Starting values: explicit, else from the guess routine, else 1.
         let guess = match (&func.init2, &func.init) {
+            _ if func.params.iter().all(|s| s.initial.is_finite()) => Vec::new(),
             (Some(f), _) if x2.is_some() => f(&xs, &x2s, &ys),
-            (_, Some(f)) if x2.is_none() => f(&xs, &ys),
+            (_, Some(f)) if x2.is_none() => match &func.starts {
+                Some(s) => s.choose(func, &xs, &ys, &sw, opts),
+                None => f(&xs, &ys),
+            },
             _ => Vec::new(),
         };
-        let mut p: Vec<f64> = (0..np)
-            .map(|j| {
-                let s = &func.params[j];
-                if s.initial.is_finite() {
-                    s.initial
-                } else if guess.get(j).is_some_and(|g| g.is_finite()) {
-                    guess[j]
-                } else {
-                    1.0
-                }
-            })
-            .collect();
-        for (j, s) in func.params.iter().enumerate() {
-            if !s.fixed {
-                if let Some(lo) = s.lower {
-                    p[j] = p[j].max(lo);
-                }
-                if let Some(hi) = s.upper {
-                    p[j] = p[j].min(hi);
-                }
-            }
-        }
+        let p = func.start_vector(&guess);
 
         let cost_of = |p: &[f64]| -> f64 {
             let mut c = 0.0;
@@ -629,6 +634,39 @@ impl<'a> Fitter<'a> {
         })
     }
 
+    /// A fit of points that all take part, with `sw` the square roots of their weights, from the values `p`. `None`
+    /// where the sum of squares cannot be computed. For comparing starting values.
+    pub(crate) fn from_start(
+        func: &'a FitFunction,
+        (xs, ys, sw): (&[f64], &[f64], &[f64]),
+        opts: &FitOptions,
+        p: Vec<f64>,
+    ) -> Option<Self> {
+        let free: Vec<usize> = (0..p.len()).filter(|&j| !func.params[j].fixed).collect();
+        let converged = free.is_empty();
+        let mut fit = Fitter {
+            func,
+            opts: FitOptions { weighting: Weighting::None, ..opts.clone() },
+            n_all: xs.len(),
+            used: Vec::new(),
+            xs: xs.to_vec(),
+            x2s: Vec::new(),
+            ys: ys.to_vec(),
+            ws: Vec::new(),
+            sw: sw.to_vec(),
+            free,
+            p,
+            cost: f64::NAN,
+            lambda: INITIAL_DAMPING,
+            iterations: 0,
+            converged,
+            warnings: Vec::new(),
+            simplex: None,
+        };
+        fit.cost = fit.cost_of(&fit.p);
+        fit.cost.is_finite().then_some(fit)
+    }
+
     fn cost_of(&self, p: &[f64]) -> f64 {
         let mut c = 0.0;
         for i in 0..self.xs.len() {
@@ -649,6 +687,11 @@ impl<'a> Fitter<'a> {
             converged: self.converged,
             params: self.p.clone(),
         }
+    }
+
+    /// The current sum of squares.
+    pub(crate) fn cost(&self) -> f64 {
+        self.cost
     }
 
     /// The current parameter values.
@@ -1030,7 +1073,9 @@ impl<'a> Fitter<'a> {
             } else {
                 jac.column(k).iter().fold(0.0f64, |m, v| m.max(v.abs())) * f64::EPSILON * p[j].abs()
             };
-            if moved * moved * n as f64 > 0.004 * rss && moved * moved > 1e-12 * tss {
+            // With equal Y both sums are rounding only: the change must also be visible beside Y itself.
+            let seen = moved * moved;
+            if seen * n as f64 > 0.004 * rss && seen > 1e-12 * tss && seen > 1e-24 * utss {
                 warnings.push(format!(
                     "a number does not hold enough digits for parameter {} (its last digit changes the curve visibly): \
                      subtract a constant from X or give X in another unit",

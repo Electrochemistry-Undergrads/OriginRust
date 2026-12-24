@@ -200,7 +200,26 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         .map(|(d, _)| {
             let (xs, ys): (Vec<f64>, Vec<f64>) =
                 (start[d]..start[d + 1]).filter(|&k| stack_y[k].is_finite()).map(|k| (stack_x[k], stack_y[k])).unzip();
-            func.init.as_ref().map(|f| f(&xs, &ys)).unwrap_or_default()
+            match (&func.init, &func.starts) {
+                (Some(_), Some(starts)) => {
+                    // What is held or typed for this dataset is known to the search for the others.
+                    let mut own = func.clone();
+                    for o in opts.overrides.iter().filter(|o| o.dataset == d && o.param < np) {
+                        let p = &mut own.params[o.param];
+                        p.initial = o.initial.unwrap_or(p.initial);
+                        p.fixed = o.fixed.unwrap_or(p.fixed);
+                    }
+                    if let Some((j, first)) = starts.offset_far_away(&xs)
+                        && !opts.shared[j]
+                        && !own.params[j].initial.is_finite()
+                    {
+                        own.params[j].initial = first;
+                    }
+                    starts.guess(&own, &xs, &ys)
+                }
+                (Some(f), None) => f(&xs, &ys),
+                _ => Vec::new(),
+            }
         })
         .collect();
     for j in 0..np {
@@ -264,6 +283,7 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         init: None,
         x2_name: None,
         init2: None,
+        starts: None,
     };
 
     let positions: Vec<f64> = (0..stack_x.len()).map(|k| k as f64).collect();

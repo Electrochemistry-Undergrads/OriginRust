@@ -13,6 +13,7 @@ use argos_expr::{Expr, SimpleHost};
 use nalgebra::Complex;
 use serde::Deserialize;
 
+use crate::choose::Starts;
 use crate::nlsf::{FitFunction, InitFn, Model, ModelFn, ParamSpec};
 use crate::report::Parameter;
 use crate::start;
@@ -107,8 +108,14 @@ pub fn get(name: &str) -> Option<FitFunction> {
         init: None,
         x2_name: None,
         init2: None,
+        starts: None,
     };
-    f.init = start::init_for(&f, init_for(&e.name));
+    if let Some(starts) = Starts::of(&e.name, init_for(&e.name)) {
+        let own = f.clone();
+        let for_init = starts.clone();
+        f.init = Some(Arc::new(move |x, y| for_init.guess(&own, x, y)));
+        f.starts = Some(starts);
+    }
     Some(f)
 }
 
@@ -142,6 +149,9 @@ fn closure_for(name: &str) -> Option<(ModelFn, &'static str)> {
             Arc::new(|p: &[f64], x: f64| {
                 if x <= 0.0 || p[2] <= 0.0 || p[3] <= 0.0 {
                     p[0]
+                } else if !(x / p[3]).is_finite() {
+                    // The limit; `gamma_lr` panics there.
+                    p[0] + p[1]
                 } else {
                     p[0] + p[1] * statrs::function::gamma::gamma_lr(p[2], x / p[3])
                 }
@@ -297,6 +307,7 @@ fn poly_fit(x: &[f64], y: &[f64], degree: usize) -> Vec<f64> {
 }
 
 /// What the data say about a single peak on a flat baseline.
+#[derive(Clone)]
 pub(crate) struct PeakGuess {
     pub(crate) xc: f64,
     /// Full width at half height.
@@ -308,14 +319,19 @@ pub(crate) struct PeakGuess {
     area: f64,
 }
 
-pub(crate) fn peak_guess(x: &[f64], y: &[f64]) -> PeakGuess {
+fn peak_guess(x: &[f64], y: &[f64]) -> PeakGuess {
+    peak_guess_way(x, y, None)
+}
+
+/// [`peak_guess`] for a peak that points up or down as asked; `None`: the way that stands out more from the median.
+pub(crate) fn peak_guess_way(x: &[f64], y: &[f64], way: Option<bool>) -> PeakGuess {
     let (x, y) = sorted(x, y);
     let n = x.len();
     let (ymin, ymax) = min_max(&y);
     let mut sorted_y = y.clone();
     sorted_y.sort_by(f64::total_cmp);
     let median = sorted_y[n / 2];
-    let up = (ymax - median) >= (median - ymin);
+    let up = way.unwrap_or((ymax - median) >= (median - ymin));
     let baseline = if up { ymin } else { ymax };
     let ipk = (0..n).max_by(|&a, &b| ((y[a] - baseline).abs()).total_cmp(&(y[b] - baseline).abs())).unwrap_or(0);
     let height = y[ipk] - baseline;
@@ -569,9 +585,7 @@ fn init_for(name: &str) -> Option<InitFn> {
         }),
         "DoseResp" => Arc::new(|x, y| {
             let (lo, hi) = sigmoid_levels(x, y);
-            // 1 suits an axis of decades; where the curve is far steeper or flatter than that, its own steepness.
-            let p = logistic_k(x, y).abs() / std::f64::consts::LN_10;
-            vec![lo, hi, x_at_half(x, y), if (1.0 / 30.0..=30.0).contains(&p) { 1.0 } else { p }]
+            vec![lo, hi, x_at_half(x, y), 1.0]
         }),
         "Sine" => Arc::new(sine_guess),
         "Poly4" => Arc::new(|x, y| poly_guess(x, y, 4)),
@@ -710,6 +724,31 @@ fn init_for(name: &str) -> Option<InitFn> {
     Some(f)
 }
 
+/// A second start for data on which the hand-written guess suits the axis badly.
+pub(crate) fn other_guess(name: &str, x: &[f64], y: &[f64]) -> Option<Vec<f64>> {
+    let (lo, hi) = min_max(x);
+    match name {
+        // A steepness of 1 suits an axis of decades; where the curve is far steeper or flatter, its own steepness.
+        "DoseResp" => {
+            let p = logistic_k(x, y).abs() / std::f64::consts::LN_10;
+            let (a1, a2) = sigmoid_levels(x, y);
+            (!(1.0 / 30.0..=30.0).contains(&p)).then(|| vec![a1, a2, x_at_half(x, y), p])
+        }
+        // The guess has the first centre after zero. Far from there a small error of the width shifts the phase by whole
+        // periods: the centre nearest to the middle of the data instead.
+        "Sine" if start::origin(lo, hi - lo) != 0.0 => {
+            let mut p = sine_guess(x, y);
+            let period = 2.0 * p[2];
+            let mut at: Vec<(f64, f64)> = x.iter().copied().zip(y.iter().copied()).collect();
+            at.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let top = at.last()?.0;
+            p[1] = if period > 0.0 { top - 0.25 * period } else { top };
+            Some(p)
+        }
+        _ => None,
+    }
+}
+
 /// Starting values for `y0 + A sin(pi (x - xc) / w)`: the offset is the mean, the amplitude half
 /// the range and the half-period comes from the strongest frequency of a discrete Fourier
 /// transform of the (assumed evenly spaced) points.
@@ -740,10 +779,7 @@ pub(crate) fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     let w = 1.0 / (2.0 * freq);
     let ipk = (0..n).max_by(|&a, &b| y[a].total_cmp(&y[b])).unwrap_or(0);
     let xc = x[ipk] - 0.5 * w;
-    // The first one after zero, but near the data when those are far away: there a small error of the width would shift
-    // the phase by whole periods.
-    let xc = if start::origin(x[0], x[n - 1] - x[0]) == 0.0 { xc - 2.0 * w * (xc / (2.0 * w)).floor() } else { xc };
-    vec![mean, xc, w, amp]
+    vec![mean, xc - 2.0 * w * (xc / (2.0 * w)).floor(), w, amp]
 }
 
 #[cfg(test)]

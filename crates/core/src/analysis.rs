@@ -4834,6 +4834,9 @@ impl Project {
     ) -> Result<(usize, usize), AnalysisError> {
         let expr = Expr::parse(condition).map_err(|e| AnalysisError::Condition(e.to_string()))?;
         let ws = self.workbook(book).and_then(|b| b.sheets.get(sheet)).ok_or(AnalysisError::NoSuchSheet)?;
+        if !to_new_sheet {
+            self.check_no_mirror_leaves_its_source(ws, &[])?;
+        }
         let n = ws.row_count();
         let values =
             crate::formula::eval_on_sheet(&expr, ws, n).map_err(|e| AnalysisError::Condition(e.to_string()))?;
@@ -4844,9 +4847,6 @@ impl Project {
             return Err(AnalysisError::Condition(format!(
                 "no row matches '{condition}', so filtering in place would delete all {n} rows; nothing was changed"
             )));
-        }
-        if !to_new_sheet {
-            self.check_no_mirror_leaves_its_source(ws, &[])?;
         }
         if to_new_sheet {
             let mut copy =

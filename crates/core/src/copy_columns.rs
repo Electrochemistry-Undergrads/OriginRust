@@ -474,7 +474,7 @@ mod tests {
             ("sort rows of a range", |p, b, s, c| p.sort_range_in_rows(b, s, c[0], c, true, 1..3)),
             ("sort columns", |p, b, s, c| p.sort_columns(b, s, &c[..2], true)),
             ("nested sort", |p, b, s, c| p.sort_nested(b, s, &[SortKey { column: c[0], descending: true }], &[])),
-            ("filter", |p, b, s, _| p.filter_sheet(b, s, "col(A)>15", false).map(|_| ())),
+            ("filter", |p, b, s, _| p.filter_sheet(b, s, "col(A)>2 && col(A)!=30", false).map(|_| ())),
         ];
         let (mut p, b, c) = src();
         // Sheet2 is a mirror sheet; Book2 has two columns of the user's and a mirror of the source's first column.
@@ -510,7 +510,7 @@ mod tests {
     }
 
     /// T821: a mirror in the same sheet as its source moves with it, and a calculated column of the sheet's own
-    /// columns does too; a column calculated from another sheet is refused as a mirror is.
+    /// columns does too; a column calculated from another sheet keeps the order of that sheet.
     #[test]
     fn a_calculated_column_is_sorted_with_the_columns_it_reads() {
         let (mut p, b, c) = src();
@@ -530,10 +530,11 @@ mod tests {
             let own = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![1.0, 3.0, 2.0])).unwrap();
             let far = p.add_column(k, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
             p.set_column_values_with(far, "[Book1]Sheet1!col(B)*2", None, RecalcMode::Auto).unwrap();
-            (k, own)
+            (k, own, far)
         });
-        let said = doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.1, true)).unwrap_err().to_string();
-        assert!(said.contains("[Book1]Sheet1!B"), "{said}");
+        doc.edit("sort", |p| p.sort_sheet(other.0, 0, other.1, true)).unwrap();
+        assert_eq!(doc.project().numeric(other.1).unwrap(), [3.0, 2.0, 1.0]);
+        assert_eq!(doc.project().numeric(other.2).unwrap(), [40.0, 60.0, 80.0]);
     }
 
     /// T586: Mirror Sheet mirrors every column of a sheet into a new last sheet, which follows the

@@ -79,14 +79,14 @@ Merged into `main` on the owner's word. It had no access to the board or to Orig
 ## Cloud session of 2026-12-22 (third session, branch `claude/admiring-cray-k6hgak`)
 
 Unfinished items of the greyed menus. Merged into `main` on the owner's word (2026-12-22 and 2026-12-24): T750 to T756, T747,
-T818 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819, T820 and T821. The session
+T818, T820 and the Apply Formats part of T72; T757 was examined and not built. In work: T749, T819 and T821. The session
 had no access to the board or to Origin, so everything below follows Origin's public documentation and is
 **not measured**. The numbers T750 to T757 were free on GitHub: renumber them if
 the board already used them.
 
 - **For other sessions (2026-12-23).** This session also takes T819 (row height with the
-  mouse), T820 (Insert Variables) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written before those claims were seen; they
-  are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
+  mouse) and T821 (rows and cells of linked and calculated sheets). Draft plans for T813, T814 and T816 were written
+  before those claims were seen; they are in [docs/tasks/drafts](docs/tasks/drafts) for whoever takes them (T815 to T817 were released on 2026-12-23).
 - **Snap Objects to Grid (T750)** and **Snap Layers to Grid (T752).** Layers could not be moved with the mouse at all;
   T752 adds that too: a click on the empty part of the active layer, or Alt+click, shows eight handles.
 - **Add Legend Title (T751, T747).** The title is a field of its own (`Legend::title`), not part of the legend text: automatic
@@ -96,6 +96,9 @@ the board already used them.
   the text was still cut at its own cell. It now runs on over empty cells.
 - **Print and worksheet images (T754).** Text that does not fit ends in "…", as on screen. Before, 1.23456E-10 printed as
   1.23456E-1 at the usual column width: `sheet::cut` must never return a part without the mark.
+- **Insert Variables... (T820).** A data cell's menu writes a name or number of the project, book, sheet, column or imported
+  file into the cell as a fixed text or number; what the list shows is what the cell gets. Insert as Link waits for a look
+  at Origin. A text in a Numeric column makes it Text & Numeric, and `.opj` files keep no number format for those.
 - **Links keep to their cells (T211, T756, T439).** Linked cells had stayed at their row number when rows were inserted,
   deleted, sorted or filtered, and wrote over the user's data. Every row change is now noted (`row_moves.rs`) and the
   document follows it after each edit (`Document::edit`). A new command that moves rows must note them too.
@@ -122,8 +125,8 @@ the board already used them.
   case entries there, not new one-off test files.
 - **Fitting functions keep 0^0 = 1** (measured: `nlf_Weibull3` at w2 = 1 gives exp(-x)), while a
   worksheet formula gives missing for 0^0 (T685). `Host::fitting_power` carries the difference.
-- Greyed inventory: 43 item locations (38 menu bar, 0 toolbar, 5 context menu): 10 not planned,
-  15 scripting (`B16`), 18 others. [Parity table](docs/spec/feature-parity.md): every row was
+- Greyed inventory: 42 item locations (38 menu bar, 0 toolbar, 4 context menu): 10 not planned,
+  15 scripting (`B16`), 17 others. [Parity table](docs/spec/feature-parity.md): every row was
   checked against the code on 2026-12-23 (not against Origin).
 - The brief for running the desktop app on Linux is now **T740** (it shared T526 with the finished
   numeric-factor task).

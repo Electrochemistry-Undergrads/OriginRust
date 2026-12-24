@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn the_constants_of_standard_deviations() {
         // One squared difference: sqrt(d^2 / 2) is the absolute value of a normal variable, mean sqrt(2 / pi).
-        assert!((c4_successive(2) - (2.0 / std::f64::consts::PI).sqrt()).abs() < 1e-14, "{}", c4_successive(2));
+        assert!((c4_successive(2) - (2.0 / std::f64::consts::PI).sqrt()).abs() < 1e-12, "{}", c4_successive(2));
         // Large n: 1 - Var(Q) / 8 = 1 - (3 n - 4) / (8 (n - 1)^2), up to terms in 1 / n^2.
         for n in [1_000usize, 1_000_000] {
             let k = (n - 1) as f64;

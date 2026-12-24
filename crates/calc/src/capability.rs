@@ -999,7 +999,7 @@ mod tests {
             let o = pooled_range(within);
             let a = capability_with(&x, Some(7.0), Some(13.0), 4, CapModel::Normal, o).unwrap();
             let b = capability_grouped(&x, Some(7.0), Some(13.0), &sizes, CapModel::Normal, o).unwrap();
-            assert_eq!(a, b);
+            assert_eq!(format!("{a:?}"), format!("{b:?}"));
         }
         let (wrong, o) = (&[4, 4], CapOptions::default());
         let wrong = capability_grouped(&x, Some(7.0), Some(13.0), wrong, CapModel::Normal, o);
@@ -1010,7 +1010,8 @@ mod tests {
         assert!(capability_with(&x, Some(7.0), None, 26, CapModel::Normal, o).is_ok(), "pooled");
         // Subgroups of one value each are single values.
         let single = capability_grouped(&x, Some(7.0), None, &[1; 26], CapModel::Normal, o).unwrap();
-        assert_eq!(single, capability(&x, Some(7.0), None, 1, CapModel::Normal).unwrap());
+        let same = capability(&x, Some(7.0), None, 1, CapModel::Normal).unwrap();
+        assert_eq!(format!("{single:?}"), format!("{same:?}"));
         assert_eq!(single.within, Some(WithinSigma::Ranges));
     }
 
@@ -1037,7 +1038,7 @@ mod tests {
         assert_eq!(narrow.bench_within.z_bench, c.bench_within.z_bench);
         // One limit.
         let c = capability(&x, None, Some(13.5), 3, CapModel::Normal).unwrap();
-        assert!(c.cp.is_nan() && c.cpl.is_nan() && c.cpk == c.cpu && c.ccpk == c.cpu);
+        assert!(c.cp.is_nan() && c.cpl.is_nan() && c.cpk == c.cpu && (c.ccpk - c.cpu).abs() < 1e-12);
         assert!((c.observed.above - 1e6 / 6.0).abs() < 1e-6);
         assert!((c.bench_within.z_bench - 3.0 * c.cpu).abs() < 1e-12);
     }

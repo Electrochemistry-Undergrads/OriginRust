@@ -148,16 +148,17 @@ fn change_points_far_from_zero_are_the_exact_optimum() {
 
 #[test]
 fn box_cox_capability_does_not_depend_on_the_unit() {
-    // scipy.stats.boxcox: lambda 2.4916596, Pp 1.8120106, Ppk 1.0704918, at 5 as at 50000.
+    // The least mean moving range of the standardized values (numpy, `tools/capability-definitions-ref.py`), at 5 as at
+    // 50000.
     for unit in [1.0, 1e4, 1e-6] {
         let x: Vec<f64> = PARTS.iter().map(|v| v * unit).collect();
-        let r = capability_with(&x, Some(2.0 * unit), Some(8.0 * unit), 1, CapModel::BoxCox, CapOptions::default())
-            .unwrap();
-        close(r.lambda, 2.4916596, 1e-6, &format!("lambda, unit {unit}"));
-        close(r.pp, 1.8120106, 1e-6, &format!("Pp, unit {unit}"));
-        close(r.ppk, 1.0704918, 1e-6, &format!("Ppk, unit {unit}"));
+        let o = CapOptions { round_lambda: false, ..Default::default() };
+        let r = capability_with(&x, Some(2.0 * unit), Some(8.0 * unit), 1, CapModel::BoxCox, o).unwrap();
+        close(r.lambda, 2.2135053, 1e-6, &format!("lambda, unit {unit}"));
+        close(r.pp, 1.7575452, 1e-6, &format!("Pp, unit {unit}"));
+        close(r.ppk, 1.1544459, 1e-6, &format!("Ppk, unit {unit}"));
         // The mean of the transformed values themselves.
-        let mean = x.iter().map(|v| (v.powf(r.lambda) - 1.0) / r.lambda).sum::<f64>() / x.len() as f64;
+        let mean = x.iter().map(|v| v.powf(r.lambda)).sum::<f64>() / x.len() as f64;
         close(r.mean, mean, 1e-9, &format!("mean, unit {unit}"));
     }
 }

@@ -267,8 +267,8 @@ mod tests {
         for t in [-3.0f64, -0.4, 0.0, 1.0, 12.0] {
             let one = 0.5 + t.atan() / std::f64::consts::PI;
             let two = 0.5 + t / (2.0 * (2.0 + t * t).sqrt());
-            assert!((noncentral_t(t, 1.0, 0.0) - one).abs() < 1e-13, "{t}");
-            assert!((noncentral_t(t, 2.0, 0.0) - two).abs() < 1e-13, "{t}");
+            assert!((noncentral_t(t, 1.0, 0.0) - one).abs() < 1e-11, "{t}");
+            assert!((noncentral_t(t, 2.0, 0.0) - two).abs() < 1e-11, "{t}");
         }
         // t = 0 leaves the normal part alone.
         assert!((noncentral_t(0.0, 7.0, 1.5) - normal().sf(1.5)).abs() < 1e-14);

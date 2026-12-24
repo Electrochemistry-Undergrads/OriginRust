@@ -244,12 +244,22 @@ impl GraphPropsDialog {
         if original.layers.is_empty() {
             return false;
         }
-        if self.baseline.is_none() {
+        let opening = self.baseline.is_none();
+        if opening {
             self.baseline = Some(original.clone());
         }
         let mut graph = original.clone();
         let li = self.layer.min(graph.layers.len() - 1);
         self.layer = li;
+        // A layer that shows only a contour of XYZ columns opens on it, as a click on it asks for.
+        if opening
+            && let View::Details { node, tab: DetailTab::LayerContents } = &mut self.view
+            && *node == Node::Layer(li)
+            && graph.layers[li].plots.is_empty()
+            && graph_details::has_contour(&graph.layers[li])
+        {
+            self.view = View::Details { node: Node::Contour(li), tab: DetailTab::ColorMap };
+        }
         let geometry = argos_plot::layout_geometry(doc.project(), self.graph).ok();
         let labels: Vec<Vec<String>> =
             graph.layers.iter().map(|l| l.plots.iter().map(|p| doc.project().plot_label(p)).collect()).collect();
@@ -283,7 +293,7 @@ impl GraphPropsDialog {
                     match node {
                         Node::Graph => "Page Properties",
                         Node::Layer(_) => "Layer Properties",
-                        Node::Plot(..) => "Plot Properties",
+                        Node::Plot(..) | Node::Contour(_) => "Plot Properties",
                     }
                 ),
                 "graph_plot_details",
@@ -374,7 +384,7 @@ impl GraphPropsDialog {
                     self.layer = l;
                     self.selected_plot = p;
                 }
-                Node::Layer(l) => self.layer = l,
+                Node::Layer(l) | Node::Contour(l) => self.layer = l,
                 Node::Graph => {}
             }
         }

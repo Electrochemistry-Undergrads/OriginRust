@@ -3,7 +3,8 @@
 
 use crate::commands::{is_project, load_project, pick_book, pick_sheet, read_data_file, read_settings, save_project};
 use anyhow::{Context, Result, anyhow, bail};
-use argos_core::graph::{FieldPalette, FieldPlot};
+use argos_core::contour_mesh::is_outline;
+use argos_core::graph::{ContourBoundary, FieldPalette, FieldPlot, XyzContour};
 use argos_core::matrix::{FlipDirection, Rotation};
 use argos_core::matrix_convert::{ColumnParam, LabelSource, M2wMethod, W2mOptions, XyLayout, XyzOrder};
 use argos_core::matrix_expand::{ExpandOptions, ExpandOrder, parse_factor};
@@ -312,6 +313,11 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         anyhow!("unknown template '{}'; the templates are {}", a.template, names.join(", "))
     })?;
     let use_columns = !a.xyz.is_empty() || project.matrix_books().next().is_none();
+    let xyz_options = a.show_triangles || a.show_points || !a.boundary.is_empty();
+    if xyz_options && (!use_columns || matches!(template, FieldTemplate::HeatMap | FieldTemplate::GrayScale)) {
+        bail!("--show-triangles, --show-points and --boundary are for a contour of XYZ columns");
+    }
+    let mut boundary = None;
     let graph = if use_columns {
         let book = pick_book(&project, a.book.as_deref())?;
         let sheet = pick_sheet(&project, book, a.sheet.as_deref())?;
@@ -330,6 +336,17 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         } else {
             bail!("--xyz needs exactly three columns: --xyz X,Y,Z");
         };
+        if !a.boundary.is_empty() {
+            if a.boundary.len() != 2 {
+                bail!("--boundary needs exactly two columns: --boundary X,Y");
+            }
+            let of = named_columns(&project, book, sheet, &a.boundary)?;
+            let chosen = ContourBoundary { x: Some(of[0]), y: Some(of[1]), z: None };
+            if !is_outline(&project, chosen, false) {
+                bail!("the boundary needs at least three different points with numbers");
+            }
+            boundary = Some(chosen);
+        }
         project.plot_xyz(template, ids[0], ids[1], ids[2])?
     } else {
         let book = pick_matrix(&project, a.matrix.as_deref())?;
@@ -366,6 +383,7 @@ fn plot(a: PlotMatrixArgs) -> Result<()> {
         if a.labels {
             field.labels = true;
         }
+        field.xyz = XyzContour { show_triangles: a.show_triangles, show_points: a.show_points, boundary };
         if a.no_scale {
             field.scale.visible = false;
         }

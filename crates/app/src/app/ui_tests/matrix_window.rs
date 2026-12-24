@@ -454,6 +454,74 @@ fn ternary_contour_plots_four_selected_columns_in_a_ternary_layer() {
 }
 
 #[test]
+fn a_contour_of_scattered_points_has_its_own_pages_in_plot_details() {
+    let mut h = start(Vec::new());
+    let ctx = h.ctx.clone();
+    h.state_mut().doc.apply("Data", |p| {
+        let book = p.add_workbook("points");
+        let x = vec![0.0, 4.0, 4.0, 0.0, 2.0, 1.0];
+        let y = vec![0.0, 0.0, 4.1, 4.0, 2.0, 3.0];
+        let z = vec![0.0, 1.0, 2.0, 3.0, 9.0, 4.0];
+        for (d, v) in [(Designation::X, x), (Designation::Y, y), (Designation::Z, z)] {
+            p.add_column(book, 0, d, ColumnData::numeric(v)).unwrap();
+        }
+        for v in [vec![0.0, 4.0, 4.0], vec![0.0, 0.0, 4.0]] {
+            p.add_column(book, 0, Designation::Y, ColumnData::numeric(v)).unwrap();
+        }
+    });
+    settle(&mut h);
+    let cols: Vec<argos_core::ColumnId> =
+        project(&h).workbooks().next().unwrap().sheet().columns.iter().map(|c| c.id).collect();
+    h.state_mut().apply(
+        Action::PlotField {
+            template: argos_core::template::FieldTemplate::ContourFill,
+            matrix: None,
+            xyz: Some((cols[0], cols[1], cols[2])),
+        },
+        &ctx,
+    );
+    settle(&mut h);
+    let graph = project(&h).graphs().next().expect("a contour graph").id;
+    let xyz = |h: &Harness<'static, ArgosApp>| {
+        project(h).graph(graph).unwrap().layers[0].field.as_ref().map(|f| (f.fill, f.xyz)).unwrap()
+    };
+    let before = xyz(&h);
+    // A double click on the plot opens Plot Details on it.
+    h.state_mut().apply(Action::GraphProperties { graph, layer: 0, tab: PropsTab::Plots, plot: None }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Show Grid Lines");
+    click(&mut h, "Show Data Points");
+    click(&mut h, "Color Fill");
+    assert!(!xyz(&h).0 && xyz(&h).1.show_triangles && xyz(&h).1.show_points);
+    click(&mut h, "Contouring Info");
+    click(&mut h, "Custom Boundary");
+    let book = project(&h).workbooks().next().unwrap().title();
+    for (list, column) in [("Boundary X Data", "D"), ("Boundary Y Data", "E")] {
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, list).click();
+        settle(&mut h);
+        click(&mut h, &format!("{book} / Sheet1: {column}"));
+    }
+    let b = xyz(&h).1.boundary.unwrap();
+    assert_eq!((b.x, b.y, b.z), (Some(cols[3]), Some(cols[4]), None));
+    click(&mut h, "OK");
+    // One undo step takes everything back.
+    assert_eq!(h.state().doc.undo_label(), Some("Change graph settings"));
+    h.state_mut().doc.undo();
+    assert_eq!(xyz(&h), before);
+    // The layer above it in the tree keeps its own pages.
+    h.state_mut().doc.redo();
+    h.state_mut().apply(Action::GraphProperties { graph, layer: 0, tab: PropsTab::Plots, plot: None }, &ctx);
+    settle(&mut h);
+    click(&mut h, "Contouring Info");
+    click(&mut h, "Data Boundary");
+    assert_eq!(xyz(&h).1.boundary, None);
+    click(&mut h, "Layer 1");
+    assert!(h.query_by_label("Contouring Info").is_none());
+    click(&mut h, "Cancel");
+    assert!(xyz(&h).1.boundary.is_some(), "Cancel takes the change back");
+}
+
+#[test]
 fn profiles_cut_a_row_or_column_into_a_workbook_and_line_graph() {
     use argos_core::matrix_project::MatrixOp;
     let mut h = start(Vec::new());

@@ -211,6 +211,42 @@ fn plot_xyz_columns_with_and_without_a_grid() {
 }
 
 #[test]
+fn a_contour_of_scattered_points_shows_its_triangles_points_and_a_boundary() {
+    let dir = scratch("tricontour");
+    let csv = dir.join("pts.csv");
+    // Five points of a pyramid, and an outline round its lower half. The spare rows of the outline are empty.
+    let text = "x,y,z,ex,ey\n0,0,0,0,0\n4,0,0,4,0\n4,4.1,0,4,2\n0,4,0,0,2\n2,2,8,,\n";
+    std::fs::write(&csv, text).unwrap();
+    let (svg, project) = (dir.join("o.svg"), dir.join("o.argos"));
+    let base = ["matrix", "plot", s(&csv), "--xyz", "x,y,z", "-o", s(&svg)];
+    let run = |more: &[&str]| argos(&[&base[..], more].concat());
+    assert!(run(&[]).0);
+    let plain = std::fs::read_to_string(&svg).unwrap();
+    let more = ["--show-triangles", "--show-points", "--boundary", "ex,ey", "--save", s(&project)];
+    let (good, _, err) = run(&more);
+    assert!(good, "{err}");
+    assert_ne!(std::fs::read_to_string(&svg).unwrap(), plain);
+    let saved = argos_io::open_project(&project).unwrap().project;
+    let field = saved.graphs().next().unwrap().layers[0].field.clone().unwrap();
+    assert!(field.xyz.show_triangles && field.xyz.show_points);
+    let b = field.xyz.boundary.unwrap();
+    assert_eq!(saved.numeric(b.x.unwrap()).unwrap()[..4], [0.0, 4.0, 4.0, 0.0]);
+    assert_eq!(saved.numeric(b.y.unwrap()).unwrap()[..4], [0.0, 0.0, 2.0, 2.0]);
+    for (more, want) in [
+        (&["--boundary", "ex"][..], "two columns"),
+        (&["--boundary", "ex,nowhere"], "nowhere"),
+        (&["--boundary", "ex,ey", "-t", "heatmap"], "contour of XYZ columns"),
+    ] {
+        let (good, _, err) = run(more);
+        assert!(!good && err.contains(want), "{more:?}: {err}");
+    }
+    // Points on one line have no surface.
+    std::fs::write(&csv, "x,y,z\n1,1,1\n2,2,5\n3.5,3.5,2\n").unwrap();
+    let (good, _, err) = run(&[]);
+    assert!(!good && err.contains("line"), "{err}");
+}
+
+#[test]
 fn a_matrix_survives_saving_as_opj() {
     // T472: the Origin project holds the matrix itself, so no companion is needed.
     let dir = scratch("opj");

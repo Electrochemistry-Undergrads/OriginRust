@@ -1119,7 +1119,10 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     }
     place_bars(&mut plots, &layer.bars);
     attach_waterfall_colors(project, layer, &mut plots);
-    let mut field = layer.field.as_ref().and_then(|f| crate::field::resolve(project, f));
+    let mut field = layer
+        .field
+        .as_ref()
+        .and_then(|f| crate::field::resolve(project, f, argos_core::contour_mesh::ContourPlane::of(layer)));
     // A polar contour closes round the circle, as Origin 2016's does (T399).
     if let (Some(grid), Some(polar)) = (field.as_mut(), layer.coords.polar())
         && !polar.radar

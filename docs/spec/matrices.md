@@ -249,14 +249,18 @@ worksheet data ([W:origin-help/create-contour-graph], "Algorithm for Creating a 
 
 - **Triangles:** the Delaunay triangulation of the points in the plane of X and Y, with X and Y as they are (Origin
   since 2016; [W:quick-help/contour_surface_from_xyz_look_different_in_2016]). The plot ends at the outermost points
-  (Data Boundary).
+  (Data Boundary). The tests of the triangulation are exact, so ranges of X and Y that differ by many powers of ten
+  give the true triangles too.
 - **Lines:** a level crosses a side of a triangle when one end is above it and the other is not; an end exactly on the
   level counts as below (the published rule lowers it by 1e-15). The crossing is at
   `x_i + (x_j - x_i) / (z_j - z_i) * (z_c - z_i)`, and the same for Y. A line runs from triangle to triangle through
   the sides they share, from border to border or round in a loop. The crossings are joined by straight lines.
-- **Fill:** each triangle is cut along the level lines, so the bands meet the lines exactly.
+- **Fill:** each triangle is cut along the level lines, so the bands meet the lines exactly. A value that is on a level
+  but for rounding (0.2 on a level of 0.20000000000000018) leaves no hole.
 - **Range of the levels:** from the lowest and the highest data point. (Up to T784 Argos read the surface off a grid of
-  50 to 250 places, which cut off peaks between the places and left steps at the border.)
+  50 to 250 places, which cut off peaks between the places and left steps at the border.) A value that is beyond an end
+  of the scale by its rounding only is in the scale, in heat maps and contours of matrices too: 0.3 is not below an
+  automatic lower end of 0.30000000000000004.
 - **Values outside levels set by hand** have the colours of the ends of the colour scale.
 - **Show Grid Lines** draws the triangles, **Show Data Points** the points ([W:origin-help/pd-dialog-colormapcontour-tab]).
 - **Custom Boundary** ([W:origin-help/pd-dialog-contourinfo-tab]) takes an X and a Y column, whose rows in order are the
@@ -264,17 +268,20 @@ worksheet data ([W:origin-help/create-contour-graph], "Algorithm for Creating a 
   changed by it. It does not reach beyond the data: the help describes filling the space between the data and a
   boundary only together with smoothing (for the Layer Boundary), which Argos does not have.
 - **Angle and radius** (Polar Contour) are first turned into `x = r cos(angle)`, `y = r sin(angle)`, as published, so
-  points all round the circle leave no open wedge. A boundary is then an angle and a radius too. A full grid of angles
-  and radii is drawn as Origin does it (measured, 7k).
+  points all round the circle leave no open wedge. A boundary is then an angle and a radius too. Nothing is drawn below
+  the lower limit of the radius axis: the hole in the middle stays empty, as in the other polar plots (Argos's choice).
+  A full grid of angles and radii is drawn as Origin does it (measured, 7k).
 - **A, B and C** (Ternary Contour) are first placed in an equilateral triangle. A boundary takes three columns.
 
 Argos's own choices, where the published pages say nothing: rows without X, Y or Z are left out; rows at the same place
 are averaged (measured in Origin for XYZ Surface Area, analysis-tools.md section 18, and for a regular grid, section 5);
 full grids keep the drawing of matrices until their triangles are shown or a boundary is set; the triangles are drawn in
 the colour and half the width of the level lines, the points as 3 pt dots in the same colour; rows of a boundary without
-two numbers are left out, and a boundary of fewer than three points does nothing. When the ranges of X and Y are so
-different that the triangulation fails, each is first divided by its range. The 2D Integrate gadget reads the triangles
-at 50 to 250 places on each side.
+two numbers are left out, and a boundary of fewer than three points does nothing. When the ranges of X and Y differ by
+more than about 1e13, the points are on one line as far as the numbers can tell; each is then first divided by its
+range. A triangle along the border with less than 1e-10 of the whole area is left out: it is there only because points
+of a straight border are off it by their rounding. The 2D Integrate gadget reads the triangles at 50 to 250 places on
+each side.
 
 Points on one line, or fewer than three, are refused with the reason.
 
@@ -282,10 +289,10 @@ Points on one line, or fewer than three, are refused with the reason.
 Fill, Show Grid Lines and Show Data Points; Contouring Info has Data Boundary and Custom Boundary with its columns.
 **Command line:** `argos matrix plot` with `--show-triangles`, `--show-points` and `--boundary X,Y`.
 
-**Checked** against scipy (the triangles, the values between the points, the crossings and the length of the lines) and
-shapely (the areas inside a boundary), `tools/tricontour-ref.py`. Not measured in Origin: which diagonal it takes where
-four points are on one circle, points at the same place, the look of the triangles and points, whether a line is drawn
-along the boundary.
+**Checked** against scipy (the triangles, also of 1000 points with ranges in the ratio 1024 and 3000 points with 16384;
+the values between the points, the crossings and the length of the lines) and shapely (the areas inside a boundary),
+`tools/tricontour-ref.py`. Not measured in Origin: which diagonal it takes where four points are on one circle, points
+at the same place, the look of the triangles and points, whether a line is drawn along the boundary.
 
 ## 7. Command line (`argos matrix`)
 
@@ -576,6 +583,7 @@ to 0 is filled.
   circle; other points are drawn on triangles (section 6). It is one undo step ("New graph").
 - **Argos choices:**
   - Edges between vertices are straight on the page, so a coarse grid shows facets.
+  - The middle below the lower limit of the radius axis stays empty, on triangles too.
   - As Origin's: north up and clockwise, no level lines, the reversed rainbow (`FieldPalette::RainbowReversed`,
     gray above and black below), the radius axis from the smallest radius, and a grid whose angles stop one even
     step short of 360 closed round the circle (`FieldGrid::wrap_full_circle`).

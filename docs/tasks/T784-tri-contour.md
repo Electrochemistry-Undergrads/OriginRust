@@ -31,8 +31,12 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
   the lowest to the highest data point.
 - A grid with gaps is drawn on triangles too. Before, points on whole numbers with most places empty gave an empty plot.
 - Full grids, matrices and heat maps are drawn as before.
-- Polar Contour joins scattered points where they stand on the circle, so no wedge is open. Ternary Contour has smooth
-  sides.
+- X and Y are used as they are for ranges that differ by up to about 1e13. The triangulation answers its two questions
+  exactly (`crates/calc/src/predicates.rs`); before, it failed for some sets from a ratio of 100 on and the plot silently
+  used normalized X and Y. XYZ Surface Area and the 3D surfaces use the same triangles.
+- Values on a level but for rounding leave no holes, and the lowest value is never "below" an automatic scale.
+- Polar Contour joins scattered points where they stand on the circle, so no wedge is open. The middle below the lower
+  limit of the radius axis stays empty, as on a full grid. Ternary Contour has smooth sides.
 - Plot Details lists the contour under its layer and opens on it: Color Fill, Show Grid Lines and Show Data Points on
   Color Map/Contours; Data Boundary or Custom Boundary with its columns on Contouring Info.
 - `argos matrix plot`: `--show-triangles`, `--show-points`, `--boundary X,Y`. There is no MCP tool for matrix plots.
@@ -47,10 +51,16 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
   from zero, one 200 times as wide as high): the same triangles as `scipy.spatial.Delaunay`; values between the points
   as `LinearNDInterpolator` to 1e-12 (1e-9 for the far set); number, places and total length of the lines; the area
   below each level by the closed formula; the same areas inside a ten-cornered outline by shapely.
-- `crates/calc/src/tricontour.rs`: a plane gives straight lines; the bands add up to each triangle; levels through
-  points, flat surfaces, peaks and pits.
+- In the same test the triangles of 200 to 3000 points with ranges in the ratios 128 to 1048576 are scipy's. In a check
+  outside the repository, 96 sets with ratios up to 1e10, grids, polar and ternary points had no side that breaks the
+  Delaunay rule in exact fractions, and covered the hull.
+- `crates/calc/src/predicates.rs`: points on a line or circle, off it by the last digit, and against whole-number
+  arithmetic.
+- `crates/calc/src/tricontour.rs`: a plane gives straight lines; the bands add up to each triangle, and inside a
+  boundary to its area for values with one decimal; levels through points, flat surfaces, peaks and pits.
 - `crates/plot/src/field_tests.rs`: the filled area is the hull or the boundary, hull points are corners of the fill, the
-  number of sides follows Euler's formula, and the level lines of a plane in a polar layer are straight.
+  number of sides follows Euler's formula, and the level lines of a plane in a polar layer are straight. Plateaus on a
+  level and at the lowest value are filled in the right colour; the middle of a ring stays empty.
 - The golden picture `xyz-contour-scattered` changed on purpose; all others stayed the same.
 - `crates/cli/tests/matrix.rs` and `crates/app/src/app/ui_tests/matrix_window.rs` (the controls are clicked, Undo, Cancel).
 - Pictures of a plain, a triangulated, a bounded and a line contour of 180 points were looked at beside the published
@@ -61,7 +71,9 @@ From OriginLab's help and its published pictures. Nothing here was checked in a 
 - Smoothing (thin plate spline) and with it the Layer Boundary; Interpolate in Polar Coordinates; Normalize Data for XYZ
   Contour/Surface Plot. They are not shown in the app.
 - The Boundary group of Color Map/Contours (a line along the border), Extract Contour Lines, Extract Data Points.
+- Above the upper limit of the radius axis a polar contour is drawn up to the frame, on triangles as on a full grid.
 - A matrix contour with levels set by hand paints values below or above the scale in the colour of the last band; the
   triangles use the colours of the ends of the scale, as the spec says. The matrix drawing was not touched.
 - Not measured: the diagonal where four points are on one circle, points at the same place, the look of the triangles
-  and points, whether full grids of XYZ columns are drawn on triangles in Origin too (the published text says so).
+  and points, whether full grids of XYZ columns are drawn on triangles in Origin too (the published text says so),
+  whether Origin leaves the middle of a polar contour empty.

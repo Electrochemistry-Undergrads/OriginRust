@@ -155,7 +155,7 @@ pub fn fit_linear_with_curve(x: &[f64], y: &[f64], opts: &LinearOptions) -> Resu
         x.len(),
         solved,
         opts.confidence_level,
-        true,
+        Kind::Line,
     );
     Ok((report, curve))
 }
@@ -196,7 +196,7 @@ pub fn fit_polynomial_with_curve(
         x.len(),
         solved,
         opts.confidence_level,
-        order == 1,
+        Kind::Polynomial { order },
     );
     Ok((report, curve))
 }
@@ -453,6 +453,13 @@ fn solve_qr(a: &DMatrix<f64>, b: &DVector<f64>) -> Result<(DVector<f64>, DMatrix
     Ok((c, cov))
 }
 
+/// Which of Origin's two library functions a report follows: `ocmath_linear_fit` or `ocmath_polynomial_fit`.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Line,
+    Polynomial { order: usize },
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_report(
     model: String,
@@ -462,7 +469,7 @@ fn build_report(
     n_input: usize,
     solved: Solved,
     level: f64,
-    straight_line: bool,
+    kind: Kind,
 ) -> FitReport {
     let m = names.len();
     let n = pts.x.len();
@@ -507,19 +514,28 @@ fn build_report(
     let rss = solved.rss;
     let reduced = if dof > 0 { rss / dof as f64 } else { f64::NAN };
     // A total sum of squares that is zero (or only rounding noise relative to the data) means y
-    // does not vary: R-square is undefined. Origin's behaviour here was not checked.
+    // does not vary: R-square is undefined, as in Origin (which gives an adjusted R-square of -infinity where a held
+    // value misses the constant; left blank here).
     let degenerate = solved.tss.is_nan() || solved.tss <= solved.tss_scale * 1e-24;
+    let model_df = solved.total_df - dof;
+    let model_ss = solved.tss - rss;
+    // A parameter held at a value can leave more in the residuals than the total holds. Origin then leaves R-square,
+    // the model sum of squares, F and Prob>F blank; the straight line keeps its (negative) adjusted R-square and
+    // model mean square, the polynomial blanks those too (measured with ocmath_linear_fit and
+    // ocmath_polynomial_fit). A difference of rounding size is a fit as good as the total, not a worse one.
+    let worse = model_ss < -(1e-12 * solved.tss + 1e-24 * solved.tss_scale);
+    let line = kind == Kind::Line;
     let (r2, adj) = if degenerate {
         (f64::NAN, f64::NAN)
     } else {
-        (1.0 - rss / solved.tss, 1.0 - reduced / (solved.tss / solved.total_df as f64))
+        let r2 = if worse { f64::NAN } else { 1.0 - rss / solved.tss };
+        let adj = 1.0 - reduced / (solved.tss / solved.total_df as f64);
+        (r2, if worse && !line { f64::NAN } else { adj })
     };
-    let model_df = solved.total_df - dof;
-    let model_ss = solved.tss - rss;
     // The model mean square stands without an error row (two points); F and Prob>F need both (measured with
     // ocmath_linear_fit).
-    let model_ms = if model_df > 0 { model_ss / model_df as f64 } else { f64::NAN };
-    let (f, prob_f) = if model_df > 0 && dof > 0 {
+    let model_ms = if model_df > 0 && (line || !worse) { model_ss / model_df as f64 } else { f64::NAN };
+    let (f, prob_f) = if model_df > 0 && dof > 0 && !worse {
         let f = model_ms / reduced;
         (f, f_upper_p(f, model_df, dof))
     } else {
@@ -527,7 +543,7 @@ fn build_report(
     };
     let anova = Anova {
         model_df,
-        model_ss,
+        model_ss: if worse { f64::NAN } else { model_ss },
         model_ms,
         error_df: dof,
         error_ss: rss,
@@ -549,7 +565,7 @@ fn build_report(
     // Pearson's r: the square root of R-square with the sign of the slope. For a free
     // straight line this is the usual correlation coefficient; Origin reports the same
     // definition when a parameter is held fixed.
-    let pearson_r = if straight_line {
+    let pearson_r = if matches!(kind, Kind::Line | Kind::Polynomial { order: 1 }) {
         let sign = if solved.coef[1] < 0.0 { -1.0 } else { 1.0 };
         Some(sign * r2.sqrt())
     } else {
@@ -559,6 +575,13 @@ fn build_report(
     if degenerate {
         warnings
             .push("the y values do not vary, so R-square, adjusted R-square and Pearson's r are undefined".to_string());
+    }
+    if worse && !degenerate {
+        warnings.push(
+            "the fit is worse than the total (a parameter is held at a value far from the data), so R-square, the \
+             model sum of squares and F are left out"
+                .to_string(),
+        );
     }
     if dof == 0 {
         warnings.push("as many free parameters as points: the errors and probabilities are undefined".to_string());

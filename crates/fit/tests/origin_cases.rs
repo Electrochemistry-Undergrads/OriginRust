@@ -348,7 +348,7 @@ fn fitlin_nl(book: &Book, args: &Value) -> Result<Outputs, String> {
     Ok(out)
 }
 
-/// The layout the helper `unmeasured-ref.c` writes: seven numbers per parameter, then N, DOF, reduced chi-square,
+/// The layout the helper `tools/origin-ref/numbers-ref.c` writes: seven numbers per parameter, then N, DOF, reduced chi-square,
 /// SSR, R-square, adjusted R-square and R, then the ANOVA table.
 fn lib_outputs(r: &FitReport) -> BTreeMap<String, Vec<f64>> {
     let mut out = BTreeMap::new();

@@ -72,7 +72,7 @@ Let `n` be the number of usable points, `p` the number of free parameters, `w_i`
   Origin's `fitlr` returns `sqrt` of the uncorrected R-square above (for the intercept at 0 this
   is `sum xy / sqrt(sum x^2 sum y^2)`); with the slope held fixed it returns the square root of
   the corrected R-square. Weighted fits: the `nlfit` `r` equals `sqrt(COD)` of the weighted
-  R-square. If R-square is negative the square root is NaN here (no Origin value seen).
+  R-square. If R-square would be negative, Origin leaves it and r blank (below).
 - **ANOVA.** Error row: `df = n - p`, `SS = rss`, `MS = rss / (n - p)`. Total row: `SS = tss`,
   `df = total_df` as above. Model row: `SS = tss - rss`, `df = total_df - (n - p)`, which is the
   number of free parameters other than a free intercept; `MS = SS / df`, `F = MS(model) /
@@ -157,11 +157,22 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 
 ## Measured through the library functions (2026-12-23)
 
-`tools/origin-ref/cases/linfit_lib.json` (87 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
+`tools/origin-ref/cases/linfit_lib.json` (115 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
 `ocmath_polynomial_fit` with no, direct and instrumental weighting, scaled and unscaled errors, levels 50 to
 99.9 %, fixed intercept and fixed slope, missing values, three and two points, X near 1e5, orders 1 to 5 and 9
 to 14. Values, errors, t, p, the statistics (the adjusted R-square with a fixed slope included) and the ANOVA
-table agree. Rules this added:
+table agree, except where a bullet here says otherwise. A second round added 28 of these, fits whose held value
+does worse than the total, or exactly as well (ids `worse_*`; four more through `fitlr` and `fitpoly` in
+`fitlin.json`). Rules these added:
+
+- **A fit worse than the total** (RSS above the total sum of squares, which needs a held intercept or slope):
+  R-square (COD), r, the model sum of squares, F and Prob>F are blank. The straight line keeps its negative
+  adjusted R-square and, with a held intercept, its negative model mean square. The polynomial (order 1 as well)
+  leaves the adjusted R-square and the model mean square blank too. A difference of rounding size does not count:
+  RSS equal to the total gives R-square 0, model SS 0, F 0.
+- With a constant y (total 0) and a held slope that does not fit it, Origin gives an adjusted R-square of
+  -infinity; Argos leaves it blank. With a held slope that fits it exactly, Argos's residual of rounding size gives
+  a tiny intercept error and a huge t where Origin leaves t and Prob>|t| blank (both known differences).
 
 - Without degrees of freedom (two points, two parameters) there are no errors, t or p, with weights and unscaled
   errors too; the model row keeps its sum of squares and mean square, F and Prob>F stay blank.

@@ -15,10 +15,12 @@
 
 use std::sync::Arc;
 
+use crate::choose::best_of;
 use crate::dist::f_upper_p;
 use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, Model, ParamSpec};
 use crate::report::{FitError, FitReport, Parameter, Statistics, Weighting};
 use crate::rounding::{above, mean_and_spread, rounding_ss};
+use crate::start::{Data, POINTS};
 
 /// One dataset of a global fit.
 #[derive(Debug, Clone, PartialEq)]
@@ -107,6 +109,33 @@ pub fn dataset_param_name(name: &str, d: usize) -> String {
     if d == 0 { name.to_string() } else { format!("{name}_{}", d + 1) }
 }
 
+/// The model of the stacked problem.
+pub struct Stacked {
+    inner: FitFunction,
+    /// X and the dataset of every point of the stack.
+    x: Vec<f64>,
+    owner: Vec<usize>,
+    /// The composite parameter of each parameter of each dataset.
+    map: Vec<Vec<usize>>,
+}
+
+impl Stacked {
+    /// The values at these positions in the stack; NaN beyond its end. The function is prepared once for each dataset.
+    pub(crate) fn values(&self, params: &[f64], positions: &[f64]) -> Vec<f64> {
+        let owner = |pos: f64| self.owner.get(pos as usize).copied();
+        let mut out = Vec::with_capacity(positions.len());
+        for part in positions.chunk_by(|a, b| owner(*a) == owner(*b)) {
+            let Some(d) = owner(part[0]) else {
+                out.extend(part.iter().map(|_| f64::NAN));
+                continue;
+            };
+            let own: Vec<f64> = self.map[d].iter().map(|&c| params[c]).collect();
+            self.inner.with_curve(&own, |curve| out.extend(part.iter().map(|&k| curve(self.x[k as usize]))));
+        }
+        out
+    }
+}
+
 /// Fits `func` to all `datasets` at once.
 pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalOptions) -> Result<GlobalFit, FitError> {
     let np = func.params.len();
@@ -192,95 +221,46 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
     }
     start.push(stack_x.len());
 
-    // Composite parameters.
+    // Composite parameters; a starting value that is not set or typed is found below.
     let mut specs: Vec<ParamSpec> = Vec::new();
     let mut map: Vec<Vec<usize>> = vec![vec![0; np]; nd];
-    let guesses: Vec<Vec<f64>> = datasets
-        .iter()
-        .enumerate()
-        .map(|(d, _)| {
-            let (xs, ys): (Vec<f64>, Vec<f64>) =
-                (start[d]..start[d + 1]).filter(|&k| stack_y[k].is_finite()).map(|k| (stack_x[k], stack_y[k])).unzip();
-            match (&func.init, &func.starts) {
-                (Some(_), Some(starts)) => {
-                    // What is held or typed for this dataset is known to the search for the others.
-                    let mut own = func.clone();
-                    for o in opts.overrides.iter().filter(|o| o.dataset == d && o.param < np) {
-                        let p = &mut own.params[o.param];
-                        p.initial = o.initial.unwrap_or(p.initial);
-                        p.fixed = o.fixed.unwrap_or(p.fixed);
-                    }
-                    if let Some((j, first)) = starts.offset_far_away(&xs)
-                        && !opts.shared[j]
-                        && !own.params[j].initial.is_finite()
-                    {
-                        own.params[j].initial = first;
-                    }
-                    starts.guess(&own, &xs, &ys)
-                }
-                (Some(f), None) => f(&xs, &ys),
-                _ => Vec::new(),
-            }
-        })
-        .collect();
+    // What is held or typed for the copy of parameter `j` of dataset `d`.
+    let setting = |d: usize, j: usize| -> ParamSpec {
+        let mut s = func.params[j].clone();
+        if let Some(o) = opts.overrides.iter().rev().find(|o| o.dataset == d && o.param == j) {
+            s.initial = o.initial.unwrap_or(s.initial);
+            s.fixed = o.fixed.unwrap_or(s.fixed);
+        }
+        s
+    };
     for j in 0..np {
         let base = &func.params[j];
-        let initial_for = |d: usize| -> f64 {
-            if base.initial.is_finite() {
-                base.initial
-            } else if guesses[d].get(j).is_some_and(|g| g.is_finite()) {
-                guesses[d][j]
-            } else {
-                1.0
-            }
-        };
-        let over = |d: usize| opts.overrides.iter().rev().find(|o| o.dataset == d && o.param == j);
-        let make = |d: usize, name: String| -> ParamSpec {
-            let mut s = ParamSpec { name, initial: initial_for(d), ..base.clone() };
-            if let Some(o) = over(d) {
-                if let Some(v) = o.initial {
-                    s.initial = v;
-                }
-                if let Some(f) = o.fixed {
-                    s.fixed = f;
-                }
-            }
-            s
-        };
         if opts.shared[j] {
-            specs.push(make(0, base.name.clone()));
+            specs.push(setting(0, j));
             for row in map.iter_mut() {
                 row[j] = specs.len() - 1;
             }
         } else {
             for (d, row) in map.iter_mut().enumerate() {
                 row[j] = specs.len();
-                specs.push(make(d, dataset_param_name(&base.name, d)));
+                specs.push(ParamSpec { name: dataset_param_name(&base.name, d), ..setting(d, j) });
             }
         }
     }
 
     // The composite model: x is the position in the stacked data.
-    let inner = Arc::new(func.clone());
-    let xs_real = Arc::new(stack_x.clone());
-    let owner: Arc<Vec<usize>> =
-        Arc::new((0..nd).flat_map(|d| std::iter::repeat_n(d, start[d + 1] - start[d])).collect());
-    let map_arc = Arc::new(map.clone());
-    let model = {
-        let (inner, xs_real, owner, map_arc) = (inner.clone(), xs_real.clone(), owner.clone(), map_arc.clone());
-        Arc::new(move |p: &[f64], pos: f64| -> f64 {
-            let k = pos as usize;
-            let Some(&d) = owner.get(k) else { return f64::NAN };
-            let local: Vec<f64> = map_arc[d].iter().map(|&c| p[c]).collect();
-            inner.eval(&local, xs_real[k])
-        })
+    let stacked = Stacked {
+        inner: func.clone(),
+        x: stack_x.clone(),
+        owner: (0..nd).flat_map(|d| std::iter::repeat_n(d, start[d + 1] - start[d])).collect(),
+        map: map.clone(),
     };
-    let composite = FitFunction {
+    let mut composite = FitFunction {
         name: func.name.clone(),
         equation: func.equation.clone(),
         x_name: "x".to_string(),
         params: specs,
-        model: Model::Closure(model),
+        model: Model::Stacked(Arc::new(stacked)),
         init: None,
         x2_name: None,
         init2: None,
@@ -296,6 +276,10 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
         scale_errors: opts.scale_errors,
         algorithm: opts.algorithm,
     };
+    let stack =
+        Stack { func, opts, composite: &composite, map: &map, start: &start, x: &stack_x, y: &stack_y, w: &stack_w };
+    let from = stack.starting_values(&fit_opts);
+    composite.params.iter_mut().zip(from).for_each(|(s, v)| s.initial = v);
     let mut fitter = Fitter::new(&composite, &positions, &stack_y, &fit_opts)?;
     for _ in 0..opts.max_iterations {
         if fitter.step().converged {
@@ -371,3 +355,118 @@ pub fn fit_global(func: &FitFunction, datasets: &[GlobalDataset], opts: &GlobalO
     }
     Ok(GlobalFit { combined, datasets: reports })
 }
+
+/// The stacked problem while its starting values are sought.
+struct Stack<'a> {
+    func: &'a FitFunction,
+    opts: &'a GlobalOptions,
+    composite: &'a FitFunction,
+    /// The composite parameter of each parameter of each dataset.
+    map: &'a [Vec<usize>],
+    /// Where each dataset begins in the stack, and the length of the stack.
+    start: &'a [usize],
+    x: &'a [f64],
+    y: &'a [f64],
+    w: &'a [f64],
+}
+
+/// The points of one dataset that take part: X, Y and the square roots of the weights.
+type Columns = (Vec<f64>, Vec<f64>, Vec<f64>);
+
+impl Stack<'_> {
+    /// Positions in the stack of the points of dataset `d` that take part.
+    fn places(&self, d: usize) -> Vec<usize> {
+        (self.start[d]..self.start[d + 1]).filter(|&k| self.y[k].is_finite()).collect()
+    }
+
+    fn columns(&self, places: &[usize]) -> Columns {
+        let take = |v: &[f64]| places.iter().map(|&k| v[k]).collect::<Vec<f64>>();
+        (take(self.x), take(self.y), places.iter().map(|&k| self.w[k].sqrt()).collect())
+    }
+
+    /// The function with what is held or typed for dataset `d`: known to the search for its other parameters.
+    fn own(&self, d: usize) -> FitFunction {
+        let mut own = self.func.clone();
+        for (p, &c) in own.params.iter_mut().zip(&self.map[d]) {
+            (p.initial, p.fixed) = (self.composite.params[c].initial, self.composite.params[c].fixed);
+        }
+        own
+    }
+
+    /// The composite vector of the values of each dataset; a shared parameter has that of dataset `from`.
+    fn vector(&self, each: &[Vec<f64>], from: usize) -> Vec<f64> {
+        let mut v = vec![f64::NAN; self.composite.params.len()];
+        for d in (0..each.len()).filter(|d| *d != from).chain([from]) {
+            self.map[d].iter().zip(&each[d]).for_each(|(&c, &value)| v[c] = value);
+        }
+        self.composite.start_vector(&v)
+    }
+
+    /// The starting values of the fit. As in a single fit the usual ones (the hand-written guess of each dataset, else 1)
+    /// are always a candidate, and the stacked fits decide. The sets searched one by one can disagree: two equal terms
+    /// come out in another order, or a shared parameter fits the first set only. So the others are also searched with the
+    /// shared parameters held where the fit of one of the sets ends.
+    fn starting_values(&self, fit_opts: &FitOptions) -> Vec<f64> {
+        let nd = self.map.len();
+        let sets: Vec<Columns> = (0..nd).map(|d| self.columns(&self.places(d))).collect();
+        let each = |guess: &dyn Fn(&Columns) -> Vec<f64>| self.vector(&sets.iter().map(guess).collect::<Vec<_>>(), 0);
+        let starts = match (&self.func.init, &self.func.starts) {
+            (Some(_), Some(starts)) => starts,
+            (Some(f), None) => return each(&|(x, y, _)| f(x, y)),
+            _ => return self.composite.start_vector(&[]),
+        };
+        let usual = each(&|(x, y, _)| starts.near(x, y));
+        if self.composite.params.iter().all(|s| s.initial.is_finite()) {
+            return usual;
+        }
+        let search = |own: &mut FitFunction, (x, y, sw): &Columns| {
+            if let Some((j, first)) = starts.offset_far_away(x)
+                && !self.opts.shared[j]
+                && !own.params[j].initial.is_finite()
+            {
+                own.params[j].initial = first;
+            }
+            starts.choose(own, x, y, sw, fit_opts)
+        };
+        let alone: Vec<Vec<f64>> = (0..nd).map(|d| search(&mut self.own(d), &sets[d])).collect();
+        let first = self.vector(&alone, 0);
+        if first == usual {
+            return usual;
+        }
+        // As for a single fit, large sets are thinned, and all points start where the thinned ones end.
+        let many = sets.iter().any(|s| s.0.len() > POINTS);
+        let thin = |d: usize| -> Vec<usize> {
+            let (places, (x, y, sw)) = (self.places(d), &sets[d]);
+            match Data::new(self.func, x, y, sw) {
+                Some(data) if x.len() > POINTS => data.places().iter().map(|&i| places[i]).collect(),
+                _ => places,
+            }
+        };
+        let places: Vec<Vec<usize>> = (0..nd).map(thin).collect();
+        let all = places.concat();
+        let (_, y, sw) = self.columns(&all);
+        let position: Vec<f64> = all.iter().map(|&k| k as f64).collect();
+        let led = |leader: usize| -> Option<Vec<f64>> {
+            let own = self.own(leader);
+            let (x, y, sw) = self.columns(&places[leader]);
+            let end = best_of(&own, (&x, &y, &sw), fit_opts, vec![alone[leader].clone()], Vec::new)?.end;
+            let mut led: Vec<Vec<f64>> = Vec::with_capacity(nd);
+            for (d, set) in sets.iter().enumerate() {
+                let mut own = self.own(d);
+                for (j, p) in own.params.iter_mut().enumerate().filter(|(j, _)| self.opts.shared[*j]) {
+                    (p.initial, p.fixed) = (end[j], true);
+                }
+                led.push(if d == leader { end.clone() } else { search(&mut own, set) });
+            }
+            Some(self.vector(&led, leader))
+        };
+        let more = || (0..nd.min(LEADERS)).filter_map(led).collect();
+        match best_of(self.composite, (&position, &y, &sw), fit_opts, vec![usual.clone(), first], more) {
+            None => usual,
+            Some(b) => b.values_for_all(self.composite, many, &usual),
+        }
+    }
+}
+
+/// Datasets whose own fits give the shared parameters for a search of the others.
+const LEADERS: usize = 4;

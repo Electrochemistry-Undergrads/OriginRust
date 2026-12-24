@@ -308,6 +308,11 @@ impl Project {
         for w in &comparison.warnings {
             row("Warning", nan, nan, w);
         }
+        for ((_, report), name) in done.iter().zip(&names) {
+            for w in &report.warnings {
+                row("Warning", nan, nan, &format!("{name}: {w}"));
+            }
+        }
 
         let sheets = &self.workbook(book_id).expect("workbook exists").sheets;
         let mut ws = Worksheet::new(free_sheet_name(sheets, "FitCompare"));
@@ -385,11 +390,13 @@ impl Project {
         let fits = self.fit_for_comparison(&requests);
         let mut summaries = Vec::new();
         let mut adj = Vec::new();
+        let mut warned: Vec<(String, String)> = Vec::new();
         let mut skipped = Vec::new();
         for (f, fit) in functions.iter().zip(fits) {
             match fit {
                 Ok((label, r)) if r.stats.rss.is_finite() => {
                     let mut s = ModelSummary::from_report(&r);
+                    warned.push((label.clone(), r.warnings.join("; ")));
                     s.name = label;
                     adj.push((f.clone(), r.stats.adj_r_squared));
                     summaries.push(s);
@@ -436,6 +443,11 @@ impl Project {
         sheet_column(self, &mut ws, Designation::Y, "Akaike weight", "", col(&|r| r.aic_weight));
         sheet_column(self, &mut ws, Designation::Y, "BIC", "", col(&|r| r.bic));
         sheet_column(self, &mut ws, Designation::Y, "BIC minus the smallest", "", col(&|r| r.bic_delta));
+        if warned.iter().any(|w| !w.1.is_empty()) {
+            let of = |model: &str| warned.iter().find(|(f, _)| f == model).map(|w| w.1.clone()).unwrap_or_default();
+            let text = ColumnData::text(ranking.iter().map(|r| of(&r.summary.name)).collect());
+            sheet_column(self, &mut ws, Designation::Label, "Warnings", "", text);
+        }
         if !skipped.is_empty() {
             let text: Vec<String> = skipped.iter().map(|(f, e)| format!("{f}: {e}")).collect();
             let n = text.len();
@@ -619,6 +631,27 @@ mod tests {
         assert_eq!(ws.name, "FitCompare1");
         let other = FitRequest::new(ColumnId(9999), FitModel::Linear);
         assert!(p.compare_models(&a, &other).is_err());
+    }
+
+    /// A model that did not reach its minimum is ranked too low, so the sheets must show the warnings of the fits.
+    #[test]
+    fn the_sheets_show_the_warnings_of_the_fits() {
+        let (mut p, _, _, _, cd) = project();
+        let mut a = FitRequest::new(cd, FitModel::BuiltIn("ExpDec1".into()));
+        a.max_iterations = 1;
+        let b = FitRequest::new(cd, FitModel::Polynomial { order: 1 });
+        let texts = |p: &Project, book, sheet: usize, name: &str| -> Vec<String> {
+            let ws = &p.workbook(book).unwrap().sheets[sheet];
+            let c = ws.columns.iter().find(|c| c.long_name == name).unwrap_or_else(|| panic!("no column {name}"));
+            (0..c.len()).map(|i| c.cell_text(i)).collect()
+        };
+        let out = p.compare_models(&a, &b).unwrap();
+        let shown = texts(&p, out.book, out.sheet, "Text").join("|");
+        assert!(shown.contains("ExpDec1: the fit stopped before converging"), "{shown}");
+        let out = p.rank_models(&a, &["ExpDec1".to_string(), "Gauss".to_string()]).unwrap();
+        let shown = texts(&p, out.book, out.sheet, "Warnings");
+        let row = out.ranking.iter().position(|r| r.summary.name == "ExpDec1").unwrap();
+        assert!(shown[row].contains("stopped before converging"), "{shown:?}");
     }
 
     #[test]

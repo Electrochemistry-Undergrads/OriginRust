@@ -48,6 +48,8 @@ pub enum Model {
     Closure(ModelFn),
     /// Rust code of a function of two independent variables.
     Closure2(ModelFn2),
+    /// Several datasets as one problem ([`crate::global`]); x is the position in the stacked points.
+    Stacked(Arc<crate::global::Stacked>),
 }
 
 /// One parameter of a [`FitFunction`] with its constraints.
@@ -268,6 +270,7 @@ impl FitFunction {
         match &self.model {
             Model::Closure(f) => f(params, x),
             Model::Closure2(f) => f(params, x, y),
+            Model::Stacked(s) => s.values(params, &[x])[0],
             Model::Formula(e) => {
                 let host = PointHost {
                     names: &self.params,
@@ -311,6 +314,9 @@ impl FitFunction {
 
     /// The model values at all points; `x2s` is empty for a one-variable fit.
     pub(crate) fn values(&self, params: &[f64], xs: &[f64], x2s: &[f64]) -> Vec<f64> {
+        if let Model::Stacked(s) = &self.model {
+            return s.values(params, xs);
+        }
         if x2s.is_empty() {
             return self.with_curve(params, |curve| xs.iter().map(|&x| curve(x)).collect());
         }
@@ -649,7 +655,9 @@ impl<'a> Fitter<'a> {
                 ));
             }
             let (lo, hi) = crate::library::min_max(&xs);
-            let far = if x2.is_none() && lo.abs() > hi - lo {
+            let far = if x2.is_none() && lo == hi {
+                "; all X values are equal"
+            } else if x2.is_none() && lo.abs() > hi - lo {
                 "; X lies far from zero: if the function has no offset of X, subtract a constant from X"
             } else {
                 ""
@@ -734,9 +742,10 @@ impl<'a> Fitter<'a> {
     }
 
     /// Whether some free parameters replace each other completely at the current values.
-    pub(crate) fn is_dependent(&self) -> bool {
+    /// The part of a parameter's effect that the others leave over is then below `least`.
+    pub(crate) fn is_dependent(&self, least: f64) -> bool {
         let (jac, _) = jacobian(self.func, &self.p, &self.free, &self.xs, &self.x2s, &self.ys, &self.sw);
-        !self.free.is_empty() && nearly_dependent(&(jac.transpose() * &jac), &jac)
+        !self.free.is_empty() && dependent_below(&(jac.transpose() * &jac), &jac, least)
     }
 
     /// The current sum of squares.
@@ -1097,10 +1106,12 @@ impl<'a> Fitter<'a> {
             );
         }
         if let Some(res) = res {
-            let at_bound =
-                func.params.iter().zip(&p).any(|(s, &v)| {
-                    !s.fixed && (s.lower.is_some_and(|lo| v <= lo) || s.upper.is_some_and(|hi| v >= hi))
-                });
+            let on = crate::choose::on_bound(func, &p);
+            let inside: Vec<usize> = (0..nfree).filter(|&k| !on[free[k]]).collect();
+            let falls = |which: &[usize]| {
+                let some: Vec<usize> = which.iter().map(|&k| free[k]).collect();
+                still_falls(func, &p, &some, &xs, &x2s, &ys, (&jac.select_columns(which), res, &sw))
+            };
             if tss > 0.0 && nfree > 1 && is_level(func, &p, &xs, &x2s, &ys, jac, &sw) {
                 warnings.push(
                     "the curve is a horizontal line here and no parameter changes its shape, so the fit cannot go on: if X \
@@ -1115,17 +1126,16 @@ impl<'a> Fitter<'a> {
                      subtract a constant from X, else try other starting values",
                     func.params[free[k]].name
                 ));
-            } else if converged
-                && !at_bound
-                && nfree > 0
-                && rss > 1e-20 * utss
-                && still_falls(func, &p, &free, &xs, &x2s, &ys, (jac, res, &sw))
-            {
+            } else if converged && !inside.is_empty() && rss > 1e-20 * utss && falls(&inside) {
                 // With a parameter on its bound the fit stops short on purpose, as in Origin (docs/spec/fitting.md, 6).
-                warnings.push(
+                warnings.push(if inside.len() == nfree {
                     "the fit stopped where the sum of squares still falls: this is not a minimum, try other starting values"
-                        .into(),
-                );
+                        .into()
+                } else {
+                    "with a parameter on its bound the fit stopped where the sum of squares still falls: this is not a \
+                     minimum within the bounds, hold that parameter at its bound or try other starting values"
+                        .into()
+                });
             }
             // The last digit of a parameter should not move the curve by a visible part of the residuals.
             for (k, &j) in free.iter().enumerate() {
@@ -1246,13 +1256,17 @@ impl Simplex {
 const INITIAL_DAMPING: f64 = 1e-3;
 
 /// A pivot of the normal matrix, with its diagonal scaled to 1, below which a step from it has lost too many digits.
-const SMALL_PIVOT: f64 = 1e-11;
+pub(crate) const SMALL_PIVOT: f64 = 1e-11;
 
 /// Whether the normal matrix `a = J'J` is no longer good for a step or for errors: columns of `J` that almost depend on
 /// each other, or so large or small that their squares leave the range of the numbers. The step then comes from `J`
 /// itself. Mathematically the two are the same; every fit that is not near this limit keeps the arithmetic with which
 /// Origin's iterations were matched.
 fn nearly_dependent(a: &DMatrix<f64>, jac: &DMatrix<f64>) -> bool {
+    dependent_below(a, jac, SMALL_PIVOT)
+}
+
+fn dependent_below(a: &DMatrix<f64>, jac: &DMatrix<f64>, least: f64) -> bool {
     let k = a.nrows();
     let size: Vec<f64> = (0..k).map(|j| a[(j, j)].sqrt()).collect();
     if (0..k).any(|j| !(1e-140..1e140).contains(&size[j]) && jac.column(j).iter().any(|v| *v != 0.0)) {
@@ -1262,7 +1276,7 @@ fn nearly_dependent(a: &DMatrix<f64>, jac: &DMatrix<f64>) -> bool {
     let mut l = DMatrix::<f64>::zeros(k, k);
     for j in (0..k).filter(|&j| size[j] > 0.0) {
         let pivot = 1.0 - (0..j).map(|i| l[(j, i)] * l[(j, i)]).sum::<f64>();
-        if pivot.is_nan() || pivot < SMALL_PIVOT {
+        if pivot.is_nan() || pivot < least {
             return true;
         }
         l[(j, j)] = pivot.sqrt();

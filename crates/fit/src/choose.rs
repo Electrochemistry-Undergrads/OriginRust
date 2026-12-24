@@ -7,7 +7,7 @@
 
 use crate::library::min_max;
 use crate::library::other_guess;
-use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, InitFn};
+use crate::nlsf::{Algorithm, FitFunction, FitOptions, Fitter, InitFn, ParamSpec, SMALL_PIVOT};
 use crate::start::{Data, Frame, POINTS, carry, free_offset, has_trials, origin, trials};
 
 /// Iterations of the short fits that sort the trials.
@@ -19,11 +19,24 @@ const LONG: usize = 2;
 /// Iterations of the fits that are compared when only the starting values are asked for.
 const SHOWN: usize = 100;
 
+/// Iterations of the fits that are compared for a fit of `max_iterations`: as many, so that the choice is the best for that
+/// fit. A limit of a few is a fit made step by step (the button 1 Iteration), which goes on from the values it leaves:
+/// after one iteration a bad start can lead, so there, and for the preview, the fits are followed for longer.
+fn search_limit(max_iterations: usize) -> usize {
+    if max_iterations < PATIENCE { SHOWN } else { max_iterations }
+}
+
 /// The usual start is given up when it is after `PATIENCE` iterations still `HOPELESS` times above a fit that converged and
 /// left noise only. In 772 such fits it never got below the other one, and a start that leads nowhere would else
 /// use up all the iterations every time.
 const PATIENCE: usize = 20;
 const HOPELESS: f64 = 100.0;
+
+/// [`Fitter::is_dependent`] for a dependency of 0.9999, from which the report warns.
+const LOOSE: f64 = 1e-4;
+
+/// Functions without another start whose lower level often ends on its bound 0.
+const LEVEL_ON_BOUND: &[&str] = &["SLogistic4"];
 
 /// How a library function finds its starting values.
 #[derive(Clone)]
@@ -34,14 +47,26 @@ pub(crate) struct Starts {
 }
 
 /// A fit from one candidate.
-struct Run {
+pub(crate) struct Run {
     start: Vec<f64>,
-    end: Vec<f64>,
+    pub(crate) end: Vec<f64>,
     cost: f64,
     steps: usize,
     converged: bool,
     /// Some parameters replace each other completely at the end, such as two terms with the same rate.
     dependent: bool,
+    /// They nearly do (the report then warns of dependent parameters), or a parameter ended on a bound.
+    unsure: bool,
+}
+
+impl Run {
+    /// The starting values for all points. Where thinned ones were compared, those at which the fit of them ends: all points
+    /// then need only a few iterations. Not from the usual start, and not with typed values, which would replace a part
+    /// of them.
+    pub(crate) fn values_for_all(self, func: &FitFunction, thinned: bool, usual: &[f64]) -> Vec<f64> {
+        let typed = func.params.iter().any(|p| !p.fixed && p.initial.is_finite());
+        if thinned && !typed && self.start != usual { self.end } else { self.start }
+    }
 }
 
 /// `x`, `y` and the square roots of the weights.
@@ -60,7 +85,33 @@ fn run(func: &FitFunction, at: Points, opts: &FitOptions, start: Vec<f64>, limit
         }
     }
     let (cost, steps, converged) = last.map_or_else(|| (fit.cost(), 0, false), |s| (s.chi2, s.iteration, s.converged));
-    Some(Run { start, end: fit.params().to_vec(), cost, steps, converged, dependent: fit.is_dependent() })
+    let end = fit.params().to_vec();
+    let unsure = fit.is_dependent(LOOSE) || on_bound(func, &end).contains(&true);
+    Some(Run { start, end, cost, steps, converged, dependent: fit.is_dependent(SMALL_PIVOT), unsure })
+}
+
+/// Which free parameters lie on a bound.
+pub(crate) fn on_bound(func: &FitFunction, p: &[f64]) -> Vec<bool> {
+    let on = |s: &ParamSpec, v: f64| s.lower.is_some_and(|lo| v <= lo) || s.upper.is_some_and(|hi| v >= hi);
+    func.params.iter().zip(p).map(|(s, &v)| !s.fixed && on(s, v)).collect()
+}
+
+/// As in Origin a fit with a parameter on its bound can stop above the smallest sum of squares that the bound allows
+/// (`docs/spec/fitting.md`, section 6). The iteration stays Origin's, but the search may start it elsewhere: where a fit
+/// ends that holds the parameters on their bounds.
+fn past_bound(func: &FitFunction, at: Points, opts: &FitOptions, best: Run, limit: usize) -> Run {
+    let on = on_bound(func, &best.end);
+    if !on.contains(&true) {
+        return best;
+    }
+    let mut held = func.clone();
+    held.params.iter_mut().zip(&on).for_each(|(s, on)| s.fixed |= on);
+    let Some(part) = run(&held, at, opts, best.end.clone(), limit, f64::INFINITY) else { return best };
+    // A typed value stays the start of its parameter.
+    match run(func, at, opts, func.start_vector(&part.end), limit, f64::INFINITY) {
+        Some(r) if r.cost < best.cost * (1.0 - 1e-6) => r,
+        _ => best,
+    }
 }
 
 /// Whether the residuals look like noise only: neighbours differ as much as any two points do, and the sign changes
@@ -89,10 +140,61 @@ fn better(a: Run, b: Run) -> Run {
     if if equal { b.steps < a.steps } else { b.cost < a.cost } { b } else { a }
 }
 
+/// The best of `best` and those of `others` that lead after a few iterations.
+fn with_others(
+    func: &FitFunction,
+    at: Points,
+    opts: &FitOptions,
+    mut best: Option<Run>,
+    others: Vec<Vec<f64>>,
+    limit: usize,
+) -> Option<Run> {
+    let quick = FitOptions { algorithm: Algorithm::LevenbergMarquardt, ..opts.clone() };
+    let short = others.into_iter().filter_map(|p| run(func, at, &quick, p, SHORT, f64::INFINITY));
+    let mut short: Vec<Run> = short.collect();
+    short.sort_by(|a, b| a.cost.total_cmp(&b.cost));
+    short.dedup_by(|b, a| agree(a, b));
+    for s in short.into_iter().take(LONG) {
+        let Some(r) = run(func, at, opts, s.start, limit, f64::INFINITY) else { continue };
+        let done = best.as_ref().is_some_and(|b| agree(b, &r));
+        best = Some(match best {
+            Some(b) => better(b, r),
+            None => r,
+        });
+        if done {
+            break;
+        }
+    }
+    best
+}
+
+/// The best fit from the candidates `main`, all fitted to the end. Unless they agree, those that `more` gives are tried
+/// too.
+pub(crate) fn best_of(
+    func: &FitFunction,
+    at: Points,
+    opts: &FitOptions,
+    main: Vec<Vec<f64>>,
+    more: impl FnOnce() -> Vec<Vec<f64>>,
+) -> Option<Run> {
+    let limit = search_limit(opts.max_iterations);
+    let count = main.len();
+    let runs: Vec<Run> = main.into_iter().filter_map(|p| run(func, at, opts, p, limit, f64::INFINITY)).collect();
+    let same = runs.len() == count && runs.iter().all(|r| !r.dependent && agree(&runs[0], r));
+    let best = runs.into_iter().reduce(better);
+    let best = if same { best } else { with_others(func, at, opts, best, more(), limit) };
+    best.map(|b| past_bound(func, at, opts, b, limit))
+}
+
 impl Starts {
     /// `None` for a function that has neither a guess nor trials.
     pub(crate) fn of(name: &str, near: Option<InitFn>) -> Option<Starts> {
         (near.is_some() || has_trials(name)).then(|| Starts { name: name.to_string(), near })
+    }
+
+    /// The hand-written guess, or nothing.
+    pub(crate) fn near(&self, x: &[f64], y: &[f64]) -> Vec<f64> {
+        self.near.as_ref().map(|f| f(x, y)).unwrap_or_default()
     }
 
     /// The starting values for points without weights.
@@ -116,11 +218,12 @@ impl Starts {
     /// [`Starts::choose`]; without `moved` the data are taken where they are.
     pub(crate) fn pick(&self, func: &FitFunction, at: Points, opts: &FitOptions, moved: bool) -> Vec<f64> {
         let (x, y, sw) = at;
-        let usual = func.start_vector(&self.near.as_ref().map(|f| f(x, y)).unwrap_or_default());
+        let usual = func.start_vector(&self.near(x, y));
         let mut others: Vec<Vec<f64>> = other_guess(&self.name, x, y).into_iter().collect();
         let frame = carry(&self.name).filter(|_| moved).and_then(|c| Frame::new(c, x, y, self.name == "ExpAssoc"));
         let uneven = self.near.is_some() && sw.iter().any(|w| *w != sw[0]);
-        if others.is_empty() && frame.is_none() && !has_trials(&self.name) && !uneven {
+        let level = LEVEL_ON_BOUND.contains(&self.name.as_str());
+        if others.is_empty() && frame.is_none() && !has_trials(&self.name) && !uneven && !level {
             return usual;
         }
         let Some(d) = Data::new(func, x, y, sw) else { return usual };
@@ -129,15 +232,14 @@ impl Starts {
             let (x, y) = d.all();
             others.push(near(x, y));
         }
-        // Without iterations the values are only shown (the preview of the Fit window makes them at every change).
-        let limit = if opts.max_iterations == 0 { SHOWN } else { opts.max_iterations };
+        let limit = search_limit(opts.max_iterations);
         others.extend(frame.and_then(|f| f.start(self, func, &d, limit)));
         others.extend(trials(&self.name, func, &d));
         for p in &mut others {
             *p = func.start_vector(p);
         }
         others.retain(|p| *p != usual);
-        if others.is_empty() {
+        if others.is_empty() && !level {
             return usual;
         }
         let thin = d.points();
@@ -148,7 +250,7 @@ impl Starts {
         let mut others = others.into_iter();
         let first = others.next().and_then(|p| full(p, f64::INFINITY));
         let good = first.as_ref().is_some_and(|r| r.converged && !r.dependent && only_noise(func, all, &r.end));
-        let hopeless = first.as_ref().filter(|_| good).map_or(f64::INFINITY, |r| HOPELESS * r.cost);
+        let hopeless = first.as_ref().filter(|r| good && !r.unsure).map_or(f64::INFINITY, |r| HOPELESS * r.cost);
         let from_usual = full(usual.clone(), hopeless);
         let same = matches!((&first, &from_usual), (Some(a), Some(b)) if !a.dependent && agree(a, b));
         let mut best = match (from_usual, first) {
@@ -156,27 +258,11 @@ impl Starts {
             (a, b) => a.or(b),
         };
         if !same && !good {
-            let quick = FitOptions { algorithm: Algorithm::LevenbergMarquardt, ..opts.clone() };
-            let mut short: Vec<Run> = others.filter_map(|p| run(func, thin, &quick, p, SHORT, f64::INFINITY)).collect();
-            short.sort_by(|a, b| a.cost.total_cmp(&b.cost));
-            short.dedup_by(|b, a| agree(a, b));
-            for s in short.into_iter().take(LONG) {
-                let Some(r) = full(s.start, f64::INFINITY) else { continue };
-                let done = best.as_ref().is_some_and(|b| agree(b, &r));
-                best = Some(match best {
-                    Some(b) => better(b, r),
-                    None => r,
-                });
-                if done {
-                    break;
-                }
-            }
+            best = with_others(func, all, opts, best, others.collect(), limit);
         }
-        match best {
+        match best.map(|b| past_bound(func, all, opts, b, limit)) {
             None => usual,
-            // From the values at which the thinned points end, all points need only a few iterations.
-            Some(b) if many && b.start != usual => b.end,
-            Some(b) => b.start,
+            Some(b) => b.values_for_all(func, many, &usual),
         }
     }
 }

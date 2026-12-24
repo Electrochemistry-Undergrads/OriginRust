@@ -538,11 +538,23 @@ impl FitDialog {
                         r.max_iterations = n;
                     }
                 }
-                copy.fit_multi(&requests, shared.as_deref()).map(|m| (m.outcomes[0].report.clone(), m.message))
+                copy.fit_multi(&requests, shared.as_deref()).map(|m| {
+                    let mut signs: Vec<String> = Vec::new();
+                    for w in m.outcomes.iter().flat_map(|o| &o.report.warnings) {
+                        // This one only names the data sets.
+                        if !w.starts_with("global fit of") && !signs.contains(w) {
+                            signs.push(w.clone());
+                        }
+                    }
+                    (m.outcomes[0].report.clone(), m.message, signs)
+                })
             }
-            _ => copy.fit(&request).map(|o| (o.report, o.message)),
+            _ => copy.fit(&request).map(|o| {
+                let signs = o.report.warnings.clone();
+                (o.report, o.message, signs)
+            }),
         };
-        let (report, message) = match result {
+        let (report, message, mut signs) = match result {
             Ok(o) => o,
             Err(e) => {
                 self.problem = Some(e.to_string());
@@ -568,7 +580,7 @@ impl FitDialog {
         self.iterations += made;
         let chi = argos_core::format::format_general(report.stats.reduced_chi_sqr, 6);
         let converged = report.status == argos_core::fitting::FitStatus::Converged;
-        let text = match (converged, one) {
+        let mut text = match (converged, one) {
             (true, _) => format!(
                 "The fit converged: {} iteration(s) in all, reduced chi-square {chi}. The Parameters page shows the values.",
                 self.iterations
@@ -581,6 +593,11 @@ impl FitDialog {
                 "The fit did not converge: it stopped after {made} iteration(s), the limit set on the Advanced page; reduced chi-square {chi}. Fit until converged goes on from these values."
             ),
         };
+        // The text says already that the fit has not converged.
+        signs.retain(|w| converged || !w.starts_with("the fit stopped before converging"));
+        if !signs.is_empty() {
+            text += &format!(" Warning: {}.", signs.join("; "));
+        }
         self.say(text);
         self.converged_at = converged.then(|| self.params.clone());
     }

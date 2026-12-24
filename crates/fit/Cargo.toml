@@ -13,6 +13,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 nalgebra = "0.35"
+rustfft = "6"
 statrs = { version = "0.19", default-features = false, features = ["std"] }
 
 [lints]

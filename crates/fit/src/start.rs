@@ -59,6 +59,8 @@ pub(crate) struct Data {
     y: Vec<f64>,
     /// The square roots of the weights.
     sw: Vec<f64>,
+    /// Where each point stands in the data that were given.
+    order: Vec<usize>,
     /// The values of the parameters that are held or were typed.
     known: Vec<Option<f64>>,
     lo: f64,
@@ -92,7 +94,7 @@ impl Data {
         let (zero, unit) = if known.iter().any(Option::is_some) { (0.0, 1.0) } else { (lo, span) };
         let small = x.iter().copied().find(|v| *v > 0.0).unwrap_or(1.0);
         let peak = peak_guess_way(&x, &y, None);
-        Some(Data { big: lo.abs().max(hi.abs()), x, y, sw, known, lo, span, zero, unit, small, peak })
+        Some(Data { big: lo.abs().max(hi.abs()), x, y, sw, order, known, lo, span, zero, unit, small, peak })
     }
 
     /// The data without the points that hardly count (a hundredth of the middle weight), or `None` if there are none. One
@@ -107,8 +109,9 @@ impl Data {
         }
         let take = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<f64>>();
         let (x, y, sw) = (take(&self.x), take(&self.y), take(&self.sw));
+        let order = keep.iter().map(|&i| self.order[i]).collect();
         let peak = peak_guess_way(&x, &y, None);
-        Some(Data { x, y, sw, peak, ..self.clone() })
+        Some(Data { x, y, sw, order, peak, ..self.clone() })
     }
 
     /// The trial values `t` of parameter `j`, or the one that is known.
@@ -155,10 +158,24 @@ impl Data {
     }
 
     fn at_most(&self, most: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
-        let n = self.x.len();
-        if n <= most {
+        if self.x.len() <= most {
             return (self.x.clone(), self.y.clone(), self.sw.clone());
         }
+        let idx = self.thinned(most);
+        let take = |v: &[f64]| idx.iter().map(|&i| v[i]).collect::<Vec<f64>>();
+        (take(&self.x), take(&self.y), take(&self.sw))
+    }
+
+    /// Where the points of [`Data::points`] stand in the data that were given.
+    pub(crate) fn places(&self) -> Vec<usize> {
+        if self.x.len() <= POINTS {
+            return self.order.clone();
+        }
+        self.thinned(POINTS).iter().map(|&i| self.order[i]).collect()
+    }
+
+    fn thinned(&self, most: usize) -> Vec<usize> {
+        let n = self.x.len();
         let near = |t: f64| self.x.partition_point(|v| *v < self.peak.xc + t * self.peak.fwhm).min(n - 1);
         let (a, b) = (near(-2.0), near(2.0));
         let half = most / 2;
@@ -168,8 +185,7 @@ impl Data {
             .collect();
         idx.sort_unstable();
         idx.dedup();
-        let take = |v: &[f64]| idx.iter().map(|&i| v[i]).collect::<Vec<f64>>();
-        (take(&self.x), take(&self.y), take(&self.sw))
+        idx
     }
 }
 

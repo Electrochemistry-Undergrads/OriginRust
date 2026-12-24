@@ -756,6 +756,11 @@ pub(crate) fn other_guess(name: &str, x: &[f64], y: &[f64]) -> Option<Vec<f64>> 
             let (a, n) = line_fit(&part.0, &part.1);
             (low > 0.2 * high && n > 0.0).then(|| vec![level, (-a / n).exp(), n])
         }
+        // On logarithms that hardly differ the slope is a very large number, and the amplitude leaves the range of the
+        // numbers: the level line instead, which is about the best such a curve can do there.
+        "Allometric1" if start::origin(lo, hi - lo) != 0.0 => {
+            Some(vec![y.iter().sum::<f64>() / y.len().max(1) as f64, 0.0])
+        }
         // The guess is that of a growing curve. Where the curve flattens towards the end instead, the rate is negative.
         "Exponential" => {
             let (first, middle, last) = ends_and_middle(x, y);
@@ -790,29 +795,77 @@ pub(crate) fn sine_guess(x: &[f64], y: &[f64]) -> Vec<f64> {
     if n < 4 || step <= 0.0 {
         return vec![mean, 0.0, 1.0, amp];
     }
-    let mut best = (1usize, 0.0f64);
-    for k in 1..=n / 2 {
-        let (mut re, mut im) = (0.0, 0.0);
-        for (j, v) in y.iter().enumerate() {
-            let ang = -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
-            re += (v - mean) * ang.cos();
-            im += (v - mean) * ang.sin();
-        }
-        let a = re * re + im * im;
-        if a > best.1 {
-            best = (k, a);
-        }
-    }
-    let freq = best.0 as f64 / (step * n as f64);
+    let rest: Vec<f64> = y.iter().map(|v| v - mean).collect();
+    let freq = strongest_frequency(&rest) as f64 / (step * n as f64);
     let w = 1.0 / (2.0 * freq);
     let ipk = (0..n).max_by(|&a, &b| y[a].total_cmp(&y[b])).unwrap_or(0);
     let xc = x[ipk] - 0.5 * w;
     vec![mean, xc - 2.0 * w * (xc / (2.0 * w)).floor(), w, amp]
 }
 
+/// Values up to which the Fourier sum is computed directly: its time grows with the square of their number.
+const DIRECT_SUM: usize = 256;
+
+/// The number of whole periods over the evenly spaced values that has the largest part in them.
+fn strongest_frequency(v: &[f64]) -> usize {
+    let n = v.len();
+    let power: Vec<f64> = if n <= DIRECT_SUM {
+        let part = |k: usize| {
+            let (mut re, mut im) = (0.0, 0.0);
+            for (j, v) in v.iter().enumerate() {
+                let ang = -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
+                re += v * ang.cos();
+                im += v * ang.sin();
+            }
+            re * re + im * im
+        };
+        (1..=n / 2).map(part).collect()
+    } else {
+        let mut all: Vec<Complex<f64>> = v.iter().map(|v| Complex::new(*v, 0.0)).collect();
+        rustfft::FftPlanner::new().plan_fft_forward(n).process(&mut all);
+        all[1..=n / 2].iter().map(|c| c.norm_sqr()).collect()
+    };
+    let mut best = (1, 0.0);
+    for (i, &p) in power.iter().enumerate() {
+        if p > best.1 {
+            best = (i + 1, p);
+        }
+    }
+    best.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 200,000 rows took minutes with the direct sum, at every change in the Fit window.
+    #[test]
+    fn the_period_of_a_long_wave_is_found_at_once() {
+        for n in [200usize, 257, 1000, 200_003] {
+            let x: Vec<f64> = (0..n).map(|i| 50.0 * i as f64 / (n - 1) as f64).collect();
+            let y: Vec<f64> =
+                x.iter().enumerate().map(|(i, x)| 1.0 + (0.8 * x).sin() + 0.3 * (37.0 * i as f64).sin()).collect();
+            let begin = std::time::Instant::now();
+            let w = sine_guess(&x, &y)[2];
+            let want = std::f64::consts::PI / 0.8;
+            assert!((w / want - 1.0).abs() < 0.1, "{n}: {w} for {want}");
+            assert!(begin.elapsed().as_secs_f64() < 5.0, "{n}: {:?}", begin.elapsed());
+        }
+    }
+
+    #[test]
+    fn both_ways_find_the_same_frequency() {
+        for n in [257usize, 300, 511, 1024] {
+            let v: Vec<f64> = (0..n).map(|i| (0.31 * i as f64).sin() + 0.8 * (1.7 * i as f64).cos()).collect();
+            let part = |k: usize| {
+                let ang = |j: usize| -2.0 * std::f64::consts::PI * (k * j) as f64 / n as f64;
+                let sum = |f: fn(f64) -> f64| v.iter().enumerate().map(|(j, v)| v * f(ang(j))).sum::<f64>();
+                sum(f64::cos).powi(2) + sum(f64::sin).powi(2)
+            };
+            let want = (1..=n / 2).max_by(|a, b| part(*a).total_cmp(&part(*b))).unwrap();
+            assert_eq!(strongest_frequency(&v), want, "{n}");
+        }
+    }
 
     #[test]
     fn faddeeva_known_values() {

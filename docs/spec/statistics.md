@@ -864,7 +864,7 @@ Cross tabulation:
 **No window is needed.** The dialog's operation runs from Origin C: `op_create("ANOVAOneWayRM", ...)`, fill its tree
 (input data range, `MeansComp.Dunnett.Use`, `CtrlLevel1`, `SigLevel`), `Calculate()` (0 done, -1 refused) and read
 `trOp.Calculation`. `tools/origin-ref/rmanova-ref.c` does this; it reproduces the earlier dialog runs of 15.1. Suite
-`rmdunnett` (158 cases: 3 to 6 levels, 3 to 25 subjects, alpha 1e-5 to 0.999, negative differences, missing values,
+`rmdunnett` (172 cases: 2 to 12 levels, 2 to 60 subjects, alpha 1e-5 to 0.999, negative differences, missing values,
 refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scratch/dunnett-rm/`.
 
 - Difference `level - control`, SE `sqrt(2 MSE / n)`, DF the error DF `(n - 1)(k - 1)`, statistic `|t|`, two-sided
@@ -881,14 +881,34 @@ refusals, large statistics) runs it against Argos. Raw runs: `re-workspace/scrat
 
 **Where Argos keeps its own number** (each listed as `known` in the suite):
 
-- Three or more comparisons (four or more levels): Origin's critical value differs from an independent
-  high-precision integration by up to 1.4e-3 (limits), and its p by more in the tail. Argos agrees with that
-  integration (28 sampled cases: critical value within 3e-11, p within 3e-7).
+- Origin's critical value (the half-width of the limits over the SE) is not exact. The numbers below are its distance
+  from an independent quadrature over 924 cases swept for this (2 to 10 levels, 2 to 40 subjects, alpha 1e-5 to
+  0.999) and the suite's 172; they are maxima of those cases, not bounds proven for other designs. Each `known` entry
+  of the suite states its own case's gap. The gap depends on alpha, DF and the number of comparisons m:
+
+  | alpha | m of 1 or 2 | m of 3 or more |
+  |---|---|---|
+  | 0.05 and above | 1.9e-6 | 3.9e-3 |
+  | 0.01 to 0.05 | 1.7e-6 | 3.7e-2 |
+  | 0.005 to 0.01 | 2.0e-6 | 3.9e-2 |
+  | 0.001 to 0.005 | 1.5e-6 | 0.93 (3 DF); 1.8e-2 at 21 DF, m = 3 |
+  | below 0.001 | 0.70 (m = 1, 39 DF, alpha 1e-5) | 5.8 |
+
+  Its p is off too with three or more comparisons (up to 2.7e-4 absolute in these cases, 97 % relative in the far
+  tail).
+- With few DF and a small alpha Origin's critical value stops at a ceiling, 14.2495735 with 1 DF and 20.0141421 with 2
+  to 4 DF (for example m = 1, 1 DF, alpha 0.01 gives 14.25 where the t quantile is 63.66). The table above leaves
+  these cases out.
+- Argos keeps the integral's value in all of these: over the 924 cases its critical value is within 1e-8 relative of
+  the independent quadrature, and the 2563 p values that differ from Origin's are within 2e-11 of it. (Before 2026-12-24 its integral over the scale missed the rise
+  near 0 when the critical value was large, up to 9 % wrong at 2 DF and alpha 1e-4; the same function serves the
+  one-way ANOVA's Dunnett test.)
 - Large statistics: Origin's integral fails outright. With two levels it prints Prob 1 (3 DF, t of 33 and more; 7 DF,
   t = 300), a blank Prob (29 DF, t of about 6 to 16) or 0 (29 DF, t of 19 and more), Sig 0 with the first two
   although its own limits exclude zero. With more levels far-tail p becomes 0.
-- One or two comparisons otherwise: Origin is within 7.2e-7 in the critical value and 5e-6 relative or 1e-10 absolute
-  in p; the suite's tolerances are these.
+- One or two comparisons otherwise: p agrees within 5e-6 relative or 1e-10 absolute. The suite's tolerance for the
+  limits is 1e-6 of the SE (Origin's own quantile has about that accuracy); the cases beyond it, such as 1.25e-6 at
+  6 DF and alpha 0.001, are listed as known with their gap.
 
 **Two-way window (measured, not built).** Origin offers Dunnett, like the other seven methods, for factor A, factor B
 and the interaction. A main-effect comparison's SE is `sqrt(2 MSE_pooled / (n * levels of the other factor))`, where

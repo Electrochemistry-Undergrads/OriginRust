@@ -149,9 +149,9 @@ fn share(p: f64) -> bool {
     (0.0..=1.0).contains(&p)
 }
 
-/// `(x - location) / scale` for a positive scale.
+/// `(x - location) / scale` for a positive scale, never infinite.
 fn standard(x: f64, location: f64, scale: f64) -> Option<f64> {
-    positive(scale).map(|s| (x - location) / s)
+    positive(scale).map(|s| ((x - location) / s).clamp(-f64::MAX, f64::MAX))
 }
 
 /// Tail codes 1 (upper) and 2 (lower, the default).
@@ -429,7 +429,8 @@ fn rayleigh_density(x: f64, b: f64) -> f64 {
     } else if x <= 0.0 {
         0.0
     } else {
-        x / b * exp_square(-0.5, x / b) / b
+        let z = (x / b).min(f64::MAX);
+        z * exp_square(-0.5, z) / b
     }
 }
 
@@ -442,8 +443,13 @@ fn weibull_density(x: f64, scale: f64, shape: f64) -> f64 {
         return NA;
     }
     let z = x / scale;
+    let h = z.powf(shape);
+    if h > 700.0 {
+        // Here the power in the density can be too large for a number although the density is close to 0.
+        return if h.is_infinite() { 0.0 } else { shape / x * (h.ln() - h).exp() };
+    }
     // Infinite, so missing, at 0 for a shape below 1.
-    shape / scale * z.powf(shape - 1.0) * (-z.powf(shape)).exp()
+    shape / scale * z.powf(shape - 1.0) * (-h).exp()
 }
 
 fn weibull_point(p: f64, scale: f64, shape: f64) -> f64 {

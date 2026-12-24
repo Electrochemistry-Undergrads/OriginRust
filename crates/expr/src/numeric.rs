@@ -652,6 +652,9 @@ pub(crate) fn line_integral(g: impl Fn(f64) -> f64, near: f64) -> f64 {
     line_integral_with_step(g, near, 0.1)
 }
 
+/// Just above the logarithm of the smallest number.
+const LN_NOTHING: f64 = -740.0;
+
 /// The same with a step of at most `coarsest`, for a curve that turns within a shorter distance beside its peak.
 pub(crate) fn line_integral_with_step(g: impl Fn(f64) -> f64, near: f64, coarsest: f64) -> f64 {
     // The top: first walked up to, then found by golden sections.
@@ -686,6 +689,14 @@ pub(crate) fn line_integral_with_step(g: impl Fn(f64) -> f64, near: f64, coarses
     }
     let m = 0.5 * (lo + hi);
     let top = g(m);
+    if top.is_nan() {
+        return top;
+    }
+    // Nothing is left of the integral. A part of `g` that is the logarithm of a number too small to be written would fall
+    // to minus infinity beside such a top, and the steps would be far too small.
+    if top < LN_NOTHING {
+        return 0.0;
+    }
     // How far the curve falls by a half on each side.
     let half_width = |sign: f64| {
         let mut w = 1.0;

@@ -248,6 +248,9 @@ fn product(a: f64, b: f64) -> f64 {
 // I and K
 // ---------------------------------------------------------------------------------------------
 
+/// The sum for `I` has about six times the square root of the argument of terms; above this it gives up.
+const LARGEST_SUM: f64 = 1e12;
+
 /// `I` of a real order, times `exp(-|x|)` when `scaled`.
 pub(crate) fn bessel_i(n: f64, x: f64, scaled: bool) -> f64 {
     if n.is_nan() || x.is_nan() {
@@ -288,6 +291,14 @@ pub(crate) fn bessel_i(n: f64, x: f64, scaled: bool) -> f64 {
     // exp(-x) I is the sum of (h^k e^-h / k!) (h^(k+n) e^-h / Gamma(k+n+1)) with h = x / 2, from its largest term.
     let h = 0.5 * x;
     let peak = (2.0 * h * (h / (n + n.hypot(x)))).floor();
+    let ln_largest = ln_poisson(peak, h) + ln_poisson(peak + n, h) + growth;
+    if ln_largest < -800.0 {
+        return 0.0;
+    }
+    // Infinite, or more terms than are worth their time; above 2^53 the count would not even move.
+    if ln_largest > 800.0 || n.max(x) > LARGEST_SUM {
+        return NA;
+    }
     let mut sum = 1.0;
     let (mut term, mut k) = (1.0, peak);
     while term > 1e-18 * sum {
@@ -301,7 +312,7 @@ pub(crate) fn bessel_i(n: f64, x: f64, scaled: bool) -> f64 {
         sum += term;
         k -= 1.0;
     }
-    sum * (ln_poisson(peak, h) + ln_poisson(peak + n, h) + growth).exp()
+    sum * ln_largest.exp()
 }
 
 /// `K` of a real order for `x > 0`, times `exp(x)` when `scaled`: half the integral of `exp(n t - x cosh t)`.

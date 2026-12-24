@@ -252,14 +252,21 @@ Special functions:
 
 General rules:
 
-- Outside a range a page states, the result is missing. Where a page states none, the probability outside the support is 0
-  or 1 and the density 0 (`gamcdf`, `expcdf`, `raylcdf`, `foldnormcdf`, `raylpdf`, `loglogisticpdf`) **[choice]**. So is an infinite result, such as
-  a density at a pole.
+- Outside a range a page states, the result is missing. The exceptions are `normpdf` (its page has `x` above 0) and
+  `landaupdf` (`x` from 0): both take any `x`, as `normcdf` and `landaucdf` do on their pages **[choice]**. Where a
+  page states none, the probability outside the support is 0 or 1 and the density 0 (`gamcdf`, `expcdf`, `raylcdf`,
+  `foldnormcdf`, `raylpdf`, `loglogisticpdf`) **[choice]**. So is an infinite result, such as a density at a pole.
 - Whole-number arguments are cut toward zero **[choice]**, as in 3.1.
 - A shape, a number of degrees of freedom or a count above 1e15 is missing **[choice]**. Origin's own limits for the size of arguments
   are not copied.
 - Landau: the formula on the page of `landaucdf` and `landaupdf` moves the curve by `2/pi sigma ln(sigma)` beside `(x - mu) /
   sigma`; Argos follows the formula, which gives the printed numbers.
+- `wblinv(p,a,b)` is the inverse of `wblcdf`, `a (-ln(1-p))^(1/b)` **[choice]**. Its page prints a formula with `a` inside the
+  power, `(-a ln(1-p))^(1/b)`, which is not the inverse of the formula on the page of `wblcdf` unless `b` is 1, although it
+  also calls `a` the scale.
+- Far out a density is 0, also where a power in it is too large for a number.
+- `besseli` is missing for an order or argument above 1e12, and `besselj` and `bessely` above 1e7, unless the value is 0 or
+  the expansion for large arguments applies **[choice]**.
 - `loglogisticpdf`: `ln(x)` has the logistic distribution with `mu` and `sigma` **[choice]**, as the page gives no formula.
 
 Checked: `crates/expr/tests/dist_functions.rs` (the printed numbers, ranges, tail codes, inverses) and `dist_reference.rs`
@@ -269,9 +276,10 @@ of the waves. Argos is more accurate than some printed numbers: `landauinv(0.2,1
 the tail `tcdf(38.9036068506926,30,3)` 3.11181E-27 (printed 3.11045E-27), and the last printed digits of `landaucdf`,
 `landaupdf`, `inverf`, `incf` and `normcdf(9.9,3)`.
 
-Not measured: every result for arguments outside the ranges; tail code 0; whole-number arguments with a fraction; the
-factor of `bessel_k_nu_scaled`; the parameters of `loglogisticpdf`. Not there: complex arguments (`erfi`, `besselj` and the
-like take them in Origin), the kernel densities `ksdensity`, `ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
+Not measured: every result for arguments outside the ranges; which of the two formulas `wblinv` follows; tail code 0;
+whole-number arguments with a fraction; the factor of `bessel_k_nu_scaled`; the parameters of `loglogisticpdf`. Not
+there: complex arguments (`erfi`, `besselj` and the like take them in Origin), the kernel densities `ksdensity`,
+`ks2density`, `ks2d`, and the estimates `gamfit`, `wblfit`.
 
 ### Text values and string functions
 

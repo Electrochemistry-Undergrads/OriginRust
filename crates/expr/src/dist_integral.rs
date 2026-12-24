@@ -79,9 +79,16 @@ pub(crate) fn landau_point(p: f64) -> f64 {
 // Studentized range
 // ---------------------------------------------------------------------------------------------
 
-/// The probability that the range of `k` standard normal numbers is below (or above) `w`.
-fn normal_range(w: f64, k: f64, upper: bool) -> f64 {
+/// The logarithm of the probability that the range of `k` standard normal numbers is below (or above) `w`, for `w` up to
+/// `LARGEST_RANGE`. It is finite also where the probability is below the smallest number: a cliff there would have the
+/// integral over it take steps that are far too small.
+fn ln_normal_range(w: f64, k: f64, upper: bool) -> f64 {
+    if w == 0.0 {
+        return if upper { 0.0 } else { f64::NEG_INFINITY };
+    }
     let n = k - 1.0;
+    // The largest base of the power, taken out of the sum.
+    let most = if upper { 1.0 } else { normal_interval(-0.5 * w, w) };
     // The bell of the integrand is narrower for many numbers.
     let h = (0.6 / k.sqrt()).clamp(0.02, 0.2);
     let steps = ((w + 19.0) / h).ceil() as u32;
@@ -94,22 +101,25 @@ fn normal_range(w: f64, k: f64, upper: bool) -> f64 {
             let below = normal_upper(w - z);
             all.powf(n) * -(n * (-below / all).ln_1p()).exp_m1()
         } else if w < 0.05 {
-            normal_interval(z - w, w).powf(n)
+            (normal_interval(z - w, w) / most).powf(n)
         } else if z > w {
-            (normal_upper(z - w) - normal_upper(z)).powf(n)
+            ((normal_upper(z - w) - normal_upper(z)) / most).powf(n)
         } else {
-            (normal_upper(-z) - normal_upper(w - z)).powf(n)
+            ((normal_upper(-z) - normal_upper(w - z)) / most).powf(n)
         };
         sum += bell * term;
     }
-    (h * k * sum).min(1.0)
+    ((h * k * sum).ln() + n * most.ln()).min(0.0)
 }
+
+/// A wider range has a probability below 1e-260 for up to 200 numbers, which is still well above the smallest number.
+const LARGEST_RANGE: f64 = 50.0;
 
 /// The studentized range of `k` means with `df` degrees of freedom: one tail at `q`.
 fn range_tail(q: f64, df: f64, k: f64, upper: bool) -> f64 {
     let density = ln_chi_scale_density(df);
     let near = if upper { (20.0 / q).ln().min(0.0) } else { 0.0 };
-    line_integral(|s| density(s) + normal_range((q * s.exp()).min(80.0), k, upper).ln(), near).min(1.0)
+    line_integral(|s| density(s) + ln_normal_range((q * s.exp()).min(LARGEST_RANGE), k, upper), near).min(1.0)
 }
 
 pub(crate) fn studentized_range(q: f64, df: f64, k: f64) -> f64 {

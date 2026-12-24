@@ -18,6 +18,9 @@ The pages are `https://docs.originlab.com/labtalk/ref/<name>-func/`, one per fun
 - `norminv` has no mean and deviation. `gamcdf(g, a, b)` has the scale last, `wblcdf(x, a, b)` the scale first.
 - `jn(x, n)` has the order last, `besselj(nu, x)` first; `bessel_i_nu(x, nu)` has the order `nu/4`.
 - The formula of the Landau pages has a shift of `2/pi sigma ln(sigma)`.
+- The page of `wblinv` prints `(-a ln(1-p))^(1/b)`; the inverse of `wblcdf`, as its page defines it, is `a (-ln(1-p))^(1/b)`.
+  Argos takes the inverse. No page prints a number for it.
+- The pages of `normpdf` and `landaupdf` state `x` above 0 and from 0. Argos does not apply these two ranges.
 - Printed numbers: `chi2cdf(150, 3, 1)` 2.6349139284881E-32, `fcdf(1000, 20, 20, 1)` 9.0714457299284E-26,
   `landaucdf(3, 1, 2)` 0.49652926200883, `betainv(0.8975362, 8, 10)` 0.5928749129231, and one or more on about 25 pages.
 
@@ -43,6 +46,9 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 - Not kept: 23600 more formulas of that script, all within 5e-13 of their value except the Airy functions near -100 (1.1e-12
   close to a zero) and the studentized range (4e-10 beside scipy); 280 with parameters to 1e12 against scipy, where the few differences were scipy's (five looked up
   with mpmath); 32900 with infinite, huge and tiny arguments, for hangs and for probabilities outside 0 to 1.
+- The review found cells that took minutes: `srangecdf` with a large `q` and many degrees of freedom, and `besseli` with a
+  huge order and argument. Both are mended and tested. 4500 random arguments of `srangecdf`, `nctcdf`, `besseli` and
+  `besselk` then took at most 0.13 s each in an optimised build.
 - Some printed numbers are less accurate than Argos, by mpmath: `landauinv(0.2, 1, 2)` in the 7th digit,
   `tcdf(38.9036068506926, 30, 3)` in the 4th, five others from the 9th digit on.
 - A CLI filter, MCP, and the Function menu and search in the window, looked at in a running window.
@@ -53,6 +59,8 @@ The list, the ranges and every choice of Argos's own are in `docs/spec/expressio
 - Tail code 0 (twice the smaller tail here) and unknown tail codes (missing here).
 - Whole-number arguments with a fraction (cut here).
 - The factor of `bessel_k_nu_scaled`: `exp(x)` here, as for the orders 0 and 1; its page writes `exp(-x)`.
+- Which formula `wblinv` follows for a shape other than 1: the inverse of `wblcdf` (here) or the one printed on its page.
+- Whether `normpdf` and `landaupdf` refuse an `x` below 0, as their pages say (here they do not).
 - The parameters of `loglogisticpdf`, whose page has no formula.
 
 ## What is left

@@ -363,6 +363,67 @@ fn distributions_agree_with_each_other() {
     near("ncchi2cdf(2, 2, 1e-15)", ev("chi2cdf(2, 2)"), 1e-14);
 }
 
+/// A tail below the smallest number beside a sharp peak once made the integral take millions of steps, so these took
+/// minutes.
+#[test]
+fn the_studentized_range_ends_soon_for_any_size_of_its_arguments() {
+    for src in [
+        "srangecdf(60, 1e5, 4)",
+        "srangecdf(100, 1e6, 3)",
+        "srangecdf(200, 1e5, 4)",
+        "srangecdf(100, 1e7, 2)",
+        "srangecdf(270.2, 5442, 2)",
+        "srangecdf(1e4, 1e15, 5)",
+    ] {
+        assert_eq!(ev(src), 1.0, "{src}");
+    }
+    assert_eq!(ev("srangecdf(0.05, 1e5, 200)"), 0.0);
+    assert_eq!(ev("srangecdf(0.0068, 4912, 200)"), 0.0);
+    // Two groups again, now far out: q = 1e-3 sqrt(2) and 30 sqrt(2).
+    near("srangecdf(1e-3 * sqrt(2), 1e6, 2)", ev("tcdf(1e-3, 1e6, 4)"), 1e-12);
+    near("srangecdf(30 * sqrt(2), 3, 2)", ev("tcdf(30, 3, 4)"), 1e-12);
+}
+
+/// `I` where order and argument are both so large that the sum would never end.
+#[test]
+fn the_modified_bessel_function_ends_for_any_size_of_its_arguments() {
+    missing(&["besseli(1e17, 1e17)", "besseli(1e300, 1e300)", "besseli(1e13, 1.5e13)", "besseli(1e8, 1e13, 1)"]);
+    // Far below the smallest number.
+    for src in ["besseli(1e17, 1e17, 1)", "besseli(1e300, 1e300, 1)", "besseli(1e300, 2)"] {
+        assert_eq!(ev(src), 0.0, "{src}");
+    }
+    // By the expansion for large orders with 40 digits, and by the one for large arguments.
+    near("besseli(1e6, 1e11, 1)", 8.500_366_602_672_64e-9, 1e-10);
+    near("besseli(2, 1e17, 1)", 1.261_566_261_010_08e-9, 1e-12);
+}
+
+/// Far out a density is 0, also where a power in it is too large for a number.
+#[test]
+fn densities_far_out_are_zero() {
+    for src in [
+        "wblpdf(100, 1, 200)",
+        "wblpdf(20, 1, 240)",
+        "wblpdf(1500, 1, 100)",
+        "wblpdf(1e200, 1, 3)",
+        "raylpdf(1e300, 1e-10)",
+        "sevpdf(1e300, 0, 1e-10)",
+        "levpdf(-1e300, 0, 1e-10)",
+        "gampdf(1e300, 2, 1)",
+    ] {
+        assert_eq!(ev(src), 0.0, "{src}");
+    }
+    // By mpmath, on both sides of the place where the formula changes.
+    near("wblpdf(26.3, 1, 2)", 2.107_829_879_216_062e-299, 1e-12);
+    near("wblpdf(26.5, 1, 2)", 5.507_771_989_358_337e-304, 1e-12);
+}
+
+/// `wblinv` turns `wblcdf` round; the formula printed on its page does not for a shape other than 1.
+#[test]
+fn the_weibull_inverse_belongs_to_the_cumulative_function() {
+    near("wblinv(wblcdf(1.7, 2, 3), 2, 3)", 1.7, 1e-14);
+    near("wblinv(0.5, 2, 3)", 2.0 * 2f64.ln().cbrt(), 1e-15);
+}
+
 /// A wrong number of arguments is told by name, like that of every function.
 #[test]
 fn a_wrong_number_of_arguments_is_an_error() {

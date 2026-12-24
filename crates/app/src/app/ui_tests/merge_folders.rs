@@ -3,6 +3,18 @@ use argos_core::project::Folder;
 
 const NAMES: [&str; 8] = ["RootZ", "RootA", "LocalZ", "LocalA", "ChildZ", "OtherZ", "ChildA", "DeepA"];
 
+/// The project without its folders' dates: what a merge made here was made at another moment than
+/// the one the test computes.
+fn undated(p: &argos_core::Project) -> argos_core::Project {
+    fn clear(f: &mut Folder) {
+        (f.created, f.modified) = (None, None);
+        f.folders.iter_mut().for_each(clear);
+    }
+    let mut p = p.clone();
+    clear(&mut p.root);
+    p
+}
+
 fn fixture(tag: &str) -> (Harness<'static, ArgosApp>, Vec<WindowId>) {
     let mut h = start(vec![data_file(tag)]);
     let ys: Vec<_> = {
@@ -222,7 +234,7 @@ fn the_active_page_can_be_previewed_and_merged_in_a_one_graph_project() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
 }
@@ -264,7 +276,7 @@ fn open_folder_uses_current_window_visibility_and_includes_multilayer_graphs() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 }
 
 #[test]
@@ -295,7 +307,7 @@ fn include_embedded_adds_graphs_from_the_folders_books_and_deduplicates_windows(
         ..Default::default()
     };
     expected.merge_graphs(&opts).unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 }
 
 #[test]
@@ -310,13 +322,13 @@ fn active_folder_merges_only_its_graphs_in_the_measured_order_and_undoes_once() 
     let merged = expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
     assert_eq!(h.state().active, Some(merged));
     assert_eq!(h.state().doc.undo_label(), Some("Merge Graph Windows"));
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
     menu(&mut h, "Edit", "Redo Merge Graph Windows");
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 }
 
 #[test]
@@ -333,7 +345,7 @@ fn recursive_folder_uses_native_depth_first_name_order_and_renders_only_chosen_l
     let mut expected = before;
     let sources = [2, 3, 6, 7, 4].map(|i| ids[i]).to_vec();
     let merged = expected.merge_graphs(&argos_core::merge::MergeOptions { sources, ..Default::default() }).unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
     let g = project(&h).graph(merged).unwrap();
     let names: Vec<_> = g.layers.iter().map(|l| l.legend.text.as_deref().unwrap()).collect();
     assert_eq!(names, ["LocalZ", "LocalA", "ChildA", "DeepA", "ChildZ"]);
@@ -366,7 +378,7 @@ fn root_includes_implicit_graphs_and_cancel_discards_folder_modes() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[0], ids[1]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 }
 
 #[test]
@@ -387,7 +399,7 @@ fn folder_modes_keep_specified_ticks_and_existing_project_source_order() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: ids[1..].to_vec(), ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 }
 
 #[test]
@@ -403,7 +415,7 @@ fn the_folder_is_captured_and_tree_edits_cannot_retarget_a_merge() {
     expected
         .merge_graphs(&argos_core::merge::MergeOptions { sources: vec![ids[2], ids[3]], ..Default::default() })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
 
     for mode in ["All in Active Folder", "All in Active Folder (Recursive)"] {
         for change in 0..4 {
@@ -486,7 +498,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
     assert!(project(&h).graph(ids[2]).is_none() && project(&h).graph(ids[3]).is_none());
     let layers: Vec<_> =
         project(&h).graph(merged).unwrap().layers.iter().map(|l| l.legend.text.as_deref().unwrap()).collect();
@@ -494,7 +506,7 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
     menu(&mut h, "Edit", "Undo Merge Graph Windows");
     assert_eq!(project(&h), &before);
     menu(&mut h, "Edit", "Redo Merge Graph Windows");
-    assert_eq!(project(&h), &expected);
+    assert_eq!(undated(project(&h)), undated(&expected));
     let saved_graph = project(&h).graph(merged).unwrap().clone();
     let saved_root = project(&h).root.clone();
     let dir = save_dir("merge-folder-save");
@@ -503,6 +515,11 @@ fn a_multilayer_source_is_kept_together_and_source_removal_and_saves_keep_folder
         h.state_mut().save_to(file.clone());
         let back = start(vec![file]);
         assert_eq!(project(&back).graph(merged), Some(&saved_graph), "{extension}");
-        assert_eq!(project(&back).root, saved_root, "{extension}");
+        // A .opj gives a folder that had no date the time of writing.
+        if extension == "argos" {
+            assert_eq!(project(&back).root, saved_root, "{extension}");
+        } else {
+            assert_eq!(undated(project(&back)).root, undated(project(&h)).root, "{extension}");
+        }
     }
 }

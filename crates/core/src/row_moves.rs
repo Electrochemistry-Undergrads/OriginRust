@@ -5,6 +5,7 @@
 //! `notes_reorder_rows`), which move what stands in the cells (see `cell_rows.rs`) and write the move down here.
 //! [`crate::Document`] takes the moves of all sheets after each edit; nothing is saved with the project.
 
+use crate::column::Column;
 use crate::ids::ColumnId;
 use crate::project::{Project, Window};
 use crate::worksheet::Worksheet;
@@ -141,16 +142,16 @@ impl Moves {
     }
 
     /// The moves that a column's values followed. A calculated column (a mirror too) has the values of the columns
-    /// its formula reads: it follows them when they all moved in the same way, else its rows stay.
+    /// its formula reads row by row: it follows them when they all moved in the same way, else its rows stay.
     pub(crate) fn followed(&self, project: &Project, column: ColumnId) -> Vec<usize> {
         self.followed_to(project, column, 0)
     }
 
     fn followed_to(&self, project: &Project, column: ColumnId, depth: usize) -> Vec<usize> {
-        if !project.column(column).is_some_and(crate::column::Column::is_locked) {
+        if !project.column(column).is_some_and(Column::is_locked) {
             return self.of_column(column).to_vec();
         }
-        let sources = project.formula_sources(column);
+        let sources = project.row_sources(column);
         let Some((first, rest)) = sources.split_first().filter(|_| depth < 16) else { return Vec::new() };
         let list = self.followed_to(project, *first, depth + 1);
         if rest.iter().all(|c| self.followed_to(project, *c, depth + 1) == list) { list } else { Vec::new() }
@@ -158,7 +159,19 @@ impl Moves {
 
     /// Where the value of `column` at `row` is now, for cells that take or show it.
     pub(crate) fn source_row(&self, project: &Project, column: ColumnId, row: usize) -> Option<usize> {
-        if self.is_empty() { Some(row) } else { self.apply(&self.followed(project, column), row) }
+        let Some(c) = project.column(column).filter(|_| !self.is_empty()) else { return Some(row) };
+        self.value_row(c, &self.followed(project, column), row)
+    }
+
+    /// Where the value of column `c` at `row` is now, when its values followed the moves `list`. A formula that fills
+    /// only some rows leaves the others where they are, with the user's own values; the value of a row that would come
+    /// to stand outside the filled rows is no longer in the column.
+    pub(crate) fn value_row(&self, c: &Column, list: &[usize], row: usize) -> Option<usize> {
+        match c.formula_rows.as_ref().filter(|_| c.is_locked() && self.of_column(c.id).is_empty()) {
+            Some(filled) if filled.contains(&row) => self.apply(list, row).filter(|to| filled.contains(to)),
+            Some(_) => Some(row),
+            None => self.apply(list, row),
+        }
     }
 }
 

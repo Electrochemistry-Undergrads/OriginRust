@@ -511,6 +511,7 @@ fn load_from<R: Read + std::io::Seek>(
         }
     }
     project.repair_ids();
+    project.repair_cell_sources();
     // T639: mirrors are stored empty; their sources' values fill them.
     project.refill_mirrors();
     Ok((project, if want == Want::Template { manifest.template } else { manifest.window }))
@@ -1283,5 +1284,81 @@ mod tests {
             opened.warnings
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn opening_a_book_that_skips_its_data_keeps_what_the_user_made_beside_the_file() {
+        // T821: cell formulas, links, a calculated column and a mask in a book whose data is read again on opening.
+        let dir = TempDir::new("skip-data-kept");
+        let csv = dir.file("live.csv");
+        std::fs::write(&csv, "t,v\n1,10\n2,20\n3,30\n").unwrap();
+        let imported =
+            crate::import_file(&csv, crate::ImportKind::Ascii, &Default::default(), &Default::default()).unwrap();
+        let mut p = Project::new();
+        let id = p.adopt_workbook(imported.workbook);
+        p.workbook_mut(id).unwrap().skip_saving_data = true;
+        let v = p.workbook(id).unwrap().sheets[0].columns[1].id;
+        let own = p.add_column(id, 0, Designation::Y, ColumnData::numeric(vec![0.0; 2])).unwrap();
+        let doubled = p.add_column(id, 0, Designation::Y, ColumnData::numeric(vec![])).unwrap();
+        let elsewhere = p.add_workbook("");
+        let linked = p.add_column(elsewhere, 0, Designation::Y, ColumnData::numeric(vec![0.0])).unwrap();
+        let mut d = argos_core::Document::new(p);
+        d.edit("set up", |p| {
+            p.set_column_values_with(doubled, "col(B)*2", None, argos_core::column::RecalcMode::Auto).unwrap();
+            p.set_cell_formula(v, 4, "sum(B1:B3)")?;
+            p.set_cell_formula(v, 0, "5+6")?;
+            p.set_cell_formula(own, 0, "D5+1")?;
+            p.workbook_mut(id).unwrap().sheets[0].set_cell_link(own, 1, Some((v, 2)));
+            p.workbook_mut(elsewhere).unwrap().sheets[0].set_cell_link(linked, 0, Some((own, 0)));
+            p.column_mut(v).unwrap().mask.insert(1);
+            Ok::<_, argos_core::project::ProjectError>(())
+        })
+        .unwrap();
+        let shown = |p: &Project| {
+            [v, own, doubled, linked].map(|c| {
+                let c = p.column(c).unwrap();
+                (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>().join(" ")
+            })
+        };
+        let want = ["11 20 30 -- 41", "83 30", "22 -- 60 -- 82", "83"];
+        assert_eq!(shown(d.project()), want);
+        // Saved, opened and edited twice over: nothing is lost on the way.
+        let file = dir.file("p.argos");
+        for round in 0..2 {
+            save(d.project(), &file).unwrap();
+            let opened = crate::open_project(&file).unwrap();
+            assert!(opened.warnings.is_empty(), "{:?}", opened.warnings);
+            assert_eq!(shown(&opened.project), want, "opened, {round}");
+            d.replace(opened.project);
+            d.apply("another edit", |p| p.workbook_mut(elsewhere).unwrap().long_name.push('x'));
+            assert_eq!(shown(d.project()), want, "and edited, {round}");
+            let sheet = &d.project().workbook(id).unwrap().sheets[0];
+            assert_eq!((sheet.cell_formulas.len(), sheet.cell_links.len()), (3, 1));
+            assert_eq!(sheet.columns[1].mask.len(), 1);
+        }
+        // The file has changed: what is calculated beside it follows on opening.
+        std::fs::write(&csv, "t,v\n1,10\n2,20\n3,31\n").unwrap();
+        let opened = crate::open_project(&file).unwrap();
+        assert_eq!(shown(&opened.project), ["11 20 31 -- 42", "85 31", "22 -- 62 -- 84", "85"]);
+    }
+
+    #[test]
+    fn an_old_cell_with_a_link_and_a_formula_is_opened_with_the_formula() {
+        // T821: before it, Paste Link over a formula cell left both, and the formula's value was shown.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![1.0, 2.0, 3.0])).unwrap();
+        let c = p.add_column(b, 0, Designation::Y, ColumnData::numeric(vec![0.0])).unwrap();
+        p.set_cell_formula(c, 0, "A3*10").unwrap();
+        let link = argos_core::cell_links::CellLink { column: c, row: 0, source: a, source_row: 1 };
+        p.workbook_mut(b).unwrap().sheets[0].cell_links.push(link);
+        let dir = TempDir::new("link-and-formula");
+        let file = dir.file("old.argos");
+        save(&p, &file).unwrap();
+        let mut back = load(&file).unwrap();
+        assert!(back.workbook(b).unwrap().sheets[0].cell_links.is_empty());
+        back.column_mut(a).unwrap().set_cell_text(2, "9");
+        back.refresh_cell_formulas();
+        assert_eq!(back.numeric(c).unwrap(), [90.0]);
     }
 }

@@ -789,4 +789,24 @@ mod tests {
         assert!(p.numeric(c[2]).unwrap().is_empty());
         assert_eq!(p.numeric(y).unwrap(), [100.0, 200.0]);
     }
+
+    /// T821: a mirror that holds texts takes a source that is numbers now, also a shorter one.
+    #[test]
+    fn a_mirror_of_texts_follows_when_the_source_becomes_numbers() {
+        for numbers in [vec![5.0], vec![5.0, 6.0, 7.0, 8.0]] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let texts = ColumnData::text(vec!["abc".into(), "def".into(), "ghi".into()]);
+            let t = p.add_column(b, 0, Designation::Y, texts).unwrap();
+            let at = p.mirror_sheet(b, 0).unwrap();
+            // As it is after opening a project file.
+            p.refill_mirrors();
+            let m = p.workbook(b).unwrap().sheets[at].columns[0].id;
+            assert_eq!(p.column(m).unwrap().storage(), crate::column::Storage::Text);
+            let mut d = crate::Document::new(p);
+            d.apply("copy over it", |p| p.column_mut(t).unwrap().data = ColumnData::numeric(numbers.clone()));
+            let m = d.project().column(m).unwrap();
+            assert_eq!((m.numeric().unwrap(), m.formula_state), (&numbers[..], crate::column::FormulaState::Current));
+        }
+    }
 }

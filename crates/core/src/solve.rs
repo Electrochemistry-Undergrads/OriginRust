@@ -3,6 +3,11 @@
 //! over the whole project does not end soon: a chain that comes back to the same columns row after row (a running
 //! total made of links to the row above), and a circle, which it finds exactly.
 //!
+//! Only the first cell that a formula misses is worked out before the formula runs again: whether it needs the ones
+//! after it can depend on that value. So a circle that is found is one, and a cell that is not on one is not taken for
+//! it. The functions of a column (`sum`, `diff`, `total`) go on where they stopped (`Host::in_turn`), so that a column
+//! which links go through is read once and not once for every row.
+//!
 //! A cell of a calculated column is worked out here only to know what the cells after it get; the column itself is
 //! calculated by `formula.rs` as always. The result of an analysis is taken as it stands.
 
@@ -22,8 +27,8 @@ pub(crate) struct Solution {
     pub values: Vec<(ColumnId, usize, Value)>,
     /// The linked cells and formula cells that read themselves, also through others. They keep their values.
     pub circles: CellSet,
-    /// False when a circle may be none: it goes through an analysis or through a function such as the running sum,
-    /// whose value in a row need not depend on every cell it is given.
+    /// False when a circle may be none, because it goes through an analysis: its result in a row need not depend on
+    /// every cell of its source.
     pub sure: bool,
 }
 
@@ -47,8 +52,16 @@ struct Cells<'a> {
     analyses: HashMap<ColumnId, usize>,
     /// The nodes that have their value.
     done: RefCell<HashMap<Node, Option<Value>>>,
-    /// What the last evaluation read and did not have.
-    needed: RefCell<Vec<Node>>,
+    /// The first node that the last evaluation read and did not have.
+    needed: std::cell::Cell<Option<Node>>,
+    /// The columns that a function of a whole column has read.
+    numbers: RefCell<HashMap<ColumnId, Numbers>>,
+}
+
+/// The numbers of a column as its formulas see them, and which of them are there.
+struct Numbers {
+    values: Vec<f64>,
+    ready: Vec<bool>,
 }
 
 impl Cells<'_> {
@@ -70,19 +83,64 @@ impl Cells<'_> {
             return Some(v.clone());
         }
         if self.is_worked_out(c, row) {
-            self.needed.borrow_mut().push(Node::Cell(c, row));
+            self.need(Node::Cell(c, row));
             return Some(Value::Number(f64::NAN));
         }
         if let Some(i) = self.analyses.get(&c)
-            && !self.done.borrow().contains_key(&Node::Analysis(*i))
+            && !self.is_done(Node::Analysis(*i))
         {
-            self.needed.borrow_mut().push(Node::Analysis(*i));
+            self.need(Node::Analysis(*i));
         }
         None
     }
 
+    fn need(&self, node: Node) {
+        if self.needed.get().is_none() {
+            self.needed.set(Some(node));
+        }
+    }
+
+    fn is_done(&self, node: Node) -> bool {
+        self.done.borrow().contains_key(&node)
+    }
+
     fn missing(&self) -> bool {
-        !self.needed.borrow().is_empty()
+        self.needed.get().is_some()
+    }
+
+    fn finish(&self, node: Node, value: Option<Value>) {
+        if let (Node::Cell(c, row), Some(value)) = (node, &value)
+            && let Some(n) = self.numbers.borrow_mut().get_mut(&c)
+            && let Some(ready) = n.ready.get_mut(row).filter(|ready| !**ready)
+        {
+            *ready = true;
+            n.values[row] = if let Value::Number(x) = value { *x } else { f64::NAN };
+        }
+        self.done.borrow_mut().insert(node, value);
+    }
+
+    /// The numbers of a whole column, for the functions of a column.
+    fn numbers<T>(&self, c: &Column, read: impl FnOnce(&Numbers) -> T) -> T {
+        let mut all = self.numbers.borrow_mut();
+        read(all.entry(c.id).or_insert_with(|| {
+            let mut values = c.numeric_unmasked().map_or_else(|| vec![f64::NAN; c.len()], |v| v.into_owned());
+            values.resize(c.len(), f64::NAN);
+            let mut ready = vec![true; values.len()];
+            let done = self.done.borrow();
+            let mut worked_out = |row: usize| {
+                if row >= ready.len() || c.active_mask().is_some_and(|m| m.contains(&row)) {
+                    return;
+                }
+                match done.get(&Node::Cell(c.id, row)) {
+                    Some(Some(Value::Number(x))) => values[row] = *x,
+                    Some(_) => values[row] = f64::NAN,
+                    None => ready[row] = false,
+                }
+            };
+            self.rows.get(&c.id).into_iter().flatten().for_each(|row| worked_out(*row));
+            self.calculated.get(&c.id).into_iter().for_each(|(_, rows)| rows.clone().for_each(&mut worked_out));
+            Numbers { values, ready }
+        }))
     }
 }
 
@@ -147,6 +205,32 @@ impl Host for Live<'_, '_> {
         if self.cells.has_nodes(self.sheet.find(col)?.id) { None } else { self.sheet.column_data(col) }
     }
 
+    fn in_turn(&self) -> bool {
+        true
+    }
+
+    fn ready(&self, col: &ColumnRef, rows: Range<usize>) -> usize {
+        let Some(c) = self.sheet.find(col) else { return rows.end };
+        if self.cells.analyses.get(&c.id).is_some_and(|i| !self.cells.is_done(Node::Analysis(*i))) {
+            return rows.start;
+        }
+        self.cells.numbers(c, |n| {
+            let end = rows.end.min(n.ready.len());
+            let waiting = n.ready.get(rows.start..end).and_then(|r| r.iter().position(|ready| !ready));
+            waiting.map_or(rows.end, |k| rows.start + k)
+        })
+    }
+
+    fn cells(&self, col: &ColumnRef, rows: Range<usize>) -> Vec<f64> {
+        let Some(c) = self.sheet.find(col) else { return vec![f64::NAN; rows.len()] };
+        self.cells.numbers(c, |n| {
+            let end = rows.end.min(n.values.len());
+            let mut v = n.values.get(rows.start..end).unwrap_or_default().to_vec();
+            v.resize(rows.len(), f64::NAN);
+            v
+        })
+    }
+
     fn has_column(&self, col: &ColumnRef) -> bool {
         self.sheet.has_column(col)
     }
@@ -187,9 +271,16 @@ impl Host for Live<'_, '_> {
 struct Program<'c, 'a> {
     expr: Expr,
     host: Live<'c, 'a>,
-    /// See [`Solution::sure`]. Such a function also keeps the column it has read, so a run that missed a value must
-    /// not be used again.
-    keeps: bool,
+    seed: u64,
+    /// Whether it must start from its seed again after a run that missed a value.
+    volatile: bool,
+}
+
+/// A program ready to run.
+enum Compiled<'p> {
+    Not,
+    Failed,
+    Ready(Box<CompiledValues<'p>>),
 }
 
 /// Works out the linked cells and formula cells of `project`, but those of the cells `still`; the cells of a circle
@@ -204,9 +295,10 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
         rows: HashMap::new(),
         analyses: HashMap::new(),
         done: RefCell::default(),
-        needed: RefCell::default(),
+        needed: Default::default(),
+        numbers: RefCell::default(),
     };
-    let mut exprs: Vec<(ColumnId, Option<Expr>)> = Vec::new();
+    let mut exprs: Vec<(ColumnId, u64, Option<Expr>)> = Vec::new();
     let mut roots = Vec::new();
     if columns {
         for l in project.sheets().flat_map(|s| &s.cell_links) {
@@ -221,10 +313,12 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
                 && c.recalc == RecalcMode::Auto
                 && c.formula_state == FormulaState::Current
                 && let Ok(expr) = column_expr(c)
+                // One that gives other values each time has those that its last calculation gave.
+                && !expr.is_volatile()
             {
                 let rows = c.formula_rows.clone().unwrap_or(0..c.len());
                 cells.calculated.insert(*id, (exprs.len(), rows));
-                exprs.push((*id, Some(expr)));
+                exprs.push((*id, moment.seed, Some(expr)));
             }
         }
         for (i, a) in project.analysis_links.iter().enumerate().filter(|(_, a)| a.mode == RecalcMode::Auto) {
@@ -236,7 +330,7 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
         if cells.formulas.insert((column, row), exprs.len()).is_none() && !cells.links.contains_key(&(column, row)) {
             roots.push((column, row));
         }
-        exprs.push((column, expr));
+        exprs.push((column, moment.seed_of(column, row), expr));
     }
     for (c, row) in &roots {
         cells.rows.entry(*c).or_default().push(*row);
@@ -245,30 +339,33 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
     let cells = &cells;
     let programs: Vec<Option<Program>> = exprs
         .into_iter()
-        .map(|(column, expr)| {
+        .map(|(column, seed, expr)| {
             let expr = expr?;
             let sheet = SheetHost::of_cell(project, column, moment.now)?;
-            Some(Program { keeps: expr.has_column_functions(), expr, host: Live { sheet, cells } })
+            Some(Program { volatile: expr.is_volatile(), expr, host: Live { sheet, cells }, seed })
         })
         .collect();
-    let mut compiled: Vec<Option<CompiledValues>> = programs.iter().map(|_| None).collect();
+    let mut compiled: Vec<Compiled> = programs.iter().map(|_| Compiled::Not).collect();
     // The value of program `k` in a row: `None` when it cannot run. What it needs first is in `cells.needed`.
     let mut run = |k: usize, row: usize| -> Option<Value> {
         let p = programs[k].as_ref()?;
-        if compiled[k].is_none() {
-            compiled[k] = Some(p.expr.compile_values(&p.host, moment.seed).ok()?);
+        if matches!(compiled[k], Compiled::Not) {
+            let new = p.expr.compile_values(&p.host, p.seed);
+            // Named cells are read here.
             if cells.missing() {
-                compiled[k] = None;
                 return None;
             }
+            compiled[k] = new.map_or(Compiled::Failed, |p| Compiled::Ready(Box::new(p)));
         }
-        let v = compiled[k].as_ref()?.eval_row(row);
-        if p.keeps && cells.missing() {
-            compiled[k] = None;
+        let Compiled::Ready(program) = &compiled[k] else { return None };
+        let v = program.eval_row(row);
+        if p.volatile && cells.missing() {
+            compiled[k] = Compiled::Not;
         }
         Some(v.into())
     };
-    let keeps = |k: usize| programs[k].as_ref().is_some_and(|p| p.keeps);
+    // The nodes an analysis waits for, and how many of them are done.
+    let mut sources: HashMap<usize, (Vec<Node>, usize)> = HashMap::new();
 
     let mut circles = CellSet::new();
     let mut sure = true;
@@ -278,7 +375,7 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
     for (c, row) in &roots {
         stack.push(Node::Cell(*c, *row));
         while let Some(node) = stack.last().copied() {
-            if cells.done.borrow().contains_key(&node) {
+            if cells.is_done(node) {
                 stack.pop();
                 continue;
             }
@@ -300,30 +397,35 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
                     }
                 }),
                 Node::Analysis(i) => {
-                    let sources: HashSet<ColumnId> = project.link_sources(i).into_iter().collect();
-                    for c in sources {
-                        let calculated = cells.calculated.get(&c).map_or(0..0, |(_, rows)| rows.clone());
-                        for row in calculated.chain(cells.rows.get(&c).into_iter().flatten().copied()) {
-                            cells.value(c, row);
+                    let (nodes, done) = sources.entry(i).or_insert_with(|| {
+                        let columns: HashSet<ColumnId> = project.link_sources(i).into_iter().collect();
+                        let mut nodes = Vec::new();
+                        for c in columns {
+                            let calculated = cells.calculated.get(&c).map_or(0..0, |(_, rows)| rows.clone());
+                            let rows = calculated.chain(cells.rows.get(&c).into_iter().flatten().copied());
+                            nodes.extend(rows.map(|row| Node::Cell(c, row)));
+                            nodes.extend(cells.analyses.get(&c).map(|i| Node::Analysis(*i)));
                         }
-                        cells.value(c, usize::MAX);
+                        (nodes, 0)
+                    });
+                    *done += nodes[*done..].iter().take_while(|n| cells.is_done(**n)).count();
+                    if let Some(n) = nodes.get(*done) {
+                        cells.need(*n);
                     }
                     None
                 }
             };
-            let needed = std::mem::take(&mut *cells.needed.borrow_mut());
-            if needed.is_empty() {
-                cells.done.borrow_mut().insert(node, value);
+            let Some(needed) = cells.needed.take() else {
+                cells.finish(node, value);
                 open.remove(&node);
                 stack.pop();
                 continue;
-            }
-            let Some(from) = needed.iter().find_map(|n| open.get(n).copied()) else {
-                stack.extend(needed);
+            };
+            let Some(from) = open.get(&needed).copied() else {
+                stack.push(needed);
                 continue;
             };
             // A circle: the links and formulas on it copy nothing, and the rest goes on from their values.
-            let mut done = cells.done.borrow_mut();
             let mut round = Vec::new();
             for (k, n) in stack.iter().enumerate().skip(from) {
                 if open.get(n) == Some(&k) {
@@ -338,12 +440,9 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
                     Node::Analysis(_) => sure = false,
                     Node::Cell(c, row) => {
                         let at = (*c, *row);
-                        let program = cells.formulas.get(&at).or(cells.calculated.get(c).map(|(k, _)| k));
-                        let linked = cells.links.contains_key(&at) && !cells.formulas.contains_key(&at);
-                        sure &= linked || !program.is_some_and(|k| keeps(*k));
-                        if linked || cells.formulas.contains_key(&at) {
+                        if cells.links.contains_key(&at) || cells.formulas.contains_key(&at) {
                             let old = start.column(*c).unwrap_or(cells.columns[c]);
-                            done.insert(*n, Some(read(old, *row)));
+                            cells.finish(*n, Some(read(old, *row)));
                             circles.insert(at);
                             cut = true;
                         }
@@ -357,7 +456,7 @@ pub(crate) fn solve(project: &Project, start: &Project, still: &CellSet, moment:
                         Node::Cell(c, row) => Some(read(cells.columns[&c], row)),
                         Node::Analysis(_) => None,
                     };
-                    done.insert(n, value);
+                    cells.finish(n, value);
                 }
             }
         }

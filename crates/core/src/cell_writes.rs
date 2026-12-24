@@ -82,6 +82,16 @@ impl Project {
         self.sheets().any(|s| !s.cell_formulas.is_empty())
     }
 
+    /// A cell takes its value from one thing. A project saved before T821 can have a cell with both a link and a
+    /// formula, because Paste Link left the formula; there the formula won, so the link goes and the cell keeps the
+    /// value it shows.
+    pub fn repair_cell_sources(&mut self) {
+        for s in self.sheets_mut().filter(|s| !s.cell_links.is_empty() && !s.cell_formulas.is_empty()) {
+            let formulas: HashSet<(ColumnId, usize)> = s.cell_formulas.iter().map(|f| (f.column, f.row)).collect();
+            s.cell_links.retain(|l| !formulas.contains(&(l.column, l.row)));
+        }
+    }
+
     /// Notes the values that the cell formulas show now.
     pub(crate) fn note_shown_values(&mut self) {
         for s in self.sheets_mut().filter(|s| !s.cell_formulas.is_empty()) {
@@ -365,5 +375,54 @@ mod tests {
             }
         });
         assert_eq!(s.shown(), "20 5 20");
+    }
+
+    /// Projects saved before T821 can hold a cell with a link and a formula. The formula won there, and still does.
+    #[test]
+    fn a_cell_of_an_old_project_with_a_link_and_a_formula_keeps_the_formula() {
+        let mut s = sheet();
+        let (a, b, book) = (s.a, s.b, s.book);
+        let mut p = s.doc.project().clone();
+        let link = crate::cell_links::CellLink { column: b, row: 1, source: a, source_row: 0 };
+        let beside = crate::cell_links::CellLink { row: 2, ..link };
+        p.workbook_mut(book).unwrap().sheets[0].cell_links = vec![link, beside];
+        for replace in [false, true] {
+            if replace {
+                s.doc.replace(p.clone());
+            } else {
+                s.doc = Document::new(p.clone());
+            }
+            assert_eq!(s.doc.project().workbook(book).unwrap().sheets[0].cell_links, [beside]);
+            assert_eq!(s.formulas(), [(b, 1)]);
+            s.doc.apply("input", |p| p.column_mut(a).unwrap().set_cell_text(1, "9"));
+            assert_eq!(s.shown(), "10 90 1");
+        }
+    }
+
+    /// Clear Worksheet leaves a calculated column alone, with the links and formulas below the rows it fills.
+    #[test]
+    fn clear_worksheet_ends_nothing_in_the_columns_it_leaves() {
+        let mut s = sheet();
+        let (a, b, other, book) = (s.a, s.b, s.other, s.book);
+        s.doc
+            .edit("set up", |p| {
+                p.drop_cell_formula(b, 1);
+                p.set_column_values_with(b, "i*2", Some(0..1), RecalcMode::Auto).unwrap();
+                let elsewhere = p.add_workbook("");
+                let source = p.add_column(elsewhere, 0, Designation::Y, ColumnData::numeric(vec![7.0])).unwrap();
+                let sheet = &mut p.workbook_mut(book).unwrap().sheets[0];
+                sheet.set_cell_link(b, 2, Some((source, 0)));
+                sheet.set_cell_link(other, 0, Some((source, 0)));
+                p.set_cell_formula(b, 1, "B3*2")?;
+                p.set_cell_formula(a, 0, "B3")
+            })
+            .unwrap();
+        assert_eq!(s.shown(), "2 14 7");
+        assert_eq!(s.doc.apply("Clear Worksheet", |p| p.clear_sheet(book, 0)), 2);
+        assert_eq!((s.shown().as_str(), s.formulas()), ("2 14 7", vec![(b, 1)]));
+        let source = s.doc.project().workbooks().nth(1).unwrap().sheets[0].columns[0].id;
+        s.doc.apply("source", |p| p.column_mut(source).unwrap().set_cell_text(0, "8"));
+        assert_eq!(s.shown(), "2 16 8");
+        assert!(s.doc.project().column(a).unwrap().is_empty() && s.doc.project().column(other).unwrap().is_empty());
     }
 }

@@ -77,3 +77,28 @@ fn a_mirror_sheet_says_where_to_sort_it() {
         assert_eq!(h.state().doc.undo_label(), Some("Mirror sheet"));
     }
 }
+
+/// Re-Import keeps a formula beside the file's columns, ends one where the file has a value, and says so.
+#[test]
+fn re_import_says_that_it_ended_a_formula() {
+    let mut h = start(vec![data_file("rows-reimport")]);
+    show_window(&mut h, "Book1 - sample.csv");
+    let book = h.state().books.keys().next().copied().unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().doc.apply("Add column", |p| {
+        let data = argos_core::ColumnData::numeric(vec![]);
+        p.add_column(book, 0, argos_core::Designation::Y, data).unwrap();
+    });
+    let columns: Vec<_> = project(&h).workbook(book).unwrap().sheets[0].columns.iter().map(|c| c.id).collect();
+    let (b, own) = (columns[1], *columns.last().unwrap());
+    for (column, text) in [(b, "=1+1"), (own, "=sum(A1:A4)")] {
+        h.state_mut().apply(Action::SetCell { column, row: 0, text: text.into() }, &ctx);
+    }
+    h.state_mut().apply(Action::Reimport { book, choose: false }, &ctx);
+    settle(&mut h);
+    let status = h.state().status.clone();
+    assert!(status.contains("1 cell link(s) or formula(s) ended"), "{status}");
+    let shown = |c| project(&h).column(c).unwrap().cell_text(0);
+    assert_eq!((shown(b).as_str(), shown(own).as_str()), ("2.5", "10"));
+    assert_eq!((project(&h).cell_formula(b, 0), project(&h).cell_formula(own, 0)), (None, Some("sum(A1:A4)")));
+}

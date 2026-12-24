@@ -628,6 +628,14 @@ fn recalc_project(
         let range_end = range.end;
         let host = SheetHost::at(project, node.id).expect("formula column is still present");
         let target = project.column(node.id).expect("formula column is still present");
+        // A formula over the whole column replaces its texts too, also when the sources got shorter.
+        let emptied;
+        let target = if derived && target.text().is_some() {
+            emptied = Column { data: ColumnData::default(), ..target.clone() };
+            &emptied
+        } else {
+            target
+        };
         match compute_fill(&host, target, expr, range) {
             Ok(mut data) => {
                 let c = project.column_mut(node.id).expect("formula column is still present");
@@ -679,6 +687,42 @@ impl Project {
             resolve_deps(&column_expr(c).ok()?, &host, column).ok()
         });
         deps.map(|d| d.data).unwrap_or_default()
+    }
+
+    /// The columns that a cell formula of `column` reads, its own among them.
+    pub(crate) fn columns_read(&self, column: ColumnId, expr: &Expr) -> Vec<ColumnId> {
+        let none = ColumnId(u64::MAX);
+        let deps = SheetHost::at(self, column).and_then(|host| resolve_deps(expr, &host, none).ok());
+        deps.map(|d| d.data).unwrap_or_default()
+    }
+
+    /// The columns that a column's formula reads row by row, so that its values belong to their rows. A cell with a
+    /// constant row, a statistic of a whole column and the table of `lookup` are the same for every row and belong to
+    /// none (T821).
+    pub(crate) fn row_sources(&self, column: ColumnId) -> Vec<ColumnId> {
+        let Some(c) = self.column(column).filter(|c| c.formula.is_some()) else { return Vec::new() };
+        let (Some(host), Ok(expr)) = (SheetHost::at(self, column), column_expr(c)) else { return Vec::new() };
+        let reads = expr.resolve_parameters(&host).row_reads();
+        let mut out: Vec<ColumnId> = reads.columns.iter().filter_map(|r| host.find(r)).map(|c| c.id).collect();
+        out.extend(reads.positions.iter().filter_map(|p| host.sheet.columns.get(p.checked_sub(1)?)).map(|c| c.id));
+        out.extend(host.book.iter().flat_map(|b| reads.names.iter().flat_map(|n| b.named_columns(n))));
+        if reads.any {
+            out.extend(host.sheet.columns.iter().map(|c| c.id).filter(|c| *c != column));
+        }
+        let mut seen = HashSet::new();
+        out.retain(|c| seen.insert(*c));
+        out
+    }
+
+    /// Runs the formulas of the recalculating (Auto) columns of these books.
+    pub(crate) fn recalculate_books(&mut self, books: &[crate::WindowId]) {
+        let columns =
+            self.workbooks().filter(|b| books.contains(&b.id)).flat_map(|b| &b.sheets).flat_map(|s| &s.columns);
+        let force: HashSet<ColumnId> =
+            columns.filter(|c| c.is_locked() && c.recalc == RecalcMode::Auto).map(|c| c.id).collect();
+        if !force.is_empty() {
+            recalc_project(self, &HashSet::new(), &force, &HashSet::new(), &HashSet::new());
+        }
     }
 
     /// The text of a report link (T439): `src` is a formula read against the whole project, a worksheet cell

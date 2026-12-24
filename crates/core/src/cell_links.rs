@@ -100,6 +100,15 @@ fn write_value(c: &mut Column, row: usize, value: &Value) {
             let text = if x.is_finite() { format!("{x}") } else { String::new() };
             c.set_cell_text(row, &text);
         }
+        // The same text, also one that reads as a number (007, 1e5) or as nothing (nan): it was typed elsewhere.
+        (ColumnData::Mixed { numbers, texts }, Value::Text(t)) if !t.is_empty() => {
+            let numbers = Arc::make_mut(numbers);
+            if row >= numbers.len() {
+                numbers.resize(row + 1, f64::NAN);
+            }
+            numbers[row] = f64::NAN;
+            Arc::make_mut(texts).insert(row, t.clone());
+        }
         (_, Value::Text(t)) => {
             c.set_cell_text(row, t);
         }
@@ -743,5 +752,39 @@ mod tests {
         });
         s.doc.apply("source", |p| p.column_mut(own).unwrap().set_cell_text(1, "5"));
         assert_eq!(s.numbers(own), "99 5 7 6");
+    }
+
+    /// A linked text arrives as it is, also one that reads as a number or as nothing.
+    #[test]
+    fn a_linked_text_is_the_same_text() {
+        for text in ["007", "1e5", "nan", "inf", " 7", "--", "word", "2.50"] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |data| p.add_column(b, 0, Designation::Y, data).unwrap();
+            let source = add(ColumnData::text(vec![text.into()]));
+            let mixed = add(ColumnData::mixed_numbers(vec![1.0, 2.0]));
+            let plain = add(ColumnData::text(vec!["1".into()]));
+            let mut d = Document::new(p);
+            d.apply("Paste Link", |p| {
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                s.set_cell_link(mixed, 0, Some((source, 0)));
+                s.set_cell_link(plain, 0, Some((mixed, 0)));
+            });
+            let c = d.project().column(mixed).unwrap();
+            assert_eq!((c.data.text_cell(0), c.cell_text(1).as_str()), (Some(text), "2"));
+            assert!(c.numeric().unwrap()[0].is_nan(), "{text}: calculations read it as missing");
+            assert_eq!(d.project().column(plain).unwrap().text().unwrap(), [text]);
+            // Another edit does not take it for something written, and a number or an empty cell can follow it.
+            for (typed, want) in [("5", "5"), ("", "--")] {
+                d.apply("type", |p| {
+                    let c = p.column_mut(source).unwrap();
+                    c.convert_storage(crate::column::Storage::Mixed);
+                    c.set_cell_text(0, typed);
+                });
+                let c = d.project().column(mixed).unwrap();
+                assert_eq!((c.data.text_cell(0), c.cell_text(0).as_str()), (None, want), "after {text}");
+            }
+            assert_eq!(d.project().workbook(b).unwrap().sheets[0].cell_links.len(), 2);
+        }
     }
 }

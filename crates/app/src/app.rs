@@ -6014,7 +6014,10 @@ impl ArgosApp {
             let Some(b) = self.doc.project().workbook(book) else { continue };
             let Some((source, kind)) = b.source.clone().zip(reimport_kind(b)) else { continue };
             match reimport_book(&mut self.doc, book, Path::new(&source.path), kind) {
-                Ok(rep) => self.say(format!("Auto refresh: re-imported {} ({} row(s))", source.path, rep.rows)),
+                Ok(rep) => {
+                    let ended = ended_by_reimport(&rep);
+                    self.say(format!("Auto refresh: re-imported {} ({} row(s)){ended}", source.path, rep.rows));
+                }
                 Err(e) => {
                     let paused = Some(argos_core::auto_refresh::AutoRefresh { paused: true, ..r });
                     let _ = self.doc.edit("Auto Refresh", |p| p.set_auto_refresh(book, paused));
@@ -11216,7 +11219,15 @@ fn reimport_status(path: &Path, r: &argos_core::reimport::ReimportReport) -> Str
     if r.emptied > 0 {
         s.push_str(&format!("; {} column(s) the file no longer has are empty", r.emptied));
     }
-    s
+    s + &ended_by_reimport(r)
+}
+
+/// What a re-import says about the cell links and cell formulas it ended (T821).
+fn ended_by_reimport(r: &argos_core::reimport::ReimportReport) -> String {
+    match r.ended {
+        0 => String::new(),
+        n => format!("; {n} cell link(s) or formula(s) ended where the file has values"),
+    }
 }
 
 pub(crate) fn reimport_kind(book: &argos_core::Workbook) -> Option<argos_io::ImportKind> {

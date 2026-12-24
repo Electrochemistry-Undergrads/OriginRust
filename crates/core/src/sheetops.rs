@@ -346,8 +346,8 @@ impl Worksheet {
 
 impl Project {
     /// The columns whose rows move when these columns of `sheet` (all with none) are sorted or filtered. A calculated
-    /// column has the rows of the columns its formula reads and none of its own, so it goes along when they all go
-    /// and else stays as it is (T821). Refused for a mirror that would stay, whose sheet would no longer show its
+    /// column has the rows of the columns its formula reads row by row and none of its own, so it goes along when they
+    /// all go and else stays as it is (T821). Refused for a mirror that would stay, whose sheet would no longer show its
     /// source, and for a sort by a column that would stay.
     pub(crate) fn columns_that_move(
         &self,
@@ -373,7 +373,7 @@ impl Project {
             .columns
             .iter()
             .filter(|c| c.is_locked() && moving.contains(&c.id))
-            .map(|c| (c, self.formula_sources(c.id)))
+            .map(|c| (c, self.row_sources(c.id)))
             .collect();
         // A column that stays keeps those calculated from it.
         while let Some(at) = calculated.iter().position(|(_, from)| from.iter().any(|s| !moving.contains(s))) {
@@ -442,19 +442,19 @@ impl Project {
     /// designations and formulas stay; the values go. Returns how many columns were cleared.
     pub fn clear_sheet(&mut self, book: WindowId, sheet: usize) -> usize {
         let Some(ws) = self.workbook_mut(book).and_then(|b| b.sheets.get_mut(sheet)) else { return 0 };
-        ws.cell_links.clear();
-        ws.cell_formulas.clear();
-        let mut cleared = 0;
+        let mut cleared = Vec::new();
         // A column that recalculates follows its sources; emptied here it would stay empty until one of them changes.
         for c in ws.columns.iter_mut().filter(|c| c.recalc != RecalcMode::Auto || !c.is_locked()) {
-            cleared += 1;
+            cleared.push(c.id);
             c.data = match &c.data {
                 ColumnData::Numeric(_) => ColumnData::numeric(Vec::new()),
                 ColumnData::Text(_) => ColumnData::text(Vec::new()),
                 ColumnData::Mixed { .. } => ColumnData::mixed_numbers(Vec::new()),
             };
         }
-        cleared
+        // A column that is left alone keeps its links and formulas with their values.
+        ws.cells_written(&cleared, None);
+        cleared.len()
     }
 
     /// Reverses the order of the values of each of these columns on its own (Column > Reverse

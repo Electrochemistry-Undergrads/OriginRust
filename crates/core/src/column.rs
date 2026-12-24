@@ -376,7 +376,19 @@ impl Column {
                             }
                         }
                     }
-                    _ => numbers.extend_from_slice(self.numeric().unwrap_or(&[])),
+                    data => {
+                        numbers.extend_from_slice(self.numeric().unwrap_or(&[]));
+                        // A text of a Text & Numeric column can read as a number too (007).
+                        if let ColumnData::Mixed { texts, .. } = data {
+                            for (r, t) in texts.iter() {
+                                if let (Some(n), Ok(x)) = (numbers.get_mut(*r), t.trim().parse::<f64>())
+                                    && x.is_finite()
+                                {
+                                    *n = x;
+                                }
+                            }
+                        }
+                    }
                 }
                 if to == Storage::Numeric { ColumnData::numeric(numbers) } else { ColumnData::mixed(numbers, texts) }
             }
@@ -724,6 +736,12 @@ mod tests {
         c.convert_storage(Storage::Numeric);
         assert!(c.numeric().unwrap()[1].is_nan());
         assert_eq!(c.storage(), Storage::Numeric);
+        // T821: a text of a Text & Numeric column that reads as a number becomes it, as one of a Text column does.
+        let texts = [(1, "1009755".to_string()), (2, "007".to_string()), (3, "word".to_string())];
+        c.data = ColumnData::mixed(vec![1.0, f64::NAN, f64::NAN, f64::NAN], texts.into());
+        c.convert_storage(Storage::Numeric);
+        let v = c.numeric().unwrap();
+        assert!(v[..3] == [1.0, 1_009_755.0, 7.0] && v[3].is_nan(), "{v:?}");
     }
 
     use super::*;

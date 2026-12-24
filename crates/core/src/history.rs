@@ -52,6 +52,7 @@ impl Default for Document {
 impl Document {
     pub fn new(mut project: Project) -> Self {
         project.apply_mask_switch();
+        project.repair_cell_sources();
         project.note_shown_values();
         Document {
             project,
@@ -287,6 +288,7 @@ impl Document {
     /// Replaces the project (for example after opening a file) and clears the history.
     pub fn replace(&mut self, mut project: Project) {
         project.apply_mask_switch();
+        project.repair_cell_sources();
         project.note_shown_values();
         self.project = project;
         self.undo.clear();

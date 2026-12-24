@@ -191,18 +191,24 @@ pub fn read_skipped_books(project: &mut argos_core::Project, warnings: &mut Vec<
         .filter(|b| b.skip_saving_data)
         .filter_map(|b| Some((b.id, b.name.clone(), b.source.clone()?)))
         .collect();
+    let mut filled = Vec::new();
     for (book, name, source) in books {
         let path = std::path::PathBuf::from(&source.path);
         let read = reimport_kind_of(&source)
             .ok_or_else(|| format!("its importer \"{}\" cannot read it again", source.importer))
             .and_then(|kind| import_file_again(&path, kind, &source).map_err(|e| e.to_string()));
-        match read.and_then(|fresh| project.replace_book_data(book, &fresh.workbook).map_err(|e| e.to_string())) {
-            Ok(_) => {}
+        match read.and_then(|fresh| project.fill_book_data(book, &fresh.workbook).map_err(|e| e.to_string())) {
+            Ok(_) => filled.push(book),
             Err(e) => warnings.push(format!(
                 "{name} keeps its data out of the project file, and its source {} could not be read ({e}); it is empty",
                 path.display()
             )),
         }
+    }
+    if !filled.is_empty() {
+        // T639, T821: what the project calculates from the values just read, and beside them, is not in the file either.
+        project.refill_mirrors();
+        project.settle_read_books(&filled);
     }
 }
 

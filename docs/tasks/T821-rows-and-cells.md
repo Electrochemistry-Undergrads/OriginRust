@@ -5,9 +5,14 @@ older faults of worksheet rows and cells, found by the review of the linked cell
 
 - Graphs, sparklines, pictures and arrows in cells move with their rows (insert, delete, sort, reverse, filter in place).
 - Whatever writes into a formula cell ends its formula and stays: Paste, Fill, Clear, Cut, Replace, Set Column Values,
-  Clear Worksheet, Re-Import and the rest. Before, only typing and a pasted block did.
+  Clear Worksheet, Re-Import and the rest. Before, only typing and a pasted block did. Re-Import ends only what stands in
+  cells the file fills, and says how many.
 - A chain of linked cells is right after the same edit, also through calculated columns, mirrors and cell formulas; a
-  circle of links keeps its values.
+  circle of links or formulas keeps its values.
+- A book that keeps its data out of the project file keeps its links and formulas on opening.
+- Each cell with `=rnd()` or `=grnd()` has random numbers of its own.
+- A linked text stays the same text in a Text & Numeric column (`007`); turning such a column into a Numeric one reads its
+  texts as numbers, as for a Text column.
 - Sorting or filtering a mirror away from its source is refused with a message that names the source sheet; so is sorting
   by a calculated column whose rows would stay.
 
@@ -22,18 +27,25 @@ older faults of worksheet rows and cells, found by the review of the linked cell
 - `cell_writes.rs`: `Worksheet::cells_written` for commands that write; after each edit the document also compares each
   formula cell with the value its formula had put there. That value is not saved, so files are as before.
 - `settle.rs`, `solve.rs`: `Project::follow_edit` works out everything that follows an edit. `Document` calls it inside the
-  undo step, and `argos analyze` before it saves a project.
+  undo step, and `argos analyze` before it saves a project. `Host::in_turn` (`argos-expr`) lets the functions of a whole
+  column go on where they stopped.
+- `Expr::row_reads` (`argos-expr`), `Project::row_sources`: the columns a formula reads row by row, which decide whether
+  its values belong to rows.
+- `Project::fill_book_data` and `settle_read_books`: the data of a book read again on opening.
 - `Project::columns_that_move` (`sheetops.rs`): what a sort or filter moves, for the window, the command line and the MCP
   server.
 
 ## Tests
 
-`cell_rows::tests`, `cell_writes::tests`, `settle::tests` and two in `copy_columns::tests` (core); `ui_tests::rows_and_cells`
-(app); `analyze_manip` (command line); `executor` (MCP server).
+`cell_rows::tests`, `cell_writes::tests`, `settle::tests`, and some in `cell_formula`, `cell_links`, `column`,
+`copy_columns` and `reimport` (core); `rows` and `tests_in_turn` (expr); two in `project_file::tests` (io);
+`ui_tests::rows_and_cells` (app); `analyze_manip` (command line); `executor` (MCP server).
 
 ## Left
 
 - A comparison with Origin itself.
-- Re-Import keeps no cell formulas of an Excel file, as it keeps no column formulas: the values are the file's.
+- Re-Import takes no cell formulas from an Excel file: the values are the file's.
+- Sorting a column whose formula fills only some rows sorts the user's own values below them too, and the formula then
+  writes over what comes to stand in its rows. It did so before this task.
 - A calculated column that reads another sheet stays when the sheet is sorted or filtered, so its rows then stand beside
   other rows of the user's columns, as its formula says; nothing tells the user so.

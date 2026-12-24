@@ -72,7 +72,9 @@ impl Worksheet {
 
 impl Project {
     /// The notes and pictures in a calculated column or a mirror go where the values go that they stand beside:
-    /// inserting and deleting rows leaves such a column alone, it follows the columns its formula reads.
+    /// inserting and deleting rows leaves such a column alone, it follows the columns its formula reads. Beside a
+    /// formula that fills only some rows, what stands at the user's own values stays with them; what stood at a value
+    /// that the formula no longer fills goes with it.
     pub(crate) fn move_objects_of_calculated_columns(&mut self, moves: &Moves) {
         if moves.is_empty() {
             return;
@@ -84,7 +86,7 @@ impl Project {
                 && let list = moves.followed(self, c.id)
                 && !list.is_empty()
             {
-                follow.insert(c.id, list);
+                follow.insert(c.id, (c.clone(), list));
             }
         }
         if follow.is_empty() {
@@ -94,7 +96,7 @@ impl Project {
             let Window::Workbook(b) = w else { continue };
             for s in b.sheets.iter_mut().filter(|s| s.columns.iter().any(|c| follow.contains_key(&c.id))) {
                 s.move_cell_objects(&|column, row| match follow.get(&column) {
-                    Some(list) => moves.apply(list, row),
+                    Some((c, list)) => moves.value_row(c, list, row),
                     None => Some(row),
                 });
             }
@@ -219,6 +221,103 @@ mod tests {
             for (s, id, factor) in [(&sheets[0], doubled, 10.0), (&sheets[at], mirror, 1.0)] {
                 let want = rows_of_values(s.column(id).unwrap(), &[3.0 * factor, factor]);
                 assert_eq!(rows(s, id), std::array::from_fn(|_| want.clone()), "{name}: factor {factor}");
+            }
+        }
+    }
+
+    /// Below the rows that a formula fills stand the user's own values, which inserting and deleting leave where
+    /// they are: what stands beside them stays with them, and so does a link to one of them.
+    #[test]
+    fn beside_a_formula_that_fills_some_rows_the_rest_stays() {
+        type Edit = fn(&mut Project, WindowId);
+        // The edit, the filled values, and the rows of what stands at 12, 10, 8 and at 80.
+        let edits: [(&str, Edit, &str, &[usize]); 3] = [
+            ("insert", |p, b| _ = p.insert_rows(b, 0, &[0, 1], 0, 1), "-- 12 10 70 80 90", &[1, 2, 4]),
+            ("delete", |p, b| _ = p.delete_rows(b, 0, &[0, 1], 0..1), "10 8 6 70 80 90", &[0, 1, 4]),
+            ("insert below", |p, b| _ = p.insert_rows(b, 0, &[0, 1], 3, 1), "12 10 8 70 80 90", &[0, 1, 2, 4]),
+        ];
+        for (name, edit, want, at) in edits {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let mut add = |v: &[f64]| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+            add(&[6.0, 5.0, 4.0, 3.0, 2.0, 1.0]);
+            let c = add(&[0.0, 0.0, 0.0, 70.0, 80.0, 90.0]);
+            let linked = add(&[0.0; 2]);
+            let g = p.plot_columns(crate::template::Template::Line, &[c]).unwrap();
+            p.set_column_values_with(c, "col(A)*2", Some(0..3), RecalcMode::Auto).unwrap();
+            let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+            [0, 1, 2, 4].into_iter().for_each(|row| put(s, c, row, g));
+            let mut doc = Document::new(p);
+            doc.apply("Paste Link", |p| {
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                s.set_cell_link(linked, 0, Some((c, 1)));
+                s.set_cell_link(linked, 1, Some((c, 4)));
+            });
+            doc.apply(name, |p| edit(p, b));
+            let text = |c: ColumnId| {
+                let c = doc.project().column(c).unwrap();
+                (0..c.len()).map(|r| c.cell_text(r)).collect::<Vec<_>>().join(" ")
+            };
+            assert_eq!((text(c).as_str(), text(linked).as_str()), (want, "10 80"), "{name}");
+            let s = &doc.project().workbook(b).unwrap().sheets[0];
+            assert_eq!(rows(s, c), std::array::from_fn(|_| at.to_vec()), "{name}");
+        }
+    }
+
+    /// A formula that reads the row's own cell and one fixed cell elsewhere belongs to its row: it can be sorted by,
+    /// and what stands in its cells goes along.
+    #[test]
+    fn a_column_scaled_by_one_cell_of_another_sheet_goes_with_its_rows() {
+        type Edit = fn(&mut Project, WindowId, [ColumnId; 2]);
+        let edits: [(&str, Edit, &[f64]); 5] = [
+            ("sort", |p, b, c| p.sort_sheet(b, 0, c[0], false).unwrap(), &[10.0, 20.0, 30.0]),
+            ("sort by it", |p, b, c| p.sort_sheet(b, 0, c[1], true).unwrap(), &[30.0, 20.0, 10.0]),
+            ("sort both", |p, b, c| p.sort_range(b, 0, c[1], &c, false).unwrap(), &[10.0, 20.0, 30.0]),
+            ("filter", |p, b, _| _ = p.filter_sheet(b, 0, "col(A)<3", false).unwrap(), &[10.0, 20.0]),
+            ("insert", |p, b, _| _ = p.insert_rows(b, 0, &[0, 1], 0, 1), &[f64::NAN, 30.0, 10.0, 20.0]),
+        ];
+        let formulas = [
+            "col(A)*[Scale]Sheet1!col(A)[1]",
+            "col(A)*cell(1,3)",
+            "col(A)*max([Scale]Sheet1!col(A))",
+            "col(A)*lookup(1, [Scale]Sheet1!col(B), [Scale]Sheet1!col(A))",
+        ];
+        for formula in formulas {
+            for (name, edit, want) in edits {
+                let mut p = Project::new();
+                let b = p.add_workbook("");
+                let scale = p.add_workbook("Scale");
+                let mut add =
+                    |b, v: &[f64]| p.add_column(b, 0, Designation::Y, ColumnData::numeric(v.to_vec())).unwrap();
+                let a = add(b, &[3.0, 1.0, 2.0]);
+                let c = add(b, &[]);
+                add(b, &[10.0, 10.0, 10.0]);
+                add(scale, &[10.0, 5.0]);
+                add(scale, &[1.0, 2.0]);
+                p.workbook_mut(scale).unwrap().sheets[0].name = "Sheet1".into();
+                p.set_column_values_with(c, formula, None, RecalcMode::Auto).unwrap();
+                let s = &mut p.workbook_mut(b).unwrap().sheets[0];
+                for (row, text) in ["30", "10", "20"].into_iter().enumerate() {
+                    s.set_note(c, row, text);
+                }
+                let mut doc = Document::new(p);
+                doc.apply(name, |p| edit(p, b, [a, c]));
+                let s = &doc.project().workbook(b).unwrap().sheets[0];
+                let shown = s.column(c).unwrap();
+                // `cell(1,3)` reads the empty cell that the inserted row brings.
+                if !(name == "insert" && formula.contains("cell")) {
+                    let same = |(x, y): (&f64, &f64)| x == y || (x.is_nan() && y.is_nan());
+                    let v = shown.numeric().unwrap();
+                    assert!(v.len() == want.len() && v.iter().zip(want).all(same), "{formula}, {name}: {v:?}");
+                }
+                let notes: Vec<(usize, &str)> = s.notes.iter().map(|n| (n.row, n.text.as_str())).collect();
+                let beside: Vec<(usize, String)> =
+                    want.iter().enumerate().filter(|(_, x)| !x.is_nan()).map(|(r, x)| (r, x.to_string())).collect();
+                assert_eq!(
+                    notes,
+                    beside.iter().map(|(r, t)| (*r, t.as_str())).collect::<Vec<_>>(),
+                    "{formula}, {name}"
+                );
             }
         }
     }

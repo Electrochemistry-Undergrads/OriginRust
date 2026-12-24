@@ -4,13 +4,15 @@
 //! They read one another in any order, so a round over all of them is repeated until a round changes no cell. A
 //! round works out every calculated column after those it reads and every chain of linked cells from its first
 //! source, so one or two rounds are the rule, and a project without links and cell formulas has none to repeat.
-//! After a few rounds `solve.rs` works out the cells one by one, which also finds the circles; their cells keep the
-//! values they had when the edit was made.
+//! After a few rounds, and where the columns read one another in a circle, `solve.rs` works out the cells one by one,
+//! which finds the circles of cells; those keep the values they had when the edit was made.
 
 use crate::cell_formula::Moment;
 use crate::cell_links::CellSet;
+use crate::ids::{ColumnId, WindowId};
 use crate::project::Project;
 use crate::row_moves::Moves;
+use std::collections::{HashMap, HashSet};
 
 /// The rounds before the cells are worked out one by one.
 const FEW: usize = 5;
@@ -55,7 +57,7 @@ impl Project {
             if still.len() == known {
                 break;
             }
-            if again == 8 {
+            if again == 4 {
                 // Something gives another value each time: no linked cell and no formula cell takes any.
                 for s in self.sheets() {
                     still.extend(s.cell_links.iter().map(|l| (l.column, l.row)));
@@ -72,12 +74,15 @@ impl Project {
     /// project is of no use then.
     fn rounds(&mut self, before: &Project, start: &Project, still: &CellSet, moment: Moment) -> CellSet {
         let cells = self.sheets().map(|s| s.cell_links.len() + s.cell_formulas.len()).sum::<usize>();
-        let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()).map(|c| c.len());
-        // Every round brings at least one more cell of a chain to its value, so after as many rounds there is a
-        // circle, or a value that is another one each time. No more than a second or so is spent on that.
-        let affordable = 10_000_000 / (cells + calculated.sum::<usize>() + 1);
-        let affordable = if self.analysis_links.is_empty() { affordable } else { affordable.min(50) };
-        let most = (cells + 2).min(affordable).max(2);
+        let first = (cells + 2).min(FEW);
+        // Once the cells are worked out one by one, only the results of analyses can need more rounds, one for each
+        // analysis on the way. A value that is another one each time ends here too.
+        let most = if self.analysis_links.is_empty() {
+            first + FEW
+        } else {
+            let calculated = self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()).map(|c| c.len());
+            first + (10_000_000 / (cells + calculated.sum::<usize>() + 1)).clamp(FEW, 50)
+        };
         // The project when its columns were last calculated.
         let mut seen: Option<Project> = None;
         let mut circles = CellSet::new();
@@ -85,10 +90,18 @@ impl Project {
             let mut changed = self.refresh_links_except(still);
             changed.extend(self.refresh_formulas_except(still, moment).0);
             if round > 1 && changed.is_empty() {
+                if round <= first && self.columns_go_round(still) {
+                    // The values agree with one another, but those of a circle are not the ones from before the edit.
+                    let way = crate::solve::solve(self, start, still, moment, true);
+                    if way.sure {
+                        return way.circles;
+                    }
+                }
                 break;
             }
             self.calculate(before, &mut seen);
-            if round == most.min(FEW) {
+            // Two rounds between, for what is not worked out there: a column that becomes one of texts, an analysis.
+            if round >= first && (round - first) % 3 == 0 {
                 let way = crate::solve::solve(self, start, still, moment, true);
                 if way.circles.is_empty() {
                     // The columns take these values before a link reads them again, or it would copy an old one back.
@@ -99,11 +112,65 @@ impl Project {
                 }
                 circles = way.circles;
             }
-            if round >= most + FEW {
+            if round >= most {
                 return if circles.is_empty() { changed } else { circles };
             }
         }
         CellSet::new()
+    }
+
+    /// Whether columns read one another in a circle in which a cell formula or a calculated column takes part, so
+    /// that some of their cells may too. Circles of links alone are found when the links are followed.
+    pub(crate) fn columns_go_round(&self, still: &CellSet) -> bool {
+        // Which columns a column reads, and whether through more than links.
+        let mut reads: HashMap<ColumnId, HashMap<ColumnId, bool>> = HashMap::new();
+        for l in self.sheets().flat_map(|s| &s.cell_links).filter(|l| !still.contains(&(l.column, l.row))) {
+            reads.entry(l.column).or_default().entry(l.source).or_default();
+        }
+        for c in self.sheets().flat_map(|s| &s.columns).filter(|c| c.is_locked()) {
+            let sources = self.formula_sources(c.id);
+            reads.entry(c.id).or_default().extend(sources.into_iter().map(|s| (s, true)));
+        }
+        for (column, _, expr) in self.readable_formulas(still) {
+            let sources = expr.map(|e| self.columns_read(column, &e)).unwrap_or_default();
+            reads.entry(column).or_default().extend(sources.into_iter().map(|s| (s, true)));
+        }
+        // Take away the columns that read none of the rest, again and again: what stays leads into a circle.
+        let mut readers: HashMap<ColumnId, Vec<ColumnId>> = HashMap::new();
+        for (c, sources) in &reads {
+            sources.keys().for_each(|s| readers.entry(*s).or_default().push(*c));
+        }
+        let mut open: HashMap<ColumnId, usize> = reads.iter().map(|(c, s)| (*c, s.len())).collect();
+        let mut free: Vec<ColumnId> = readers.keys().filter(|c| !reads.contains_key(c)).copied().collect();
+        free.extend(reads.iter().filter(|(_, s)| s.is_empty()).map(|(c, _)| *c));
+        let mut gone: HashSet<ColumnId> = HashSet::new();
+        while let Some(c) = free.pop() {
+            if !gone.insert(c) {
+                continue;
+            }
+            for reader in readers.get(&c).into_iter().flatten() {
+                let left = open.get_mut(reader).expect("a reader reads");
+                *left -= 1;
+                if *left == 0 {
+                    free.push(*reader);
+                }
+            }
+        }
+        reads
+            .iter()
+            .filter(|(c, _)| !gone.contains(c))
+            .any(|(_, s)| s.iter().any(|(c, more)| *more && !gone.contains(c)))
+    }
+
+    /// Works out the linked cells, the cell formulas and the calculated columns of `books`, whose data was just read
+    /// from their source files again on opening the project: the project file holds neither the data nor the values
+    /// that were calculated beside it. Analyses keep the results that were saved.
+    pub fn settle_read_books(&mut self, books: &[WindowId]) {
+        let analyses = std::mem::take(&mut self.analysis_links);
+        self.recalculate_books(books);
+        let read = self.clone();
+        self.settle(&read, &Moves::default());
+        self.analysis_links = analyses;
     }
 
     /// Calculated columns and analyses take what changed since the last time (`seen`), at first since `before`.
@@ -323,6 +390,8 @@ mod tests {
             let mut p = Project::new();
             let b = p.add_workbook("");
             let c: Vec<ColumnId> = (1..=4).map(|k| column(&mut p, b, &[k as f64, 2.0])).collect();
+            let other = p.add_workbook("");
+            let elsewhere = column(&mut p, other, &[0.0]);
             let mut d = Document::new(p);
             d.apply("follower", |p| link(p, (c[3], 0), (c[0], 0)));
             d.apply("circle", |p| make(p, b, &c));
@@ -332,9 +401,18 @@ mod tests {
             };
             let first = state(&d);
             assert!(first[0][0] <= 4.0, "{name}: {first:?}");
-            for _ in 0..3 {
+            for k in 0..3 {
                 touch(&mut d);
                 assert_eq!(state(&d), first, "{name}");
+                // Entering, filling and pasting formulas elsewhere works out every formula once more.
+                d.edit("Cell Formula", |p| {
+                    p.set_cell_formula(elsewhere, 0, "2+3")?;
+                    p.fill_cell_formula_down(elsewhere, 0, k + 1)
+                })
+                .unwrap();
+                d.edit("Paste", |p| p.paste_text(other, 0, 0, 0, "=1+1\n=A1*2")).unwrap();
+                assert_eq!(state(&d), first, "{name}, and a formula elsewhere");
+                assert_eq!(&shown(&d, elsewhere)[..3], "2 4");
             }
             assert_eq!(first[3][0], first[0][0], "{name}: the cell beside the circle");
             // The rest of the project goes on.
@@ -395,6 +473,107 @@ mod tests {
             }
             set(&mut d, a, 0, "100");
             assert_eq!(shown(&d, a), (100..=140).map(|i| i.to_string()).collect::<Vec<_>>().join(" "));
+        }
+    }
+
+    /// The cells of a circle keep the values they had, the first one too, whatever closes it.
+    #[test]
+    fn a_formula_that_closes_a_circle_changes_nothing() {
+        for (calculated_from, formula, typed) in [
+            ("col(A)*2", "B1+1", "5"),
+            ("col(A)", "B1+1", "5"),
+            ("sum(col(A))", "B1", "5"),
+            ("diff(col(A))", "B1", "5"),
+        ] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let a = column(&mut p, b, &[5.0, 1.0]);
+            let c = calculated(&mut p, b, calculated_from);
+            let e = column(&mut p, b, &[0.0; 9]);
+            let mut d = Document::new(p);
+            let first = shown(&d, c);
+            d.edit("Cell Formula", |p| p.set_cell_formula(a, 0, formula)).unwrap();
+            for row in 0..8 {
+                d.edit("Cell Formula", |p| p.set_cell_formula(e, row, "2+3")).unwrap();
+                let at = d.project().column(a).unwrap().cell_text(0);
+                assert_eq!((at.as_str(), shown(&d, c)), (typed, first.clone()), "{calculated_from}, {row}");
+            }
+        }
+        // `diff` in row 2 does not read A1, so this is no circle.
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = column(&mut p, b, &[5.0, 1.0, 4.0]);
+        calculated(&mut p, b, "diff(col(A))");
+        let mut d = Document::new(p);
+        d.edit("Cell Formula", |p| p.set_cell_formula(a, 0, "B2")).unwrap();
+        assert_eq!(shown(&d, a), "3 1 4");
+    }
+
+    /// Also where the values of the circle would agree with one another after a round.
+    #[test]
+    fn a_text_in_a_circle_stays() {
+        let mut p = Project::new();
+        let b = p.add_workbook("");
+        let a = column(&mut p, b, &[5.0]);
+        let t = p.add_column(b, 0, Designation::Y, ColumnData::text(vec!["abc".into()])).unwrap();
+        let largest = column(&mut p, b, &[2.0]);
+        let mut d = Document::new(p);
+        d.edit("Cell Formula", |p| p.set_cell_formula(a, 0, "B1+1")).unwrap();
+        assert_eq!(shown(&d, a), "--", "a text is no number");
+        d.apply("Paste Link", |p| link(p, (t, 0), (a, 0)));
+        d.edit("Cell Formula", |p| p.set_cell_formula(largest, 0, "max(C1, 7)")).unwrap();
+        for _ in 0..2 {
+            assert_eq!((shown(&d, a), shown(&d, t), shown(&d, largest)), ("--".into(), "abc".into(), "2".into()));
+            touch(&mut d);
+        }
+    }
+
+    /// The functions of a whole column, in circles and in chains of many rows. Reading the column again for each of its
+    /// rows took from 10 s up to minutes here; the limit is wide, for slow and busy computers.
+    #[test]
+    fn many_links_through_functions_of_a_column_are_fast() {
+        const ROWS: usize = 10_000;
+        for formula in ["sum(col(A))", "diff(col(A))", "total(col(A))+i*0", "col(A)*0+mean(col(A))", "rank(col(A))"] {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let a = column(&mut p, b, &(0..ROWS).map(|i| i as f64).collect::<Vec<_>>());
+            let c = calculated(&mut p, b, formula);
+            let other = column(&mut p, b, &[0.0]);
+            let mut d = Document::new(p);
+            let first = d.project().clone();
+            let t = std::time::Instant::now();
+            // Every cell of A takes the cell beside it: circles all over.
+            d.apply("Paste Link", |p| {
+                (0..ROWS).for_each(|r| {
+                    p.workbook_mut(b).unwrap().sheets[0].cell_links.push(crate::cell_links::CellLink {
+                        column: a,
+                        row: r,
+                        source: c,
+                        source_row: r,
+                    })
+                })
+            });
+            set(&mut d, other, 0, "5");
+            let took = t.elapsed().as_secs_f64();
+            // The last row of `diff` is missing and reads nothing, so its link copies that.
+            let rows = if formula.starts_with("diff") { ROWS - 1 } else { ROWS };
+            let numbers = |p: &Project| p.column(a).unwrap().numeric().unwrap()[..rows].to_vec();
+            assert_eq!(numbers(d.project()), numbers(&first), "{formula}");
+            assert!(took < 5.0, "{formula}: {took} s");
+        }
+        // No circle: each cell of A takes the running sum of the rows above it, for more rows than there are rounds.
+        for order in orders(500) {
+            let mut p = Project::new();
+            let b = p.add_workbook("");
+            let a = column(&mut p, b, &[0.0; 100_000]);
+            let c = calculated(&mut p, b, "sum(col(A))");
+            let mut d = Document::new(p);
+            let t = std::time::Instant::now();
+            d.apply("Paste Link", |p| order.iter().for_each(|k| link(p, (a, k + 1), (c, *k))));
+            set(&mut d, a, 0, "1");
+            let v = d.project().column(c).unwrap().numeric().unwrap();
+            assert_eq!((v[1], v[200], v[500]), (2.0, 2f64.powi(200), 2f64.powi(500)));
+            assert!(t.elapsed().as_secs_f64() < 5.0, "{:?}", t.elapsed());
         }
     }
 }

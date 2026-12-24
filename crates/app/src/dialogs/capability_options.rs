@@ -85,6 +85,10 @@ pub(super) fn options(ui: &mut egui::Ui, s: &mut CapabilitySpec) {
         ui.radio_value(&mut s.model, CapModel::BoxCox, "Box-Cox");
         ui.radio_value(&mut s.model, CapModel::Johnson, "Johnson");
     });
+    if s.model != CapModel::Normal {
+        // Their boxes go away with the normal model, and the other models refuse them.
+        (s.options.mean, s.options.sigma) = (None, None);
+    }
     if s.model == CapModel::BoxCox {
         ui.horizontal(|ui| {
             let mut given = s.options.lambda.is_some();
@@ -125,8 +129,6 @@ pub(super) fn options(ui: &mut egui::Ui, s: &mut CapabilitySpec) {
     if s.model == CapModel::Normal {
         optional(ui, "Known mean", &mut s.options.mean, || middle, 0.01);
         optional(ui, "Known within sigma", &mut s.options.sigma, || 1.0, 0.001);
-    } else {
-        (s.options.mean, s.options.sigma) = (None, None);
     }
     ui.horizontal(|ui| {
         let label = ui.label("Tolerance (number of sigmas)");

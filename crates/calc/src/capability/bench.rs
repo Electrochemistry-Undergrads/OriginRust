@@ -165,30 +165,25 @@ fn one_limit(z: f64, n: f64, nu: f64, level: Level) -> ((f64, f64), (f64, f64)) 
     if !z.is_finite() || !nu.is_finite() {
         return (NONE, NONE);
     }
-    let half = level.z() * (1.0 / n + z * z / (2.0 * nu)).sqrt();
+    let error = (1.0 / n + z * z / (2.0 * nu)).sqrt();
+    let half = level.z() * error;
     let ppm = |z: f64| 1e6 * ln_sf(z).exp();
     if level.one_sided {
-        let low = lower_bound(z, n, nu, level.confidence, half);
+        let low = lower_bound(z, n, nu, level.confidence, error);
         return ((low, f64::NAN), (f64::NAN, ppm(low)));
     }
     ((z - half, z + half), (ppm(z + half), ppm(z - half)))
 }
 
 /// The one-sided lower confidence bound of a Z: `d / sqrt(n)` with the noncentrality `d` for which a noncentral t variable
-/// lies below `sqrt(n) z` with the probability `confidence`. `near` is about its distance from `z`.
-fn lower_bound(z: f64, n: f64, nu: f64, confidence: f64, near: f64) -> f64 {
+/// lies below `sqrt(n) z` with the probability `confidence`. `error` is about the standard error of `z`. For a negative `z`
+/// and a level near one half the bound lies above `z`.
+fn lower_bound(z: f64, n: f64, nu: f64, confidence: f64, error: f64) -> f64 {
     let t = n.sqrt() * z;
     let f = |bound: f64| noncentral_t(t, nu, n.sqrt() * bound) - confidence;
-    // The probability falls with the noncentrality.
-    let (mut low, mut high) = (z - near, z + near);
-    let mut tries = 0;
-    while f(low) < 0.0 {
-        low -= near * f64::from(1 << tries);
-        tries += 1;
-        if tries > 20 {
-            return f64::NAN;
-        }
-    }
+    // The probability falls with the noncentrality: away from `z` in steps that double until the sign of `f` changes.
+    let end = |step: f64, sign: f64| (1..=21).map(|k| z + step * f64::from((1 << k) - 1)).find(|b| sign * f(*b) >= 0.0);
+    let (Some(mut low), Some(mut high)) = (end(-error, 1.0), end(error, -1.0)) else { return f64::NAN };
     for _ in 0..200 {
         let mid = 0.5 * (low + high);
         if mid <= low || mid >= high {
@@ -199,7 +194,7 @@ fn lower_bound(z: f64, n: f64, nu: f64, confidence: f64, near: f64) -> f64 {
         } else {
             high = mid
         }
-        if high - low <= 1e-14 * mid.abs().max(near) {
+        if high - low <= 1e-14 * mid.abs().max(error) {
             break;
         }
     }
@@ -258,6 +253,29 @@ mod tests {
         for z in [-40.0, -8.3, -1.0, 0.0, 0.3, 4.999, 5.0, 8.0, 40.0, 1e6] {
             let back = z_of(ln_sf(z), ln_sf(-z));
             assert!((back - z).abs() <= 1e-13 * f64::abs(z).max(1.0), "{z}: {back}");
+        }
+    }
+
+    #[test]
+    fn the_exact_lower_bound_of_one_limit() {
+        // Z, n, degrees of freedom, level and the bound from scipy.stats.nct with scipy.optimize.brentq. With Z below 0
+        // and a level near one half the bound lies above Z.
+        for (z, n, nu, level, want) in [
+            (-1.3, 2.0, 1.0, 0.500001, -0.9594226756462048),
+            (-1.3, 2.0, 1.0, 0.51, -0.9853844973373592),
+            (-1.3, 2.0, 1.0, 0.9999, -5.75755021222638),
+            (-50.0, 3.0, 2.0, 0.51, -42.2317050154474),
+            (-50.0, 3.0, 2.0, 0.9, -75.87927524324371),
+            (-200.0, 8.0, 7.0, 0.500001, -190.42550264292822),
+            (0.0, 5.0, 4.0, 0.51, -0.011211156597635219),
+            (0.0, 5.0, 4.0, 0.9999, -1.663194734184286),
+            (3.0, 2.0, 1.0, 0.55, 1.8411699408667979),
+            (3.0, 2.0, 1.0, 0.9999, -2.053616772836111),
+            (4.8, 150.0, 149.0, 0.500001, 4.789471556668188),
+            (4.8, 150.0, 149.0, 0.9999, 3.7486794484156407),
+        ] {
+            let got = one_limit(z, n, nu, Level { confidence: level, one_sided: true }).0.0;
+            assert!((got - want).abs() <= 1e-9 * f64::abs(want).max(1.0), "{z} {n} {level}: {got} vs {want}");
         }
     }
 

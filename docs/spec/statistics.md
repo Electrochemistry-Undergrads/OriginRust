@@ -2555,7 +2555,8 @@ column is a process of its own, in row order, missing values left out; at least 
   comes out with `d2(2) = 1.128` and not with 1.128379 (5.0853).
 - **Overall deviation**: the sample deviation; over `c4(n)` with "Unbiasing constant overall" (`--unbias-overall`).
 - **Given mean and within deviation** (normal model; "Known mean", "Known within sigma"): they take the place of the
-  estimates. A given deviation has no degrees of freedom, so the intervals that need them are empty.
+  estimates. A given deviation has no degrees of freedom, so the intervals that need them are empty. Choosing another
+  model in the window drops both; the command line refuses them with another model.
 - **Between/within analysis** (subgroups only): Cp, Cpk and all that goes with them use `sqrt(s_w^2 + s_b^2)`, `s_b^2 =
   max(0, s_x^2 - s_w^2 / m)`, `s_x` the deviation of the subgroup means from their moving ranges (mean or median) or their
   MSSD, `m` the subgroup size (the harmonic mean of unequal ones: the page has one size only). The degrees of freedom are
@@ -2623,7 +2624,7 @@ infinite there (a Weibull shape or a Box-Cox lambda between 0 and 1). Checked ag
 Checked:
 
 - Against numpy/scipy, coded a second time from the page (`tools/capability-definitions-ref.py`,
-  `crates/calc/tests/capability_definitions_reference.rs`): 23 normal cases with every option, to 1e-9; six Box-Cox cases
+  `crates/calc/tests/capability_definitions_reference.rs`): 26 normal cases with every option, to 1e-9; six Box-Cox cases
   (lambda to 1e-6, the rest at that lambda to 1e-8); lognormal and Weibull by both methods to 1e-7; `d2`, `d3`, `d4` and
   `c4'` by integration. Johnson as before (`tools/capability-johnson-ref.py`, 1e-7).
 - Against the numbers OriginLab prints in its tutorials, with the sample project of the tutorials read by Argos (the data

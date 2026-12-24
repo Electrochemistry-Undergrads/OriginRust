@@ -51,7 +51,11 @@ They describe the current app, not Origin 2016. `docs/spec/statistics.md`, secti
 - The tutorials' sample project was opened with Argos and the printed tables were compared. Every printed digit of six
   data sets agrees. In the seventh, the Weibull fit, only the parts per million differ (1411.976 printed, 1411.436 here):
   the maximum of the likelihood is found a little differently. The table is in the spec; the data are not in the repository.
+- The exact bound of a single limit was also compared with `scipy.stats.nct` for 2 to 150 values, levels from just above
+  50 % to 99.99 % and limits on either side of the mean (1e-9). A bound above the Z itself, which happens with the mean
+  beyond the limit and a level near 50 %, was wrong in the first version.
 - Command line and window tests; pictures of the window and the graph.
+- A known mean or within sigma is dropped when another model is chosen in the window; the command line refuses the pair.
 
 ## Not measured
 

@@ -130,7 +130,7 @@ def bench(zl, zu, n, nu, level, one):
             return [NAN] * 4
         if one:
             f = lambda d: nct_cdf(math.sqrt(n) * v, nu, math.sqrt(n) * d) - level
-            low = optimize.brentq(f, v - 3 * abs(v) - 3, v + 1, xtol=1e-13, rtol=1e-14)
+            low = optimize.brentq(f, v - 3 * abs(v) - 3, v + max(1, -v), xtol=1e-13, rtol=1e-14)
             return [low, NAN, NAN, 1e6 * PHI.sf(low)]
         h = z * math.sqrt(1 / n + v * v / (2 * nu))
         return [v - h, v + h, 1e6 * PHI.sf(v + h), 1e6 * PHI.sf(v - h)]
@@ -274,6 +274,7 @@ steps = np.repeat(gauss(10, 77, 0, 0.5), 4)
 A = gauss(60, 1, 10.1, 0.8)
 B = np.round(gauss(40, 2, 50, 0.4) + steps, 3)
 UNEVEN = [3, 5, 1, 4, 4, 2, 6, 3, 5, 7]
+D = A[:3]
 C = np.round(np.exp(gauss(60, 5, 0.4, 0.5)), 4)
 ones = lambda x: [1] * len(x)
 fours = [4] * 10
@@ -301,6 +302,9 @@ NORMAL = [
     ("one-sided, lower limit", A, 7.0, NAN, ones(A), {"one": True, "level": 0.9}),
     ("one-sided, upper limit", B, NAN, 51.2, fours, {"one": True, "target": 50.0}),
     ("a limit beyond the mean", A, NAN, 9.5, ones(A), {"one": True}),
+    ("a limit beyond the mean, 51 %", A, 15.0, NAN, ones(A), {"one": True, "level": 0.51}),
+    ("a limit beyond the mean of 3 values, 51 %", D, 15.0, NAN, ones(D), {"one": True, "level": 0.51}),
+    ("a limit beyond the mean of 3 values, 55 %", D, NAN, 2.0, ones(D), {"one": True, "level": 0.55}),
 ]
 BOXCOX = [
     ("estimated", C, 0.4, 5.0, ones(C), NAN, False, 1.6),
@@ -321,12 +325,12 @@ HOW = {"auto": "Auto", "ranges": "Ranges", "pooled": "Pooled", "sbar": "Sbar", "
 print("// Made by tools/capability-definitions-ref.py with numpy and scipy (T775); none of these numbers come from Origin.")
 print("// See that script for what each value is.\n")
 print("use argos_calc::capability::{BetweenSigma, CapOptions, WithinSigma};\n")
-for name, x in (("A", A), ("B", B), ("C", C)):
+for name, x in (("A", A), ("B", B), ("C", C), ("D", D)):
     print(f"pub const {name}: &[f64] = {arr(x)};")
 print("pub type Limits = (Option<f64>, Option<f64>);")
 print("pub type NormalCase = (&'static str, &'static [f64], Limits, &'static [usize], CapOptions, &'static [f64]);")
 print("pub fn normal_cases() -> Vec<NormalCase> {\n    let o = CapOptions::default();\n    vec![")
-names = {id(A): "A", id(B): "B", id(C): "C"}
+names = {id(A): "A", id(B): "B", id(C): "C", id(D): "D"}
 sizes_of = lambda s: "&[" + ", ".join(map(str, s)) + "]"
 for name, x, lsl, usl, sizes, o in NORMAL:
     s = f"within: WithinSigma::{HOW[o.get('within', 'auto')]}, "

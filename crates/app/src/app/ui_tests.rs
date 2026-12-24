@@ -6330,6 +6330,22 @@ fn the_process_capability_window_has_the_published_choices() {
         result_column(&h, "Ppk").1[0]
     });
     assert!(ppk[0] < 0.0 && ppk[1] < 0.0 && ppk[0] != ppk[1], "USL 1 lies below every value: {ppk:?}");
+    // A known mean and deviation do not stay behind with another model, whose window has no boxes for them.
+    for model in ["Lognormal", "Weibull", "Box-Cox", "Johnson"] {
+        let mut h = open();
+        click(&mut h, "Upper specification limit");
+        click(&mut h, "Known mean");
+        click(&mut h, "Known within sigma");
+        click(&mut h, model);
+        assert!(!has_label(&h, "Known mean") && !has_label(&h, "Known within sigma"), "{model}");
+        if model == "Johnson" {
+            // Six values are too few for this model; only the boxes matter here.
+            click(&mut h, "Normal");
+            assert!(has_label(&h, "Known mean"));
+        }
+        ok(&mut h);
+        assert_ne!(result_column(&h, "Mean").1, [0.0], "{model}: the given mean was 0");
+    }
 }
 
 /// Statistics > Rare Event Chart (G/T)... (T364): a T chart with the exponential fit, one undo step and a graph.

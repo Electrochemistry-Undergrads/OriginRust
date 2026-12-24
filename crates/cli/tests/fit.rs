@@ -303,6 +303,42 @@ fn linear_fit_with_x_error_takes_the_x_error_column() {
 }
 
 #[test]
+fn orthogonal_distance_regression_takes_both_error_columns() {
+    let dir = scratch("odr");
+    let mut text = String::from("x,y,sy,sx\n");
+    for i in 0..=20 {
+        let x = 0.5 * f64::from(i);
+        let y = 1.0 + 8.0 * (-(x + 0.1 * (3.0 * x).sin()) / 1.5).exp() + 0.05 * (7.0 * x).cos();
+        text.push_str(&format!("{x},{y},0.05,0.1\n"));
+    }
+    let path = dir.join("odr.csv");
+    std::fs::write(&path, text).unwrap();
+    let p = path.to_str().unwrap();
+    let base = ["fit", p, "--y", "y", "--model", "ExpDec1"];
+    let with = |more: &[&str]| argos(&[&base[..], more].concat());
+    let (ok, out, err) = with(&["--algorithm", "odr", "--xerr", "sx", "--weight", "instrumental", "--yerr", "sy"]);
+    assert!(ok, "{err}");
+    // scipy.odr 1.17 for the same points: y0 1.000223, A1 7.92551, t1 1.506633, res_var 0.6149945.
+    for part in ["ExpDec1 (ODR)", "1.00022", "7.9255", "1.50663", "0.614995"] {
+        assert!(out.contains(part), "{part} missing in {out}");
+    }
+    // Without the algorithm, the X errors would be ignored: refused. So are the fits that cannot use them.
+    for (more, why) in [
+        (&["--xerr", "sx"][..], "--algorithm odr"),
+        (&["--algorithm", "odr", "--rout", "1"], "ROUT does not work"),
+        (&["--algorithm", "odr", "--global", "--y", "sy"], "at a time"),
+    ] {
+        let (ok, _, err) = with(more);
+        assert!(!ok && err.contains(why), "{err}");
+    }
+    let (ok, _, err) = argos(&["fit", p, "--y", "y", "--algorithm", "odr"]);
+    assert!(!ok && err.contains("--model linearx"), "{err}");
+    let (ok, out, err) =
+        argos(&["fit", p, "--y", "y", "--algorithm", "odr", "--xerr", "sx", "--rank", "ExpDec1,Gauss"]);
+    assert!(ok && out.contains("Rank"), "{out}{err}");
+}
+
+#[test]
 fn regress_compare_and_rank_print_their_tables() {
     let dir = scratch("more");
     let data = data_file(&dir);

@@ -200,6 +200,10 @@ pub struct FitDialog {
     /// Every numeric column of the sheet, for the weight column of direct weighting.
     weight_choices: Vec<(ColumnId, String)>,
     weight_col: Option<ColumnId>,
+    /// The X-error column of an orthogonal distance regression; `None` takes the sheet's own, whose label is
+    /// `own_x_error`.
+    x_error_col: Option<ColumnId>,
+    own_x_error: Option<String>,
     /// The Y columns that can be fitted together with `y` (no fit results).
     dataset_choices: Vec<(ColumnId, String)>,
     /// Further columns fitted together with `y`.
@@ -356,6 +360,8 @@ impl FitDialog {
             correlation_matrix: false,
             weight_choices,
             weight_col,
+            x_error_col: None,
+            own_x_error: None,
             dataset_choices,
             extra: Vec::new(),
             multi_mode: MultiMode::Independent,
@@ -408,6 +414,8 @@ impl FitDialog {
         };
         let index = sheet.column_index(self.y).expect("located");
         self.has_error_column = sheet.y_error_for(index).is_some();
+        self.own_x_error = argos_core::fitting::own_x_error(sheet, index)
+            .map(|c| format!("{}: {} (the sheet's X error)", c.short_name, c.axis_title()));
         if !self.has_error_column && self.weighting == FitWeighting::Instrumental {
             self.weighting = FitWeighting::None;
         }
@@ -687,7 +695,10 @@ impl FitDialog {
         r.bands = self.bands;
         r.band_level = self.band_level / 100.0;
         r.max_iterations = self.max_iterations;
-        r.algorithm = self.algorithm;
+        r.algorithm = if closed_form { Algorithm::LevenbergMarquardt } else { self.algorithm };
+        if self.odr() {
+            r.x_error = self.x_error_col;
+        }
         r.auto_init = self.auto_init;
         r.rout = self.rout.then_some(self.rout_q / 100.0);
         r.curve_points = self.curve_points;
@@ -706,6 +717,11 @@ impl FitDialog {
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
         };
         Some(r)
+    }
+
+    /// Whether the fit counts errors of X as well (orthogonal distance regression).
+    fn odr(&self) -> bool {
+        self.iterative() && self.algorithm == Algorithm::OrthogonalDistance
     }
 
     /// Whether the window fits several columns at once.
@@ -928,12 +944,25 @@ impl FitDialog {
                 ui.label("Iteration Algorithm");
                 egui::ComboBox::from_id_salt("fit_algorithm").selected_text(self.algorithm.label()).show_ui(ui, |ui| {
                     for a in Algorithm::ALL {
-                        if ui.selectable_value(&mut self.algorithm, a, a.label()).changed() {
+                        // A surface has no X errors here.
+                        let possible = a != Algorithm::OrthogonalDistance || !self.surface();
+                        if ui
+                            .add_enabled_ui(possible, |ui| ui.selectable_value(&mut self.algorithm, a, a.label()))
+                            .inner
+                            .changed()
+                        {
                             changed = true;
+                            // The error columns of the sheet are the weights of X and Y, as in Origin.
+                            if self.odr() && self.has_error_column && self.weighting == FitWeighting::None {
+                                self.weighting = FitWeighting::Instrumental;
+                            }
                         }
                     }
                 });
             });
+            if self.odr() {
+                ui.weak("Errors in X and in Y: choose the error columns on the Data Selection page.");
+            }
         }
         ui.horizontal_top(|ui| {
             ui.label("Description");
@@ -999,6 +1028,22 @@ impl FitDialog {
                 egui::ComboBox::from_id_salt("fit_weight_column").selected_text(label).width(300.0).show_ui(ui, |ui| {
                     for (id, l) in &self.weight_choices {
                         ui.selectable_value(&mut self.weight_col, Some(*id), l);
+                    }
+                });
+            });
+        }
+        if self.odr() {
+            ui.horizontal(|ui| {
+                ui.label("X errors");
+                let own = self.own_x_error.clone().unwrap_or_else(|| "(none: 1 for every point)".to_string());
+                let label = self
+                    .x_error_col
+                    .and_then(|w| self.weight_choices.iter().find(|(c, _)| *c == w))
+                    .map_or(own.clone(), |(_, l)| l.clone());
+                egui::ComboBox::from_id_salt("fit_x_error").selected_text(label).width(300.0).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.x_error_col, None, own);
+                    for (id, l) in &self.weight_choices {
+                        ui.selectable_value(&mut self.x_error_col, Some(*id), l);
                     }
                 });
             });
@@ -1490,6 +1535,9 @@ impl FitDialog {
                     },
                 );
                 if model_changed {
+                    if self.surface() && self.odr() {
+                        self.algorithm = Algorithm::LevenbergMarquardt;
+                    }
                     self.refresh_params();
                     self.message = None;
                     self.history.clear();

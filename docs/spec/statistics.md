@@ -3041,10 +3041,10 @@ Statistics > Monte Carlo Simulation (Randomize Inputs)... (CLI `analyze monte-ca
 ## 52 Cox proportional hazards (T408; compared with Origin's `phm_Cox` on 2026-12-23)
 
 Origin 2016 has Cox regression (Statistics > Survival Analysis > Cox Proportional Hazards, X-Function `phm_Cox`, which
-runs from a script); this section said it did not. Measured (`tools/origin-ref/cases/cox.json`, 94 cases: one to three
-covariates, tied times, no and heavy censoring, missing values, 5 to 200 cases, and 60 with skewed, long-tailed
-covariates, in 20 of which the fitted log hazard spans more than 25 across a covariate; all agree except the three
-extreme cases below):
+runs from a script); this section said it did not. Measured (`tools/origin-ref/cases/cox.json`, 167 cases: one to
+three covariates, tied times, no and heavy censoring, missing values, 4 to 200 cases, 60 with skewed, long-tailed
+covariates, and 71 with a covariate value 1e3 to 4e9 away from the rest, with no more failures than covariates, or
+separated; all agree except where listed below):
 
 - Tied times by Breslow's rule. A case with a missing time, status or covariate is left out.
 - **The stopping rule**: Newton's method from 0 ends at the first iterate whose deviance `D = -2 ln L` differs from the
@@ -3055,20 +3055,30 @@ extreme cases below):
   per covariate the estimate, standard error, Wald chi-square, its p and the hazard ratio (4 decimals); the
   covariance and correlation matrices. The survival sheet holds the survival and cumulative hazard at the covariate
   means at each failure time.
-- Separated data (a covariate, or a combination of covariates, orders the failures completely or in part, so that the
-  likelihood has no maximum): Origin reports the iterate the rule reaches (standard error above 1000); Argos refuses
-  the fit (a kept difference). With no failure Origin writes an empty report and Argos refuses; a constant covariate
-  is refused by both.
-- **How Argos tells separation** (its own rule, not Origin's): after the last iterate Newton's next step still moves a
-  coefficient (of the covariate divided by its largest distance from the mean) by more than 0.01, or the variance of
-  such a coefficient is not between 0 and 1e14. The size of a coefficient is no sign: a skewed covariate can have a
-  well-posed fit whose log hazard spans hundreds. Checked against a linear-programming test for separation on 20000
-  random data sets of 5 to 80 cases and 1 to 3 covariates (13880 well posed, all answered; 6120 separated, all
-  refused; the check is not part of the test suite).
-- **Very steep fits** (the log hazard spans more than 1400 across a covariate; cases `outlier`, `steep5`, `steep6`):
-  Argos keeps its sums relative to the largest weight and gives the maximum an independent numpy fit finds. In two of
-  the three Origin reports -2 ln L = 0 and other estimates; in the third the estimates agree and only the survival at
-  the last time differs (Origin 1, numpy and Argos 0).
+- **Separated data** (a covariate, or a combination of covariates, orders the failures completely or in part, so that
+  the likelihood has no maximum): Origin reports the iterate the rule reaches. Its standard error is no sign of this
+  (1335 on the case `separated`; reviewers' data sets gave 122 and 243). Argos refuses the fit (a kept difference).
+  With no failure Origin writes an empty report and Argos refuses; a constant covariate is refused by both, and so are
+  covariates that are redundant.
+- **Few failures**: there need not be more failures than covariates. Argos fits from one failure on (Argos refused
+  these before); only separation decides.
+- **How Argos tells separation** (its own test, not Origin's; exact, not read off the iterates): there is a maximum
+  unless some direction `d` has `d'(x_i - x_j) >= 0` for every failure `i` and case `j` of its risk set, `> 0` for one.
+  A small linear program (one row per covariate) looks for such a direction and each is checked pair by pair against
+  the rounding of its own terms, so neither units nor far-out values change the answer. Checked, not as part of the
+  test suite, against a linear-programming test on 20000 random data sets of 5 to 80 cases (13880 with a maximum, all
+  answered; 6120 separated, all refused) and against exact integer arithmetic on 6000 sets with values up to 1e12 (4310
+  with a maximum, 1690 separated, all of them refused). Of the 4310, 3 are not answered when Newton's method is run on
+  to the maximum (`argos_calc::cox::cox`; two or three covariates with values 1e9 to 1e12 away, where the information
+  matrix is singular in a double). With Origin's stopping rule, which the application uses, two of them give Origin's
+  numbers and the third both refuse (cases `far_refused638`, `far_refused4371`, `far_refused3870`).
+- **Far-out values and very steep fits**: 600 further data sets (values 1e4 to 4e9 away, two such values, few failures;
+  `re-workspace/scratch/unmeasured/review/coxfar`) were all answered by Argos. They differ from Origin in estimates only
+  where Origin breaks down: -2 ln L = 0 (19 sets; a 60-digit Newton fit confirms Argos), an error message (1), standard
+  error 0 and no Wald chi-square (1). Cases `outlier`, `steep5`, `steep6` (the log hazard spans more than 1400 across a
+  covariate) are of the first kind; in one of them only the survival at the last time differs (Origin 1, numpy and Argos
+  0). Where the survival at the means is 1 or 0 at several times, the order of its rows is not compared.
+- A hazard ratio or limit beyond the largest double is missing in both.
 - Origin 2016's report has no hazard ratio limits, score test, strata, Efron's ties, residuals or
   proportional-hazards test; Argos's are its own.
 
@@ -3079,8 +3089,7 @@ COV[,COV..],TIME,CENSOR[,STRATA] [--censor 1] [--confidence 95] [--ties breslow|
 numeric covariates, then the time and the censor column (a case is right-censored when its cell equals the censoring
 value, as for the Kaplan-Meier estimator); rows with a missing value are left out. The hazard is `h0(t) exp(x'b)`; `b`
 maximizes Breslow's partial likelihood (tied failure times share one risk set) by Newton's method from 0, halving a
-step until the likelihood rises; a covariate that separates the failures (`|b| * range > 25`) is refused as not
-converging. Standard errors come from the inverse of the information at the fit, z = b / SE with normal two-sided
+step until the likelihood rises; separated failures (above) are refused as not converging. Standard errors come from the inverse of the information at the fit, z = b / SE with normal two-sided
 probabilities, hazard ratios `exp(b)` with the interval `exp(b +- z SE)`. The likelihood-ratio, Wald and score tests
 of all coefficients = 0 use chi-square with one degree of freedom per covariate. The result sheet `CoxN` has one row
 per covariate with Coefficient, Standard error, z, Prob>|z|, Hazard ratio, HR lower and HR upper (the level in the

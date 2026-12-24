@@ -85,7 +85,8 @@ The `independent_*` tests pass, and the comparisons with Origin made earlier pas
 
 - Measured and, where they differed, fixed: custom percentiles (`ocmath_percentiles`), the linear fit with X error
   (errors scaled only above 1) and linear/polynomial fits without degrees of freedom, Cox regression (Origin's
-  stopping rule; separated data told by Newton's next step rather than by the size of a coefficient), linear and
+  stopping rule; separated data told by an exact test, far-out covariate values and fewer failures than covariates
+  answered), the two-point X-error fit's standard errors, linear and
   polynomial fits held at a value that does worse than the total (Origin leaves R-square, the model sum of squares and
   F blank). Measured, agreeing: the other library options of linear and polynomial fits, `kstest` and
   `lillietest` to n = 3000.

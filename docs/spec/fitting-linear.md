@@ -157,7 +157,7 @@ let (rep, curve) = fit_polynomial_with_curve(&x, &y, 3, &PolyOptions::default())
 
 ## Measured through the library functions (2026-12-23)
 
-`tools/origin-ref/cases/linfit_lib.json` (115 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
+`tools/origin-ref/cases/linfit_lib.json` (131 cases, helper `numbers-ref.c`): `ocmath_linear_fit` and
 `ocmath_polynomial_fit` with no, direct and instrumental weighting, scaled and unscaled errors, levels 50 to
 99.9 %, fixed intercept and fixed slope, missing values, three and two points, X near 1e5, orders 1 to 5 and 9
 to 14. Values, errors, t, p, the statistics (the adjusted R-square with a fixed slope included) and the ANOVA
@@ -169,7 +169,10 @@ does worse than the total, or exactly as well (ids `worse_*`; four more through 
   R-square (COD), r, the model sum of squares, F and Prob>F are blank. The straight line keeps its negative
   adjusted R-square and, with a held intercept, its negative model mean square. The polynomial (order 1 as well)
   leaves the adjusted R-square and the model mean square blank too. A difference of rounding size does not count:
-  RSS equal to the total gives R-square 0, model SS 0, F 0.
+  RSS equal to the total gives R-square 0, model SS 0, r 0 and adjusted R-square as for RSS = total (a difference of
+  rounding size either way, with a held parameter; a negative one also without). Cases `level00` to `level15` (a slope
+  held at 0, y values about 0 and about 1e4, 5 to 20 points, no and instrumental weights). Multiple linear
+  regression clamps a negative rounding difference in the same way (not measured there).
 - With a constant y (total 0) and a held slope that does not fit it, Origin gives an adjusted R-square of
   -infinity; Argos leaves it blank. With a held slope that fits it exactly, Argos's residual of rounding size gives
   a tiny intercept error and a huge t where Origin leaves t and Prob>|t| blank (both known differences).

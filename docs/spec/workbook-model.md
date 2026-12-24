@@ -1113,6 +1113,20 @@ source forgotten; one undo step ("Stop mirroring"). Deleting a mirror's source c
 mirror of it (T638, in the deletion's undo step): the mirrors keep their values as plain data rather than a formula
 that cannot run; undo brings the source and the relationship back.
 
+**Sorting and filtering a mirror (T821, Argos's choice, not measured).** A mirror has the rows of its source and no
+order of its own. Sort Worksheet, Sort Range, Sort Columns, the nested sort and Filter rows (in place) are refused
+when they would move the rows of a mirror and not those of its source, in the window, `argos analyze sort` / `filter`
+and the MCP tools alike; nothing changes and the message names the source sheet to sort instead, or Stop Mirroring. That
+holds for a whole mirror sheet and for one mirror column in a sheet of the user's own; the user's columns beside it can
+be sorted as a range without it, and the kept rows can be copied to a new sheet. A mirror in the same sheet as its
+source goes along with it. Before this the mirror stood in another order than its source until the source was next
+edited. Hiding rows with a column filter moves none and stays possible.
+
+Any other **calculated column** (Recalculate Auto or Manual) goes along when all the columns its formula reads are
+sorted or filtered with it. Else, for one that reads another sheet, it stays as it is, as its formula says, and so does
+what stands in its cells; sorting by it is then refused with a message, for the order would be one it does not show.
+Sort Columns, which gives each column an order of its own, leaves a calculated column to follow what it reads.
+
 A single stored copy in the file (T639): a live mirror whose source is in the same file is written with no data
 (as a book that keeps its data out of the file, T534) and filled from its source when the file is read, also through
 a mirror of a mirror; a mirror that stopped mirroring, or whose source is not in the file (a window file saved
@@ -1322,9 +1336,8 @@ picture of the graph fitted into it on white (drawn again whenever the project c
 opens the graph window instead of editing the cell. One graph per cell (inserting again replaces it); the
 cell's Remove Graph takes it out ("Remove Graph"). The graph follows its column when columns get new ids
 and goes with a deleted column; it is saved in `.argos` (the sheet's `cell_graphs`), dropped from workbook
-templates, not written to `.opj`, and not printed or exported with the sheet. Rows inserted or deleted
-above do not move it. The row number's Insert Graph... stays grey. Origin's sizing and embedding were not
-measured.
+templates, not written to `.opj`, and not printed or exported with the sheet. The row number's Insert Graph...:
+T205 below. Origin's sizing and embedding were not measured.
 
 **Sparklines in cells (T200, 2026-11-20, not measured).** A data cell's right-click Insert Sparklines...
 lists the numeric columns of the cell's sheet (the cell's own column first chosen); OK makes the cell draw
@@ -1351,6 +1364,13 @@ saved in `.argos` (the sheet's `cell_arrows`), not written to `.opj` and not pri
 right-click Insert Graph... puts the picked graph in that row's first visible cell (as a data cell's Insert
 Graph..., T194). Origin's arrow direction, style and row behaviour were not measured.
 
+**Rows that move (T821, 2026-12-24, Argos's choice, not measured).** Graphs, sparklines, pictures and arrows in cells
+move with their rows as notes, cell links and cell formulas do: when rows are inserted, deleted, sorted, reversed or
+filtered in place, and only in the columns whose rows move. What stood in a deleted or filtered-out cell goes with it.
+In a calculated column or a mirror they go where the value goes that they stand beside. One place moves them all
+(`cell_rows.rs`), and it is part of the edit's undo step. Before this they kept their row number and ended up beside
+other data.
+
 ## 13j0. Cell links: Paste Link, Paste Link Transpose, Remove Links (T211, 2026-11-20, not measured)
 
 Model and reasons: [ADR 0014](../adr/0014-cell-links.md). Origin's link storage and paste rules were not
@@ -1374,8 +1394,14 @@ formula with the row number `i` or the order of the whole column (`cumsum`, `dif
 a sort, as such a value belongs to its row number and not to its inputs. When
 the source cell or column is deleted, the link ends, the linked cell keeps its last value, and the status line
 says "n link(s) ended". Whatever writes into a linked cell ends its link and stays: typing, Paste, Cut,
-Clear, Fill, Replace, Clear Worksheet. (Replace and Set Column Values leave the link where the new value is the one
-it shows already.) A new type or format of the column is no writing. All of it is one undo step with the edit. Links in older files open unchanged.
+Clear, Fill, Replace, Set Column Values, Clear Worksheet, Re-Import, moving a data point on a graph; also where the new
+value is the one the cell shows already (T821). A new type or format of the column is no writing. All of it is one undo step with the edit. Links in older files open unchanged.
+
+**Links to linked cells** (T821, Argos's choice, not measured). A chain of links is right after the same edit, however
+long it is and in whatever order its links were made, also where calculated columns, mirrors, cell formulas or
+recalculating analyses lie between, and a value takes the type of each column on the way. Linked cells that go round in a
+circle take nothing: they keep the values they had before the edit, so nothing counts up, and the cells that only
+read from the circle follow it. Writing into the circle opens it. The same holds for cell formulas that read themselves.
 
 They are saved in `.argos` (the sheet's
 `cell_links`); `.opj` and other exports write the values. A graph's Paste Link is a text or table
@@ -1896,10 +1922,17 @@ Formula Bar. Origin 2016 has neither.
   `(` (so `LOG10(x)` stays a call). `sum(...)` is the total of its range, as in a spreadsheet (`total`; in column
   formulas `sum` is Origin's running sum). The value is the first row's result of the formula read in the cell's
   sheet; a text result makes a text cell.
-- **Recalculation:** inside every edit's undo step, right after the cell links, every cell formula of the project is
-  worked out again; formulas that read formula cells settle in up to ten passes. A formula that fails leaves its cell
-  empty.
-- **Typing over:** typing a value into a formula cell drops the formula; the value typed stays.
+- **Recalculation:** inside every edit's undo step, with the cell links, calculated columns and mirrors, every cell
+  formula of the project is worked out again; formulas that read formula cells settle however many there are in a row,
+  and one that reads itself, also through others, leaves its cell as it is (T821, 13j0). `now()` and `rnd()` have one
+  value in an edit. A formula that fails leaves its cell empty.
+- **Writing over (T821, Argos's choice, not measured):** whatever writes into a formula cell ends its formula and stays,
+  also where it is the value the cell shows already: typing, Paste, Paste Link, Cut, Clear, Fill, Fill with row or random
+  numbers and patterns, Flash Fill, Replace, Set Column Values, Clear Worksheet, Copy Columns to, Re-Import, moving or
+  deleting a data point on a graph. Moving rows, a new type and a new format are no writing. Re-Import takes the file's values and
+  no formulas, for cells as for columns. Commands say what they wrote (`Worksheet::cells_written`), and after each edit
+  the document compares every formula cell with the value its formula had put there, so a command that says nothing
+  cannot leave a formula that writes over the user's value.
 - **`$` and Fill Down (T455):** `$A$1`, `A$1` and `$A1` name the same cell as `A1` (a `$` after `)`, before
   anything but a capital letter or digit, or in quotes is not a marker, so `col(A)$` and `$(...)` keep their
   meaning). The Formula Bar has Fill Down when the current cell has a formula: the formula goes to every cell below
@@ -1912,8 +1945,8 @@ Formula Bar. Origin 2016 has neither.
   cell's formula, or the cell as shown. Enter writes the text as if typed into the cell; leaving the box otherwise,
   or Esc, changes nothing.
 - **Saved:** the formulas are on the sheet (`Worksheet::cell_formulas`) in the `.argos` file.
-- **Moving rows (T462):** inserting, deleting and sorting rows move a formula cell with its row (as cell notes move);
-  a deleted row's formula goes with it.
+- **Moving rows (T462):** inserting, deleting, sorting, reversing and filtering rows move a formula cell with its row (as
+  cell notes move); a deleted row's formula goes with it.
 - **Pasted formulas (T492, as a spreadsheet takes pasted text):** a pasted cell whose text starts with `=` becomes a
   cell formula when it can be read, with the spreadsheet names that differ replaced (`AVERAGE(` is `mean(`, `PI()` is
   `pi`; T499: STDEV and STDEV.S `sd`, STDEVP and STDEV.P `stddevp`, VAR.S `var`, POWER `pow`, TRUNC `int`, and the

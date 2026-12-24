@@ -2733,12 +2733,17 @@ impl AnalysisDialog {
         })
     }
 
-    fn request(&self) -> Result<Request, String> {
-        let rows = match self.row_mode {
+    /// The rows the "From row" / "X from" choices limit the input to.
+    fn row_range(&self) -> RowRange {
+        match self.row_mode {
             RowMode::All => RowRange::All,
             RowMode::Rows => RowRange::Rows(self.from, self.to),
             RowMode::XRange => RowRange::XBetween(self.x_from, self.x_to),
-        };
+        }
+    }
+
+    fn request(&self) -> Result<Request, String> {
+        let rows = self.row_range();
         let tool = self.tool()?;
         let columns = if self.kind == AnalysisKind::Anova2 && !self.stats.two_way_raw {
             let [a, b, y] = self.stats.two_way_columns;
@@ -4849,6 +4854,13 @@ impl AnalysisDialog {
             return AnalysisOutcome::Closed;
         }
         self.load_dataset_points(doc.project());
+        if self.kind == AnalysisKind::RmAnova1
+            && let Ok(ids) = self.rm.picked(&self.sheet_columns)
+            && let Some((_, sheet, _)) = doc.project().locate(ids[0])
+        {
+            let levels = argos_core::analysis::rm_level_names(sheet, ids[0], ids[1], self.row_range());
+            self.rm.set_levels(levels);
+        }
         let mut open = true;
         let mut pressed: Option<DialogButton> = None;
         let mut preview_now = false;

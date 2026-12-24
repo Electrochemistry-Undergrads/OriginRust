@@ -9,6 +9,7 @@
 #[path = "../../calc/tests/origin_common/mod.rs"]
 mod origin_common;
 mod origin_matrix;
+mod origin_rmdunnett;
 
 use std::collections::BTreeMap;
 
@@ -131,6 +132,7 @@ fn run_tool(tool: &str, book: &Book, args: &Value) -> Result<Outputs, String> {
         "grid" => grid(book, args),
         "matrix" => matrix(book, args),
         "matrix_to_sheet" => matrix_to_sheet(book, args),
+        "rm_dunnett" => origin_rmdunnett::run(book, args),
         other => Err(format!("no Argos side for tool {other}")),
     }
 }

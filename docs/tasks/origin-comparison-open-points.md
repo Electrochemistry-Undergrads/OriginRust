@@ -20,7 +20,7 @@ section of its area and delete the line here when it is done.
 
 ## Not measured
 
-- **Statistics:** Dunnett and the other comparisons of a two-way repeated measures ANOVA (the pooled error term is
+- **Statistics:** Dunnett (with four or more levels Origin itself is less exact than Argos) and the other comparisons of a two-way repeated measures ANOVA (the pooled error term is
   measured, statistics.md 15.4); the window ranges of the significance level.
 - **Fitting:** the NLFit window's 1 Iteration button after a change of values, bounds, settings or data; the
   FV and Deming methods and the correlation of X and Y errors are not built.

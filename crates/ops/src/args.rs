@@ -1033,6 +1033,42 @@ pub struct StyleArgs {
     /// (default), sd (standard deviation, n-1) or se (standard error).
     #[arg(long, value_name = "ERROR")]
     pub group_error: Option<String>,
+    /// Box charts (-t box, -t grouped-box): the shape of the boxes: box (default), none, i (only its horizontal
+    /// lines), diamond or notched (a notch at the 95 % confidence interval of the median).
+    #[arg(long, value_name = "STYLE")]
+    pub box_style: Option<String>,
+    /// Box charts: what the box reaches over: 25-75 (default), 10-25-75-90, sd or se with a factor (sd:2),
+    /// constant:VALUE (about the mean) or perc:P (the percentiles P and 100 - P).
+    #[arg(long, value_name = "RANGE")]
+    pub box_range: Option<String>,
+    /// Box charts: what the whiskers reach over: outlier (default; outlier:3 is 3 interquartile ranges), none, 10-90,
+    /// 5-95, 1-99, min-max, sd, se, constant:VALUE, perc:P or ci (ci:99 is the 99 % confidence interval of the mean).
+    #[arg(long, value_name = "RANGE")]
+    pub whisker_range: Option<String>,
+    /// Box charts: the width of the boxes in percent of the full width (default 100), size (by the number of values,
+    /// the largest sample 100 %) or size:PERCENT for each value.
+    #[arg(long, value_name = "WIDTH")]
+    pub box_width: Option<String>,
+    /// Box charts: bars in place of the boxes, as high as the mean, n, median, min, max, sum, sd, se or geomean of the
+    /// values; none turns them back into boxes.
+    #[arg(long, value_name = "VALUE")]
+    pub box_bar: Option<String>,
+    /// Box charts with --box-bar: the error bar: sd (default) or another range of --whisker-range, geosd, geose or
+    /// geoci (of the geometric mean); a + or - before it draws the upper or the lower half alone. n, sum, sd and se
+    /// bars start without one and take sd, se, constant and ci.
+    #[arg(long, value_name = "RANGE", allow_hyphen_values = true)]
+    pub box_error: Option<String>,
+    /// Box charts: the percentiles with a symbol, any of max,99,median,1,min and one P that marks P and 100 - P.
+    #[arg(long, value_name = "LIST")]
+    pub box_percentiles: Option<String>,
+    /// Box charts: the values outside the whiskers: all (default), none or extreme (those more than 3 interquartile
+    /// ranges from the quartiles with a star).
+    #[arg(long, value_name = "SHOW")]
+    pub box_outliers: Option<String>,
+    /// Box charts: lines from box to box: any of mean, median and percentiles, such as mean,25,75; none takes them
+    /// away.
+    #[arg(long, value_name = "LIST")]
+    pub box_connect: Option<String>,
     /// Interval plots (-t interval-plot): the error bar on each column's mean: ci (default, Student-t confidence
     /// interval), sd (standard deviation, n-1) or se (standard error).
     #[arg(long, value_name = "ERROR")]

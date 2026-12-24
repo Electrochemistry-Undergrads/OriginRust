@@ -57,6 +57,7 @@ pub use worksheet_font::{WorksheetFont, worksheet_font};
 mod slope;
 mod straight_line;
 pub use slope::{NOT_USABLE as SLOPE_NOT_USABLE, check_point as slope_check_point};
+mod box_plot;
 mod kde2d;
 mod marginal_plot;
 mod piper_plot;
@@ -95,6 +96,8 @@ mod axis_title_literal_tests;
 mod axis_title_qualified_auto_tests;
 #[cfg(test)]
 mod axis_title_qualified_tests;
+#[cfg(test)]
+mod box_form_tests;
 #[cfg(test)]
 mod column_scatter_tests;
 #[cfg(test)]

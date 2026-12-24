@@ -22,6 +22,9 @@ pub struct BoxLook {
     /// `None`: the colour of the box.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mean_color: Option<Color>,
+    /// What the box and its whiskers stand for and their shape, the same for every box chart of the layer (T783).
+    #[serde(skip_serializing_if = "crate::box_form::BoxForm::is_default")]
+    pub form: crate::box_form::BoxForm,
 }
 
 impl BoxLook {
@@ -41,6 +44,7 @@ impl Default for BoxLook {
             mean_filled: false,
             mean_size_pt: BoxLook::MEAN_PT,
             mean_color: None,
+            form: Default::default(),
         }
     }
 }

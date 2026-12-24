@@ -1,6 +1,7 @@
 //! Reading the numbers of the plots of a layer.
 
 use crate::{Rect, stack};
+use argos_core::box_form::BoxForm;
 use argos_core::datetime::DatePattern;
 use argos_core::distribution_look::{DistributionCurve, HistogramCurve};
 use argos_core::format::NumberFormat;
@@ -161,9 +162,9 @@ impl WaterfallColors {
     }
 }
 
-/// The numbers of one box of a box chart (Origin's defaults: the box runs from the 25th to the
-/// 75th percentile, the whiskers to the furthest values within 1.5 times the box height, the other
-/// values are outliers).
+/// The numbers of one box of a box chart. With Origin's defaults the box runs from the 25th to the 75th percentile, the
+/// whiskers to the furthest values within 1.5 times the box height, and the other values are outliers; the ranges can be
+/// chosen (graphing spec 14.36).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BoxStats {
     /// Where the box stands on the X axis (1, 2, 3, ...).
@@ -174,9 +175,17 @@ pub(crate) struct BoxStats {
     pub median: f64,
     pub q3: f64,
     pub mean: f64,
+    /// The lower and upper end of the box; `None` when the values do not have the chosen range.
+    pub range: Option<(f64, f64)>,
+    /// The ends of the whiskers, NaN without whiskers.
     pub whisker_low: f64,
     pub whisker_high: f64,
+    /// The values outside the whiskers.
     pub outliers: Vec<f64>,
+    /// The ends of the notch of a notched box.
+    pub notch: Option<(f64, f64)>,
+    /// The height of the bar drawn in place of the box.
+    pub bar: Option<f64>,
     /// The finite values in increasing order.
     pub values: Vec<f64>,
     /// The width of the box in X axis units ([`BOX_WIDTH`], less in a grouped box chart).
@@ -199,8 +208,15 @@ pub(crate) struct PieData {
 /// Width of a box, in X axis units (measured: 0.8 of the spacing of the boxes).
 pub(crate) const BOX_WIDTH: f64 = 0.8;
 
-/// The statistics of one box from the finite values of a column, `None` without any.
+/// The statistics of one box from the finite values of a column, `None` without any, with Origin's default ranges.
 pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxStats> {
+    box_stats_with(values, pos, label, &BoxForm::default())
+}
+
+/// [`box_stats`] with the ranges of `form`.
+pub(crate) fn box_stats_with(values: &[f64], pos: f64, label: String, form: &BoxForm) -> Option<BoxStats> {
+    use argos_calc::boxstats::{error_bar, limits, median_notch, summary};
+    use argos_core::box_form::{BoxRange, BoxStyle, RangeKind};
     let mut v: Vec<f64> = values.iter().copied().filter(|x| x.is_finite()).collect();
     if v.is_empty() {
         return None;
@@ -208,12 +224,22 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
     v.sort_by(|a, b| a.total_cmp(b));
     let q = |p: f64| argos_calc::stats::quantile_origin(&v, p);
     let (q1, median, q3) = (q(0.25), q(0.5), q(0.75));
-    let fence = 1.5 * (q3 - q1);
-    let (lo_fence, hi_fence) = (q1 - fence, q3 + fence);
-    let inside = v.iter().copied().filter(|x| *x >= lo_fence && *x <= hi_fence);
-    let (whisker_low, whisker_high) = inside.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));
-    let outliers = v.iter().copied().filter(|x| *x < lo_fence || *x > hi_fence).collect();
-    let mean = v.iter().sum::<f64>() / v.len() as f64;
+    let ends = |r: &BoxRange| r.spread().and_then(|s| limits(&v, s));
+    let whiskers = match &form.bar {
+        None => ends(&form.whisker),
+        Some(bar) => bar.error.spread().and_then(|s| error_bar(&v, s, bar.value.summary())),
+    };
+    let (whisker_low, whisker_high) = whiskers.unwrap_or((f64::NAN, f64::NAN));
+    // The values cannot stand beside a count, a sum or a standard deviation.
+    let comparable = form.bar.is_none_or(|bar| bar.value.is_location());
+    let outliers = v.iter().copied().filter(|x| comparable && (*x < whisker_low || *x > whisker_high)).collect();
+    // A notched box always stands on the quartiles.
+    let range = if form.style == BoxStyle::Notched { &RangeKind::Perc25To75.into() } else { &form.range };
+    let range = ends(range);
+    let notch = median_notch(&v).filter(|_| form.style == BoxStyle::Notched);
+    let bar = form.bar.and_then(|b| summary(&v, b.value.summary()));
+    // Not beyond the values: the sum of equal ones is rounded.
+    let mean = (v.iter().sum::<f64>() / v.len() as f64).clamp(v[0], v[v.len() - 1]);
     Some(BoxStats {
         pos,
         label,
@@ -221,9 +247,12 @@ pub(crate) fn box_stats(values: &[f64], pos: f64, label: String) -> Option<BoxSt
         median,
         q3,
         mean,
+        range,
         whisker_low,
         whisker_high,
         outliers,
+        notch,
+        bar,
         values: v,
         width: BOX_WIDTH,
     })
@@ -277,7 +306,8 @@ fn indexed_data(project: &Project, pd: &mut PlotData, slot: usize, slots: usize)
         let mut boxes = Vec::new();
         for (k, name) in names.iter().enumerate() {
             let centre = (k + 1) as f64 - BOX_WIDTH / 2.0 + (slot as f64 + 0.5) * band;
-            if let Some(mut b) = box_stats(&values_of(k), centre, name.clone()) {
+            let form = &pd.plot.decor.boxes.form;
+            if let Some(mut b) = box_stats_with(&values_of(k), centre, name.clone(), form) {
                 b.width = band;
                 boxes.push(b);
             }
@@ -948,9 +978,12 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
                 } else {
                     pd.visible_values()
                 };
-                let Some(stats) = box_stats(&values, boxes as f64, label) else {
-                    continue;
+                let stats = if plot.kind == PlotKind::Box {
+                    box_stats_with(&values, boxes as f64, label, &plot.decor.boxes.form)
+                } else {
+                    box_stats(&values, boxes as f64, label)
                 };
+                let Some(stats) = stats else { continue };
                 if plot.kind.is_violin() {
                     pd.violin = Some(crate::violin::ViolinData::new(&values));
                 }
@@ -1077,6 +1110,7 @@ pub(crate) fn collect<'a>(project: &'a Project, layer: &'a Layer) -> LayerData<'
     crate::parallel::attach(project, layer, &mut plots);
     crate::ridgeline::set_scales(&mut plots);
     crate::wind_rose::pile(&mut plots);
+    crate::box_plot::set_widths(&mut plots);
     stack_bars(&mut plots);
     if layer.x_axis.tick_label_source == TickLabelSource::Categories {
         for pd in &mut plots {
@@ -1456,11 +1490,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
                 add(pd.display_x(b.pos - b.width / 2.0));
                 add(pd.display_x(b.pos + b.width / 2.0));
             } else {
-                add(pd.display_y(b.whisker_low));
-                add(pd.display_y(b.whisker_high));
-                b.outliers.iter().for_each(|v| add(pd.display_y(*v)));
-                add(pd.display_y(b.q1));
-                add(pd.display_y(b.q3));
+                crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(pd.display_y(v)));
             }
         }
         if !pd.gboxes.is_empty() {
@@ -1471,11 +1501,7 @@ pub(crate) fn axis_range<'p, 'a: 'p>(
                 add(pd.display_x(b.pos - BOX_WIDTH / 2.0));
                 add(pd.display_x(b.pos + BOX_WIDTH / 2.0));
             } else {
-                add(pd.display_y(b.whisker_low));
-                add(pd.display_y(b.whisker_high));
-                b.outliers.iter().for_each(|v| add(pd.display_y(*v)));
-                add(pd.display_y(b.q1));
-                add(pd.display_y(b.q3));
+                crate::box_plot::extent(b, &pd.plot.decor.boxes).for_each(|v| add(pd.display_y(v)));
             }
             continue;
         }

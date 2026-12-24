@@ -3330,6 +3330,7 @@ Measured through COM (`plot:=219` with the HIST template, `plot:=206` with BOX; 
 
 - **Histogram.** The bins are those of the Frequency Counts tool (`argos_calc::freq`, size by the 1.75 ln n rule, edges at multiples of the size): data 40.7 to 69 (12 values) gave bins of 7 from 35 to 70, data 13.9 to 73.2 (100 values) bins of 10 from 10 to 80, data 38.7 to 63.7 (7 values) bins of 9 from 36 to 72, each time with the X axis exactly from the first to the last edge and the Y axis from 0 (to 4.5 for a highest bin of 4, to 50 for 43). The bars touch. The Y title is "Count", the X title the column's. The first colour is red; Origin hatches the bars and outlines them in that colour. Argos outlines the bars in the colour and leaves them unfilled, as it has no pattern fills. `Plot::hist` (bin size, first edge, end) overrides the automatic bins.
 - **Box chart.** One box per Y column, at 1, 2, 3, ... with the column names as tick labels and no X title; colours red, green, blue (the Box template, 14.14). Box from the 25th to the 75th percentile by the Hazen rule of the statistics tools (`quantile_origin`), median line across the full box, whiskers to the furthest values within 1.5 times the box height (caps 0.1 of the box spacing wide), a cross at each whisker end, the other values as crosses (outliers), the mean as a small open square; box width 0.8 of the spacing; 0.5 pt lines. Checked: 2..13 gave a box from 4.5 to 10.5, median 7.5, whiskers 2 and 13; a column with 30 among values 4 to 8 gave the outlier 30 and whiskers 4 and 8.
+- The ranges, shapes, percentile symbols, connect lines and bars that can be chosen for a box chart: 14.36 (T783).
 - **Not done:** grouped box charts and the data points beside the box need the Group and Subject designations and categorical columns of T10 (`worksheet-ops`); a worksheet with a grouping column is plotted today as one box per Y column only. The Y axis of the box chart follows the automatic rule of T20 (Origin: -5 to 40 for data 1 to 30; Argos -2 to 32); the Y limit of a histogram from 4 is 4.5 as in Origin.
 - `.opj`: both are written as plain columns of their data and the save warns.
 
@@ -4248,6 +4249,81 @@ columns (CLI), else every column of the sheet holding only 0 and 1 (`argos_core:
   first set column with a warning.
 - Not done: list-style input (a column of members per set), sorting and limiting choices, colouring by set or
   degree, axes with ticks for the two bar charts, Origin's Plot Details.
+
+### 14.36 The form of box charts (T783, 2026-12-24; from OriginLab's help, not measured)
+
+What the boxes and whiskers of a box chart stand for, their shape, the symbols at percentiles, the outliers, the lines
+from box to box, and bars in place of the boxes. The defaults are the box chart measured in Origin 2016 (14.15), and a
+chart with the defaults draws as before, on a logarithmic axis too. Sources: [W:origin-help/pd-dialog-box-tab],
+[W:origin-help/pd-dialog-percentile-tab], [W:origin-help/pd-dialog-boxchartconline-tab],
+[W:origin-help/pd-dialog-boxchartoutliers-tab], [W:origin-help/pd-dialog-spacing-tab], [W:origin-help/interval-plot],
+[W:origin-help/create-box-chart] and their pictures.
+
+- **Files:** `BoxLook::form` (`argos_core::box_form::BoxForm`; a file without it opens with the defaults, and the
+  defaults are not written), numbers `argos_calc::boxstats`, drawing `crates/plot/src/box_plot.rs`, controls
+  `crates/app/src/dialogs/details_box.rs`. Every box chart of a layer has the same form: one box is one plot, and the
+  controls and options change all of them (`box_form::set_form`). The Fill Box, Data Points and Mean settings of T746
+  stay per plot.
+- **Ranges.** Of the values without the missing ones, with their mean, SD (n - 1), SE = SD / sqrt(n) and the quartiles
+  by the rule of 14.15:
+
+  | Range | From, to | Box | Whisker | Error bar |
+  |---|---|---|---|---|
+  | None | no whiskers | | yes | yes |
+  | SD, SE | mean -/+ coef x SD or SE | yes | yes | yes |
+  | 25%~75% | the quartiles (default of the box) | yes | | |
+  | 10%, 25%, 75%, 90% | the 10th to the 90th percentile, lines at the quartiles | yes | | |
+  | 10%~90%, 5%~95%, 1%~99% | the percentiles | | yes | yes |
+  | Outlier | the outermost values within coef (1.5) interquartile ranges of the quartiles (default of the whisker) | | yes | yes |
+  | Min-Max | the lowest and highest value | | yes | yes |
+  | Constant | mean -/+ coef | yes | yes | yes |
+  | Custom percentile | P and 100 - P | yes | yes | yes |
+  | Confidence interval | mean -/+ t x SE at the probability (95 %) | | yes | yes |
+  | Geometric SD, SE, confidence interval | the same on the logarithms: geometric mean x/÷ the factor | | | yes |
+
+  The Outlier range uses the quartiles whatever the box reaches over (read off the published picture of a box of
+  mean -/+ 3 SE).
+- **Style.** Box; No Box (whiskers, lines and symbols only; the whisker can be drawn on one side); I-shaped (the
+  horizontal lines of the box, the whisker runs through); Diamond; Notched, always from the first to the third quartile,
+  with a notch at median -/+ 1.58 x IQR / sqrt(n) that takes 3/8 of the width on each side (read off the published
+  picture). A notch longer than the box folds back past its end.
+- **Lines and symbols.** Median line (not for a notched box) and mean line; symbols at the maximum, 99 %, the median,
+  1 %, the minimum and at P and 100 - P; the mean symbol; the crosses at the ends of Outlier and Min-Max whiskers, which
+  Origin 2016 draws, can be left out.
+- **Outliers** are the values outside the whiskers (or the error bar). Values more than 3 interquartile ranges below the
+  first or above the third quartile can have a shape and a colour of their own.
+- **Width** in percent of 0.8 of the box spacing (the measured box is 100 %; the published pictures of 20, 40, 50 and
+  80 % fit), or by the number of values: the largest sample 100 %, or a factor in percent for each value, never above
+  100 %. The caps are 0.1 of the spacing as measured, or a percent of the box width.
+- **Connect lines** join the means, the medians or percentiles of the boxes that follow each other; a column without
+  numbers is passed over. The automatic Y axis reaches them. In a grouped box chart they join the boxes of one subgroup, or without "Connect within
+  Subgroup" all boxes from left to right.
+- **Bars** (Type Bar) as high as the mean, N, median, minimum, maximum, sum, SD, SE or geometric mean, from 0. The error
+  bar stands on the top of the bar, as the page describes it: Plus above the top, Minus below it, Both on both sides. SD,
+  SE, Constant and the confidence interval are a distance (half the range of the table) from the top of the bar. The
+  other ranges stay at their places among the data, and a half that would end on the wrong side of the top is not drawn
+  (the 90th percentile lies below the bar of the maximum). N, sum, SD and SE are not on the scale of the data: such a bar
+  starts without an error bar, takes only the four ranges that are a distance, and has no outliers and no connect lines.
+- **Axis.** An automatic Y axis reaches everything that is drawn of a box. The brackets of a comparison plot
+  (`docs/spec/statistics.md`, section 23) stand above it.
+- **Logarithmic axis.** A quartile, percentile, whisker end or outlier at or below zero cannot be shown, and the part that
+  ends there is left out, as before. An end that is computed as a distance (the mean less an SD, the notch) is drawn to
+  the end of the axis.
+- **Window:** Plot Details > Box, Percentile, Outliers and Connect Lines. **CLI and MCP:** `--box-style`, `--box-range`,
+  `--whisker-range`, `--box-width`, `--box-bar`, `--box-error`, `--box-percentiles`, `--box-outliers` and
+  `--box-connect` with `-t box` or `-t grouped-box`, with `--graph` for a graph that is there, and with `argos export`;
+  the `plot` tool's style has the same names with `_`.
+- **Not measured** (Argos's choices): everything above except the defaults, and in particular: 10-25-75-90 draws the box
+  from 10 to 90 %; Constant is about the mean; the diamond is widest halfway up and its median line ends at its edge; a
+  whisker that ends inside the box starts at the middle; the crosses only for Outlier and Min-Max; bars stand on 0; which
+  error bars are a distance and which are places among the data; no error bar at first on bars of N, sum, SD and SE; bars
+  have no percentile symbols and no outliers until asked; what a logarithmic axis leaves out and what it cuts;
+  the scale of the width by sample size; connect lines lie in front of the boxes; choosing another range sets its factor
+  back.
+- **Not done:** the types that show data beside or in place of the box, binned data points, box width and X position from
+  column label rows, labels of the boxes, Connect Data Points, line styles of the whiskers, caps, median and mean of their
+  own, a legend of the parts of a box, the interval plot themes. An imported `.opj` box chart keeps the defaults: the
+  places of these settings in the file are not known.
 
 ## 15. Multi-panel graphs (P0, GP-PAN-01)
 
@@ -8709,40 +8785,103 @@ toggle) and Area Type (Mathematical, the signed area as before, or Absolute, the
 `integ1 type:=abs`). OK applies them to the open gadget: the live value, the shading's area and New Output (which
 passes the area type to Analysis > Integrate) follow; Cancel changes nothing. It is a view setting, not an undo step.
 
-## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07)
+## Rise Time gadget: Gadgets > Rise Time... (T138, measured 2026-12-07; settings and output T788, 2026-12-24)
 
-Measured in Origin (the gadget's X-Function with its dialog opened and read control by control, and the
-graph it draws exported as a picture) on synthetic ramps. It reuses the Integrate gadget's range.
+Two sources. **Measured** in Origin on synthetic ramps (the gadget's X-Function with its dialog opened and read control
+by control, and the graph it draws exported as a picture). **Published**: OriginLab's pages
+[The Rise Time Gadget](https://docs.originlab.com/origin-help/gadget-risetime/),
+[addtool_rise_time](https://docs.originlab.com/x-function/ref/addtool_rise_timepro/) and the tutorials
+[Rise Time Gadget](https://docs.originlab.com/tutorials/risetime-gadget/) and
+[Rise Time](https://docs.originlab.com/tutorials/risetime/), with the results and graphs in their pictures.
 
-- **Opening:** on the selected plot of the active layer, or its first visible plot of numbers. Origin first
-  shows a settings window; Argos has none. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave
-  0.6 to 4.6). The range is shaded light yellow.
-- **Origin's settings (dialog, tabs ROI Box, Rise Range, Quantities, Output To, Display on Graph, Advanced):**
-  Tool Rise Time or Fall Time; Method Linear Search (others: Histogram, Largest Triangle); high and low state
-  level, each Auto (default) or typed; rise range From 10 % to 90 % of the step height; the quantities VMin,
-  VMax, dV, VrefMin, VrefMax, dVref, T1, T2, dT, Velocity, MaxVelocity, noise levels; output to the Script
-  Window, Results Log or the worksheet; on the graph the State Level, Rise Time and Rise Range indicators;
-  Advanced: Low and High Level Determine (Average or Maximal Mean), smoothing points 50, tolerance 0.03 %.
-  Argos keeps the defaults (10 %, 90 %, Linear Search, Auto levels) and none of these are editable.
-- **What it measures** (`argos_calc::risetime::rise_time`), inside the range (the first unbroken run of rows
-  whose X lies in it):
-  - The state levels are the plateaus, not the extremes: on a curve with a plateau of 12 after an overshoot to
-    14 and a base of 2, Origin reported levels 2 and 12 (rise range 8). Argos takes the mean of the fullest of
-    100 equal Y bins in the lower half and in the upper half of the range (Origin's exact rule, "Average", is
-    not known).
-  - The reference levels are 10 % and 90 % of the step height above the low state.
-  - A range whose last value is not below its first is a rise; otherwise it is a fall.
-  - A missing point inside the step is skipped and the line joins its neighbours (T748, own rule, as in the level
-    crossings and the integral).
-  - Time = X distance between the interpolated crossings: ramp 0 to 10 over x = 2 to 4 gave 1.6 (crossings
-    2.2 and 3.8, levels 1 and 9, rise range 8); the same with a base of 2 and an overshoot also gave 1.6.
-- **What it draws:** red lines at the two state levels across the range (Origin draws the state levels; Argos
-  also draws the reference levels), red filled squares at the two crossings, and the labels "Rise Time=1.6"
-  and "Rise Range=8" (six significant digits) above the range, or "Rise Time: no step in the range".
-- **Right-click menu:** Delete (Esc) closes the gadget.
-- **Not measured:** Fall Time on a falling curve through Origin, the Histogram and Largest Triangle methods,
-  Maximal Mean, typed state levels, the output sheet columns and Results Log text (they cannot be read through
-  automation; the Origin session shared with other runs made GUI pictures unreliable).
+- **Opening (measured):** on the selected plot of the active layer, or its first visible plot of numbers. The settings
+  window comes first; Cancel leaves no gadget. The range opens at 20 % to 70 % of the X axis (axis -1 to 7 gave 0.6 to
+  4.6) and is shaded light yellow. It is Origin's ROI box without its Y extent and works as the Integrate gadget's range.
+- **Measured results, kept as tests:** a ramp from 0 to 10 over x = 2 to 4 gave the time 1.6 (crossings 2.2 and 3.8) and the
+  rise range 8; the same ramp from 2 to 12 with an overshoot to 14 gave the state levels 2 and 12, 1.6 and 8.
+- **Settings window and Preferences...** (`crates/app/src/gadget_rise.rs`; tabs, names, order and defaults as published):
+  - ROI Box: X Scale From and To, Fixed (Prevent moving by ROI), Tool, Method.
+  - Rise Range or Fall Range: High and Low State Level, each Auto (shows the level found) or typed; From (%) 10 and
+    To (%) 90 of the step height.
+  - Quantities: Dataset Identifier, VMin, VMax, VrefMin, VrefMax, T1, T2 and dT on; dV, dVref, Velocity, MaxVelocity, e1 and
+    e2 off.
+  - Output To: Results Log and Append to Worksheet, both on (own choice: Origin's default is its Script Window only, which
+    Argos does not have).
+  - Display on Graph: State Level on, Rise Time and Rise Range off.
+  - Advanced: Low and High Level Determine, Smooth Points 50 (1 to 200), Smooth Points on Rising Area 1 (1 to 50),
+    Tolerance 0.03, Number of Bins 256, Noise Level Unit.
+  - The range can still be dragged on the graph while the window is open: X Scale From and To follow it, and so does Fixed
+    when Fix ROI Position is chosen (own rule).
+  - A line under the tabs shows the result of the settings as they stand (own addition). OK applies them to the open gadget. They
+    are view settings: no undo step, not saved with the project, as for the other gadgets.
+- **What it measures** (`argos_calc::risetime::rise_time`), inside the range (the first unbroken run of rows whose X lies in
+  it). Points without a number are left out and the line joins their neighbours (T748, own rule). X that runs downwards
+  is read from its small end.
+  - **Tool:** Rise Time, Fall Time, or Auto (own, the default): a rise when the range does not end lower than it starts.
+    Origin's list has no Auto and starts with Rise Time.
+  - **Linear Search, Average** (default): the curve is smoothed by adjacent averaging over Smooth Points; the state levels are the
+    means of the first 1 % and of the last 1 % of the points (at least one point; `n / 100` rounded down).
+  - **Linear Search, Maximal Mean:** the smallest and the largest value of the smoothed curve. Low and High Level Determine
+    are chosen apart.
+  - **Which rows the smoothing sees (inferred from the published pictures):** the rows of the range, with a window that shrinks
+    evenly at its ends, as `smooth` does with boundary None. Below 200 points the Average levels are then the first
+    and the last value themselves. The tutorial's printed VMin -0.22525 is the single low sample at time 415 of a base
+    with noise near 0.1, and the high level 3.77 in its picture is the single low sample at 480; a mean of 50 points
+    around time 415 would not be below about 0. Both measured ramps come out right with this rule too. (Until T788 the levels were the fullest of 100 bins.)
+  - **Histogram:** equal bins from the smallest to the largest value; the mean of the values in the fullest bin of the
+    lower 40 % of the bins, and of the upper 40 %. No smoothing. Of equally full bins the outermost counts, and a value
+    on the edge of two bins belongs to the upper one (own rules).
+  - **Largest Triangle:** the Y of the point farthest above and of the point farthest below the line from the first to
+    the last point. No smoothing and no typed levels. With no point off the line the levels are the end values.
+  - **Reference levels:** low + From % and low + To % of the step height.
+  - **Crossings:** straight interpolation between neighbouring points: the first crossing of the far reference level, and the
+    last crossing of the near one before it. A noise peak that touches the near level earlier is therefore not the
+    start. The help page's printed run agrees: T1 is 759.13545, although the curve in its picture reaches 1.22 at time
+    752, above the printed VrefMin 1.20935. (Until T788 the first crossing counted; on a clean step it is the same one.)
+    A value that differs from a reference level by rounding only counts as on it (own rule). So a flat stretch of
+    equal values on a level is crossed at its start, also when the data are multiplied by a constant.
+  - **Smooth Points on Rising Area:** the crossings and the velocities are taken on the curve smoothed with that many
+    points.
+  - **T1, T2, dT:** the times at the low and at the high reference level, so T1 is after T2 in a fall; dT is their distance.
+  - **Velocity** = dVref / dT. **MaxVelocity** = the steepest segment of the curve between the crossings, in the direction of the
+    step (own reading of "maximum derivative value between T1 and T2"). Both are positive; missing for a step
+    without width.
+  - **e1, e2** (own reading of "noise level at the baseline region"): the standard deviation of the points before and after the step, on
+    its low and on its high side, or that in percent of the step height.
+  - **Tolerance** (own reading of "any level below this will be treated as noise"): for Linear Search and Histogram a step
+    lower than this percentage of the Y extent of the range counts as no step.
+  - **Refusals** are named in the label: too few points, no step, no rise or no fall between the reference levels.
+- **What it draws** (published pictures): the two state levels in red across the range; with Rise Range the two reference
+  levels, with Rise Time the two crossing times, in blue across the whole frame; red squares with a black edge at the crossings;
+  the labels "Rise Time=1.6" and "Rise Range=8" (Fall Time, Fall Range) with up to five decimals, as Origin prints
+  26.53487. Numbers below 0.01 get six significant digits (own rule).
+- **Numbers in the Results Log:** the same, with two own rules. The two state levels, the two reference levels, and T1 and T2 get
+  more digits (up to 15) when five decimals would not show the distance between the two to a thousandth, as with times in
+  seconds since 1970. When the X column holds dates or times, T1 and T2 are written as such to the thousandth of a second, in
+  the column's date pattern (yyyy-MM-dd when that does not name the whole date); steps shorter than 0.1 s are
+  written as day numbers. dT stays a number of days.
+- **New Output:**
+  - A row in the sheet Result of a workbook with the long name `<graph>-QkRiseTime` (published name), one undo step. The
+    columns have the names of the quantities, such as "Rise Time(dT)". A later output with other quantities, or of a fall
+    after a rise, adds the columns it needs and leaves the other cells empty (own rule).
+  - The sheet is found by its name Result; sheets that the user puts before it are left alone, and it is made again when it
+    was renamed or deleted. Go to Report Worksheet shows this sheet. T1 and T2 of dates have a date format and columns of
+    their own, apart from plain numbers (own rules).
+  - A block in the Results Log with the published layout: "Results of Rise Time", then a line for each quantity.
+- **Menu (published list):** New Output, New Output for All Curves (N) and for All Layers (L) (each visible plot of numbers, over
+  the same place on the page; plots without a step are named in a message), Go to Report Worksheet, Change Data (the plots of the
+  layer), Expand to Full Plot(s) Range, Fix ROI Position, Preferences..., Delete (Esc). Grey: Output to Clipboard,
+  Save Theme..., Save as <default>, Load Theme.
+- **How it was checked:** the measured ramps; `tools/rise-time-ref.py`, the published algorithm written apart in numpy, on noisy
+  steps for every method, rise and fall (`crates/calc/tests/rise_time_reference.rs`, 1e-9); the two printed result blocks
+  of Origin's pages (levels to reference levels, crossings and time). Their data are a sample file of Origin
+  that the pages do not hold, so the levels themselves are not reproduced.
+- **Not measured:** the window of the smoothing (inferred, above) and whether the first and last 1 % are rounded down; equally full
+  bins, and whether a bin counts with its middle or with the mean of its values; the exact meaning of the tolerance, the noise levels and
+  MaxVelocity; the sheet after a change of the quantities; which part of another layer an output for all layers reads.
+- **Not done:** the indicator's size, symbol and colours, the fill colour, Show Tool Name, a typed result sheet name, the
+  forms of the dataset identifier, When Graph Scale Changes, themes. The gadget has no command of its own in the CLI or
+  MCP, as the other gadgets.
 
 ## Intersect gadget: Gadgets > Intersect... (T139, 2026-11-18, measured in part 2026-12-07)
 
@@ -9689,7 +9828,7 @@ usual values, so that new graphs and older `.argos` files draw as before.
 | `PlotDecor.colors` | a colour list taken row by row, by the number or the text in a column, or by levels |
 | `PlotDecor.size_per_value` | symbol size in points per unit of the size column |
 | `FillUnderMode::ToNextPlot` (T746) | Plot Details > Line, Fill to next data plot: the area between a plot and the next one of its layer; the last has none |
-| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own |
+| `PlotDecor.boxes` (T746) | Plot Details > Box: the box can be left out or filled, its data points drawn over it, the mean drawn with a symbol, size and colour of its own. `BoxLook.form` (T783): 14.36 |
 | `PlotDecor.distribution_curve` (T746) | Plot Details > Distribution of a histogram: a normal or lognormal curve fitted to the values, scaled to counts |
 | `BarSpacing.by_group` | only columns of one group stand side by side; another column takes the whole room |
 | `HistogramStyle.gap_pct`, `ErrorStyle` colour, width, `band`, `minus_column` | gap between bins; errors with their own look, as a band, or with another column for the lower half |

@@ -9,9 +9,9 @@
 //! Origin first shows a settings dialog; the settings are in the right-click menu instead.
 //!
 //! The Rise Time gadget (T138, Gadgets > Rise Time) uses the same range (opening at 20 % to 70 % of the
-//! axis): it draws the 10 % and 90 % levels between the curve's state levels (its low and high plateaus)
-//! inside the range, marks where the curve crosses them and shows the rise time (or fall time) and the rise
-//! range (`argos_calc::risetime`).
+//! axis): it draws the curve's low and high state levels inside the range, marks where the curve crosses 10 % and
+//! 90 % of the step between them and shows the rise time (or fall time) and the rise range
+//! (`argos_calc::risetime`; settings, window and output in `gadget_rise`).
 //!
 //! The Intersect gadget (T139, Gadgets > Intersect) marks where its plot crosses the
 //! layer's other plots inside its rectangle (X and Y ends, opening over the middle 60 % of both axes) and writes each point's X and Y beside it
@@ -678,9 +678,6 @@ impl SigmoidFit {
     }
 }
 
-/// The levels of the Rise Time gadget, in percent of the amplitude.
-pub const RISE_LEVELS: (f64, f64) = (10.0, 90.0);
-
 /// The state of an open gadget (Integrate or Rise Time).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Integrator {
@@ -705,6 +702,8 @@ pub struct Integrator {
     pub di: DiffInterp,
     /// Vertical Cursor only (T144, measured): "Snap Cursor to Nearest X", on by default.
     pub snap: bool,
+    /// Rise Time only (T788): its settings.
+    pub rise: crate::gadget_rise::RiseSettings,
 }
 
 /// One row of the Vertical Cursor's table: the cursor's X in the plot's layer, the plot's Y there and the
@@ -845,7 +844,7 @@ pub fn write_sigmoid_curve(
 }
 
 /// The name a gadget shows for its plot: the Y column's long name, else its short name.
-fn plot_name(project: &Project, graph: WindowId, layer: usize, plot: usize) -> String {
+pub fn plot_name(project: &Project, graph: WindowId, layer: usize, plot: usize) -> String {
     project
         .graph(graph)
         .and_then(|g| g.layers.get(layer))
@@ -965,6 +964,15 @@ pub enum GadgetOp {
     SetRegion(bool),
     /// Write the result into a sheet.
     NewOutput,
+    /// Rise Time (T788): the same for every curve of the layer, or of the graph.
+    NewOutputLayer,
+    NewOutputGraph,
+    /// Rise Time (T788): bring the workbook with the results forward.
+    GoToReport,
+    /// Rise Time (T788): measure this plot (its index in the layer) instead.
+    ChangeData(usize),
+    /// Rise Time (T788): Fix ROI Position.
+    ToggleFixed,
     /// Integrate only (T357): open the Preferences window (range, baseline, area type).
     Preferences,
     /// Quick Sigmoidal Fit: Change Function, the 0-based index in [`SIGMOID_FUNCTIONS`].
@@ -1276,9 +1284,13 @@ impl Integrator {
     }
 
     /// The rise or fall time over the range (Rise Time gadget).
-    pub fn rise(&self, x: &[f64], y: &[f64]) -> Option<argos_calc::risetime::RiseTime> {
-        let (a, b) = rows_in(x, self.x0, self.x1)?;
-        argos_calc::risetime::rise_time(x, y, (a - 1, b - 1), RISE_LEVELS.0, RISE_LEVELS.1)
+    pub fn rise(
+        &self,
+        x: &[f64],
+        y: &[f64],
+    ) -> Result<argos_calc::risetime::RiseTime, argos_calc::risetime::RiseError> {
+        let (a, b) = rows_in(x, self.x0, self.x1).ok_or(argos_calc::risetime::RiseError::TooFewPoints)?;
+        argos_calc::risetime::rise_time(x, y, (a - 1, b - 1), &self.rise.options)
     }
 
     /// The integration over the range, as the analysis tool computes it.
@@ -1343,7 +1355,7 @@ impl Integrator {
         // The shaded area, strip by strip (each strip is convex), at most about 2000 strips.
         let integrating = self.kind == GadgetKind::Integrate;
         let result = if integrating { self.result(&x, &y) } else { None };
-        let rise = if self.kind == GadgetKind::RiseTime { self.rise(&x, &y) } else { None };
+        let rise = (self.kind == GadgetKind::RiseTime).then(|| self.rise(&x, &y));
         let crossings = if self.kind == GadgetKind::Intersect { self.crossings(project, graph) } else { Vec::new() };
         let quick = if self.kind == GadgetKind::QuickPeaks { self.quick_peaks(&x, &y) } else { None };
         let peaks: Vec<(f64, f64)> =
@@ -1451,22 +1463,10 @@ impl Integrator {
                 Color32::from_rgb(120, 20, 20),
             );
         }
-        if let Some(r) = &rise {
-            // The two levels across the range and the two crossings.
-            let level = |v: f64| to_screen(geom.data_to_page(placement.x(self.x0), placement.y(v))).y;
-            let line = Stroke::new(1.0_f32, Color32::from_rgb(255, 0, 0));
-            for v in [r.level_lo, r.level_hi] {
-                painter.line_segment([Pos2::new(range.left(), level(v)), Pos2::new(range.right(), level(v))], line);
-            }
-            let (first, second) = if r.rising { (r.level_lo, r.level_hi) } else { (r.level_hi, r.level_lo) };
-            for (xv, yv) in [(r.x_start, first), (r.x_end, second)] {
-                let p = to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
-                painter.rect_filled(
-                    egui::Rect::from_center_size(p, egui::vec2(8.0, 8.0)),
-                    0.0,
-                    Color32::from_rgb(255, 0, 0),
-                );
-            }
+        if let Some(Ok(r)) = &rise {
+            let at = |xv: f64, yv: f64| to_screen(geom.data_to_page(placement.x(xv), placement.y(yv)));
+            let frame = Rect::from_two_pos(to_screen((f.x, f.y)), to_screen((f.x + f.w, f.y + f.h)));
+            crate::gadget_rise::draw(&painter, range, frame, &self.rise, r, &at);
         }
         if let (Some(r), Some((a, b))) = (&result, rows_in(&x, self.x0, self.x1)) {
             let (a, b) = (a - 1, b - 1);
@@ -1529,14 +1529,7 @@ impl Integrator {
         let text = match (self.kind, &result, &rise) {
             (GadgetKind::Integrate, Some(r), _) => format!("Area = {}", argos_core::format::format_general(r.area, 6)),
             (GadgetKind::Integrate, None, _) => "Area: too few points".to_string(),
-            (GadgetKind::RiseTime, _, Some(r)) => format!(
-                "{}={}
-Rise Range={}",
-                if r.rising { "Rise Time" } else { "Fall Time" },
-                argos_core::format::format_general(r.time, 6),
-                argos_core::format::format_general(r.level_hi - r.level_lo, 6)
-            ),
-            (GadgetKind::RiseTime, _, None) => "Rise Time: no step in the range".to_string(),
+            (GadgetKind::RiseTime, _, found) => found.as_ref().map(crate::gadget_rise::label).unwrap_or_default(),
             (GadgetKind::Cluster, _, _) => {
                 // Origin marks the points of the tab shown (inside, or outside) in the plot's own marker shape and
                 // lists their numbers in its own window; the rectangle has no label.
@@ -1690,7 +1683,8 @@ X Intercept = {}",
             placement.source_x(geom.page_to_data(page, f.y).0)
         };
         let clamp = |sx: f32| sx.clamp(to_screen((f.x, f.y)).x, to_screen((f.x + f.w, f.y)).x);
-        let moved = |r: &egui::Response| r.dragged().then(|| r.interact_pointer_pos()).flatten();
+        let fixed = self.kind == GadgetKind::RiseTime && self.rise.fixed;
+        let moved = |r: &egui::Response| (r.dragged() && !fixed).then(|| r.interact_pointer_pos()).flatten();
         if let Some(p) = moved(&left) {
             let v = to_x(clamp(p.x));
             if left_is_x0 { self.x0 = v } else { self.x1 = v }
@@ -1737,7 +1731,7 @@ X Intercept = {}",
                 }
             }
         }
-        if body.dragged() {
+        if body.dragged() && !fixed {
             let d = body.drag_delta().x;
             let (l, r) = (range.left() + d, range.right() + d);
             if l >= to_screen((f.x, f.y)).x && r <= to_screen((f.x + f.w, f.y)).x {
@@ -1758,12 +1752,22 @@ X Intercept = {}",
                 GadgetKind::Fft => menus::fft_gadget_menu(),
                 GadgetKind::Differentiate => menus::differentiate_gadget_menu(self.di.order),
                 GadgetKind::Interpolate => menus::interpolate_gadget_menu(),
-                GadgetKind::RiseTime
-                | GadgetKind::Intersect
+                GadgetKind::RiseTime => {
+                    let layer = project.graph(graph).and_then(|g| g.layers.get(self.layer));
+                    let plots: Vec<(usize, String)> = layer
+                        .map(|l| (0..l.plots.len()).filter(|&i| l.plots[i].visible).collect::<Vec<_>>())
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|i| (i, plot_name(project, graph, self.layer, i)))
+                        .collect();
+                    let report = crate::gadget_rise::report_book(project, graph).is_some();
+                    menus::rise_time_gadget_menu(&plots, self.plot, self.rise.fixed, report)
+                }
+                GadgetKind::Intersect
                 | GadgetKind::Statistics
                 | GadgetKind::QuickFit
                 | GadgetKind::VerticalCursor
-                | GadgetKind::Cluster => menus::rise_time_gadget_menu(),
+                | GadgetKind::Cluster => menus::plain_gadget_menu(),
                 GadgetKind::Integrate2d => menus::integrate_2d_gadget_menu(self.circle, self.end_point_baseline),
             };
             menus::show_context(ui, &menu, c, actions)
@@ -1943,7 +1947,7 @@ impl Integrator {
         });
         ui.ctx().data_mut(|d| d.insert_temp(state_id, ui_state));
         body.context_menu(|ui| {
-            let menu = menus::rise_time_gadget_menu();
+            let menu = menus::plain_gadget_menu();
             menus::show_context(ui, &menu, c, actions)
         });
         Some(grab)
@@ -1979,6 +1983,7 @@ mod tests {
             absolute: false,
             snap: false,
             di: DiffInterp::default(),
+            rise: Default::default(),
         };
         assert!((g.result(&x, &y).unwrap().area - 8.0).abs() < 1e-12, "from 2 to 4 under x + 1");
         g.end_point_baseline = true;
